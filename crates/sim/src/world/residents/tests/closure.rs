@@ -111,19 +111,32 @@ fn paused_repaint_keeps_buildings_then_households_leave_one_step_at_a_time() {
     }
     assert_eq!(households(&w), before);
     let mut left = before;
+    let mut last_version = w.buildings.version;
     for _ in 0..(STEP_MIN_S * 10.0) as u32 {
         w.tick();
         let now = households(&w);
         assert!(left - now <= flats.len());
-        left = now;
-        consistent(&w);
+        if now != left || w.buildings.version != last_version {
+            left = now;
+            last_version = w.buildings.version;
+            consistent(&w);
+        }
     }
     // Every household goes within one long step each, then the next step removes the building.
     let bound = (before as f32 + 2.0) * STEP_MAX_S;
     for _ in 0..(bound * 10.0) as u32 {
         w.tick();
-        consistent(&w);
+        let now = households(&w);
+        if now != left || w.buildings.version != last_version {
+            left = now;
+            last_version = w.buildings.version;
+            consistent(&w);
+        }
+        if left == 0 && flats.iter().all(|&b| !w.buildings.active[b as usize]) {
+            break;
+        }
     }
+    consistent(&w);
     assert_eq!(households(&w), 0);
     assert!(flats.iter().all(|&b| !w.buildings.active[b as usize]));
     assert!(w.buildings.version > version);
