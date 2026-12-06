@@ -3,6 +3,8 @@
 A city sim in the spirit of Cities: Skylines. The simulation is a deterministic Rust crate compiled to
 WASM and run in a Web Worker; the frontend is TypeScript + Three.js.
 
+See the [changelog](CHANGELOG.md) for notable game changes.
+
 ## Run
 
 Needs Rust (with the `wasm32-unknown-unknown` target), `wasm-pack`, and Node 24+.
