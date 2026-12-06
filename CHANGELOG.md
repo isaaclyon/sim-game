@@ -1,0 +1,41 @@
+# Changelog
+
+Notable changes to the game. See the [release policy](docs/RELEASING.md).
+
+## Unreleased
+
+## [0.0.1] - 2026-12-06
+
+The first source preview covers the game from its first traffic sandbox to a village
+that can grow into a town.
+
+### Added
+
+- **Road building:** Draw straight roads, curves, continuous curves, and whole grids. Roads snap to junctions and split at crossings. Drawing guides show length, angle, and cost before you build. Upgrade roads in place by clicking or drawing over them, or remove them with the bulldozer.
+- **Zoning and growth:** Paint whole blocks or specific areas for homes, shops, and industry. The city cuts road-facing lots and adds alleys where needed. Demand controls what grows, and buildings on rezoned land close gradually instead of disappearing at once.
+- **Citizens:** Households have homes, jobs, and daily trips. People walk short distances or drive, and drivers account for congestion. Inspect a citizen or follow their trip with the camera. Select a building to see how many people live or work there.
+- **Families and schools:** Children are born, grow up, and look for homes of their own. Build primary and high schools; enrolled children walk or get a lift. Education affects access to jobs in dense buildings. The Schools view and inspector show enrollment and staffing.
+- **Village and town:** New cities start as villages. At 1,500 residents, the town era unlocks main roads and high-density zoning. Existing buildings keep their original style.
+- **Budget and utilities:** Collect taxes and a grant, pay for construction and upkeep, and see costs before building. Road-connected power grids supply buildings, and water pumps and towers serve high-density development. Fire stations send trucks through traffic to put out fires.
+- **City data:** Map views show pollution, land value, traffic, happiness, and gaps in city services. Pollution and land value affect growth, while citizen happiness affects housing demand and whether people move out.
+- **Saving and sharing:** Save a city locally or export a `.city` file to share between installations. If others can open the game at the same web address, you can also share a city by link. Opening a shared city makes an independent copy.
+- **Edit history:** Undo or redo supported road and service construction edits with a map preview. The history stays with the save.
+- **Presentation:** Added a low-poly city with varied buildings, yards, vehicles, and pedestrians. The day clock drives shadows and nighttime lights. Ambient traffic and birdsong follow the camera.
+
+### Changed
+
+- Reorganized the build menu around tool categories, with on-map previews, prices, and hints when the city cannot afford a build.
+- Raised starting funds to $150,000 and the grant to $2,000 per game hour. Increased the output of coal, solar, and wind plants.
+- Sped up the day clock to 18 game seconds per simulation second.
+- Reduced rendering work and memory use in large cities by reusing traffic buffers and reducing the geometry sent to the graphics card. Saving now writes city data in one pass.
+
+### Fixed
+
+- Improved intersection rules to reduce cases where cars block each other in a loop. Fixed the road view so right-hand traffic appears on the correct side.
+- Kept corner houses clear of main roads and preserved small pieces of land when dividing blocks into lots.
+- Allowed free road edits while the city is in debt and stopped counting power supply from grids that serve no buildings.
+- Fixed a case where redo history made a city save unloadable. Improved the top bar and toolbar layout in narrow windows.
+
+### Save compatibility
+
+- The current build reads save format 12 only. Local saves, `.city` files, and share links using formats before 12 do not open in this build.

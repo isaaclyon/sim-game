@@ -151,7 +151,7 @@ dependencies = [
 
 [[package]]
 name = "sim"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "i_overlay",
  "postcard",
@@ -160,7 +160,7 @@ dependencies = [
 
 [[package]]
 name = "sim-wasm"
-version = "0.1.0"
+version = "0.0.1"
 dependencies = [
  "sim",
  "wasm-bindgen",
