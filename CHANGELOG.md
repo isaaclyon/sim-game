@@ -18,7 +18,7 @@ that can grow into a town.
 - **Village and town:** New cities start as villages. At 1,500 residents, the town era unlocks main roads and high-density zoning. Existing buildings keep their original style.
 - **Budget and utilities:** Collect taxes and a grant, pay for construction and upkeep, and see costs before building. Road-connected power grids supply buildings, and water pumps and towers serve high-density development. Fire stations send trucks through traffic to put out fires.
 - **City data:** Map views show pollution, land value, traffic, happiness, and gaps in city services. Pollution and land value affect growth, while citizen happiness affects housing demand and whether people move out.
-- **Saving and sharing:** Save a city locally, export it as a `.city` file, or share it as a link. Opening a shared city makes an independent copy.
+- **Saving and sharing:** Save a city locally or export a `.city` file to share between installations. If others can open the game at the same web address, you can also share a city by link. Opening a shared city makes an independent copy.
 - **Edit history:** Undo or redo supported road and service construction edits with a map preview. The history stays with the save.
 - **Presentation:** Added a low-poly city with varied buildings, yards, vehicles, and pedestrians. The day clock drives shadows and nighttime lights. Ambient traffic and birdsong follow the camera.
 
@@ -31,11 +31,11 @@ that can grow into a town.
 
 ### Fixed
 
-- Improved intersection rules to prevent cars from blocking each other in a loop. Fixed the road view so right-hand traffic appears on the correct side.
+- Improved intersection rules to reduce cases where cars block each other in a loop. Fixed the road view so right-hand traffic appears on the correct side.
 - Kept corner houses clear of main roads and preserved small pieces of land when dividing blocks into lots.
 - Allowed free road edits while the city is in debt and stopped counting power supply from grids that serve no buildings.
 - Fixed a case where redo history made a city save unloadable. Improved the top bar and toolbar layout in narrow windows.
 
 ### Save compatibility
 
-- The current build reads save format 12 only. Older local saves, `.city` files, and share links do not open in this build.
+- The current build reads save format 12 only. Local saves, `.city` files, and share links using formats before 12 do not open in this build.

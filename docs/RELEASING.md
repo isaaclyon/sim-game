@@ -24,9 +24,11 @@ Steam release, as described in the [roadmap](ROADMAP.md).
    Move the relevant [Unreleased notes](../CHANGELOG.md#unreleased) into a dated
    `## [X.Y.Z] - YYYY-MM-DD` section (UTC), leaving an empty Unreleased heading at the
    top. Summarize player-facing changes rather than listing commits.
-2. Run `scripts/check.sh` and build the web app with `cd web && npm run build` from the
-   repository root. Merge only after the pull request checks pass. Wait for CI to pass
-   on the exact `main` commit you will release.
+2. Install the [build prerequisites](../README.md#run) and Gitleaks, then run
+   `(cd web && npm ci)` from the repository root. Run `scripts/check.sh` and
+   `(cd web && npm run build)`. Merge only after the pull request checks pass.
+   Wait for CI, including the production build, to pass on the exact `main` commit
+   you will release.
 3. Create an annotated tag on that checked commit. Publish a GitHub prerelease with the
    dated changelog entry as its notes. Include only GitHub's source archives; publishing
    a playable build or deploying the game is a separate step.
@@ -36,11 +38,16 @@ Steam release, as described in the [roadmap](ROADMAP.md).
    and set `notes_file` to their path. Then run:
 
    ```sh
-   tag="v$version"
-   git tag -a "$tag" "$sha" -m "Release $tag"
-   git push origin "refs/tags/$tag"
-   gh release create "$tag" --verify-tag --prerelease --latest=false \
-     --title "$tag" --notes-file "$notes_file"
+   (
+     set -eu
+     tag="v$version"
+     git tag -a "$tag" "$sha" -m "Release $tag"
+     git push origin "refs/tags/$tag"
+     remote_tag=$(git ls-remote --exit-code origin "refs/tags/$tag^{}")
+     test "$(printf '%s\n' "$remote_tag" | cut -f1)" = "$sha"
+     gh release create "$tag" --verify-tag --prerelease --latest=false \
+       --title "$tag" --notes-file "$notes_file"
+   )
    ```
 
 4. Verify that the public release points to the checked commit and that the notes
