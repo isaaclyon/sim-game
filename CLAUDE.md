@@ -133,9 +133,11 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   `schools` sends `[kind, x, y, half_size, front_x, front_y]` per school (`SCHOOL_STRIDE`),
   whole when one is placed or removed. `schoolPreview` answers with a closed `[x, y]` site
   plus `ok`, like the station preview. Seats, enrolment and graduating are sim-owned, saved
-  and hashed (save version 12); nothing shows them yet. An enrolled child walks to school
-  between 7:30 and 8:00, stays six and a half clock hours and walks home: citizen `activity`
-  3 = school. `Sim.prices` lists `[cost, upkeep]`
+  and hashed (save version 12), and surfaced through the Schools data view, the school
+  inspector card, citizen schooling lines and the population panel's education rows. An enrolled
+  child walks to school between 7:30 and 8:00 (or gets a lift from a household adult with a car
+  when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
+  home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
   for coal, solar, wind, pump, tower, fire station, primary school, high school.
 - Data overlays (ADR 0057): `traffic` carries `segments`, `[ax, ay, bx, by, class, road, jam]`
   per rendered segment of each road with a car on it (`TRAFFIC_STRIDE`), road = stable road ID,
