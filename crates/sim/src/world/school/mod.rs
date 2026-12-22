@@ -378,7 +378,7 @@ impl World {
             let i = s as usize;
             access[i] = self.roadside_access(self.schools.footprint(s));
             if let Some((_, node)) = access[i] {
-                dist[i] = distances(&self.roads, node, self.schools.kind[i].cover_m());
+                dist[i] = distances(&self.roads, node, self.schools.kind[i].cover_m(), true);
             }
         }
         let cache = &mut self.schools.cache;

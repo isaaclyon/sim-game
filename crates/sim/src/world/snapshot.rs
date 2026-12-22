@@ -91,11 +91,24 @@ impl World {
     pub fn write_class_preview(&self, x: f32, y: f32, class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
         if let Some(plan) = self.class_plan(x, y, class) {
-            self.write_centreline(plan.reclass[0], out);
+            self.write_reclassed(plan.reclass[0], out);
         }
     }
 
-    fn write_centreline(&self, road: RoadId, out: &mut Vec<f32>) {
+    /// The centreline of a road about to change class; for a one-way street, the way cars will
+    /// go.
+    fn write_reclassed(&self, (road, class): (RoadId, RoadClass), out: &mut Vec<f32>) {
+        let at = out.len();
+        self.write_centreline(road, out);
+        if class == RoadClass::OneWayBack {
+            out[at..].reverse();
+            for p in out[at..].chunks_exact_mut(2) {
+                p.swap(0, 1);
+            }
+        }
+    }
+
+    pub(super) fn write_centreline(&self, road: RoadId, out: &mut Vec<f32>) {
         let shape = self.roads.shape(road);
         out.extend([shape.a.0, shape.a.1]);
         for (_, _, _, p) in shape.segments() {
@@ -198,7 +211,7 @@ impl World {
         for &road in road_plan.iter().flat_map(|p| &p.reclass) {
             let at = reclass.len();
             reclass.push(0.0);
-            self.write_centreline(road, &mut reclass);
+            self.write_reclassed(road, &mut reclass);
             reclass[at] = ((reclass.len() - at - 1) / 2) as f32;
         }
         out.extend([

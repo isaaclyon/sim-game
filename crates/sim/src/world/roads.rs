@@ -85,7 +85,7 @@ impl World {
     /// would change nothing.
     pub fn class_from(&self, x: f32, y: f32, class: RoadClass) -> Option<RoadClass> {
         let plan = self.class_plan(x, y, class)?;
-        Some(self.roads.road_class(plan.reclass[0]))
+        Some(self.roads.road_class(plan.reclass[0].0))
     }
 
     /// Charges for and builds a plan of `class`; refused when the city cannot afford it.
@@ -144,11 +144,25 @@ impl World {
         for &shape in &plan.legs {
             rect = block::union(rect, block::shape_rect(shape));
         }
-        // Lanes and shapes stay, so cars on these roads keep their routes.
-        for road in plan.reclass {
+        // Lanes and shapes stay, so cars on these roads keep their routes, unless a one-way
+        // street closes one to them (`leave_closed_lanes`).
+        for (road, class) in plan.reclass {
             self.roads.set_class(road, class);
         }
         rect
+    }
+
+    /// Brings everything derived from the roads up to date with them.
+    pub(super) fn sync_roads(&mut self) {
+        self.roads.rebuild_adjacency();
+        self.traffic.ensure_lanes(self.roads.lane_count());
+        self.traffic
+            .merge_lost_tracks(&self.roads, &mut self.agents);
+        if self.junctions.sync(&self.roads) {
+            self.leave_closed_lanes();
+            self.settle_turns();
+            self.traffic.wake_all();
+        }
     }
 
     pub(super) fn delete_road(&mut self, x: f32, y: f32) -> bool {

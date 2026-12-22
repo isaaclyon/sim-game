@@ -14,7 +14,7 @@ const DETOUR_EVERY_S: f32 = 5.0;
 /// A detour search gives up after expanding this many nodes.
 const DETOUR_MAX_NODES: u32 = 256;
 /// Wait before retrying after a failed path or a stuck despawn, seconds.
-const RETRY_AFTER_S: f32 = 10.0;
+pub(super) const RETRY_AFTER_S: f32 = 10.0;
 /// Separates the route-taste hash from other hashes of the world seed.
 const ROUTE_TASTE_SALT: u64 = 0x726f_7574;
 
@@ -77,7 +77,7 @@ impl World {
         (secs / self.cfg.dt).round().max(1.0) as u64
     }
 
-    fn park(&mut self, agent: AgentId, secs: f32) {
+    pub(super) fn park(&mut self, agent: AgentId, secs: f32) {
         if self.fire.is_truck(agent) {
             self.truck_lost(agent);
             return;

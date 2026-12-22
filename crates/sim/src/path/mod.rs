@@ -200,6 +200,9 @@ impl Pathfinder {
             self.last_expanded += 1;
             let main_only = !local(node);
             for &lane in net.out_lanes(node) {
+                if !costs.walk && !net.drives(lane) {
+                    continue;
+                }
                 if main_only && net.lane_class(lane) != RoadClass::Main {
                     continue;
                 }

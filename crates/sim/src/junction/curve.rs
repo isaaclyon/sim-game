@@ -51,6 +51,9 @@ impl Along {
     pub fn driving(net: &RoadNetwork, track: Track) -> Self {
         let side = match (net.has_inner(track.lane), track.inner) {
             (false, _) => LANE_OFFSET,
+            // Both lanes of a one-way street go its way, one each side of its centreline.
+            (true, false) if net.lane_class(track.lane).is_one_way() => LANE_OFFSET,
+            (true, true) if net.lane_class(track.lane).is_one_way() => -LANE_OFFSET,
             (true, false) => OUTER_OFFSET,
             (true, true) => INNER_OFFSET,
         };

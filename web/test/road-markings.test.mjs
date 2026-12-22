@@ -105,3 +105,23 @@ test('main road lines join inside a bend and run round the outside, on the aspha
     }
   }
 });
+
+test('one-way streets get a white line between their lanes and an arrow on each, the way cars go', () => {
+  const noses = (cls) => {
+    const p = buildRoadMarkings(new Float32Array([0, 0, 90, 0, cls]))
+      .toNonIndexed()
+      .getAttribute('position');
+    // Arrow heads are the triangles whose last corner is the nose, on neither lane's edge.
+    const heads = [];
+    for (let i = 0; i < p.count; i += 3) {
+      const [x, z] = [p.getX(i + 2), p.getZ(i + 2)];
+      if (Math.abs(Math.abs(z) - 2) < 1e-4 && p.getX(i) === p.getX(i + 1))
+        heads.push([Math.round(z), Math.sign(x - p.getX(i))]);
+    }
+    return heads.sort((a, b) => a[0] - b[0]);
+  };
+  const [OUT, BACK] = [4, 5];
+  const both = (way) => [-2, -2, 2, 2].map((lane) => [lane, way]);
+  assert.deepEqual(noses(OUT), both(1));
+  assert.deepEqual(noses(BACK), both(-1));
+});

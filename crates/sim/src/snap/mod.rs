@@ -34,7 +34,7 @@ pub(crate) struct Plan {
     pub legs: Vec<Shape>,
     /// Followed roads whose class differs from the one being drawn; building changes them to
     /// it (ADR 0048).
-    pub reclass: Vec<RoadId>,
+    pub reclass: Vec<(RoadId, RoadClass)>,
 }
 
 /// Stops of a straight road, or None if it overlaps, loops, crosses one road twice,
@@ -158,8 +158,14 @@ pub(crate) fn plan(net: &RoadNetwork, mut shape: Shape, class: Option<RoadClass>
                 .flat_map(|r| [r * 2, r * 2 + 1])
                 .find(|&l| net.lane_from[l as usize] == m && net.lane_to[l as usize] == n)?;
             leg = net.shape(lane / 2);
-            if class.is_some_and(|c| c != net.road_class(lane / 2)) {
-                reclass.push(lane / 2);
+            // A one-way street runs the way it is drawn, whichever way the road was before.
+            if let Some(class) = class.filter(|&c| c != net.class_along(lane)) {
+                let class = if lane.is_multiple_of(2) {
+                    class
+                } else {
+                    class.flipped()
+                };
+                reclass.push((lane / 2, class));
             }
             if !lane.is_multiple_of(2) {
                 std::mem::swap(&mut leg.a, &mut leg.b);
@@ -184,16 +190,22 @@ pub(crate) fn plan(net: &RoadNetwork, mut shape: Shape, class: Option<RoadClass>
 
 /// A plan that only follows `road` from end to end, giving it `class` in place (ADR 0050):
 /// what drawing a road of that class exactly over it plans under ADR 0048. None if the road
-/// already has that class.
+/// already has that class, but a one-way street asked for again is turned round.
 pub(crate) fn reclass_plan(net: &RoadNetwork, road: RoadId, class: RoadClass) -> Option<Plan> {
-    if net.road_class(road) == class {
+    let now = net.road_class(road);
+    let class = if class.is_one_way() && now == class {
+        class.flipped()
+    } else {
+        class
+    };
+    if now == class {
         return None;
     }
     let (a, b) = net.road_ends(road);
     Some(Plan {
         stops: vec![node_stop(net, a), node_stop(net, b)],
         legs: vec![net.shape(road)],
-        reclass: vec![road],
+        reclass: vec![(road, class)],
     })
 }
 

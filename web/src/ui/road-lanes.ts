@@ -5,13 +5,15 @@ import { h } from './dom';
 
 /** Strips from one side of the road to the other: `kerb` a sidewalk, `lane` plain asphalt,
  * `trees` a sidewalk with trees, `line` a lane under a dashed line, `middle` a lane under the
- * solid centre line. */
-type Strip = 'kerb' | 'trees' | 'lane' | 'line' | 'middle';
+ * solid centre line, `go` a lane with an arrow. */
+type Strip = 'kerb' | 'trees' | 'lane' | 'line' | 'middle' | 'go' | 'go line';
 const LANES: Record<RoadClass, Strip[]> = {
   [RoadClass.Street]: ['kerb', 'lane', 'line', 'kerb'],
   [RoadClass.Main]: ['kerb', 'lane', 'line', 'middle', 'line', 'kerb'],
   [RoadClass.Alley]: ['lane'],
   [RoadClass.TreeLined]: ['trees', 'lane', 'line', 'trees'],
+  [RoadClass.OneWay]: ['kerb', 'go', 'go line', 'kerb'],
+  [RoadClass.OneWayBack]: ['kerb', 'go', 'go line', 'kerb'],
 };
 
 export function roadLanes(roadClass: RoadClass, dirt = false): HTMLElement {

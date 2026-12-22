@@ -41,7 +41,7 @@ pub(super) fn replay(
     let mut matched = Vec::with_capacity(gone.len());
     for &g in &gone {
         let ids = find(net, g, &taken)?;
-        for &id in &ids {
+        for &(id, _) in &ids {
             taken[id as usize] = true;
         }
         matched.push(ids);
@@ -52,12 +52,13 @@ pub(super) fn replay(
         match (0..back.len()).find(|&j| !reclassed[j] && back[j].same_place(g)) {
             Some(j) => {
                 reclassed[j] = true;
-                for id in ids {
-                    net.set_class(id, back[j].class);
+                for (id, along) in ids {
+                    let class = back[j].class;
+                    net.set_class(id, if along { class } else { class.flipped() });
                 }
             }
             None => {
-                for id in ids {
+                for (id, _) in ids {
                     net.remove_road(id);
                     removed.push(id);
                 }
@@ -74,8 +75,9 @@ pub(super) fn replay(
 }
 
 /// Active roads of the record's class, not yet `taken`, that together run exactly along it
-/// from end to end. Zoning may have cut alleys into it since, so it may be several pieces.
-fn find(net: &RoadNetwork, record: RoadRecord, taken: &[bool]) -> Option<Vec<RoadId>> {
+/// from end to end. Zoning may have cut alleys into it since, so it may be several pieces;
+/// each comes with whether it runs the record's way.
+fn find(net: &RoadNetwork, record: RoadRecord, taken: &[bool]) -> Option<Vec<(RoadId, bool)>> {
     let shape = record.shape();
     let r = shape_rect(shape);
     let inside = |p: Point| {
@@ -88,20 +90,24 @@ fn find(net: &RoadNetwork, record: RoadRecord, taken: &[bool]) -> Option<Vec<Roa
         let t = shape.nearest(p);
         (dist(shape.point(t), p) < EXACT_EPS).then_some(t)
     };
-    let mut pieces: Vec<(f32, NodeId, NodeId, RoadId)> = Vec::new();
+    let mut pieces: Vec<(f32, NodeId, NodeId, RoadId, bool)> = Vec::new();
     for road in net.active_roads() {
         let s = net.shape(road);
-        if taken[road as usize] || net.road_class(road) != record.class || !inside(s.a) {
+        if taken[road as usize] || !inside(s.a) {
             continue;
         }
         let (Some(t), Some(u), Some(_)) = (along(s.a), along(s.b), along(s.point(0.5))) else {
             continue;
         };
         let (a, b) = net.road_ends(road);
-        pieces.push(if t <= u {
-            (t, a, b, road)
+        let along = t <= u;
+        if net.class_along(2 * road + u32::from(!along)) != record.class {
+            continue;
+        }
+        pieces.push(if along {
+            (t, a, b, road, along)
         } else {
-            (u, b, a, road)
+            (u, b, a, road, along)
         });
     }
     pieces.sort_by(|p, q| p.0.total_cmp(&q.0));
@@ -110,5 +116,5 @@ fn find(net: &RoadNetwork, record: RoadRecord, taken: &[bool]) -> Option<Vec<Roa
     let whole = dist(node(first.1), shape.a) < EXACT_EPS
         && dist(node(last.2), shape.b) < EXACT_EPS
         && pieces.windows(2).all(|w| w[0].2 == w[1].1);
-    whole.then(|| pieces.into_iter().map(|p| p.3).collect())
+    whole.then(|| pieces.into_iter().map(|p| (p.3, p.4)).collect())
 }

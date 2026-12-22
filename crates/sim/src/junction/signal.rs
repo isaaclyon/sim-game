@@ -185,6 +185,9 @@ impl Junctions {
             let n = node as usize;
             for &l in net.out_lanes(node) {
                 let lane = reverse(l);
+                if !net.drives(lane) {
+                    continue; // Nobody drives up to it.
+                }
                 let (x, y) = net.lane_point(lane, self.stop[lane as usize], side);
                 let state = match (
                     self.group[lane as usize] == self.phase[n],

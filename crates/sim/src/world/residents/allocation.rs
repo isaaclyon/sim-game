@@ -173,28 +173,14 @@ impl World {
     /// Roads are bidirectional: a connected component is exact reachability. Rebuild only
     /// after topology changes, so nearby disconnected employers cannot starve reachable ones.
     fn refresh_resident_connectivity(&mut self) {
-        if self.residents.connectivity_version == Some(self.roads.version) {
+        let nodes = self.roads.node_count();
+        if self.residents.connectivity_version == Some(self.roads.version)
+            && self.residents.walk_component.len() == nodes
+        {
             return;
         }
-        let mut component = vec![u32::MAX; self.roads.node_count()];
-        let mut pending = Vec::new();
-        for start in 0..component.len() {
-            if component[start] != u32::MAX {
-                continue;
-            }
-            component[start] = start as u32;
-            pending.push(start as u32);
-            while let Some(node) = pending.pop() {
-                for &lane in self.roads.out_lanes(node) {
-                    let to = self.roads.lane_to[lane as usize] as usize;
-                    if component[to] == u32::MAX {
-                        component[to] = start as u32;
-                        pending.push(to as u32);
-                    }
-                }
-            }
-        }
-        self.residents.component = component;
+        self.residents.walk_component = self.roads.walk_components();
+        self.residents.component = self.roads.drive_components();
         self.residents.connectivity_version = Some(self.roads.version);
     }
 
@@ -213,6 +199,11 @@ impl World {
         let from = self.building_node(origin)?;
         let reach = self.walk_reach(c, job);
         self.refresh_resident_connectivity();
+        let component = if reach.is_some() {
+            &self.residents.walk_component
+        } else {
+            &self.residents.component
+        };
         let mut best: Option<(f32, BuildingId)> = None;
         for b in 0..self.residents.registered {
             let eligible = if job {
@@ -233,7 +224,7 @@ impl World {
                 continue;
             }
             let to = self.building_node(b as u32).unwrap();
-            if self.residents.component[from as usize] != self.residents.component[to as usize] {
+            if component[from as usize] != component[to as usize] {
                 continue;
             }
             let distance = (self.roads.node_x[from as usize] - self.roads.node_x[to as usize])

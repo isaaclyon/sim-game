@@ -1,6 +1,6 @@
 //! Which track of a main road a car takes, and where tracks meet the junction (ADR 0064).
 
-use super::{INNER_ANGLE, Junctions, OUTER_ANGLE, Turn, next_lane, wrap};
+use super::{INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, next_lane, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
@@ -12,11 +12,24 @@ pub const TRACK_PATIENCE_S: f32 = 10.0;
 const WORTH_CHANGING: usize = 3;
 
 impl Junctions {
+    /// Works out how far apart each lane's tracks meet the junction. Call after a load.
+    pub(crate) fn measure_tracks(&mut self, net: &RoadNetwork) {
+        self.inner_shift = (0..net.lane_count() as LaneId)
+            .map(|l| {
+                if net.lane_class(l).is_one_way() {
+                    2.0 * LANE_ANGLE
+                } else {
+                    OUTER_ANGLE - INNER_ANGLE
+                }
+            })
+            .collect();
+    }
+
     /// Where a movement from `track` starts on the junction circle.
     pub(super) fn chord_start(&self, track: Track) -> f32 {
         let outer = self.chord_in[track.lane as usize];
         if track.inner {
-            wrap(outer - (OUTER_ANGLE - INNER_ANGLE))
+            wrap(outer - self.inner_shift[track.lane as usize])
         } else {
             outer
         }
@@ -26,7 +39,7 @@ impl Junctions {
     pub(super) fn chord_end(&self, track: Track) -> f32 {
         let outer = self.chord_out[track.lane as usize];
         if track.inner {
-            wrap(outer + (OUTER_ANGLE - INNER_ANGLE))
+            wrap(outer + self.inner_shift[track.lane as usize])
         } else {
             outer
         }

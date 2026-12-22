@@ -408,8 +408,8 @@ roads move here from M7; highways and interchanges stay there.
    changes mid-road at first. Built ([ADR 0064](adrs/0064-four-lane-main-roads.md)),
    awaiting the browser playtest.
 3. **One-way streets**, from the town era. Cars follow the direction drawn, walkers go both ways.
-   A street that leaves buildings no way in or out by car can be built, with a warning. **ADR**
-   first.
+   A street that leaves buildings no way in or out by car can be built, with a warning. ADR 0066.
+   Built; awaiting the browser playtest.
 
 Done when: a jammed main road clears after an upgrade, and a player picks a street type for
 what will stand beside it.

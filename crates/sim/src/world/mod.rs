@@ -16,6 +16,7 @@ mod history;
 mod inspect;
 mod money;
 mod name;
+mod one_way;
 mod overlays;
 mod persist;
 mod pollution;
@@ -482,17 +483,6 @@ impl World {
             }
         }
         s
-    }
-
-    fn sync_roads(&mut self) {
-        self.roads.rebuild_adjacency();
-        self.traffic.ensure_lanes(self.roads.lane_count());
-        self.traffic
-            .merge_lost_tracks(&self.roads, &mut self.agents);
-        if self.junctions.sync(&self.roads) {
-            self.settle_turns();
-            self.traffic.wake_all();
-        }
     }
 }
 

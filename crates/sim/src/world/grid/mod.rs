@@ -54,6 +54,9 @@ struct Edge {
     b: Point,
     ends: [usize; 2],
     along_axis: bool,
+    /// Whether a one-way street on it runs from `b` to `a`. Neighbouring streets run opposite
+    /// ways, and the outer four form a loop, so every corner can be driven to and from.
+    back: bool,
 }
 
 impl Lattice {
@@ -100,6 +103,11 @@ impl Lattice {
             b: self.point(i + di, j + dj),
             ends: [index(i, j), index(i + di, j + dj)],
             along_axis: di == 1,
+            back: if di == 1 {
+                j == j1 || (j - j0) % 2 == 1
+            } else {
+                i != i1 && (i - i0) % 2 == 0
+            },
         };
         for j in j0..=j1 {
             for i in i0..i1 {
@@ -173,6 +181,9 @@ pub(crate) fn plan(net: &RoadNetwork, lattice: &Lattice, class: RoadClass, era: 
             if clear {
                 ends = moved_to;
             }
+        }
+        if class.is_one_way() && e.back {
+            ends.swap(0, 1);
         }
         // 3. Planned like a hand-drawn road; followed roads keep their class.
         let shape = Shape {

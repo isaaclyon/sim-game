@@ -28,9 +28,14 @@ pub(super) struct Cover {
     pub(super) covered: Vec<bool>,
 }
 
-/// Shortest driving distance from `from` to every node, following lane directions. Nodes
+/// Shortest driving distance from `from` to every node, or walking, whichever way cars go. Nodes
 /// past `limit` metres stay unreached. Shared by fire stations and schools (ADR 0055).
-pub(in crate::world) fn distances(roads: &RoadNetwork, from: NodeId, limit: f32) -> Vec<f32> {
+pub(in crate::world) fn distances(
+    roads: &RoadNetwork,
+    from: NodeId,
+    limit: f32,
+    walk: bool,
+) -> Vec<f32> {
     let mut dist = vec![f32::INFINITY; roads.node_count()];
     let mut heap = BinaryHeap::new();
     dist[from as usize] = 0.0;
@@ -41,6 +46,9 @@ pub(in crate::world) fn distances(roads: &RoadNetwork, from: NodeId, limit: f32)
             continue;
         }
         for &lane in roads.out_lanes(n) {
+            if !walk && !roads.drives(lane) {
+                continue;
+            }
             let to = roads.lane_to[lane as usize];
             let next = d + roads.lane_len[lane as usize];
             if next < dist[to as usize] {
@@ -92,7 +100,7 @@ impl World {
                 .collect();
             let dist = node
                 .iter()
-                .map(|n| n.map_or_else(Vec::new, |n| distances(&self.roads, n, COVER_M)))
+                .map(|n| n.map_or_else(Vec::new, |n| distances(&self.roads, n, COVER_M, false)))
                 .collect();
             let c = &mut self.fire.cover;
             (c.node, c.dist, c.dist_key) = (node, dist, Some(dist_key));
