@@ -1,6 +1,7 @@
 # 0070. People ride bikes, farther where the streets are calm
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; amended by [0072](0072-people-go-the-quickest-way.md): a quicker bus
+  wins over the bike, and the bike over a slower car
 - Date: 2026-12-22
 - Extends: [0026](0026-walking-trips-and-household-cars.md) and
   [0033](0033-single-city-state-saves.md)

@@ -195,6 +195,11 @@ test('a passenger’s card says how far along the bus trip they are', async () =
   assert.match(card(BusLeg.ToStop), /^Now: Walking to the bus to work$/m);
   assert.match(card(BusLeg.Waiting), /^Now: Waiting for the bus to work$/m);
   assert.match(card(BusLeg.Aboard), /^Now: On the bus to work\nBus: Line 2$/m);
+  assert.doesNotMatch(card(BusLeg.Aboard), /Why/);
+  Object.assign(rider, { saves: 6, savesOver: 1 });
+  assert.match(card(BusLeg.Aboard), /^Bus: Line 2\nWhy: 6 min quicker than walking$/m);
+  rider.savesOver = 3;
+  assert.match(card(BusLeg.None), /^Why: Quicker than driving$/m);
 });
 
 test('lines sharing a road are drawn side by side', () => {

@@ -1,6 +1,7 @@
 # 0069. Bus lines are roadside stops, and buses drive in the traffic
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; how people choose a bus superseded by
+  [0072](0072-people-go-the-quickest-way.md)
 - Date: 2026-12-22
 - Extends: [0026](0026-walking-trips-and-household-cars.md),
   [0051](0051-road-edit-history-revised.md) and

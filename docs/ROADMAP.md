@@ -599,7 +599,8 @@ The village becomes a town, with councilors as an optional helper for players wh
   ones. Mark buildings or areas as heritage to protect them.
 - **Era-tied transit.** The town era brings buses and trams, with simple stops and lines.
   Buses are in ([ADR 0069](adrs/0069-bus-lines-of-roadside-stops.md)): lines of roadside stops,
-  1 to 6 buses each, driving in ordinary traffic. Trams, transfers and bus lanes are not.
+  1 to 6 buses each, driving in ordinary traffic. People take one when it is the quickest way
+  ([ADR 0072](adrs/0072-people-go-the-quickest-way.md)). Trams, transfers and bus lanes are not.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
   roads and zones inside it over time. Their plans show as ghosts as they build; you can
