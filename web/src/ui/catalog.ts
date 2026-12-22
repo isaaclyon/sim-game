@@ -25,8 +25,6 @@ export type Tool =
 /** What an option changes on the tool in use. */
 export type OptionAction =
   | { kind: 'roadMode'; mode: RoadMode }
-  /** Back from upgrading to drawing roads, in the shape last used. */
-  | { kind: 'buildRoads' }
   | { kind: 'snap'; flag: number }
   | { kind: 'gridCell'; cell: number };
 
@@ -91,8 +89,6 @@ export interface Option {
   key?: string;
   action: OptionAction;
   icon?: IconName;
-  /** Options before the others in a set of their own, such as Build new and Upgrade. */
-  first?: boolean;
   /** Options sharing a group sit behind one button that opens them, such as Snaps. */
   group?: string;
 }
@@ -102,8 +98,6 @@ export interface Category {
   label: string;
   tip: string;
   icon: Picture;
-  /** What one of its items is called when swapping it: `Change road`. */
-  noun: string;
   /** ID in index.html of the figure shown at the head of its board. */
   figure?: string;
   /** A category with no items is not shown. */
@@ -178,7 +172,6 @@ export const CATEGORIES: Category[] = [
     label: 'Roads',
     tip: 'Streets, some with bike lanes, one-way or for walkers only, and main roads',
     icon: { kind: 'icon', name: 'roads' },
-    noun: 'road',
     items: [
       {
         id: 'street',
@@ -232,20 +225,6 @@ export const CATEGORIES: Category[] = [
     ],
     options: [
       {
-        id: 'build-road',
-        label: 'Build new',
-        tip: 'Draw new roads.',
-        first: true,
-        action: { kind: 'buildRoads' },
-      },
-      {
-        id: 'upgrade-road',
-        label: 'Upgrade',
-        tip: 'Click a road to give it the chosen type; alleys become streets.',
-        first: true,
-        action: { kind: 'roadMode', mode: 'upgrade' },
-      },
-      {
         id: 'straight',
         icon: 'straight',
         label: 'Straight',
@@ -276,6 +255,13 @@ export const CATEGORIES: Category[] = [
         action: { kind: 'roadMode', mode: 'grid' },
       },
       {
+        id: 'upgrade-road',
+        icon: 'upgrade',
+        label: 'Upgrade',
+        tip: 'Click a road to give it the chosen type; alleys become streets.',
+        action: { kind: 'roadMode', mode: 'upgrade' },
+      },
+      {
         id: 'snap-angle',
         label: 'Angle',
         tip: 'Snap to 15° steps from the road you start on.',
@@ -304,7 +290,6 @@ export const CATEGORIES: Category[] = [
     label: 'Zones',
     tip: 'Paint where homes, shops and industry may grow',
     icon: { kind: 'icon', name: 'zones' },
-    noun: 'zone',
     items: [
       zone('Homes', 'houses', 'Houses', Zone.ResidentialLow, 'Z', 'Low-density homes.'),
       zone('Homes', 'apartments', 'Apartments', Zone.ResidentialHigh, 'Z twice', 'Dense homes.'),
@@ -335,7 +320,6 @@ export const CATEGORIES: Category[] = [
     label: 'Power',
     tip: 'Plants and power lines',
     icon: { kind: 'icon', name: 'power' },
-    noun: 'piece',
     figure: 'power',
     items: [
       plant(
@@ -403,7 +387,6 @@ export const CATEGORIES: Category[] = [
     label: 'Water',
     tip: 'Pumps and water towers; pipes follow roads',
     icon: { kind: 'icon', name: 'water' },
-    noun: 'piece',
     figure: 'water',
     items: [
       water(
@@ -427,7 +410,6 @@ export const CATEGORIES: Category[] = [
     label: 'Services',
     tip: 'Fire stations and schools; police and health later',
     icon: { kind: 'station' },
-    noun: 'building',
     figure: 'fire',
     items: [
       {
@@ -458,13 +440,12 @@ export const CATEGORIES: Category[] = [
     label: 'Transit',
     tip: 'Bus lines; trains later',
     icon: { kind: 'bus' },
-    noun: 'line',
     items: [
       {
         id: 'bus-line',
         group: 'Buses',
         label: 'Bus line',
-        tip: 'Click stop after stop beside roads; buses drive there and back, and people ride instead of driving.',
+        tip: 'Click stop after stop beside roads; buses drive there and back, and people ride instead of driving. Right-click ends a line.',
         picture: { kind: 'stop' },
         tool: { kind: 'stop' },
       },
@@ -476,7 +457,6 @@ export const CATEGORIES: Category[] = [
     label: 'Councilors',
     tip: 'Helpers who build districts for you',
     icon: { kind: 'icon', name: 'zones' },
-    noun: 'councilor',
     items: [],
   },
 ];

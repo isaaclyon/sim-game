@@ -124,12 +124,12 @@ fn a_cut_school_keeps_its_pupils_takes_no_more_and_lets_teachers_go() {
     assert!(set(&mut w, at, 6));
     run(&mut w, 6_000);
     let (pupils, staff) = (w.schools.pupils[0], w.residents.workers[b]);
-    assert_eq!(w.residents.jobs[b], 12);
-    assert!(staff > 2, "{staff} teachers");
+    assert_eq!(w.residents.jobs[b], 24);
+    assert!(staff > 4, "{staff} teachers");
     let upkeep = w.money().upkeep;
     assert!(set(&mut w, at, 1));
     assert_eq!(w.money().upkeep, upkeep - 5 * 60);
-    assert_eq!((w.residents.jobs[b], w.residents.workers[b]), (2, 2));
+    assert_eq!((w.residents.jobs[b], w.residents.workers[b]), (4, 4));
     assert_eq!(w.schools.pupils[0], pupils, "nobody loses a seat");
     let copy = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(copy.state_hash(), w.state_hash());
@@ -151,4 +151,36 @@ fn a_cut_school_keeps_its_pupils_takes_no_more_and_lets_teachers_go() {
     assert_eq!(w.schools.blocks[1], 1);
     assert_eq!(w.fire.station_trucks[1], 4);
     assert_eq!(w.fire_stats().trucks, 4);
+}
+
+#[test]
+fn a_city_saved_with_smaller_schools_hires_teachers_and_seats_waiting_children() {
+    let mut w = town();
+    w.citizens.walk_limit.fill(1e6);
+    run(&mut w, 12_000);
+    w.citizens.walk_limit.fill(1e6);
+    let b = w.schools.building[0] as usize;
+    // As an older build left it: few teacher jobs, and children nobody had room for.
+    let (jobs, at) = (w.residents.jobs[b], w.schools.footprint(0).centre);
+    let units = w.schools.blocks[0];
+    assert!(set(&mut w, at, 1));
+    w.schools.blocks[0] = units;
+    assert!(w.residents.jobs[b] < jobs);
+    let kids: Vec<_> = (0..w.citizens.active.len() as u32)
+        .filter(|&c| w.schools.school_of(c).is_some())
+        .collect();
+    kids.iter().for_each(|&c| w.leave_school(c));
+    w.tick();
+    kids.iter().for_each(|&c| w.leave_school(c));
+    let mut old = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(old.residents.jobs[b], jobs);
+    // The job totals follow, or its next save would not open.
+    World::load(&old.save().unwrap()).unwrap();
+    old.tick();
+    assert!(
+        old.schools.pupils[0] > 0,
+        "seated without another school or road"
+    );
+    assert!(set(&mut old, at, 1));
+    World::load(&old.save().unwrap()).unwrap();
 }

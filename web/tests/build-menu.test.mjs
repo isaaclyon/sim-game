@@ -32,7 +32,7 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
   const item = el['test-turbine'];
   assert.equal(item.localName, 'button');
   assert.equal(item.attributes['aria-label'], 'Test turbine');
-  assert.match(item.title, /^Test turbine\nAn item added by one list entry\.$/);
+  assert.match(item.getAttribute('data-tip'), /^Test turbine\nAn item added by one list entry\.$/);
   assert.equal(item.querySelector('img').attributes.alt, 'Test turbine');
   assert.ok(
     t.pictures.asked[0].some((p) => p.kind === 'plant' && p.plant === PlantKind.Wind),
@@ -42,7 +42,7 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
   assert.ok(pressed(t, 'test-turbine'));
   assert.equal(el['items-councilors'].hidden, true, 'its board folds to a strip');
   assert.equal(el['build-options'].hidden, false);
-  assert.match(el['strip-current'].textContent, /Test turbineChange councilor/);
+  assert.match(el['strip-current'].textContent, /^Test turbine/);
   t.move(10, 20);
   const ask = last(t, 'previewPlant');
   assert.deepEqual([ask.kind, ask.x, ask.y], [PlantKind.Wind, 10, 20]);
@@ -86,8 +86,11 @@ test('a category opens its items without starting a tool; an item starts one', a
   t.key('Tab');
   assert.equal(el['items-zones'].hidden, true, 'and folds it');
   const [houses, flats] = el['strip-siblings'].querySelectorAll('button');
-  assert.deepEqual([houses.textContent, flats.textContent], ['Houses', 'Apartments']);
+  const named = [houses, flats].map((b) => b.getAttribute('aria-label'));
+  assert.deepEqual(named, ['Houses', 'Apartments'], 'pictures with names');
+  houses.focus();
   t.press(houses);
+  assert.equal(t.document.activeElement, houses, 'the keyboard keeps its place');
   assert.ok(pressed(t, 'houses'), 'a near neighbour is one click away');
   t.key('Escape');
   assert.equal(el['build-hint'].textContent, '');
@@ -221,6 +224,12 @@ test('every control has an accessible name, is a native control, and shows its p
   const buttons = menu.querySelectorAll('button[aria-label]:not(.history-button)');
   assert.ok(buttons.length >= 22, 'every category, item and Clear');
   for (const b of buttons) {
+    if (b.id === 'strip-current') continue;
+    if (b.id === 'block-size') continue; // its choices are lengths, so it says so in words
+    if (b.closest('#build-options')) {
+      assert.ok(b.querySelector('.lanes, img, svg'), `${b.id} is a picture`);
+      continue;
+    }
     if (b.closest('#items-roads')) {
       assert.ok(b.querySelector('.lanes'), `${b.id} shows its lanes`);
       continue;

@@ -148,7 +148,7 @@ impl World {
     }
 
     /// A child comes of age: looks for work, goes about the day and wants a home of their own.
-    fn grow_up(&mut self, c: CitizenId) {
+    pub(in crate::world) fn grow_up(&mut self, c: CitizenId) {
         let i = c as usize;
         if !self.citizens.active[i] || !self.citizens.child[i] {
             return;
@@ -159,7 +159,10 @@ impl World {
         let deadline = self.totals.tick + self.days_to_ticks(MOVE_OUT_DAYS);
         self.citizens.move_by[i] = deadline;
         self.residents.movers.insert((deadline, c));
-        self.schedule_day(c);
+        // One out, or in class, keeps the plan they have; getting home plans the rest.
+        if self.idle_at_home(c) {
+            self.schedule_day(c);
+        }
         self.schedule_search(c, 1.0);
     }
 

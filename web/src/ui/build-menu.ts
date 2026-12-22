@@ -14,10 +14,11 @@ import {
   type Tool,
   unlockEra,
 } from './catalog';
-import { h, press, tooltip } from './dom';
+import { h, press, setTip, tooltip } from './dom';
 import { dollars } from './figures';
 import { Find } from './find';
-import { itemPrice, lockedText, priceText } from './hints';
+import type { HintLine } from './hint-line';
+import { factsText, givesText, itemPrice, lockedText, priceText } from './hints';
 import { OptionStrip } from './option-strip';
 import type { Popovers } from './popover';
 import { roadLanes } from './road-lanes';
@@ -61,7 +62,7 @@ interface ItemButton {
 
 export class BuildMenu {
   /** The one-line hint in the strip; the tools write to it. */
-  readonly hint: HTMLElement;
+  readonly hint: HintLine;
   /** The category bar, which undo and redo join at its end. */
   readonly bar: HTMLElement;
   /** The open category. Its board shows while `unfolded`, else its tool's strip. */
@@ -196,6 +197,7 @@ export class BuildMenu {
   setPictures(urls: Map<string, string>) {
     this.urls = urls;
     for (const [picture, img] of this.images) showPicture(img, urls.get(pictureKey(picture)));
+    this.strip.repaint();
   }
 
   private pick(item: Item) {
@@ -228,10 +230,10 @@ export class BuildMenu {
     this.find.button.hidden = this.open === null || !this.unfolded;
     for (const { item, button } of this.items) press(button, sameTool(item.tool, s.tool));
     const using = this.categoryOf(s.tool);
-    const near = this.categories.find((c) => c.id === using)?.items ?? [this.bulldoze];
-    const item = near.find((i) => sameTool(i.tool, s.tool)) ?? null;
     // The hint stays up without a tool when it says why a locked tool was refused.
-    this.strip.show(item, using, s, s.tool ? !this.unfolded : !!this.hint.textContent);
+    const c = this.categories.find((x) => x.id === using);
+    const item = c?.items.find((i) => sameTool(i.tool, s.tool)) ?? null;
+    this.strip.show(item, using, s, s.tool ? !this.unfolded : !this.hint.empty);
     // Focus in a board that just closed moves to its category, so the keyboard keeps its place.
     // A panel closed with the strip has handed its focus to the strip, so look again.
     const now = document.activeElement as HTMLElement | null;
@@ -273,7 +275,7 @@ export class BuildMenu {
 
   private categoryButton(c: Category) {
     const b = this.barButton(`category-${c.id}`, c.label, c.icon, this.needMark(c.items), {
-      title: tooltip(c.label, c.tip),
+      'data-tip': tooltip(c.label, c.tip),
       'aria-expanded': 'false',
       'aria-controls': `items-${c.id}`,
     });
@@ -291,7 +293,7 @@ export class BuildMenu {
     const need = diamond();
     need.hidden = true;
     const button = this.barButton(item.id, item.label, item.picture, need, {
-      title: tooltip(item.label, item.tip, item.key),
+      'data-tip': tooltip(item.label, item.tip, item.key),
       'aria-pressed': 'false',
       'aria-keyshortcuts': shortcut(item.key),
     });
@@ -343,8 +345,12 @@ export class BuildMenu {
         : price
           ? [` ${priceText(price, item.tool)}`, price === 'free' ? 'Free' : dollars(price.cost)]
           : ['', ''];
-      button.title = tooltip(item.label, `${item.tip}${more}`, item.key);
+      const tip = tooltip(item.label, `${item.tip}${more}`, item.key);
+      setTip(button, tip);
       if (tag) tag.textContent = short;
+      const gives = !locked && price && price !== 'free' ? givesText(price) : '';
+      if (gives) tag?.append(h('span', { class: 'gives' }, gives));
+      this.strip.describe(item, tip, locked, locked ? short : factsText(price, item.tool));
     }
   }
 
@@ -389,7 +395,7 @@ export class BuildMenu {
         'aria-label': item.label,
         'aria-pressed': 'false',
         'aria-keyshortcuts': shortcut(item.key),
-        title: tooltip(item.label, item.tip, item.key),
+        'data-tip': tooltip(item.label, item.tip, item.key),
       },
       h('span', { class: 'frame' }, art),
       h('span', { class: 'label' }, item.label),

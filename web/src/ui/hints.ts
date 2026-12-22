@@ -1,8 +1,8 @@
-// The one-line hint in the build menu's options row, shown while a tool is in use.
+// What the build strip's line of words says while a tool is in use (`hint-line.ts`).
 import { type PlantPrice, type Price, type Prices, RoadClass, Zone } from '../protocol';
 import type { Tool } from './catalog';
-import { dollars } from './figures';
-import { plantWords } from './plant-words';
+import { dollars, fmt } from './figures';
+import { plantFacts, plantWords } from './plant-words';
 
 /** The sim's quote for the previewed road (ADR 0036), and how many existing roads it would
  * change to the drawn class (ADR 0048) and buildings it would cut off by car (ADR 0066). */
@@ -31,7 +31,7 @@ function changeText(quote: Quote, road: RoadClass) {
   if (!n) return '';
   const roads = n === 1 ? '1 road' : `${n} roads`;
   const verb = road === RoadClass.Main ? 'Upgrades' : 'Changes';
-  return `${verb} ${roads} to ${ROAD_NAMES[road].toLowerCase()}. `;
+  return `${verb} ${roads} to ${ROAD_NAMES[road].toLowerCase()}.`;
 }
 
 /** The price alone, for the sign by the cursor: `$1,280`, or that the city is short. */
@@ -47,13 +47,6 @@ export function cutOffText(quote: Quote) {
   return `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car`;
 }
 
-function costText(quote: Quote) {
-  if (!quote || quote.cost === null) return '';
-  return quote.affordable
-    ? `Costs ${dollars(quote.cost)}. `
-    : `Not enough money: costs ${dollars(quote.cost)}. `;
-}
-
 const STAGES = {
   start: 'Click the road start.',
   control: 'Click the bend control point, then the road end.',
@@ -63,41 +56,40 @@ const STAGES = {
   area: 'Move to stretch the grid in whole blocks, then click to build.',
 };
 
-/** Help for the road and bulldoze tools; empty when neither is active. */
-export function roadHelpText(
-  tool: 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null,
+/** A hint: what the player should know now, and how to use the tool, for those new to it. */
+export type Hint = [news: string, how: string];
+
+/** Help for the road and bulldoze tools. Prices and warnings are on the sign by the cursor. */
+export function roadHelp(
+  tool: 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze',
   stage: keyof typeof STAGES,
-  building: boolean,
   road: RoadClass,
-  refused: boolean,
+  refused: 'shape' | 'money' | null,
   quote: Quote,
-) {
-  if (tool === 'bulldoze')
-    return 'Click a highlighted road, building or power piece to remove it. Esc or right-click cancels.';
-  if (!tool) return '';
-  const cutOff = cutOffText(quote);
-  const warning = cutOff && `${cutOff}. `;
-  if (tool === 'upgrade')
-    return `${warning}${costText(quote)}Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}${road === RoadClass.OneWay ? ', again to turn it round' : ''}. Esc or right-click cancels.`;
-  if (building) return tool === 'grid' ? 'Building grid…' : 'Building road…';
-  const problem = refused
-    ? tool === 'continuous'
-      ? 'Cannot build here. Move the end ahead, away from overlaps or short joins. '
+): Hint {
+  if (tool === 'bulldoze') return ['', 'Click a highlighted road, building or power piece.'];
+  if (tool === 'upgrade') {
+    const again = road === RoadClass.OneWay ? ', again to turn it round' : '';
+    return ['', `Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}${again}.`];
+  }
+  const problem =
+    tool === 'continuous'
+      ? 'Cannot build here. Move the end ahead, away from overlaps or short joins.'
       : tool === 'grid'
-        ? 'Nothing to build here. Move the grid off the roads in its way. '
-        : 'Cannot build here. Move the end away from overlaps or short joins. '
-    : `${warning}${changeText(quote, road)}${costText(quote)}`;
-  // The plain street goes without saying.
-  const name = road === RoadClass.Street ? '' : `${ROAD_NAMES[road]}. `;
-  return `${name}${problem}${STAGES[stage]} Hold Shift to place freely. Esc or right-click cancels.`;
+        ? 'Nothing to build here. Move the grid off the roads in its way.'
+        : 'Cannot build here. Move the end away from overlaps or short joins.';
+  const news = { shape: problem, money: `${quoteText(quote)}.` };
+  return [
+    refused ? news[refused] : changeText(quote, road),
+    `${STAGES[stage]} Shift places freely.`,
+  ];
 }
 
-/** Help for the zone brushes; empty when none is active. */
-export function zoneHelpText(zone: Zone | null) {
-  if (zone === null) return '';
-  if (zone === Zone.None)
-    return 'Click a block or drag a rectangle to remove zoning. Esc or right-click stops.';
-  return 'Click a block to fill it, or drag a rectangle to paint. Press the zone key again for the next kind. Esc or right-click stops.';
+/** How to use the zone brushes. */
+export function zoneHelp(zone: Zone) {
+  return zone === Zone.None
+    ? 'Click a block or drag a rectangle to remove zoning.'
+    : 'Click a block to fill it, or drag a rectangle.';
 }
 
 /** What an item costs, for its tooltip: build cost and upkeep, or Free; null for roads and
@@ -131,11 +123,30 @@ export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
   }
 }
 
-/** The start of a placement tool's hint: its name and price, or that the city cannot pay. */
-export function placeText(name: string, price: Price | undefined, affordable: boolean) {
-  if (!price) return `${name}:`;
-  if (!affordable) return `Not enough money: a ${name.toLowerCase()} costs ${dollars(price.cost)}.`;
-  return `${name}: ${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour.`;
+/** `510 seats`. */
+export const seatsText = (seats: number) => `${fmt(seats)} seats`;
+
+/** What an item gives for its price: a school's seats, a plant's power; empty for the rest. */
+export function givesText(price: Price) {
+  if (price.seats) return seatsText(price.seats);
+  return 'capacity' in price ? plantFacts(price as PlantPrice) : '';
+}
+
+/** What to know about an item before placing it, for the strip: `$4,000, then $180 an hour`. */
+export function factsText(price: Price | 'free' | null, tool: Tool | null) {
+  if (price === null) return '';
+  if (price === 'free') return 'Free';
+  if (tool?.kind === 'stop')
+    return `${dollars(price.cost)} a stop, ${dollars(price.upkeep)} an hour a line`;
+  const cost = `${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour`;
+  const gives = givesText(price);
+  return gives ? `${gives}. ${cost}` : cost;
+}
+
+/** Says so when the city cannot pay for a placement; its price is beside its name. */
+export function shortText(name: string, price: Price | undefined, affordable: boolean) {
+  if (affordable || !price) return '';
+  return `Not enough money: a ${name.toLowerCase()} costs ${dollars(price.cost)}.`;
 }
 
 /** What a bus line is called: the sim counts from 0. */
@@ -143,18 +154,20 @@ export const lineName = (line: number) => `Line ${line + 1}`;
 
 /** Help for the bus line tool: `line` is the one being drawn, and `joins` one whose stop is
  * under the cursor. */
-export function stopHelpText(
+export function stopHelp(
   line: string | null,
   joins: string | null,
   price: Price | undefined,
   affordable: boolean,
-) {
-  if (joins) return `Click to add stops to ${joins.toLowerCase()}. Esc stops.`;
-  if (!affordable && price) return `Not enough money: a bus stop costs ${dollars(price.cost)}.`;
-  const cost = price ? `${dollars(price.cost)} a stop. ` : '';
+): Hint {
+  if (joins) return [`Adds stops to ${joins.toLowerCase()}.`, 'Click its stop.'];
+  const short = shortText('Bus stop', price, affordable);
   if (line)
-    return `${line}: ${cost}Click beside a road for its next stop. Right-click ends the line, Esc stops.`;
-  return `New bus line: ${cost}Click beside a road for its first stop, or on a stop to add to its line. Esc stops.`;
+    return [
+      short || `${line}.`,
+      'Click beside a road for its next stop. Right-click ends the line.',
+    ];
+  return [short, 'Click beside a road to start a line, or on a stop to add to its line.'];
 }
 
 /** Why a locked tool cannot be used yet (ADR 0059): it waits for the town. */

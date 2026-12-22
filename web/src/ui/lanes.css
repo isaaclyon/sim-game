@@ -8,7 +8,8 @@
   box-shadow: 0 0 0 1.5px var(--white);
   overflow: hidden;
 }
-.item[aria-pressed="true"] .lanes {
+.item[aria-pressed="true"] .lanes,
+.tile[aria-pressed="true"] .lanes {
   box-shadow: 0 0 0 1.5px var(--ink);
 }
 .lanes i {

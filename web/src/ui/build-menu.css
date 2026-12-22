@@ -174,6 +174,9 @@
   font-weight: 600;
   color: var(--soft);
 }
+.item .gives {
+  display: block;
+}
 .item[aria-pressed="true"] .price {
   color: var(--ink-soft);
 }
@@ -206,6 +209,10 @@
 .strip-row:not(:has(> :not([hidden]))) {
   display: none;
 }
+/* Nothing to pick and nothing to say, such as a bulldozer already learnt. */
+.strip:not(:has(.strip-row > :not([hidden]))):has(.hint:empty) {
+  display: none;
+}
 .strip .divider {
   width: 2px;
   height: 40px;
@@ -217,7 +224,8 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 3px 12px 3px 6px;
+  min-height: 46px;
+  padding: 3px 12px;
   border-radius: 7px;
   font-size: 16px;
   line-height: 1.2;
@@ -226,20 +234,25 @@
 .current:hover {
   background: var(--lit);
 }
-.current .art {
+.strip .options .tile {
   display: grid;
   place-items: center;
-  width: 74px;
-  height: 46px;
+  width: 70px;
+  height: 50px;
+  padding: 0;
 }
-.current .picture {
-  width: 74px;
-  height: 46px;
+.tile .picture {
+  width: 62px;
+  height: 42px;
   object-fit: contain;
 }
-.current .art .lanes {
-  width: 70px;
-  height: 38px;
+.tile .lanes {
+  width: 58px;
+  height: 34px;
+}
+/* Waits for a later era, as on the board. */
+.tile[aria-disabled="true"] > * {
+  opacity: 0.45;
 }
 .current small {
   display: block;
@@ -247,6 +260,9 @@
   font-size: 13px;
   font-weight: 600;
   color: var(--soft);
+}
+.current small:empty {
+  display: none;
 }
 kbd {
   padding: 3px 6px 0;
@@ -400,6 +416,9 @@ kbd {
 }
 
 @media (max-width: 860px) {
+  .strip .divider {
+    display: none;
+  }
   .bar-button {
     width: 66px;
     font-size: 13px;

@@ -11,39 +11,40 @@
     <link rel="stylesheet" href="/src/ui/card.css" />
     <link rel="stylesheet" href="/src/ui/lanes.css" />
     <link rel="stylesheet" href="/src/ui/build-menu.css" />
+    <link rel="stylesheet" href="/src/ui/tips.css" />
   </head>
   <body>
     <header id="top-bar" class="top-signs">
       <div class="sign city-sign">
         <div class="stack">
-          <div id="clock" class="big" aria-live="off">Day 1, 06:00</div>
-          <button type="button" id="population" class="quiet" aria-expanded="false" aria-controls="population-panel" title="Population details">
+          <div id="clock" class="big" aria-live="off" data-tip="Day and time&#10;A day lasts 80 minutes at normal speed.">Day 1, 06:00</div>
+          <button type="button" id="population" class="quiet" aria-expanded="false" aria-controls="population-panel" data-tip="People&#10;Who lives here, how they feel and how they get around.">
             <span id="population-value">Nobody lives here yet</span>
           </button>
         </div>
         <fieldset class="speeds" aria-label="Speed">
-          <button type="button" id="speed-0" aria-pressed="false" aria-label="Pause" title="Pause (Space)">
+          <button type="button" id="speed-0" aria-pressed="false" aria-label="Pause" data-tip="Pause&#10;Key: Space">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.5" /></svg>
           </button>
-          <button type="button" id="speed-1" aria-pressed="true" title="Normal speed (1)">1</button>
-          <button type="button" id="speed-3" aria-pressed="false" title="Three times as fast (2)">3</button>
-          <button type="button" id="speed-10" aria-pressed="false" title="Ten times as fast (3)">10</button>
+          <button type="button" id="speed-1" aria-pressed="true" data-tip="Normal speed&#10;Key: 1">1</button>
+          <button type="button" id="speed-3" aria-pressed="false" data-tip="Three times as fast&#10;Key: 2">3</button>
+          <button type="button" id="speed-10" aria-pressed="false" data-tip="Ten times as fast&#10;Key: 3">10</button>
         </fieldset>
-        <button type="button" id="money" class="stack" aria-expanded="false" aria-controls="money-panel" title="Money details">
+        <button type="button" id="money" class="stack" aria-expanded="false" aria-controls="money-panel" data-tip="Money&#10;What comes in and what goes out, each hour.">
           <span id="money-value" class="big">$0</span>
           <span id="money-rate" class="small">+$0 an hour</span>
         </button>
       </div>
       <div class="sign info wants-sign">
-        <button type="button" id="save-badge" class="save-badge" aria-controls="menu" title="Saving and sharing" hidden></button>
-        <button type="button" id="wants" class="stack" aria-expanded="false" aria-controls="wants-panel" title="What the town wants built">
+        <button type="button" id="save-badge" class="save-badge" aria-controls="menu" data-tip="Saving and sharing&#10;Opens the menu." hidden></button>
+        <button type="button" id="wants" class="stack" aria-expanded="false" aria-controls="wants-panel" data-tip="What the town wants&#10;How much people want homes, shops and industry.">
           <span id="wants-label" class="small">First it needs</span>
           <span id="wants-value" class="medium">Somewhere to live</span>
         </button>
-        <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" title="Views: land value, traffic, power and more (P, T, O)">
+        <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" data-tip="Views&#10;Colours the map by land value, traffic, power and more. P steps through them.">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></svg>
         </button>
-        <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu: save, share, sound and controls">
+        <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-tip="Menu&#10;Save, share, sound and controls.">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
       </div>
@@ -65,7 +66,7 @@
 
     <section id="view-key" class="sign info view-key" aria-labelledby="view-title" hidden>
       <h2 id="view-title">View</h2>
-      <button type="button" id="view-close" class="icon-button corner" aria-label="Close view" title="Close view">
+      <button type="button" id="view-close" class="icon-button corner" aria-label="Close view" data-tip="Close view">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
       <div id="view-scale"></div>
@@ -83,9 +84,9 @@
         <dt>Residents</dt><dd id="pop-residents">0</dd>
         <dt>Adults</dt><dd id="pop-adults">0</dd>
         <dt>Children</dt><dd id="pop-children">0</dd>
-        <dt>Adults out of work</dt><dd id="pop-unemployed">0</dd>
-        <dt>Children without a school</dt><dd id="pop-unschooled">0</dd>
-        <dt>Happiness</dt><dd id="pop-happiness">nobody yet</dd>
+        <dt data-tip="Adults out of work&#10;Adults without a job.">Adults out of work</dt><dd id="pop-unemployed">0</dd>
+        <dt data-tip="Children without a school&#10;No school for their age has a free seat in reach.">Children without a school</dt><dd id="pop-unschooled">0</dd>
+        <dt data-tip="Happiness&#10;The average mood of everyone who lives here.">Happiness</dt><dd id="pop-happiness">nobody yet</dd>
       </dl>
       <h3>Most common complaints</h3>
       <p id="pop-complaints">none</p>
@@ -97,7 +98,7 @@
         <dt>Walking</dt><dd id="pop-walking">0</dd>
         <dt>Cycling</dt><dd id="pop-cycling">0</dd>
         <dt>Parked cars</dt><dd id="pop-parked">0</dd>
-        <dt>Trips made</dt><dd id="pop-trips">0</dd>
+        <dt data-tip="Trips made&#10;Trips finished since the town began, on foot, by bike, bus and car.">Trips made</dt><dd id="pop-trips">0</dd>
       </dl>
     </section>
 
@@ -105,12 +106,12 @@
       <h2 id="money-title">Money</h2>
       <dl class="rows">
         <dt>Balance</dt><dd id="money-balance">$0</dd>
-        <dt>Home taxes</dt><dd id="money-home-taxes">+$0/h</dd>
-        <dt>Job taxes</dt><dd id="money-job-taxes">+$0/h</dd>
-        <dt>Grant</dt><dd id="money-grant">+$0/h</dd>
-        <dt>Roads and services</dt><dd id="money-upkeep">-$0/h</dd>
-        <dt>Power and water</dt><dd id="money-utilities">-$0/h</dd>
-        <dt class="total">Net</dt><dd id="money-net" class="total">+$0/h</dd>
+        <dt data-tip="Home taxes&#10;What adults pay for where they live. Better spots pay more.">Home taxes</dt><dd id="money-home-taxes">+$0/h</dd>
+        <dt data-tip="Job taxes&#10;What filled jobs pay.">Job taxes</dt><dd id="money-job-taxes">+$0/h</dd>
+        <dt data-tip="Grant&#10;A flat sum every town gets.">Grant</dt><dd id="money-grant">+$0/h</dd>
+        <dt data-tip="Roads and services&#10;Keeping up roads, fire stations, schools and buses.">Roads and services</dt><dd id="money-upkeep">-$0/h</dd>
+        <dt data-tip="Power and water&#10;Running plants, pumps and towers.">Power and water</dt><dd id="money-utilities">-$0/h</dd>
+        <dt class="total" data-tip="Net&#10;What the balance gains or loses each hour.">Net</dt><dd id="money-net" class="total">+$0/h</dd>
       </dl>
       <p id="money-debt" class="warning" hidden>The town is in debt. No new roads until the balance is above zero.</p>
     </section>
@@ -128,19 +129,19 @@
 
     <!-- Each figure sits at the head of its board in the build menu. -->
     <div id="figures" hidden>
-      <button type="button" id="power" class="figure" aria-expanded="false" aria-controls="power-panel" title="Power details">Power used <span id="power-value">0%</span></button>
-      <button type="button" id="water" class="figure" aria-expanded="false" aria-controls="water-panel" title="Water details">Water used <span id="water-value">0%</span></button>
-      <button type="button" id="fire" class="figure" aria-expanded="false" aria-controls="fire-panel" title="Fire details">Fire <span id="fire-value">No fires yet</span></button>
+      <button type="button" id="power" class="figure" aria-expanded="false" aria-controls="power-panel" data-tip="Power&#10;Needed and available, and who goes without.">Power used <span id="power-value">0%</span></button>
+      <button type="button" id="water" class="figure" aria-expanded="false" aria-controls="water-panel" data-tip="Water&#10;Needed, pumped and stored, and who goes without.">Water used <span id="water-value">0%</span></button>
+      <button type="button" id="fire" class="figure" aria-expanded="false" aria-controls="fire-panel" data-tip="Fire&#10;Stations, trucks and what is burning.">Fire <span id="fire-value">No fires yet</span></button>
     </div>
 
     <section id="power-panel" class="sign panel" aria-label="Power details" hidden>
       <h2 id="power-title">Power</h2>
       <div class="meter" aria-hidden="true"><span id="power-meter-fill" class="meter-fill"></span><span id="power-meter-over" class="meter-over"></span><span id="power-meter-mark" class="meter-mark"></span></div>
       <dl class="rows">
-        <dt>Needed</dt><dd id="power-needed">0</dd>
-        <dt>Available</dt><dd id="power-available">0</dd>
-        <dt id="power-batteries-name" hidden>Batteries</dt><dd id="power-batteries" hidden></dd>
-        <dt id="power-fuel-name" hidden>Gas fuel</dt><dd id="power-fuel" hidden></dd>
+        <dt data-tip="Needed&#10;What everything standing would use now.">Needed</dt><dd id="power-needed">0</dd>
+        <dt data-tip="Available&#10;What connected plants and batteries can give now, plus the starter power every town has.">Available</dt><dd id="power-available">0</dd>
+        <dt id="power-batteries-name" data-tip="Batteries&#10;How full they are together, and what they give or take now." hidden>Batteries</dt><dd id="power-batteries" hidden></dd>
+        <dt id="power-fuel-name" data-tip="Gas fuel&#10;What gas plants burn now. They run only when the rest falls short." hidden>Gas fuel</dt><dd id="power-fuel" hidden></dd>
       </dl>
       <p id="power-unpowered" hidden></p>
       <p id="power-waiting" hidden></p>
@@ -151,8 +152,8 @@
       <h2 id="water-title">Water</h2>
       <dl class="rows">
         <dt>Needed</dt><dd id="water-needed">0</dd>
-        <dt>Pumped</dt><dd id="water-pumped">0</dd>
-        <dt>In towers</dt><dd id="water-stored">0 of 0</dd>
+        <dt data-tip="Pumped&#10;What the pumps give now.">Pumped</dt><dd id="water-pumped">0</dd>
+        <dt data-tip="In towers&#10;Spare water the towers keep for shortages.">In towers</dt><dd id="water-stored">0 of 0</dd>
       </dl>
       <p id="water-dry" hidden></p>
       <p id="water-waiting" hidden></p>
@@ -163,28 +164,28 @@
       <h2 id="fire-title">Fire</h2>
       <dl class="rows">
         <dt>Stations</dt><dd id="fire-stations">0</dd>
-        <dt>Trucks</dt><dd id="fire-trucks">0 of 0 free</dd>
+        <dt data-tip="Trucks&#10;Trucks at their station, ready to go.">Trucks</dt><dd id="fire-trucks">0 of 0 free</dd>
         <dt>Burning</dt><dd id="fire-burning">0</dd>
-        <dt>Buildings covered</dt><dd id="fire-covered">0</dd>
+        <dt data-tip="Buildings covered&#10;Buildings a station can reach in time.">Buildings covered</dt><dd id="fire-covered">0</dd>
         <dt>Saved</dt><dd id="fire-saved">0</dd>
         <dt>Burnt down</dt><dd id="fire-destroyed">0</dd>
       </dl>
       <p id="fire-advice" class="advice"></p>
       <div class="menu-actions">
         <button type="button" id="show-fire" hidden>Show a fire</button>
-        <button type="button" id="fire-setting" aria-pressed="false">Turn fires off</button>
+        <button type="button" id="fire-setting" aria-pressed="false" data-tip="Fires&#10;Turning them off also puts out every fire burning now.">Turn fires off</button>
       </div>
     </section>
 
     <section id="menu" class="sign info panel menu" aria-label="Menu" hidden>
       <h2>Your town</h2>
       <div class="menu-actions">
-        <button type="button" id="save-city" disabled>Save</button>
-        <button type="button" id="new-city" disabled>New town</button>
-        <button type="button" id="open-city" disabled title="Open a town file someone sent you">Open file…</button>
-        <button type="button" id="download-city" disabled title="Save this town as a file to send or keep">Download</button>
-        <button type="button" id="copy-link" disabled title="Copy a link that opens a copy of this town">Copy link</button>
-        <button type="button" id="command-log" hidden title="Download the commands since this town started, for replay tests">Command log</button>
+        <button type="button" id="save-city" disabled data-tip="Save&#10;The town also saves itself every minute.">Save</button>
+        <button type="button" id="new-city" disabled data-tip="New town&#10;Starts again on an empty map.">New town</button>
+        <button type="button" id="open-city" disabled data-tip="Open file&#10;Opens a town file someone sent you.">Open file…</button>
+        <button type="button" id="download-city" disabled data-tip="Download&#10;Saves this town as a file to send or keep.">Download</button>
+        <button type="button" id="copy-link" disabled data-tip="Copy link&#10;The link opens a copy of this town.">Copy link</button>
+        <button type="button" id="command-log" hidden data-tip="Command log&#10;Every command since this town started, for replay tests.">Command log</button>
       </div>
       <input type="file" id="open-city-file" accept=".city,application/octet-stream" aria-label="Town file" hidden />
       <div id="save-status" class="status" role="status" aria-live="polite" aria-atomic="true">Opening city…</div>
@@ -193,8 +194,8 @@
       <p id="save-note" class="note">Your town lives in this browser and saves itself every minute. Clearing browser data removes it. Shared links and files give friends their own copy.</p>
       <h3>Settings</h3>
       <div class="menu-actions">
-        <button type="button" id="sound" aria-pressed="true" title="Ambient sound that follows the camera (N)">Sound on</button>
-        <button type="button" id="signs-setting" aria-pressed="true" title="Signs on the left that say what the town lacks">Problem signs</button>
+        <button type="button" id="sound" aria-pressed="true" data-tip="Sound&#10;Follows the camera.&#10;Key: N">Sound on</button>
+        <button type="button" id="signs-setting" aria-pressed="true" data-tip="Problem signs&#10;Signs on the left that say what the town lacks.">Problem signs</button>
       </div>
       <h3>Controls</h3>
       <dl class="keys">
@@ -203,6 +204,7 @@
         <dt>Zoom</dt><dd>Mouse wheel</dd>
         <dt>Inspect</dt><dd>Click a car, walker or building</dd>
         <dt>Speed</dt><dd>Space pauses, 1 2 3</dd>
+        <dt>Views</dt><dd>P steps through them</dd>
         <dt>Find</dt><dd>/ finds anything to build</dd>
         <dt>Change</dt><dd>Tab swaps what you are building</dd>
         <dt>Cancel</dt><dd>Esc or right-click</dd>
@@ -213,7 +215,7 @@
     <pre id="debug" class="debug" hidden></pre>
 
     <section id="inspector" class="sign card" aria-labelledby="inspector-title" hidden>
-      <button type="button" id="inspector-close" class="icon-button corner" aria-label="Close" title="Close (Esc)">
+      <button type="button" id="inspector-close" class="icon-button corner" aria-label="Close" data-tip="Close&#10;Key: Esc">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
       <div id="inspector-head" aria-live="polite">
@@ -226,13 +228,13 @@
       <div id="inspector-land" class="land" hidden></div>
       <div id="inspector-budget" class="budget" hidden>
         <div aria-live="polite"><strong id="budget-words"></strong><small id="budget-cost"></small></div>
-        <button type="button" id="budget-less" aria-label="One fewer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
-        <button type="button" id="budget-more" aria-label="One more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
+        <button type="button" id="budget-less" aria-label="One fewer" data-tip="One fewer"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+        <button type="button" id="budget-more" aria-label="One more" data-tip="One more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
       </div>
       <dl id="inspector-facts" class="rows"></dl>
       <div class="actions">
-        <button type="button" id="follow" aria-pressed="false" title="Camera follows this citizen (F)">Follow</button>
-        <button type="button" id="inspector-home">Show home</button>
+        <button type="button" id="follow" aria-pressed="false" data-tip="Follow&#10;The camera stays with them.&#10;Key: F">Follow</button>
+        <button type="button" id="inspector-home" data-tip="Show home&#10;Moves the camera to where they live.">Show home</button>
       </div>
     </section>
 

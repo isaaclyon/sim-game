@@ -3,7 +3,8 @@
 // station tool, it asks the sim where a stop would stand; it never decides that itself.
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, ToWorker } from './protocol';
-import { lineName, stopHelpText } from './ui/hints';
+import type { HintLine } from './ui/hint-line';
+import { lineName, stopHelp } from './ui/hints';
 
 /** What the tool draws on; `Renderer` implements it. */
 export interface StopView {
@@ -31,10 +32,10 @@ export class StopTools {
   prices: Prices | null = null;
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: StopView;
-  private readonly help: HTMLElement;
+  private readonly help: HintLine;
   private readonly stop: () => void;
 
-  constructor(send: (msg: ToWorker) => void, draw: StopView, help: HTMLElement, stop: () => void) {
+  constructor(send: (msg: ToWorker) => void, draw: StopView, help: HintLine, stop: () => void) {
     this.send = send;
     this.draw = draw;
     this.help = help;
@@ -49,7 +50,7 @@ export class StopTools {
     this.joins = null;
     this.setLine(null);
     this.clearPreview();
-    if (!on && was) this.help.textContent = '';
+    if (!on && was) this.help.clear();
   }
 
   /** A pointer release on the canvas while the tool is on. */
@@ -121,8 +122,7 @@ export class StopTools {
   private showHelp() {
     const joins = this.joins !== null && this.joins !== this.line ? lineName(this.joins) : null;
     const line = this.line === null ? null : lineName(this.line);
-    const text = stopHelpText(line, joins, this.prices?.stop, !this.short);
-    if (this.help.textContent !== text) this.help.textContent = text;
+    this.help.say(...stopHelp(line, joins, this.prices?.stop, !this.short));
   }
 
   private clearPreview() {

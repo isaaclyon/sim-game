@@ -15,13 +15,19 @@ test('the board says when to build each plant, and what it gives', async () => {
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
   const ids = ['coal', 'solar', 'wind', 'gas', 'geothermal', 'nuclear'].map((k) => `plant-${k}`);
   const lines = [...ids, 'battery'].map((id) => {
-    const line = t.elements[id].title.match(/Build this when [^.]*\./)?.[0];
+    const line = t.elements[id].getAttribute('data-tip').match(/Build this when [^.]*\./)?.[0];
     assert.ok(line, id);
     return line;
   });
   assert.equal(new Set(lines).size, 7);
-  assert.match(t.elements['plant-solar'].title, /up to 1,600 by day, nothing at night/);
-  assert.match(t.elements.battery.title, /Holds 8,000: 571 an hour through a 14-hour night/);
+  assert.match(
+    t.elements['plant-solar'].getAttribute('data-tip'),
+    /up to 1,600 by day, nothing at night/,
+  );
+  assert.match(
+    t.elements.battery.getAttribute('data-tip'),
+    /Holds 8,000: 571 an hour through a 14-hour night/,
+  );
 });
 
 test('the words follow the sim’s facts', () => {
@@ -57,6 +63,7 @@ test('batteries count toward what is available, and the panel says how they stan
 
 test('a click on a plant shows its card, and the sim answers for it', async () => {
   const t = await worker(0, 3);
+  t.ready();
   await t.init;
   const prices = last(t, 'cityReset').prices.plants;
   assert.equal(prices.length, 7);

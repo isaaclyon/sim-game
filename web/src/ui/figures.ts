@@ -117,7 +117,7 @@ export function powerAdvice(p: PowerStats) {
 /** How full the town's batteries are and what they do (ADR 0073): `62% full, charging`. */
 export function batteryText(p: PowerStats) {
   const does = p.discharging ? ', giving' : p.charging ? ', charging' : '';
-  return `${Math.round(percent(p.stored, p.capacity))}% full${does} ${fmt(p.discharging || p.charging || 0)}`.replace(
+  return `${Math.floor(percent(p.stored, p.capacity))}% full${does} ${fmt(p.discharging || p.charging || 0)}`.replace(
     / 0$/,
     '',
   );

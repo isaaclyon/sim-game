@@ -31,6 +31,15 @@ function gives(p: PlantPrice): string {
   return `${fmt(p.most)}, day and night`;
 }
 
+/** Its output in a few words, for its card on the board and the strip beside its name. */
+export function plantFacts(p: PlantPrice): string {
+  if (p.capacity) return `Holds ${fmt(p.capacity)}`;
+  if (p.fuel) return `Up to ${fmt(p.most)}, plus fuel`;
+  if (!p.night) return `${fmt(p.most)} by day`;
+  if (p.least < p.most) return `${fmt(p.least)} to ${fmt(p.most)}`;
+  return `${fmt(p.most)} power`;
+}
+
 /** Its output and what it does to its neighbours, for tooltips and hints. */
 export function plantWords(p: PlantPrice): string {
   if (p.capacity)
@@ -47,7 +56,7 @@ const hours = (n: number) => (n < 1 ? 'under an hour' : `about ${fmt(Math.round(
 /** The card for a plant or battery: what it gives now, and what it costs its town. */
 export function plantCard(p: Plant, facts: PlantPrice): Card {
   const battery = facts.capacity > 0;
-  const share = battery ? Math.round((100 * p.stored) / facts.capacity) : 0;
+  const share = battery ? Math.floor((100 * p.stored) / facts.capacity) : 0;
   const rows: [string, string][] = [];
   if (battery) {
     rows.push(['Holds', `${fmt(p.stored)} of ${fmt(facts.capacity)}`]);
@@ -61,7 +70,7 @@ export function plantCard(p: Plant, facts: PlantPrice): Card {
     rows.push(['Air', airWord(facts)], ['Noise', noiseWord(facts)]);
   }
   rows.push(['Upkeep', `${dollars(p.upkeep)} an hour`]);
-  if (facts.fuel) rows.push(['Fuel now', `${dollars(p.fuel)} an hour`]);
+  if (facts.fuel) rows.push(['Fuel', `${dollars(p.fuel)} an hour`]);
   return {
     title: PLANT_NAMES[p.kind],
     sub: battery ? `${share}% full` : `Giving ${fmt(p.output)} now`,

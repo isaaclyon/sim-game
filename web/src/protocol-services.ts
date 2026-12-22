@@ -32,6 +32,8 @@ export type SchoolKind = (typeof SchoolKind)[keyof typeof SchoolKind];
 export interface Price {
   cost: number;
   upkeep: number;
+  /** Seats a new school opens with; absent for anything else. */
+  seats?: number;
 }
 
 /** What a plant kind gives and does to its neighbours, from the sim (ADR 0073), with its price. */

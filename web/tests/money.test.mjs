@@ -169,19 +169,24 @@ test('the road tool shows what a road costs and says when the city cannot pay', 
     reclass: new Float32Array(),
   });
   t.reply(preview(ask.revision, 1000, true));
-  assert.match(t.elements['build-hint'].textContent, /Costs \$1,000\. Click the road end/);
+  assert.match(
+    t.elements['road-readout'].textContent,
+    /\$1,000/,
+    'the price is on the sign by the cursor',
+  );
+  assert.match(t.elements['build-hint'].textContent, /^Click the road end/);
 
   t.key('m');
   const again = t.messages.at(-1);
   assert.equal(again.type, 'previewRoad', 'switching class asks for a new quote');
   assert.equal(again.class, RoadClass.Main);
   t.reply(preview(again.revision, 2500, false));
-  assert.match(t.elements['build-hint'].textContent, /Not enough money: costs \$2,500\./);
+  assert.match(t.elements['road-readout'].textContent, /Not enough money: \$2,500/);
   t.click(100, 0);
   const build = t.messages.at(-1);
   assert.equal(build.type, 'buildRoad');
   t.reply({ type: 'buildResult', id: build.id, success: false });
   const help = t.elements['build-hint'].textContent;
-  assert.match(help, /Not enough money/);
+  assert.match(help, /^Not enough money: \$2,500\./, 'its sign went with the click');
   assert.doesNotMatch(help, /Cannot build here/, 'refused for money, not for its shape');
 });

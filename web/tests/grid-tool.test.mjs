@@ -73,7 +73,6 @@ test('Grid under Roads asks for the first edge, then the area, and builds one gr
   assert.deepEqual([...drawn.dropped], [0, 80, 80, 80], 'left-out edges are drawn too');
   assert.equal(drawn.ok, true);
   assert.equal(drawn.roadClass, RoadClass.Main);
-  assert.match(hint(t), /Costs \$2,400/);
   assert.equal(t.elements['road-readout'].textContent, '2 × 1 blocks$2,400, 80 m, 0°');
 
   t.click(160, 70);
@@ -87,7 +86,6 @@ test('Grid under Roads asks for the first edge, then the area, and builds one gr
     reach: 10,
     cursor: [160, 70],
   });
-  assert.match(hint(t), /Building grid/);
   t.reply({ type: 'buildResult', id: build.id, success: true, end: null });
   assert.match(hint(t), /Click where the grid starts/, 'the next grid starts afresh');
   assert.ok(pressed(t, 'grid-road'), 'the tool stays on');

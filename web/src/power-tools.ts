@@ -3,8 +3,9 @@
 // themselves. The build menu owns their buttons and the Views list owns the power and water
 // views.
 import { type FromWorker, PlantKind, type Prices, type ToWorker, type WaterKind } from './protocol';
-import { placeText } from './ui/hints';
-import { PLANT_NAMES, plantWords } from './ui/plant-words';
+import type { HintLine } from './ui/hint-line';
+import { shortText } from './ui/hints';
+import { PLANT_NAMES } from './ui/plant-words';
 
 const LINE_HELP = 'Join it to a road with a power line (L).';
 /** What each plant needs besides a click; the rest snap beside a road. */
@@ -64,11 +65,11 @@ export class PowerTools {
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: PowerView;
   /** The build menu's shared hint line. */
-  private readonly help: HTMLElement;
+  private readonly help: HintLine;
   /** Puts every tool away, as a right-click does. */
   private readonly stop: () => void;
 
-  constructor(send: (msg: ToWorker) => void, draw: PowerView, help: HTMLElement, stop: () => void) {
+  constructor(send: (msg: ToWorker) => void, draw: PowerView, help: HintLine, stop: () => void) {
     this.send = send;
     this.draw = draw;
     this.help = help;
@@ -201,21 +202,20 @@ export class PowerTools {
 
   private showHelp() {
     const t = this.tool;
-    const no = this.refused ? 'Cannot build a line there. ' : '';
-    this.help.textContent =
-      t === null
-        ? ''
-        : t === 'line'
-          ? `${no}${this.start ? 'Click the line end.' : 'Click where the line starts: a plant, road or line.'} Esc stops.`
-          : isWater(t)
-            ? `${placeText(WATER_NAMES[t], this.prices?.water[waterKind(t)], !this.short)} ${WATER_HELP[t]} Esc stops.`
-            : this.plantHelp(t);
-  }
-
-  private plantHelp(kind: PlantKind) {
-    const price = this.prices?.plants[kind];
-    const words = price ? ` ${plantWords(price)}` : '';
-    const help = PLANT_HELP[kind] ?? 'It stands beside a road.';
-    return `${placeText(PLANT_NAMES[kind], price, !this.short)} Click to place.${words} ${help} Esc stops.`;
+    if (t === null) return this.help.clear();
+    if (t === 'line') {
+      const how = this.start
+        ? 'Click the line end.'
+        : 'Click where the line starts: a plant, road or line.';
+      return this.help.say(this.refused ? 'Cannot build a line there.' : '', how);
+    }
+    const [name, price, how] = isWater(t)
+      ? [WATER_NAMES[t], this.prices?.water[waterKind(t)], WATER_HELP[t]]
+      : [
+          PLANT_NAMES[t],
+          this.prices?.plants[t],
+          `Click to place. ${PLANT_HELP[t] ?? 'It stands beside a road.'}`,
+        ];
+    this.help.say(shortText(name, price, !this.short), how);
   }
 }

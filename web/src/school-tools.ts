@@ -2,7 +2,8 @@
 // the sim where a school would stand and draw its answer; they never decide that themselves.
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, SchoolKind, ToWorker } from './protocol';
-import { placeText } from './ui/hints';
+import type { HintLine } from './ui/hint-line';
+import { shortText } from './ui/hints';
 
 const NAMES = ['Primary school', 'High school'];
 
@@ -25,15 +26,10 @@ export class SchoolTools {
   prices: Prices | null = null;
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: SchoolView;
-  private readonly help: HTMLElement;
+  private readonly help: HintLine;
   private readonly stop: () => void;
 
-  constructor(
-    send: (msg: ToWorker) => void,
-    draw: SchoolView,
-    help: HTMLElement,
-    stop: () => void,
-  ) {
+  constructor(send: (msg: ToWorker) => void, draw: SchoolView, help: HintLine, stop: () => void) {
     this.send = send;
     this.draw = draw;
     this.help = help;
@@ -51,7 +47,7 @@ export class SchoolTools {
     this.inFlight = this.short = false;
     if (was || kind !== null) this.clearPreview();
     if (kind !== null) this.showHelp();
-    else if (was) this.help.textContent = '';
+    else if (was) this.help.clear();
   }
 
   /** A pointer release on the canvas while the tool is on. */
@@ -102,8 +98,8 @@ export class SchoolTools {
 
   private showHelp() {
     if (this.kind === null) return;
-    const price = placeText(NAMES[this.kind], this.prices?.schools[this.kind], !this.short);
-    this.help.textContent = `${price} Click beside a road to place. Esc stops.`;
+    const short = shortText(NAMES[this.kind], this.prices?.schools[this.kind], !this.short);
+    this.help.say(short, 'Click beside a road.');
   }
 
   private clearPreview() {
