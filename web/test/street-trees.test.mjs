@@ -7,10 +7,11 @@ import { placeStreetlights } from '../src/streetlights.ts';
 
 const [STREET, TREE_LINED] = [0, 3];
 
-function place(segments) {
+function place(segments, lots = []) {
   const roads = new Float32Array(segments);
   const clearance = new Clearance();
   clearance.setRoads(roads);
+  clearance.setLots(new Float32Array(lots));
   return { roads, trees: avenueTrees(roads, clearance), other: streetTrees(roads, clearance) };
 }
 
@@ -18,9 +19,22 @@ test('a tree-lined street has a tree every 10 m on both sidewalks, zoned or not'
   const { trees, other } = place([0, 0, 200, 0, TREE_LINED]);
   assert.equal(trees.length, 40);
   assert.equal(trees.filter((t) => t.y > 0).length, 20);
-  for (const t of trees) assert.ok(Math.abs(Math.abs(t.y) - 5.2) < 1e-6, 'on the sidewalk');
+  for (const t of trees) assert.ok(Math.abs(Math.abs(t.y) - 4.5) < 1e-6, 'on the sidewalk');
   assert.equal(other.length, 0, 'not planted twice');
   assert.equal(place([0, 0, 200, 0, STREET]).trees.length, 0);
+});
+
+test('lots and dense buildings beside a tree-lined street leave its trees standing', () => {
+  // Lots start at the asphalt, so they hold the sidewalk; dense walls start 0.8 m from it.
+  const lot = (side) => [4, 0, 4 * side, 200, 4 * side, 200, 40 * side, 0, 40 * side];
+  const road = [0, 0, 200, 0, TREE_LINED];
+  const { trees } = place(road, [...lot(1), ...lot(-1)]);
+  assert.deepEqual(trees, place(road).trees);
+  const TRUNK = 0.22;
+  for (const t of trees) {
+    assert.ok(Math.abs(t.y) - TRUNK > 4, 'off the asphalt');
+    assert.ok(Math.abs(t.y) + TRUNK < 4.8, 'clear of the walls');
+  }
 });
 
 test('spacing carries across the short samples of a curve', () => {
