@@ -115,9 +115,9 @@ impl Junctions {
     }
 
     /// True if a car on `group` will reach its stop line within `horizon` seconds and has
-    /// somewhere to go. Green for a car whose exit is full would be wasted.
+    /// somewhere to go. Green for a car whose exit is full, or a bus at its stop, would be wasted.
     #[allow(clippy::too_many_arguments)] // Read-only context, then which cars to ask about.
-    fn cars_coming(
+    pub(super) fn cars_coming(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
@@ -134,7 +134,9 @@ impl Junctions {
                     < horizon
                     && self
                         .next_track(net, traffic, agents, b, dt)
-                        .is_none_or(|nx| self.exit_clear(net, traffic, agents, nx))
+                        .map_or(agents.halt[b as usize] == f32::INFINITY, |nx| {
+                            self.exit_clear(net, traffic, agents, nx)
+                        })
             })
         })
     }
