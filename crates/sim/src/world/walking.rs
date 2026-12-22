@@ -1,6 +1,6 @@
 //! Citizens on foot (ADR 0026) or on a bike (ADR 0070): walk routes between building fronts, and walkers stepping
-//! along sidewalks each tick. Walkers stay out of lane queues, so they never block cars or
-//! each other. They wait only at red signals.
+//! along sidewalks each tick. Walkers stay out of lane queues, and take turns with
+//! cars where they cross a road (`junction/yielding.rs`).
 
 use super::World;
 use super::transit::StopId;

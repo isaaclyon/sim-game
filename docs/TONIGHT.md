@@ -132,4 +132,11 @@ planned them.
   Now the light waits for them to clear, and left turns cross one road at a time.
 - Cars on a main road kept stopping where there is no light. A car on a side street was let in after
   20 seconds, whatever was coming. It is 40 now: 16% of passing cars stop in a busy test, was 23%.
-- Left: cars stop with their noses over the crossing, so people walk through the bonnets.
+- Cars now stop short of the crossing, and people and cars wait for each other there. A first version
+  always let people go first, which jammed dense towns; whoever has waited longest goes first now.
+  It costs 6 to 11% of car trips in a jammed town. In the densest towns a few people still wait
+  over a minute at lights.
+- People spread out at the kerb, cars change lanes smoothly, brake lights work, and cars no longer
+  pop in and out.
+- Buses of one line keep apart: one that has caught up waits up to 20 seconds at a stop. In a quiet
+  town with three buses the wait for one fell from about 3 minutes to 1.

@@ -99,6 +99,9 @@ fn a_bus_waits_less_when_full_or_in_the_way() {
     assert!(waits(&mut w, 19), "it is some way back");
     w.agents.pos[car as usize] = pos - 8.0;
     assert!(waits(&mut w, 9) && !waits(&mut w, 10), "a car is held up");
+    w.agents.pos[car as usize] = pos - 30.0;
+    w.agents.pos[bus as usize] = 12.0;
+    assert!(!waits(&mut w, 10), "no car fits into the road behind it");
 }
 
 #[test]

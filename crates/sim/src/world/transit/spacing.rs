@@ -85,10 +85,14 @@ impl World {
             .is_some_and(|(ahead, behind)| ahead < (even * TOO_CLOSE).min(behind))
     }
 
-    /// Whether a car is close behind bus `b`, held up by it. Other buses do not count.
+    /// Whether bus `b` holds up a car close behind it, or shuts them out of its road by standing
+    /// near the start. Other buses do not count.
     fn cars_wait_behind(&self, b: usize) -> bool {
         let agent = self.transit.buses[b].agent;
         let mut nose = self.agents.pos[agent as usize];
+        if nose < IN_WAY_M {
+            return true;
+        }
         let queue = self.traffic.queue(self.agents.track(agent));
         for &c in queue.iter().skip_while(|&&c| c != agent).skip(1) {
             let c = c as usize;

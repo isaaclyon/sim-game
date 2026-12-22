@@ -184,3 +184,22 @@ fn tracks_of_a_main_road_cross_side_by_side() {
     assert!(!clash((o(IN_N), o(OUT_W)), (i(IN_E), i(OUT_W))));
     assert!(!clash((i(IN_S), i(OUT_W)), (o(IN_N), o(OUT_W))));
 }
+
+#[test]
+fn a_bus_stopping_before_the_light_does_not_ask_for_green() {
+    let (net, j) = junction([A, S, A, S]);
+    let (mut traffic, mut agents) = (crate::traffic::Traffic::default(), Agents::default());
+    traffic.ensure_lanes(net.lane_count());
+    let bus = agents.push(1);
+    let a = bus as usize;
+    agents.path[a] = vec![IN_E];
+    agents.halt[a] = 80.0;
+    let at = Track::outer(IN_E);
+    traffic.enter(at, 80.0, bus, &mut agents);
+    let group = j.group[IN_E as usize];
+    let asks = |agents: &Agents| j.cars_coming(&net, &traffic, agents, 0, group, 30.0, 0.1);
+    assert!(!asks(&agents), "it stays on this road");
+    agents.path[a].push(OUT_W);
+    agents.look_ahead_all();
+    assert!(asks(&agents), "its stop is past the light");
+}
