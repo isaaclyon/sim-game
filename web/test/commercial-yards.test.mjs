@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { MeshBuilder } from '../src/building-kit/mesh.ts';
+import { flatsDoorAt } from '../src/building-kit/mixed.ts';
 import { inside } from '../src/building-kit/polygon.ts';
 import { lotGeometry } from '../src/lot-scenery/geometry.ts';
 import { Clearance } from '../src/scenery/clearance.ts';
@@ -72,6 +73,22 @@ test('shop frontages vary between planters, cafe tables, cycle hoops and bollard
   const kinds = new Set();
   for (let i = 0; i < 48; i++) kinds.add(frontOf(draw(fixture(i * 30))));
   assert.deepEqual(kinds, new Set(['planters', 'cafe', 'cycles', 'bollards']));
+});
+
+test('nothing stands on the doorstep of the flats over shops', () => {
+  let props = 0;
+  for (let i = 0; i < 48; i++) {
+    const { lot, b } = fixture(i * 30);
+    const mixed = { ...b, zone: 9, height: 16 };
+    const at = i * 30 + 1.5 + flatsDoorAt(15);
+    const p = draw({ lot, b: mixed }).props.getAttribute('position');
+    for (let k = 0; k < p.count; k++) {
+      if (p.getZ(k) >= 2.2) continue;
+      props++;
+      assert.ok(Math.abs(p.getX(k) - at) > 0.65, `lot ${i}: a prop at the flats' door`);
+    }
+  }
+  assert.ok(props > 0, 'the rest of the front still has some');
 });
 
 test('shop rear spaces choose one use: garden, terrace, service corner or open lawn', () => {

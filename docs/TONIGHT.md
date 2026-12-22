@@ -66,3 +66,5 @@ planned them.
   stood there but were not drawn. Fixed, with a test.
 - Left for you to judge: whether they are too deep (they fill the lot, as stores do), and that a
   corner building has shop windows on one street only.
+- A review that opened the game found planters standing at the flats' front doors and a plain white
+  zone outline. Both fixed.

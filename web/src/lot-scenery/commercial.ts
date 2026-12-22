@@ -3,7 +3,9 @@
 import * as THREE from 'three';
 import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
+import { flatsDoorAt } from '../building-kit/mixed.ts';
 import { along, type Edge, edge, inside, type Pt } from '../building-kit/polygon.ts';
+import { Zone } from '../protocol.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { fits, frontage, rectangle } from './placement.ts';
 import { bench, tree } from './props.ts';
@@ -71,6 +73,8 @@ export function commercialGeometry(
   const door = small ? front.L * 0.3 : front.L / 2;
   const walk = rectangle(front, door, 30, small ? 2.4 : front.L * 0.5, 60);
   const occupied: Pt[][] = [b.ring, walk];
+  const flats = b.zone === Zone.Mixed ? flatsDoorAt(front.L) : null;
+  if (flats !== null) occupied.push(rectangle(front, flats, 30, 1.4, 60));
   // Everything between a small shop and the street is paved or parked on, never left as
   // bare grass. Dense blocks already stand on paving.
   const forecourt = small ? frontage(lot, front, roads) : null;

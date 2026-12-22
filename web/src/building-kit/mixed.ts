@@ -18,6 +18,9 @@ const flats = (top: number) => ({
   floors: Math.max(0, Math.floor((top - SHOP) / STOREY + 0.01)),
 });
 
+/** Metres along a front of length `L` to the flats' own door; null when there is no room. */
+export const flatsDoorAt = (L: number) => (L >= 7 ? L - 1.7 : null);
+
 /** The street level: shop windows under an awning, a sign board, and the flats' own door. */
 function shops(mb: MeshBuilder, b: Building, style: Style, rand: () => number, striped = false) {
   const e = edge(b.ring, b.front);
@@ -25,7 +28,7 @@ function shops(mb: MeshBuilder, b: Building, style: Style, rand: () => number, s
   plinth(mb, b.ring, 0.35, stone);
   const awning = pick(style.awnings, rand());
   const stripes = striped ? new THREE.Color(0xf2ece0) : null;
-  const entrance = e.L >= 7 ? e.L - 1.7 : null;
+  const entrance = flatsDoorAt(e.L);
   shopfront(mb, b.ring, b.front, awning, style, entrance, stripes);
   if (entrance !== null)
     door(mb, b.ring, b.front, entrance, awning.clone().multiplyScalar(0.7), stone, stone);

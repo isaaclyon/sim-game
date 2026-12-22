@@ -3,6 +3,7 @@
 // draws its answers, and lets snap markers glide between answers instead of jumping.
 import * as THREE from 'three';
 import type { Spot } from './power-tools.ts';
+import { Zone } from './protocol.ts';
 import { DRAFTED, eachArrow } from './road-arrows.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 
@@ -17,7 +18,16 @@ const RECLASS_COLOR = JOIN_COLORS[2] as THREE.Color;
 const JOIN_MARKER = [PREVIEW_COLOR, JOIN_COLORS[1], JOIN_COLORS[2]];
 const MARKER_PX = 10;
 /** Bright versions for the drag outline, which must stand out. */
-const ZONE_OUTLINE = [0xe5484d, 0x7bd88f, 0x2e9e4f, 0x6fb3ff, 0x2f6fd0, 0xf2c94c, 0xd9822b];
+const ZONE_OUTLINE: Record<number, number> = {
+  [Zone.None]: 0xe5484d,
+  [Zone.ResidentialLow]: 0x7bd88f,
+  [Zone.ResidentialHigh]: 0x2e9e4f,
+  [Zone.CommercialLow]: 0x6fb3ff,
+  [Zone.CommercialHigh]: 0x2f6fd0,
+  [Zone.IndustrialLow]: 0xf2c94c,
+  [Zone.IndustrialHigh]: 0xd9822b,
+  [Zone.Mixed]: 0x3fd6cd,
+};
 /** Markers close this share of the remaining distance in 1/`GLIDE_RATE` seconds (about 63 %). */
 const GLIDE_RATE = 30;
 const GUIDE_COLOR = 0xc9d4df;
