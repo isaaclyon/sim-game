@@ -411,8 +411,9 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
         World::load(&dense),
         Err(SaveError::Invalid("cell owners"))
     ));
-    // Version 14 ended with the name; three bytes of empty tracks follow it now.
-    let mut dense = signed(&dense[HEADER..dense.len() - 3]);
+    // Version 14 ended with the name; three bytes of empty tracks
+    // and one of no truck budgets follow it now.
+    let mut dense = signed(&dense[HEADER..dense.len() - 4]);
     dense[8..12].copy_from_slice(&14u32.to_le_bytes());
     let loaded = World::load(&dense).unwrap();
     assert_eq!(loaded.save().unwrap(), compact);
@@ -436,15 +437,19 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
 fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
-    // An empty town ends with one byte for its empty name and three for its empty tracks:
-    // versions 14 and 15 have only the name, versions 12 and 13 neither.
+    // An empty town ends with one byte for its empty name, three for its empty tracks and
+    // one for no truck budgets: version 16 lacks the last, versions 14 and 15 have only the
+    // name, versions 12 and 13 none of them.
     let save = w.save().unwrap();
-    let mut old = signed(&save[HEADER..save.len() - 3]);
+    let mut old = signed(&save[HEADER..save.len() - 1]);
+    old[8..12].copy_from_slice(&16u32.to_le_bytes());
+    assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
+    let mut old = signed(&save[HEADER..save.len() - 4]);
     for version in [14u32, 15] {
         old[8..12].copy_from_slice(&version.to_le_bytes());
         assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
     }
-    let mut old = signed(&save[HEADER..save.len() - 4]);
+    let mut old = signed(&save[HEADER..save.len() - 5]);
     old[8..12].copy_from_slice(&13u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().treasury.carry, 59);
     old[8..12].copy_from_slice(&12u32.to_le_bytes());

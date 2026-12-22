@@ -1,7 +1,7 @@
 //! Placing stations, what they cost, and the area they cover.
 
 use super::*;
-use crate::world::fire::{COVER_M, STATION_COST, STATION_JOBS, STATION_UPKEEP, TRUCKS_PER_STATION};
+use crate::world::fire::{COVER_M, STATION_COST, TRUCK_JOBS, TRUCK_UPKEEP, TRUCKS_PER_STATION};
 
 /// West of the road at x = 0, facing it.
 const WEST: (f32, f32) = (-20.0, 60.0);
@@ -12,8 +12,8 @@ fn a_station_costs_money_upkeep_and_brings_jobs_and_trucks() {
     let (balance, upkeep) = (w.treasury.balance, w.treasury.upkeep);
     assert!(station(&mut w, WEST.0, WEST.1));
     assert_eq!(w.treasury.balance, balance - STATION_COST);
-    assert_eq!(w.treasury.upkeep, upkeep + STATION_UPKEEP);
-    assert_eq!(w.fire_jobs(), STATION_JOBS);
+    assert_eq!(w.treasury.upkeep, upkeep + 2 * TRUCK_UPKEEP);
+    assert_eq!(w.fire_jobs(), 2 * TRUCK_JOBS);
     let s = w.fire_stats();
     assert_eq!(
         (s.stations, s.trucks, s.free_trucks),

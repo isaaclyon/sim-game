@@ -165,6 +165,11 @@ impl<'a> Line<'a> {
                 let kind = self.named(&SCHOOLS, "school kind")?;
                 Command::PlaceSchool { kind, x, y }
             }
+            "budget" => {
+                let [x, y] = self.coords()?;
+                let units = self.number("units")?;
+                Command::SetUnits { x, y, units }
+            }
             "undo" => Command::Undo,
             "redo" => Command::Redo,
             "unlock" => Command::UnlockAll,

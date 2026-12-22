@@ -38,6 +38,7 @@ impl World {
         self.agents.state[a] = AgentState::Dormant;
         self.agents.cleared[a] = false;
         self.fire.truck_task[t] = Task::Home;
+        self.trim_truck(t);
     }
 
     /// Takes truck `t` out of every traffic list; it ends dormant.

@@ -1,6 +1,13 @@
 // What the inspector card says about one citizen or building (ADR 0022, 0029, 0061), from the
 // sim's answer. Counts describe residency or assigned jobs, never physical attendance.
-import { type Building, type Citizen, type Place, Site } from '../protocol';
+import {
+  type Budget,
+  type Building,
+  type Citizen,
+  type Place,
+  Site,
+  type Station,
+} from '../protocol';
 import { COMPLAINT_WORDS, cents, fmt, moodText } from './figures';
 import type { IconName } from './icons';
 
@@ -36,7 +43,21 @@ export interface Card {
   /** How many more people than the rows show. */
   more: number;
   land: { words: string; value: string; reach: Reach[]; spoiled: string } | null;
+  /** What the player gives it, with buttons for more and less. */
+  budget: BudgetPlate | null;
   facts: [string, string][];
+}
+export interface BudgetPlate {
+  /** `4 classes`. */
+  words: string;
+  /** What one is called, for the buttons. */
+  unit: string;
+  /** `$240 an hour`, and `$60 each`. */
+  cost: string;
+  each: string;
+  units: number;
+  min: number;
+  max: number;
 }
 
 /** Words for a building by its original use, indexed by `Zone`. */
@@ -131,7 +152,7 @@ export function citizenCard(c: Citizen): Card {
     if (c.wantsHome) facts.push(['Looking for', 'A home of their own']);
   }
   const alert = c.resident && c.child && !c.school ? 'No school has a seat in reach' : null;
-  const nobody = { people: [], more: 0, land: null };
+  const nobody = { people: [], more: 0, land: null, budget: null };
   return { title: c.name, sub: citizenSub(c), alert, trip: under, ...nobody, facts };
 }
 
@@ -189,8 +210,10 @@ function trouble(b: Building): string | null {
   if (b.closing) return 'Closing: takes nobody new';
   if (!b.watered) return 'No water: people leave after a day';
   if (!b.powered) return 'No power: nobody new moves in';
-  if (b.seats !== null && b.pupils !== null && b.pupils >= b.seats)
-    return 'Full: more children need another school';
+  if (b.seats !== null && b.pupils !== null && b.pupils >= b.seats) {
+    const room = b.budget && b.budget.units < b.budget.max;
+    return `Full: more children need another ${room ? 'class' : 'school'}`;
+  }
   return null;
 }
 
@@ -227,6 +250,46 @@ export function buildingCard(b: Building): Card {
     people: b.people.map((c) => row(c, b)),
     more: Math.max(0, b.occupied - b.people.length),
     land: land(b),
+    budget: b.budget ? budget(b.budget, 'class', 'classes') : null,
     facts,
+  };
+}
+
+function budget(b: Budget, unit: string, units: string): BudgetPlate {
+  return {
+    words: `${b.units} ${b.units === 1 ? unit : units}`,
+    unit,
+    cost: `$${fmt(b.upkeep)} an hour`,
+    each: `$${fmt(b.unitUpkeep)} each`,
+    units: b.units,
+    min: b.min,
+    max: b.max,
+  };
+}
+
+/** The card for a fire station: where its trucks are, and how many it is given. */
+export function stationCard(s: Station): Card {
+  const over = s.home + s.out - s.budget.units;
+  const where = s.out ? `${fmt(s.home)} in, ${fmt(s.out)} out on a call` : 'All trucks in';
+  return {
+    title: 'Fire station',
+    sub: where,
+    alert: null,
+    trip: null,
+    people: [],
+    more: 0,
+    land: null,
+    budget: budget(s.budget, 'truck', 'trucks'),
+    facts: [
+      ['Nearest station for', s.nearest === 1 ? '1 building' : `${fmt(s.nearest)} buildings`],
+      ...(over > 0
+        ? [
+            ['Leaving', `${over} after ${over === 1 ? 'its call' : 'their calls'}`] as [
+              string,
+              string,
+            ],
+          ]
+        : []),
+    ],
   };
 }

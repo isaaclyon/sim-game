@@ -125,11 +125,10 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
       cars.clicked = [x, y];
       return cars.at;
     }
-    buildingAt() {
-      return buildings.at;
-    }
-    schoolAt() {
-      return null;
+    /** `buildings.at` is a building ID, or what else stands there. */
+    thingAt() {
+      const { at } = buildings;
+      return typeof at === 'number' ? { kind: 'building', id: at } : at;
     }
     follow(agent, seconds) {
       cars.follows.push([agent, seconds]);

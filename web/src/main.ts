@@ -192,6 +192,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     inspector.receive(msg.selection, msg.citizen);
   } else if (msg.type === 'building') {
     inspector.receiveBuilding(msg.selection, msg.building);
+  } else if (msg.type === 'station') {
+    inspector.receiveStation(msg.selection, msg.station);
   } else if (msg.type === 'blockPreview') {
     zoning.receive(msg);
   } else if (msg.type === 'historyResult' || msg.type === 'historyPreview') {
@@ -254,12 +256,10 @@ canvas.addEventListener('pointerup', (e) => {
   if (!roads.mode) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
-      const building =
-        agent === null
-          ? (renderer.buildingAt(e.clientX, e.clientY) ?? renderer.schoolAt(e.clientX, e.clientY))
-          : null;
+      const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
       const at = { x: e.clientX, y: e.clientY };
-      if (building !== null) inspector.selectBuilding(building, at);
+      if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
+      else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);
     }
     return;

@@ -23,8 +23,11 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// (ADR 0059); version 12 added schools and enrolment (ADR 0055); version 13 counts the
 /// treasury's remainder in cents (ADR 0060); version 14 ends with the town's name (ADR 0061).
 /// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063);
-/// version 16 adds main roads' inner tracks after the name (ADR 0064).
-pub const SAVE_VERSION: u32 = 16;
+/// version 16 adds main roads' inner tracks after the name (ADR 0064); version 17 adds each fire
+/// station's trucks after those (ADR 0056).
+pub const SAVE_VERSION: u32 = 17;
+/// Ends with the inner tracks; every station with the standard trucks.
+const FIXED_TRUCKS: u32 = 16;
 /// Ends with the name; every car on its lane's outer track.
 const ONE_TRACK: u32 = 15;
 /// Last version with the dense lot owner index.
@@ -87,7 +90,7 @@ impl World {
     /// The complete simulation state as save bytes. Changes nothing.
     pub fn save(&self) -> Result<Vec<u8>, SaveError> {
         let encode = |e: postcard::Error| SaveError::Encode(e.to_string());
-        let payload = (self, &self.name, self.tracks());
+        let payload = (self, &self.name, self.tracks(), &self.fire.station_trucks);
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
         // times the save's size on top of the world, and WASM memory never shrinks back.
@@ -138,12 +141,18 @@ impl World {
         if version > ONE_TRACK {
             (tracks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        let mut trucks = None;
+        if version > FIXED_TRUCKS {
+            let (saved, after) = postcard::take_from_bytes(rest).map_err(garbled)?;
+            (trucks, rest) = (Some(saved), after);
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
         if version == DOLLAR_CARRY {
             world.treasury.carry = world.treasury.carry.saturating_mul(100);
         }
+        world.restore_budgets(trucks).map_err(SaveError::Invalid)?;
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
         world

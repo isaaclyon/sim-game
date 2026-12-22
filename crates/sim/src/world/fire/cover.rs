@@ -141,7 +141,7 @@ impl World {
         best
     }
 
-    fn nearest_station(&self, b: BuildingId) -> Option<(u32, f32)> {
+    pub(in crate::world) fn nearest_station(&self, b: BuildingId) -> Option<(u32, f32)> {
         self.nearest_station_where(b, |_| true)
     }
 

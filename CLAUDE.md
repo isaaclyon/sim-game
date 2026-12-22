@@ -179,6 +179,11 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   records: residents, or assigned workers) and `ground` (`[x, y]` per outline point of its lot or
   a school's site); `citizen` answers carry `trip` (`done` 0 to 1, `minutesLeft` on a clear road;
   null when not under way). `inspectCitizen` selects a citizen by ID, as `inspect` does by car.
+- Service budgets (ADR 0056): `setUnits` gives the fire station or school at `[x, y]` 1 to 6
+  units, trucks or classes (`budget x y units` in command logs; not an undo step).
+  `inspectStation` selects the station whose site holds a point and answers `station` as
+  `inspectBuilding` answers `building`, null once gone. Both carry `budget` (`units`, `min`,
+  `max`, `upkeep`, `unitUpkeep`, `jobs`; null for a building that is not a school).
 - Town name and problem signs (ADR 0061): `townName` arrives with every `cityReset` and after
   `renameTown`; the name is saved after the world, never hashed, never a `Command`. `advice`
   lists what the city lacks, most pressing first: `{ need, count, here, at }` per sign (`Need`

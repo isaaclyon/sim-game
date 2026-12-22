@@ -3,6 +3,7 @@
 use wasm_bindgen::prelude::*;
 
 use crate::Sim;
+use crate::budget::BudgetView;
 
 /// One citizen's details for the inspector (ADR 0022); see `World::citizen_info`. Places are
 /// building IDs with their original use as a zone byte; `None` when absent or removed.
@@ -72,6 +73,8 @@ pub struct BuildingView {
     /// A home's land value, 0 to 255, and its `sim::world::SITE_*` bits.
     pub land: Option<u8>,
     pub site: Option<u8>,
+    /// A school's budget (ADR 0056); `None` for anything else.
+    pub budget: Option<BudgetView>,
 }
 
 #[wasm_bindgen]
@@ -93,6 +96,7 @@ impl Sim {
             payers: b.payers,
             land: b.land.map(|l| l.0),
             site: b.land.map(|l| l.1),
+            budget: self.world.school_budget(id).map(BudgetView::from),
         })
     }
 

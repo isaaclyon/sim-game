@@ -100,6 +100,13 @@ pub enum Command {
         x: f32,
         y: f32,
     },
+    /// Gives the fire station or school at the point this many trucks or classes (ADR 0056),
+    /// `MIN_UNITS` to `MAX_UNITS`.
+    SetUnits {
+        x: f32,
+        y: f32,
+        units: u32,
+    },
     /// Makes a village a town at once and gives it `TEST_FUNDS`, so everything can be built.
     /// For playtesting (`?test`); nothing in play sends it.
     UnlockAll,

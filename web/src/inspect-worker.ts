@@ -1,7 +1,7 @@
 // The inspector's answers (ADR 0022, 0029): the worker asks the sim about one citizen or
 // building and converts names, nothing more.
-import type { Sim } from './pkg/sim_wasm';
-import type { Building, Citizen, Place } from './protocol';
+import type { BudgetView, Sim } from './pkg/sim_wasm';
+import type { Budget, Building, Citizen, Place, Station } from './protocol';
 
 function place(building: number | undefined, zone: number | undefined): Place | null {
   return building === undefined ? null : { building, zone: zone as Place['zone'] };
@@ -42,6 +42,23 @@ export function readCitizen(s: Sim, id: number): Citizen | null {
   return citizen;
 }
 
+function readBudget(v: BudgetView): Budget {
+  const { units, min, max, upkeep, jobs } = v;
+  const budget = { units, min, max, upkeep, unitUpkeep: v.unit_upkeep, jobs };
+  v.free();
+  return budget;
+}
+
+/** The sim's details of the fire station at a point; null if none stands there. */
+export function readStation(s: Sim, x: number, y: number): Station | null {
+  const v = s.station_info(x, y);
+  if (!v) return null;
+  const { home, out, nearest, ground } = v;
+  const station = { budget: readBudget(v.budget), home, out, nearest, ground };
+  v.free();
+  return station;
+}
+
 /** How many of a building's people its card lists. */
 const PEOPLE = 5;
 
@@ -63,6 +80,7 @@ export function readBuilding(s: Sim, id: number): Building | null {
     payers: v.payers,
     land: v.land ?? null,
     site: v.site ?? 0,
+    budget: v.budget ? readBudget(v.budget) : null,
     people: Array.from(s.building_people(id, PEOPLE)).flatMap((c) => readCitizen(s, c) ?? []),
     ground: s.building_ground(id),
   };

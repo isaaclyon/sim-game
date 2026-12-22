@@ -4,7 +4,7 @@ import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { found, gridPreview, rawDraft, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
-import { readBuilding, readCitizen } from './inspect-worker';
+import { readBuilding, readCitizen, readStation } from './inspect-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
 import type { FromWorker, RoadClass, ToWorker } from './protocol';
@@ -30,7 +30,10 @@ let powerSentAt = -Infinity;
 let pollutionVersion = -1;
 let pollutionSentAt = -Infinity;
 /** One inspector subject. Citizens persist even while their travel slot is hidden. */
-let inspected: { selection: number; kind: 'citizen' | 'building'; id: number } | null = null;
+type Inspected =
+  | { selection: number; kind: 'citizen' | 'building'; id: number }
+  | { selection: number; kind: 'station'; x: number; y: number };
+let inspected: Inspected | null = null;
 /** Full meshes are expensive; faster simulation must not flood the main thread. */
 const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
 /** Pollution changes slowly (every 10 sim seconds) and its grid can be large. */
@@ -184,6 +187,7 @@ function sendFrame(s: Sim, perTick = 0) {
   post({ type: 'frame', ...frame, tickMs: perTick }, [agents.buffer, signals.buffer]);
   sendCitizen(s);
   sendBuilding(s);
+  sendStation(s);
 }
 
 /** Details of the selected citizen, sent only while someone is selected. */
@@ -192,6 +196,13 @@ function sendCitizen(s: Sim) {
   const citizen = readCitizen(s, inspected.id);
   post({ type: 'citizen', selection: inspected.selection, citizen });
   if (!citizen) inspected = null;
+}
+
+function sendStation(s: Sim) {
+  if (inspected?.kind !== 'station') return;
+  const station = readStation(s, inspected.x, inspected.y);
+  post({ type: 'station', selection: inspected.selection, station });
+  if (!station) inspected = null;
 }
 
 /** One building only, using the same live query contract as citizen inspection. */
@@ -355,6 +366,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'placeSchool':
     case 'previewSchool':
     case 'setFires':
+    case 'setUnits':
       if (fire.command(sim, msg, cities.ready) && sim) {
         cities.changed();
         sendEdits(sim);
@@ -444,6 +456,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'inspectCitizen':
       inspected = { selection: msg.selection, kind: 'citizen', id: msg.citizen };
       if (sim) sendCitizen(sim);
+      break;
+    case 'inspectStation':
+      inspected = { selection: msg.selection, kind: 'station', x: msg.x, y: msg.y };
+      if (sim) sendStation(sim);
       break;
     case 'inspectBuilding': {
       inspected =

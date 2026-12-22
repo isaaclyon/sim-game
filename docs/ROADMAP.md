@@ -548,6 +548,7 @@ Goals and consequences, kept light so they don't crowd out building.
      awaiting the browser check.
   2. Service budgets: each fire station and school sets its trucks or seat blocks; upkeep and
      staff follow. Cuts take effect gradually.
+     Implemented: 1 to 6 units, set on the building's card.
   3. Tax rates for residential, commercial and industry, after happiness: higher rates raise
      money and cost happiness.
 

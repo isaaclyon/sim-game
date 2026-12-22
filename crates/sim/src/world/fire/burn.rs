@@ -54,7 +54,7 @@ impl World {
         }
     }
 
-    pub(super) fn start_fire(&mut self, b: BuildingId, until: u64) {
+    pub(in crate::world) fn start_fire(&mut self, b: BuildingId, until: u64) {
         let f = &mut self.fire;
         f.fire_building.push(b);
         f.fire_until.push(until);

@@ -6,6 +6,7 @@ import type { Pt } from './building-kit/polygon.ts';
 import { createFireStation } from './fire-station.ts';
 import { FIRE_STRIDE, STATION_STRIDE } from './protocol.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
+import { onStation } from './thing-pick.ts';
 
 type Fire = {
   stations: Float32Array;
@@ -48,7 +49,9 @@ interface Blaze {
 
 export class FireLayer {
   readonly group = new THREE.Group();
-  private readonly stations = new THREE.Group();
+  /** One model per station, for picking. */
+  readonly stations = new THREE.Group();
+  private sites: Float32Array = new Float32Array();
   private readonly blazes = new THREE.Group();
   private readonly ruins: THREE.Mesh;
   private readonly cover: THREE.Mesh;
@@ -90,6 +93,7 @@ export class FireLayer {
   set(fire: Fire) {
     this.stations.clear();
     const s = fire.stations;
+    this.sites = s;
     for (let i = 0; i < s.length; i += STATION_STRIDE) {
       const [x, y, half, fx, fy] = s.subarray(i, i + STATION_STRIDE);
       const station = new THREE.Group().add(createFireStation(half));
@@ -101,6 +105,11 @@ export class FireLayer {
     this.setBlazes(fire.fires);
     this.setRuins(fire.ruins);
     this.setCover(fire.coverRoads, fire.coverBuildings);
+  }
+
+  /** Whether a station's site holds a ground point. */
+  at(x: number, y: number): boolean {
+    return onStation(this.sites, x, y);
   }
 
   /** The fire view shows which roads and buildings a station reaches. */

@@ -81,7 +81,7 @@ pub fn water_price(kind: WaterKind) -> (i64, i64) {
 /// order: coal, solar and wind plants, pump, water tower, fire station, primary school, high
 /// school. Lines are free. A school's upkeep is for the seat blocks it opens with.
 pub fn price_list() -> [(i64, i64); 8] {
-    use super::fire::{STATION_COST, STATION_UPKEEP};
+    use super::fire::{STATION_COST, TRUCK_UPKEEP, TRUCKS_PER_STATION};
     use super::school::{START_BLOCKS, SchoolKind};
     let school = |k: SchoolKind| (k.cost(), i64::from(START_BLOCKS) * k.block_upkeep());
     [
@@ -90,7 +90,7 @@ pub fn price_list() -> [(i64, i64); 8] {
         plant_price(PlantKind::Wind),
         water_price(WaterKind::Pump),
         water_price(WaterKind::Tower),
-        (STATION_COST, STATION_UPKEEP),
+        (STATION_COST, i64::from(TRUCKS_PER_STATION) * TRUCK_UPKEEP),
         school(SchoolKind::Primary),
         school(SchoolKind::High),
     ]

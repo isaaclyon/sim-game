@@ -333,6 +333,10 @@ fn command_text(cmd: &Command) -> String {
             nums("school", &[x, y]);
             s + " " + name(&SCHOOLS, kind)
         }
+        Command::SetUnits { x, y, units } => {
+            nums("budget", &[x, y]);
+            s + &format!(" {units}")
+        }
         Command::UnlockAll => "unlock".to_owned(),
         Command::SetFires { on } => format!("fires {}", if on { "on" } else { "off" }),
         Command::Undo => "undo".into(),

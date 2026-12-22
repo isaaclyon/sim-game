@@ -20,6 +20,7 @@ use std::collections::BinaryHeap;
 use serde::{Deserialize, Serialize};
 
 use super::World;
+use super::budget::{MAX_UNITS, MIN_UNITS};
 use super::fire::distances;
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
@@ -35,7 +36,7 @@ pub use view::{
 
 /// Floats per school in the schools snapshot: `[kind, x, y, half_size, front_x, front_y]`.
 pub const SCHOOL_STRIDE: usize = 6;
-/// Seat blocks a new school opens with (ADR 0056 lets budgets change them later).
+/// Seat blocks a new school opens with ; its budget changes them (ADR 0056).
 pub const START_BLOCKS: u32 = 3;
 /// Land value the cells of a home inside a school's area gain for each kind of school, as a
 /// share of full value (ADR 0060).
@@ -211,7 +212,7 @@ impl Schools {
             .find(|&s| self.building[s as usize] == b)
     }
 
-    fn bump(&mut self) {
+    pub(super) fn bump(&mut self) {
         self.version = self.version.wrapping_add(1);
     }
 
@@ -312,7 +313,11 @@ impl Schools {
             "pupils at removed schools",
         )?;
         ensure(
-            (0..n).all(|s| self.blocks[s] <= 1_000 && pupils[s] <= self.seats(s as u32)),
+            // After a cut a school may have more pupils than seats, never more than it can have.
+            (0..n).all(|s| {
+                let most = MAX_UNITS * self.kind[s].block_seats();
+                (MIN_UNITS..=MAX_UNITS).contains(&self.blocks[s]) && pupils[s] <= most
+            }),
             "school seats taken",
         )
     }
