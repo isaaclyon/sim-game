@@ -210,3 +210,14 @@ fn fresh_and_generated_worlds_round_trip() {
         assert_eq!(view(&loaded), view(&w));
     }
 }
+
+/// A town saved by the game itself before bikes. Saves made in a test always have today's
+/// layout, so only a real file shows that an unversioned change locks people out of their city.
+#[test]
+fn a_city_saved_by_an_older_build_still_opens() {
+    let mut w = World::load(include_bytes!("v18.city")).unwrap();
+    let s = w.stats();
+    assert_eq!((s.population, s.trips_completed, s.driving), (52, 86, 2));
+    advance(&mut w, 3_000);
+    assert!(w.stats().trips_completed > 86);
+}

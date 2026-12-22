@@ -77,6 +77,7 @@ impl World {
             if let Some(h) = replacement {
                 self.citizens.location[i] = self.homes.building[h];
                 self.citizens.car_out[i] = false;
+                self.citizens.bike_out[i] = false;
                 self.citizens.activity[i] = Activity::Home;
                 self.schedule_day(c);
                 self.child_moved(c);
@@ -154,8 +155,11 @@ impl World {
                     // A car out at a removed building comes home with its owner.
                     self.citizens.location[i] = home;
                     self.citizens.car_out[i] = false;
+                    self.citizens.bike_out[i] = false;
                 } else if self.citizens.location[i] != home {
                     self.citizens.destination[i] = Some(home);
+                } else {
+                    self.citizens.bike_out[i] = false;
                 }
                 if self.citizens.destination[i].is_some() {
                     self.schedule_activity(c, 30.0);

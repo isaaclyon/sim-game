@@ -23,6 +23,7 @@ export function readCitizen(s: Sim, id: number): Citizen | null {
     agent: v.agent ?? null,
     driving: v.driving,
     onFoot: v.on_foot,
+    cycling: v.cycling,
     age: v.age,
     child: v.child,
     grewUp: v.grew_up,

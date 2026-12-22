@@ -1,7 +1,7 @@
 //! A* over the lane graph. Cost is free-flow travel time, raised by a small per-driver
 //! amount (ADR 0024), plus a per-lane congestion delay, so routes prefer fast main roads until
 //! they back up. Long trips search only main roads in their middle (ADR 0017). Walks search
-//! plain distance over every road (ADR 0026).
+//! plain distance over every road (ADR 0026), rides how long it feels (ADR 0070).
 
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
@@ -21,13 +21,21 @@ pub const MAIN_ROAD_REACH: f32 = 500.0;
 /// that cost about the same instead of all taking the single cheapest (ADR 0024).
 pub const ROUTE_NOISE: f32 = 0.2;
 
+#[derive(Clone, Copy, PartialEq)]
+enum Mode {
+    Drive,
+    /// Costs are metres: no speeds, taste or congestion.
+    Walk,
+    /// Costs are felt metres (`RoadClass::felt`), up to the most a rider takes.
+    Ride(f32),
+}
+
 /// What one search pays per lane.
 struct Costs<'a> {
     net: &'a RoadNetwork,
     delay: &'a [f32],
     driver: Option<u64>,
-    /// Costs are metres on foot: no speeds, taste or congestion.
-    walk: bool,
+    mode: Mode,
 }
 
 impl Costs<'_> {
@@ -35,8 +43,10 @@ impl Costs<'_> {
     /// Metres for walks.
     fn lane(&self, lane: LaneId) -> f32 {
         let l = lane as usize;
-        if self.walk {
-            return self.net.lane_len[l];
+        match self.mode {
+            Mode::Drive => {}
+            Mode::Walk => return self.net.lane_len[l],
+            Mode::Ride(_) => return self.net.lane_len[l] * self.net.lane_class(lane).felt(),
         }
         let mut time = self.net.lane_len[l] / self.net.lane_speed[l];
         if let Some(driver) = self.driver {
@@ -113,7 +123,7 @@ impl Pathfinder {
             net,
             delay,
             driver,
-            walk: false,
+            mode: Mode::Drive,
         };
         (net.has_main_roads() && self.search(&costs, from, to, MAIN_ROAD_REACH, out))
             || self.search(&costs, from, to, f32::INFINITY, out)
@@ -133,7 +143,27 @@ impl Pathfinder {
             net,
             delay: &[],
             driver: None,
-            walk: true,
+            mode: Mode::Walk,
+        };
+        self.search(&costs, from, to, f32::INFINITY, out)
+    }
+
+    /// Writes the calmest ride from `from` to `to` into `out`, over every road in either
+    /// direction, if one feels no longer than `limit` metres.
+    pub fn find_ride(
+        &mut self,
+        net: &RoadNetwork,
+        from: NodeId,
+        to: NodeId,
+        limit: f32,
+        out: &mut Vec<LaneId>,
+    ) -> bool {
+        self.last_expanded = 0;
+        let costs = Costs {
+            net,
+            delay: &[],
+            driver: None,
+            mode: Mode::Ride(limit),
         };
         self.search(&costs, from, to, f32::INFINITY, out)
     }
@@ -159,7 +189,12 @@ impl Pathfinder {
         // cost for far fewer expansions, which matters once congestion delays make the plain
         // bound loose.
         // Walks are short and must look direct, so their search is exact.
-        let scale = if costs.walk {
+        let drive = costs.mode == Mode::Drive;
+        let most = match costs.mode {
+            Mode::Ride(limit) => limit,
+            _ => f32::INFINITY,
+        };
+        let scale = if !drive {
             1.0
         } else {
             HEURISTIC_WEIGHT / MAIN_SPEED
@@ -183,7 +218,10 @@ impl Pathfinder {
             node: from,
         });
 
-        while let Some(Open { g, node, .. }) = self.open.pop() {
+        while let Some(Open { f, g, node }) = self.open.pop() {
+            if f > most {
+                break; // Every way there feels too long.
+            }
             if node == to {
                 let mut cur = to;
                 while cur != from {
@@ -200,7 +238,7 @@ impl Pathfinder {
             self.last_expanded += 1;
             let main_only = !local(node);
             for &lane in net.out_lanes(node) {
-                if !costs.walk && !net.drives(lane) {
+                if drive && !net.drives(lane) {
                     continue;
                 }
                 if main_only && net.lane_class(lane) != RoadClass::Main {

@@ -62,6 +62,7 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
     parked: 0,
     driving: 2,
     walking: 0,
+    cycling: 0,
     walksCompleted: 0,
     tripsCompleted: 0,
     despawnedStuck: 0,

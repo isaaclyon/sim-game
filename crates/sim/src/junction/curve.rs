@@ -17,6 +17,11 @@ const LANE_OFFSET: f32 = 2.0;
 /// The same for a main road's outer and inner tracks (ADR 0064).
 const OUTER_OFFSET: f32 = 4.5;
 const INNER_OFFSET: f32 = 1.5;
+/// Beside bike lanes the lanes for cars are narrower (ADR 0070).
+const NARROW_OFFSET: f32 = 1.4;
+/// Bikes keep this far right of the centreline, inside the kerb.
+const BIKE_OFFSET: f32 = 3.45;
+const MAIN_BIKE_OFFSET: f32 = 5.5;
 /// Walkers keep this far right of the centreline, just off the asphalt; wider on main roads.
 const SIDEWALK_OFFSET: f32 = 5.0;
 const MAIN_SIDEWALK_OFFSET: f32 = 7.0;
@@ -50,6 +55,7 @@ pub struct Along {
 impl Along {
     pub fn driving(net: &RoadNetwork, track: Track) -> Self {
         let side = match (net.has_inner(track.lane), track.inner) {
+            (false, _) if net.lane_class(track.lane) == RoadClass::BikeLanes => NARROW_OFFSET,
             (false, _) => LANE_OFFSET,
             // Both lanes of a one-way street go its way, one each side of its centreline.
             (true, false) if net.lane_class(track.lane).is_one_way() => LANE_OFFSET,
@@ -61,6 +67,20 @@ impl Along {
             lane: track.lane,
             side,
             radius: TIGHTEST,
+        }
+    }
+
+    /// On a bike (ADR 0070).
+    pub fn riding(net: &RoadNetwork, lane: LaneId) -> Self {
+        let side = match net.lane_class(lane) {
+            RoadClass::Main => MAIN_BIKE_OFFSET,
+            RoadClass::Pedestrian => 1.0,
+            _ => BIKE_OFFSET,
+        };
+        Self {
+            lane,
+            side,
+            radius: 0.0,
         }
     }
 

@@ -22,13 +22,18 @@ impl World {
         if adults > 0 {
             s.unemployment_percent = s.unemployed as f32 * 100.0 / adults as f32;
         }
-        for state in &self.agents.state {
+        for (state, citizen) in self.agents.state.iter().zip(&self.agents.citizen) {
             match state {
                 AgentState::Dormant | AgentState::AtStop | AgentState::Riding => {}
                 AgentState::Parked => s.parked += 1,
                 AgentState::AwaitingPath => s.awaiting_path += 1,
                 AgentState::Entering => s.entering += 1,
                 AgentState::Driving => s.driving += 1,
+                AgentState::Walking
+                    if citizen.is_some_and(|c| self.citizens.bike_out[c as usize]) =>
+                {
+                    s.cycling += 1;
+                }
                 AgentState::Walking => s.walking += 1,
             }
         }

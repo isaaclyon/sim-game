@@ -160,7 +160,7 @@ test('main roads are wider, and junction pads fit the widest road', () => {
 
 test('the sim rejects unknown road classes', () => {
   const sim = new Sim(1, 0, 0);
-  assert.equal(build(sim, [0, 0, 100, 0], 7), 0);
+  assert.equal(build(sim, [0, 0, 100, 0], 8), 0);
   assert.equal(build(sim, [0, 0, 100, 0], 1), 2);
   assert.equal(sim.road_segments()[4], 1, 'snapshot carries the class');
   sim.free();

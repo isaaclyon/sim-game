@@ -25,6 +25,8 @@ pub struct CitizenView {
     pub agent: Option<u32>,
     pub driving: bool,
     pub on_foot: bool,
+    /// Going by bike (ADR 0070).
+    pub cycling: bool,
     /// Age in years; a child until 18 (ADR 0054).
     pub age: u32,
     /// A child, who lives at home.
@@ -150,6 +152,7 @@ impl Sim {
             agent: c.agent,
             driving: c.driving,
             on_foot: c.on_foot,
+            cycling: c.cycling,
             age: c.age,
             child: c.child,
             grew_up: c.grew_up,

@@ -26,12 +26,14 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn
-  smaller (ADR 0055), 4 = bus (ADR 0069; inspecting one answers `line`). Frames go out at most
+  smaller (ADR 0055), 4 = bus (ADR 0069; inspecting one answers `line`),
+  5 = someone on a bike (ADR 0070). Frames go out at most
   ~60 a real second; the page returns drawn agent buffers with `spareAgents` for the worker
   to refill, so a frame's agents may view a larger buffer (ADR 0003, amended).
 - Roads: `[ax, ay, bx, by, class]` per active rendered segment, class 0 = street, 1 = main road,
   2 = alley, 3 = tree-lined street (ADR 0062), 4 = one-way street from a
-  to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068); curves emit multiple segments. Packed in road ID order, not indexed by road ID
+  to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068),
+  7 = street with bike lanes (ADR 0070); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017).
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
@@ -42,7 +44,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   tombstone slots.
 - Road class clicks (ADR 0050): `setRoadClass` gives the road nearest `[x, y]` in bulldoze
   reach a class in place, as drawing over it would (ADR 0048); command logs write it as
-  `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
+  `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
@@ -236,6 +238,9 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 - All testing happens locally: `scripts/check.sh` must pass on the merged `main` before it is pushed.
 
 ## Checks before finishing a change
+- Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v18.city`
+  is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.

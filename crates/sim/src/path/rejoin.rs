@@ -1,6 +1,6 @@
 //! Detours: a bounded local search around a blocked lane that rejoins the old route.
 
-use super::{Costs, Open, Pathfinder};
+use super::{Costs, Mode, Open, Pathfinder};
 use crate::road::{LaneId, MAIN_SPEED, NodeId, RoadNetwork};
 
 impl Pathfinder {
@@ -37,7 +37,7 @@ impl Pathfinder {
             net,
             delay,
             driver: None,
-            walk: false,
+            mode: Mode::Drive,
         };
         self.begin(net.node_count());
         if self.route_stamp.len() < net.node_count() {

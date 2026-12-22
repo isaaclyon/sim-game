@@ -49,17 +49,21 @@ export const TREES = {
   trunk: 0x7b5d45,
 };
 
-/** Indexed by `RoadClass`: street, main road, alley, tree-lined street, one-way street
- * and the same turned round. */
-export const ROADS = [0x8c8f95, 0x73777e, 0xaba597, 0x8c8f95, 0x8c8f95, 0x8c8f95, 0xc9ab8d];
+/** Indexed by `RoadClass`: street, main road, alley, tree-lined street, one-way street,
+ * the same turned round, pedestrian street and street with bike lanes. */
+export const ROADS = [
+  0x8c8f95, 0x73777e, 0xaba597, 0x8c8f95, 0x8c8f95, 0x8c8f95, 0xc9ab8d, 0x8c8f95,
+];
 export const SIDEWALK = 0xdad5ca;
 /** A village's roads (ADR 0059), indexed like `ROADS`: packed earth, and trodden grass verges
  * where a town has sidewalks. */
-export const DIRT_ROADS = [0xa08766, 0x947b5b, 0xb39f80, 0xa08766, 0xa08766, 0xa08766, 0xa08766];
+export const DIRT_ROADS = [
+  0xa08766, 0x947b5b, 0xb39f80, 0xa08766, 0xa08766, 0xa08766, 0xa08766, 0xa08766,
+];
 export const VERGE = 0xb7ad84;
 /** Lane paint: centre lines and road edge lines, slightly weathered; and the pale
- * stone set into a pedestrian street. */
-export const MARKINGS = { centre: 0xe2b443, edge: 0xebe8df, paving: 0xe4d8c3 };
+ * stone set into a pedestrian street; and the surface of bike lanes. */
+export const MARKINGS = { centre: 0xe2b443, edge: 0xebe8df, paving: 0xe4d8c3, bike: 0x5f9e86 };
 
 /** Car tint by speed ratio: stuck → slow → free. */
 export const TRAFFIC = { stuck: 0xe5383b, slow: 0xf2c14e, free: 0x38b26b };

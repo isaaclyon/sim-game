@@ -1,4 +1,4 @@
-//! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068).
+//! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068, 0070).
 
 use serde::{Deserialize, Serialize};
 
@@ -27,6 +27,8 @@ pub enum RoadClass {
     OneWayBack = 5,
     /// Paved from wall to wall for people on foot; no cars either way (ADR 0068).
     Pedestrian = 6,
+    /// A street with a bike lane along each side (ADR 0070).
+    BikeLanes = 7,
 }
 
 impl RoadClass {
@@ -39,6 +41,7 @@ impl RoadClass {
             4 => Some(Self::OneWay),
             5 => Some(Self::OneWayBack),
             6 => Some(Self::Pedestrian),
+            7 => Some(Self::BikeLanes),
             _ => None,
         }
     }
@@ -61,9 +64,22 @@ impl RoadClass {
         }
     }
 
+    /// How long a metre of it feels on a bike, in metres: riders go round by calmer streets,
+    /// and ride farther on them (ADR 0070).
+    pub fn felt(self) -> f32 {
+        match self {
+            Self::BikeLanes => 1.0,
+            Self::Alley | Self::TreeLined | Self::Pedestrian => 1.5,
+            Self::Street | Self::OneWay | Self::OneWayBack => 2.0,
+            Self::Main => 4.0,
+        }
+    }
+
     pub fn speed(self) -> f32 {
         match self {
-            Self::Street | Self::TreeLined | Self::OneWay | Self::OneWayBack => STREET_SPEED,
+            Self::Street | Self::TreeLined | Self::OneWay | Self::OneWayBack | Self::BikeLanes => {
+                STREET_SPEED
+            }
             Self::Main => MAIN_SPEED,
             Self::Alley | Self::Pedestrian => ALLEY_SPEED,
         }

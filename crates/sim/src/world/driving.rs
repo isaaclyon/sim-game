@@ -4,6 +4,7 @@
 use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::junction::{Along, Control, Curve, Turn, Way};
+use crate::road::LaneId;
 use crate::traffic::Track;
 
 impl World {
@@ -24,10 +25,7 @@ impl World {
         };
         let open = self.open_end(lane);
         let (from, to) = if self.agents.state[a] == AgentState::Walking {
-            (
-                Along::walking(&self.roads, lane, agent),
-                Along::walking(&self.roads, next, agent),
-            )
+            (self.beside(agent, lane), self.beside(agent, next))
         } else {
             if !open && !self.agents.cleared[a] {
                 return;
@@ -106,6 +104,17 @@ impl World {
         }
     }
 
+    /// Where on `lane` someone on foot or on a bike goes.
+    fn beside(&self, agent: AgentId, lane: LaneId) -> Along {
+        let rides =
+            self.agents.citizen[agent as usize].is_some_and(|c| self.citizens.bike_out[c as usize]);
+        if rides {
+            Along::riding(&self.roads, lane)
+        } else {
+            Along::walking(&self.roads, lane, agent)
+        }
+    }
+
     /// `[x, y, heading]` of an agent driving or walking.
     pub(super) fn pose(&self, agent: AgentId) -> [f32; 3] {
         let a = agent as usize;
@@ -115,7 +124,7 @@ impl World {
         let walking = agents.state[a] == AgentState::Walking;
         let along = |lane, inner| {
             if walking {
-                Along::walking(&self.roads, lane, agent)
+                self.beside(agent, lane)
             } else {
                 Along::driving(&self.roads, Track { lane, inner })
             }

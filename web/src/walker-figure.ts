@@ -58,6 +58,55 @@ export function sizeOf(agent: number): [number, number] {
 export const trousersOf = (agent: number) => pick(TROUSERS, agent, 4);
 export const skinOf = (agent: number) => pick(SKIN, agent, 5);
 
+const FRAME = new THREE.Color(0xffffff);
+const RUBBER = new THREE.Color(0x1d1f22);
+/** Metres a rider sits above where they would stand, and how far their legs and arms reach
+ * forward, radians. */
+export const RIDING = { lift: 0.14, legs: 0.42, pedal: 0.42, arms: 0.8, turn: 5.2 };
+
+/** A bicycle under a rider, its frame tinted. Wheels are thin rings of flat pieces. */
+export const BIKE = part((mb) => {
+  const bar = (a: [number, number], b: [number, number], w: number, z = 0) => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const n = w / 2 / Math.hypot(dx, dy);
+    const [ox, oy] = [-dy * n, dx * n];
+    mb.extrude(
+      [
+        [a[0] + ox, a[1] + oy],
+        [a[0] - ox, a[1] - oy],
+        [b[0] - ox, b[1] - oy],
+        [b[0] + ox, b[1] + oy],
+      ],
+      w / 2,
+      z,
+      FRAME,
+    );
+  };
+  for (const x of [-0.52, 0.52]) {
+    const at = (k: number, r: number): [number, number] => {
+      const a = (k / 10) * Math.PI * 2;
+      return [x + Math.cos(a) * r, 0.34 + Math.sin(a) * r];
+    };
+    for (let k = 0; k < 10; k++)
+      for (const s of [-1, 1]) {
+        const v = (p: [number, number]): [number, number, number] => [p[0], p[1], s * 0.025];
+        mb.quad(v(at(k, 0.34)), v(at(k + 1, 0.34)), v(at(k + 1, 0.27)), v(at(k, 0.27)), RUBBER, [
+          0,
+          0,
+          s,
+        ]);
+      }
+  }
+  bar([-0.52, 0.34], [-0.18, 0.86], 0.045);
+  bar([-0.52, 0.34], [-0.05, 0.32], 0.045);
+  bar([-0.05, 0.32], [-0.2, 0.92], 0.05);
+  bar([-0.05, 0.32], [0.36, 0.84], 0.05);
+  bar([-0.17, 0.8], [0.36, 0.84], 0.05);
+  bar([0.52, 0.34], [0.34, 1.02], 0.045);
+  mb.box([-0.2, 0], 0.92, 0.26, 0.06, 0.14, 0, RUBBER);
+  mb.box([0.34, 0], 1.02, 0.05, 0.05, 0.5, 0, RUBBER);
+});
+
 function part(build: (mb: MeshBuilder) => void): () => THREE.BufferGeometry {
   return () => {
     const mb = new MeshBuilder();
@@ -67,6 +116,12 @@ function part(build: (mb: MeshBuilder) => void): () => THREE.BufferGeometry {
 }
 
 /** Geometry per part, all white so the instance colour is the part's colour. */
+/** Bike paint, by rider. */
+const BIKES = [0xc8423b, 0x2f4a78, 0x2a2d31, 0xe3b23c, 0x3d6b4f, 0xf2f2ee].map(
+  (c) => new THREE.Color(c),
+);
+export const bikeOf = (agent: number) => pick(BIKES, agent, 11);
+
 export const FIGURE = {
   torso: part((mb) => mb.box([0, 0], HIP, 0.24, SHOULDER - HIP + 0.06, 0.42, 0, WHITE)),
   head: part((mb) => {
@@ -109,4 +164,9 @@ export function swing(walked: number, moving: number, agent: number): [number, n
   const phase = (walked / STRIDE + agentHash(agent, 6)) * Math.PI * 2;
   const leg = Math.sin(phase) * SWING * Math.min(Math.max(moving, 0), 1);
   return [leg, -leg * 0.8];
+}
+
+/** `swing` for a rider: legs go round with the wheels, arms hold still. */
+export function pedal(ridden: number, moving: number): [number, number] {
+  return [Math.sin((ridden / RIDING.turn) * Math.PI * 2) * RIDING.pedal * Math.min(moving, 1), 0];
 }

@@ -1,4 +1,4 @@
-//! Citizens on foot (ADR 0026): walk routes between building fronts, and walkers stepping
+//! Citizens on foot (ADR 0026) or on a bike (ADR 0070): walk routes between building fronts, and walkers stepping
 //! along sidewalks each tick. Walkers stay out of lane queues, so they never block cars or
 //! each other. They wait only at red signals.
 
@@ -11,6 +11,12 @@ use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
 /// How much farther people walk to or from a pedestrian street (ADR 0068).
 const STROLL: f32 = 1.5;
+/// Between bikes waiting at a red light, metres.
+const BIKE_GAP: f32 = 1.9;
+
+/// Where a trip on foot or by bike meets the road: the nearer end of a road, the road, and the
+/// distance along the road's lane `2k`.
+pub(super) type Door = (NodeId, RoadId, f32);
 
 impl World {
     /// Whether someone who walks up to `limit` metres would walk between two buildings: half as
@@ -57,13 +63,13 @@ impl World {
 
     /// Where a walk to or from building `b` meets the road: the nearer end of its road, the
     /// road, and the distance along the road's lane `2k`.
-    fn door(&self, b: BuildingId) -> Option<(NodeId, RoadId, f32)> {
+    pub(super) fn door(&self, b: BuildingId) -> Option<Door> {
         let (road, at) = self.frontage(b)?;
         Some((self.building_node(b)?, road, at))
     }
 
     /// `door` for a bus stop.
-    fn stop_door(&self, s: StopId) -> Option<(NodeId, RoadId, f32)> {
+    fn stop_door(&self, s: StopId) -> Option<Door> {
         let (road, at) = self.stop_frontage(s)?;
         let lane = road as usize * 2;
         let near_start = at * 2.0 <= self.roads.lane_len[lane];
@@ -86,8 +92,9 @@ impl World {
 
     /// Puts citizen `c`'s slot `agent` on foot from their location's front point, or the bus
     /// stop they got off at, to their destination's front point, or the stop where they catch
-    /// their bus (ADR 0069), over the shortest walk. False if either end lacks access or no route
-    /// links them.
+    /// their bus (ADR 0069), over the shortest
+    /// walk, or the calmest ride if they came by bike. False if either end lacks access or no
+    /// route links them.
     pub(super) fn plan_walk(
         &mut self,
         agent: AgentId,
@@ -106,62 +113,82 @@ impl World {
             Some(ride) => self.stop_door(ride.from),
             None => self.door(dest),
         };
-        let (Some((from, from_road, from_at)), Some((to, to_road, to_at))) = (from, to) else {
+        let (Some(from), Some(to)) = (from, to) else {
             return false;
         };
         let a = agent as usize;
         let mut path = std::mem::take(&mut self.agents.path[a]);
-        path.clear();
-        let (start, end) = if from_road == to_road {
-            let lane = from_road * 2 + u32::from(to_at < from_at);
-            path.push(lane);
-            (self.along(lane, from_at), self.along(lane, to_at))
-        } else {
-            let mut route = std::mem::take(&mut self.detour);
-            let found = self.pathfinder.find_walk(&self.roads, from, to, &mut route);
-            self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
-            if !found {
-                self.detour = route;
-                self.agents.path[a] = path;
-                return false;
-            }
-            // Walk to the origin road's end at `from`, unless the route turns straight back
-            // along the origin road; then start on that lane. Likewise at the far end.
-            let mut first = route.len().min(1);
-            let lane = if first == 1 && route[0] / 2 == from_road {
-                route[0]
-            } else {
-                first = 0;
-                from_road * 2 + u32::from(self.roads.lane_to[from_road as usize * 2] != from)
-            };
-            path.push(lane);
-            let start = self.along(lane, from_at);
-            let mut last = route.len();
-            let lane = if last > first && route[last - 1] / 2 == to_road {
-                last -= 1;
-                route[last]
-            } else {
-                to_road * 2 + u32::from(self.roads.lane_from[to_road as usize * 2] != to)
-            };
-            path.extend_from_slice(&route[first..last]);
-            path.push(lane);
-            self.detour = route;
-            (start, self.along(lane, to_at))
+        let ride = self.citizens.bike_out[i].then_some(f32::INFINITY);
+        let Some((start, end)) = self.find_way(from, to, ride, &mut path) else {
+            self.agents.path[a] = path;
+            return false;
         };
+        let speed = self.own_speed(c, path[0]);
         let agents = &mut self.agents;
         agents.lane[a] = path[0];
         agents.path[a] = path;
         agents.path_idx[a] = 0;
         agents.pos[a] = start;
         agents.walk_end[a] = end;
-        agents.speed[a] = self.citizens.walk_speed[i];
-        agents.node[a] = from;
-        agents.dest[a] = to;
+        agents.speed[a] = speed;
+        agents.node[a] = from.0;
+        agents.dest[a] = to.0;
         agents.stuck_ticks[a] = 0;
         agents.cleared[a] = false;
         agents.state[a] = AgentState::Walking;
         self.settle_turn(agent);
         true
+    }
+
+    /// Writes the lanes from one door to another into `path`: the shortest walk, or with
+    /// `ride` the calmest ride, looking no farther than that many felt metres. Answers where on
+    /// the first lane it starts and on the last it ends, or `None` without a way.
+    pub(super) fn find_way(
+        &mut self,
+        (from, from_road, from_at): Door,
+        (to, to_road, to_at): Door,
+        ride: Option<f32>,
+        path: &mut Vec<LaneId>,
+    ) -> Option<(f32, f32)> {
+        path.clear();
+        if from_road == to_road {
+            let lane = from_road * 2 + u32::from(to_at < from_at);
+            path.push(lane);
+            return Some((self.along(lane, from_at), self.along(lane, to_at)));
+        }
+        let mut route = std::mem::take(&mut self.detour);
+        let net = &self.roads;
+        let found = match ride {
+            Some(limit) => (self.pathfinder).find_ride(net, from, to, limit, &mut route),
+            None => self.pathfinder.find_walk(net, from, to, &mut route),
+        };
+        self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
+        if !found {
+            self.detour = route;
+            return None;
+        }
+        // Walk to the origin road's end at `from`, unless the route turns straight back
+        // along the origin road; then start on that lane. Likewise at the far end.
+        let mut first = route.len().min(1);
+        let lane = if first == 1 && route[0] / 2 == from_road {
+            route[0]
+        } else {
+            first = 0;
+            from_road * 2 + u32::from(self.roads.lane_to[from_road as usize * 2] != from)
+        };
+        path.push(lane);
+        let start = self.along(lane, from_at);
+        let mut last = route.len();
+        let lane = if last > first && route[last - 1] / 2 == to_road {
+            last -= 1;
+            route[last]
+        } else {
+            to_road * 2 + u32::from(self.roads.lane_from[to_road as usize * 2] != to)
+        };
+        path.extend_from_slice(&route[first..last]);
+        path.push(lane);
+        self.detour = route;
+        Some((start, self.along(lane, to_at)))
     }
 
     /// Moves every walker one tick along its sidewalks and ends finished walks.
@@ -174,7 +201,7 @@ impl World {
                     continue;
                 }
                 self.totals.trips_completed += 1;
-                self.totals.walks_completed += 1;
+                self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);
                 self.citizen_arrived(c);
             }
         }
@@ -187,8 +214,14 @@ impl World {
     /// a red signal waits at the stop line and calls for a green.
     fn step_walker(&mut self, agent: AgentId) -> bool {
         let a = agent as usize;
-        let c = self.agents.citizen[a].expect("walkers are citizens") as usize;
-        let speed = self.citizens.walk_speed[c];
+        let c = self.agents.citizen[a].expect("walkers are citizens");
+        // Riders draw up behind each other at a red light.
+        let back = if self.citizens.bike_out[c as usize] {
+            (agent % 6) as f32 * BIKE_GAP
+        } else {
+            0.0
+        };
+        let speed = self.own_speed(c, self.agents.lane[a]);
         let mut before = self.agents.pos[a];
         let mut pos = before + speed * self.cfg.dt;
         let mut moving = true;
@@ -201,7 +234,11 @@ impl World {
                 }
                 break;
             }
-            let stop = self.junctions.stop[lane as usize];
+            let line = self.junctions.stop[lane as usize];
+            let mut stop = (line - back).max(0.0);
+            if before > stop {
+                stop = line; // Past their place in the queue already.
+            }
             if before <= stop && pos > stop && !self.junctions.walk_allowed(&self.roads, lane) {
                 self.junctions.call_walk(&self.roads, lane);
                 pos = stop;

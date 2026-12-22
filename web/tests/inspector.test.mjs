@@ -16,6 +16,7 @@ const resident = {
   agent: 3,
   driving: true,
   onFoot: false,
+  cycling: false,
   age: 34,
   child: false,
   grewUp: false,
@@ -78,6 +79,7 @@ const showCars = (t) =>
       driving: 0,
       parked: 0,
       walking: 0,
+      cycling: 0,
       walksCompleted: 0,
       tripsCompleted: 0,
       despawnedStuck: 0,
@@ -159,6 +161,7 @@ test('the panel tells the truth about each state', async () => {
     /^Driving the children$/m,
   );
   assert.match(show({ driving: false, onFoot: true }), /^Walking to work$/m);
+  assert.match(show({ driving: false, cycling: true }), /^Cycling to work$/m);
   const waiting = show({ driving: false, trip: null });
   assert.match(waiting, /^About to drive to work$/m, 'not on the road yet');
   assert.match(waiting, /^Setting off$/m);

@@ -1,0 +1,18 @@
+# Scripted (ADR 0070): people ride to work over ordinary streets, then a street across town gets
+# bike lanes, and another is drawn with them.
+sim-game command log 1
+seed 9
+grid 6 4
+1 fill 60 60 residential-low
+1 fill 60 180 residential-low
+1 fill 180 60 residential-low
+1 fill 540 180 industrial-low
+1 fill 540 60 commercial-low
+900 class 60 121 bikelanes
+900 class 180 121 bikelanes
+900 class 300 121 bikelanes
+900 class 420 121 bikelanes
+900 class 540 121 bikelanes
+2500 road 600 120 720 120 bikelanes
+end 9000
+expect hash bd9fec75978d76c0 population 43 buildings 20 trips 31

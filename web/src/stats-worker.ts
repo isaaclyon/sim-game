@@ -71,6 +71,7 @@ export function readStats(s: Sim): Stats {
     entering: st.entering,
     driving: st.driving,
     walking: st.walking,
+    cycling: st.cycling,
     tripsCompleted: st.trips_completed,
     walksCompleted: st.walks_completed,
     pathsFailed: st.paths_failed,

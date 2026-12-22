@@ -213,6 +213,7 @@ impl World {
         self.citizens.location[i] = self.homes.building[home as usize];
         self.citizens.activity[i] = Activity::Home;
         self.citizens.car_out[i] = false;
+        self.citizens.bike_out[i] = false;
         self.citizens.draw_car(c, true, &mut self.residents.rng);
         self.schedule_day(c);
         if self.households.members[old].is_empty() {

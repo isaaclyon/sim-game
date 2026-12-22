@@ -34,6 +34,7 @@ const STATS = {
   entering: 0,
   driving: 2,
   walking: 4,
+  cycling: 3,
   walksCompleted: 1,
   tripsCompleted: 4,
   despawnedStuck: 7,
@@ -124,6 +125,7 @@ test('population opens its details; a second click or Esc closes them', async ()
   );
   assert.equal(el['pop-driving'].textContent, '2');
   assert.equal(el['pop-walking'].textContent, '4');
+  assert.equal(el['pop-cycling'].textContent, '3');
   assert.equal(el['pop-parked'].textContent, '3');
   assert.equal(el['pop-trips'].textContent, '4, 25% on foot');
   t.pressId('population');

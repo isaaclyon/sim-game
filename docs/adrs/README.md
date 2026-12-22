@@ -75,6 +75,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0067](0067-flats-over-shops.md) | Flats over shops are one zone, homes and a workplace at once | Accepted |
 | [0068](0068-pedestrian-streets.md) | Pedestrian streets are roads that no car may use | Accepted |
 | [0069](0069-bus-lines-of-roadside-stops.md) | Bus lines are roadside stops, and buses drive in the traffic | Accepted |
+| [0070](0070-bikes-and-bike-lanes.md) | People ride bikes, farther where the streets are calm | Accepted |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.
