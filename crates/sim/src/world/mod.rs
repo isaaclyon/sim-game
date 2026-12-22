@@ -362,6 +362,7 @@ impl World {
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceSchool { kind, x, y } => self.place_school(kind, x, y),
+            Command::UnlockAll => self.unlock_all(),
             Command::SetFires { on } => self.set_fires(on),
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),

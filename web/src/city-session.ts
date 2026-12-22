@@ -62,6 +62,7 @@ export class CitySession {
   start(options: Options) {
     if (this.options) return this.queue;
     this.options = options;
+    if (options.test) this.storage.useTestCity?.();
     const loading = this.run(async () => {
       const record = await this.storage.read();
       const sim = record ? Sim.load(record.bytes) : this.create();
@@ -85,6 +86,7 @@ export class CitySession {
       ? new Sim(options.seed, options.cols, options.rows)
       : Sim.empty(options.seed, options.cols, options.rows);
     sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
+    if (options.test) sim.unlock_all();
     if (options.agents > 0) sim.spawn_agents(options.agents);
     return sim;
   }
@@ -133,6 +135,7 @@ export class CitySession {
       let next: Sim;
       try {
         next = Sim.load(bytes);
+        if (this.options?.test) next.unlock_all();
       } catch (error) {
         this.ready = wasReady;
         const reason = error instanceof Error ? error.message : String(error);

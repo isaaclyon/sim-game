@@ -4,12 +4,15 @@ export interface CityRecord {
   savedAt: number;
 }
 export interface CityStorage {
+  /** From now on read and write the playtest city, leaving the player's own alone. */
+  useTestCity?(): void;
   read(): Promise<CityRecord | null>;
   /** Only a confirmed New city may replace a save changed in another tab. */
   write(record: CityRecord, replace?: boolean): Promise<void>;
 }
 
 type StoredCity = CityRecord & { revision: number };
+let key = 'current';
 let expectedRevision: number | null = null;
 let replacementPending = false;
 const validRevision = (value: unknown): value is number =>
@@ -55,11 +58,14 @@ function failure(error: DOMException | null): Error {
 }
 
 export const cityStorage: CityStorage = {
+  useTestCity() {
+    key = 'test';
+  },
   async read() {
     const db = await open();
     return new Promise((resolve, reject) => {
       const tx = db.transaction('cities', 'readonly');
-      const request = tx.objectStore('cities').get('current');
+      const request = tx.objectStore('cities').get(key);
       tx.onabort = () => reject(failure(tx.error));
       tx.onerror = () => reject(failure(tx.error));
       tx.oncomplete = () => {
@@ -95,7 +101,7 @@ export const cityStorage: CityStorage = {
         expectedRevision = revision;
         resolve();
       };
-      const request = store.get('current');
+      const request = store.get(key);
       request.onsuccess = () => {
         const current = request.result;
         const observed = validRevision(current?.revision) ? current.revision : null;
@@ -112,7 +118,7 @@ export const cityStorage: CityStorage = {
         }
         revision = validRevision(observed) && observed < Number.MAX_SAFE_INTEGER ? observed + 1 : 1;
         const value: StoredCity = { ...record, revision };
-        store.put(value, 'current');
+        store.put(value, key);
       };
     });
   },

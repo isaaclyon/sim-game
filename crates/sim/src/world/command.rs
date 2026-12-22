@@ -100,6 +100,9 @@ pub enum Command {
         x: f32,
         y: f32,
     },
+    /// Makes a village a town at once and gives it `TEST_FUNDS`, so everything can be built.
+    /// For playtesting (`?test`); nothing in play sends it.
+    UnlockAll,
     /// Turns this city's fires on or off (ADR 0053).
     SetFires {
         on: bool,

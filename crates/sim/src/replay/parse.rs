@@ -167,6 +167,7 @@ impl<'a> Line<'a> {
             }
             "undo" => Command::Undo,
             "redo" => Command::Redo,
+            "unlock" => Command::UnlockAll,
             "fires" => Command::SetFires {
                 on: self.named(&[(true, "on"), (false, "off")], "fires setting")?,
             },

@@ -185,7 +185,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
 - Eras (ADR 0059): frame stats carry `era` (0 = village, 1 = town) and `townPopulation`. A
   village refuses main roads and dense zones, and its previews plan nothing for them; roads
   are drawn as dirt until the town era, and cost half to build and keep until then. `map`
-  command logs replay as a village, `grid` as a town.
+  command logs replay as a village, `grid` as a town. `?test` on the dev server sends `init` with
+  `test`: the `UnlockAll` command (`unlock` in command logs) makes the city a town with $100
+  million, under its own key in browser storage.
 - Building inspection: `inspectBuilding` selects a stable building ID from the geometry message's
   parallel `ids` array. Replaces citizen inspection and vice versa. The worker answers `building`
   at once and after every frame/edit while selected, echoing the selection counter; null after

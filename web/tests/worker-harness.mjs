@@ -26,7 +26,7 @@ export function pump(sim) {
 }
 
 /** Runs sim.worker.ts against the real WASM sim with a fake clock and local save slot. */
-export async function worker(agents = 100, size = 3, storage, grid = true) {
+export async function worker(agents = 100, size = 3, storage, grid = true, test = false) {
   let ready;
   const initialized = new Promise((resolve) => {
     ready = resolve;
@@ -108,7 +108,7 @@ export async function worker(agents = 100, size = 3, storage, grid = true) {
   const module = await source('sim.worker');
   await module.evaluate();
   const send = (data) => self.onmessage({ data });
-  const init = send({ type: 'init', seed: 1, cols: size, rows: size, agents, grid });
+  const init = send({ type: 'init', seed: 1, cols: size, rows: size, agents, grid, test });
   return {
     send,
     messages,

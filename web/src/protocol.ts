@@ -30,9 +30,18 @@ export type ToWorker =
   | TownCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false
-   * starts on an empty map of that size, as the game does.
+   * starts on an empty map of that size, as the game does. `test` opens the playtest city, saved
+   * apart from the player's own, with everything unlocked and paid for.
    */
-  | { type: 'init'; seed: number; cols: number; rows: number; agents: number; grid: boolean }
+  | {
+      type: 'init';
+      seed: number;
+      cols: number;
+      rows: number;
+      agents: number;
+      grid: boolean;
+      test?: boolean;
+    }
   | { type: 'setSpeed'; speed: number }
   /** Replace the single local save with the current sim state. */
   | { type: 'saveCity' }
