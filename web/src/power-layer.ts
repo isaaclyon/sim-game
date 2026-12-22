@@ -6,6 +6,8 @@ import { createCoalPlant } from './coal-plant.ts';
 import { NetworkTint, type Site } from './network-tint.ts';
 import type { Spot } from './problem-badges.ts';
 import { PLANT_STRIDE, PlantKind } from './protocol.ts';
+import type { River } from './scenery/river.ts';
+import { WATER_Y } from './scenery/river-bed.ts';
 import { createSolarPlant } from './solar-plant.ts';
 import { createWindPlant } from './wind-plant.ts';
 
@@ -35,6 +37,8 @@ function part(
 }
 
 export class PowerLayer {
+  /** The sim's river, or null on a flat map. */
+  river: River | null = null;
   readonly group = new THREE.Group();
   private plants = new THREE.Group();
   private wires: THREE.LineSegments;
@@ -103,7 +107,10 @@ export class PowerLayer {
       const at = (s: number) => [ax + ((bx - ax) * s) / spans, ay + ((by - ay) * s) / spans];
       for (let s = 0; s <= spans; s++) {
         const [x, y] = at(s);
-        this.plants.add(part(cylinder, dark, x, POLE_HEIGHT / 2, y, 0.35, POLE_HEIGHT, 0.35));
+        // One in the river stands on its bed, not on the ground there would be.
+        const foot = this.river && this.river.distance(x, y) < 0 ? WATER_Y : 0;
+        const middle = (POLE_HEIGHT + foot) / 2;
+        this.plants.add(part(cylinder, dark, x, middle, y, 0.35, POLE_HEIGHT - foot, 0.35));
         if (s === 0) continue;
         const [px, py] = at(s - 1);
         wire.push(px, POLE_HEIGHT, py, x, POLE_HEIGHT, y);

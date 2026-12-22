@@ -39,6 +39,12 @@ centreline is within 6 m of the river it stands on a bridge:
 - Each metre of bridge costs $500, or $1,000 for a main road, on top of the road itself, and $1 or
   $2 an hour to keep. A village pays the full price: its half-price roads are dirt tracks, and a
   bridge is not. Changing the class of a bridge pays the difference, as for any road.
+  These rates are measured. A first bridge costs about $50,000 of the $150,000 a town starts with.
+  A village of 50 that built one with its first streets still had $80,000 after six hours and took a
+  day and a half to be back where it began, on the grant; its upkeep is more than such a village
+  pays in taxes. One street bridge carried a town of 1,000 whose every job was across the river at
+  76% of the speed limit, against 83% over three bridges, so a second is wanted for growth and never
+  forced on a small town.
 - Grids and alleys never bridge. A grid leaves out the edges that would.
 
 **Zones, lots, buildings, placed pieces and stops keep off the river.** Power lines cross it; their

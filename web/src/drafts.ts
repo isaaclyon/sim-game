@@ -1,5 +1,6 @@
 // Turns the sim's packed road and grid drafts into preview messages (ADR 0038, 0049). Worker
 // side: only unpacks the WASM answers; the sim guides, plans and prices.
+import { bridgeDraft } from './land-worker';
 import type { Sim } from './pkg/sim_wasm';
 import type { FromWorker, ToWorker } from './protocol';
 
@@ -33,13 +34,21 @@ export function roadPreview(
   const cost = msg.plan && stops.length > 0 ? (sim?.draft_cost(raw, msg.class) ?? null) : null;
   const affordable = cost !== null && !!sim?.can_afford(cost);
   const cutOff = cost === null ? {} : found(sim?.draft_cut_off(raw, msg.class));
+  const land = bridgeDraft(msg.plan ? sim : undefined, raw, msg.class);
   return {
     msg: {
       type: 'roadPreview',
       ...{ revision: msg.revision, stops, points, guides, angles, length, angle },
-      ...{ cost, affordable, reclass, ...cutOff },
+      ...{ cost, affordable, reclass, land, ...cutOff },
     },
-    transfer: [stops.buffer, points.buffer, guides.buffer, angles.buffer, reclass.buffer],
+    transfer: [
+      stops.buffer,
+      points.buffer,
+      guides.buffer,
+      angles.buffer,
+      reclass.buffer,
+      land.bridges.buffer,
+    ],
   };
 }
 

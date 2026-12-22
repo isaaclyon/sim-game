@@ -6,6 +6,27 @@ const now = new THREE.Vector3();
 const end = new THREE.Vector3();
 const spherical = new THREE.Spherical();
 
+/** Starts a city's view over the middle of its map, `[x0, y0, x1, y1]`, and keeps it near. */
+export function frameMap(
+  controls: CameraControls,
+  [x0, y0, x1, y1]: [number, number, number, number],
+  empty: boolean,
+) {
+  const [cx, cz] = [(x0 + x1) / 2, -(y0 + y1) / 2];
+  const span = Math.max(x1 - x0, y1 - y0);
+  // Empty land is seen from low enough to draw a first street on.
+  const back = empty ? Math.min(span, 1100) : span;
+  controls.setLookAt(cx, back * 0.9, cz + back * 0.5, cx, 0, cz, false);
+  controls.maxDistance = span * 2;
+  const pad = span * 0.25;
+  controls.setBoundary(
+    new THREE.Box3(
+      new THREE.Vector3(x0 - pad, 0, -y1 - pad),
+      new THREE.Vector3(x1 + pad, 0, -y0 + pad),
+    ),
+  );
+}
+
 /**
  * Pans the view along the ground: `toRight` toward the screen's right edge, `forward` toward
  * the top of the screen, both in multiples of the current camera distance, so the speed follows

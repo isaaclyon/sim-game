@@ -1,8 +1,9 @@
-// Decorative land around and under the city: ground patches, a river, a lake, woods and
-// fields. Placed from the map extent alone; it never affects the sim (issue #27). Water and
-// trees will become sim-owned later, when they start to block roads.
+// Decorative land around and under the city: ground patches, woods and fields, placed from the
+// map extent alone; it never affects the sim (issue #27). On a flat map so are a river and a lake;
+// on a river map the sim owns the river (ADR 0074) and it takes their place.
 import type { Pt } from '../building-kit/polygon.ts';
 import { fbm, rng } from './noise.ts';
+import type { River } from './river.ts';
 
 export type Patch = 'grass' | 'grassLight' | 'grassDark' | 'meadow' | 'dirt' | 'woodsFloor';
 export type Crop = 'fieldWheat' | 'fieldCrop' | 'fieldPlough' | 'meadow';
@@ -15,24 +16,28 @@ export interface Field {
   hedge: Pt[];
 }
 
+/** Half the width of a flat map's drawn river. */
 export const RIVER_HALF = 19;
 
 export class Land {
   readonly extent: [number, number, number, number];
   readonly fields: Field[];
+  /** The sim's river, or null on a flat map. */
+  readonly river: River | null;
   private readonly lakeCentre: Pt;
   private readonly lakeRadius: number;
 
   /** `extent` is `[x0, y0, x1, y1]` in sim metres, including any margin around the map. */
-  constructor(extent: [number, number, number, number]) {
+  constructor(extent: [number, number, number, number], river: River | null = null) {
     this.extent = extent;
+    this.river = river;
     const [x0, y0, x1, y1] = extent;
     this.lakeCentre = [x1 - (x1 - x0) * 0.14, y0 + (y1 - y0) * 0.16];
     this.lakeRadius = Math.max(140, Math.min(x1 - x0, y1 - y0) * 0.03);
     this.fields = this.placeFields();
   }
 
-  /** The river's centre line: a meander running across the map's west side. */
+  /** A flat map's river, its centre line: a meander running across the map's west side. */
   riverX(y: number): number {
     const [x0, , x1] = this.extent;
     return x0 + (x1 - x0) * 0.2 + 70 * Math.sin(y / 260) + 30 * Math.sin(y / 90 + 1);
@@ -52,9 +57,15 @@ export class Land {
     });
   }
 
+  /** Metres from the river's bank; negative in the river. */
+  riverDistance(x: number, y: number): number {
+    return this.river ? this.river.distance(x, y) : Math.abs(x - this.riverX(y)) - RIVER_HALF;
+  }
+
   /** Metres from the nearest shore; negative in the water. */
   waterDistance(x: number, y: number): number {
-    const river = Math.abs(x - this.riverX(y)) - RIVER_HALF;
+    const river = this.riverDistance(x, y);
+    if (this.river) return river;
     const [dx, dy] = [x - this.lakeCentre[0], y - this.lakeCentre[1]];
     const lake = Math.hypot(dx, dy) - this.lakeR(Math.atan2(dy, dx));
     return Math.min(river, lake);

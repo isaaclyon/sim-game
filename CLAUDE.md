@@ -35,6 +35,13 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068),
   7 = street with bike lanes (ADR 0070); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017).
+- The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
+  on the left, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
+  `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
+  carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map),
+  `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `river` and `seed`;
+  `previewRiver` answers `riverPreview` with the river a seed makes. Command logs start with
+  `river`, `map` or `grid`. In code, "water" is the supply of ADR 0052; say river, shore, land.
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
   0055); empty = no target. Stations, schools, plants, lines, pumps and towers, buildings,
@@ -226,8 +233,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   frames carry `balance`, `taxes` (`homeTaxes` plus `jobTaxes`, derived and never saved; ADR 0060), `grant`, `upkeep` (roads) and `utilities` (plants, pumps
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
-- Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `map` (empty
-  map, as the game starts) or `grid` (generated streets); fixtures live in
+- Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `river` (empty
+  map with a river, as the game starts), `map` (empty and flat) or `grid` (generated streets); fixtures live in
   `crates/sim/tests/replays/*.cmdlog`; together they must use every command kind and option
   (`tests/replay/coverage.rs`), so a new command needs a fixture line. Refresh `expect` lines only for intended gameplay changes
   with `BLESS_REPLAYS=1 cargo test -p sim --test replay`, never `--release`: optimised builds

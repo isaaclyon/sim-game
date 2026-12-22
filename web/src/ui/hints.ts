@@ -1,5 +1,5 @@
 // What the build strip's line of words says while a tool is in use (`hint-line.ts`).
-import { type Price, type Prices, RoadClass, Zone } from '../protocol';
+import { LandRefusal, type Price, type Prices, RoadClass, Zone } from '../protocol';
 import type { Tool } from './catalog';
 import { dollars, fmt } from './figures';
 
@@ -10,7 +10,18 @@ export type Quote = {
   affordable: boolean;
   changes?: number;
   cutOff?: number;
+  /** Dollars of `cost` that go into bridges (ADR 0074). */
+  bridge?: number;
 } | null;
+
+/** Why the land refuses a road, for the sign by the cursor. */
+export const LAND_REFUSALS: Record<LandRefusal, string> = {
+  [LandRefusal.None]: '',
+  [LandRefusal.End]: 'A road cannot end over the river',
+  [LandRefusal.Bend]: 'A bridge must be straight',
+  [LandRefusal.Junction]: 'No junctions on a bridge',
+  [LandRefusal.OffMap]: 'Off the edge of the map',
+};
 
 /** What each road class is called on signs. */
 export const ROAD_NAMES: Record<RoadClass, string> = {
@@ -39,6 +50,10 @@ export function quoteText(quote: Quote) {
   return quote.affordable ? dollars(quote.cost) : `Not enough money: ${dollars(quote.cost)}`;
 }
 
+/** What of the price is the bridge's. */
+export const bridgeText = (quote: Quote) =>
+  quote?.bridge ? `${dollars(quote.bridge)} of it for the bridge` : '';
+
 /** Warns that a one-way street would strand buildings; it can be built all the same. */
 export function cutOffText(quote: Quote) {
   const n = quote?.cutOff ?? 0;
@@ -65,14 +80,17 @@ export function roadHelp(
   road: RoadClass,
   refused: 'shape' | 'money' | null,
   quote: Quote,
+  land: LandRefusal = LandRefusal.None,
 ): Hint {
   if (tool === 'bulldoze') return ['', 'Click a highlighted road, building or power piece.'];
   if (tool === 'upgrade') {
     const again = road === RoadClass.OneWay ? ', again to turn it round' : '';
     return ['', `Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}${again}.`];
   }
-  const problem =
-    tool === 'continuous'
+  // The sign by the cursor already says what the river refuses.
+  const problem = land
+    ? ''
+    : tool === 'continuous'
       ? 'Cannot build here. Move the end ahead, away from overlaps or short joins.'
       : tool === 'grid'
         ? 'Nothing to build here. Move the grid off the roads in its way.'

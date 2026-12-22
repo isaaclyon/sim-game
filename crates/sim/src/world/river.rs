@@ -2,7 +2,7 @@
 
 use super::{Config, World};
 use crate::geometry::Shape;
-use crate::land::{Land, Refusal};
+use crate::land::{self, Land, Refusal};
 use crate::road::RoadClass;
 use crate::snap::{self, Join};
 
@@ -33,11 +33,11 @@ impl World {
     }
 
     /// What the land makes of the road through guided raw points (as `write_road_draft`): why
-    /// it refuses it, if it does (`Refusal`, else 0), then `[ax, ay, bx, by, class]` per
-    /// bridge it would build. For one point, whether a road could start there. Changes nothing.
+    /// it refuses it, if it does (`Refusal`, else 0), what its bridges add to the price in
+    /// dollars, then `[ax, ay, bx, by, class]` per bridge it would build. For one point, whether a road could start there. Changes nothing.
     pub fn write_draft_bridges(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
-        out.push(0.0);
+        out.extend([0.0, 0.0]);
         let shape = match self.draft(raw).points[..] {
             [p] => {
                 out[0] = self.no_start(p).map_or(0.0, |why| f32::from(why as u8));
@@ -58,9 +58,12 @@ impl World {
         match self.plan_road(shape, class) {
             Ok(plan) => {
                 let mut spans = Vec::new();
+                let mut metres = 0.0;
                 for (leg, _) in plan.new_legs(&self.roads) {
                     self.land.write_bridges(leg, &mut spans);
+                    metres += self.land.bridge_m(leg);
                 }
+                out[1] = (metres * land::build_rate(class)).round() as f32;
                 for [a, b] in spans {
                     out.extend([a.0, a.1, b.0, b.1, f32::from(class as u8)]);
                 }

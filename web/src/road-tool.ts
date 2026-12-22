@@ -4,9 +4,9 @@
 // The sim guides and plans every point; this module only keeps the clicks, asks one question at
 // a time about the latest cursor position, and draws the answers.
 
-import { type FromWorker, RoadClass, Snap, type ToWorker } from './protocol';
+import { type FromWorker, LandRefusal, RoadClass, Snap, type ToWorker } from './protocol';
 import type { HintLine } from './ui/hint-line';
-import { type Quote, quoteText, roadHelp } from './ui/hints';
+import { LAND_REFUSALS, type Quote, quoteText, roadHelp } from './ui/hints';
 import { Readout } from './ui/readout';
 
 export type RoadMode = 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null;
@@ -25,6 +25,7 @@ interface Drawing {
     b: Ground | null,
     cls?: number,
     reclass?: Float32Array,
+    bridges?: Float32Array,
   ): void;
   setGuides(lines: Float32Array | null): void;
   setAngles(marks: Float32Array | null): void;
@@ -61,6 +62,8 @@ export class RoadTool {
   private clicked: Clicked[] = [];
   private previousControl: Ground | null = null;
   private refused = false;
+  /** Why the land refuses the road, if it is the land that does (ADR 0074). */
+  private land: LandRefusal = LandRefusal.None;
   private nextBuildId = 0;
   private pendingBuild: number | null = null;
   /** The sim's price for the previewed road, and for the build in flight (ADR 0036). */
@@ -270,6 +273,7 @@ export class RoadTool {
       this.draw.setGuides(null);
       this.draw.setAngles(null);
       this.refused = true;
+      this.land = LandRefusal.None;
       this.quote = null;
       this.readout.hide();
       this.updateHelp();
@@ -279,11 +283,19 @@ export class RoadTool {
       // A curve's control guide, not a road. Only the sim evaluates the actual Bézier curve.
       this.draw.setPreview(new Float32Array([pts[0], pts[1], 0, pts[2], pts[3], -1]), at(0), at(1));
     } else
-      this.draw.setPreview(msg.stops, n > 1 ? at(0) : null, at(n - 1), this.roadClass, msg.reclass);
+      this.draw.setPreview(
+        msg.stops,
+        n > 1 ? at(0) : null,
+        at(n - 1),
+        this.roadClass,
+        msg.reclass,
+        msg.land.bridges,
+      );
     this.draw.setCutOff(msg.cutOff);
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
-    this.refused = this.planAsked && n > 1 && msg.stops.length === 0;
+    this.land = msg.land.refusal;
+    this.refused = this.planAsked && msg.stops.length === 0 && (n > 1 || this.land > 0);
     this.quote =
       this.planAsked && n > 1 && !this.refused
         ? {
@@ -291,9 +303,10 @@ export class RoadTool {
             affordable: msg.affordable,
             changes: roadCount(msg.reclass),
             cutOff: msg.cutOff?.[0],
+            bridge: msg.land.cost,
           }
         : null;
-    this.showReadout(this.planAsked && n > 1 ? '' : null, msg.length, msg.angle);
+    this.showReadout(this.planAsked && (n > 1 || this.land) ? '' : null, msg.length, msg.angle);
     this.updateHelp();
   }
 
@@ -305,6 +318,7 @@ export class RoadTool {
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
     this.refused = !planned;
+    this.land = LandRefusal.None;
     this.quote = planned ? { cost: msg.cost, affordable: msg.affordable } : null;
     const blocks = `${Math.abs(msg.cols)} × ${Math.abs(msg.rows)} blocks`;
     this.showReadout(edge.length === 4 ? (msg.cols ? blocks : '') : null, msg.length, msg.angle);
@@ -315,6 +329,8 @@ export class RoadTool {
    * hides it. */
   private showReadout(title: string | null, length: number, angle: number) {
     if (title === null || !this.screen) return this.readout.hide();
+    if (this.refused && this.land)
+      return this.readout.refuse(this.screen, LAND_REFUSALS[this.land]);
     const metres = `${Math.round(length)} m`;
     const degrees = Number.isNaN(angle) ? '' : `${Math.round(angle)}°`;
     const about = [quoteText(this.quote), title ? metres : '', degrees].filter(Boolean).join(', ');
@@ -401,6 +417,7 @@ export class RoadTool {
   private invalidate() {
     this.revision++;
     this.cursor = null;
+    this.land = this.refused ? this.land : LandRefusal.None;
     this.wanted = false;
     this.quote = null;
     this.draw.setPreview(null, null, null);
@@ -423,7 +440,7 @@ export class RoadTool {
     // The sign by the cursor says what is too dear, until the click that is refused for it.
     const unpaid = !this.cursor && this.quote?.affordable === false;
     const refused = this.refused ? 'shape' : unpaid ? 'money' : null;
-    this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote));
+    this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote, this.land));
   }
 }
 
