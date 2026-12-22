@@ -2,11 +2,9 @@
 // to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
 //
 // Current choices, all cheap to change:
-// - WebGLRenderer. WebGPURenderer is still experimental; write new shaders in TSL so switching
-//   later is easy.
 // - camera-controls for the camera (MapControls was cruder at damping, bounds, zoom-to-cursor).
-// - Agent matrices are written on the CPU each frame. If that becomes the bottleneck, move
-//   interpolation and orientation into a vertex shader fed by the raw snapshot.
+// - WebGLRenderer. Prefer TSL for new shaders to ease a future move to WebGPURenderer.
+// - Agent interpolation and orientation run on the CPU each frame.
 // - Tools pick against the ground plane; building inspection picks roof and facade triangles.
 // - Roads share one static mesh, rebuilt only when the road snapshot changes.
 // - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
@@ -40,6 +38,7 @@ import { ProblemBadges } from './problem-badges.ts';
 import type { Era, FromWorker } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
+import { Clearance } from './scenery/clearance.ts';
 import { Scenery } from './scenery/index.ts';
 import { SchoolLayer } from './school-layer.ts';
 import { SignalLayer } from './signal-layer.ts';
@@ -75,8 +74,9 @@ export class Renderer {
   private readonly buildings = new BuildingLayer(
     compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour)),
   );
-  private readonly scenery = new Scenery();
-  private readonly lotScenery = new LotLayer();
+  private readonly clearance = new Clearance();
+  private readonly scenery = new Scenery(this.clearance);
+  private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
   /** Pollution, traffic and services views (ADR 0037, 0057); main.ts feeds the latter two. */
   readonly ground = new DataOverlays();
@@ -103,8 +103,11 @@ export class Renderer {
     container.appendChild(this.renderer.domElement);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // Building and lot tiles keep their vertices only on the GPU; rebuild them if it loses them.
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.sky.restore();
+      this.roads.restore();
+      this.streetlights.set(this.clearance.segments);
+      this.scenery.restore();
       this.buildings.restore();
       this.lotScenery.restore();
     });
@@ -159,8 +162,7 @@ export class Renderer {
   /** `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not per road ID. */
   setRoads(segments: Float32Array, bounds: [number, number, number, number], fitCamera: boolean) {
     this.roads.set(segments);
-    this.scenery.setRoads(segments);
-    this.lotScenery.setRoads(segments);
+    this.clearance.setRoads(segments);
     this.streetlights.set(segments);
 
     if (fitCamera) {
@@ -359,12 +361,12 @@ export class Renderer {
    */
   setZones(cells: Uint8Array, layout: [number, number, number, number, number], flash = false) {
     this.overlay.setZones(cells, layout, flash && !reducedMotion() ? seconds() : null);
-    this.scenery.setZones(cells, layout);
+    this.clearance.setZones(cells, layout);
   }
 
   /** Colors and property outlines are editing aids, not permanent scenery. */
   setZoningVisible(visible: boolean) {
-    this.overlay.group.visible = visible;
+    this.overlay.setVisible(visible);
   }
 
   /** Outlines the rectangle the zone brush would paint from `a` to `b`; `null` hides it. */
@@ -380,8 +382,7 @@ export class Renderer {
   /** Draws lot edges over the zones: `[n, x0, y0, …]` per lot (see `lots` in protocol.ts). */
   setLots(rings: Float32Array) {
     this.overlay.setLots(rings);
-    this.scenery.setLots(rings);
-    this.lotScenery.setLots(rings);
+    this.clearance.setLots(rings);
   }
 
   /** Draw the full centreline selected by the sim, in the destructive-action color. */

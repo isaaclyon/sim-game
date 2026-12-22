@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { inside, offset, type Pt } from '../building-kit/polygon.ts';
 import type { Clearance } from '../scenery/clearance.ts';
+import { board, YardBuilder } from './fences.ts';
 import { fitter, meetsAny, ROAD_GAP, sides } from './placement.ts';
 
 const hedge = new THREE.Color(0x56794d);
@@ -88,30 +89,24 @@ function fence(mb: MeshBuilder, strip: Pt[], picket: boolean) {
     const post = k === 0 || k === bars || k % (picket ? 5 : 4) === 0;
     if (!picket || post) {
       // Upright cylinders keep their full footprint inside the reserved boundary strip.
-      mb.cylinder(c, 0, post ? 0.065 : 0.025, picket ? 1.08 : post ? 1.85 : 1.73, 4, color);
+      const radius = post ? 0.065 : 0.025;
+      const height = picket ? 1.08 : post ? 1.85 : 1.73;
+      if (mb instanceof YardBuilder) {
+        mb.posts.add(
+          [c[0] - radius, c[1] - radius],
+          [c[0] + radius, c[1] + radius],
+          c,
+          height,
+          color,
+        );
+      } else mb.cylinder(c, 0, radius, height, 4, color);
     } else {
       // Flat boards avoid six box faces per picket. Both sides are visible; rails give depth.
       const w = Math.min(0.09, length / bars / 3);
       const left: Pt = [c[0] - u[0] * w, c[1] - u[1] * w];
       const right: Pt = [c[0] + u[0] * w, c[1] + u[1] * w];
-      for (const sign of [-1, 1]) {
-        const normal: [number, number, number] = [n[0] * sign, 0, n[1] * sign];
-        mb.quad(
-          [left[0], 0.06, left[1]],
-          [right[0], 0.06, right[1]],
-          [right[0], 0.84, right[1]],
-          [left[0], 0.84, left[1]],
-          color,
-          normal,
-        );
-        mb.tri(
-          [left[0], 0.84, left[1]],
-          [right[0], 0.84, right[1]],
-          [c[0], 1, c[1]],
-          color,
-          normal,
-        );
-      }
+      if (mb instanceof YardBuilder) mb.boards.add(left, right, c, 1, color);
+      else board(mb, left, right, c, n, color);
     }
   }
 }

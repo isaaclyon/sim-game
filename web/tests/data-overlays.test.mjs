@@ -34,20 +34,23 @@ test('each data view shows only its own layer, over the plain haze', () => {
   const o = new DataOverlays();
   const [pollution, traffic, services] = o.group.children;
   o.setTraffic(new Float32Array([0, 0, 100, 0, 1, 3, 0.2]));
+  o.setServices(new Float32Array([0, 4, 0, 0, 10, 0, 10, 10, 0, 10]));
+  assert.equal(traffic.geometry.getAttribute('position'), undefined);
+  assert.equal(services.geometry.getAttribute('position'), undefined);
+  o.setView('traffic');
+  assert.ok(traffic.visible && !services.visible);
   assert.equal(traffic.geometry.getAttribute('position').count, 6, 'one quad');
   const xs = Array.from({ length: 6 }, (_, i) => traffic.geometry.getAttribute('position').getX(i));
   assert.equal(Math.min(...xs), -6.5, 'reaches past the end, a main road wide');
-  o.setServices(new Float32Array([0, 4, 0, 0, 10, 0, 10, 10, 0, 10]));
+  assert.equal(pollution.children[0], undefined, 'no pollution grid yet');
+  o.setView('services');
+  assert.ok(services.visible && !traffic.visible);
+  assert.equal(traffic.geometry.getAttribute('position'), undefined, 'released the traffic mesh');
   assert.equal(
     services.geometry.getAttribute('position').count,
     6,
     'a square lot is two triangles',
   );
-  o.setView('traffic');
-  assert.ok(traffic.visible && !services.visible);
-  assert.equal(pollution.children[0], undefined, 'no pollution grid yet');
-  o.setView('services');
-  assert.ok(services.visible && !traffic.visible);
   o.setView('land');
   assert.ok(!services.visible && !traffic.visible);
 });
@@ -70,13 +73,16 @@ test('the schools view tints homes by school areas, schools by seats, and finds 
     roads: new Float32Array([0, 0, 100, 0, 1]),
     homes: new Float32Array([1, 4, 0, 0, 10, 0, 10, 10, 0, 10]),
   });
+  assert.equal(o.schools.at(100, 50), 31, 'clickable whether or not the view shows');
+  assert.equal(lots.geometry.getAttribute('position'), undefined, 'nothing built yet');
+  o.setView('schools');
   assert.equal(lots.geometry.getAttribute('position').count, 12, 'a home lot and the school site');
   assert.equal(roads.geometry.getAttribute('position').count, 6, 'one road quad');
-  assert.equal(o.schools.at(100, 50), 31, 'clickable whether or not the view shows');
-  o.setView('schools');
   assert.ok(lots.visible && roads.visible);
   o.setView('traffic');
   assert.ok(!lots.visible && !roads.visible);
+  assert.equal(roads.geometry.getAttribute('position'), undefined);
+  assert.equal(o.schools.at(100, 50), 31);
 });
 
 test('the tax map runs red to green, is grey where nobody pays, and builds only while shown', () => {

@@ -46,11 +46,14 @@ function packed(array: Int8Array | Uint8Array | Uint16Array): THREE.InterleavedB
 export function dropArraysOnUpload(geometry: THREE.BufferGeometry) {
   const { attributes, index } = geometry;
   for (const attribute of [...Object.values(attributes), ...(index ? [index] : [])])
-    ('data' in attribute ? attribute.data : attribute).onUpload(function (this: {
-      array: unknown;
-    }) {
-      this.array = null;
-    });
+    dropArrayOnUpload('data' in attribute ? attribute.data : attribute);
+}
+
+/** Also used for static instance attributes, which live on the mesh, not the geometry. */
+export function dropArrayOnUpload(attribute: THREE.BufferAttribute | THREE.InterleavedBuffer) {
+  attribute.onUpload(function (this: { array: unknown }) {
+    this.array = null;
+  });
 }
 
 /**

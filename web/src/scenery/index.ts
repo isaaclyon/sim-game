@@ -1,11 +1,12 @@
 // Decorative land drawn under the city: ground, water, fields and trees. Wild scenery gives
 // way to roads, zones and lots as they appear; it never changes what the sim does (issue #27).
 import * as THREE from 'three';
-import { Clearance } from './clearance.ts';
+import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
+import type { Clearance } from './clearance.ts';
 import { hills } from './hills.ts';
 import { type Field, Land } from './land.ts';
-import { fieldsGeometry, groundGeometry, waterGeometry } from './terrain.ts';
-import { avenueTrees, streetTrees, type Tree, TreeLayer, wildTrees } from './trees.ts';
+import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
+import { avenueTrees, streetTrees, TreeLayer, wildTrees } from './trees.ts';
 
 /** Wild trees and fields keep this far from asphalt: a sidewalk plus a verge. */
 const WILD_MARGIN = 5;
@@ -13,37 +14,65 @@ const GROUND_CELL = 40;
 
 export class Scenery {
   readonly group = new THREE.Group();
-  private readonly clearance = new Clearance();
+  private readonly clearance: Clearance;
   private land?: Land;
-  private wild: Tree[] = [];
-  private segments: Float32Array = new Float32Array();
+  private reach = 0;
+  private wild: Float64Array = new Float64Array();
   private fields?: THREE.Mesh;
   private trees?: TreeLayer;
-  private dirty = false;
+  private drawnRevision = -1;
+
+  constructor(clearance: Clearance) {
+    this.clearance = clearance;
+  }
 
   /**
    * Lays out the land once, over `[x0, y0, x1, y1]` in sim metres, with hills for `reach`
    * metres beyond. The river and lake are placed from the extent alone.
    */
   setExtent(extent: [number, number, number, number], reach: number) {
+    // Removing a node doesn't release its WebGL buffers. A new city can replace
+    // the whole countryside while keeping the same renderer.
+    const materials = new Set<THREE.Material>();
+    this.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      if (object instanceof THREE.InstancedMesh) object.dispose();
+      object.geometry.dispose();
+      materials.add(object.material);
+      if (object.customDepthMaterial) materials.add(object.customDepthMaterial);
+    });
+    for (const material of materials) material.dispose();
     this.group.clear();
+    this.reach = reach;
     const land = new Land(extent);
     this.land = land;
     this.group.add(hills(land, reach, -11));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
     // Flat layers share the ground plane: no depth writes, drawn in this order before
     // anything else, so roads and the zone overlay cover them.
-    for (const [i, geometry] of [
-      groundGeometry(land, GROUND_CELL),
-      waterGeometry(land, reach),
-    ].entries())
-      this.group.add(flat(geometry, material, -10 + i));
+    this.group.add(flat(groundGeometry(land, GROUND_CELL), groundMaterial(), -10));
+    this.group.add(flat(waterGeometry(land, reach), material, -9));
+    // The extent and seed are enough to restore the hills, groves, ground and water.
+    this.group.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      dropArraysOnUpload(object.geometry);
+      if (object instanceof THREE.InstancedMesh) {
+        object.computeBoundingSphere();
+        dropArrayOnUpload(object.instanceMatrix);
+        if (object.instanceColor) dropArrayOnUpload(object.instanceColor);
+      }
+    });
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     this.group.add(this.fields);
     this.wild = wildTrees(land);
     this.trees = new TreeLayer();
     this.group.add(this.trees.group);
-    this.dirty = true;
+    this.drawnRevision = -1;
+  }
+
+  /** Rebuild the GPU-only meshes on the next frame after context loss. */
+  restore() {
+    if (this.land) this.setExtent(this.land.extent, this.reach);
   }
 
   /** Whether a sim point is on the countryside rather than the hills around it. */
@@ -53,35 +82,19 @@ export class Scenery {
     return x >= x0 && x <= x1 && y >= y0 && y <= y1;
   }
 
-  setRoads(segments: Float32Array) {
-    this.segments = segments;
-    this.clearance.setRoads(segments);
-    this.dirty = true;
-  }
-
-  setZones(cells: Uint8Array, layout: [number, number, number, number, number]) {
-    this.clearance.setZones(cells, layout);
-    this.dirty = true;
-  }
-
-  setLots(rings: Float32Array) {
-    this.clearance.setLots(rings);
-    this.dirty = true;
-  }
-
   /** Rebuilds what the latest roads, zones and lots cleared; call once per frame. */
   update() {
-    if (!this.dirty || !this.land || !this.trees || !this.fields) return;
-    this.dirty = false;
     const c = this.clearance;
+    if (this.drawnRevision === c.revision || !this.land || !this.trees || !this.fields) return;
+    this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
     const fields = this.land.fields.filter((f: Field) =>
       [...f.corners, centre(f)].every(([x, y]) => open(x, y)),
     );
     this.fields.geometry.dispose();
     this.fields.geometry = fieldsGeometry(fields);
-    const kept = this.wild.filter((t) => open(t.x, t.y));
-    this.trees.set([...kept, ...avenueTrees(this.segments, c), ...streetTrees(this.segments, c)]);
+    dropArraysOnUpload(this.fields.geometry);
+    this.trees.set([...avenueTrees(c.segments, c), ...streetTrees(c.segments, c)], this.wild, open);
   }
 }
 

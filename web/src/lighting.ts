@@ -132,7 +132,17 @@ export class Lighting {
   constructor(scene: THREE.Scene) {
     scene.background = this.sky;
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    // PCF reads only the depth texture. Three also allocates a colour attachment;
+    // one red byte there instead of RGBA saves 12 MiB without changing the depth map.
+    const size = 2048;
+    this.sun.shadow.mapSize.set(size, size);
+    const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+    depthTexture.compareFunction = THREE.LessEqualCompare;
+    depthTexture.magFilter = depthTexture.minFilter = THREE.LinearFilter;
+    this.sun.shadow.map = new THREE.WebGLRenderTarget(size, size, {
+      format: THREE.RedFormat,
+      depthTexture,
+    });
     this.sun.shadow.bias = -0.0002;
     this.sun.shadow.normalBias = 0.3;
     scene.add(this.sun, this.sun.target, this.ambient);

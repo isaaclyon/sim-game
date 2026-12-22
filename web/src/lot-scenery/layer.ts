@@ -1,92 +1,67 @@
 // Match packed snapshots spatially (neither is indexed by ID), then cache 256 m tiles.
 import * as THREE from 'three';
-import type { Building } from '../building-kit/kit.ts';
 import { dropArraysOnUpload, MeshBuilder } from '../building-kit/mesh.ts';
-import { along, ccw, edge, inside, type Pt } from '../building-kit/polygon.ts';
+import { along, ccw, edge, type Pt } from '../building-kit/polygon.ts';
 import { compactMaterial } from '../lighting.ts';
-import { Clearance } from '../scenery/clearance.ts';
+import type { Clearance } from '../scenery/clearance.ts';
+import { fenceMaterial, YardBuilder } from './fences.ts';
 import { lotGeometry } from './geometry.ts';
 
-const BUCKET = 64;
 const TILE = 256;
-interface Site {
-  lot: Pt[];
-  building: Building;
-}
 interface Tile {
-  signature: string;
+  roadRevision: number;
+  /** Packed pairs of building and lot, in draw order. */
+  records: Float32Array;
   group: THREE.Group;
 }
 
 export class LotLayer {
   readonly group = new THREE.Group();
-  private readonly lots = new Map<string, Pt[][]>();
   private readonly tiles = new Map<string, Tile>();
-  private readonly roads = new Clearance();
+  private readonly clearance: Clearance;
   // Tiles use MeshBuilder's compact format.
   private readonly material = compactMaterial(
     new THREE.MeshLambertMaterial({ vertexColors: true }),
   );
+  private readonly fences = fenceMaterial();
   private readonly groundMaterial = compactMaterial(
     new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
   );
   private buildings: Float32Array = new Float32Array();
-  private roadRevision = 0;
-  private dirty = false;
+  private drawnRevision = -1;
 
-  setRoads(data: Float32Array) {
-    this.roads.setRoads(data);
-    this.roadRevision++;
-    this.dirty = true;
-  }
-
-  setLots(data: Float32Array) {
-    this.lots.clear();
-    for (let o = 0; o < data.length; ) {
-      const n = data[o++];
-      const ring: Pt[] = [];
-      for (let i = 0; i < n; i++, o += 2) ring.push([data[o], data[o + 1]]);
-      const lot = ccw(ring);
-      const xs = lot.map((p) => Math.floor(p[0] / BUCKET));
-      const ys = lot.map((p) => Math.floor(p[1] / BUCKET));
-      for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
-        for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
-          const key = `${x},${y}`;
-          const list = this.lots.get(key);
-          if (list) list.push(lot);
-          else this.lots.set(key, [lot]);
-        }
-    }
-    this.dirty = true;
+  constructor(clearance: Clearance) {
+    this.clearance = clearance;
   }
 
   setBuildings(data: Float32Array) {
     this.buildings = data;
-    this.dirty = true;
+    this.drawnRevision = -1;
   }
 
   /** Coalesce roads, lots and buildings from one worker edit before rebuilding. */
   update() {
-    if (!this.dirty) return;
-    this.dirty = false;
-    const sites = new Map<string, Site[]>();
+    const { revision, roadRevision, rings } = this.clearance;
+    if (this.drawnRevision === revision) return;
+    this.drawnRevision = revision;
+    const sites = new Map<string, number[]>();
     const data = this.buildings;
-    for (let o = 0; o < data.length; ) {
-      const [zone, height, roof, front, era, n] = data.subarray(o, o + 6);
-      o += 6;
-      const ring: Pt[] = [];
-      for (let i = 0; i < n; i++, o += 2) ring.push([data[o], data[o + 1]]);
+    for (let o = 0; o < data.length; o += 6 + 2 * data[o + 5]) {
       // Just inside the first edge works even for concave footprints whose centroid is outside.
-      const e = edge(ring, 0);
-      const p = along(e, e.L / 2, -0.01);
-      const candidates = this.lots.get(`${Math.floor(p[0] / BUCKET)},${Math.floor(p[1] / BUCKET)}`);
-      const lot = candidates?.find((r) => inside(p, r));
-      if (!lot) continue;
-      const key = `${Math.floor(lot[0][0] / TILE)},${Math.floor(lot[0][1] / TILE)}`;
-      const site = { lot, building: { zone, height, roof, front, era, ring } };
-      const list = sites.get(key);
-      if (list) list.push(site);
-      else sites.set(key, [site]);
+      const e = edge(
+        [
+          [data[o + 6], data[o + 7]],
+          [data[o + 8], data[o + 9]],
+        ],
+        0,
+      );
+      const lot = this.clearance.lotAt(...along(e, e.L / 2, -0.01));
+      if (lot < 0) continue;
+      const key = `${Math.floor(rings[lot + 1] / TILE)},${Math.floor(rings[lot + 2] / TILE)}`;
+      const list = sites.get(key) ?? [];
+      for (let i = o; i < o + 6 + 2 * data[o + 5]; i++) list.push(data[i]);
+      for (let i = lot; i < lot + 1 + 2 * rings[lot]; i++) list.push(rings[i]);
+      sites.set(key, list);
     }
     for (const [key, tile] of this.tiles) {
       if (!sites.has(key)) {
@@ -95,13 +70,30 @@ export class LotLayer {
       }
     }
     for (const [key, list] of sites) {
-      const signature = `${this.roadRevision}:${JSON.stringify(list)}`;
+      // Compare the original floats. Only expand polygons for a tile that changed.
       const old = this.tiles.get(key);
-      if (old?.signature === signature) continue;
+      if (
+        old?.roadRevision === roadRevision &&
+        old.records.length === list.length &&
+        list.every((v, i) => old.records[i] === v)
+      )
+        continue;
       if (old) this.dispose(old);
-      const props = new MeshBuilder({ compact: true });
+      const props = new YardBuilder();
       const ground = new MeshBuilder({ compact: true });
-      for (const { lot, building } of list) lotGeometry(props, lot, building, this.roads, ground);
+      let o = 0;
+      const outline = () => {
+        const n = list[o++];
+        const ring: Pt[] = [];
+        for (let i = 0; i < n; i++, o += 2) ring.push([list[o], list[o + 1]]);
+        return ring;
+      };
+      while (o < list.length) {
+        const [zone, height, roof, front, era] = list.slice(o, o + 5);
+        o += 5;
+        const building = { zone, height, roof, front, era, ring: outline() };
+        lotGeometry(props, ccw(outline()), building, this.clearance, ground);
+      }
       const group = new THREE.Group();
       const [below, above] = [ground.geometry(), props.geometry()];
       // Nothing reads lot scenery back, and restore() rebuilds it.
@@ -110,8 +102,9 @@ export class LotLayer {
       const surface = new THREE.Mesh(below, this.groundMaterial);
       surface.renderOrder = -5; // Above terrain, below zones, sidewalks and roads.
       group.add(surface, new THREE.Mesh(above, this.material));
+      props.drawFences(group, this.fences);
       this.group.add(group);
-      this.tiles.set(key, { signature, group });
+      this.tiles.set(key, { roadRevision, records: new Float32Array(list), group });
     }
   }
 
@@ -119,7 +112,7 @@ export class LotLayer {
   restore() {
     for (const tile of this.tiles.values()) this.dispose(tile);
     this.tiles.clear();
-    this.dirty = true;
+    this.drawnRevision = -1;
     this.update();
   }
 

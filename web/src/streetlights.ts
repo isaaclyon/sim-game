@@ -3,8 +3,7 @@
 //
 // Models stand on y = 0 with the arm along +x, toward the road; the scene reflects z.
 import * as THREE from 'three';
-import { MeshBuilder } from './building-kit/mesh.ts';
-import { drawFirst, ensureInstances } from './instances.ts';
+import { dropArrayOnUpload, MeshBuilder } from './building-kit/mesh.ts';
 import { roadHalfWidth } from './road-widths.ts';
 import { Clearance } from './scenery/clearance.ts';
 
@@ -115,9 +114,8 @@ export function LIGHT_POOL(): THREE.BufferGeometry {
 
 export class StreetlightLayer {
   readonly group = new THREE.Group();
-  private posts?: THREE.InstancedMesh;
-  private pools?: THREE.InstancedMesh;
-  private readonly postMaterial: THREE.Material;
+  private readonly posts: THREE.InstancedMesh;
+  private readonly pools: THREE.InstancedMesh;
   /** Additive and unlit: warm light added to whatever lies under it, scaled by `opacity`. */
   private readonly poolMaterial = new THREE.MeshBasicMaterial({
     color: 0xffb867,
@@ -131,40 +129,41 @@ export class StreetlightLayer {
 
   /** `postMaterial` should glow with night emission, as from `nightMaterial`. */
   constructor(postMaterial: THREE.Material) {
-    this.postMaterial = postMaterial;
+    this.posts = new THREE.InstancedMesh(LAMP_POST(), postMaterial, 0);
+    this.pools = new THREE.InstancedMesh(LIGHT_POOL(), this.poolMaterial, 0);
+    this.posts.frustumCulled = this.pools.frustumCulled = false;
+    this.posts.castShadow = true;
+    // Draw after lane paint (render order 5) so pools light the markings too.
+    this.pools.renderOrder = 6;
+    this.group.add(this.posts, this.pools);
   }
 
   /** Re-places every lamp from `[ax, ay, bx, by, class]` per rendered road segment. */
   set(segments: Float32Array) {
     const lamps = placeStreetlights(segments);
     const count = lamps.length / 3;
-    this.posts = ensureInstances(this.group, this.posts, count, LAMP_POST, this.postMaterial);
-    this.pools = ensureInstances(this.group, this.pools, count, LIGHT_POOL, this.poolMaterial);
-    this.posts.castShadow = true;
-    // Draw after lane paint (render order 5) so pools light the markings too.
-    this.pools.renderOrder = 6;
-    const [m, q, p, s, up] = [
-      new THREE.Matrix4(),
-      new THREE.Quaternion(),
-      new THREE.Vector3(),
-      new THREE.Vector3(1, 1, 1),
-      new THREE.Vector3(0, 1, 0),
-    ];
+    // Both draws share a single transform buffer. Keep Three's native matrix
+    // arithmetic: small differences at a pool's triangle edges add visible light.
+    const poses = new THREE.InstancedBufferAttribute(new Float32Array(count * 16), 16);
+    const m = new THREE.Matrix4();
     for (let i = 0; i < count; i++) {
-      p.set(lamps[i * 3], 0, lamps[i * 3 + 1]);
-      // Local +z holds sim +y, so negate here; the scene reflects all positions and headings.
-      q.setFromAxisAngle(up, -lamps[i * 3 + 2]);
-      m.compose(p, q, s);
-      this.posts.setMatrixAt(i, m);
-      this.pools.setMatrixAt(i, m);
+      // The scene reflects z; local +x turns towards sim +y.
+      m.makeRotationY(-lamps[i * 3 + 2]).setPosition(lamps[i * 3], 0, lamps[i * 3 + 1]);
+      m.toArray(poses.array, i * 16);
     }
-    for (const mesh of [this.posts, this.pools]) drawFirst(mesh, count);
+    for (const mesh of [this.posts, this.pools]) {
+      mesh.dispose();
+      mesh.instanceMatrix = poses;
+      mesh.count = count;
+      mesh.computeBoundingSphere(); // Used for sorting, including when pools first light up.
+    }
+    dropArrayOnUpload(poses);
   }
 
   /** `on` runs from 0 (off) to 1 (fully lit); see `Lighting.streetlights`. */
   update(on: number) {
     // Wide pools overlap on main roads, so each one is dimmer than a lone lamp would need.
     this.poolMaterial.opacity = on * 0.32;
-    if (this.pools) this.pools.visible = on > 0;
+    this.pools.visible = on > 0;
   }
 }
