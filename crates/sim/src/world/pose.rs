@@ -26,6 +26,10 @@ const CATCH_UP: f32 = 12.0;
 const BESIDE: f32 = 0.7;
 /// Riders have less room in their lane.
 const RIDER_BESIDE: f32 = 0.25;
+/// Those waiting half way round a left turn spread this far over the corner, metres...
+const CORNER: f32 = 2.5;
+/// ...from this far off.
+const CORNER_FROM: f32 = 5.0;
 /// Separates how people spread out from other hashes of an agent id.
 const SPREAD_SALT: u64 = 0x7370_7265;
 
@@ -44,18 +48,71 @@ impl World {
             return self.on_route(agent, at);
         }
         let [behind, u, v] = own(agent);
-        let trail = TRAIL * behind * self.trailing(agent);
-        let [x, y, heading] = self.on_route(agent, at - trail);
         let rides = self.agents.citizen[a].is_some_and(|c| self.citizens.bike_out[c as usize]);
+        // Riders already draw up behind each other, and would have to race to catch up more.
+        let trail = if rides { TRAIL / 2.0 } else { TRAIL } * behind * self.trailing(agent);
+        let [x, y, heading] = self.on_route(agent, at - trail);
         if rides {
             let main = self.roads.lane_class(self.agents.lane[a]) == RoadClass::Main;
             // Beside a main road's lanes there is only room towards the kerb.
             let side = if main { u } else { u * 2.0 - 1.0 } * RIDER_BESIDE;
-            return [x + heading.sin() * side, y - heading.cos() * side, heading];
+            let (x, y) = (x + heading.sin() * side, y - heading.cos() * side);
+            let Some((node, share)) = self.at_corner(agent) else {
+                return [x, y, heading];
+            };
+            // Off across the corner, away from the junction and the cars turning there.
+            let (dx, dy) = (x - self.roads.node_x[node], y - self.roads.node_y[node]);
+            let per = share * CORNER / dx.hypot(dy).max(1.0);
+            let (out, over) = (v * per, (u - 0.5) * per);
+            return [x + dx * out - dy * over, y + dy * out + dx * over, heading];
         }
         // The same way whichever way they walk, so nobody hops sideways turning a corner.
         let [dx, dy] = [u, v].map(|w| (w * 2.0 - 1.0) * BESIDE);
         [x + dx, y + dy, heading]
+    }
+
+    /// The node a rider is turning left at in two goes, if near the corner where they wait for
+    /// the second light, and how near: 1 there, 0 from the kerb or `CORNER_FROM` metres off.
+    fn at_corner(&self, agent: AgentId) -> Option<(usize, f32)> {
+        let a = agent as usize;
+        let (agents, roads) = (&self.agents, &self.roads);
+        let (lane, pos) = (agents.lane[a], agents.pos[a]);
+        let (path, idx) = (&agents.path[a], agents.path_idx[a] as usize);
+        let twice = |from, to| self.junctions.crossings(roads, from, to).second.is_some();
+        let (node, off, reach) = if let Some(&next) = path.get(idx + 1)
+            && pos > agents.way[a].from
+            && twice(lane, next)
+        {
+            let way = agents.way[a];
+            (
+                roads.lane_to[lane as usize],
+                way.end - pos,
+                way.end - way.from,
+            )
+        } else if pos < JUNCTION_RADIUS
+            && let Some(last) = self.came_from(agent)
+            && twice(last, lane)
+        {
+            let curve = Curve::between(roads, self.beside(agent, last), self.beside(agent, lane))?;
+            let entry = curve.way(false).entry;
+            let edge = self.junctions.clear_of(roads, lane);
+            (roads.lane_from[lane as usize], pos - entry, edge - entry)
+        } else {
+            return None;
+        };
+        let share = 1.0 - off / reach.clamp(0.1, CORNER_FROM);
+        (share > 0.0).then_some((node as usize, share.min(1.0)))
+    }
+
+    /// The lane `agent` came onto its lane from, unless an edit has taken it.
+    fn came_from(&self, agent: AgentId) -> Option<LaneId> {
+        let a = agent as usize;
+        let lane = self.agents.lane[a] as usize;
+        let k = (self.agents.path_idx[a] as usize).checked_sub(1)?;
+        let last = self.agents.path[a][k];
+        (self.roads.is_road_active(last / 2)
+            && self.roads.lane_to[last as usize] == self.roads.lane_from[lane])
+            .then_some(last)
     }
 
     /// How much of its trail someone on foot keeps, 0 to 1. All of it along a road and at the
@@ -100,12 +157,7 @@ impl World {
                 return pose;
             }
         }
-        // An edit may have taken the road it came from.
-        let from = idx.checked_sub(1).map(|k| path[k]).filter(|&last| {
-            roads.is_road_active(last / 2)
-                && roads.lane_to[last as usize] == roads.lane_from[lane as usize]
-        });
-        if let Some(last) = from
+        if let Some(last) = self.came_from(agent)
             && pos < JUNCTION_RADIUS + SETTLE
         {
             let before = self.along_track(agent, last, agents.came_inner[a]);

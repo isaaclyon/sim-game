@@ -5,8 +5,9 @@
 
 import * as THREE from 'three';
 import { CAR_DETAIL_PX, Detail, detail, WALKER_DETAIL_PX, WALKER_HIDE_PX } from './agent-lod.ts';
+import { AgentMotion, onFoot } from './agent-motion.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
-import { AGENT_STRIDE, AgentKind } from './protocol.ts';
+import { AgentKind } from './protocol.ts';
 import {
   BUS,
   BUS_PAINT,
@@ -48,6 +49,9 @@ const CHILD_SCALE = 0.62;
 /** A walker's height in metres, for level of detail. */
 const WALKER_HEIGHT = 1.75;
 
+/** A brake light, over the dull tail light of the model. */
+const BRAKE_LAMP = () => new THREE.BoxGeometry(0.08, 0.18, 0.4);
+
 type Part = keyof typeof FIGURE;
 const PARTS = Object.keys(FIGURE) as Part[];
 /** Instances per walker for each part; hair counts are capacities, filled per style. */
@@ -67,6 +71,7 @@ export class AgentLayer {
   private readonly fars: (THREE.InstancedMesh | undefined)[] = [];
   private farWalkers?: THREE.InstancedMesh;
   private bikes?: THREE.InstancedMesh;
+  private brakes?: THREE.InstancedMesh;
   private readonly frustum = new THREE.Frustum();
   private readonly view = new THREE.Matrix4();
   /** What the last draw showed, so a paused, still view is not drawn and uploaded again. */
@@ -76,6 +81,8 @@ export class AgentLayer {
   private readonly eye = new THREE.Vector3();
   private readonly figure: Partial<Record<Part, THREE.InstancedMesh>> = {};
   private readonly material: THREE.MeshLambertMaterial;
+  /** Lit by itself, day and night. */
+  private readonly brakeMaterial = new THREE.MeshBasicMaterial({ color: 0xff2414 });
   private readonly matrix = new THREE.Matrix4();
   private readonly limb = new THREE.Matrix4();
   private readonly quat = new THREE.Quaternion();
@@ -87,12 +94,10 @@ export class AgentLayer {
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly color = new THREE.Color();
   private readonly scene: THREE.Object3D;
-  /** `[x, y]` per agent id as last drawn, NaN when hidden; reused for picking and follow. */
-  drawn = new Float32Array();
+  private readonly motion = new AgentMotion();
   /** Model index per agent id, cached because the hash runs for every car every frame. */
   private models = new Uint8Array();
-  /** Interpolated facing and chosen detail survive the sizing pass, not another frame. */
-  private headings = new Float64Array();
+  /** Detail per entry of `motion`, from the sizing pass. */
   private levels = new Uint8Array();
   /** Colours cars by speed instead of paint: red stopped, yellow slow, green at the limit. */
   trafficView = false;
@@ -105,9 +110,14 @@ export class AgentLayer {
     this.material = material;
   }
 
+  /** `[x, y]` per agent id as last drawn, NaN when hidden; for picking and follow. */
+  get drawn(): Float32Array {
+    return this.motion.drawn;
+  }
+
   /**
    * Draws agents interpolated between two snapshots. `t` in [0, 1] blends prev → curr.
-   * Agents hidden in either snapshot snap to the visible one so spawns don't streak. Agent
+   * Trips starting and ending grow in and roll out over `seconds` of game time (`AgentMotion`). Agent
    * `selected`, an agent id, is drawn in the highlight colour. Agents outside `camera`'s view
    * are skipped; `pxPerMetre` (see `pixelsPerMetre`) sets how far away detail drops. Draws
    * nothing new when the snapshots, inputs and view all match the last call.
@@ -119,6 +129,7 @@ export class AgentLayer {
     selected: number | null,
     camera: THREE.Camera,
     pxPerMetre: number,
+    seconds = 0,
   ) {
     // The camera may move again before this frame renders, so the view test keeps a margin.
     camera.updateMatrixWorld();
@@ -130,16 +141,15 @@ export class AgentLayer {
     if (inputs.every((v, i) => v === this.last[i]) && this.view.equals(this.lastView)) return;
     this.last = inputs;
     this.lastView.copy(this.view);
-    const count = curr.length / AGENT_STRIDE;
-    const capacity = this.models.length;
-    if (capacity < count || capacity > Math.max(256, count * 4)) {
-      const size = Math.max(count, capacity < count ? Math.ceil(capacity * 1.5) : 0);
-      this.models = new Uint8Array(size);
-      for (let i = 0; i < size; i++) this.models[i] = vehicleModel(i);
-      this.headings = new Float64Array(size);
-      this.levels = new Uint8Array(size);
-      this.drawn = new Float32Array(size * 2);
+    const motion = this.motion;
+    motion.update(prev, curr, t, seconds);
+    const agents = motion.drawn.length / 2;
+    if (this.models.length !== agents) {
+      this.models = new Uint8Array(agents);
+      for (let i = 0; i < agents; i++) this.models[i] = vehicleModel(i);
     }
+    const count = motion.count;
+    if (this.levels.length < count) this.levels = new Uint8Array(motion.agent.length);
 
     // Count visible instances by detail first. At map zoom we need distant cars
     // but no body or trim batches for them, and no limbs for distant walkers.
@@ -148,37 +158,16 @@ export class AgentLayer {
     let walkers = 0;
     let bikes = 0;
     let distantWalkers = 0;
+    let braking = 0;
     this.frustum.setFromProjectionMatrix(this.view);
     const eye = this.scene.worldToLocal(this.eye.copy(camera.position));
-    this.drawn.fill(Number.NaN);
-    this.levels.fill(Detail.Hidden);
     for (let i = 0; i < count; i++) {
-      const o = i * AGENT_STRIDE;
-      const ratio = curr[o + 3];
-      if (ratio < 0) continue;
-      let x = curr[o];
-      let y = curr[o + 1];
-      let h = curr[o + 2];
-      const kind = curr[o + 4];
-      // Interpolate only within one trip of one kind; a big jump means a new trip, not motion.
-      if (prev && o + 4 < prev.length && prev[o + 3] >= 0 && prev[o + 4] === kind) {
-        const px = prev[o];
-        const py = prev[o + 1];
-        if ((x - px) ** 2 + (y - py) ** 2 < 2500) {
-          x = px + (x - px) * t;
-          y = py + (y - py) * t;
-          let dh = h - prev[o + 2];
-          dh = Math.atan2(Math.sin(dh), Math.cos(dh));
-          h = prev[o + 2] + dh * t;
-        }
-      }
-      this.pos.set(x, 0, y);
-      this.drawn[i * 2] = x;
-      this.drawn[i * 2 + 1] = y;
+      this.levels[i] = Detail.Hidden;
+      const kind = motion.kind[i];
+      this.pos.set(motion.x[i], 0, motion.y[i]);
       const distance = this.pos.distanceTo(eye);
       this.sphere.set(this.pos, 4 + distance * 0.05);
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
-      this.headings[i] = h;
       if (onFoot(kind)) {
         const tall = WALKER_HEIGHT * (kind === AgentKind.Child ? CHILD_SCALE : 1);
         const d = detail(tall, distance, pxPerMetre, WALKER_DETAIL_PX, WALKER_HIDE_PX);
@@ -187,11 +176,14 @@ export class AgentLayer {
         if (d === Detail.Full && kind === AgentKind.Cyclist) bikes++;
         else if (d === Detail.Simple) distantWalkers++;
       } else {
-        const m = SERVICE[kind]?.model ?? this.models[i];
+        const m = SERVICE[kind]?.model ?? this.models[motion.agent[i]];
         const d = detail(MODELS[m].length, distance, pxPerMetre, CAR_DETAIL_PX);
         this.levels[i] = d;
         if (d === Detail.Simple) perFar[m]++;
-        else perModel[m]++;
+        else {
+          perModel[m]++;
+          braking += motion.brakes[i];
+        }
       }
     }
     MODELS.forEach((v, m) => {
@@ -219,6 +211,13 @@ export class AgentLayer {
       this.material,
     );
     this.bikes = ensureInstances(this.scene, this.bikes, bikes, BIKE, this.material);
+    this.brakes = ensureInstances(
+      this.scene,
+      this.brakes,
+      braking * 2,
+      BRAKE_LAMP,
+      this.brakeMaterial,
+    );
     for (const p of PARTS) {
       const n = walkers * PER_WALKER[p];
       this.figure[p] = ensureInstances(this.scene, this.figure[p], n, FIGURE[p], this.material);
@@ -230,28 +229,30 @@ export class AgentLayer {
     let fw = 0;
     let bk = 0;
     this.hairs = [0, 0];
-    for (let i = 0; i < count; i++) {
-      const d = this.levels[i];
+    let lamps = 0;
+    for (let e = 0; e < count; e++) {
+      const d = this.levels[e];
       if (d === Detail.Hidden) continue;
-      const o = i * AGENT_STRIDE;
-      const ratio = curr[o + 3];
-      const kind = curr[o + 4];
-      const x = this.drawn[i * 2];
-      const y = this.drawn[i * 2 + 1];
-      const h = this.headings[i];
+      const i = motion.agent[e];
+      const ratio = motion.ratio[e];
+      const kind = motion.kind[e];
+      const x = motion.x[e];
+      const y = motion.y[e];
+      const h = motion.heading[e];
+      const grown = motion.size[e];
       this.pos.set(x, 0, y);
       // Local +z holds sim +y, so negate here; the scene reflects all positions and headings.
       this.quat.setFromAxisAngle(this.up, -h);
-      this.matrix.compose(this.pos, this.quat, this.scale);
+      this.matrix.compose(this.pos, this.quat, this.scale.setScalar(grown));
       if (onFoot(kind)) {
-        const small = kind === AgentKind.Child ? CHILD_SCALE : 1;
+        const small = (kind === AgentKind.Child ? CHILD_SCALE : 1) * grown;
         if (d === Detail.Full) {
           const rides = kind === AgentKind.Cyclist;
           if (rides) {
             const bike = this.bikes as THREE.InstancedMesh;
             bike.setMatrixAt(bk, this.matrix);
             bike.setColorAt(bk++, i === selected ? SELECTED_COLOR : bikeOf(i));
-            this.pos.y = RIDING.lift;
+            this.pos.y = RIDING.lift * grown;
           }
           const along = x * Math.cos(h) + y * Math.sin(h);
           this.drawWalker(w++, i, along, ratio, i === selected, small, rides);
@@ -282,6 +283,13 @@ export class AgentLayer {
       trim.setMatrixAt(used[m], this.matrix);
       trim.setColorAt(used[m], WHITE);
       used[m]++;
+      if (motion.brakes[e] === 0) continue;
+      const lights = this.brakes as THREE.InstancedMesh;
+      const [back, height, side] = MODELS[m].tail;
+      for (const z of [-side, side]) {
+        this.limb.makeTranslation(back, height, z).premultiply(this.matrix);
+        lights.setMatrixAt(lamps++, this.limb);
+      }
     }
     MODELS.forEach((_, m) => {
       finish(this.bodies[m], used[m]);
@@ -290,6 +298,7 @@ export class AgentLayer {
     });
     finish(this.farWalkers, fw);
     finish(this.bikes, bk);
+    finish(this.brakes, lamps);
     for (const p of PARTS) finish(this.figure[p], w * PER_WALKER[p]);
     finish(this.figure.hair, this.hairs[0]);
     finish(this.figure.longHair, this.hairs[1]);
@@ -335,11 +344,6 @@ export class AgentLayer {
       }
     }
   }
-}
-
-/** Whether an agent of `kind` is drawn as a figure, on foot or on a bike. */
-function onFoot(kind: number): boolean {
-  return kind === AgentKind.Walker || kind === AgentKind.Child || kind === AgentKind.Cyclist;
 }
 
 function finish(mesh: THREE.InstancedMesh | undefined, count: number) {

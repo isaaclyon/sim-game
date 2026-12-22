@@ -243,3 +243,30 @@ fn someone_on_foot_moves_smoothly_over_a_crossing() {
         }
     }
 }
+
+#[test]
+fn riders_spread_out_and_never_dart_through_a_junction() {
+    let mut world = cycling::town(RoadClass::Main, 3);
+    let mut last: Vec<Option<[f32; 3]>> = Vec::new();
+    let mut seen = 0;
+    for _ in 0..30_000 {
+        world.tick();
+        last.resize(world.agents.len(), None);
+        for (a, was) in last.iter_mut().enumerate() {
+            let rides = world.agents.state[a] == AgentState::Walking
+                && (world.agents.citizen[a]).is_some_and(|c| world.citizens.bike_out[c as usize]);
+            let now = rides.then(|| world.pose(a as AgentId));
+            if let (Some(p), Some(q)) = (*was, now) {
+                let moved = (q[0] - p[0]).hypot(q[1] - p[1]);
+                // At most 5.4 m/s, and catching up; a new trip starts farther off.
+                assert!(
+                    !(1.7..30.0).contains(&moved),
+                    "{moved} m in a tick at {q:?}"
+                );
+                seen += 1;
+            }
+            *was = now;
+        }
+    }
+    assert!(seen > 1_000, "{seen}");
+}

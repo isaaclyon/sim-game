@@ -1,3 +1,4 @@
+import { Playback } from './agent-playback';
 import { AmbientSound } from './ambient-sound';
 import { CityControls } from './city-controls';
 import { Inspector } from './inspector';
@@ -110,8 +111,7 @@ renderer.onUserPan = () => inspector.setFollow(false);
 
 let prev: Float32Array | undefined;
 let curr: Float32Array | undefined;
-let currAt = 0;
-let frameGap = 100;
+const playback = new Playback();
 let stats: Stats | undefined;
 let tickMs = 0;
 let roadsSeen = false;
@@ -151,7 +151,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     stats = undefined;
     undoRedo.set(null);
     roadsSeen = zonesSeen = buildingsSeen = false;
-    frameGap = 100;
+    playback.reset();
     setSpeed(msg.speed);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
@@ -202,14 +202,12 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else if (msg.type === 'historyResult' || msg.type === 'historyPreview') {
     undoRedo.receive(msg);
   } else {
-    const now = performance.now();
-    if (curr) frameGap = frameGap * 0.8 + (now - currAt) * 0.2;
+    let spare = curr;
+    if (playback.push(msg.stats.tick, performance.now())) [spare, prev] = [prev, curr];
     // Hand the frame no longer drawn back for refilling, so frames allocate nothing.
-    if (prev)
-      worker.postMessage({ type: 'spareAgents', agents: prev } satisfies ToWorker, [prev.buffer]);
-    prev = curr;
+    if (spare)
+      worker.postMessage({ type: 'spareAgents', agents: spare } satisfies ToWorker, [spare.buffer]);
     curr = msg.agents;
-    currAt = now;
     stats = msg.stats;
     tickMs = msg.tickMs;
     renderer.setTime(stats.secondOfDay);
@@ -231,6 +229,7 @@ send({ type: 'init', seed: 1, cols: 60, rows: 60, agents: 0, grid: false, test }
 let speed = 1;
 function setSpeed(s: number) {
   speed = s;
+  playback.setSpeed(s, performance.now());
   send({ type: 'setSpeed', speed: s });
   topBar.showSpeed(s);
 }
@@ -406,8 +405,9 @@ function frame() {
   moveWithKeys(seconds);
   lastFrame = now;
   if (curr) {
-    const t = speed === 0 ? 1 : Math.min((now - currAt) / frameGap, 1);
-    renderer.drawAgents(prev, curr, t, inspector.selected);
+    // Comings and goings take game time, but never so little that they flash by.
+    const passed = Math.min(seconds, 0.1) * Math.min(speed, 3);
+    renderer.drawAgents(prev, curr, playback.between(now, speed === 0), inspector.selected, passed);
   }
   inspector.update(seconds);
   // A camera move slides the ground under a still cursor; ask again what the cursor is over.
