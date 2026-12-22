@@ -3,8 +3,8 @@
 use super::*;
 use crate::citizen::Education;
 
-/// Homes beside dense shops, with water for the shops (ADR 0052).
-fn shop_town() -> World {
+/// Homes beside dense workplaces, with water for them (ADR 0052).
+fn work_town(work: Zone) -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -13,7 +13,7 @@ fn shop_town() -> World {
         crate::road::RoadNetwork::generate_lattice(4, 3, 120.0),
         crate::rng::Rng::new(1),
     );
-    for (x, zone) in [(50.0, Zone::ResidentialLow), (170.0, Zone::CommercialHigh)] {
+    for (x, zone) in [(50.0, Zone::ResidentialLow), (170.0, work)] {
         assert!(w.apply(Command::FillBlock { x, y: 50.0, zone }));
     }
     assert!(w.apply(Command::PlaceWater {
@@ -43,10 +43,10 @@ fn reset_seekers(w: &mut World, level: Education, wait: f32) {
     }
 }
 
-fn dense_workers(w: &World) -> u32 {
+fn dense_workers(w: &World, work: Zone) -> u32 {
     w.buildings
         .active_buildings()
-        .filter(|&b| w.buildings.zone[b as usize] == Zone::CommercialHigh)
+        .filter(|&b| w.buildings.zone[b as usize] == work)
         .map(|b| w.residents.workers[b as usize])
         .sum()
 }
@@ -74,26 +74,31 @@ fn arriving_adults_bring_a_mix_and_children_start_with_none() {
 }
 
 #[test]
-fn dense_shops_hire_high_school_seekers_at_once() {
-    let mut w = shop_town();
-    reset_seekers(&mut w, Education::HighSchool, 1e6);
-    advance(&mut w, 5);
-    assert!(dense_workers(&w) > 0);
+fn stores_hire_primary_seekers_at_once_and_offices_high_school_ones() {
+    for (work, level) in [
+        (Zone::CommercialHigh, Education::Primary),
+        (Zone::Office, Education::HighSchool),
+    ] {
+        let mut w = work_town(work);
+        reset_seekers(&mut w, level, 1e6);
+        advance(&mut w, 5);
+        assert!(dense_workers(&w, work) > 0, "{work:?}");
+    }
 }
 
 #[test]
-fn less_educated_seekers_fill_dense_shops_only_after_waiting() {
-    let mut w = shop_town();
+fn less_educated_seekers_fill_offices_only_after_waiting() {
+    let mut w = work_town(Zone::Office);
     reset_seekers(&mut w, Education::Primary, 60.0);
     advance(&mut w, 30);
     assert_eq!(
-        dense_workers(&w),
+        dense_workers(&w, Zone::Office),
         0,
-        "primary seekers wait before taking shop jobs"
+        "primary seekers wait before taking office jobs"
     );
     advance(&mut w, 300);
     assert!(
-        dense_workers(&w) > 0,
+        dense_workers(&w, Zone::Office) > 0,
         "the jobs never stay empty for lack of schools"
     );
 }

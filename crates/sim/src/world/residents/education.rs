@@ -11,11 +11,11 @@ pub const ARRIVING_MIX: [u32; 4] = [0, 60, 30, 10];
 const ANY_JOB_WAIT_S: (f32, f32) = (1_200.0, 2_400.0);
 
 /// The education a job in a building of this use prefers. Low-density work needs none;
-/// dense industry prefers primary; dense commerce and teaching prefer high school.
+/// dense industry and stores prefer primary; offices and teaching prefer high school (ADR 0075).
 pub fn job_education(zone: Zone) -> Education {
     match zone {
-        Zone::IndustrialHigh => Education::Primary,
-        Zone::CommercialHigh | Zone::PrimarySchool | Zone::HighSchool => Education::HighSchool,
+        Zone::IndustrialHigh | Zone::CommercialHigh => Education::Primary,
+        Zone::Office | Zone::PrimarySchool | Zone::HighSchool => Education::HighSchool,
         _ => Education::None,
     }
 }
@@ -39,6 +39,12 @@ impl World {
             draw -= percent;
         }
         unreachable!("ARRIVING_MIX adds up to 100")
+    }
+
+    /// Whether `c` is an adult who finished high school, whom offices look for (ADR 0075).
+    pub(in crate::world) fn schooled(&self, c: CitizenId) -> bool {
+        let i = c as usize;
+        !self.citizens.child[i] && self.citizens.education[i] >= Education::HighSchool
     }
 
     /// Starts the wait before an unemployed citizen may take any job, unless one is running.

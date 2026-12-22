@@ -66,7 +66,8 @@ a bounded area around the camera focus so they stay detailed when viewing a larg
 vehicle lamps use emissive faces rather than individual light sources.
 Cars whose remaining route uses a deleted road park and retry; other traffic continues.
 The zone brush paints residential (`Z`), commercial (`X`) or industrial (`C`); press the key
-again to switch between low and high density, or pick it under Zones in the build menu. `U` unzones. Click inside a
+again to switch between low and high density, or pick it under Zones in the build menu. `J` paints
+offices ([ADR 0075](docs/adrs/0075-offices-and-stores.md)), once the village is a town. `U` unzones. Click inside a
 block (land enclosed by roads, outlined on hover) to zone all of it, or drag a rectangle to
 paint just that (left-drag paints instead of panning while the brush is on). The sim cuts
 zoned blocks into lots facing their roads, and adds alleys or connector streets where a block
@@ -100,20 +101,21 @@ zone. Wider house lots gain side-yard space; existing properties stay unchanged
 ([ADR 0043](docs/adrs/0043-residential-lot-variety.md)). Low-density commerce grows
 small, shallow shops, mostly one storey, with individual doors and awnings, mixed flat and
 pitched roofs, and occasional attached pairs. Most shops keep side gaps and rear space.
-Apartments and high-density commerce follow lot shapes and share side walls
+Stores are one or two floors along the street with a yard behind.
+Apartments and offices follow lot shapes and share side walls
 ([ADR 0031](docs/adrs/0031-small-low-density-shops.md)). Newly zoned industrial land mixes small workshop lots, wider
 warehouses and occasional factory-sized sites, with varied hall sizes, heights, yards and roof
 colours. Larger sites need adjoining land of the same industrial zone; curves and small blocks
 may leave smaller lots. Industrial halls stay rectangular; corners too narrow for a hall stay
 open rather than growing pointed sheds. Repainting preserves existing lot sizes and buildings. Density changes
 building height. Low-density shops provide one job per 25 m² of footprint, with at least two
-jobs; a 200 m² shop supports eight jobs, and upper floors do not add jobs. High-density commerce retains one job per 30 m² across
-its floors. Industry provides one job per 30 m² of footprint at low density (at least five)
+jobs; a 200 m² shop supports eight jobs, and upper floors do not add jobs. Stores and offices provide one job per 30 m² across
+their floors. Industry provides one job per 30 m² of footprint at low density (at least five)
 and per 10 m² at high density (at least ten), independent of hall height. This lets fewer
 industrial lots support the town; demand shares stay unchanged. Very small or awkward lots can stay open. A partly painted lot also stays
 empty if unzoned cells outnumber or tie its most common zone; click to fill the whole block
 to zone those gaps. Growth pauses with the simulation.
-Growth needs enough R/C/I demand for the lot's land value and enough power.
+Growth needs enough demand for homes, shops, offices or industry for the lot's land value and enough power.
 Repainting or unzoning doesn't bulldoze. Existing buildings keep their original use while
 they empty out: workers lose their jobs at once, and households move to a free home elsewhere
 or leave town, one every few seconds. An empty building then disappears and the new zone grows
@@ -202,7 +204,7 @@ capacity scales with usable floor area, while household size uses a weighted dis
 that keeps small households common. [ADR 0021](docs/adrs/0021-citizens-households-and-trips.md)
 records the capacity formulas and lifecycle contract.
 
-Residents seek reachable jobs in commercial and industrial buildings. Jobs are limited;
+Residents seek reachable jobs in commercial, office and industrial buildings. Jobs are limited;
 industrial halls count as one usable floor. Daily trips go to work, optionally shop, then home.
 Unemployed residents sometimes shop during the day. Only commercial buildings offer shopping.
 New residents follow the day clock too: workers wait for their individual 07:00–09:00

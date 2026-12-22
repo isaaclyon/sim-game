@@ -85,6 +85,9 @@ export const ZONE_OVERLAY = [
   null,
   // Flats over shops: between homes' green and shops' blue.
   0x22b8b0,
+  // Offices: a dark purple, the hue farthest from the others for colour-blind players too. The
+  // middle greens between houses and apartments stay free for a middle density of homes.
+  0x8e44ad,
 ];
 export const ZONE_OVERLAY_ALPHA = 0.38;
 

@@ -518,9 +518,9 @@ Goals and consequences, kept light so they don't crowd out building.
 - **Schools and education** ([ADR 0055](adrs/0055-schools-and-education-levels.md)), after
   children. Primary and high schools beside roads, with seats and an area along roads.
   Children walk or are driven to school; schooled children grow up more educated. Dense
-  industry prefers primary-educated workers and dense commerce high school; less-educated
-  workers fill those jobs more slowly. Arrivals bring a mix. University comes with offices
-  in M6.
+  industry prefers primary-educated workers and offices high school (stores did until
+  [ADR 0075](adrs/0075-offices-and-stores.md)); less-educated
+  workers fill those jobs more slowly. Arrivals bring a mix. University is still to come.
   Done when: school runs fill the sidewalks at 8am, and a town that built schools early sees
   its dense shops fill faster a childhood later.
   - Slice 1, education levels — implemented. Arriving adults bring 60% primary, 30% high
@@ -593,7 +593,8 @@ The village becomes a town, with councilors as an optional helper for players wh
   a village; 1,500 residents unlock the town era, which brings main roads and dense zones.
   Roads follow the city's era; each building keeps the era it was built in.
 - **Era zones.** Farms are a village-era zone: fields and barns around the edge of town that
-  supply early jobs. The town era unlocks offices (clean jobs, no pollution).
+  supply early jobs. Offices (clean jobs, no shops) are in
+  ([ADR 0075](adrs/0075-offices-and-stores.md)), from the town era.
   Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.
 - **Gradual redevelopment.** Village buildings stay until demand replaces them with town-era
   ones. Mark buildings or areas as heritage to protect them.

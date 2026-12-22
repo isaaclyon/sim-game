@@ -70,13 +70,13 @@ test('small shops leave planted rear space instead of paving the entire property
     );
     const dense = buildLotGeometry(
       site,
-      { ...building(4), ring: shift(building().ring) },
+      { ...building(10), ring: shift(building().ring) },
       new Clearance(),
     );
     const grass = small.getAttribute('color');
     const paved = dense.getAttribute('color');
     assert.ok(grass.getY(0) > grass.getX(0) && grass.getY(0) > grass.getZ(0), 'green ground');
-    assert.ok(Math.abs(paved.getX(0) - paved.getY(0)) < 0.2, 'dense commerce is paved, not green');
+    assert.ok(Math.abs(paved.getX(0) - paved.getY(0)) < 0.2, 'offices stand on paving, not grass');
     small.computeBoundingBox();
     dense.computeBoundingBox();
     if (small.boundingBox.max.y > 3) trees++;

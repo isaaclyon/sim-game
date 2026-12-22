@@ -13,6 +13,8 @@ use crate::road::{RoadClass, RoadNetwork};
 use crate::zone::Zone;
 
 const MIN_FOOTPRINT: f32 = 25.0;
+/// Shallowest store, metres back from the pavement; the deepest are 6 m more (ADR 0075).
+const STORE_DEPTH: f32 = 24.0;
 
 pub(super) fn make(
     lots: &Lots,
@@ -108,10 +110,34 @@ pub(super) fn make(
             // A pointed lot can be a yard, but must not turn into a wedge-shaped shed.
             road_box(&inset, front, facing, (width, depth), setback)
         }
-        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed => Some(clear),
+        // Wall to wall along the street, with a yard behind the shops (ADR 0075).
+        Zone::CommercialHigh => {
+            let depth = ROAD_HALF_WIDTH + STORE_DEPTH + rng.below(7) as f32;
+            front_part(&clear, front, facing, depth)
+        }
+        Zone::ResidentialHigh | Zone::Mixed | Zone::Office => Some(clear),
         Zone::None | Zone::PrimarySchool | Zone::HighSchool => None,
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())
+}
+
+/// The largest piece of `land` within `depth` metres of the road's centre line.
+fn front_part(land: &Ring, front: Point, facing: Point, depth: f32) -> Option<Ring> {
+    const FAR: f32 = 1_000.0;
+    let right = (-facing.1, facing.0);
+    let point = |x: f32, y: f32| {
+        (
+            front.0 + right.0 * x - facing.0 * y,
+            front.1 + right.1 * x - facing.1 * y,
+        )
+    };
+    let behind = poly::ring([
+        point(-FAR, depth),
+        point(FAR, depth),
+        point(FAR, FAR),
+        point(-FAR, FAR),
+    ]);
+    largest(poly::subtract(std::slice::from_ref(land), &[behind]))
 }
 
 fn largest(areas: Vec<Area>) -> Option<Ring> {

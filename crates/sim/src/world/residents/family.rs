@@ -77,6 +77,7 @@ impl World {
         self.add_member(household, c);
         if !child {
             self.citizens.education[c as usize] = self.arriving_education();
+            self.residents.schooled += u32::from(self.schooled(c));
             self.schedule_day(c);
             self.schedule_search(c, 1.0);
         }
@@ -156,6 +157,7 @@ impl World {
         self.finish_school(c);
         self.citizens.child[i] = false;
         self.residents.children -= 1;
+        self.residents.schooled += u32::from(self.schooled(c));
         let deadline = self.totals.tick + self.days_to_ticks(MOVE_OUT_DAYS);
         self.citizens.move_by[i] = deadline;
         self.residents.movers.insert((deadline, c));
@@ -180,6 +182,7 @@ impl World {
         if self.citizens.child[c as usize] {
             self.residents.children -= 1;
         }
+        self.residents.schooled -= u32::from(self.schooled(c));
     }
 
     /// A grown child found no home in time and leaves the city alone.
@@ -190,6 +193,7 @@ impl World {
         self.households.members[household as usize].retain(|&m| m != c);
         self.cancel_citizen_trip(c);
         self.release_job(c);
+        self.residents.schooled -= u32::from(self.schooled(c));
         self.citizens.active[i] = false;
         self.citizens.job_due[i] = u64::MAX;
         self.residents.population -= 1;

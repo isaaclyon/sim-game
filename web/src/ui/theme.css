@@ -38,6 +38,7 @@
   --residential: #7be08f;
   --commercial: #8fbcff;
   --industrial: #f6c35a;
+  --offices: #d3a4f5;
   /* What a sign is painted; `.info` signs are blue. */
   --paint: var(--green);
   --lit: var(--green-lit);

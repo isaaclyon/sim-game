@@ -99,6 +99,13 @@ fn a_village_refuses_main_roads_and_dense_zones_and_changes_nothing() {
             by: 60.0,
             zone: Zone::IndustrialHigh,
         },
+        Command::PaintZone {
+            ax: 10.0,
+            ay: 10.0,
+            bx: 60.0,
+            by: 60.0,
+            zone: Zone::Office,
+        },
     ];
     for cmd in refused {
         assert!(!w.apply(cmd.clone()), "{cmd:?}");
