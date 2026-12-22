@@ -13,7 +13,8 @@ import { SchoolTools } from './school-tools';
 import { StopTools } from './stop-tools';
 import { type Selection, sameTool } from './ui/build-menu';
 import { CATEGORIES, type OptionAction, type RoadMode, type Tool, unlockEra } from './ui/catalog';
-import { lockedText, zoneHelpText } from './ui/hints';
+import type { HintLine } from './ui/hint-line';
+import { lockedText, zoneHelp } from './ui/hints';
 import type { Views } from './ui/views';
 import { ZoneTool } from './zone-tool';
 
@@ -26,10 +27,8 @@ export class Toolbox {
   readonly stops: StopTools;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
-  /** The last shape that draws roads, for coming back from upgrading. */
-  private drawShape: RoadMode = 'straight';
   private readonly renderer: Renderer;
-  private readonly hint: HTMLElement;
+  private readonly hint: HintLine;
   private readonly views: Views;
   private readonly changed: () => void;
   /** The city's era, and the residents still needed for the next; town until the sim says. */
@@ -42,7 +41,7 @@ export class Toolbox {
   constructor(
     send: (msg: ToWorker) => void,
     renderer: Renderer,
-    el: { hint: HTMLElement; readout: HTMLElement },
+    el: { hint: HintLine; readout: HTMLElement },
     views: Views,
     changed: () => void,
   ) {
@@ -104,7 +103,7 @@ export class Toolbox {
     // A refused tool's hint is out of date once the era changes.
     if (this.lockHint) {
       this.lockHint = false;
-      this.hint.textContent = '';
+      this.hint.clear();
       this.changed();
     }
     if (this.locked({ kind: 'road', roadClass: this.roads.roadClass })) {
@@ -119,7 +118,7 @@ export class Toolbox {
   use(tool: Tool | null) {
     if (this.locked(tool)) {
       const item = CATEGORIES.flatMap((c) => c.items).find((i) => sameTool(i.tool, tool));
-      this.hint.textContent = `${item?.label ?? 'This tool'}. ${lockedText(this.needed)}`;
+      this.hint.say(`${item?.label ?? 'This tool'}. ${lockedText(this.needed)}`);
       this.lockHint = true;
       return this.changed();
     }
@@ -136,14 +135,15 @@ export class Toolbox {
     this.stops.set(false);
     this.zoning.set(null);
     this.roads.setMode(null);
-    this.hint.textContent = '';
+    this.hint.clear();
+    if (tool) this.hint.picked(tool.kind === 'road' ? this.shape : tool.kind);
     if (tool?.kind === 'road') {
       this.roads.setRoadClass(tool.roadClass);
       this.roads.setMode(this.shape);
     } else if (tool?.kind === 'bulldoze') this.roads.setMode('bulldoze');
     else if (tool?.kind === 'zone') {
       this.zoning.set(tool.zone);
-      this.hint.textContent = zoneHelpText(tool.zone);
+      this.hint.say('', zoneHelp(tool.zone));
     } else if (tool?.kind === 'plant') this.power.set(tool.plant);
     else if (tool?.kind === 'line') this.power.set('line');
     else if (tool?.kind === 'water') this.power.set(WATER_TOOLS[tool.water]);
@@ -173,9 +173,9 @@ export class Toolbox {
   /** Esc: puts the tool in use away; false if none was. */
   cancel(): boolean {
     if (!this.active) {
-      if (!this.hint.textContent) return false;
+      if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.
-      this.hint.textContent = '';
+      this.hint.clear();
       this.lockHint = false;
       this.changed();
       return true;
@@ -187,7 +187,6 @@ export class Toolbox {
   /** An option in the build menu's options row. A block size starts the grid tool. */
   option(action: OptionAction) {
     if (action.kind === 'roadMode') this.setShape(action.mode);
-    else if (action.kind === 'buildRoads') this.setShape(this.drawShape);
     else if (action.kind === 'gridCell') {
       this.roads.setCell(action.cell);
       this.setShape('grid');
@@ -222,8 +221,8 @@ export class Toolbox {
   /** Starts the road tool in `mode`, or switches the one in use to it. */
   private setShape(mode: RoadMode) {
     this.shape = mode;
-    if (mode !== 'upgrade') this.drawShape = mode;
     if (this.roads.roadMode) {
+      this.hint.picked(mode);
       this.roads.setMode(mode);
       this.changed();
     } else this.use({ kind: 'road', roadClass: this.roads.roadClass });
@@ -233,7 +232,7 @@ export class Toolbox {
   private toggleMainRoad() {
     const roadClass = this.roads.roadClass === RoadClass.Main ? RoadClass.Street : RoadClass.Main;
     if (this.roads.roadMode) return this.use({ kind: 'road', roadClass });
-    this.shape = this.drawShape = 'straight';
+    this.shape = 'straight';
     this.use({ kind: 'road', roadClass });
   }
 

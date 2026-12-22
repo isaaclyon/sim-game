@@ -3,7 +3,7 @@
 import { RoadClass } from '../protocol';
 import { h } from './dom';
 import { dollars } from './figures';
-import { cutOffText, type Quote, ROAD_NAMES } from './hints';
+import { cutOffText, type Quote, quoteText, ROAD_NAMES } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
@@ -43,7 +43,8 @@ export class Readout {
     const oneWay: RoadClass[] = [RoadClass.OneWay, RoadClass.OneWayBack];
     const turned = to === RoadClass.OneWay && oneWay.includes(from);
     const free = turned ? 'Turn it round' : 'Free to change';
-    const price = quote?.cost ? `${dollars(quote.cost)} to change` : free;
+    const change = quote?.cost ? `${dollars(quote.cost)} to change` : free;
+    const price = quote?.affordable === false ? quoteText(quote) : change;
     const warning = cutOffText(quote);
     this.set(`${from}|${to}|${price}|${warning}`, () => {
       const arrow = h('span', { 'aria-hidden': 'true' });

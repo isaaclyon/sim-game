@@ -2,7 +2,8 @@
 // where a station would stand and draws its answer; it never decides that itself.
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, ToWorker } from './protocol';
-import { placeText } from './ui/hints';
+import type { HintLine } from './ui/hint-line';
+import { shortText } from './ui/hints';
 
 type FireMessage = Extract<FromWorker, { type: 'fire' }>;
 
@@ -25,10 +26,10 @@ export class FireTools {
   prices: Prices | null = null;
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: FireView;
-  private readonly help: HTMLElement;
+  private readonly help: HintLine;
   private readonly stop: () => void;
 
-  constructor(send: (msg: ToWorker) => void, draw: FireView, help: HTMLElement, stop: () => void) {
+  constructor(send: (msg: ToWorker) => void, draw: FireView, help: HintLine, stop: () => void) {
     this.send = send;
     this.draw = draw;
     this.help = help;
@@ -42,7 +43,7 @@ export class FireTools {
     this.inFlight = this.short = false;
     this.clearPreview();
     if (on) this.showHelp();
-    else if (was) this.help.textContent = '';
+    else if (was) this.help.clear();
   }
 
   /** A pointer release on the canvas while the tool is on. */
@@ -92,8 +93,8 @@ export class FireTools {
   }
 
   private showHelp() {
-    const price = placeText('Fire station', this.prices?.station, !this.short);
-    this.help.textContent = `${price} Click beside a road to place. Esc stops.`;
+    const short = shortText('Fire station', this.prices?.station, !this.short);
+    this.help.say(short, 'Click beside a road.');
   }
 
   private clearPreview() {
