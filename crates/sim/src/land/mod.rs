@@ -5,11 +5,13 @@
 mod bridge;
 mod outline;
 mod river;
+mod shore;
 #[cfg(test)]
 mod tests;
 
 pub use bridge::Refusal;
 pub(crate) use bridge::{build_rate, upkeep_rate};
+pub(crate) use shore::SHORE_NOTABLE;
 
 use serde::{Deserialize, Serialize};
 

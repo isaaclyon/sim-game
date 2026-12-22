@@ -83,7 +83,7 @@ pub use school::{
 };
 pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PRIMARY,
-    SITE_SHOPS, SITE_TREES,
+    SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
@@ -218,6 +218,9 @@ pub struct World {
     /// The river and the ground beside it (ADR 0074). Saved after the rest.
     #[serde(skip)]
     pub land: Land,
+    /// What the river adds to each pollution cell's land value; derived, empty on a flat map.
+    #[serde(skip)]
+    shore: Vec<f32>,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -234,6 +237,7 @@ impl World {
             name: String::new(),
             transit: Transit::default(),
             land: Land::default(),
+            shore: Vec::new(),
             #[cfg(test)]
             bikeless: false,
             closures: Default::default(),

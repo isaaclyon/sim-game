@@ -226,6 +226,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   is false for a dry dense building (ADR 0052).
   `taxCents`, `payers` and, for homes, `land` with its `Site` bits explain its taxes (ADR 0060).
   Read-only, not hashed (ADR 0029).
+- Riverside (ADR 0074): `Site` bit 512 = the river is close by. `waterPreview` carries `output`, what a
+  pump there would give (0 for a tower or away from roads).
 - Shared cities: a `.city` file is the ADR 0033 save bytes unchanged; a link is `#city=` plus
   base64url(raw deflate(save bytes)) in the URL fragment, refused above 1,000,000 characters
   (`web/src/city-share.ts`, ADR 0035). Opening one replaces the local city as an independent copy.

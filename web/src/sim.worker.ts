@@ -380,9 +380,13 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
           ? sim?.plant_preview(msg.kind, msg.x, msg.y)
           : sim?.water_preview(msg.kind, msg.x, msg.y)) ?? new Float32Array();
       const outline = data.slice(2);
-      const type = plant ? 'plantPreview' : 'waterPreview';
       const [ok, affordable] = [data[0] === 1, data[1] === 1];
-      post({ type, outline, ok, affordable, revision: msg.revision }, [outline.buffer]);
+      const answer = { outline, ok, affordable, revision: msg.revision };
+      const output = plant ? 0 : (sim?.water_output(msg.kind, msg.x, msg.y) ?? 0);
+      post(
+        plant ? { type: 'plantPreview', ...answer } : { type: 'waterPreview', output, ...answer },
+        [outline.buffer],
+      );
       break;
     }
     case 'previewLine': {

@@ -1,5 +1,5 @@
 // What the build strip's line of words says while a tool is in use (`hint-line.ts`).
-import { LandRefusal, type Price, type Prices, RoadClass, Zone } from '../protocol';
+import { LandRefusal, type Price, type Prices, PUMP_OUTPUT, RoadClass, Zone } from '../protocol';
 import type { Tool } from './catalog';
 import { dollars, fmt } from './figures';
 
@@ -156,6 +156,15 @@ export function factsText(price: Price | 'free' | null, tool: Tool | null) {
 export function shortText(name: string, price: Price | undefined, affordable: boolean) {
   if (affordable || !price) return '';
   return `Not enough money: a ${name.toLowerCase()} costs ${dollars(price.cost)}.`;
+}
+
+/** What makes a pump's spot better or worse than most; nothing to say about the rest. */
+export function pumpText(output: number): string {
+  if (!output || output === PUMP_OUTPUT) return '';
+  const gives = `gives ${output.toLocaleString('en-US')} water`;
+  return output > PUMP_OUTPUT
+    ? `By the river: ${gives}, not ${PUMP_OUTPUT.toLocaleString('en-US')}.`
+    : `Dirty ground: ${gives}.`;
 }
 
 /** What a bus line is called: the sim counts from 0. */

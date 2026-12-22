@@ -11,6 +11,7 @@ use crate::building::BuildingId;
 use crate::geometry::Point;
 use crate::lot::LotId;
 use crate::pollution::UPDATE_S;
+use crate::power::Footprint;
 use crate::power::grid::{self, Grids};
 use crate::water::{TOWER_CAPACITY, WaterKind, pump_output};
 use crate::zone::Zone;
@@ -73,8 +74,7 @@ impl World {
     }
 
     /// Mean ground pollution under a pump: the footprint's corners and centre.
-    fn ground_under(&self, p: u32) -> u16 {
-        let at = self.water.footprint(p);
+    fn ground_under(&self, at: Footprint) -> u16 {
         let samples: Vec<u64> = at
             .ring()
             .iter()
@@ -85,6 +85,11 @@ impl World {
             })
             .collect();
         (samples.iter().sum::<u64>() / samples.len() as u64) as u16
+    }
+
+    /// What a pump standing at `at` gives now.
+    pub(super) fn pump_gives(&self, at: Footprint) -> u32 {
+        pump_output(self.ground_under(at), self.land.feeds_pump(at.centre))
     }
 
     /// Brings the allocation up to date with roads, water, buildings, lots, ground pollution
@@ -128,7 +133,7 @@ impl World {
             let g = self.water_cache.nets.piece[i] as usize;
             match self.water.kind[i] {
                 WaterKind::Pump => {
-                    output[i] = pump_output(self.ground_under(p));
+                    output[i] = self.pump_gives(self.water.footprint(p));
                     supply[g] += output[i];
                 }
                 WaterKind::Tower => stored[g] += self.water.level[i],

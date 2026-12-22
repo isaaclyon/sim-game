@@ -50,6 +50,24 @@ centreline is within 6 m of the river it stands on a bridge:
 **Zones, lots, buildings, placed pieces and stops keep off the river.** Power lines cross it; their
 ends stand on land.
 
+**The riverside is worth something.** Land on the bank gains 0.15 of full land value, fading to nothing
+over 128 m, beside the boosts of ADR 0060: more than schools or trees give, less than half of what a
+shop next door does. The boosts now add up to more than the ceiling, so a home with everything gains
+less from the last of them; none was cut, because that would change old cities. A home's card says
+"By the river". A pump within 60 m of the river gives 3,000 instead of 2,000 for the same money, less
+on dirty ground as anywhere, and the pump tool says what the spot under the cursor would give. So
+pumps, homes and bridges want the same bank.
+
+**The page** draws the ground without depth, so the river's outline marks the pixels where the ground
+is open and only the banks, the water and the undersides of bridges draw there. Past the map the river
+runs on, made up by the page. Village bridges are timber, town bridges stone and steel. A new town
+picks River (the default, with "Another river") or Flat from pictures in the menu; choosing there and
+pressing Start replaces the old "are you sure" box. A first visit starts by a random river.
+
+**Measured** on the same town of 6,300 on both maps: frames of 5.6 to 6.1 ms by the river against 5.7
+to 6.3 ms on Flat, page memory equal, ticks no slower, and `traffic_bench` unchanged from main at both
+scales.
+
 **Saves** end with the land. Older saves have none and load as Flat. The state hash includes the land
 only when there is some, so existing replays keep their hashes. A command log starts a river map with
 `river cols rows`, beside `map` and `grid`; it rebuilds the land from the seed, so changing the
@@ -59,6 +77,7 @@ generator means refreshing those logs.
 
 - River, lake, shore, bank and land are the words for this. "Water" stays the supply of ADR 0052.
 - A bridge can be split, joined, upgraded and bulldozed with no new code, because it is a road.
+- Industry can still take the bank without spoiling the river. Dirt carried downstream comes later.
 - A river save is about 250 KB larger, nearly all zeros on a map without hills, so a link hardly
   grows. Hills will cost about 155,000 characters of a link's 1,000,000 (ADR 0035). A city too big for
   a link is still sent to Download.
