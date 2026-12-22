@@ -16,7 +16,7 @@ const END_CLEAR: f32 = 12.0;
 /// junction and stop, seconds. Only for timetables.
 const PACE: f32 = 0.6;
 const JUNCTION_S: f32 = 2.0;
-const STOP_S: f32 = 7.0;
+pub(super) const STOP_S: f32 = 7.0;
 
 /// A stop's road passes within this far of it, metres.
 pub(super) const ON_ROAD: f32 = 3.0;
@@ -67,6 +67,34 @@ impl Loop {
             .take_while(|&(_, s)| s != self.visits[v].stop)
             .find(|&(_, s)| s == to)
             .map(|(k, _)| k)
+    }
+
+    /// The call nearest to `at` seconds round the loop, either way.
+    pub(super) fn nearest(&self, at: f32) -> Visit {
+        let off = |v: &Visit| {
+            let d = (v.at - at).rem_euclid(self.seconds);
+            d.min(self.seconds - d)
+        };
+        *(self.visits.iter())
+            .min_by(|a, b| off(a).total_cmp(&off(b)))
+            .expect("a loop has calls")
+    }
+
+    /// Seconds by the timetable until a bus `pos` metres along the first of the lanes `path`
+    /// calls on visit `v`, where they end; never more than the leg there takes.
+    pub(super) fn left(&self, net: &RoadNetwork, v: usize, path: &[LaneId], pos: f32) -> f32 {
+        let before = self.visits[(v + self.visits.len() - 1) % self.visits.len()].at;
+        let leg = (self.visits[v].at - before).rem_euclid(self.seconds) - STOP_S;
+        let pace = |l: LaneId| net.lane_speed[l as usize] * PACE;
+        let mut left = 0.0;
+        for (i, &l) in path.iter().enumerate() {
+            left += if i + 1 == path.len() {
+                self.visits[v].halt / pace(l)
+            } else {
+                seconds(net, l)
+            };
+        }
+        (left - path.first().map_or(0.0, |&l| pos / pace(l))).clamp(0.0, leg.max(0.0))
     }
 
     /// Seconds on the bus from stop `from` to stop `to`.

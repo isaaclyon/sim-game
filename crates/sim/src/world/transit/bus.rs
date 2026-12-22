@@ -18,20 +18,13 @@ const THERE: f32 = 0.05;
 const PATIENCE_TICKS: u64 = 32;
 
 impl World {
-    /// Gives every line that runs the buses it is paid for, spread over its round.
+    /// Gives every line that runs the buses it is paid for, new ones in its widest gaps.
     pub(super) fn staff_lines(&mut self) {
         for l in 0..self.transit.lines.len() {
-            let Some(trip) = &self.transit.loops[l] else {
-                continue;
-            };
             let line = l as LineId;
-            let (have, want) = (
-                self.transit.buses_of(line).count(),
-                self.transit.units[l] as usize,
-            );
-            let starts: Vec<_> = (have..want)
-                .map(|k| trip.visits[k * trip.visits.len() / want])
-                .collect();
+            let have = self.transit.buses_of(line).count();
+            let want = self.transit.units[l] as usize;
+            let starts = self.starts(line, want.saturating_sub(have));
             for (k, v) in starts.into_iter().enumerate() {
                 let wait = (k + 1) as f32 * APART_S;
                 let bus = Bus {
@@ -42,6 +35,7 @@ impl World {
                     back: v.back,
                     until: self.totals.tick + (wait / self.cfg.dt).round() as u64,
                     aboard: Vec::new(),
+                    called: None,
                 };
                 let t = &mut self.transit;
                 let retired = (t.buses.iter()).position(|b| b.task == Task::Retired);
@@ -90,7 +84,7 @@ impl World {
     }
 
     /// Takes bus `b` out of every traffic list.
-    fn take_bus_off(&mut self, b: usize) {
+    pub(super) fn take_bus_off(&mut self, b: usize) {
         let agent = self.transit.buses[b].agent;
         let a = agent as usize;
         if self.agents.state[a] == AgentState::Driving {
@@ -144,6 +138,7 @@ impl World {
             match bus.task {
                 Task::Depot if due => self.start_bus(b),
                 Task::Driving if self.at_stop(a) => self.call_at_stop(b),
+                Task::Stopped if due && self.keeps_distance(b) => self.board_late(b),
                 Task::Stopped if due => self.go_on(b),
                 _ => {}
             }
@@ -188,6 +183,7 @@ impl World {
         self.agents.state[a] = AgentState::Entering;
         self.entering.push(agent);
         self.transit.buses[b].task = Task::Driving;
+        self.transit.buses[b].called = None;
     }
 
     /// Bus `b` stops: people get off and on.
@@ -206,11 +202,24 @@ impl World {
             self.retire_bus(b);
             return;
         }
+        self.time_leg(b, v);
         let on = self.let_on(b, v);
         let dwell = self.secs_to_ticks(DWELL_S + DOOR_S * (off + on) as f32);
         let bus = &mut self.transit.buses[b];
         bus.task = Task::Stopped;
         bus.until = self.totals.tick + dwell;
+    }
+
+    /// Whoever comes while bus `b` waits at its stop gets on.
+    fn board_late(&mut self, b: usize) {
+        let bus = &self.transit.buses[b];
+        if self.transit.waiting[bus.stop as usize].is_empty() {
+            return;
+        }
+        let trip = self.transit.loops[bus.line as usize].as_ref();
+        if let Some(v) = trip.and_then(|t| t.find(bus.stop, bus.back)) {
+            self.let_on(b, v);
+        }
     }
 
     /// Bus `b` takes whoever came meanwhile and drives on to its next stop.
