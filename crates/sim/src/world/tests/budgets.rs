@@ -174,9 +174,13 @@ fn a_city_saved_with_smaller_schools_hires_teachers_and_seats_waiting_children()
     kids.iter().for_each(|&c| w.leave_school(c));
     let mut old = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(old.residents.jobs[b], jobs);
+    // The job totals follow, or its next save would not open.
+    World::load(&old.save().unwrap()).unwrap();
     old.tick();
     assert!(
         old.schools.pupils[0] > 0,
         "seated without another school or road"
     );
+    assert!(set(&mut old, at, 1));
+    World::load(&old.save().unwrap()).unwrap();
 }

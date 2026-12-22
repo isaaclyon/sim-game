@@ -178,3 +178,8 @@ The owner asked for schools the size of real ones. This replaces the seats and t
   without a seat look again.
 - **Traffic**, measured in a town of 15,000 with one full school of each kind (1,530 pupils): about
   1,000 more people on the move at the busiest moment, and no fewer trips completed.
+- **Teachers are not shops.** Their jobs still draw people to town, but no longer count against the
+  demand for shops, as the slice above had them: with 36 teachers, a village that built both schools
+  early got half the shops.
+- **Coming of age on the way to school** no longer plans a second trip. Someone out keeps the plan
+  they have. The old rule could crash the sim, and bigger schools made it common.
