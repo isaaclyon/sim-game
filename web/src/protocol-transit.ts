@@ -15,7 +15,7 @@ export interface BusLine {
   stops: number;
   /** Whether its buses can go round: two stops, and roads joining them both ways. */
   runs: boolean;
-  /** Clock minutes for the round trip on clear roads, and between buses. */
+  /** Clock minutes the round trip takes, as its buses have fared lately, and between buses. */
   round: number;
   every: number;
   waiting: number;

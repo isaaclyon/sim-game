@@ -12,7 +12,7 @@ fn crossing(w: &World) -> Vec<(usize, LaneId)> {
         let (lane, pos) = (w.agents.lane[a], w.agents.pos[a]);
         let (path, idx) = (&w.agents.path[a], w.agents.path_idx[a] as usize);
         let end = w.agents.way[a].end.min(w.roads.lane_len[lane as usize]);
-        let stop = w.junctions.stop[lane as usize];
+        let stop = w.junctions.kerb(&w.roads, lane);
         let (from, to, half) = if let Some(&next) = path.get(idx + 1)
             && pos > stop
             && pos < end
@@ -148,8 +148,8 @@ fn send(w: &mut World, path: Vec<LaneId>, pos: f32, bike: bool) -> usize {
 fn call_everyone(w: &mut World) {
     for n in 0..w.roads.node_count() as NodeId {
         if w.junctions.control_at(n) == Control::Signal {
-            w.junctions.call_walk(n, 0);
-            w.junctions.call_walk(n, 1);
+            w.junctions.call_walk(n, Some(0));
+            w.junctions.call_walk(n, Some(1));
         }
     }
 }
@@ -222,7 +222,7 @@ fn a_shallow_left_off_a_short_main_road_is_not_a_trap() {
 fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() {
     let mut w = cycling::town(RoadClass::Main, 3);
     let mut tried = 0;
-    while tried < 60 {
+    while tried < 300 {
         w.tick();
         // The light only waits for this one person.
         let on = crossing(&w);
@@ -246,5 +246,55 @@ fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() 
             copy.tick();
         }
         assert_eq!(copy.state_hash(), edited.state_hash(), "try {tried}");
+    }
+}
+
+/// Times a moving car runs over someone crossing a road, by where both are drawn.
+fn run_over(class: RoadClass) -> (u32, u32, u64, u64) {
+    let mut w = cycling::town(class, 3);
+    w.spawn_agents(500);
+    let (mut hits, mut crossed) = (0, 0);
+    for _ in 0..40_000 {
+        w.tick();
+        let people: Vec<_> = (w.walking.iter())
+            .filter(|&&a| w.agents.speed[a as usize] > 0.0 && w.on_the_road(a))
+            .map(|&a| w.pose(a))
+            .collect();
+        crossed += people.len() as u32;
+        if people.is_empty() {
+            continue;
+        }
+        for a in 0..w.agents.len() {
+            if w.agents.state[a] != AgentState::Driving || w.agents.speed[a] < 1.0 {
+                continue;
+            }
+            let [x, y, heading] = w.pose(a as AgentId);
+            let (sin, cos) = heading.sin_cos();
+            hits += people
+                .iter()
+                .filter(|p| {
+                    let (dx, dy) = (p[0] - x, p[1] - y);
+                    (dx * cos + dy * sin).abs() < 2.2 && (dy * cos - dx * sin).abs() < 0.9
+                })
+                .count() as u32;
+        }
+    }
+    (
+        hits,
+        crossed,
+        w.stats().despawned_stuck,
+        w.stats().trips_completed,
+    )
+}
+
+#[test]
+fn cars_do_not_drive_over_people_crossing() {
+    for class in [RoadClass::Main, RoadClass::Street] {
+        let (hits, crossed, stuck, trips) = run_over(class);
+        // Without either giving way it was 143 with main roads and 236 with streets.
+        assert!(hits <= 5, "{class:?}: {hits}");
+        assert_eq!(stuck, 0, "{class:?}");
+        assert!(trips > 10_000, "{class:?}: {trips}");
+        assert!(crossed > 1_000, "{class:?}: {crossed}");
     }
 }

@@ -12,6 +12,8 @@ export interface VehicleModel {
   /** Relative share of cars on the road. */
   weight: number;
   length: number;
+  /** Where the middle of a tail light is: along the car, up, and to either side, metres. */
+  tail: [number, number, number];
   body: () => THREE.BufferGeometry;
   trim: () => THREE.BufferGeometry;
   /** A painted two-box stand-in for cars far from the camera. */
@@ -153,6 +155,13 @@ function pane(mb: MeshBuilder, a: Pt, b: Pt, hw: number) {
   mb.extrude([a, b, [b[0] + n[0], b[1] + n[1]], [a[0] + n[0], a[1] + n[1]]], hw, 0, GLASS);
 }
 
+/** The tail lights that `lights` draws with the same arguments. */
+const tail = (length: number, width: number, y: number): [number, number, number] => [
+  -length / 2,
+  y + 0.07,
+  width / 2 - 0.3,
+];
+
 /** Darkens the paint on the far model's upper box, so it still reads as glass and roof. */
 const FAR_CABIN = new THREE.Color(0x5a5a5a);
 
@@ -199,6 +208,7 @@ function car(
   const top = 0.3 + bodyH;
   const x: [number, number] = [c - len / 2, c + len / 2];
   return {
+    tail: tail(length + 0.02, width, top - 0.32),
     body: () => {
       const mb = new MeshBuilder();
       lowerBody(mb, -length / 2, length / 2, width, 0.3, top);
@@ -234,6 +244,7 @@ export const VEHICLES: VehicleModel[] = [
     name: 'van',
     weight: 10,
     length: 5.2,
+    tail: tail(5.22, 1.95, 0.85),
     body: () => {
       const mb = new MeshBuilder();
       lowerBody(mb, -2.6, 2.6, 1.95, 0.32, 1.22);
@@ -254,6 +265,7 @@ export const VEHICLES: VehicleModel[] = [
     name: 'pickup',
     weight: 10,
     length: 5.4,
+    tail: tail(5.42, 1.9, 0.76),
     body: () => {
       const mb = new MeshBuilder();
       lowerBody(mb, -2.7, 2.7, 1.9, 0.38, 1.08);
@@ -276,6 +288,7 @@ export const VEHICLES: VehicleModel[] = [
     name: 'box van',
     weight: 5,
     length: 6,
+    tail: tail(6.02, 2, 0.8),
     // Only the cab is painted; the cargo box stays white, like a rental or delivery van.
     body: () => {
       const mb = new MeshBuilder();
@@ -319,6 +332,7 @@ export const FIRE_TRUCK: VehicleModel = {
   name: 'fire truck',
   weight: 0,
   length: 6,
+  tail: tail(6.02, 2.1, 0.9),
   body: () => {
     const mb = new MeshBuilder();
     lowerBody(mb, 1.2, 3, 2.1, 0.45, 1.5);
@@ -356,6 +370,7 @@ export const BUS: VehicleModel = {
   name: 'bus',
   weight: 0,
   length: 6.6,
+  tail: tail(6.66, 2.3, 0.75),
   body: () => {
     const mb = new MeshBuilder();
     box(0, 0, 0.42, 6.6, 2.1, 2.4)(mb, WHITE);

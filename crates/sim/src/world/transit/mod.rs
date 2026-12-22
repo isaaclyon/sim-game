@@ -8,6 +8,7 @@
 mod bus;
 mod ride;
 mod route;
+mod spacing;
 mod stops;
 #[cfg(test)]
 mod tests;
@@ -59,6 +60,9 @@ pub(super) struct Bus {
     pub(super) back: bool,
     pub(super) until: u64,
     pub(super) aboard: Vec<CitizenId>,
+    /// The tick it last called at a stop, since it came onto the road. For `Transit::timed`.
+    #[serde(skip)]
+    called: Option<u64>,
 }
 
 /// A citizen's trip by bus, from choosing it until they get off.
@@ -111,6 +115,10 @@ pub struct Transit {
     /// Per stop: people who chose a bus from it and are not aboard yet.
     #[serde(skip)]
     headed: Vec<u32>,
+    /// Per line: seconds its buses' latest legs took and should have taken by the timetable,
+    /// older ones counting less. Only its card reads this.
+    #[serde(skip)]
+    timed: Vec<[f32; 2]>,
     /// Per agent: whether it is a bus.
     #[serde(skip)]
     is_bus: Vec<bool>,

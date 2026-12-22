@@ -53,6 +53,8 @@ impl Junctions {
             let Some(next) = (1..groups)
                 .map(|k| (g + k) % groups)
                 .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S, dt))
+                // People who missed this green get another only after a change.
+                .or((self.walk_call[n] & group_bit(g) != 0).then_some((g + 1) % groups))
             else {
                 continue; // Nobody else is waiting: rest in green.
             };
@@ -113,9 +115,9 @@ impl Junctions {
     }
 
     /// True if a car on `group` will reach its stop line within `horizon` seconds and has
-    /// somewhere to go. Green for a car whose exit is full would be wasted.
+    /// somewhere to go. Green for a car whose exit is full, or a bus at its stop, would be wasted.
     #[allow(clippy::too_many_arguments)] // Read-only context, then which cars to ask about.
-    fn cars_coming(
+    pub(super) fn cars_coming(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
@@ -132,7 +134,9 @@ impl Junctions {
                     < horizon
                     && self
                         .next_track(net, traffic, agents, b, dt)
-                        .is_none_or(|nx| self.exit_clear(net, traffic, agents, nx))
+                        .map_or(agents.halt[b as usize] == f32::INFINITY, |nx| {
+                            self.exit_clear(net, traffic, agents, nx)
+                        })
             })
         })
     }
@@ -192,7 +196,7 @@ impl Junctions {
                 if !net.drives(lane) {
                     continue; // Nobody drives up to it.
                 }
-                let (x, y) = net.lane_point(lane, self.stop[lane as usize], side);
+                let (x, y) = net.lane_point(lane, self.kerb(net, lane), side);
                 let state = match (
                     self.group[lane as usize] == self.phase[n],
                     self.protected[n],
@@ -201,12 +205,7 @@ impl Junctions {
                     (true, false) => 1.0,
                     (true, true) => 2.0,
                 };
-                out.extend([
-                    x,
-                    y,
-                    net.lane_heading(lane, self.stop[lane as usize]),
-                    state,
-                ]);
+                out.extend([x, y, net.lane_heading(lane, self.kerb(net, lane)), state]);
             }
         }
     }

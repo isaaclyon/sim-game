@@ -10,7 +10,7 @@ const CROSSING_MARGIN_S: f32 = 0.5;
 
 /// Whether a car is on its way from one track to another through a node: cleared but still on
 /// the first, or onto the second and not yet past the junction.
-fn under_way(
+pub(super) fn under_way(
     net: &RoadNetwork,
     traffic: &Traffic,
     agents: &Agents,
@@ -72,7 +72,10 @@ impl Junctions {
         let limit = net.lane_speed[lane];
         let (d, bend) =
             match Curve::between(net, Along::driving(net, from), Along::driving(net, to)) {
-                Some(curve) => (curve.length(), curve.way(false).speed),
+                Some(curve) => {
+                    let way = curve.way(false);
+                    (way.from - self.stop[lane] + curve.length(), way.speed)
+                }
                 None => (net.lane_len[lane] - self.stop[lane] + after, f32::INFINITY),
             };
         let room = self.stop[to.lane as usize] - after;

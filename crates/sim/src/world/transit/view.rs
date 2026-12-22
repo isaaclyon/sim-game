@@ -38,7 +38,7 @@ pub struct LineInfo {
     pub stops: u32,
     /// Whether buses can go round: it has two stops, and roads joining them both ways.
     pub runs: bool,
-    /// Clock minutes for a round trip on clear roads, and between buses.
+    /// Clock minutes a round trip takes, as its buses have fared lately, and between buses.
     pub round: f32,
     pub every: f32,
     pub waiting: u32,
@@ -136,7 +136,7 @@ impl World {
         let units = t.units[l];
         let trip = t.loops.get(l).and_then(Option::as_ref);
         let minutes = |s: f32| s * CLOCK_SECONDS_PER_SIM_SECOND as f32 / 60.0;
-        let round = minutes(trip.map_or(0.0, |t| t.seconds));
+        let round = minutes(t.round_s(line));
         let upkeep = if stops.len() > 1 { BUS_UPKEEP } else { 0 };
         Some(LineInfo {
             line,

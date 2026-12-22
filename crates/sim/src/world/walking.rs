@@ -1,12 +1,13 @@
 //! Citizens on foot (ADR 0026) or on a bike (ADR 0070): walk routes between building fronts, and walkers stepping
-//! along sidewalks each tick. Walkers stay out of lane queues, so they never block cars or
-//! each other. They wait only at red signals.
+//! along sidewalks each tick. Walkers stay out of lane queues, and take turns with
+//! cars where they cross a road (`junction/yielding.rs`).
 
 use super::World;
 use super::transit::StopId;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
+use crate::junction::{Leg, StepOff, Turn};
 use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
 /// How much farther people walk to or from a pedestrian street (ADR 0068).
@@ -193,9 +194,12 @@ impl World {
 
     /// Moves every walker one tick along its sidewalks and ends finished walks.
     pub(super) fn advance_walkers(&mut self) {
+        self.junctions.clear_arms();
         for k in 0..self.walking.len() {
             let agent = self.walking[k];
-            if self.step_walker(agent) {
+            if !self.step_walker(agent) {
+                self.take_crossing(agent);
+            } else {
                 let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
                 if self.reached_stop(c) {
                     continue;
@@ -210,41 +214,61 @@ impl World {
             .retain(|&agent| state[agent as usize] == AgentState::Walking);
     }
 
-    /// Tells the junction if `agent` is out on one of its crossings.
-    fn mark_crossing(&mut self, agent: AgentId) {
+    /// The crossing `agent` is out on, or on the corner half way of.
+    fn crossing_of(&self, agent: AgentId) -> Option<Leg> {
         let a = agent as usize;
         let (lane, pos) = (self.agents.lane[a], self.agents.pos[a]);
         let idx = self.agents.path_idx[a] as usize;
         let path = &self.agents.path[a];
-        let leaving = path.get(idx + 1).filter(|_| {
-            let end = self.agents.way[a]
-                .end
-                .min(self.roads.lane_len[lane as usize]);
-            // At `end` it waits on the corner half way.
-            pos > self.junctions.stop[lane as usize] && pos < end
-        });
-        let from = |l: &&LaneId| {
-            // An edit may have taken the road it came from.
-            self.roads.is_road_active(**l / 2)
-                && self.roads.lane_to[**l as usize] == self.roads.lane_from[lane as usize]
-        };
-        let (from, to) = if let Some(&next) = leaving {
-            (lane, next)
-        } else if idx > 0
-            && pos < self.junctions.clear_of(&self.roads, lane)
-            && let Some(&last) = path.get(idx - 1).filter(from)
+        if let Some(&to) = path.get(idx + 1)
+            && pos > self.junctions.kerb(&self.roads, lane)
         {
-            (last, lane)
-        } else {
+            let end = self.agents.way[a].end;
+            return Some(Leg {
+                from: lane,
+                to,
+                second: pos >= end.min(self.roads.lane_len[lane as usize]),
+            });
+        }
+        let last = *path.get(idx.checked_sub(1)?)?;
+        // An edit may have taken the road it came from.
+        (pos < self.junctions.clear_of(&self.roads, lane)
+            && self.roads.is_road_active(last / 2)
+            && self.roads.lane_to[last as usize] == self.roads.lane_from[lane as usize])
+            .then(|| Leg {
+                from: last,
+                to: lane,
+                second: self.junctions.turn(last, lane) == Turn::Left && last ^ 1 != lane,
+            })
+    }
+
+    /// Keeps cars off the road `agent` is crossing.
+    fn take_crossing(&mut self, agent: AgentId) {
+        if self.agents.speed[agent as usize] > 0.0
+            && let Some(leg) = self.crossing_of(agent)
+        {
+            self.junctions.take_arms(&self.roads, leg);
+        }
+    }
+
+    /// Whether `agent` is out on a road, not at a corner.
+    #[cfg(test)]
+    pub(super) fn on_the_road(&self, agent: AgentId) -> bool {
+        self.crossing_of(agent)
+            .is_some_and(|leg| self.junctions.crosses(&self.roads, leg))
+    }
+
+    /// Tells the junction if `agent` is out on one of its crossings.
+    fn mark_crossing(&mut self, agent: AgentId) {
+        let Some(leg) = self.crossing_of(agent) else {
             return;
         };
-        if self
-            .junctions
-            .crossings(&self.roads, from, to)
-            .first
-            .is_some()
-        {
-            self.junctions.walker_on(self.roads.lane_to[from as usize]);
+        let a = agent as usize;
+        let corner = leg.second && leg.from == self.agents.lane[a];
+        let lights = self.junctions.crossings(&self.roads, leg.from, leg.to);
+        if !corner && lights.first.is_some() {
+            self.junctions
+                .walker_on(self.roads.lane_to[leg.from as usize]);
         }
     }
 
@@ -281,7 +305,7 @@ impl World {
                 }
                 break;
             }
-            let line = self.junctions.stop[lane as usize];
+            let line = self.junctions.kerb(&self.roads, lane);
             // Not back on the crossing they came over, which would hold its light.
             let clear = self.junctions.clear_of(&self.roads, lane);
             let mut stop = (line - back).max(clear).min(line);
@@ -295,13 +319,47 @@ impl World {
             if pos > stop {
                 let lights = self.junctions.crossings(&self.roads, lane, onto);
                 // At the kerb, then on the corner half way round a left turn.
-                let held = [(stop, lights.first), (end, lights.second)]
-                    .into_iter()
-                    .find(|&(at, group)| {
-                        before <= at && pos >= at && !self.junctions.walk_allowed(node, group)
-                    });
-                if let Some((at, Some(group))) = held {
+                let places = [(stop, lights.first, false), (end, lights.second, true)];
+                let mut held = None;
+                for (at, group, second) in places {
+                    if before > at || pos < at {
+                        continue;
+                    }
+                    if !self.junctions.walk_allowed(node, group) {
+                        self.junctions.call_walk(node, group);
+                        self.agents.stuck_ticks[a] = 0;
+                        held = Some(at);
+                        break;
+                    }
+                    let leg = Leg {
+                        from: lane,
+                        to: onto,
+                        second,
+                    };
+                    let waited = self.agents.stuck_ticks[a];
+                    let answer = self.junctions.step_off(
+                        &self.roads,
+                        &self.traffic,
+                        &self.agents,
+                        leg,
+                        waited,
+                        self.totals.tick,
+                        self.cfg.dt,
+                    );
+                    if answer == StepOff::Go {
+                        self.agents.stuck_ticks[a] = 0;
+                        continue;
+                    }
+                    if answer == StepOff::Next {
+                        self.junctions.take_arms(&self.roads, leg);
+                    }
+                    // Missing this green, they call for the next.
                     self.junctions.call_walk(node, group);
+                    self.agents.stuck_ticks[a] = waited.saturating_add(1);
+                    held = Some(at);
+                    break;
+                }
+                if let Some(at) = held {
                     pos = at;
                     moving = false;
                     break;
