@@ -109,14 +109,15 @@ fn utility_upkeep(power: &Power, water: &Water) -> i64 {
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Money {
     pub balance: i64,
-    /// Home and job taxes together.
+    /// Home and job taxes together, to the nearest dollar.
     pub taxes: i64,
-    /// What adults pay for where they live. Derived like all taxes, so not in the save.
+    /// What adults pay for where they live. Derived like all taxes, so not in the save. In
+    /// cents, as are job taxes: that is what settles.
     #[serde(skip)]
-    pub home_taxes: i64,
+    pub home_tax_cents: i64,
     /// What filled jobs pay.
     #[serde(skip)]
-    pub job_taxes: i64,
+    pub job_tax_cents: i64,
     pub grant: i64,
     /// Road and fire station upkeep (ADR 0053).
     pub upkeep: i64,
@@ -124,10 +125,14 @@ pub struct Money {
     pub utilities: i64,
 }
 
+/// Cent-minutes in a dollar an hour.
+pub(super) const CARRY: i64 = 60 * 100;
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct Treasury {
     pub(super) balance: i64,
-    /// Dollar-minutes not yet settled as a whole dollar, `0..60`.
+    /// Cent-minutes not yet settled as a whole dollar, `0..CARRY`. Saves from before taxes had
+    /// cents hold dollar-minutes, always fewer, so they load as a few cents less.
     pub(super) carry: i64,
     /// Road and fire station upkeep per clock hour; derived from them, refreshed whenever
     /// they change.
@@ -192,12 +197,12 @@ pub(super) fn plan_cost(roads: &RoadNetwork, plan: &Plan, class: RoadClass, era:
 
 impl World {
     pub fn money(&self) -> Money {
-        let (home_taxes, job_taxes) = self.tax_totals();
+        let (home_tax_cents, job_tax_cents) = self.tax_totals();
         Money {
             balance: self.treasury.balance,
-            taxes: home_taxes + job_taxes,
-            home_taxes,
-            job_taxes,
+            taxes: (home_tax_cents + job_tax_cents + 50) / 100,
+            home_tax_cents,
+            job_tax_cents,
             grant: GRANT,
             upkeep: self.treasury.upkeep,
             utilities: self.treasury.utilities,
@@ -310,8 +315,9 @@ impl World {
         }
         let m = self.money();
         let t = &mut self.treasury;
-        let owed = (m.taxes + m.grant - m.upkeep - m.utilities) * minutes + t.carry;
-        t.balance += owed.div_euclid(60);
-        t.carry = owed.rem_euclid(60);
+        let rate = m.home_tax_cents + m.job_tax_cents + (m.grant - m.upkeep - m.utilities) * 100;
+        let owed = rate * minutes + t.carry;
+        t.balance += owed.div_euclid(CARRY);
+        t.carry = owed.rem_euclid(CARRY);
     }
 }

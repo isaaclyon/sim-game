@@ -149,3 +149,33 @@ fn the_tax_map_covers_every_building_and_reading_changes_nothing() {
     assert_eq!(buildings, w.buildings.active_buildings().count());
     assert_eq!(w.state_hash(), hash);
 }
+
+#[test]
+fn half_dollars_are_paid_in_full() {
+    let mut w = town(Zone::None);
+    // One unschooled adult on worthless land, with no other money moving but the grant.
+    for i in 0..w.citizens.active.len() {
+        w.citizens.child[i] = true;
+    }
+    let one = (0..w.citizens.active.len())
+        .find(|&i| w.citizens.active[i])
+        .unwrap();
+    w.citizens.child[one] = false;
+    w.pollution.ground.fill(u16::MAX);
+    w.pollution.derive(&w.pollution.sources());
+    let m = w.money();
+    assert!((50..=100).contains(&m.home_tax_cents), "{m:?}");
+    // Settle 120 clock minutes at this rate, wherever the clock stands.
+    let (start, carry) = (w.treasury.balance, w.treasury.carry);
+    let rate = m.home_tax_cents + (m.grant - m.upkeep - m.utilities) * 100;
+    let mut settled = 0;
+    while settled < 120 {
+        let minute = |t: u64| crate::clock::clock_seconds(t, w.cfg.dt) / 60;
+        let tick = w.totals.tick;
+        settled += (minute(tick) - minute(tick - 1)) as i64;
+        w.settle_money();
+        w.totals.tick += 1;
+    }
+    let owed = rate * settled + carry;
+    assert_eq!(w.treasury.balance - start, owed.div_euclid(6_000));
+}

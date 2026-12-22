@@ -15,12 +15,11 @@ const JOB_TAX: [u32; 4] = [50, 100, 150, 250];
 /// `SHOP_REACH_M` metres in a straight line.
 const SHOP_BOOST: f32 = 0.35;
 const SHOP_REACH_M: f32 = 224.0;
-/// A home with at least this share of `SHOP_BOOST` counts as having shops nearby.
-const SHOP_NEAR: f32 = 0.5;
 /// Pollution bytes from here on count as lowering a home's land value.
 const NOTABLE: u8 = 32;
 
-/// `BuildingInfo::land` bits: what raises a home's land value …
+/// `BuildingInfo::land` bits, as the city stands now; land value itself follows at the next
+/// pollution update. What raises it …
 pub const SITE_SHOPS: u8 = 1;
 pub const SITE_FIRE: u8 = 2;
 pub const SITE_PRIMARY: u8 = 4;
@@ -42,10 +41,6 @@ fn is_home(zone: Zone) -> bool {
 
 fn is_shop(zone: Zone) -> bool {
     matches!(zone, Zone::CommercialLow | Zone::CommercialHigh)
-}
-
-fn dollars(cents: u64) -> i64 {
-    ((cents + 50) / 100) as i64
 }
 
 impl World {
@@ -76,17 +71,17 @@ impl World {
         tax
     }
 
-    /// Whole dollars per clock hour from homes and from jobs.
+    /// Cents per clock hour from homes and from jobs.
     pub(super) fn tax_totals(&self) -> (i64, i64) {
-        let (mut homes, mut jobs) = (0u64, 0u64);
+        let (mut homes, mut jobs) = (0i64, 0i64);
         for (b, (cents, _)) in self.tax_by_building().into_iter().enumerate() {
             if is_home(self.buildings.zone[b]) {
-                homes += u64::from(cents);
+                homes += i64::from(cents);
             } else {
-                jobs += u64::from(cents);
+                jobs += i64::from(cents);
             }
         }
-        (dollars(homes), dollars(jobs))
+        (homes, jobs)
     }
 
     /// What building `b` pays, as in `tax_by_building`.
@@ -101,13 +96,13 @@ impl World {
             .then(|| self.lot_land(self.buildings.lot[i]))
     }
 
-    /// Home `b`'s land value and the `SITE_*` bits behind it; None for anything else.
+    /// Home `b`'s land value and its `SITE_*` bits; None for anything else.
     pub(super) fn home_site(&self, b: BuildingId) -> Option<(u8, u8)> {
         let land = self.home_land(b)?;
         let cells = self.lot_cells(self.buildings.lot[b as usize]);
         let mut site = 0;
         let shops = self.shop_access();
-        if cells.iter().any(|&c| shops[c] >= SHOP_NEAR) {
+        if cells.iter().any(|&c| shops[c] > 0.0) {
             site |= SITE_SHOPS;
         }
         if self.building_covered(b) {

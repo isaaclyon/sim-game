@@ -5,6 +5,8 @@ import { flat, mesh, Triangles } from './overlay-mesh.ts';
 import type { Spot } from './problem-badges.ts';
 
 const UNSERVED = new THREE.Color(0xd6333a);
+/** A site is tinted this far past its edge, metres: its pad hides the ground under it. */
+const SITE_MARGIN = 4;
 /** Badges point this far above the roof, metres. */
 const ABOVE_ROOF = 1.5;
 
@@ -60,7 +62,8 @@ export class NetworkTint {
     for (let i = 0; i < b.length; i += 6 + 2 * b[i + 5])
       if (b[i + 5]) fills.ring(b, i + 6, b[i + 5], b[i + 4] ? gridColor(b[i + 3], c) : UNSERVED);
     for (const { x, y, half, front, network } of this.sites) {
-      const [fx, fy] = [front[0] * half, front[1] * half];
+      const reach = half + SITE_MARGIN;
+      const [fx, fy] = [front[0] * reach, front[1] * reach];
       const ring = [x + fx - fy, y + fy + fx, x - fx - fy, y - fy + fx];
       ring.push(x - fx + fy, y - fy - fx, x + fx + fy, y + fy - fx);
       fills.ring(ring, 0, 4, gridColor(network, c));

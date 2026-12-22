@@ -363,7 +363,7 @@ fn combined_save_restores_power_pollution_and_money_and_keeps_evolving() {
 fn combined_save_validates_and_hashes_each_system() {
     let mut w = combined_town();
     let hash = w.state_hash();
-    w.treasury.carry = 60;
+    w.treasury.carry = crate::world::money::CARRY;
     assert_ne!(w.state_hash(), hash);
     assert_eq!(refused(&w), SaveError::Invalid("money carry"));
 

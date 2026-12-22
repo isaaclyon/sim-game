@@ -127,8 +127,17 @@ test('Views shows one ground overlay at a time, with traffic and power as switch
   assert.ok(pressed(t, 'view-land') && !pressed(t, 'view-noise'), 'one overlay at a time');
   t.pressId('traffic');
   t.pressId('power-view');
-  assert.ok(pressed(t, 'traffic') && pressed(t, 'power-view') && pressed(t, 'view-land'));
+  assert.ok(pressed(t, 'traffic') && pressed(t, 'power-view'));
   assert.equal(latest('powerView').on, true);
+  assert.equal(latest('pollutionView').view, 'plain', 'one meaning per lot colour');
+  t.pressId('water-view');
+  assert.ok(pressed(t, 'water-view') && !pressed(t, 'power-view'), 'one network at a time');
+  assert.equal(latest('powerView').on, false);
+  t.pressId('water-view');
+  assert.ok(pressed(t, 'view-land'), 'the overlay comes back after the network view');
+  t.pressId('power-view');
+  t.pressId('view-land');
+  assert.ok(pressed(t, 'view-land') && !pressed(t, 'power-view'), 'the latest pick wins');
   t.key('p');
   assert.ok(pressed(t, 'view-happiness'), 'P carries on from the overlay picked in the list');
   t.key('p');
@@ -141,11 +150,10 @@ test('Views shows one ground overlay at a time, with traffic and power as switch
   assert.equal(latest('pollutionView').view, 'taxes');
   t.key('p');
   assert.ok(pressed(t, 'view-plain'), 'P wraps back to none');
-  assert.ok(el.views.classList.contains('on'), 'traffic and power still show');
+  assert.ok(el.views.classList.contains('on'), 'traffic still shows');
   t.key('Escape');
   assert.equal(el['views-panel'].hidden, true);
   t.key('t');
-  t.key('o');
   assert.ok(!el.views.classList.contains('on'));
 });
 

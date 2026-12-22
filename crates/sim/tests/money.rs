@@ -39,8 +39,8 @@ fn a_fresh_city_is_an_empty_map_with_starting_funds() {
         Money {
             balance: START_FUNDS,
             taxes: 0,
-            home_taxes: 0,
-            job_taxes: 0,
+            home_tax_cents: 0,
+            job_tax_cents: 0,
             grant: GRANT,
             upkeep: 0,
             utilities: 0,
@@ -219,15 +219,10 @@ fn residents_and_filled_jobs_pay_taxes() {
     );
     // Each adult pays $0.50 to $4 and each job $0.50 to $2.50 (ADR 0060).
     let m = s.money;
-    assert_eq!(m.taxes, m.home_taxes + m.job_taxes);
-    assert!(
-        m.home_taxes * 2 >= adults && m.home_taxes <= adults * 4,
-        "{m:?}"
-    );
-    assert!(
-        m.job_taxes * 2 >= jobs && m.job_taxes * 2 <= jobs * 5,
-        "{m:?}"
-    );
+    let (home, job) = (m.home_tax_cents, m.job_tax_cents);
+    assert_eq!(m.taxes, (home + job + 50) / 100);
+    assert!((adults * 50..=adults * 400).contains(&home), "{m:?}");
+    assert!((jobs * 50..=jobs * 250).contains(&job), "{m:?}");
 }
 
 #[test]

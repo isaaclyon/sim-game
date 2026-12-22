@@ -21,7 +21,9 @@ export const perHour = (n: number) => `${n < 0 ? '-' : '+'}${dollars(Math.abs(n)
 export const cents = (n: number) => `$${(n / 100).toFixed(2)}`;
 /** Taxes per clock hour with the average payer's share: `+$450/h ($2.25 per adult)`. */
 export const taxText = (total: number, payers: number, payer: string) =>
-  payers > 0 ? `${perHour(total)} (${cents((100 * total) / payers)} per ${payer})` : perHour(total);
+  payers > 0
+    ? `${perHour(Math.round(total))} (${cents((100 * total) / payers)} per ${payer})`
+    : perHour(Math.round(total));
 const percent = (part: number, whole: number) => (whole ? (100 * part) / whole : 0);
 
 export function clockText(s: Pick<Stats, 'day' | 'secondOfDay'>) {

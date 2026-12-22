@@ -72,7 +72,7 @@ pub struct BuildingInfo {
     /// Taxes it pays now, in cents per clock hour, and the adults or filled jobs paying them.
     pub tax_cents: u32,
     pub payers: u32,
-    /// A home's land value, `0..=255`, and the `SITE_*` bits behind it; None for the rest.
+    /// A home's land value, `0..=255`, and its `SITE_*` bits now; None for the rest.
     pub land: Option<(u8, u8)>,
 }
 

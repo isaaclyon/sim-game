@@ -46,9 +46,10 @@ test('homes show live resident counts; workplaces show total, filled and unfille
   assert.match(text(t), /^Residents: 60$/m);
   assert.doesNotMatch(text(t), /water/);
   assert.match(text(t), /^Taxes: \$143\.10\/h, \$2\.70 per adult$/m);
-  assert.match(text(t), /^Land value: 62%, raised by fire cover$/m);
-  assert.match(text(t), /^Would rise with: shops nearby, primary school, high school$/m);
-  assert.match(text(t), /^Lowered by: noise$/m);
+  assert.match(text(t), /^Land value: 62%$/m);
+  assert.match(text(t), /^In reach: fire cover$/m);
+  assert.match(text(t), /^Not in reach: shops, primary school, high school$/m);
+  assert.match(text(t), /^Spoiled by: noise$/m);
   t.reply({ type: 'building', selection: ask.selection, building: { ...home, watered: false } });
   assert.match(text(t), /^No water: no one moves in, and people leave after a day$/m);
   for (const zone of [3, 4, 5, 6]) {

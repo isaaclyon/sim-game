@@ -107,7 +107,7 @@ function grewUp(c: Citizen): string {
 
 /** What raises a home's land value, then what lowers it, in words. */
 const SITE_GOOD: [number, string][] = [
-  [Site.Shops, 'shops nearby'],
+  [Site.Shops, 'shops'],
   [Site.Fire, 'fire cover'],
   [Site.Primary, 'primary school'],
   [Site.High, 'high school'],
@@ -136,9 +136,10 @@ function taxes(b: Building): CardLine[] {
       .join(', ');
   const [has, lacks, harm] = [pick(SITE_GOOD, true), pick(SITE_GOOD, false), pick(SITE_BAD, true)];
   const value = `Land value: ${Math.round((b.land / 255) * 100)}%`;
-  lines.push({ icon: 'layers', text: has ? `${value}, raised by ${has}` : value });
-  if (lacks) lines.push({ icon: 'open', text: `Would rise with: ${lacks}` });
-  if (harm) lines.push({ icon: 'warning', text: `Lowered by: ${harm}` });
+  lines.push({ icon: 'layers', text: value });
+  if (has) lines.push({ icon: 'open', text: `In reach: ${has}` });
+  if (lacks) lines.push({ icon: 'open', text: `Not in reach: ${lacks}` });
+  if (harm) lines.push({ icon: 'warning', text: `Spoiled by: ${harm}` });
   return lines;
 }
 

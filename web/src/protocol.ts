@@ -255,7 +255,7 @@ export interface Stats {
   balance: number;
   /** Home and job taxes together, dollars per clock hour. */
   taxes: number;
-  /** What adults pay for where they live, by its land value (ADR 0060). */
+  /** What adults pay for where they live, by its land value, in dollars with cents (ADR 0060). */
   homeTaxes: number;
   /** What filled jobs pay, by their worker's schooling (ADR 0060). */
   jobTaxes: number;

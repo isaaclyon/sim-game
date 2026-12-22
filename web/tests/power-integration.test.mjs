@@ -5,13 +5,17 @@ import { PRICES, tools } from './main-harness.mjs';
 const last = (t, type) => t.messages.findLast((m) => m.type === type);
 const pressed = (t, id) => t.elements[id].attributes['aria-pressed'] === 'true';
 
-test('the game starts empty and pollution, power and traffic shortcuts remain independent', async () => {
+test('the game starts empty and pollution, power and traffic shortcuts leave the tool alone', async () => {
   const t = await tools();
   assert.equal(last(t, 'init').grid, false);
   t.key('g');
   assert.ok(pressed(t, 'plant-coal'));
   assert.ok(pressed(t, 'power-view'), 'a power tool shows the power view');
-  for (const key of ['p', 'o', 't']) t.key(key);
+  t.key('p');
+  assert.ok(pressed(t, 'view-air') && !pressed(t, 'power-view'), 'P takes the ground over');
+  t.key('o');
+  assert.ok(pressed(t, 'view-plain') && pressed(t, 'power-view'), 'O takes it back');
+  for (const key of ['o', 't']) t.key(key);
   assert.ok(pressed(t, 'plant-coal'), 'view keys do not change the construction tool');
   assert.ok(pressed(t, 'view-air') && !pressed(t, 'power-view') && pressed(t, 'traffic'));
   assert.ok(!pressed(t, 'view-plain'), 'one ground overlay at a time');
