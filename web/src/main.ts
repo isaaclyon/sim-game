@@ -219,7 +219,9 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   }
 };
 
-send({ type: 'init', seed: 1, cols: 60, rows: 60, agents: 0, grid: false });
+// `?test` on the dev server: everything unlocked, in a city saved apart from the player's own.
+const test = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
+send({ type: 'init', seed: 1, cols: 60, rows: 60, agents: 0, grid: false, test });
 
 let speed = 1;
 function setSpeed(s: number) {

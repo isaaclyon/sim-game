@@ -3,7 +3,7 @@
 
 use super::World;
 use super::fire::FIRE_THRESHOLD;
-use crate::traffic::SPACING;
+use crate::traffic::{SPACING, Track};
 
 #[cfg(test)]
 mod tests;
@@ -20,21 +20,18 @@ pub const GAP_FIRE: u8 = 4;
 impl World {
     /// How backed up `road` is, 0 to 1, or None when no car is on it: per direction, the
     /// queue length its cars' lost speed adds up to (a stopped car counts its whole spacing, a
-    /// car at the limit nothing) over the lane's length; the worse direction wins.
+    /// car at the limit nothing) over the length of its tracks; the worse direction wins.
     fn road_jam(&self, road: u32) -> Option<f32> {
         let mut cars = false;
         let mut jam = 0.0f32;
         for lane in [2 * road as usize, 2 * road as usize + 1] {
-            let Some(queue) = self.traffic.queues.get(lane) else {
-                continue;
-            };
             let limit = self.roads.lane_speed[lane];
-            let lost: f32 = queue
-                .iter()
-                .map(|&a| 1.0 - (self.agents.speed[a as usize] / limit).clamp(0.0, 1.0))
+            let lost: f32 = (self.traffic.cars(lane as u32))
+                .map(|a| 1.0 - (self.agents.speed[a as usize] / limit).clamp(0.0, 1.0))
                 .sum();
-            cars |= !queue.is_empty();
-            jam = jam.max(lost * SPACING / self.roads.lane_len[lane].max(SPACING));
+            cars |= self.traffic.cars(lane as u32).next().is_some();
+            let tracks = Track::of(&self.roads, lane as u32).count() as f32;
+            jam = jam.max(lost * SPACING / (self.roads.lane_len[lane] * tracks).max(SPACING));
         }
         cars.then_some(jam.min(1.0))
     }

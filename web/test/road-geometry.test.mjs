@@ -73,7 +73,9 @@ test('bends, T-junctions and crossings get a gap-free pad only at the shared end
   ]) {
     // Alternate endpoint order, as the sim may emit a join at either end of a road.
     const mesh = geometry(ends.map(([x, z], i) => (i % 2 ? [x, z, 0, 0, 10] : [0, 0, x, z, 10])));
-    assert.equal(mesh.getAttribute('position').count, ends.length * 6 + 12 * 3);
+    // Two roads meeting at a corner get a rounder pad: it is the visible outside of the bend.
+    const sides = ends.length === 2 ? 48 : 12;
+    assert.equal(mesh.getAttribute('position').count, ends.length * 6 + sides * 3);
     for (let i = 0; i < 360; i++) {
       const angle = (i * Math.PI) / 180;
       assert.ok(covers(mesh, 3.99 * Math.cos(angle), 3.99 * Math.sin(angle)));
@@ -99,7 +101,7 @@ test('sampled roads preserve exact shared endpoints for asphalt pads', () => {
     );
     const mesh = buildRoadGeometry(segments).toNonIndexed();
     const n = segments.length / 5;
-    assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 1) * 36);
+    assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 2) * 36 + 48 * 3);
     assert.ok(covers(mesh, 0.1, 3.9), 'the shared junction has no shoulder gap');
     mesh.dispose();
     sim.free();
@@ -155,11 +157,25 @@ test('sidewalk width and class colours', async () => {
   assert.equal(c.count, p.count);
   assert.deepEqual(
     [p.count, mesh.index.count],
-    [4 * 2 + 13, 6 * 2 + 36],
+    [4 * 2 + 49, 6 * 2 + 48 * 3],
     'four corners per ribbon, one fan per pad',
   );
   assert.equal(Math.max(...Array.from({ length: 4 }, (_, i) => Math.abs(p.getZ(i)))), 8);
   assert.equal(c.getY(0), 1, 'main road colour');
   // The junction pad takes the wider main road's colour.
   assert.equal(c.getY(p.count - 1), 1);
+});
+
+test('an alley is drawn under the road it joins, whichever was built first', () => {
+  const main = [0, 0, 100, 0, 1];
+  const alley = [0, 0, 100, 20, 2];
+  for (const roads of [
+    [main, alley],
+    [alley, main],
+  ]) {
+    const mesh = buildRoadGeometry(new Float32Array(roads.flat()));
+    const first = roads.indexOf(alley) * 4;
+    const ribbon = [...mesh.index.array.slice(0, 6)];
+    assert.ok(ribbon.every((v) => v >= first && v < first + 4));
+  }
 });

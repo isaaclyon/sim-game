@@ -251,6 +251,7 @@ fn drivers_and_lane_queues_must_match() {
         .unwrap();
     let lane = w.agents.lane[a] as usize;
     w.traffic.queues[lane].retain(|&q| q as usize != a);
+    w.traffic.inner[lane].retain(|&q| q as usize != a);
     assert_eq!(refused(&w), SaveError::Invalid("unqueued drivers"));
 
     let mut w = town();
@@ -404,12 +405,14 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
     let cells = w.zones.cells.len();
     assert!(!w.lots.is_empty());
     w.lots.save_dense_owners(cells);
-    let mut dense = w.save().unwrap();
+    let dense = w.save().unwrap();
     assert!(dense.len() >= compact.len() + cells);
     assert!(matches!(
         World::load(&dense),
         Err(SaveError::Invalid("cell owners"))
     ));
+    // Version 14 ended with the name; three bytes of empty tracks follow it now.
+    let mut dense = signed(&dense[HEADER..dense.len() - 3]);
     dense[8..12].copy_from_slice(&14u32.to_le_bytes());
     let loaded = World::load(&dense).unwrap();
     assert_eq!(loaded.save().unwrap(), compact);
@@ -433,9 +436,15 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
 fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
-    // Versions 12 and 13 have no name after the world: one byte for an empty one.
+    // An empty town ends with one byte for its empty name and three for its empty tracks:
+    // versions 14 and 15 have only the name, versions 12 and 13 neither.
     let save = w.save().unwrap();
-    let mut old = signed(&save[HEADER..save.len() - 1]);
+    let mut old = signed(&save[HEADER..save.len() - 3]);
+    for version in [14u32, 15] {
+        old[8..12].copy_from_slice(&version.to_le_bytes());
+        assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
+    }
+    let mut old = signed(&save[HEADER..save.len() - 4]);
     old[8..12].copy_from_slice(&13u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().treasury.carry, 59);
     old[8..12].copy_from_slice(&12u32.to_le_bytes());

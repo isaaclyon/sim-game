@@ -15,7 +15,7 @@ impl World {
         let i = c as usize;
         if let Some(a) = self.citizens.agent[i] {
             if self.agents.state[a as usize] == AgentState::Driving {
-                self.traffic.queues[self.agents.lane[a as usize] as usize].retain(|&v| v != a);
+                self.traffic.remove(a, &self.agents);
             }
             self.entering.retain(|&v| v != a);
             self.walking.retain(|&v| v != a);

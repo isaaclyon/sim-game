@@ -8,6 +8,9 @@ use crate::snap::{self, Join};
 
 /// Distance from the road centreline to the middle of each lane, metres.
 const LANE_OFFSET: f32 = 2.0;
+/// The same for a main road's outer and inner tracks (ADR 0064).
+const OUTER_OFFSET: f32 = 4.5;
+const INNER_OFFSET: f32 = 1.5;
 /// Walkers keep this far right of the centreline, just off the asphalt; wider on main roads.
 const SIDEWALK_OFFSET: f32 = 5.0;
 const MAIN_SIDEWALK_OFFSET: f32 = 7.0;
@@ -33,7 +36,12 @@ impl World {
                     } else {
                         0.0
                     };
-                    (LANE_OFFSET, self.roads.lane_speed[lane as usize], kind)
+                    let side = match (self.roads.has_inner(lane), a.inner[i]) {
+                        (false, _) => LANE_OFFSET,
+                        (true, false) => OUTER_OFFSET,
+                        (true, true) => INNER_OFFSET,
+                    };
+                    (side, self.roads.lane_speed[lane as usize], kind)
                 }
                 AgentState::Walking => {
                     let main = self.roads.lane_class(lane) == RoadClass::Main;
@@ -298,7 +306,10 @@ impl World {
             mix(a.lane[i] as u64);
             mix(a.pos[i].to_bits() as u64);
             mix(a.dest[i] as u64);
-            mix(a.cleared[i] as u64);
+            let driving = a.state[i] == AgentState::Driving;
+            let inner = driving && a.inner[i];
+            let next_inner = driving && a.cleared[i] && a.next_inner[i];
+            mix(a.cleared[i] as u64 | (inner as u64) << 1 | (next_inner as u64) << 2);
             mix(a.walk_end[i].to_bits() as u64);
         }
         self.hash_residents(&mut mix);

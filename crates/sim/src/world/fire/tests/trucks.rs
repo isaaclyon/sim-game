@@ -3,7 +3,7 @@
 use super::*;
 use crate::agents::AgentId;
 use crate::road::{LaneId, RoadClass, RoadNetwork};
-use crate::traffic::SPACING;
+use crate::traffic::{SPACING, Track};
 use crate::world::fire::{BURN_S, Task};
 
 /// West of the road at x = 0 and east of the road at x = 360, clear of the coal plant.
@@ -123,7 +123,7 @@ fn trucks_cross_red_lights_but_queue_behind_cars() {
         let a = agent as usize;
         w.agents.dest[a] = w.roads.lane_to[to as usize];
         w.agents.path[a] = vec![from, to];
-        w.traffic.enter(from, agent, &mut w.agents);
+        w.traffic.enter(Track::outer(from), agent, &mut w.agents);
         w.agents.pos[a] = w.junctions.stop[from as usize] - back;
         agent
     };

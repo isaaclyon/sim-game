@@ -64,10 +64,12 @@ fn building_across_busy_traffic_keeps_it_running() {
         s.agents
     );
     // Every queued car is on the lane it thinks it is on.
-    for (lane, q) in world.traffic.queues.iter().enumerate() {
-        for &agent in q {
-            assert_eq!(world.agents.lane[agent as usize] as usize, lane);
-            assert_eq!(world.agents.state[agent as usize], AgentState::Driving);
+    for lane in 0..world.roads.lane_count() as LaneId {
+        for track in Track::of(&world.roads, lane) {
+            for &agent in world.traffic.queue(track) {
+                assert_eq!(world.agents.track(agent), track);
+                assert_eq!(world.agents.state[agent as usize], AgentState::Driving);
+            }
         }
     }
 }

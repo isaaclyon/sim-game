@@ -13,6 +13,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   `World::state_hash` exists to check this.
 - Storage is struct-of-arrays (`Vec` per field). Keep it that way for anything with 10k+ entries.
 - Ids (`NodeId`, `LaneId`, `AgentId`) are indices and append-only.
+- A `LaneId` is one direction of a road: road `k` owns lanes `2k` and `2k + 1`. On a main road a
+  lane has two queues side by side, its outer and inner `Track` (ADR 0064); reach a lane's cars
+  through `Traffic::queue(track)` or `Traffic::cars(lane)`, never `queues` alone.
 - `crates/sim-wasm` only converts types. Logic goes in `sim`.
 - Hand-written code files, tests and scripts included, stay at or under 500 physical lines.
   Split a growing file by responsibility into a module folder (`foo/mod.rs` plus private child
@@ -182,7 +185,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
 - Eras (ADR 0059): frame stats carry `era` (0 = village, 1 = town) and `townPopulation`. A
   village refuses main roads and dense zones, and its previews plan nothing for them; roads
   are drawn as dirt until the town era, and cost half to build and keep until then. `map`
-  command logs replay as a village, `grid` as a town.
+  command logs replay as a village, `grid` as a town. `?test` on the dev server sends `init` with
+  `test`: the `UnlockAll` command (`unlock` in command logs) makes the city a town with $100
+  million, under its own key in browser storage.
 - Building inspection: `inspectBuilding` selects a stable building ID from the geometry message's
   parallel `ids` array. Replaces citizen inspection and vice versa. The worker answers `building`
   at once and after every frame/edit while selected, echoing the selection counter; null after
@@ -213,6 +218,20 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.
+- **Look at it.** Any change that can alter what is on screen (`web/`, or a sim change to what a
+  snapshot draws) needs a visual check in the running game, by whoever writes it and again by
+  whoever reviews it. Tests passing is not a visual check, and neither is reading the diff.
+  - Run `npm run dev -- --port <free port> --strictPort` in `web/` and drive headless Chrome
+    (`playwright-core`, `channel: 'chrome'`, installed outside the repo) at `/?test`, which has
+    everything unlocked. A new browser context leaves the player's saves alone.
+  - Look at a busy town as well as an empty map: open one with `/?test#city=…` (the save bytes,
+    raw deflate, base64url). Aim with `renderer.controls.setLookAt(x, height, -y + back, x, 0, -y)`
+    on `window`; the page draws the sim's `y` as `-z`.
+  - Open the screenshots once they are written (not in the same batch of calls) and study them, close up and from above. Cover the awkward cases for the
+    change: bends, sharp angles, mixed road classes, day and night, before and after an upgrade.
+  - Say in the report what was looked at and what was wrong. If no browser could run, say the
+    visual check was not done; a review without it is not finished.
+  - Stop every server and browser you started. Leave the user's running.
 - The repo is public. `.githooks/pre-commit` runs gitleaks on staged changes; enable it per clone
   with `git config core.hooksPath .githooks`. Never bypass it with `--no-verify`.
 - `clippy.toml` bans `HashMap`/`HashSet` and `Instant::now`/`SystemTime::now` to protect

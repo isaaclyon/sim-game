@@ -1,8 +1,10 @@
 mod editing;
+mod four_lane;
 mod traffic;
 
 use super::*;
 use crate::road::{NodeId, RoadClass, RoadNetwork};
+use crate::traffic::Track;
 use crate::zone::Zone;
 
 fn small_world(seed: u64) -> World {
@@ -64,7 +66,9 @@ fn wait_at_line(world: &mut World, from: LaneId, to: LaneId, waited: u16) -> Age
     let a = agent as usize;
     world.agents.dest[a] = world.roads.lane_to[to as usize];
     world.agents.path[a] = vec![from, to];
-    world.traffic.enter(from, agent, &mut world.agents);
+    world
+        .traffic
+        .enter(Track::outer(from), agent, &mut world.agents);
     world.agents.pos[a] = world.junctions.stop[from as usize];
     world.agents.stuck_ticks[a] = waited;
     agent

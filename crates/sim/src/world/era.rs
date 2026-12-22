@@ -5,6 +5,9 @@ use crate::era::{Era, TOWN_POPULATION};
 use crate::road::RoadClass;
 use crate::zone::Zone;
 
+/// Dollars a city gets with `Command::UnlockAll`.
+pub const TEST_FUNDS: i64 = 100_000_000;
+
 impl World {
     /// The city's era now.
     pub fn era(&self) -> Era {
@@ -43,6 +46,17 @@ impl World {
         }
     }
 
+    /// `Command::UnlockAll`; false if the city already has both.
+    pub(super) fn unlock_all(&mut self) -> bool {
+        if self.era == Era::Town && self.treasury.balance >= TEST_FUNDS {
+            return false;
+        }
+        self.era = Era::Town;
+        self.treasury.balance = self.treasury.balance.max(TEST_FUNDS);
+        self.refresh_upkeep();
+        true
+    }
+
     /// A village with enough residents becomes a town, for good.
     pub(super) fn advance_era(&mut self) {
         if self.era == Era::Village && self.residents.population >= TOWN_POPULATION {
@@ -57,6 +71,24 @@ impl World {
 mod tests {
     use super::*;
     use crate::world::Config;
+
+    #[test]
+    fn unlocking_everything_allows_main_roads_and_dense_zones_from_the_start() {
+        let mut w = World::empty(Config::default(), 10, 10);
+        let main = Command::BuildRoad {
+            ax: 0.0,
+            ay: 0.0,
+            bx: 200.0,
+            by: 0.0,
+            class: RoadClass::Main,
+        };
+        assert!(!w.apply(main.clone()));
+        assert!(w.apply(Command::UnlockAll));
+        assert_eq!((w.era(), w.stats().money.balance), (Era::Town, TEST_FUNDS));
+        assert!(!w.apply(Command::UnlockAll), "nothing left to change");
+        assert!(w.allows_zone(Zone::ResidentialHigh));
+        assert!(w.apply(main));
+    }
 
     #[test]
     fn a_village_becomes_a_town_at_its_population_and_stays_one() {

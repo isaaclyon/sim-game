@@ -69,6 +69,8 @@ impl World {
             a.path_idx.len(),
             a.stuck_ticks.len(),
             a.cleared.len(),
+            a.inner.len(),
+            a.next_inner.len(),
             a.walk_end.len(),
         ];
         lens(&fields, n, "agent fields")?;
@@ -117,14 +119,21 @@ impl World {
         }
         // Drivers and lane queues match one to one.
         let mut queued = vec![false; n];
-        for (lane, queue) in self.traffic.queues.iter().enumerate() {
-            for &agent in queue {
-                let i = agent as usize;
+        for (inner, side) in [(false, &self.traffic.queues), (true, &self.traffic.inner)] {
+            for (lane, queue) in side.iter().enumerate() {
                 ensure(
-                    !queued[i] && a.state[i] == AgentState::Driving && a.lane[i] as usize == lane,
-                    "lane queue drivers",
+                    !inner || queue.is_empty() || self.roads.has_inner(lane as u32),
+                    "inner tracks",
                 )?;
-                queued[i] = true;
+                for &agent in queue {
+                    let i = agent as usize;
+                    let here = a.lane[i] as usize == lane && a.inner[i] == inner;
+                    ensure(
+                        !queued[i] && a.state[i] == AgentState::Driving && here,
+                        "lane queue drivers",
+                    )?;
+                    queued[i] = true;
+                }
             }
         }
         ensure(

@@ -25,6 +25,7 @@
 //! 190 station 300 50
 //! 195 school 320 60 primary
 //! 200 fires off
+//! 210 unlock
 //! end 3000
 //! expect hash 0123456789abcdef population 12 buildings 30 trips 40
 //! ```
@@ -36,6 +37,7 @@
 //! `roadgrid` is origin, unit axis, cell size, signed block counts and class (ADR 0049).
 //! `chain` marks a continuous curve's later pieces; `undo` and `redo` step through the edit
 //! history (ADR 0051).
+//! `unlock` starts a playtest city with everything unlocked and paid for.
 //! `expect` is optional: what the replay must reach at `end`.
 
 mod parse;
@@ -330,6 +332,7 @@ fn command_text(cmd: &Command) -> String {
             nums("school", &[x, y]);
             s + " " + name(&SCHOOLS, kind)
         }
+        Command::UnlockAll => "unlock".to_owned(),
         Command::SetFires { on } => format!("fires {}", if on { "on" } else { "off" }),
         Command::Undo => "undo".into(),
         Command::Redo => "redo".into(),

@@ -4,15 +4,17 @@
 //! payload length (`u64`), an FNV-1a checksum of the payload (`u64`), then the payload. The
 //! payload encoding is private to this module; only derived caches and scratch are left out.
 
+mod tracks;
 mod validate;
 
 use std::fmt;
 
+use self::tracks::Tracks;
 use super::World;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older versions are
-/// refused, except versions 12–14, which `load` converts. Version 2 added money (ADR 0036);
+/// refused, except versions 12–15, which `load` converts. Version 2 added money (ADR 0036);
 /// version 3 added pollution (ADR 0037); version 4 added power (ADR 0041); version 5 added water and lots
 /// waiting for it (ADR 0052) on one branch and fire (ADR 0053) on another; version 6 has both;
 /// version 7 added children, births and grown children moving out (ADR 0054); version 8 added
@@ -20,8 +22,11 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// 10 added education levels (ADR 0055); version 11 added the city's era and each building's
 /// (ADR 0059); version 12 added schools and enrolment (ADR 0055); version 13 counts the
 /// treasury's remainder in cents (ADR 0060); version 14 ends with the town's name (ADR 0061).
-/// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063).
-pub const SAVE_VERSION: u32 = 15;
+/// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063);
+/// version 16 adds main roads' inner tracks after the name (ADR 0064).
+pub const SAVE_VERSION: u32 = 16;
+/// Ends with the name; every car on its lane's outer track.
+const ONE_TRACK: u32 = 15;
 /// Last version with the dense lot owner index.
 const DENSE_OWNERS: u32 = 14;
 /// Without a name after the world; otherwise like version 14.
@@ -82,16 +87,17 @@ impl World {
     /// The complete simulation state as save bytes. Changes nothing.
     pub fn save(&self) -> Result<Vec<u8>, SaveError> {
         let encode = |e: postcard::Error| SaveError::Encode(e.to_string());
+        let payload = (self, &self.name, self.tracks());
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
         // times the save's size on top of the world, and WASM memory never shrinks back.
-        let len = postcard::experimental::serialized_size(&(self, &self.name)).map_err(encode)?;
+        let len = postcard::experimental::serialized_size(&payload).map_err(encode)?;
         let mut out = Vec::with_capacity(HEADER + len);
         out.extend_from_slice(MAGIC);
         out.extend_from_slice(&SAVE_VERSION.to_le_bytes());
         out.extend_from_slice(&(len as u64).to_le_bytes());
         out.extend_from_slice(&[0; 8]); // The checksum, once the payload is written.
-        let mut out = postcard::to_extend(&(self, &self.name), out).map_err(encode)?;
+        let mut out = postcard::to_extend(&payload, out).map_err(encode)?;
         debug_assert_eq!(out.len(), HEADER + len);
         let sum = checksum(&out[HEADER..]);
         out[HEADER - 8..HEADER].copy_from_slice(&sum.to_le_bytes());
@@ -128,12 +134,17 @@ impl World {
         if version > NAMELESS {
             (world.name, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        let mut tracks = Tracks::default();
+        if version > ONE_TRACK {
+            (tracks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
         if version == DOLLAR_CARRY {
             world.treasury.carry = world.treasury.carry.saturating_mul(100);
         }
+        world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
         world
             .lots

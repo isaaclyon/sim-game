@@ -54,7 +54,7 @@ impl World {
                 continue;
             }
             let cars: usize = (2 * r..2 * r + 2)
-                .map(|l| self.traffic.queues.get(l).map_or(0, |q| q.len()))
+                .map(|l| self.traffic.cars(l as u32).count())
                 .sum();
             *flow += (cars as f32 - *flow) * alpha;
         }

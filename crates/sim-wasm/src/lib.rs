@@ -150,6 +150,11 @@ impl Sim {
         self.apply(Command::SpawnAgents { count })
     }
 
+    /// Unlocks and pays for everything, for playtesting (`?test`).
+    pub fn unlock_all(&mut self) -> bool {
+        self.apply(Command::UnlockAll)
+    }
+
     pub fn delete_road(&mut self, x: f32, y: f32) -> bool {
         self.apply(Command::DeleteRoad { x, y })
     }

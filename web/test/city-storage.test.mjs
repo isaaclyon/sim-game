@@ -204,3 +204,36 @@ test('an unexpected database close lets the next save reopen storage', async () 
     t.restore();
   }
 });
+
+test('the test city has a key of its own', async () => {
+  const t = await storage();
+  try {
+    const keys = [];
+    const open = t.db.transaction;
+    t.db.transaction = (...args) => {
+      const tx = open(...args);
+      const store = tx.objectStore();
+      tx.objectStore = () => ({
+        get(key) {
+          keys.push(key);
+          return store.get(key);
+        },
+        put(value, key) {
+          keys.push(key);
+          return store.put(value);
+        },
+      });
+      return tx;
+    };
+    t.cityStorage.useTestCity();
+    const writing = t.cityStorage.write({ bytes: new Uint8Array([1]), savedAt: 1 });
+    await flush();
+    const tx = t.transactions.at(-1);
+    tx.request.onsuccess();
+    tx.oncomplete();
+    await writing;
+    assert.deepEqual(keys, ['test', 'test']);
+  } finally {
+    t.restore();
+  }
+});

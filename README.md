@@ -245,6 +245,10 @@ they change type in place, and cars keep driving. Upgrading pays the difference 
 ([ADR 0048](docs/adrs/0048-drawing-over-roads-changes-their-class.md)).
 The view preserves the simulation's right-hand traffic.
 
+To playtest without earning unlocks first, run `npm run dev` and add `?test` to the address: a
+city that is already a town, with $100 million, saved apart from your own. A city opened from a
+file or link there is unlocked too.
+
 Run `scripts/check.sh` for the full checks, including road geometry tests and replay
 regression tests: each `crates/sim/tests/replays/*.cmdlog` session must rebuild the same city
 ([ADR 0034](docs/adrs/0034-command-log-replay-tests.md)). Record a new session in `npm run dev`

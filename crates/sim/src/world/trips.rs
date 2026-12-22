@@ -6,7 +6,7 @@ use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::junction::Verdict;
 use crate::road::{LaneId, RoadId};
-use crate::traffic::Traffic;
+use crate::traffic::{Track, Traffic};
 
 /// A car held this long by a full exit looks for another way, then retries this often, seconds.
 const DETOUR_AFTER_S: f32 = 10.0;
@@ -57,9 +57,8 @@ impl World {
                 continue;
             }
             if state == AgentState::Driving {
-                let lane = self.agents.lane[a] as usize;
-                self.traffic.queues[lane].retain(|&b| b != agent);
-                self.agents.node[a] = self.roads.lane_to[lane];
+                self.traffic.remove(agent, &self.agents);
+                self.agents.node[a] = self.roads.lane_to[self.agents.lane[a] as usize];
                 self.agents.cleared[a] = false;
             }
             if state != AgentState::Walking {
@@ -175,40 +174,42 @@ impl World {
 
     pub(super) fn enter_lanes(&mut self) {
         let (traffic, agents) = (&mut self.traffic, &mut self.agents);
+        let (roads, junctions) = (&self.roads, &self.junctions);
         self.entering.retain(|&agent| {
-            let lane = agents.path[agent as usize][0];
-            if traffic.has_room(lane, agents) {
-                traffic.enter(lane, agent, agents);
-                false
-            } else {
-                true
+            let path = &agents.path[agent as usize];
+            let want = junctions.wanted_track(roads, traffic, path[0], path.get(1).copied(), None);
+            // One that needs a track waits for it: a left-turner in the outer one blocks both.
+            let open = traffic.has_room(want, agents);
+            if open {
+                traffic.enter(want, agent, agents);
             }
+            !open
         });
     }
 
-    pub(super) fn resolve_exits(&mut self, exits: &[LaneId]) {
+    pub(super) fn resolve_exits(&mut self, exits: &[Track]) {
         let stuck_limit = self
             .secs_to_ticks(self.cfg.stuck_limit_s)
             .min(u16::MAX as u64) as u16;
         let detour_after = self.secs_to_ticks(DETOUR_AFTER_S) as u16;
         let detour_every = self.secs_to_ticks(DETOUR_EVERY_S).max(1) as u16;
-        for &lane in exits {
+        for &track in exits {
+            let lane = track.lane;
             let l = lane as usize;
             let len = self.roads.lane_len[l];
             // The front car reached the lane end: it moves on, arrives, or waits for room.
-            let front = self.traffic.queues[l][0];
+            let front = self.traffic.queue(track)[0];
             let f = front as usize;
             if self.agents.pos[f] >= len {
                 let next_idx = self.agents.path_idx[f] as usize + 1;
                 if next_idx >= self.agents.path[f].len() {
                     self.arrive(lane, front);
                 } else {
-                    let next = self.agents.path[f][next_idx];
-                    if self.traffic.has_room(next, &self.agents) {
-                        self.traffic.queues[l].pop_front();
+                    if let Some(next) = self.way_in(front) {
+                        self.traffic.queue_mut(track).pop_front();
                         self.agents.path_idx[f] = next_idx as u32;
                         self.traffic.enter(next, front, &mut self.agents);
-                    } else {
+                    } else if !self.queue_ahead_moves(front) {
                         self.held.push((front, lane, true));
                     }
                 }
@@ -216,10 +217,10 @@ impl World {
 
             // The first car not yet cleared may be approaching the stop line, even while cars
             // ahead of it are still crossing, so a moving queue keeps moving.
-            let Some(k) = self.traffic.first_waiting(lane, &self.agents) else {
+            let Some(k) = self.traffic.first_waiting(track, &self.agents) else {
                 continue;
             };
-            let agent = self.traffic.queues[l][k];
+            let agent = self.traffic.queue(track)[k];
             let a = agent as usize;
             if self.agents.pos[a] >= len
                 || !Traffic::wants_to_ask(
@@ -233,8 +234,14 @@ impl World {
                 continue; // Handled above, or not there yet.
             }
             let at_line = self.agents.pos[a] >= self.junctions.stop[l];
-            let next_idx = self.agents.path_idx[a] as usize + 1;
-            let Some(&next) = self.agents.path[a].get(next_idx) else {
+            let next = self.junctions.next_track(
+                &self.roads,
+                &self.traffic,
+                &self.agents,
+                agent,
+                self.cfg.dt,
+            );
+            let Some(next) = next else {
                 if at_line && k == 0 {
                     self.arrive(lane, agent);
                 }
@@ -252,13 +259,18 @@ impl World {
                 &self.traffic,
                 &self.agents,
                 agent,
-                lane,
+                track,
                 next,
                 self.totals.tick,
                 self.cfg.dt,
             );
             match verdict {
-                Verdict::Go => self.agents.cleared[a] = true,
+                Verdict::Go => {
+                    self.agents.cleared[a] = true;
+                    // Its wait is over; only being held on the junction counts from here.
+                    self.agents.stuck_ticks[a] = 0;
+                    self.agents.next_inner[a] = next.inner;
+                }
                 Verdict::Wait if at_line => self.held.push((agent, lane, false)),
                 Verdict::Wait | Verdict::Red => {}
             }
@@ -278,17 +290,12 @@ impl World {
                 && (waited - detour_after).is_multiple_of(detour_every)
                 && !self
                     .junctions
-                    .exit_clear(&self.roads, &self.traffic, &self.agents, next)
+                    .lane_clear(&self.roads, &self.traffic, &self.agents, next)
             {
                 self.try_detour(agent, lane, next);
             }
             if waited >= stuck_limit {
-                let queue = &mut self.traffic.queues[lane as usize];
-                let k = queue
-                    .iter()
-                    .position(|&b| b == agent)
-                    .expect("held car is queued");
-                queue.remove(k);
+                self.traffic.remove(agent, &self.agents);
                 self.agents.node[a] = self.roads.lane_to[lane as usize];
                 self.agents.cleared[a] = false;
                 self.totals.despawned_stuck += 1;
@@ -299,11 +306,46 @@ impl World {
         self.held.clear();
     }
 
-    /// Ends the trip of `agent`, the front car on `lane`.
-    fn arrive(&mut self, lane: LaneId, agent: AgentId) {
-        debug_assert_eq!(self.traffic.queues[lane as usize].front(), Some(&agent));
-        self.traffic.queues[lane as usize].pop_front();
+    /// Whether `agent` waits at an open join for a queue that is moving: a slow queue is not a
+    /// jam, so its wait does not count toward `stuck_limit_s`.
+    fn queue_ahead_moves(&self, agent: AgentId) -> bool {
         let a = agent as usize;
+        let next = self.agents.path[a][self.agents.path_idx[a] as usize + 1];
+        !self.agents.cleared[a]
+            && Track::of(&self.roads, next).any(|t| {
+                let last = self.traffic.queue(t).back();
+                last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
+            })
+    }
+
+    /// The track of its next lane that `agent`, at the end of its lane, can enter now, if any:
+    /// the one it was cleared into, or at an open join the one it wants.
+    fn way_in(&self, agent: AgentId) -> Option<Track> {
+        let a = agent as usize;
+        let next = if self.agents.cleared[a] {
+            let lane = self.agents.path[a][self.agents.path_idx[a] as usize + 1];
+            // The road may have lost its inner tracks since.
+            let inner = self.agents.next_inner[a] && self.roads.has_inner(lane);
+            Track { lane, inner }
+        } else {
+            self.junctions.next_track(
+                &self.roads,
+                &self.traffic,
+                &self.agents,
+                agent,
+                self.cfg.dt,
+            )?
+        };
+        self.traffic.has_room(next, &self.agents).then_some(next)
+    }
+
+    /// Ends the trip of `agent`, the front car on its track of `lane`.
+    fn arrive(&mut self, lane: LaneId, agent: AgentId) {
+        let a = agent as usize;
+        let track = self.agents.track(agent);
+        debug_assert_eq!(track.lane, lane);
+        debug_assert_eq!(self.traffic.queue(track).front(), Some(&agent));
+        self.traffic.queue_mut(track).pop_front();
         self.agents.node[a] = self.agents.dest[a];
         if self.fire.is_truck(agent) {
             self.truck_arrived(agent);
@@ -338,7 +380,7 @@ impl World {
             roads,
             &self.lane_delay,
             route,
-            |first| junctions.exit_clear(roads, traffic, agents, first),
+            |first| junctions.lane_clear(roads, traffic, agents, first),
             DETOUR_MAX_NODES,
             &mut self.detour,
         ) else {
