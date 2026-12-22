@@ -3,6 +3,8 @@
 import {
   type Budget,
   type Building,
+  BusLeg,
+  type BusLine,
   type Citizen,
   type Place,
   Site,
@@ -10,6 +12,7 @@ import {
   Zone,
 } from '../protocol';
 import { COMPLAINT_WORDS, cents, fmt, moodText } from './figures';
+import { lineName } from './hints';
 import type { IconName } from './icons';
 
 export interface PersonRow {
@@ -88,6 +91,11 @@ const GOING = ['home', 'to work', 'to the shops', 'to school', 'the children'];
 export function doing(c: Citizen): string {
   if (!c.resident) return 'Left town';
   if (c.riding) return `Riding ${GOING[c.activity]}, driven by family`;
+  if (c.bus) {
+    const leg =
+      c.bus === BusLeg.Aboard ? 'On' : c.bus === BusLeg.Waiting ? 'Waiting for' : 'Walking to';
+    return `${leg} the bus ${GOING[c.activity]}`;
+  }
   if (c.destination) {
     const how = c.onFoot ? 'Walking' : c.driving ? 'Driving' : 'About to drive';
     return `${how} ${GOING[c.activity]}`;
@@ -120,7 +128,8 @@ function citizenSub(c: Citizen): string {
 }
 
 function trip(c: Citizen): TripPlate | null {
-  if (!c.resident || !c.destination) return null;
+  // The bus goes round by other stops: how far along they are is not known.
+  if (!c.resident || !c.destination || c.bus) return null;
   const minutes = c.trip?.minutesLeft ?? 0;
   const home = c.home?.building;
   const name = (p: Place | null) =>
@@ -147,6 +156,7 @@ export function citizenCard(c: Citizen): Card {
   const under = trip(c);
   if (c.resident) {
     if (!under) facts.push(['Now', doing(c)]);
+    if (c.bus) facts.push(['Bus', lineName(c.busLine)]);
     facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
     else facts.push(['Works at', c.job ? `A ${place(c.job)}` : 'No job']);
@@ -304,5 +314,30 @@ export function stationCard(s: Station): Card {
           ]
         : []),
     ],
+  };
+}
+
+const minutes = (n: number) => `${fmt(Math.max(1, Math.round(n)))} min`;
+
+/** The card for a bus line: who is using it, and how many buses it is given (ADR 0069). */
+export function lineCard(l: BusLine): Card {
+  const alert = l.runs
+    ? null
+    : l.stops < 2
+      ? 'Needs a second stop before buses run'
+      : 'No way for buses between its stops and back';
+  const facts: [string, string][] = [['Stops', fmt(l.stops)]];
+  if (l.runs) facts.push(['Once round', minutes(l.round)], ['A bus every', minutes(l.every)]);
+  facts.push(['Got on today', fmt(l.today)], ['Yesterday', fmt(l.yesterday)]);
+  return {
+    title: `Bus ${lineName(l.line).toLowerCase()}`,
+    sub: `${fmt(l.aboard)} aboard, ${fmt(l.waiting)} waiting`,
+    alert,
+    trip: null,
+    people: [],
+    more: 0,
+    land: null,
+    budget: budget(l.budget, 'bus', 'buses'),
+    facts,
   };
 }

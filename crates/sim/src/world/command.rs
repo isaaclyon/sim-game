@@ -57,7 +57,7 @@ pub enum Command {
         y: f32,
         class: RoadClass,
     },
-    /// Removes the fire station, school or plant under the point, else the nearest line in reach,
+    /// Removes the bus stop, fire station, school or plant under the point, else the nearest line in reach,
     /// else the pump or tower under the point, else the building under the point (ADR 0045),
     /// else ruins (ADR 0053), else the nearest road.
     DeleteRoad {
@@ -100,7 +100,16 @@ pub enum Command {
         x: f32,
         y: f32,
     },
-    /// Gives the fire station or school at the point this many trucks or classes (ADR 0056),
+    /// Sets a bus stop beside the nearest road and adds it to the end of `line`, which may be the
+    /// next unused number (ADR 0069). Refused away from roads cars use, too close to another
+    /// stop, before the town era, and when the city cannot pay.
+    PlaceStop {
+        line: u32,
+        x: f32,
+        y: f32,
+    },
+    /// Gives the fire station or school at the point, or the line of the bus stop there, this
+    /// many trucks, classes or buses (ADR 0056),
     /// `MIN_UNITS` to `MAX_UNITS`.
     SetUnits {
         x: f32,

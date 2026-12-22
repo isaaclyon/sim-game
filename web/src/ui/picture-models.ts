@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { buildBuildingGeometry } from '../building-kit/index.ts';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
+import { createBusStop } from '../bus-stop.ts';
 import { createCoalPlant } from '../coal-plant.ts';
 import { createFireStation } from '../fire-station.ts';
 import { GROUND, ROADS, SIDEWALK, ZONE_OVERLAY } from '../palette.ts';
@@ -14,6 +15,8 @@ import { buildRoadGeometry } from '../road-geometry.ts';
 import { buildRoadMarkings } from '../road-markings.ts';
 import { createSchool } from '../school-building.ts';
 import { createSolarPlant } from '../solar-plant.ts';
+import { lineColor } from '../transit-layer.ts';
+import { BUS, BUS_PAINT } from '../vehicle-models.ts';
 import { createWaterPiece, MODEL_HALF } from '../water-pieces.ts';
 import { createWindPlant } from '../wind-plant.ts';
 import type { Picture } from './catalog.ts';
@@ -180,6 +183,24 @@ function eraserIcon(): THREE.Object3D {
   return eraser;
 }
 
+function busModel(): THREE.Group {
+  const paint = new THREE.MeshLambertMaterial({ vertexColors: true, color: BUS_PAINT });
+  const trim = new THREE.MeshLambertMaterial({ vertexColors: true });
+  return new THREE.Group().add(new THREE.Mesh(BUS.body(), paint), new THREE.Mesh(BUS.trim(), trim));
+}
+
+/** A stop on its pavement with a bus pulling up. */
+function stopModel(): THREE.Group {
+  const mb = new MeshBuilder();
+  mb.box([0, -1.9], 0, 11, 0.1, 3.8, 0, new THREE.Color(SIDEWALK));
+  mb.box([0, 1.7], 0, 11, 0.04, 3.4, 0, new THREE.Color(ROADS[0]));
+  const bus = busModel();
+  bus.position.set(-1.2, 0.04, 1.8);
+  const all = new THREE.Group().add(meshOf(mb), createBusStop(lineColor(0)), bus);
+  all.rotation.y = Math.PI;
+  return all;
+}
+
 /** The model a picture shows. */
 export function pictureModel(p: Picture): THREE.Object3D {
   switch (p.kind) {
@@ -203,6 +224,10 @@ export function pictureModel(p: Picture): THREE.Object3D {
       school.rotation.y = Math.PI;
       return school;
     }
+    case 'stop':
+      return stopModel();
+    case 'bus':
+      return busModel();
     case 'icon':
       if (p.name === 'roads') return roadModel(RoadClass.Street, 20);
       if (p.name === 'zones') return zonesIcon();

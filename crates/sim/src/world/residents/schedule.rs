@@ -158,6 +158,7 @@ impl World {
                 && (self.citizens.activity[i] == Activity::SchoolRun
                     || !self.walkable(home, destination, self.citizens.walk_limit[i]));
         }
+        self.choose_ride(c, destination);
         let (Some(from), Some(to)) = (
             self.building_node(self.citizens.location[i]),
             self.building_node(destination),
@@ -228,6 +229,7 @@ impl World {
     }
 
     pub(in crate::world) fn retry_citizen_trip(&mut self, c: CitizenId) {
+        self.leave_transit(c);
         if let Some(a) = self.citizens.agent[c as usize] {
             self.agents.state[a as usize] = AgentState::Dormant;
             self.agents.cleared[a as usize] = false;

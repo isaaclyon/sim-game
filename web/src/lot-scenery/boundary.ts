@@ -14,6 +14,40 @@ const block = new THREE.Color(0xa39d92);
 export type BoundaryStyle = 'hedge' | 'metal' | 'picket' | 'wall' | 'none';
 const mix = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
+/** Pavements are this wide, metres, as in renderer.ts. A lot's outline runs to the asphalt. */
+const PAVEMENT = 2;
+
+/** The lot with its sides along roads moved back behind the pavement. */
+export function behindPavement(lot: Pt[], roads: Clearance): Pt[] {
+  const n = lot.length;
+  const gap = (p: Pt) => roads.roadGap(p[0], p[1]);
+  const back = lot.map((a, i) => {
+    const b = lot[(i + 1) % n];
+    const side = [a, mix(a, b, 0.5), b].map(gap);
+    // A side that only ends at the road runs away from it.
+    return Math.max(...side) < 1 ? PAVEMENT - Math.min(...side) : 0;
+  });
+  if (!back.some(Boolean)) return lot;
+  return lot.map((p, i) => {
+    const h = (i + n - 1) % n;
+    const [d, e] = [back[h], back[i]];
+    if (!d && !e) return p;
+    const [a, b] = [inward(lot[h], p), inward(p, lot[(i + 1) % n])];
+    // Where the two moved sides meet; nearly straight corners move straight back.
+    const det = a[0] * b[1] - a[1] * b[0];
+    const far = Math.max(d, e);
+    if (Math.abs(det) < 0.2) return [p[0] + b[0] * far, p[1] + b[1] * far];
+    return [p[0] + (d * b[1] - e * a[1]) / det, p[1] + (e * a[0] - d * b[0]) / det];
+  });
+}
+
+/** The unit normal into a counter-clockwise ring from its side `ab`. */
+function inward(a: Pt, b: Pt): Pt {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const length = Math.hypot(dx, dy) || 1;
+  return [-dy / length, dx / length];
+}
+
 /** Joined strips share their corner points, including at angled and concave corners. */
 export function boundary(
   mb: MeshBuilder,
@@ -23,8 +57,9 @@ export function boundary(
   style: BoundaryStyle,
 ): Pt[][] {
   if (style === 'none') return [];
-  const outer = offset(lot, -0.2);
-  const inner = offset(lot, -0.65);
+  const line = behindPavement(lot, roads);
+  const outer = offset(line, -0.2);
+  const inner = offset(line, -0.65);
   const reserved: Pt[][] = [];
   // When a strip's long side lies wholly on one road or inside an obstacle, no smaller piece of
   // that strip could fit either. An obstacle holds the whole side if it holds both ends and the

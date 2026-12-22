@@ -22,6 +22,7 @@ const ACTIONS: Record<StepKind, string> = {
   station: 'place fire station',
   primary: 'place primary school',
   high: 'place high school',
+  stop: 'place bus stop',
 };
 
 type HistoryReply = Extract<FromWorker, { type: 'historyResult' | 'historyPreview' }>;

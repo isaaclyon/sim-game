@@ -24,6 +24,7 @@ export const PRICES = {
     { cost: 4000, upkeep: 180 },
     { cost: 7000, upkeep: 315 },
   ],
+  stop: { cost: 500, upkeep: 180 },
 };
 
 /** The inspector card's parts that show, one fact per line, as `name: value` for a pair. */
@@ -249,6 +250,14 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setSchools(schools) {
       previews.push({ type: 'schools', schools });
     }
+    setBusView(on) {
+      previews.push({ type: 'busView', on });
+    }
+    transit = {
+      set: (stops, routes) => previews.push({ type: 'transit', stops, routes }),
+      setDrawing: (line) => previews.push({ type: 'drawing', line }),
+      setPicked: (line) => previews.push({ type: 'pickedLine', line }),
+    };
     setFireView(on) {
       previews.push({ type: 'fireView', on });
     }

@@ -6,10 +6,12 @@ import { createSimScene } from '../src/scene.ts';
 import { SchoolLayer } from '../src/school-layer.ts';
 import { schoolAt } from '../src/school-view.ts';
 import { thingUnder } from '../src/thing-pick.ts';
+import { TransitLayer } from '../src/transit-layer.ts';
 
 const none = new Float32Array();
 
-/** A station at (100, 0) and a high school at (0, 100), both facing +y, with a click's ray. */
+/** A station at (100, 0), a high school at (0, 100) and a bus stop at (200, 0), all facing +y,
+ * with a click's ray. */
 function setup(wall = null) {
   const scene = createSimScene();
   const [fire, schools] = [new FireLayer(), new SchoolLayer()];
@@ -21,7 +23,9 @@ function setup(wall = null) {
     coverBuildings: none,
   });
   schools.set(new Float32Array([1, 0, 100, 18, 0, 1]));
-  scene.add(fire.group, schools.group);
+  const transit = new TransitLayer();
+  transit.set(new Float32Array([200, 0, 0, 1, 2]), none);
+  scene.add(fire.group, schools.group, transit.group);
   scene.updateMatrixWorld(true);
   const view = new Float32Array([0, 100, 18, 0, 1, 1, 120, 0, 31]);
   return (from, to) => {
@@ -35,8 +39,10 @@ function setup(wall = null) {
       buildings: { hit: () => wall },
       schools: schools.group,
       stations: fire.stations,
+      stops: transit.stops,
       schoolAt: (x, y) => schoolAt(view, x, y),
       stationAt: (x, y) => fire.at(x, y),
+      stopAt: (x, y) => transit.at(x, y),
     });
   };
 }
@@ -56,4 +62,11 @@ test('open ground on a site counts, and a building in front wins', () => {
   assert.deepEqual(front([100, 14, 80], [100, 5, 0]), { kind: 'building', id: 7 });
   const behind = setup({ distance: 1e4, id: 7 });
   assert.equal(behind([100, 14, 80], [100, 5, 0]).kind, 'station');
+});
+
+test('a bus stop is picked by its shelter or its pavement, but not from the road', () => {
+  const click = setup();
+  assert.deepEqual(click([200, 8, 30], [200, 2.5, -2.1]), { kind: 'stop', x: 200, y: 0 });
+  assert.equal(click([198, 60, -1], [198, 0, -1.1]).kind, 'stop');
+  assert.equal(click([200, 60, 3], [200, 0, 3.1]), null);
 });

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MeshBuilder } from '../src/building-kit/mesh.ts';
 import { inside, offset } from '../src/building-kit/polygon.ts';
-import { boundary } from '../src/lot-scenery/boundary.ts';
+import { behindPavement, boundary } from '../src/lot-scenery/boundary.ts';
 import { fits, fitter } from '../src/lot-scenery/placement.ts';
 import { Clearance } from '../src/scenery/clearance.ts';
 
@@ -116,7 +116,8 @@ test('nearby road gaps match roadGap below their margin; held lines stay on one 
 
 /** Boundary runs from halving every piece that does not fit down to 0.2 m, never stopping early. */
 function plainRuns(lot, obstacles, roads) {
-  const [outer, inner] = [offset(lot, -0.2), offset(lot, -0.65)];
+  const line = behindPavement(lot, roads);
+  const [outer, inner] = [offset(line, -0.2), offset(line, -0.65)];
   const runs = [];
   for (let i = 0; i < lot.length; i++) {
     const j = (i + 1) % lot.length;
@@ -158,6 +159,27 @@ test('boundaries stop cutting early only where no smaller piece could fit', () =
     pieces += got.length;
   }
   assert.ok(pieces > 30, `${pieces} boundary pieces`);
+});
+
+test('boundaries along a road stand behind its pavement, the others on the lot line', () => {
+  const lot = [
+    [0, 4],
+    [30, 4],
+    [30, 34],
+    [0, 34],
+  ];
+  const roads = new Clearance();
+  roads.setRoads(new Float32Array([-50, 0, 80, 0, 0]));
+  const near = (ring) => ring.map((p) => p.map((v) => Math.round(v * 100) / 100));
+  assert.deepEqual(near(behindPavement(lot, roads)), [
+    [0, 6],
+    [30, 6],
+    [30, 34],
+    [0, 34],
+  ]);
+  // Main roads are wider: their asphalt covers the first two metres of the lot.
+  roads.setRoads(new Float32Array([-50, 0, 80, 0, 1]));
+  assert.deepEqual(near(behindPavement(lot, roads))[0], [0, 8]);
 });
 
 test('a boundary passing out of a concave obstacle through its corners is still built there', () => {

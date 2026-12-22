@@ -66,6 +66,12 @@ pub struct Traffic {
     /// Derived: forgetting it costs a tick's work and changes nothing.
     #[serde(skip)]
     still: Vec<[u32; 2]>,
+    /// Per lane, whether a bus on it stops partway (ADR 0069), and which lanes those are.
+    /// Worked out every tick.
+    #[serde(skip)]
+    halting: Vec<bool>,
+    #[serde(skip)]
+    halts: Vec<LaneId>,
     /// Scratch reused between ticks.
     #[serde(skip)]
     exits: Vec<Track>,
@@ -78,6 +84,25 @@ impl Traffic {
         }
         self.inner.resize_with(self.queues.len(), VecDeque::new);
         self.still.resize(self.queues.len(), [0; 2]);
+        self.halting.resize(self.queues.len(), false);
+    }
+
+    /// Forgets which lanes buses stop on, before `mark_halt` says so again.
+    pub(crate) fn clear_halts(&mut self) {
+        for lane in self.halts.drain(..) {
+            self.halting[lane as usize] = false;
+        }
+    }
+
+    /// A bus on `lane` stops at its `Agents::halt`.
+    pub(crate) fn mark_halt(&mut self, lane: LaneId) {
+        self.halting[lane as usize] = true;
+        self.halts.push(lane);
+    }
+
+    /// Looks at every car on `track` again next tick: one standing there drives on.
+    pub(crate) fn wake(&mut self, track: Track) {
+        self.still[track.lane as usize][usize::from(track.inner)] = 0;
     }
 
     /// Looks at every car again next tick, after lanes or cars changed under them.
@@ -246,6 +271,11 @@ impl Traffic {
     }
 }
 
+/// Whether agent `a` is on the last lane of its route.
+fn last_lane(agents: &Agents, a: usize) -> bool {
+    agents.path_idx[a] as usize + 1 == agents.path[a].len()
+}
+
 /// Distance a car needs to stop from `speed`, metres.
 fn braking(speed: f32) -> f32 {
     speed * speed / (2.0 * BRAKE)
@@ -284,6 +314,7 @@ impl Traffic {
         // where no junction holds them.
         let junction = stop_at < len;
         // How far from the end cars start to think about the curve there, however slow it is.
+        let halting = self.halting[lane];
         let bend_from = JUNCTION_RADIUS + 2.0 * limit * dt + 1.0;
         // Position and speed of whatever the next car must stay behind.
         let mut ahead = (f32::INFINITY, 0.0);
@@ -309,11 +340,16 @@ impl Traffic {
             if !cleared && asker.is_none() {
                 asker = Some(agent);
             }
-            let line = if cleared || !junction {
+            let mut line = if cleared || !junction {
                 f32::INFINITY
             } else {
                 (stop_at - old).max(0.0)
             };
+            let mut line_at = stop_at;
+            if halting && agents.halt[a] < line_at.min(len) && last_lane(agents, a) {
+                line_at = agents.halt[a];
+                line = (line_at - old).max(0.0);
+            }
             let gap = ahead.0 - old;
             // Stopped at the line or behind something stopped: most of a jam, and nothing to
             // work out.
@@ -346,8 +382,8 @@ impl Traffic {
             let top = (speed + ACCEL * dt).min(limit).min(safe_speed(room, dt));
             let mut new = (old + (top * dt).min(reach).max(0.0)).min(end);
             // Braking closes in on the line ever slower; its wait starts once it is there.
-            if line < SIGHT && stop_at - new < 0.01 {
-                new = new.max(stop_at);
+            if line < SIGHT && line_at - new < 0.01 {
+                new = new.max(line_at);
             }
             agents.pos[a] = new;
             agents.speed[a] = (new - old) * per_s;

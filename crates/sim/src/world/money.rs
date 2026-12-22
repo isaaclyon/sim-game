@@ -82,9 +82,10 @@ pub fn water_price(kind: WaterKind) -> (i64, i64) {
 /// Build cost and upkeep per clock hour of each placeable the build menu sells, in this
 /// order: coal, solar and wind plants, pump, water tower, fire station, primary school, high
 /// school. Lines are free. A school's upkeep is for the seat blocks it opens with.
-pub fn price_list() -> [(i64, i64); 8] {
+pub fn price_list() -> [(i64, i64); 9] {
     use super::fire::{STATION_COST, TRUCK_UPKEEP, TRUCKS_PER_STATION};
     use super::school::{START_BLOCKS, SchoolKind};
+    use super::transit::{BUS_UPKEEP, START_BUSES, STOP_COST};
     let school = |k: SchoolKind| (k.cost(), i64::from(START_BLOCKS) * k.block_upkeep());
     [
         plant_price(PlantKind::Coal),
@@ -95,6 +96,7 @@ pub fn price_list() -> [(i64, i64); 8] {
         (STATION_COST, i64::from(TRUCKS_PER_STATION) * TRUCK_UPKEEP),
         school(SchoolKind::Primary),
         school(SchoolKind::High),
+        (STOP_COST, i64::from(START_BUSES) * BUS_UPKEEP),
     ]
 }
 
@@ -125,7 +127,7 @@ pub struct Money {
     #[serde(skip)]
     pub job_tax_cents: i64,
     pub grant: i64,
-    /// Road and fire station upkeep (ADR 0053).
+    /// Upkeep of roads, fire stations, schools and buses.
     pub upkeep: i64,
     /// Upkeep of plants, pumps and towers.
     pub utilities: i64,
@@ -305,8 +307,10 @@ impl World {
     }
 
     pub(super) fn refresh_upkeep(&mut self) {
-        self.treasury.upkeep =
-            road_upkeep(&self.roads, self.era) + self.fire_upkeep() + self.school_upkeep();
+        self.treasury.upkeep = road_upkeep(&self.roads, self.era)
+            + self.fire_upkeep()
+            + self.school_upkeep()
+            + self.bus_upkeep();
         self.treasury.utilities = utility_upkeep(&self.power, &self.water);
     }
 

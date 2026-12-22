@@ -1,7 +1,7 @@
 // Which tool is in use: a road tool, bulldoze, a zone brush, a power tool, the fire station
-// tool or a school tool, never two at once.
+// tool, a school tool or the bus line tool, never two at once.
 // The build menu and the keys both start tools here (M4.6); each tool keeps its own canvas
-// handling and sim commands. Picking a power, water or fire station tool shows that service's
+// handling and sim commands. Picking a power, water, fire station or bus tool shows that service's
 // view until it is put away. Tools the city's era has not unlocked are refused with a hint
 // (ADR 0059).
 import { FireTools } from './fire-tools';
@@ -10,6 +10,7 @@ import { Era, type Prices, RoadClass, type ToWorker, type WaterKind, Zone } from
 import type { Renderer } from './renderer';
 import { RoadTool } from './road-tool';
 import { SchoolTools } from './school-tools';
+import { StopTools } from './stop-tools';
 import { type Selection, sameTool } from './ui/build-menu';
 import { CATEGORIES, type OptionAction, type RoadMode, type Tool, unlockEra } from './ui/catalog';
 import { lockedText, zoneHelpText } from './ui/hints';
@@ -22,6 +23,7 @@ export class Toolbox {
   readonly power: PowerTools;
   readonly fire: FireTools;
   readonly schools: SchoolTools;
+  readonly stops: StopTools;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
   /** The last shape that draws roads, for coming back from upgrading. */
@@ -53,11 +55,12 @@ export class Toolbox {
     this.power = new PowerTools(send, renderer, el.hint, () => this.use(null));
     this.fire = new FireTools(send, renderer, el.hint, () => this.use(null));
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
+    this.stops = new StopTools(send, renderer, el.hint, () => this.use(null));
   }
 
   get active() {
-    const { roads, zoning, power, fire, schools } = this;
-    const placing = power.active || fire.active || schools.active;
+    const { roads, zoning, power, fire, schools, stops } = this;
+    const placing = power.active || fire.active || schools.active || stops.active;
     return roads.mode !== null || zoning.zone !== null || placing;
   }
 
@@ -80,7 +83,9 @@ export class Toolbox {
                   ? { kind: 'station' }
                   : this.schools.kind !== null
                     ? { kind: 'school', school: this.schools.kind }
-                    : null;
+                    : this.stops.active
+                      ? { kind: 'stop' }
+                      : null;
     const roadMode = roads.roadMode ? this.shape : null;
     return { tool, roadMode, snap: roads.snaps, gridCell: roads.cell };
   }
@@ -128,6 +133,7 @@ export class Toolbox {
     this.power.set(null);
     this.fire.set(false);
     this.schools.set(null);
+    this.stops.set(false);
     this.zoning.set(null);
     this.roads.setMode(null);
     this.hint.textContent = '';
@@ -143,19 +149,22 @@ export class Toolbox {
     else if (tool?.kind === 'water') this.power.set(WATER_TOOLS[tool.water]);
     else if (tool?.kind === 'station') this.fire.set(true);
     else if (tool?.kind === 'school') this.schools.set(tool.school);
+    else if (tool?.kind === 'stop') this.stops.set(true);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';
-    this.views.forTool(this.fire.active ? 'fire' : water ? 'water' : t !== null ? 'power' : null);
+    const supply = water ? 'water' : t !== null ? 'power' : null;
+    this.views.forTool(this.fire.active ? 'fire' : this.stops.active ? 'buses' : supply);
     this.renderer.renderer.domElement.style.cursor = tool ? 'crosshair' : '';
     this.changed();
   }
 
   /** The sim's prices, for the placement tools' hints. */
   setPrices(prices: Prices) {
-    this.power.prices = this.fire.prices = this.schools.prices = prices;
+    this.power.prices = this.fire.prices = this.schools.prices = this.stops.prices = prices;
   }
 
-  /** Undo or redo changed the map under a road or line being drawn: start it again. */
+  /** Undo or redo changed the map under a road or power line being drawn: start it again. A bus
+   * line goes on from the stops it has. */
   dropDrafts() {
     if (this.roads.mode) this.roads.setMode(this.roads.mode);
     if (this.power.tool) this.power.set(this.power.tool);

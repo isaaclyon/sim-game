@@ -4,7 +4,7 @@ import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { found, gridPreview, rawDraft, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
-import { readBuilding, readCitizen, readStation } from './inspect-worker';
+import { readBuilding, readCitizen, readLine, readStation } from './inspect-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
 import type { FromWorker, RoadClass, ToWorker } from './protocol';
@@ -31,7 +31,7 @@ let pollutionVersion = -1;
 let pollutionSentAt = -Infinity;
 /** One inspector subject. Citizens persist even while their travel slot is hidden. */
 type Inspected =
-  | { selection: number; kind: 'citizen' | 'building'; id: number }
+  | { selection: number; kind: 'citizen' | 'building' | 'line'; id: number }
   | { selection: number; kind: 'station'; x: number; y: number };
 let inspected: Inspected | null = null;
 /** Full meshes are expensive; faster simulation must not flood the main thread. */
@@ -188,6 +188,7 @@ function sendFrame(s: Sim, perTick = 0) {
   sendCitizen(s);
   sendBuilding(s);
   sendStation(s);
+  sendLine(s);
 }
 
 /** Details of the selected citizen, sent only while someone is selected. */
@@ -196,6 +197,13 @@ function sendCitizen(s: Sim) {
   const citizen = readCitizen(s, inspected.id);
   post({ type: 'citizen', selection: inspected.selection, citizen });
   if (!citizen) inspected = null;
+}
+
+function sendLine(s: Sim) {
+  if (inspected?.kind !== 'line') return;
+  const line = readLine(s, inspected.id);
+  post({ type: 'line', selection: inspected.selection, line });
+  if (!line) inspected = null;
 }
 
 function sendStation(s: Sim) {
@@ -361,6 +369,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         sendEdits(sim);
       }
       break;
+    case 'placeStop':
+    case 'previewStop':
     case 'placeStation':
     case 'previewStation':
     case 'placeSchool':
@@ -443,6 +453,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     }
     case 'inspect': {
+      const bus = msg.agent === null ? undefined : sim?.bus_line(msg.agent);
+      if (bus !== undefined && sim) {
+        inspected = { selection: msg.selection, kind: 'line', id: bus };
+        sendLine(sim);
+        break;
+      }
       const citizen = msg.agent === null ? undefined : sim?.citizen_of_agent(msg.agent);
       if (citizen === undefined) {
         inspected = null;
@@ -457,6 +473,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       inspected = { selection: msg.selection, kind: 'citizen', id: msg.citizen };
       if (sim) sendCitizen(sim);
       break;
+    case 'inspectStop': {
+      const line = sim?.line_at(msg.x, msg.y);
+      inspected = line === undefined ? null : { selection: msg.selection, kind: 'line', id: line };
+      if (sim) sendLine(sim);
+      break;
+    }
     case 'inspectStation':
       inspected = { selection: msg.selection, kind: 'station', x: msg.x, y: msg.y };
       if (sim) sendStation(sim);

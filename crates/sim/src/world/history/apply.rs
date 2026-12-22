@@ -61,12 +61,12 @@ impl World {
 
     /// Whether removing `remove` and restoring `restore` would succeed now. Changes nothing.
     pub(in crate::world) fn step_fits(&self, remove: &[Record], restore: &[Record]) -> bool {
-        if self.find_pieces(remove).is_none() {
+        let Some(going) = self.find_pieces(remove) else {
             return false;
-        }
+        };
         let mut net = self.roads.clone();
         roads::replay(&mut net, remove, restore, &mut |_, _| {}).is_some()
-            && self.pieces_fit(&net, restore)
+            && self.pieces_fit(&net, &going, restore)
     }
 
     /// Removes `remove` and restores `restore`, then tidies up as the edits that placed them
@@ -93,6 +93,7 @@ impl World {
         for piece in pieces {
             self.remove_piece(piece);
         }
+        self.drop_lost_stops();
         for &record in restore {
             self.restore_piece(record);
         }

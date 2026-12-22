@@ -46,6 +46,10 @@ pub struct CitizenView {
     pub school_zone: Option<u8>,
     /// A child in an adult's car on a lift; `destination` is where the car takes them.
     pub riding: bool,
+    /// A trip by bus (ADR 0069): 0 = none, 1 = walking to the stop, 2 = waiting, 3 = aboard; and
+    /// its line.
+    pub bus: u8,
+    pub bus_line: u32,
     /// Share of the trip under way behind them, 0 to 1, and clock minutes left on a clear road;
     /// undefined before it sets off (ADR 0061).
     pub trip_done: Option<f32>,
@@ -157,6 +161,8 @@ impl Sim {
             school,
             school_zone,
             riding: c.riding,
+            bus: c.bus.map_or(0, |b| b.0 as u8),
+            bus_line: c.bus.map_or(0, |b| b.1),
             trip_done: c.trip.map(|t| t.done),
             trip_minutes: c.trip.map(|t| t.minutes_left),
         })

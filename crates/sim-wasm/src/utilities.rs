@@ -18,7 +18,7 @@ impl Sim {
 
     /// `[cost, upkeep]` per placeable, in dollars and dollars per clock hour, in
     /// `sim::world::price_list` order: coal, solar, wind, pump, tower, fire station, primary
-    /// school, high school.
+    /// school, high school, bus stop with its line's first buses.
     pub fn prices() -> Vec<f64> {
         sim::world::price_list()
             .into_iter()

@@ -37,13 +37,15 @@ pub struct StationInfo {
 }
 
 impl World {
-    /// Gives the station or school at the point `units`. Refused when nothing is there, it has
+    /// Gives the station, school or bus line at the point `units`. Refused when nothing is there, it has
     /// that many already, or the number is out of range.
     pub(super) fn set_units(&mut self, x: f32, y: f32, units: u32) -> bool {
         if !(MIN_UNITS..=MAX_UNITS).contains(&units) {
             return false;
         }
-        let changed = if let Some(s) = self.station_at(x, y) {
+        let changed = if let Some(s) = self.stop_at(x, y) {
+            self.set_buses(self.transit.line_of(s), units)
+        } else if let Some(s) = self.station_at(x, y) {
             self.set_trucks(s, units)
         } else if let Some(s) = self.school_at(x, y) {
             self.set_classes(s, units)

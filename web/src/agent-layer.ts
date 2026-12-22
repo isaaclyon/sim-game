@@ -7,7 +7,15 @@ import * as THREE from 'three';
 import { CAR_DETAIL_PX, Detail, detail, WALKER_DETAIL_PX, WALKER_HIDE_PX } from './agent-lod.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
 import { AGENT_STRIDE, AgentKind } from './protocol.ts';
-import { FIRE_RED, FIRE_TRUCK, VEHICLES, vehicleModel, vehiclePaint } from './vehicle-models.ts';
+import {
+  BUS,
+  BUS_PAINT,
+  FIRE_RED,
+  FIRE_TRUCK,
+  VEHICLES,
+  vehicleModel,
+  vehiclePaint,
+} from './vehicle-models.ts';
 import {
   FAR_WALKER,
   FIGURE,
@@ -21,9 +29,13 @@ import {
   trousersOf,
 } from './walker-figure.ts';
 
-/** Citizens' cars, then the fire truck (ADR 0053) at index `TRUCK`. */
-const MODELS = [...VEHICLES, FIRE_TRUCK];
-const TRUCK = VEHICLES.length;
+/** Citizens' cars, then the fire truck (ADR 0053) and the bus (ADR 0069). */
+const MODELS = [...VEHICLES, FIRE_TRUCK, BUS];
+/** The model and paint of agents that are nobody's car, by kind. */
+const SERVICE: Record<number, { model: number; paint: THREE.Color } | undefined> = {
+  [AgentKind.FireTruck]: { model: VEHICLES.length, paint: FIRE_RED },
+  [AgentKind.Bus]: { model: VEHICLES.length + 1, paint: BUS_PAINT },
+};
 const SELECTED_COLOR = new THREE.Color(0x3fd0ff);
 const WHITE = new THREE.Color(0xffffff);
 const Z = new THREE.Vector3(0, 0, 1);
@@ -168,7 +180,7 @@ export class AgentLayer {
         if (d === Detail.Full) walkers++;
         else if (d === Detail.Simple) distantWalkers++;
       } else {
-        const m = kind === AgentKind.FireTruck ? TRUCK : this.models[i];
+        const m = SERVICE[kind]?.model ?? this.models[i];
         const d = detail(MODELS[m].length, distance, pxPerMetre, CAR_DETAIL_PX);
         this.levels[i] = d;
         if (d === Detail.Simple) perFar[m]++;
@@ -236,12 +248,12 @@ export class AgentLayer {
         }
         continue;
       }
-      const m = kind === AgentKind.FireTruck ? TRUCK : this.models[i];
+      const m = SERVICE[kind]?.model ?? this.models[i];
       const body = this.bodies[m] as THREE.InstancedMesh;
       const trim = this.trims[m] as THREE.InstancedMesh;
       if (i === selected) this.color.copy(SELECTED_COLOR);
       else if (this.trafficView) this.color.setHSL(Math.min(ratio, 1) * 0.33, 0.85, 0.55);
-      else this.color.copy(m === TRUCK ? FIRE_RED : vehiclePaint(i));
+      else this.color.copy(SERVICE[kind]?.paint ?? vehiclePaint(i));
       if (d === Detail.Simple) {
         const far = this.fars[m] as THREE.InstancedMesh;
         far.setMatrixAt(usedFar[m], this.matrix);

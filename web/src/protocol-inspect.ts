@@ -2,6 +2,7 @@
 // `protocol.ts`.
 import type { Zone } from './protocol.ts';
 import type { Complaint } from './protocol-services.ts';
+import type { BusLeg } from './protocol-transit.ts';
 
 /** What a citizen is doing or travelling to do, matching the sim's `Activity`. `SchoolRun` is
  * an adult driving their household's children to or from school (ADR 0055). */
@@ -78,12 +79,16 @@ export interface Citizen {
   /** A child in a household adult's car, on the way to `destination` (ADR 0055); they have
    * no car or walker of their own while riding. */
   riding: boolean;
+  /** Their trip by bus until they get off, and its line (ADR 0069). */
+  bus: BusLeg;
+  busLine: number;
   /** How far the trip under way has come, 0 to 1, and clock minutes left on a clear road; null
    * while staying put and before setting off (ADR 0061). */
   trip: { done: number; minutesLeft: number } | null;
 }
 
-/** What the player gives a fire station, in trucks, or a school, in classes (ADR 0056). */
+/** What the player gives a fire station, in trucks, a school, in classes, or a bus line, in
+ * buses (ADR 0056). */
 export interface Budget {
   units: number;
   /** Fewest and most it can have. */

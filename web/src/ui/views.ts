@@ -7,14 +7,14 @@ import type { Popovers } from './popover';
 import { VIEW_KEYS, type ViewId } from './view-keys';
 
 /** What the ground overlay shows; `plain` is the everyday look. */
-export type PollutionView = 'plain' | Exclude<ViewId, 'power' | 'water' | 'fire'>;
+export type PollutionView = 'plain' | Exclude<ViewId, Service>;
 /** A service whose tools show its view while in use. */
-export type Service = 'power' | 'water' | 'fire';
+export type Service = 'power' | 'water' | 'fire' | 'buses';
 
 /** In the order P steps through them. */
 export const VIEWS = Object.keys(VIEW_KEYS) as ViewId[];
 const isService = (v: ViewId | null): v is Service =>
-  v === 'power' || v === 'water' || v === 'fire';
+  v === 'power' || v === 'water' || v === 'fire' || v === 'buses';
 
 /** What the views draw on; `Renderer` implements it. */
 export interface ViewDrawing {
@@ -24,6 +24,7 @@ export interface ViewDrawing {
   setPowerView(on: boolean): void;
   setWaterView(on: boolean): void;
   setFireView(on: boolean): void;
+  setBusView(on: boolean): void;
 }
 
 export class Views {
@@ -117,6 +118,7 @@ export class Views {
     set('power', (on) => this.draw.setPowerView(on));
     set('water', (on) => this.draw.setWaterView(on));
     set('fire', (on) => this.draw.setFireView(on));
+    set('buses', (on) => this.draw.setBusView(on));
     for (const [view, b] of this.tiles) press(b, view === now);
     this.button.classList.toggle('on', now !== null);
     this.onChange?.(now);

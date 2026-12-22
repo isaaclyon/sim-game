@@ -117,6 +117,11 @@ impl<'a> Line<'a> {
                     class,
                 }
             }
+            "stop" => {
+                let [x, y] = self.coords()?;
+                let line = self.number("line")?;
+                Command::PlaceStop { line, x, y }
+            }
             "class" => {
                 let [x, y] = self.coords()?;
                 let class = self.named(&CLASSES, "road class")?;

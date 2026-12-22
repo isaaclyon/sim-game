@@ -12,6 +12,7 @@ export type ViewId =
   | 'land'
   | 'happiness'
   | 'traffic'
+  | 'buses'
   | 'services'
   | 'schools'
   | 'taxes'
@@ -139,6 +140,15 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     about: 'Cars and the roads they are on, by how fast they move for the limit.',
     needs: [],
     key: 'T',
+  },
+  buses: {
+    label: 'Buses',
+    title: 'Bus lines',
+    icon: 'bus',
+    group: 'People',
+    about:
+      'Each colour is one line, drawn the way its buses drive. People walk about 350 m to a stop. Click a stop or a bus to change its line.',
+    needs: [],
   },
   power: {
     label: 'Power',

@@ -345,6 +345,43 @@ export const FIRE_TRUCK: VehicleModel = {
   far: far(6, 2.2, 1.5, 2.4, [-3, 1.3]),
 };
 
+/** Buses' paint: cream sides over a teal skirt. */
+export const BUS_PAINT = new THREE.Color(0xf0e6cc);
+const BUS_BAND = new THREE.Color(0x1f8a86);
+const SIGN = new THREE.Color(0xf4b63f);
+
+/** A city bus (ADR 0069), short enough for the sim's spacing between cars. Its doors are on
+ * the kerb's side, -z. Weight 0: only the sim's buses draw with it. */
+export const BUS: VehicleModel = {
+  name: 'bus',
+  weight: 0,
+  length: 6.6,
+  body: () => {
+    const mb = new MeshBuilder();
+    box(0, 0, 0.42, 6.6, 2.1, 2.4)(mb, WHITE);
+    box(-0.05, 0, 2.52, 6.4, 0.3, 2.3)(mb, WHITE);
+    return mb.geometry();
+  },
+  trim: () => {
+    const mb = new MeshBuilder();
+    box(0, 0, 0.36, 6.64, 0.62, 2.44)(mb, BUS_BAND);
+    box(-0.25, 0, 1.4, 5.7, 0.85, 2.44)(mb, GLASS);
+    // Posts between the windows.
+    for (const x of [-1.9, -0.7, 0.5]) box(x, 0, 1.38, 0.14, 0.9, 2.46)(mb, WHITE);
+    box(3.29, 0, 1.15, 0.05, 1.1, 2.1)(mb, GLASS);
+    box(-3.29, 0, 1.5, 0.05, 0.7, 1.8)(mb, GLASS);
+    for (const x of [-1.3, 2.1]) box(x, -1.2, 0.5, 1, 1.75, 0.07)(mb, GLASS);
+    mb.glow.copy(SIGN);
+    box(3.3, 0, 2.3, 0.05, 0.24, 1.5)(mb, SIGN);
+    mb.glow.set(0x000000);
+    box(0.4, 0, 2.82, 1.8, 0.2, 1.4)(mb, HUB);
+    wheels(mb, [-1.9, 2.1], 2.3, 0.46);
+    lights(mb, 6.66, 2.3, 0.75);
+    return mb.geometry();
+  },
+  far: far(6.6, 2.4, 1.4, 2.8, [-3.3, 3.2]),
+};
+
 /** Integer hash of an agent id to [0, 1); `salt` picks an independent choice. */
 export function agentHash(agent: number, salt: number): number {
   let n = Math.imul(agent ^ (salt * 0x9e3779b9), 0x85ebca6b);

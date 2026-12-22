@@ -1,7 +1,7 @@
 // The inspector's answers (ADR 0022, 0029): the worker asks the sim about one citizen or
 // building and converts names, nothing more.
 import type { BudgetView, Sim } from './pkg/sim_wasm';
-import type { Budget, Building, Citizen, Place, Station } from './protocol';
+import type { Budget, Building, BusLine, Citizen, Place, Station } from './protocol';
 
 function place(building: number | undefined, zone: number | undefined): Place | null {
   return building === undefined ? null : { building, zone: zone as Place['zone'] };
@@ -33,6 +33,8 @@ export function readCitizen(s: Sim, id: number): Citizen | null {
     education: v.education as Citizen['education'],
     school: place(v.school, v.school_zone),
     riding: v.riding,
+    bus: v.bus as Citizen['bus'],
+    busLine: v.bus_line,
     trip:
       v.trip_done === undefined || v.trip_minutes === undefined
         ? null
@@ -57,6 +59,17 @@ export function readStation(s: Sim, x: number, y: number): Station | null {
   const station = { budget: readBudget(v.budget), home, out, nearest, ground };
   v.free();
   return station;
+}
+
+/** The sim's details of a bus line; null once it has no stops. */
+export function readLine(s: Sim, id: number): BusLine | null {
+  const v = s.line_info(id);
+  if (!v) return null;
+  const { line, stops, runs, round, every, waiting, aboard, today, yesterday } = v;
+  const counts = { line, stops, runs, round, every, waiting, aboard, today, yesterday };
+  const out: BusLine = { ...counts, budget: readBudget(v.budget), at: [v.x, v.y] };
+  v.free();
+  return out;
 }
 
 /** How many of a building's people its card lists. */

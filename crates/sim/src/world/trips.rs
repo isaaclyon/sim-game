@@ -82,6 +82,10 @@ impl World {
             self.truck_lost(agent);
             return;
         }
+        if self.transit.is_bus(agent) {
+            self.bus_lost(agent);
+            return;
+        }
         if let Some(c) = self.agents.citizen[agent as usize] {
             self.retry_citizen_trip(c);
             return;
@@ -120,11 +124,12 @@ impl World {
             if let Some(c) = self.agents.citizen[a] {
                 let i = c as usize;
                 if !self.citizens.car_out[i] {
-                    if self.plan_walk(agent, c) {
+                    if self.plan_walk(agent, c, None) {
                         self.totals.paths_found += 1;
                         self.walking.push(agent);
                     } else {
                         self.totals.paths_failed += 1;
+                        self.shun_buses(c);
                         self.retry_citizen_trip(c);
                     }
                     continue;
@@ -183,9 +188,12 @@ impl World {
         entering.retain(|&agent| {
             let path = &self.agents.path[agent as usize];
             let after = path.get(1).copied();
-            let want =
+            let want = if after.is_none() && self.agents.halt[agent as usize].is_finite() {
+                Track::outer(path[0]) // A bus, starting before its stop (ADR 0069).
+            } else {
                 self.junctions
-                    .wanted_track(&self.roads, &self.traffic, path[0], after, None);
+                    .wanted_track(&self.roads, &self.traffic, path[0], after, None)
+            };
             // One that needs a track waits for it: a left-turner in the outer one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.
@@ -399,11 +407,12 @@ impl World {
     /// the queue. Rings of full lanes need every car to want the lane ahead; one turning off
     /// breaks the ring. The search is local (around the block, back onto the old route), so it
     /// costs a few dozen nodes instead of a city-wide search. Keeps the old route if nothing
-    /// nearby works.
-    fn try_detour(&mut self, agent: AgentId, lane: LaneId, next: LaneId) {
+    /// nearby works. A bus comes back to the lane its stop is on, always the last of its route.
+    pub(super) fn try_detour(&mut self, agent: AgentId, lane: LaneId, next: LaneId) {
         let a = agent as usize;
         let idx = self.agents.path_idx[a] as usize;
         let route = &self.agents.path[a][idx + 1..];
+        let kept = usize::from(self.transit.is_bus(agent));
         debug_assert_eq!(route.first(), Some(&next));
         debug_assert_eq!(
             self.roads.lane_to[lane as usize],
@@ -414,7 +423,7 @@ impl World {
         let Some(j) = self.pathfinder.rejoin(
             roads,
             &self.lane_delay,
-            route,
+            &route[..route.len() - kept],
             |first| junctions.lane_clear(roads, traffic, agents, first),
             DETOUR_MAX_NODES,
             &mut self.detour,

@@ -40,6 +40,8 @@ export interface Prices {
   station: Price;
   /** By `SchoolKind`. */
   schools: Price[];
+  /** A bus stop, and the buses a new line has (ADR 0069). */
+  stop: Price;
 }
 
 /** Floats per piece in `water.pieces`. */

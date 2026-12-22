@@ -46,6 +46,7 @@ export class OptionStrip {
   private readonly currentArt = h('span', { class: 'art' });
   private readonly currentName = h('span');
   private readonly swap = h('span');
+  private readonly swapLine: HTMLElement;
   private readonly siblings = h('div', { class: 'options', id: 'strip-siblings', hidden: true });
   private siblingButtons: [Item, HTMLElement][] = [];
   private readonly groups = new Map<string, HTMLElement>();
@@ -59,16 +60,12 @@ export class OptionStrip {
     this.categories = categories;
     this.popovers = popovers;
     this.actions = actions;
+    this.swapLine = h('small', {}, this.swap, ' ', h('kbd', { 'aria-hidden': 'true' }, 'Tab'));
     this.current = h(
       'button',
       { type: 'button', id: 'strip-current', class: 'current', 'aria-keyshortcuts': 'Tab' },
       this.currentArt,
-      h(
-        'span',
-        {},
-        this.currentName,
-        h('small', {}, this.swap, ' ', h('kbd', { 'aria-hidden': 'true' }, 'Tab')),
-      ),
+      h('span', {}, this.currentName, this.swapLine),
     );
     this.current.onclick = () => actions.unfold();
     this.el = h(
@@ -102,6 +99,8 @@ export class OptionStrip {
     const c = this.categories.find((x) => x.id === category);
     this.current.hidden = !item || !c;
     if (item && c) {
+      // The only thing on its board has nothing to change to.
+      this.swapLine.hidden = c.items.length < 2;
       const label = `Change ${c.noun}`;
       if (this.swap.textContent !== label) this.swap.textContent = label;
     }

@@ -17,17 +17,20 @@ import type {
   WaterStats,
 } from './protocol-services.ts';
 import type { TownCommand, TownMessage } from './protocol-town.ts';
+import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
+export * from './protocol-transit.ts';
 
 export type ToWorker =
   | HistoryCommand
   | SchoolCommand
   | TownCommand
+  | TransitCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false
    * starts on an empty map of that size, as the game does. `test` opens the playtest city, saved
@@ -76,7 +79,7 @@ export type ToWorker =
   /** Asks which road `setRoadClass` would change and for what. Answered with
    * `roadClassPreview`. Changes nothing. */
   | { type: 'previewRoadClass'; x: number; y: number; class: RoadClass; revision: number }
-  /** Removes the fire station, school (ADR 0055) or plant under the point, else the nearest
+  /** Removes the bus stop (ADR 0069), fire station, school (ADR 0055) or plant under the point, else the nearest
    * line, else the pump or tower under the point (ADR 0052), else the building under the point
    * (ADR 0045), else ruins (ADR 0053), else the nearest road. */
   | { type: 'deleteRoad'; x: number; y: number }
@@ -175,7 +178,8 @@ export type ToWorker =
   /** Selects the fire station whose site holds the point, as `inspectBuilding` does by ID.
    * Answered with `station`. */
   | { type: 'inspectStation'; x: number; y: number; selection: number }
-  /** Gives the fire station or school at the point this many trucks or classes (ADR 0056).
+  /** Gives the fire station or school at the point, or the line of the bus stop there, this many
+   * trucks, classes or buses (ADR 0056).
    * Refused outside its budget's `min` to `max`. */
   | { type: 'setUnits'; x: number; y: number; units: number }
   /** A `frame`'s agents the page no longer draws, transferred back for the worker to refill. */
@@ -230,9 +234,9 @@ export type Era = (typeof Era)[keyof typeof Era];
 
 /** Floats per agent in the `frame` agents snapshot. */
 export const AGENT_STRIDE = 5;
-/** The `kind` field of an agent snapshot entry (ADR 0026, 0053); a child walker is drawn
+/** The `kind` field of an agent snapshot entry (ADR 0026, 0053, 0069); a child walker is drawn
  * smaller (ADR 0055). */
-export const AgentKind = { Car: 0, Walker: 1, FireTruck: 2, Child: 3 } as const;
+export const AgentKind = { Car: 0, Walker: 1, FireTruck: 2, Child: 3, Bus: 4 } as const;
 export type AgentKind = (typeof AgentKind)[keyof typeof AgentKind];
 
 export interface Demand {
@@ -424,6 +428,7 @@ export type FromWorker =
   | HistoryMessage
   | OverlayMessage
   | TownMessage
+  | TransitMessage
   /** `[x, y]` per outline sample of the block under the cursor, closed; empty outside blocks. */
   | { type: 'blockPreview'; outline: Float32Array; revision: number }
   /** `end` is the built road's guided end, where a chained road starts; null when refused. */

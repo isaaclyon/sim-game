@@ -13,6 +13,8 @@ pub(in crate::world) struct Capture {
     water: Vec<bool>,
     stations: Vec<bool>,
     schools: Vec<bool>,
+    /// Each bus line's stops in order.
+    bus_lines: Vec<Vec<u32>>,
     balance: i64,
 }
 
@@ -35,6 +37,7 @@ impl Capture {
             water: w.water.active.clone(),
             stations: w.fire.station_active.clone(),
             schools: w.schools.active.clone(),
+            bus_lines: w.transit.lines.clone(),
             balance: w.treasury.balance,
         }
     }
@@ -98,6 +101,20 @@ impl Capture {
                 front: at.front,
             }
         });
+        let t = &w.transit;
+        let stops = |lines: &[Vec<u32>], gone_from: &[Vec<u32>]| -> Vec<Record> {
+            let mut out = Vec::new();
+            for (l, line) in lines.iter().enumerate() {
+                for (k, &s) in line.iter().enumerate() {
+                    if !gone_from.get(l).is_some_and(|other| other.contains(&s)) {
+                        out.push(t.record(l as u32, k as u32, s));
+                    }
+                }
+            }
+            out
+        };
+        change.before.extend(stops(&self.bus_lines, &t.lines));
+        change.after.extend(stops(&t.lines, &self.bus_lines));
         change
     }
 }
