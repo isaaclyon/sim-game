@@ -48,7 +48,9 @@ were planned for M3; this pulls a simple version into M2.
   the crossing. (Letting people always go first removed 1,000 cars as stuck in a dense town, by
   the measure where this removes 4 and ignoring each other removes none.) Fire trucks do
   not wait. Cars stop 3.8 m farther back so their noses are off the crossing, and trips start past
-  it. That costs about 5% of trips in a city jammed solid (less road to queue on), none in a town.
+  it. That costs 6 to 11% of car trips in a jammed town and 1 to 3% of all trips in a dense one
+  (less road to queue on), none in a quiet one. In the densest towns about 1 wait on foot in 150 is
+  over a minute.
 - **Failures and edits follow ADR 0021.** A walk with no route retries from the activity
   location. Road edits that remove part of a walker's route restart it from there. A car out
   at a demolished building returns home with its owner; relocating households keep their cars.
