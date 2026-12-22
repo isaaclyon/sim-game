@@ -4,8 +4,10 @@
 // - street, tree-lined or not: one dashed yellow centre line;
 // - alley: no paint.
 // Paint stops short of junctions where three or more roads meet, so crossings read as open.
+// Where two meet at a bend, lines meet inside it and run round the outside.
 import * as THREE from 'three';
 import { MARKINGS } from './palette.ts';
+import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { roadHalfWidth } from './road-widths.ts';
 
 const LINE = 0.15;
@@ -19,6 +21,8 @@ const DASH = 3;
 const DASH_PERIOD = 9;
 /** Matches the junction pads in road-geometry.ts: the widest road's half-width, circumscribed. */
 const PAD_SIDES = 12;
+/** Radians per piece of a line round a corner. */
+const CORNER_STEP = Math.PI / 24;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const MAIN = 1;
 const ALLEY = 2;
@@ -32,21 +36,44 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
   const indices: number[] = [];
   const rgb: number[] = [];
 
-  // Junction radius per shared endpoint where three or more segments meet.
-  const ends = new Map<string, { count: number; half: number }>();
-  for (let i = 0; i < segments.length; i += 5) {
-    const half = roadHalfWidth(segments[i + 4]);
-    for (const k of [0, 2]) {
-      const key = `${segments[i + k]},${segments[i + k + 1]}`;
-      const e = ends.get(key) ?? { count: 0, half: 0 };
-      e.count++;
-      e.half = Math.max(e.half, half);
-      ends.set(key, e);
-    }
-  }
-  const trim = (x: number, z: number) => {
-    const e = ends.get(`${x},${z}`);
-    return e && e.count >= 3 ? e.half / Math.cos(Math.PI / PAD_SIDES) : 0;
+  const quad = (corners: number[][], color: THREE.Color) => {
+    // Counterclockwise from above, like the road ribbons: front faces point up.
+    const j = positions.length / 3;
+    for (const [x, z] of corners) positions.push(x, 0, z);
+    indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+    for (let v = 0; v < 4; v++) rgb.push(color.r, color.g, color.b);
+  };
+
+  const ends = roadEnds(segments);
+  /** How far paint stops short of a point: the junction's radius where three or more roads meet. */
+  const trim = (at: RoadEnd[]) => {
+    if (at.length < 3) return 0;
+    const half = Math.max(...at.map((e) => roadHalfWidth(e.cls)));
+    return half / Math.cos(Math.PI / PAD_SIDES);
+  };
+  /** Where a line `o` metres to the left ends, past a point where the road turns by `angle`:
+   * short of it inside the bend, so it meets the next road's line, and on to the meeting point
+   * outside a gentle one. Outside a corner it stops level with the point and `corner` goes on. */
+  const past = (angle: number, o: number) => {
+    const by = -o * Math.tan(angle / 2);
+    return by > 0 && Math.abs(angle) > MITRE_MAX ? 0 : by;
+  };
+  /** Carries a solid line round the outside of a corner, driving in along `(ux, uz)`. */
+  const corner = (
+    [x, z, ux, uz, angle]: number[],
+    offset: number,
+    width: number,
+    color: THREE.Color,
+  ) => {
+    const steps = Math.ceil(Math.abs(angle) / CORNER_STEP);
+    const at = (step: number, o: number) => {
+      const a = (angle * step) / steps;
+      const [c, s] = [Math.cos(a), Math.sin(a)];
+      return [x - (uz * c + ux * s) * o, z + (ux * c - uz * s) * o];
+    };
+    const [lo, hi] = [offset - width / 2, offset + width / 2];
+    for (let k = 0; k < steps; k++)
+      quad([at(k, hi), at(k + 1, hi), at(k, lo), at(k + 1, lo)], color);
   };
 
   let chain = 0;
@@ -62,31 +89,54 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
     if (length === 0 || cls === ALLEY) continue;
     const ux = (bx - ax) / length;
     const uz = (bz - az) / length;
-    const t0 = trim(ax, az);
-    const t1 = length - trim(bx, bz);
+    const atA = ends.get(endKey(ax, az)) ?? [];
+    const atB = ends.get(endKey(bx, bz)) ?? [];
+    const t0 = trim(atA);
+    const t1 = length - trim(atB);
     if (t1 <= t0) continue;
 
-    /** A strip from `s0` to `s1` metres along the segment, centred `offset` metres to its left. */
+    const segment = i / 5;
+    const other = (at: RoadEnd[]) =>
+      at.length === 2 ? at.find((e) => e.segment !== segment) : undefined;
+    const [before, after] = [other(atA), other(atB)];
+    // Turns as driven from a to b.
+    const turnA = before ? turn(-before.x, -before.z, ux, uz) : 0;
+    const turnB = after ? turn(ux, uz, after.x, after.z) : 0;
+    const from = (o: number) => t0 - past(turnA, o);
+    const to = (o: number) => t1 + past(turnB, o);
+
+    /** A strip from `s0` to `s1` metres along the segment, centred `offset` metres to its left,
+     * kept between the ends of its line. */
     const strip = (s0: number, s1: number, offset: number, width: number, color: THREE.Color) => {
+      if (Math.min(s1, to(offset)) <= Math.max(s0, from(offset))) return;
+      const at = (s: number, o: number) => {
+        const t = Math.min(Math.max(s, from(o)), to(o));
+        return [ax + ux * t - uz * o, az + uz * t + ux * o];
+      };
       const [lo, hi] = [offset - width / 2, offset + width / 2];
-      const at = (s: number, o: number) => [ax + ux * s - uz * o, 0, az + uz * s + ux * o];
-      // Counterclockwise from above, like the road ribbons: front faces point up.
-      const j = positions.length / 3;
-      positions.push(...at(s0, hi), ...at(s1, hi), ...at(s0, lo), ...at(s1, lo));
-      indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
-      for (let v = 0; v < 4; v++) rgb.push(color.r, color.g, color.b);
+      quad([at(s0, hi), at(s1, hi), at(s0, lo), at(s1, lo)], color);
+    };
+    const solid = (offset: number, width: number, color: THREE.Color) => {
+      strip(-Infinity, Infinity, offset, width, color);
+      // The first of the two segments paints the corner they share.
+      const outside = (angle: number, o: number) => Math.abs(angle) > MITRE_MAX && angle * o < 0;
+      if (after && after.segment > segment && after.cls === cls && outside(turnB, offset))
+        corner([bx, bz, ux, uz, turnB], offset, width, color);
+      if (before && before.segment > segment && before.cls === cls && outside(turnA, offset))
+        corner([ax, az, -before.x, -before.z, turnA], offset, width, color);
     };
 
     if (cls === MAIN) {
-      for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) strip(t0, t1, o, LINE, CENTRE);
-      for (const o of [-EDGE, EDGE]) strip(t0, t1, o, EDGE_LINE, EDGE_PAINT);
+      for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) solid(o, LINE, CENTRE);
+      for (const o of [-EDGE, EDGE]) solid(o, EDGE_LINE, EDGE_PAINT);
     }
-    for (let k = Math.floor((start + t0) / DASH_PERIOD); k * DASH_PERIOD < start + t1; k++) {
-      const s0 = Math.max(k * DASH_PERIOD - start, t0);
-      const s1 = Math.min(k * DASH_PERIOD + DASH - start, t1);
-      if (s1 <= s0) continue;
-      if (cls === MAIN) for (const o of [-DIVIDER, DIVIDER]) strip(s0, s1, o, LINE, EDGE_PAINT);
-      else strip(s0, s1, 0, LINE, CENTRE);
+    for (const o of cls === MAIN ? [-DIVIDER, DIVIDER] : [0]) {
+      const color = cls === MAIN ? EDGE_PAINT : CENTRE;
+      const first = Math.floor((start + from(o)) / DASH_PERIOD);
+      for (let k = first; k * DASH_PERIOD < start + to(o); k++) {
+        const s0 = k * DASH_PERIOD - start;
+        strip(s0, s0 + DASH, o, LINE, color);
+      }
     }
   }
 

@@ -1,7 +1,10 @@
 import * as THREE from 'three';
+import { endKey, isCorner, roadEnds } from './road-bends.ts';
 import { roadHalfWidth } from './road-widths.ts';
 
 const PAD_SIDES = 12;
+/** For a bend between two roads, where the pad is the visible outside of the corner. */
+const CORNER_SIDES = 48;
 
 /** Flat asphalt ribbons and shared-endpoint pads from `[ax, ay, bx, by, class]`.
  * This is display geometry only; the sim remains responsible for joining roads.
@@ -64,18 +67,20 @@ export function buildRoadGeometry(
     endpoint(bx, bz, half, cls);
   }
 
+  const ends = roadEnds(segments);
   // Circumscribe the widest road's half-width so even oblique joins have no wedge-shaped gaps.
   // Pads and ribbons share one unlit material and plane; overlaps have identical color.
   for (const { x, z, count, half, cls } of endpoints.values()) {
     if (count < 2) continue;
-    paint(cls, PAD_SIDES + 1);
+    const sides = isCorner(ends.get(endKey(x, z)) ?? []) ? CORNER_SIDES : PAD_SIDES;
+    paint(cls, sides + 1);
     const centre = positions.length / 3;
     positions.push(x, 0, z);
-    const radius = half / Math.cos(Math.PI / PAD_SIDES);
-    for (let i = 0; i < PAD_SIDES; i++) {
-      const a = (i / PAD_SIDES) * Math.PI * 2;
+    const radius = half / Math.cos(Math.PI / sides);
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2;
       positions.push(x + Math.cos(a) * radius, 0, z + Math.sin(a) * radius);
-      indices.push(centre, centre + 1 + ((i + 1) % PAD_SIDES), centre + 1 + i);
+      indices.push(centre, centre + 1 + ((i + 1) % sides), centre + 1 + i);
     }
   }
 

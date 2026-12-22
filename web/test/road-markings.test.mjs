@@ -77,3 +77,31 @@ test('paint stops short of junctions where three or more roads meet', () => {
   ]);
   assert.ok(bend.some((m) => m.x1 === 0) && bend.some((m) => m.x0 === 0));
 });
+
+test('main road lines join inside a bend and run round the outside, on the asphalt', () => {
+  for (const degrees of [15, -40, 65, 90, -90, 120]) {
+    const a = (degrees * Math.PI) / 180;
+    const [vx, vz] = [Math.cos(a), Math.sin(a)];
+    const road = [
+      [-100, 0, 0, 0, MAIN],
+      [0, 0, vx * 100, vz * 100, MAIN],
+    ];
+    // The same bend however its two roads were drawn.
+    const flip = ([ax, az, bx, bz, c]) => [bx, bz, ax, az, c];
+    for (const roads of [road, [flip(road[0]), road[1]], [road[0], flip(road[1])]]) {
+      const p = buildRoadMarkings(new Float32Array(roads.flat())).getAttribute('position');
+      // Distance to each road's centre line, as a ray from the bend.
+      const off = (x, z, ux, uz) =>
+        x * ux + z * uz > 0 ? Math.abs(x * uz - z * ux) : Math.hypot(x, z);
+      const edge = new Set();
+      for (let i = 0; i < p.count; i++) {
+        const [x, z] = [p.getX(i), p.getZ(i)];
+        const near = Math.min(off(x, z, -1, 0), off(x, z, vx, vz));
+        assert.ok(near < 6, `${degrees}°: paint ${near} m out is off the asphalt`);
+        if (near > 5.65) edge.add(`${x.toFixed(3)},${z.toFixed(3)}`);
+        else assert.ok(near < 3.2, `${degrees}°: an edge line ${near} m out crosses the lanes`);
+      }
+      assert.ok(edge.size >= 8, 'both edge lines are there');
+    }
+  }
+});
