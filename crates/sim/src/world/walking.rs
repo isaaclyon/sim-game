@@ -113,6 +113,7 @@ impl World {
         agents.stuck_ticks[a] = 0;
         agents.cleared[a] = false;
         agents.state[a] = AgentState::Walking;
+        self.settle_turn(agent);
         true
     }
 
@@ -157,14 +158,16 @@ impl World {
                 moving = false;
                 break;
             }
-            let len = self.roads.lane_len[lane as usize];
-            if pos < len {
+            let way = self.agents.way[a];
+            let end = way.end.min(self.roads.lane_len[lane as usize]);
+            if pos < end {
                 break;
             }
-            pos -= len;
-            before = 0.0;
+            pos += way.entry - end;
+            before = way.entry;
             self.agents.path_idx[a] = next as u32;
             self.agents.lane[a] = self.agents.path[a][next];
+            self.settle_turn(agent);
         }
         self.agents.pos[a] = pos;
         self.agents.speed[a] = if moving { speed } else { 0.0 };

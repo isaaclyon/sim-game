@@ -114,7 +114,8 @@ fn stuck_safety_valve_recovers_without_arrival() {
     let lane = w.agents.path[a][0];
     let next = w.agents.path[a][1];
     let blocker = w.agents.push(w.roads.lane_from[next as usize]);
-    w.traffic.enter(Track::outer(next), blocker, &mut w.agents);
+    w.traffic
+        .enter(Track::outer(next), 0.0, blocker, &mut w.agents);
     w.agents.pos[a] = w.roads.lane_len[lane as usize];
     w.agents.cleared[a] = true;
     w.cfg.stuck_limit_s = 0.1;

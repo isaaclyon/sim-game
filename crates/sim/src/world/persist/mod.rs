@@ -155,6 +155,8 @@ impl World {
         world.refresh_upkeep();
         world.ensure_fire();
         world.ensure_schools();
+        world.sync_roads();
+        world.settle_turns();
         Ok(world)
     }
 }

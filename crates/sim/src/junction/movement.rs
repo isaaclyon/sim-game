@@ -3,11 +3,12 @@
 use std::f32::consts::{FRAC_PI_4, PI};
 
 use super::{
-    Control, Crossing, Junctions, Light, Turn, Verdict, next_lane, radius, reverse, ticks, wrap,
+    Along, Control, Crossing, Curve, Junctions, Light, Turn, Verdict, next_lane, radius, reverse,
+    ticks, wrap,
 };
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadNetwork};
-use crate::traffic::{ACCEL, SPACING, Track, Traffic};
+use crate::traffic::{ACCEL, BRAKE, SPACING, Track, Traffic};
 
 /// Gap a yielding car needs before a priority car arrives, seconds. It shrinks from the max to
 /// the min over `PATIENCE_S` of waiting, so side roads can't starve.
@@ -201,11 +202,34 @@ impl Junctions {
         }
 
         // Hold the movement until the car has covered the stop line → junction exit.
-        let d = net.lane_len[lane as usize] - self.stop[lane as usize]
-            + radius(net.lane_len[next as usize]);
+        let line = (self.stop[lane as usize] - agents.pos[a]).max(0.0);
+        let limit = net.lane_speed[lane as usize];
+        let (d, bend) =
+            match Curve::between(net, Along::driving(net, from), Along::driving(net, to)) {
+                Some(curve) => (curve.length(), curve.way(false).speed.min(limit)),
+                None => {
+                    let before = net.lane_len[lane as usize] - self.stop[lane as usize];
+                    (before + radius(net.lane_len[next as usize]), limit)
+                }
+            };
         let v = agents.speed[a];
-        let accel_t = ((v * v + 2.0 * ACCEL * d).sqrt() - v) / ACCEL;
-        let t = accel_t.max(d / net.lane_speed[lane as usize]) + CROSSING_MARGIN_S;
+        // To the line, braking late for the speed of the turn or gathering speed up to it...
+        let (reach, to_line) = if v > bend {
+            let braking = (v * v - bend * bend) / (2.0 * BRAKE);
+            (bend, (line - braking).max(0.0) / v + (v - bend) / BRAKE)
+        } else {
+            let reach = (v * v + 2.0 * ACCEL * line).sqrt().min(bend);
+            let gaining = (reach * reach - v * v) / (2.0 * ACCEL);
+            (
+                reach,
+                (reach - v) / ACCEL + (line - gaining).max(0.0) / bend,
+            )
+        };
+        // ...then round it, no faster than it allows.
+        let gaining = ((bend * bend - reach * reach) / (2.0 * ACCEL)).min(d);
+        let left = (reach * reach + 2.0 * ACCEL * gaining).sqrt();
+        let round = (left - reach) / ACCEL + (d - gaining) / bend;
+        let t = to_line + round + CROSSING_MARGIN_S;
         let until = tick + ticks(t, dt) as u64;
         self.crossings[n].push(Crossing::new(from, to, until));
         Verdict::Go

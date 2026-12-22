@@ -15,12 +15,16 @@ use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadClass, RoadNetwork};
 use crate::traffic::Track;
 
+mod curve;
 mod emergency;
 mod movement;
 mod signal;
 #[cfg(test)]
 mod tests;
 mod track;
+
+pub use curve::{Along, Curve, Way};
+pub use track::TRACK_PATIENCE_S;
 
 /// Distance from the node centre to the stop line, metres. Clamped on short lanes.
 pub const JUNCTION_RADIUS: f32 = 8.0;
@@ -146,9 +150,10 @@ fn ticks(secs: f32, dt: f32) -> u32 {
 impl Junctions {
     /// Recomputes control, stop lines and signal groups if roads changed. Signal timing is kept
     /// for nodes whose signal layout didn't change; reservations are always kept.
-    pub fn sync(&mut self, net: &RoadNetwork) {
+    /// True if there was anything to do.
+    pub fn sync(&mut self, net: &RoadNetwork) -> bool {
         if self.seen_version == Some(net.version) {
-            return;
+            return false;
         }
         self.seen_version = Some(net.version);
         let (nodes, lanes) = (net.node_count(), net.lane_count());
@@ -242,6 +247,12 @@ impl Junctions {
                 self.walk_call[n] = 0;
             }
         }
+        true
+    }
+
+    /// Who goes first at `node`.
+    pub fn control_at(&self, node: NodeId) -> Control {
+        self.control[node as usize]
     }
 
     /// Keep reservations at the old far end attached to the same geometry. A car may have

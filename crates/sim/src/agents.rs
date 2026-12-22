@@ -48,10 +48,17 @@ pub struct Agents {
     /// Driving on its lane's inner track (ADR 0064). Rebuilt from the queues on load.
     #[serde(skip)]
     pub inner: Vec<bool>,
-    /// Cleared to cross into the next lane's inner track, which its reservation holds. Saved
+    /// Going onto the next lane's inner track: cleared to at a junction, whose reservation
+    /// holds it, or meaning to where two roads simply meet. Saved
     /// after the world (`persist::tracks`).
     #[serde(skip)]
     pub next_inner: Vec<bool>,
+    /// How the agent gets onto its next lane (ADR 0065). Derived: `World::settle_turns`.
+    #[serde(skip)]
+    pub way: Vec<crate::junction::Way>,
+    /// The track it left its last lane from was an inner one. Only for drawing, so not saved.
+    #[serde(skip)]
+    pub came_inner: Vec<bool>,
     /// Walkers only: where on the last lane of `path` the walk ends, metres.
     pub walk_end: Vec<f32>,
 }
@@ -87,6 +94,8 @@ impl Agents {
         self.cleared.push(false);
         self.inner.push(false);
         self.next_inner.push(false);
+        self.way.push(Default::default());
+        self.came_inner.push(false);
         self.walk_end.push(0.0);
         (self.state.len() - 1) as AgentId
     }

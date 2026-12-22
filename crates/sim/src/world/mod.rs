@@ -7,6 +7,7 @@ mod command;
 mod config;
 mod demand;
 mod demolish;
+mod driving;
 mod era;
 mod fire;
 mod grid;
@@ -488,7 +489,10 @@ impl World {
         self.traffic.ensure_lanes(self.roads.lane_count());
         self.traffic
             .merge_lost_tracks(&self.roads, &mut self.agents);
-        self.junctions.sync(&self.roads);
+        if self.junctions.sync(&self.roads) {
+            self.settle_turns();
+            self.traffic.wake_all();
+        }
     }
 }
 

@@ -11,15 +11,23 @@ use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
 use crate::agents::{AgentId, AgentState, Agents};
+use crate::junction::{JUNCTION_RADIUS, Way};
 use crate::road::{LaneId, RoadNetwork};
 
 /// Front-to-front distance between queued cars, metres. Car length plus a safety gap.
 pub const SPACING: f32 = 7.0;
-/// Acceleration, m/s². Braking is instant, which the queue model tolerates fine.
+/// Acceleration, m/s².
 pub const ACCEL: f32 = 3.0;
-/// A car asks the junction ahead for permission this long before reaching its stop line,
-/// seconds, so it can keep its speed through when the way is clear.
-pub const LOOKAHEAD_S: f32 = 1.5;
+/// How hard drivers choose to brake, m/s². They look far enough ahead never to need more, unless
+/// someone pulls out in front of them.
+pub const BRAKE: f32 = 3.5;
+/// A car asks the junction ahead for permission this long before it would have to start braking
+/// for the stop line, seconds, so it can keep its speed through when the way is clear.
+pub const LOOKAHEAD_S: f32 = 0.4;
+/// Farther than anyone needs to brake from the highest speed limit, metres.
+const SIGHT: f32 = 70.0;
+/// A stopped car does not bother to close a gap smaller than this, metres.
+const CLOSE: f32 = 0.05;
 
 /// One queue of cars: a lane's outer track beside the kerb, or the inner one beside the centre
 /// line that only main roads have. Ordered by lane, then outer first.
@@ -53,6 +61,11 @@ pub struct Traffic {
     /// the other track state (`persist::tracks`).
     #[serde(skip)]
     pub inner: Vec<VecDeque<AgentId>>,
+    /// Per lane, how many cars at the front of its outer and inner tracks stand still behind a
+    /// first car that may not go. They are skipped until it may, or until one leaves the queue.
+    /// Derived: forgetting it costs a tick's work and changes nothing.
+    #[serde(skip)]
+    still: Vec<[u32; 2]>,
     /// Scratch reused between ticks.
     #[serde(skip)]
     exits: Vec<Track>,
@@ -64,6 +77,12 @@ impl Traffic {
             self.queues.resize_with(lane_count, VecDeque::new);
         }
         self.inner.resize_with(self.queues.len(), VecDeque::new);
+        self.still.resize(self.queues.len(), [0; 2]);
+    }
+
+    /// Looks at every car again next tick, after lanes or cars changed under them.
+    pub fn wake_all(&mut self) {
+        self.still.fill([0; 2]);
     }
 
     pub fn queue(&self, track: Track) -> &VecDeque<AgentId> {
@@ -75,7 +94,13 @@ impl Traffic {
         &side[track.lane as usize]
     }
 
+    /// For taking cars off `track`; `enter` puts them on.
     pub fn queue_mut(&mut self, track: Track) -> &mut VecDeque<AgentId> {
+        self.still[track.lane as usize][usize::from(track.inner)] = 0;
+        self.side_mut(track)
+    }
+
+    fn side_mut(&mut self, track: Track) -> &mut VecDeque<AgentId> {
         let side = if track.inner {
             &mut self.inner
         } else {
@@ -106,6 +131,7 @@ impl Traffic {
             if inner.is_empty() || net.has_inner(lane as LaneId) {
                 continue;
             }
+            self.still[lane] = [0; 2];
             let outer = &mut self.queues[lane];
             for agent in inner.drain(..) {
                 agents.inner[agent as usize] = false;
@@ -119,24 +145,27 @@ impl Traffic {
         }
     }
 
-    /// True if a vehicle can enter at the start of `track` without overlapping the last one.
-    pub fn has_room(&self, track: Track, agents: &Agents) -> bool {
+    /// True if a vehicle can start on `track` at `entry` without overlapping the last one.
+    pub fn has_room(&self, track: Track, entry: f32, agents: &Agents) -> bool {
         match self.queue(track).back() {
             None => true,
-            Some(&last) => agents.pos[last as usize] >= SPACING,
+            Some(&last) => agents.pos[last as usize] >= entry + SPACING,
         }
     }
 
-    /// Puts `agent` at the start of `track`, keeping its current speed.
-    pub fn enter(&mut self, track: Track, agent: AgentId, agents: &mut Agents) {
+    /// Puts `agent` on `track`, `pos` metres from its start, keeping its current speed. The
+    /// caller settles its next turn (`World::settle_entered`).
+    pub fn enter(&mut self, track: Track, pos: f32, agent: AgentId, agents: &mut Agents) {
         let a = agent as usize;
         agents.state[a] = AgentState::Driving;
         agents.lane[a] = track.lane;
         agents.inner[a] = track.inner;
-        agents.pos[a] = 0.0;
+        agents.pos[a] = pos;
+        agents.way[a] = Way::default();
         agents.stuck_ticks[a] = 0;
         agents.cleared[a] = false;
-        self.queue_mut(track).push_back(agent);
+        // At the back, so the cars standing still in front are none the wiser.
+        self.side_mut(track).push_back(agent);
     }
 
     /// Index in `track`'s queue of the first vehicle not yet cleared through the junction ahead.
@@ -155,7 +184,7 @@ impl Traffic {
     }
 
     /// True if `agent`, not cleared, is close enough to `lane`'s stop line to ask the junction:
-    /// `LOOKAHEAD_S` ahead at its current speed, so it can keep that speed through.
+    /// `LOOKAHEAD_S` before it would have to brake, so it can keep its speed through.
     pub fn wants_to_ask(
         net: &RoadNetwork,
         agents: &Agents,
@@ -165,7 +194,7 @@ impl Traffic {
     ) -> bool {
         let (a, l) = (agent as usize, lane as usize);
         let ask_from = if stop[l] < net.lane_len[l] {
-            stop[l] - (agents.speed[a] * LOOKAHEAD_S).max(0.5)
+            stop[l] - (braking(agents.speed[a]) + agents.speed[a] * LOOKAHEAD_S).max(0.5)
         } else {
             stop[l]
         };
@@ -185,15 +214,15 @@ impl Traffic {
         let mut exits = std::mem::take(&mut self.exits);
         exits.clear();
         for lane in 0..self.queues.len() {
-            let outer = Track::outer(lane as LaneId);
-            if advance_queue(&self.queues[lane], lane, net, agents, stop, dt) {
-                exits.push(outer);
-            }
-            if advance_queue(&self.inner[lane], lane, net, agents, stop, dt) {
-                exits.push(Track {
-                    inner: true,
-                    ..outer
-                });
+            for (side, track) in [Track::outer(lane as LaneId), Track::inner(lane as LaneId)]
+                .into_iter()
+                .enumerate()
+            {
+                let mut still = self.still[lane][side];
+                if self.advance_queue(track, net, agents, stop, dt, &mut still) {
+                    exits.push(track);
+                }
+                self.still[lane][side] = still;
             }
         }
         exits
@@ -217,37 +246,142 @@ impl Traffic {
     }
 }
 
-/// Moves the cars of one queue on `lane` one tick, front first. True if its front car reached
-/// the lane's end or its first car not yet cleared should ask to cross.
-#[inline]
-fn advance_queue(
-    queue: &VecDeque<AgentId>,
-    lane: usize,
-    net: &RoadNetwork,
-    agents: &mut Agents,
-    stop: &[f32],
-    dt: f32,
-) -> bool {
-    let Some(&front) = queue.front() else {
-        return false;
-    };
-    let (len, limit) = (net.lane_len[lane], net.lane_speed[lane]);
-    let mut max_pos = len;
-    let mut asker = None;
-    for &agent in queue {
-        let a = agent as usize;
-        if !agents.cleared[a] {
-            // Nobody creeps past the stop line without being cleared.
-            max_pos = max_pos.min(stop[lane]);
-            asker.get_or_insert(agent);
+/// Distance a car needs to stop from `speed`, metres.
+fn braking(speed: f32) -> f32 {
+    speed * speed / (2.0 * BRAKE)
+}
+
+/// The fastest a car may go this tick and still stop in time by braking at `BRAKE`. `room` is
+/// the square of the speed it could brake from in the space it has: `2 * BRAKE * gap`, plus the
+/// square of the speed of whatever is there.
+fn safe_speed(room: f32, dt: f32) -> f32 {
+    let step = BRAKE * dt;
+    (step * step + room).max(0.0).sqrt() - step
+}
+
+impl Traffic {
+    /// Moves the cars of one queue one tick, front first. True if its front car is ready to
+    /// leave the lane or stands waiting to, or its first car not yet cleared should ask to cross.
+    #[inline]
+    #[allow(clippy::too_many_arguments)] // One tick's inputs, then the queue's sleeping cars.
+    fn advance_queue(
+        &self,
+        track: Track,
+        net: &RoadNetwork,
+        agents: &mut Agents,
+        stop: &[f32],
+        dt: f32,
+        still: &mut u32,
+    ) -> bool {
+        let queue = self.queue(track);
+        let Some(&front) = queue.front() else {
+            return false;
+        };
+        let f = front as usize;
+        let lane = track.lane as usize;
+        let (len, limit, stop_at) = (net.lane_len[lane], net.lane_speed[lane], stop[lane]);
+        // Only a car on its way to the next lane has a curve to slow for: a cleared one, or any
+        // where no junction holds them.
+        let junction = stop_at < len;
+        // How far from the end cars start to think about the curve there, however slow it is.
+        let bend_from = JUNCTION_RADIUS + 2.0 * limit * dt + 1.0;
+        // Position and speed of whatever the next car must stay behind.
+        let mut ahead = (f32::INFINITY, 0.0);
+        let per_s = 1.0 / dt;
+        let mut asker = None;
+        if agents.cleared[f] || !junction {
+            *still = 0;
+            // Too far from the end to mind what is past it.
+            if len - agents.pos[f] < SIGHT {
+                ahead = self.beyond(front, len, net, agents);
+            }
+        } else if *still > 0 {
+            asker = Some(front);
+            let last = queue[*still as usize - 1] as usize;
+            ahead = (agents.pos[last] - SPACING, 0.0);
         }
-        let old = agents.pos[a];
-        let wanted = (agents.speed[a] + ACCEL * dt).min(limit);
-        let new = (old + wanted * dt).min(max_pos).max(old);
-        agents.pos[a] = new;
-        agents.speed[a] = (new - old) / dt;
-        max_pos = new - SPACING;
+        let skipped = *still as usize;
+        let mut all_still = junction && !agents.cleared[f];
+        for &agent in queue.range(skipped..) {
+            let a = agent as usize;
+            let (old, speed) = (agents.pos[a], agents.speed[a]);
+            let cleared = asker.is_none() && agents.cleared[a];
+            if !cleared && asker.is_none() {
+                asker = Some(agent);
+            }
+            let line = if cleared || !junction {
+                f32::INFINITY
+            } else {
+                (stop_at - old).max(0.0)
+            };
+            let gap = ahead.0 - old;
+            // Stopped at the line or behind something stopped: most of a jam, and nothing to
+            // work out.
+            if speed == 0.0 && (line == 0.0 || (gap <= CLOSE && ahead.1 == 0.0)) {
+                ahead = (old - SPACING, 0.0);
+                *still += u32::from(all_still);
+                continue;
+            }
+            all_still = false;
+            // The tightest of what it must slow for: the car ahead, then the stop line, then the
+            // curve. One square root covers all three.
+            let mut room = 2.0 * BRAKE * gap + ahead.1 * ahead.1;
+            let mut reach = gap;
+            if line < SIGHT {
+                // Nobody creeps past the stop line without being cleared.
+                room = room.min(2.0 * BRAKE * line);
+                reach = reach.min(line);
+            }
+            let mut end = len;
+            if (cleared || !junction) && len - old < bend_from + braking(speed) {
+                let way = agents.way[a];
+                // On the curve it only keeps to the curve's speed, however fast it came in.
+                let step = BRAKE * dt;
+                let keep = way.speed * way.speed + 2.0 * step * way.speed;
+                room = room.min(2.0 * BRAKE * (way.from - old).max(0.0) + keep);
+                if cleared || way.open {
+                    end = f32::INFINITY;
+                }
+            }
+            let top = (speed + ACCEL * dt).min(limit).min(safe_speed(room, dt));
+            let mut new = (old + (top * dt).min(reach).max(0.0)).min(end);
+            // Braking closes in on the line ever slower; its wait starts once it is there.
+            if line < SIGHT && stop_at - new < 0.01 {
+                new = new.max(stop_at);
+            }
+            agents.pos[a] = new;
+            agents.speed[a] = (new - old) * per_s;
+            // As it was before this tick (Krauss): the next car need not wait for the sums above.
+            ahead = (old - SPACING, speed);
+        }
+        let leaves = (agents.cleared[f] || !junction) && {
+            let way = agents.way[f];
+            agents.pos[f] >= way.end.min(len)
+                || (agents.speed[f] == 0.0 && (agents.cleared[f] || way.open))
+        };
+        leaves
+            || agents.pos[f] >= len
+            || asker.is_some_and(|b| Self::wants_to_ask(net, agents, stop, track.lane, b))
     }
-    agents.pos[front as usize] >= len
-        || asker.is_some_and(|b| Traffic::wants_to_ask(net, agents, stop, lane as LaneId, b))
+
+    /// Where `front`, the first car on its lane of `len` metres, must stay behind, and how fast
+    /// that is moving: the last car on the lane it drives onto next, if it may.
+    fn beyond(&self, front: AgentId, len: f32, net: &RoadNetwork, agents: &Agents) -> (f32, f32) {
+        let f = front as usize;
+        let way = agents.way[f];
+        let next = agents.path[f].get(agents.path_idx[f] as usize + 1);
+        let Some(&lane) = next.filter(|_| agents.cleared[f] || way.open) else {
+            return (f32::INFINITY, 0.0);
+        };
+        let inner = agents.next_inner[f] && net.has_inner(lane);
+        match self.queue(Track { lane, inner }).back() {
+            Some(&last) if last != front => {
+                let l = last as usize;
+                let end = way.end.min(len);
+                let at = end + agents.pos[l] - way.entry - SPACING;
+                (at, agents.speed[l])
+            }
+            _ => (f32::INFINITY, 0.0),
+        }
+    }
 }
