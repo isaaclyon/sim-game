@@ -31,7 +31,7 @@ for dir in "$@"; do
     [[ "$spared" == *" $pid "* ]] && continue
     command=$(ps -o command= -p "$pid" || true)
     case "$command" in
-      '' | pi-bolt* | claude* | codex* | -zsh* | -bash* | zsh | bash) continue ;;
+      '' | pi-bolt* | */pi-bolt/* | */pi-spawn* | claude* | codex* | -zsh* | -bash* | zsh | bash) continue ;;
     esac
     echo "$pid ${command:0:110}"
     found+=("$pid")
