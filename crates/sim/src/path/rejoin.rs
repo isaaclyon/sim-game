@@ -75,7 +75,7 @@ impl Pathfinder {
             }
             self.last_expanded += 1;
             for &lane in net.out_lanes(node) {
-                if lane == blocked || (node == from && !first_ok(lane)) {
+                if lane == blocked || !net.drives(lane) || (node == from && !first_ok(lane)) {
                     continue;
                 }
                 let l = lane as usize;

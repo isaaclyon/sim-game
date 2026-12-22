@@ -4,8 +4,13 @@ import type { Tool } from './catalog';
 import { dollars } from './figures';
 
 /** The sim's quote for the previewed road (ADR 0036), and how many existing roads it would
- * change to the drawn class (ADR 0048). */
-export type Quote = { cost: number | null; affordable: boolean; changes?: number } | null;
+ * change to the drawn class (ADR 0048) and buildings it would cut off by car (ADR 0066). */
+export type Quote = {
+  cost: number | null;
+  affordable: boolean;
+  changes?: number;
+  cutOff?: number;
+} | null;
 
 /** What each road class is called on signs. */
 export const ROAD_NAMES: Record<RoadClass, string> = {
@@ -13,6 +18,8 @@ export const ROAD_NAMES: Record<RoadClass, string> = {
   [RoadClass.Main]: 'Main road',
   [RoadClass.Alley]: 'Alley',
   [RoadClass.TreeLined]: 'Tree-lined street',
+  [RoadClass.OneWay]: 'One-way street',
+  [RoadClass.OneWayBack]: 'One-way street',
 };
 
 /** Names the roads a draft would change to its class; drawing a main road only upgrades. */
@@ -28,6 +35,13 @@ function changeText(quote: Quote, road: RoadClass) {
 export function quoteText(quote: Quote) {
   if (!quote || quote.cost === null) return '';
   return quote.affordable ? dollars(quote.cost) : `Not enough money: ${dollars(quote.cost)}`;
+}
+
+/** Warns that a one-way street would strand buildings; it can be built all the same. */
+export function cutOffText(quote: Quote) {
+  const n = quote?.cutOff ?? 0;
+  if (!n) return '';
+  return `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car`;
 }
 
 function costText(quote: Quote) {
@@ -58,8 +72,10 @@ export function roadHelpText(
   if (tool === 'bulldoze')
     return 'Click a highlighted road, building or power piece to remove it. Esc or right-click cancels.';
   if (!tool) return '';
+  const cutOff = cutOffText(quote);
+  const warning = cutOff && `${cutOff}. `;
   if (tool === 'upgrade')
-    return `${costText(quote)}Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}. Esc or right-click cancels.`;
+    return `${warning}${costText(quote)}Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}${road === RoadClass.OneWay ? ', again to turn it round' : ''}. Esc or right-click cancels.`;
   if (building) return tool === 'grid' ? 'Building grid…' : 'Building road…';
   const problem = refused
     ? tool === 'continuous'
@@ -67,7 +83,7 @@ export function roadHelpText(
       : tool === 'grid'
         ? 'Nothing to build here. Move the grid off the roads in its way. '
         : 'Cannot build here. Move the end away from overlaps or short joins. '
-    : `${changeText(quote, road)}${costText(quote)}`;
+    : `${warning}${changeText(quote, road)}${costText(quote)}`;
   // The plain street goes without saying.
   const name = road === RoadClass.Street ? '' : `${ROAD_NAMES[road]}. `;
   return `${name}${problem}${STAGES[stage]} Hold Shift to place freely. Esc or right-click cancels.`;

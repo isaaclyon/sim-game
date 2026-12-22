@@ -1,16 +1,21 @@
 // The small sign beside the cursor while drawing roads: how long and how much, or what an
 // upgrade turns into what.
-import type { RoadClass } from '../protocol';
+import { RoadClass } from '../protocol';
 import { h } from './dom';
 import { dollars } from './figures';
-import { type Quote, ROAD_NAMES } from './hints';
+import { cutOffText, type Quote, ROAD_NAMES } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
+import { diamond } from './signs';
 
 const OFFSET_PX = 18;
 /** Closer than this to the right or bottom edge, it flips to the cursor's other side. */
 const EDGE_PX = { x: 260, y: 200 };
 type Screen = { clientX: number; clientY: number };
+
+/** A warning under the rest, beside its diamond. */
+const caution = (text: string) =>
+  text ? [h('span', { class: 'caution' }, diamond(), h('small', {}, text))] : [];
 
 export class Readout {
   private readonly el: HTMLElement;
@@ -24,23 +29,30 @@ export class Readout {
     this.el.hidden = true;
   }
 
-  show(at: Screen, title: string, about: string, refused: boolean) {
-    this.set(`${title}|${about}`, () => [
+  show(at: Screen, title: string, about: string, quote: Quote) {
+    const warning = cutOffText(quote);
+    this.set(`${title}|${about}|${warning}`, () => [
       h('span', {}, h('b', {}, title), ...(about ? [h('small', {}, about)] : [])),
+      ...caution(warning),
     ]);
-    this.place(at, refused);
+    this.place(at, quote?.affordable === false);
   }
 
   /** Both roads as their lanes, an arrow between, and the price of the change. */
   upgrade(at: Screen, from: RoadClass, to: RoadClass, quote: Quote) {
-    const price = quote?.cost ? `${dollars(quote.cost)} to change` : 'Free to change';
-    this.set(`${from}|${to}|${price}`, () => {
+    const oneWay: RoadClass[] = [RoadClass.OneWay, RoadClass.OneWayBack];
+    const turned = to === RoadClass.OneWay && oneWay.includes(from);
+    const free = turned ? 'Turn it round' : 'Free to change';
+    const price = quote?.cost ? `${dollars(quote.cost)} to change` : free;
+    const warning = cutOffText(quote);
+    this.set(`${from}|${to}|${price}|${warning}`, () => {
       const arrow = h('span', { 'aria-hidden': 'true' });
       arrow.innerHTML = iconSvg('next');
       const road = (c: RoadClass) => h('span', {}, roadLanes(c), h('small', {}, ROAD_NAMES[c]));
       return [
         h('span', { class: 'change' }, road(from), arrow, road(to)),
         h('span', {}, h('b', {}, price)),
+        ...caution(warning),
       ];
     });
     this.place(at, quote?.affordable === false);

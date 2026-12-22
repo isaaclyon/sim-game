@@ -71,6 +71,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0063](0063-rebuild-lot-owners-on-load.md) | Save the lots and rebuild the cell owner index on load | Accepted; implemented |
 | [0064](0064-four-lane-main-roads.md) | Main roads have two lanes each way, as two queues per direction | Accepted |
 | [0065](0065-cars-brake-and-steer.md) | Cars brake, slow for turns and steer round them along curves | Accepted |
+| [0066](0066-one-way-streets.md) | One-way streets are a road class with a direction | Accepted |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

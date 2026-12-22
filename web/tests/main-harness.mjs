@@ -217,6 +217,9 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setBulldozePreview(segment) {
       previews.push({ type: 'bulldoze', segment });
     }
+    setCutOff(cutOff) {
+      if (cutOff) previews.push({ type: 'cutOff', cutOff });
+    }
     setUpgradePreview(segment, ok, roadClass) {
       previews.push({ type: 'upgrade', segment, ok, roadClass });
     }

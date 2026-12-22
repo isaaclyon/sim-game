@@ -50,6 +50,8 @@ fn every_option() -> BTreeSet<String> {
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Zone::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| RoadClass::from_u8(v).map(|k| format!("{k:?}"))));
+    // The sim's own name for a one-way street turned round; no command asks for it.
+    out.remove("OneWayBack");
     out
 }
 

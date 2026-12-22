@@ -183,6 +183,10 @@ export const RoadClass = {
   Main: 1,
   Alley: 2,
   TreeLined: 3,
+  /** Cars go one way, in the order its points are drawn or listed (ADR 0066). */
+  OneWay: 4,
+  /** The same, against the order of its points in `roads`; only the sim makes these. */
+  OneWayBack: 5,
 } as const;
 export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
 
@@ -341,6 +345,9 @@ export type FromWorker =
       cost: number | null;
       affordable: boolean;
       reclass: Float32Array;
+      /** What building it would cut off by car (ADR 0066): how many buildings, then
+       * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
+      cutOff?: Float32Array;
     }
   /**
    * What a grid would build (ADR 0049). `points`, `guides`, `length`, `angle` and `angles`
@@ -431,6 +438,8 @@ export type FromWorker =
       from: RoadClass | null;
       cost: number | null;
       affordable: boolean;
+      /** As in `roadPreview`. */
+      cutOff?: Float32Array;
       revision: number;
     }
   /** The inspected citizen, or null if the selected agent has no resident. Answers `inspect`. */

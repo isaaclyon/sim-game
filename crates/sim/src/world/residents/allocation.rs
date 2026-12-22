@@ -170,32 +170,27 @@ impl World {
         }
     }
 
-    /// Roads are bidirectional: a connected component is exact reachability. Rebuild only
-    /// after topology changes, so nearby disconnected employers cannot starve reachable ones.
+    /// Works out who can get where, on foot and by car there and back. Rebuild only after
+    /// topology changes, so nearby disconnected employers cannot starve reachable ones.
     fn refresh_resident_connectivity(&mut self) {
-        if self.residents.connectivity_version == Some(self.roads.version) {
+        let nodes = self.roads.node_count();
+        if self.residents.connectivity_version == Some(self.roads.version)
+            && self.residents.walk_component.len() == nodes
+        {
             return;
         }
-        let mut component = vec![u32::MAX; self.roads.node_count()];
-        let mut pending = Vec::new();
-        for start in 0..component.len() {
-            if component[start] != u32::MAX {
-                continue;
-            }
-            component[start] = start as u32;
-            pending.push(start as u32);
-            while let Some(node) = pending.pop() {
-                for &lane in self.roads.out_lanes(node) {
-                    let to = self.roads.lane_to[lane as usize] as usize;
-                    if component[to] == u32::MAX {
-                        component[to] = start as u32;
-                        pending.push(to as u32);
-                    }
-                }
-            }
-        }
-        self.residents.component = component;
+        self.residents.walk_component = self.roads.walk_components();
+        self.residents.component = self.roads.drive_components();
         self.residents.connectivity_version = Some(self.roads.version);
+    }
+
+    /// Whether roads join two nodes but one-way streets keep a car from driving there and back
+    /// (ADR 0066).
+    pub(in crate::world) fn only_on_foot(&mut self, from: NodeId, to: NodeId) -> bool {
+        self.refresh_resident_connectivity();
+        let r = &self.residents;
+        let (from, to) = (from as usize, to as usize);
+        r.walk_component[from] == r.walk_component[to] && r.component[from] != r.component[to]
     }
 
     /// Seeded distance preference among reachable options. No route searches for assignments.
@@ -213,6 +208,9 @@ impl World {
         let from = self.building_node(origin)?;
         let reach = self.walk_reach(c, job);
         self.refresh_resident_connectivity();
+        // A car owner at home still walks to what is near enough.
+        let near = (reach.is_none() && origin == self.home_building(c))
+            .then_some(self.citizens.walk_limit[c as usize]);
         let mut best: Option<(f32, BuildingId)> = None;
         for b in 0..self.residents.registered {
             let eligible = if job {
@@ -233,7 +231,17 @@ impl World {
                 continue;
             }
             let to = self.building_node(b as u32).unwrap();
-            if self.residents.component[from as usize] != self.residents.component[to as usize] {
+            let r = &self.residents;
+            let joined = |of: &[u32]| of[from as usize] == of[to as usize];
+            let reached = match reach {
+                Some(_) => joined(&r.walk_component),
+                None => {
+                    joined(&r.component)
+                        || joined(&r.walk_component)
+                            && near.is_some_and(|n| self.front_distance(origin, b as u32) <= n)
+                }
+            };
+            if !reached {
                 continue;
             }
             let distance = (self.roads.node_x[from as usize] - self.roads.node_x[to as usize])

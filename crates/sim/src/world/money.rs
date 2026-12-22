@@ -44,6 +44,7 @@ fn build_rate(class: RoadClass, era: Era) -> f64 {
             RoadClass::Main => 25.0,
             RoadClass::Alley => 5.0,
             RoadClass::TreeLined => 16.0,
+            RoadClass::OneWay | RoadClass::OneWayBack => 12.0,
         }
 }
 
@@ -55,6 +56,7 @@ fn upkeep_rate(class: RoadClass, era: Era) -> f64 {
             RoadClass::Main => 0.25,
             RoadClass::Alley => 0.05,
             RoadClass::TreeLined => 0.16,
+            RoadClass::OneWay | RoadClass::OneWayBack => 0.12,
         }
 }
 
@@ -188,7 +190,7 @@ pub(super) fn plan_cost(roads: &RoadNetwork, plan: &Plan, class: RoadClass, era:
     let upgrades: f64 = plan
         .reclass
         .iter()
-        .map(|&r| {
+        .map(|&(r, class)| {
             let extra = build_rate(class, era) - build_rate(roads.road_class(r), era);
             f64::from(roads.lane_len[2 * r as usize]) * extra.max(0.0)
         })

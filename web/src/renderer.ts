@@ -325,12 +325,10 @@ export class Renderer {
   }
 
   /**
-   * Draws the road the sim would build from `a` to `b`. `stops` is `[x, y, join]` per stop
-   * (see `roadPreview` in protocol.ts): the line follows the stops, with a marker where it joins
-   * the network. Join -1 marks interior curve samples without a marker. Empty `stops` means
-   * refused: a red straight line. A single stop is where a road would start, drawn as a marker
-   * even for a new end. `null` hides the preview. `reclass` is `[n, x0, y0, …]` per existing
-   * road the build would change to `roadClass` (ADR 0048), highlighted at that class's width.
+   * Draws the road the sim would build from `a` to `b`, along `stops` as in `roadPreview`, with a
+   * marker where it joins the network. Empty `stops` means refused: a red straight line. A single
+   * stop marks where a road would start. `null` hides the preview. `reclass` lists the roads the
+   * build would change to `roadClass` (ADR 0048), highlighted at that class's width.
    */
   setPreview(
     stops: Float32Array | null,
@@ -384,14 +382,15 @@ export class Renderer {
   }
 
   /** Draw the full centreline selected by the sim, in the destructive-action color. */
-  setBulldozePreview(segment: Float32Array) {
-    this.tools.setBulldoze(segment);
-  }
+  setBulldozePreview = (segment: Float32Array) => this.tools.setBulldoze(segment);
 
   /** The road an upgrade click would change, at its new class's width (ADR 0050). */
   setUpgradePreview(segment: Float32Array, ok: boolean, roadClass: number) {
     this.tools.setUpgrade(segment, ok, roadClass);
   }
+
+  /** Marks roads the preview would cut off by car (`roadPreview`'s `cutOff`); call it last. */
+  setCutOff = (cutOff?: Float32Array) => this.tools.setCutOff(cutOff);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview(

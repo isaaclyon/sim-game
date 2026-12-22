@@ -3,6 +3,7 @@
 // draws its answers, and lets snap markers glide between answers instead of jumping.
 import * as THREE from 'three';
 import type { Spot } from './power-tools.ts';
+import { DRAFTED, eachArrow } from './road-arrows.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 
 export const PREVIEW_COLOR = new THREE.Color(0x1c8a66);
@@ -28,6 +29,9 @@ const ARC_STEPS = 24;
 const RIGHT_SIN = 0.0087;
 const MARK_COLOR = new THREE.Color(0xc9d4df);
 const RIGHT_COLOR = new THREE.Color(0x7bd88f);
+/** The warning diamond's yellow, over stranded roads (ADR 0066). */
+const CUT_OFF_COLOR = new THREE.Color(0xf0bd3b);
+const CUT_OFF_OPACITY = 0.7;
 const MARK_OPACITY = 0.3;
 const LINE_Y = 0.5;
 const RIBBON_Y = 0.3;
@@ -44,6 +48,10 @@ export class ToolPreview {
   readonly ribbon: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** Roads a drawn road would change to its class, over the draft's own ribbon. */
   readonly reclass: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** Roads whose buildings the draft would leave without a way in or out by car. */
+  readonly cutOff: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** Which way cars would go on a one-way draft. */
+  readonly arrows: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** What undo or redo would take away (red) and put back (blue) (ADR 0051). */
   readonly historyRemove: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   readonly historyRestore: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -70,6 +78,14 @@ export class ToolPreview {
     this.reclass.material.color.copy(RECLASS_COLOR);
     // Just above the draft's ribbon, so the changing roads show through it.
     this.reclass.position.y = RIBBON_Y + 0.05;
+    this.cutOff = ribbonMesh();
+    this.cutOff.material.color.copy(CUT_OFF_COLOR);
+    this.cutOff.material.opacity = CUT_OFF_OPACITY;
+    this.cutOff.position.y = RIBBON_Y + 0.1;
+    this.arrows = ribbonMesh();
+    this.arrows.material.color.set(0xffffff);
+    this.arrows.material.opacity = 1;
+    this.arrows.position.y = LINE_Y + 0.1;
     this.historyRemove = ribbonMesh();
     this.historyRemove.material.color.copy(PREVIEW_REFUSED_COLOR);
     this.historyRestore = ribbonMesh();
@@ -114,6 +130,8 @@ export class ToolPreview {
       this.line,
       this.ribbon,
       this.reclass,
+      this.cutOff,
+      this.arrows,
       this.historyRemove,
       this.historyRestore,
       this.markers,
@@ -170,6 +188,18 @@ export class ToolPreview {
     this.reclass.visible = pieces.length > 0;
     this.reclass.geometry.dispose();
     this.reclass.geometry = buildRoadGeometry(new Float32Array(pieces));
+  }
+
+  /** See `roadPreview`'s `cutOff` in protocol.ts; every other setter that draws a road hides
+   * it, so call this last. */
+  setCutOff(cutOff?: Float32Array) {
+    const pieces: number[] = [];
+    for (let i = 1; cutOff && i < cutOff.length; i += 1 + 2 * cutOff[i])
+      for (let j = i + 3; j < i + 1 + 2 * cutOff[i]; j += 2)
+        pieces.push(cutOff[j - 2], cutOff[j - 1], cutOff[j], cutOff[j + 1], 0);
+    this.cutOff.visible = pieces.length > 0;
+    this.cutOff.geometry.dispose();
+    this.cutOff.geometry = buildRoadGeometry(new Float32Array(pieces));
   }
 
   /** `[x0, y0, x1, y1]` per guide line; null or empty hides them. */
@@ -370,6 +400,7 @@ export class ToolPreview {
     this.setRibbon(segments, color);
     this.dropped.visible = false;
     this.reclass.visible = false;
+    this.cutOff.visible = false;
   }
 
   /** `[ax, ay, bx, by, class]` per road-wide piece. */
@@ -377,7 +408,16 @@ export class ToolPreview {
     this.ribbon.material.color.copy(color);
     this.ribbon.visible = segments.length > 0;
     this.ribbon.geometry.dispose();
-    this.ribbon.geometry = buildRoadGeometry(new Float32Array(segments));
+    const pieces = new Float32Array(segments);
+    this.ribbon.geometry = buildRoadGeometry(pieces);
+    const arrows: number[] = [];
+    eachArrow(pieces, DRAFTED, (corners) => {
+      for (const [x, z] of corners) arrows.push(x, 0, z);
+    });
+    this.arrows.visible = arrows.length > 0;
+    this.arrows.geometry.dispose();
+    this.arrows.geometry = new THREE.BufferGeometry();
+    this.arrows.geometry.setAttribute('position', new THREE.Float32BufferAttribute(arrows, 3));
   }
 
   /** Same marker count as now: keep drawn positions and glide. Otherwise jump. */

@@ -23,7 +23,7 @@ impl World {
 
     /// Whether the city's era allows building roads of `class`.
     pub fn allows_road(&self, class: RoadClass) -> bool {
-        Era::of_road(class) <= self.era
+        class != RoadClass::OneWayBack && Era::of_road(class) <= self.era
     }
 
     /// Whether the city's era allows painting `zone`. School kinds are never painted.

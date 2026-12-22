@@ -45,6 +45,8 @@ pub enum Need {
     Shops = 7,
     /// Adults without a job.
     Jobs = 8,
+    /// Buildings no car can get to and back from, for one-way streets.
+    CarAccess = 9,
 }
 
 /// One sign: how many are affected in the city, how many of them around `at`, and where the
@@ -124,6 +126,11 @@ impl World {
         let (power, water) = (self.power_stats().waiting, self.water_stats().waiting);
         let any_dark = dark.total > 0;
         let any_dry = dry.total > 0;
+        let mut stranded = Spots::default();
+        for b in self.cut_off_buildings(&self.roads.cut_off()) {
+            stranded.add(self.building_centre(b), 1);
+        }
+        stranded.sign(Need::CarAccess, 1, &mut out);
         dark.sign(Need::Power, 1, &mut out);
         dry.sign(Need::Water, 1, &mut out);
         if !any_dark && power > 0 {

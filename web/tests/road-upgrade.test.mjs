@@ -152,3 +152,26 @@ test('a draft that follows roads says and shows which roads change class (ADR 00
   t.reply(preview(t.messages.at(-1).revision, new Float32Array(), 1000, true));
   assert.doesNotMatch(hint(t), /road to|roads to/, 'no hint when nothing changes class');
 });
+
+test('One-way asks again to turn a street round and warns of buildings it would cut off (ADR 0066)', async () => {
+  const t = await tools();
+  t.pressId('category-roads');
+  t.build('one-way-street');
+  t.pressId('upgrade-road');
+  assert.match(hint(t), /make it a one-way street, again to turn it round/);
+  t.move(50, 3);
+  const segment = new Float32Array([0, 0, 100, 0]);
+  const cutOff = new Float32Array([12, 2, 100, 0, 200, 0]);
+  const answer = { type: 'roadClassPreview', segment, cost: 200, affordable: true };
+  const reply = (more) => t.reply({ ...answer, ...more, revision: t.messages.at(-1).revision });
+  reply({ from: RoadClass.Street, cutOff });
+  const warning = /12 buildings would have no way in or out by car/;
+  assert.match(hint(t), warning);
+  assert.match(t.elements['road-readout'].textContent, warning);
+  assert.deepEqual(t.previews.at(-1), { type: 'cutOff', cutOff });
+
+  t.move(51, 3);
+  reply({ from: RoadClass.OneWayBack, cost: 0 });
+  assert.doesNotMatch(hint(t), warning);
+  assert.match(t.elements['road-readout'].textContent, /Turn it round/);
+});

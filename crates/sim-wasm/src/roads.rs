@@ -46,6 +46,25 @@ impl Sim {
         Some(self.world.draft_cost(points, class)? as f64)
     }
 
+    /// Buildings a one-way road through these points would cut off by car: how many, then
+    /// `[n, x0, y0, …]` per road they stand on; empty = nobody.
+    pub fn draft_cut_off(&mut self, points: &[f32], class: u8) -> Vec<f32> {
+        match RoadClass::from_u8(class) {
+            Some(class) => self.world.write_draft_cut_off(points, class, &mut self.buf),
+            None => self.buf.clear(),
+        }
+        self.buf.clone()
+    }
+
+    /// The same for `set_road_class`.
+    pub fn class_cut_off(&mut self, x: f32, y: f32, class: u8) -> Vec<f32> {
+        match RoadClass::from_u8(class) {
+            Some(class) => self.world.write_class_cut_off(x, y, class, &mut self.buf),
+            None => self.buf.clear(),
+        }
+        self.buf.clone()
+    }
+
     /// Whether the city can pay `cost` dollars now; see `World::can_afford`.
     pub fn can_afford(&self, cost: f64) -> bool {
         self.world.can_afford(cost as i64)

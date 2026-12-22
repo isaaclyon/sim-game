@@ -42,10 +42,12 @@ export type Picture =
       name: 'roads' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
     };
 
-/** The era that unlocks a tool (ADR 0059): the town brings main roads and dense zones. The
+/** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
+ * streets and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
-  if (tool?.kind === 'road' && tool.roadClass === RoadClass.Main) return Era.Town;
+  const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay];
+  if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
   const dense: Zone[] = [Zone.ResidentialHigh, Zone.CommercialHigh, Zone.IndustrialHigh];
   if (tool?.kind === 'zone' && dense.includes(tool.zone)) return Era.Town;
   return Era.Village;
@@ -158,7 +160,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'roads',
     label: 'Roads',
-    tip: 'Streets, tree-lined streets and main roads',
+    tip: 'Streets, tree-lined and one-way streets, and main roads',
     icon: { kind: 'icon', name: 'roads' },
     noun: 'road',
     items: [
@@ -179,8 +181,16 @@ export const CATEGORIES: Category[] = [
         tool: { kind: 'road', roadClass: RoadClass.TreeLined },
       },
       {
+        id: 'one-way-street',
+        group: 'Traffic',
+        label: 'One-way street',
+        tip: 'Two lanes the way you draw it: a street’s width, twice the cars that way. Walkers go both ways.',
+        picture: { kind: 'road', roadClass: RoadClass.OneWay },
+        tool: { kind: 'road', roadClass: RoadClass.OneWay },
+      },
+      {
         id: 'main-road',
-        group: 'Main',
+        group: 'Traffic',
         label: 'Main road',
         tip: 'Two lanes each way and faster; carries long trips.',
         key: 'M',

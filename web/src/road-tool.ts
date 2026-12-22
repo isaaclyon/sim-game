@@ -29,6 +29,7 @@ interface Drawing {
   setAngles(marks: Float32Array | null): void;
   setBulldozePreview(segment: Float32Array): void;
   setUpgradePreview(segment: Float32Array, ok: boolean, cls: number): void;
+  setCutOff(cutOff?: Float32Array): void;
   setGridPreview(
     roads: Float32Array,
     dropped: Float32Array,
@@ -244,7 +245,11 @@ export class RoadTool {
   /** The road a click would change, at its new class's width, and its price. */
   private showUpgrade(msg: Extract<FromWorker, { type: 'roadClassPreview' }>) {
     this.draw.setUpgradePreview(msg.segment, msg.affordable, this.roadClass);
-    this.quote = msg.segment.length > 0 ? { cost: msg.cost, affordable: msg.affordable } : null;
+    this.draw.setCutOff(msg.cutOff);
+    this.quote =
+      msg.segment.length > 0
+        ? { cost: msg.cost, affordable: msg.affordable, cutOff: msg.cutOff?.[0] }
+        : null;
     if (msg.from === null || !this.screen) this.readout.hide();
     else this.readout.upgrade(this.screen, msg.from, this.roadClass, this.quote);
     this.updateHelp();
@@ -274,12 +279,18 @@ export class RoadTool {
       this.draw.setPreview(new Float32Array([pts[0], pts[1], 0, pts[2], pts[3], -1]), at(0), at(1));
     } else
       this.draw.setPreview(msg.stops, n > 1 ? at(0) : null, at(n - 1), this.roadClass, msg.reclass);
+    this.draw.setCutOff(msg.cutOff);
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
     this.refused = this.planAsked && n > 1 && msg.stops.length === 0;
     this.quote =
       this.planAsked && n > 1 && !this.refused
-        ? { cost: msg.cost, affordable: msg.affordable, changes: roadCount(msg.reclass) }
+        ? {
+            cost: msg.cost,
+            affordable: msg.affordable,
+            changes: roadCount(msg.reclass),
+            cutOff: msg.cutOff?.[0],
+          }
         : null;
     this.showReadout(this.planAsked && n > 1 ? '' : null, msg.length, msg.angle);
     this.updateHelp();
@@ -306,7 +317,7 @@ export class RoadTool {
     const metres = `${Math.round(length)} m`;
     const degrees = Number.isNaN(angle) ? '' : `${Math.round(angle)}°`;
     const about = [quoteText(this.quote), title ? metres : '', degrees].filter(Boolean).join(', ');
-    this.readout.show(this.screen, title || metres, about, this.quote?.affordable === false);
+    this.readout.show(this.screen, title || metres, about, this.quote);
   }
 
   private needsControl() {

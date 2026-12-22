@@ -11,63 +11,17 @@ use crate::geometry::{Point, Shape};
 use crate::rng::Rng;
 
 mod check;
+mod class;
 mod join;
+mod reach;
+
+pub use class::{ALLEY_SPEED, MAIN_SPEED, RoadClass, STREET_SPEED};
+use class::{OVERSHOOT, SLOWEST_ENTRY};
 
 pub type NodeId = u32;
 pub type LaneId = u32;
 /// Index of a two-way road; it owns lanes `2k` and `2k + 1`.
 pub type RoadId = u32;
-
-/// Street speed limit, m/s (50 km/h).
-pub const STREET_SPEED: f32 = 13.9;
-/// Main road speed limit, m/s (72 km/h). Also the fastest limit in the game, which the A*
-/// heuristic relies on.
-pub const MAIN_SPEED: f32 = 20.0;
-
-/// What a road is for. Local streets reach places; main roads carry the middle of long trips,
-/// are faster, and win right of way and signals at junctions (ADR 0017).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[repr(u8)]
-pub enum RoadClass {
-    #[default]
-    Street = 0,
-    Main = 1,
-    /// Laid by the sim to reach deep lots (ADR 0017).
-    Alley = 2,
-    /// A street under trees: quieter, and the homes and shops on it are worth more (ADR 0062).
-    TreeLined = 3,
-}
-
-impl RoadClass {
-    pub fn from_u8(v: u8) -> Option<Self> {
-        match v {
-            0 => Some(Self::Street),
-            1 => Some(Self::Main),
-            2 => Some(Self::Alley),
-            3 => Some(Self::TreeLined),
-            _ => None,
-        }
-    }
-
-    /// Whether each direction has two lanes side by side (ADR 0064).
-    pub fn is_four_lane(self) -> bool {
-        self == Self::Main
-    }
-
-    pub fn speed(self) -> f32 {
-        match self {
-            Self::Street | Self::TreeLined => STREET_SPEED,
-            Self::Main => MAIN_SPEED,
-            Self::Alley => ALLEY_SPEED,
-        }
-    }
-}
-/// Nobody creeps onto the next road slower than this, however short it is, m/s.
-const SLOWEST_ENTRY: f32 = 2.5;
-/// A car is this far onto the next road, metres, by the time it first looks along it.
-const OVERSHOOT: f32 = 2.0;
-/// Alley speed limit, m/s (30 km/h). The sim lays alleys to reach deep lots (ADR 0016).
-pub const ALLEY_SPEED: f32 = 8.3;
 
 #[derive(Default, Clone, Serialize, Deserialize)]
 pub struct RoadNetwork {
@@ -233,9 +187,25 @@ impl RoadNetwork {
         self.class[lane as usize / 2]
     }
 
-    /// Whether `lane` has an inner track beside the centre line as well as its outer one.
+    /// The class of `lane`'s road as seen travelling along it: `OneWayBack` is against traffic.
+    pub fn class_along(&self, lane: LaneId) -> RoadClass {
+        let class = self.lane_class(lane);
+        if lane.is_multiple_of(2) {
+            class
+        } else {
+            class.flipped()
+        }
+    }
+
+    /// Whether cars may use `lane`; walkers always may.
+    pub fn drives(&self, lane: LaneId) -> bool {
+        self.class_along(lane) != RoadClass::OneWayBack
+    }
+
+    /// Whether `lane` has an inner track left of its outer one: beside the centre line of a
+    /// main road, or the left lane of a one-way street.
     pub fn has_inner(&self, lane: LaneId) -> bool {
-        self.lane_class(lane).is_four_lane()
+        matches!(self.class_along(lane), RoadClass::Main | RoadClass::OneWay)
     }
 
     /// Whether any active road is a main road.

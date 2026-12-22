@@ -232,6 +232,14 @@
 .lanes .middle::before {
   border-top: 2px solid #f0bd3b;
 }
+.lanes .go::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 30px;
+  width: 18px;
+  background: var(--white);
+  clip-path: polygon(0 36%, 55% 36%, 55% 0, 100% 50%, 55% 100%, 55% 64%, 0 64%);
+}
 .lanes.alley i {
   background: #aba597;
 }

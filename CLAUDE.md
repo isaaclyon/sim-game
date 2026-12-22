@@ -30,7 +30,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   ~60 a real second; the page returns drawn agent buffers with `spareAgents` for the worker
   to refill, so a frame's agents may view a larger buffer (ADR 0003, amended).
 - Roads: `[ax, ay, bx, by, class]` per active rendered segment, class 0 = street, 1 = main road,
-  2 = alley, 3 = tree-lined street (ADR 0062); curves emit multiple segments. Packed in road ID order, not indexed by road ID
+  2 = alley, 3 = tree-lined street (ADR 0062), 4 = one-way street from a
+  to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017).
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
@@ -40,9 +41,13 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   tombstone slots.
 - Road class clicks (ADR 0050): `setRoadClass` gives the road nearest `[x, y]` in bulldoze
   reach a class in place, as drawing over it would (ADR 0048); command logs write it as
-  `class x y main` (words `street`, `main`, `alley`, `treelined`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
+  `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
+- One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
+  `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way draft would leave buildings
+  without a way in or out by car: how many, then `[n, x0, y0, …]` per road they stand on. The
+  upgrade preview's `segment` runs the way cars will go.
 - Signals: `[x, y, heading, state]` per signalised approach (`SIGNAL_STRIDE`), state 0 = red,
   1 = green, 2 = protected-left green.
 - Road drafts: `previewRoad` and `buildRoad` send raw `[x, y, snap]` points (start, a curve's

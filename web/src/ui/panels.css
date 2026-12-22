@@ -350,6 +350,19 @@
   gap: 10px;
   text-align: center;
 }
+/* What a one-way street would cut off: under the rest, however wide that is. */
+.readout:has(.caution) {
+  flex-wrap: wrap;
+  max-width: 340px;
+}
+.readout .caution {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  white-space: normal;
+}
 .readout .change small {
   margin-top: 5px;
 }

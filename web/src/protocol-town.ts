@@ -11,6 +11,8 @@ export const Need = {
   HighSchool: 6,
   Shops: 7,
   Jobs: 8,
+  /** Buildings one-way streets leave without a way in or out by car (ADR 0066). */
+  CarAccess: 9,
 } as const;
 export type Need = (typeof Need)[keyof typeof Need];
 

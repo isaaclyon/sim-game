@@ -7,7 +7,7 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
 - [x] Four-lane main roads: merged, with bends, alleys and `?test`
 - [x] **1. Driving that looks like driving.** Cars follow a curve through a junction, slow for it,
       brake for queues and lights at a believable rate, and pull away again
-- [ ] **2. One-way streets** (town era), with a warning for buildings they cut off
+- [x] **2. One-way streets** (town era), with a warning for buildings they cut off
 - [ ] **3. Service budgets.** Pay more or less for each service and get more or less of it
 - [ ] **4. Mixed-use zoning.** Shops on the ground floor, homes above
 - [ ] **5. Walking and cycling.** Pedestrian streets, then bikes if there is time
@@ -30,3 +30,15 @@ Newest last. What was built, what was checked, what surprised me, what is left.
 - A review found cars and fire trucks could still be in a junction after their reservation ran
   out, and that cars braked instantly onto slower roads. Both fixed, with tests.
 - The reviewer read code and ran tests but did not look at the game; only I did that. Worth your own look.
+
+**2. One-way streets.** Built, [ADR 0066](adrs/0066-one-way-streets.md).
+- A street with both lanes going the way you draw it, $12 a metre, from the town era. Click it with
+  Upgrade to turn it round, for free. The grid tool alternates directions like Manhattan.
+- If it would leave buildings with no way in or out by car, the preview says how many and paints
+  their roads yellow. You can build it anyway; a "Cut off by car" sign then points to them.
+- Checked in the game: lane arrows, cars using both lanes, a curve, turning a street round,
+  stranding nine houses on purpose. Older saved sessions replay exactly as before.
+- Left for you to judge: the price, and whether the arrows are too many or too few.
+- A review found drivers could be stuck for good behind a street turned one-way, and parents set
+  off for schools no car could reach. Now they find other work or walk. Tested both ways round. The
+  reviewer read code only and did not look at the game.

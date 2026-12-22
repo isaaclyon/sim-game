@@ -2,7 +2,7 @@
 
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
-import { gridPreview, rawDraft, roadPreview } from './drafts';
+import { found, gridPreview, rawDraft, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import { readBuilding, readCitizen } from './inspect-worker';
 import { OverlaySender } from './overlay-worker';
@@ -405,7 +405,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const cost = segment.length > 0 ? (sim?.class_cost(msg.x, msg.y, msg.class) ?? null) : null;
       const affordable = cost !== null && !!sim?.can_afford(cost);
       const from = (sim?.class_from(msg.x, msg.y, msg.class) ?? null) as RoadClass | null;
-      post({ type: 'roadClassPreview', segment, from, cost, affordable, revision: msg.revision }, [
+      const cutOff = found(sim?.class_cut_off(msg.x, msg.y, msg.class));
+      const { revision } = msg;
+      post({ type: 'roadClassPreview', segment, from, cost, affordable, revision, ...cutOff }, [
         segment.buffer,
       ]);
       break;

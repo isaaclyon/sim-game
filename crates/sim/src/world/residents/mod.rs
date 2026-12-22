@@ -27,7 +27,11 @@ pub(super) struct Residents {
     /// Active residents with an assigned job; changes only where `Citizens::job` does.
     pub employed: u32,
     pub connectivity_version: Option<u32>,
+    /// Per node, the lowest node cars can get to and back from.
     pub component: Vec<u32>,
+    /// The same on foot, worked out again after a load.
+    #[serde(skip)]
+    pub walk_component: Vec<u32>,
     pub arrivals: BinaryHeap<Reverse<(u64, HomeId)>>,
     pub activities: BinaryHeap<Reverse<(u64, CitizenId)>>,
     pub searches: BinaryHeap<Reverse<(u64, CitizenId)>>,
@@ -57,6 +61,7 @@ impl Residents {
             employed: 0,
             connectivity_version: None,
             component: Vec::new(),
+            walk_component: Vec::new(),
             arrivals: BinaryHeap::new(),
             activities: BinaryHeap::new(),
             searches: BinaryHeap::new(),

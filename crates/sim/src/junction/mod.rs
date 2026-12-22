@@ -110,6 +110,9 @@ pub struct Junctions {
     /// out-lane) on the junction circle; see `chord_start` and `chord_end`.
     chord_in: Vec<f32>,
     chord_out: Vec<f32>,
+    /// How far round the circle those of the inner track are. Derived, not saved.
+    #[serde(skip)]
+    inner_shift: Vec<f32>,
     /// Where a front car that isn't cleared must stop: the lane end, or the stop line if the
     /// lane ends at a junction.
     pub stop: Vec<f32>,
@@ -167,7 +170,7 @@ impl Junctions {
             .collect();
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
         let side = |l: usize| {
-            if net.has_inner(l as LaneId) {
+            if net.lane_class(l as LaneId) == RoadClass::Main {
                 OUTER_ANGLE
             } else {
                 LANE_ANGLE
@@ -182,6 +185,7 @@ impl Junctions {
             .enumerate()
             .map(|(l, &h)| wrap(h - side(l)))
             .collect();
+        self.measure_tracks(net);
         let old_control = std::mem::take(&mut self.control);
         let old_groups = std::mem::take(&mut self.groups);
         self.control = (0..nodes as NodeId)

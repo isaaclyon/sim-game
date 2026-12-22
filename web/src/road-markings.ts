@@ -2,11 +2,13 @@
 // - main road (lane centres at ±1.5 and ±4.5 m, ADR 0064): double solid yellow centre line, a
 //   dashed white line between the two lanes of each direction, solid white edge lines;
 // - street, tree-lined or not: one dashed yellow centre line;
+// - one-way street: a dashed white line between its two lanes, and arrows (`road-arrows.ts`);
 // - alley: no paint.
 // Paint stops short of junctions where three or more roads meet, so crossings read as open.
 // Where two meet at a bend, lines meet inside it and run round the outside.
 import * as THREE from 'three';
 import { MARKINGS } from './palette.ts';
+import { eachArrow, isOneWay, PAINTED } from './road-arrows.ts';
 import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { roadHalfWidth } from './road-widths.ts';
 
@@ -131,7 +133,7 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
       for (const o of [-EDGE, EDGE]) solid(o, EDGE_LINE, EDGE_PAINT);
     }
     for (const o of cls === MAIN ? [-DIVIDER, DIVIDER] : [0]) {
-      const color = cls === MAIN ? EDGE_PAINT : CENTRE;
+      const color = cls === MAIN || isOneWay(cls) ? EDGE_PAINT : CENTRE;
       const first = Math.floor((start + from(o)) / DASH_PERIOD);
       for (let k = first; k * DASH_PERIOD < start + to(o); k++) {
         const s0 = k * DASH_PERIOD - start;
@@ -139,6 +141,15 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
       }
     }
   }
+
+  eachArrow(segments, PAINTED, (corners) => {
+    const j = positions.length / 3;
+    for (const [x, z] of corners) {
+      positions.push(x, 0, z);
+      rgb.push(EDGE_PAINT.r, EDGE_PAINT.g, EDGE_PAINT.b);
+    }
+    indices.push(j, j + 1, j + 2);
+  });
 
   const geometry = new THREE.BufferGeometry();
   geometry.setIndex(indices);

@@ -31,7 +31,7 @@ impl RoadNetwork {
     }
 
     /// Joins the two roads at `n` into the lower-numbered one if they are straight, of one
-    /// class and in line. The other is removed and `n` is left unused. Cars on either road are
+    /// class (and one direction) and in line. The other is removed and `n` is left unused. Cars on either road are
     /// the caller's to deal with, as for `split_road`.
     pub(crate) fn join_straight(&mut self, n: NodeId) -> Option<Joined> {
         let at: Vec<RoadId> = self
@@ -46,7 +46,8 @@ impl RoadNetwork {
         };
         if self.control[kept as usize].is_some()
             || self.control[removed as usize].is_some()
-            || self.class[kept as usize] != self.class[removed as usize]
+            || self.class_along(self.lane_into(kept, n))
+                != self.class_along(self.lane_into(removed, n) ^ 1)
         {
             return None;
         }
