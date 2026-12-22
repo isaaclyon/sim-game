@@ -588,8 +588,8 @@ The village becomes a town, with councilors as an optional helper for players wh
   a village; 1,500 residents unlock the town era, which brings main roads and dense zones.
   Roads follow the city's era; each building keeps the era it was built in.
 - **Era zones.** Farms are a village-era zone: fields and barns around the edge of town that
-  supply early jobs. The town era unlocks offices (clean jobs, no pollution) and mixed-use
-  (shops below, flats above) for main streets.
+  supply early jobs. The town era unlocks offices (clean jobs, no pollution).
+  Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.
 - **Gradual redevelopment.** Village buildings stay until demand replaces them with town-era
   ones. Mark buildings or areas as heritage to protect them.
 - **Era-tied transit.** The town era brings buses and trams, with simple stops and lines.

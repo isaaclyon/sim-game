@@ -112,6 +112,9 @@ export interface Building extends Place {
   capacity: number;
   /** People living here or employees assigned here, including those currently elsewhere. */
   occupied: number;
+  /** Jobs and assigned workers; the shops' under flats (ADR 0067), 0 for other homes. */
+  jobs: number;
+  workers: number;
   closing: boolean;
   /** Starter power or its grid covers it (ADR 0041); if not, its vacancies stay empty. */
   powered: boolean;

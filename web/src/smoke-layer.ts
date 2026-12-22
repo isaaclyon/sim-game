@@ -2,7 +2,7 @@
 // shrink away. Display only, like the haze (ADR 0037): no sim state, timed by the clock alone.
 // Each puff's place is a pure function of time, so there is nothing to step or save.
 import * as THREE from 'three';
-import { smokestack } from './building-kit/kit.ts';
+import { isIndustry, smokestack } from './building-kit/kit.ts';
 import { RISE_SECONDS } from './building-kit/layer.ts';
 import type { Pt } from './building-kit/polygon.ts';
 import { COAL_CHIMNEY } from './coal-plant.ts';
@@ -97,7 +97,7 @@ export class SmokeLayer {
     const next = new Map<number, Stack>();
     for (let o = 0, i = 0; o < data.length; o += 6 + 2 * data[o + 5], i++) {
       const [zone, height, roof, front, era, n] = data.subarray(o, o + 6);
-      if (zone < 5) continue;
+      if (!isIndustry(zone)) continue;
       const known = this.stacks.get(ids[i]);
       if (known) {
         next.set(ids[i], known);

@@ -3,6 +3,7 @@ use crate::citizen::Education;
 use crate::rng::Rng;
 use crate::road::RoadNetwork;
 use crate::world::SchoolKind;
+use crate::zone::Zone;
 use crate::{Command, Config};
 
 /// A 4 × 1 row of 120 m blocks: homes in the first, `other` in the last.
@@ -36,7 +37,7 @@ fn advance(w: &mut World, ticks: u32) {
 fn homes(w: &World) -> Vec<BuildingId> {
     w.buildings
         .active_buildings()
-        .filter(|&b| is_home(w.buildings.zone[b as usize]))
+        .filter(|&b| w.buildings.zone[b as usize].is_home())
         .collect()
 }
 

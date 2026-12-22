@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { along, clip, convex, edge, type Pt } from '../building-kit/polygon.ts';
+import { Zone } from '../protocol.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { boundary } from './boundary.ts';
 import { commercialGeometry } from './commercial.ts';
@@ -26,6 +27,7 @@ export function lotGeometry(
   roads: Clearance,
   surface = mb,
 ) {
+  if (b.zone === Zone.Mixed) return commercialGeometry(mb, surface, lot, b, roads);
   if (b.zone >= 5) return industrialGeometry(mb, surface, lot, b, roads);
   if (b.zone >= 3) return commercialGeometry(mb, surface, lot, b, roads);
   const rand = seeded(b.ring);

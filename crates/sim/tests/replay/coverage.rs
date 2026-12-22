@@ -44,7 +44,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
 
 /// Every option a command can carry, read from each enum's own numbering.
 fn every_option() -> BTreeSet<String> {
-    let all = |f: &dyn Fn(u8) -> Option<String>| (0..=u8::MAX).map_while(f).collect::<Vec<_>>();
+    let all = |f: &dyn Fn(u8) -> Option<String>| (0..=u8::MAX).filter_map(f).collect::<Vec<_>>();
     let mut out: BTreeSet<String> = ["fires true", "fires false"].map(String::from).into();
     out.extend(all(&|v| PlantKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));

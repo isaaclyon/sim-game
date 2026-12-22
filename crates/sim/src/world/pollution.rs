@@ -187,7 +187,7 @@ impl World {
     /// falls below that (ADR 0037, 0060). Mean land value over the lot's zone cells.
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
-            Zone::ResidentialLow | Zone::ResidentialHigh => RESIDENTIAL_LAND_PEOPLE,
+            Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => RESIDENTIAL_LAND_PEOPLE,
             Zone::CommercialLow | Zone::CommercialHigh => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };

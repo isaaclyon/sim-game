@@ -48,7 +48,12 @@ export type Picture =
 export function unlockEra(tool: Tool | null): Era {
   const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
-  const dense: Zone[] = [Zone.ResidentialHigh, Zone.CommercialHigh, Zone.IndustrialHigh];
+  const dense: Zone[] = [
+    Zone.ResidentialHigh,
+    Zone.CommercialHigh,
+    Zone.IndustrialHigh,
+    Zone.Mixed,
+  ];
   if (tool?.kind === 'zone' && dense.includes(tool.zone)) return Era.Town;
   return Era.Village;
 }
@@ -278,6 +283,14 @@ export const CATEGORIES: Category[] = [
       zone('Homes', 'apartments', 'Apartments', Zone.ResidentialHigh, 'Z twice', 'Dense homes.'),
       zone('Shops', 'small-shops', 'Small shops', Zone.CommercialLow, 'X', 'Corner shops.'),
       zone('Shops', 'stores', 'Stores', Zone.CommercialHigh, 'X twice', 'Big stores.'),
+      zone(
+        'Shops',
+        'flats-over-shops',
+        'Flats over shops',
+        Zone.Mixed,
+        'X 3 times',
+        'Dense homes with shops below.',
+      ),
       zone('Industry', 'light-industry', 'Light industry', Zone.IndustrialLow, 'C', 'Workshops.'),
       zone(
         'Industry',

@@ -143,7 +143,7 @@ impl Lots {
 
     /// The most common zone among the lot's cells; ties go to the lower zone value.
     pub fn zone(&self, lot: LotId, grid: &ZoneGrid) -> Zone {
-        let mut counts = [0u32; 7];
+        let mut counts = [0u32; Zone::Mixed as usize + 1];
         for &c in self.cells(lot) {
             counts[grid.zone(c) as usize] += 1;
         }

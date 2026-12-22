@@ -4,7 +4,7 @@
 // file per use: houses, flats, shops, stores, industry (workshops) and factories. Village
 // buildings draw from their own cottage, shop and workshop lists (ADR 0059).
 import * as THREE from 'three';
-import { Era } from '../protocol.ts';
+import { Era, Zone } from '../protocol.ts';
 import { FACTORIES } from './factories.ts';
 import { FLATS } from './flats.ts';
 import { HOUSES, VILLAGE_HOUSES } from './houses.ts';
@@ -18,6 +18,7 @@ import {
 } from './industry.ts';
 import { LIGHT_SEED, lightSchedule } from './lights.ts';
 import type { MeshBuilder } from './mesh.ts';
+import { MIXED } from './mixed.ts';
 import { type Archetype, type Building, seeded } from './parts.ts';
 import { obb } from './polygon.ts';
 import { SHOPS, VILLAGE_SHOPS } from './shops.ts';
@@ -54,7 +55,8 @@ const DESIGN_SEED = 0x64657369;
 
 function design(b: Building): Archetype {
   const lists = b.era === Era.Village ? VILLAGE_DESIGNS : DESIGNS;
-  const list = lists[Math.min(Math.max(Math.round(b.zone), 1), 6) - 1];
+  const list =
+    b.zone === Zone.Mixed ? MIXED : lists[Math.min(Math.max(Math.round(b.zone), 1), 6) - 1];
   return list[Math.floor(seeded(b.ring, DESIGN_SEED)() * list.length)];
 }
 
@@ -69,11 +71,15 @@ export function building(mb: MeshBuilder, b: Building, style: Style) {
   mb.lightSchedule = [0, 0];
 }
 
+/** Workshops and factories, the only uses with chimneys. */
+export const isIndustry = (zone: number) =>
+  zone === Zone.IndustrialLow || zone === Zone.IndustrialHigh;
+
 /**
  * The chimney an industrial building draws, if any: the sim's roof choice 3 gives one. Shared
  * with the smoke layer so puffs leave the drawn stack.
  */
 export function smokestack(b: Building): Smokestack | null {
-  if (b.zone < 5 || !hasStack(b)) return null;
+  if (!isIndustry(b.zone) || !hasStack(b)) return null;
   return (design(b) as Works).stack(b, obb(b.ring));
 }

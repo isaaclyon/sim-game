@@ -60,6 +60,9 @@ pub struct BuildingView {
     pub zone: u8,
     pub capacity: u32,
     pub occupied: u32,
+    /// Jobs and workers; the shops' under flats (ADR 0067), 0 for other homes.
+    pub jobs: u32,
+    pub workers: u32,
     pub closing: bool,
     pub powered: bool,
     /// Has water, or is low density and does not need it (ADR 0052).
@@ -87,6 +90,8 @@ impl Sim {
             zone: b.zone as u8,
             capacity: b.capacity,
             occupied: b.occupied,
+            jobs: b.jobs,
+            workers: b.workers,
             closing: b.closing,
             powered: self.world.building_powered(id),
             watered: self.world.building_watered(id),

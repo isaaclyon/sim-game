@@ -35,6 +35,7 @@ const BUILDINGS: Record<number, [number, number, number, number]> = {
   [Zone.ResidentialHigh]: [16, 12, 18, 0],
   [Zone.CommercialLow]: [11, 10, 4, 0],
   [Zone.CommercialHigh]: [18, 14, 20, 0],
+  [Zone.Mixed]: [16, 12, 16, 0],
   [Zone.IndustrialLow]: [20, 14, 7, 1],
   [Zone.IndustrialHigh]: [26, 18, 11, 2],
 };

@@ -94,7 +94,7 @@ export function zoneHelpText(zone: Zone | null) {
   if (zone === null) return '';
   if (zone === Zone.None)
     return 'Click a block or drag a rectangle to remove zoning. Esc or right-click stops.';
-  return 'Click a block to fill it, or drag a rectangle to paint. Press the zone key again for the other density. Esc or right-click stops.';
+  return 'Click a block to fill it, or drag a rectangle to paint. Press the zone key again for the next kind. Esc or right-click stops.';
 }
 
 /** What an item costs, for its tooltip: build cost and upkeep, or Free; null for roads and

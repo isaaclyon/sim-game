@@ -429,10 +429,7 @@ impl World {
         let mut seen = vec![[false; 2]; src.boost.len()];
         for b in self.buildings.active_buildings() {
             let i = b as usize;
-            let home = matches!(
-                self.buildings.zone[i],
-                Zone::ResidentialLow | Zone::ResidentialHigh
-            );
+            let home = self.buildings.zone[i].is_home();
             let Some(node) = self.building_node(b).filter(|_| home) else {
                 continue;
             };

@@ -3,7 +3,8 @@
 export const LIGHT_SEED = 0x4c494748;
 
 export function lightSchedule(zone: number, random: () => number): [number, number] {
-  const use = Math.floor((zone - 1) / 2);
+  // Flats over shops (zone 9) keep the hours of homes.
+  const use = zone === 9 ? 0 : Math.floor((zone - 1) / 2);
   if (random() >= [0.7, 0.45, 0.15][use]) return [0, 0];
   const on = 17 + random() * 2;
   // A few night owls and overnight businesses remain lit until dawn.

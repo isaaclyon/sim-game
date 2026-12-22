@@ -235,6 +235,8 @@ impl Buildings {
                 }
             }
             Zone::CommercialHigh => 4.0 * (3 + rng.below(5)) as f32,
+            // Shops, then three to six floors of flats.
+            Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
             Zone::IndustrialLow | Zone::IndustrialHigh => {
                 let base = if lots.frontage[l] < 24.0 {
                     4.0

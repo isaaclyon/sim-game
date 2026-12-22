@@ -71,6 +71,8 @@ export function readBuilding(s: Sim, id: number): Building | null {
     zone: v.zone as Building['zone'],
     capacity: v.capacity,
     occupied: v.occupied,
+    jobs: v.jobs,
+    workers: v.workers,
     closing: v.closing,
     powered: v.powered,
     watered: v.watered,

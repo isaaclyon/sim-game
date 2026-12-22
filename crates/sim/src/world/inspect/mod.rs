@@ -73,6 +73,10 @@ pub struct BuildingInfo {
     pub zone: Zone,
     pub capacity: u32,
     pub occupied: u32,
+    /// Jobs and assigned workers: the same two numbers for a workplace, the shops' under
+    /// flats (ADR 0067), 0 for other homes.
+    pub jobs: u32,
+    pub workers: u32,
     pub closing: bool,
     /// Taxes it pays now, in cents per clock hour, and the adults or filled jobs paying them.
     pub tax_cents: u32,
@@ -89,7 +93,7 @@ impl World {
             return None;
         }
         let zone = self.buildings.zone[i];
-        let (capacity, occupied) = if matches!(zone, Zone::ResidentialLow | Zone::ResidentialHigh) {
+        let (capacity, occupied) = if zone.is_home() {
             // Homes are appended in building ID order, as in closure processing.
             let start = self.homes.building.partition_point(|&home| home < b);
             let end = self.homes.building.partition_point(|&home| home <= b);
@@ -111,6 +115,8 @@ impl World {
             zone,
             capacity,
             occupied,
+            jobs: self.residents.jobs[i],
+            workers: self.residents.workers[i],
             closing: self.building_closing(b),
             tax_cents,
             payers,

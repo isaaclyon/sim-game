@@ -5,7 +5,6 @@
 use super::World;
 use crate::building::{BuildingId, NO_LOT};
 use crate::pollution::{POLLUTION_CELL, Sources};
-use crate::zone::Zone;
 
 /// Cents an adult pays per clock hour on worthless and on the best land; linear between.
 const HOME_TAX: (u32, u32) = (50, 400);
@@ -36,52 +35,45 @@ fn home_rate(land: u8) -> u32 {
     least + ((most - least) * u32::from(land) + 127) / 255
 }
 
-fn is_home(zone: Zone) -> bool {
-    zone.is_home()
-}
-
-fn is_shop(zone: Zone) -> bool {
-    matches!(zone, Zone::CommercialLow | Zone::CommercialHigh)
-}
-
 impl World {
-    /// Per building ID: the cents it pays per clock hour, and how many adults or jobs pay them.
-    fn tax_by_building(&self) -> Vec<(u32, u32)> {
+    /// Every payment: the building it comes from, the cents per clock hour, and whether an
+    /// adult pays it at home. Shops under flats pay as both (ADR 0067).
+    fn each_tax(&self, mut pay: impl FnMut(BuildingId, u32, bool)) {
         let mut rates = vec![0; self.buildings.active.len()];
         for b in self.buildings.active_buildings() {
             if let Some(land) = self.home_land(b) {
                 rates[b as usize] = home_rate(land);
             }
         }
-        let mut tax = vec![(0, 0); rates.len()];
-        let mut pay = |b: BuildingId, cents: u32| {
-            let t = &mut tax[b as usize];
-            *t = (t.0 + cents, t.1 + 1);
-        };
         let people = &self.citizens;
         for i in 0..people.active.len() {
             if !people.active[i] || people.child[i] {
                 continue;
             }
             let home = self.home_building(i as u32);
-            pay(home, rates[home as usize]);
+            pay(home, rates[home as usize], true);
             if let Some(job) = people.job[i] {
-                pay(job, JOB_TAX[people.education[i] as usize]);
+                pay(job, JOB_TAX[people.education[i] as usize], false);
             }
         }
+    }
+
+    /// Per building ID: the cents it pays per clock hour, and how many adults or jobs pay them.
+    fn tax_by_building(&self) -> Vec<(u32, u32)> {
+        let mut tax = vec![(0, 0); self.buildings.active.len()];
+        self.each_tax(|b, cents, _| {
+            let t = &mut tax[b as usize];
+            *t = (t.0 + cents, t.1 + 1);
+        });
         tax
     }
 
     /// Cents per clock hour from homes and from jobs.
     pub(super) fn tax_totals(&self) -> (i64, i64) {
         let (mut homes, mut jobs) = (0i64, 0i64);
-        for (b, (cents, _)) in self.tax_by_building().into_iter().enumerate() {
-            if is_home(self.buildings.zone[b]) {
-                homes += i64::from(cents);
-            } else {
-                jobs += i64::from(cents);
-            }
-        }
+        self.each_tax(|_, cents, home| {
+            *if home { &mut homes } else { &mut jobs } += i64::from(cents)
+        });
         (homes, jobs)
     }
 
@@ -89,6 +81,7 @@ impl World {
     /// there: the inspector reads it every frame.
     pub(super) fn building_tax(&self, b: BuildingId) -> (u32, u32) {
         let people = &self.citizens;
+        let mut tax = (0, 0);
         if let Some(land) = self.home_land(b) {
             // Homes are appended in building ID order, as in `building_info`.
             let start = self.homes.building.partition_point(|&home| home < b);
@@ -99,11 +92,14 @@ impl World {
                 .flat_map(|hh| &self.households.members[hh as usize])
                 .filter(|&&c| people.active[c as usize] && !people.child[c as usize])
                 .count() as u32;
-            return (adults * home_rate(land), adults);
+            tax = (adults * home_rate(land), adults);
+            if self.residents.workers[b as usize] == 0 {
+                return tax;
+            }
         }
         (people.job.iter().enumerate())
             .filter(|&(i, &job)| job == Some(b) && people.active[i])
-            .fold((0, 0), |(cents, jobs), (i, _)| {
+            .fold(tax, |(cents, jobs), (i, _)| {
                 (cents + JOB_TAX[people.education[i] as usize], jobs + 1)
             })
     }
@@ -111,7 +107,7 @@ impl World {
     /// Land value under home `b`, `0..=255`; None for anything else.
     fn home_land(&self, b: BuildingId) -> Option<u8> {
         let i = b as usize;
-        (is_home(self.buildings.zone[i]) && self.buildings.lot[i] != NO_LOT)
+        (self.buildings.zone[i].is_home() && self.buildings.lot[i] != NO_LOT)
             .then(|| self.lot_land(self.buildings.lot[i]))
     }
 
@@ -171,7 +167,7 @@ impl World {
         };
         self.buildings.active_buildings().any(|b| {
             let lot = self.buildings.lot[b as usize];
-            is_shop(self.buildings.zone[b as usize])
+            self.buildings.zone[b as usize].is_shop()
                 && lot != NO_LOT
                 && (self.lot_cells(lot).iter()).any(|&s| cells.iter().any(|&c| near(s, c)))
         })
@@ -185,7 +181,7 @@ impl World {
         let mut d = vec![u32::MAX / 2; p.len()];
         for b in self.buildings.active_buildings() {
             let lot = self.buildings.lot[b as usize];
-            if is_shop(self.buildings.zone[b as usize]) && lot != NO_LOT {
+            if self.buildings.zone[b as usize].is_shop() && lot != NO_LOT {
                 for c in self.lot_cells(lot) {
                     d[c] = 0;
                 }
@@ -251,7 +247,7 @@ impl World {
         let tax = self.tax_by_building();
         for b in self.buildings.active_buildings() {
             let i = b as usize;
-            let (least, most) = if is_home(self.buildings.zone[i]) {
+            let (least, most) = if self.buildings.zone[i].is_home() {
                 HOME_TAX
             } else {
                 (JOB_TAX[0], JOB_TAX[3])
@@ -260,7 +256,9 @@ impl World {
             let level = if payers == 0 {
                 -1.0
             } else {
-                (cents as f32 / payers as f32 - least as f32) / (most - least) as f32
+                // Jobs under flats can pull the mean below what a home pays.
+                let mean = cents as f32 / payers as f32;
+                ((mean - least as f32) / (most - least) as f32).clamp(0.0, 1.0)
             };
             let mut outline = |ring: &[crate::geometry::Point]| {
                 out.extend([level, ring.len() as f32]);

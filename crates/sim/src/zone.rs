@@ -22,6 +22,8 @@ pub enum Zone {
     PrimarySchool = 7,
     /// A placed high school's building (ADR 0055). Never painted.
     HighSchool = 8,
+    /// Flats over shops (ADR 0067): people live there, work there and shop there.
+    Mixed = 9,
 }
 
 impl Zone {
@@ -34,13 +36,25 @@ impl Zone {
             4 => Zone::CommercialHigh,
             5 => Zone::IndustrialLow,
             6 => Zone::IndustrialHigh,
+            9 => Zone::Mixed,
             _ => return None,
         })
     }
 
     /// Somewhere people live.
     pub fn is_home(self) -> bool {
-        matches!(self, Zone::ResidentialLow | Zone::ResidentialHigh)
+        matches!(
+            self,
+            Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed
+        )
+    }
+
+    /// Somewhere people shop.
+    pub fn is_shop(self) -> bool {
+        matches!(
+            self,
+            Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed
+        )
     }
 
     /// A placed school's building rather than a zoned use (ADR 0055).
@@ -52,7 +66,7 @@ impl Zone {
     pub fn is_dense(self) -> bool {
         matches!(
             self,
-            Zone::ResidentialHigh | Zone::CommercialHigh | Zone::IndustrialHigh
+            Zone::ResidentialHigh | Zone::CommercialHigh | Zone::IndustrialHigh | Zone::Mixed
         )
     }
 }

@@ -7,6 +7,7 @@ import {
   type Place,
   Site,
   type Station,
+  Zone,
 } from '../protocol';
 import { COMPLAINT_WORDS, cents, fmt, moodText } from './figures';
 import type { IconName } from './icons';
@@ -71,8 +72,12 @@ const PLACES = [
   'factory',
   'primary school',
   'high school',
+  'shop with flats above',
 ];
 const place = (p: Place) => PLACES[p.zone] ?? 'building';
+/** Where someone lives, as their card says it. */
+const homeWords = (p: Place) =>
+  p.zone === Zone.Mixed ? 'A flat over a shop' : `${p.zone === 2 ? '' : 'A '}${place(p)}`;
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const surname = (name: string) => name.split(' ').slice(1).join(' ');
 
@@ -142,7 +147,7 @@ export function citizenCard(c: Citizen): Card {
   const under = trip(c);
   if (c.resident) {
     if (!under) facts.push(['Now', doing(c)]);
-    facts.push(['Lives in', c.home ? `${c.home.zone === 2 ? '' : 'A '}${place(c.home)}` : 'none']);
+    facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
     else facts.push(['Works at', c.job ? `A ${place(c.job)}` : 'No job']);
     if (c.commute > 0 && c.job) facts.push(['Usual commute', `${c.commute} min`]);
@@ -219,6 +224,7 @@ function trouble(b: Building): string | null {
 
 /** `The Moreno house` when everyone in it shares a name. */
 function homeTitle(b: Building): string {
+  if (b.zone === Zone.Mixed) return 'Flats over shops';
   if (b.zone !== 1) return 'Apartments';
   const names = new Set(b.people.map((c) => surname(c.name)));
   if (!b.occupied) return 'Empty house';
@@ -229,7 +235,7 @@ function homeTitle(b: Building): string {
 
 /** The card for a building: who is there, then what its spot and its people bring in. */
 export function buildingCard(b: Building): Card {
-  const home = b.zone === 1 || b.zone === 2;
+  const home = b.zone === 1 || b.zone === 2 || b.zone === Zone.Mixed;
   const free = b.capacity - b.occupied;
   const facts: [string, string][] = [];
   let sub: string;
@@ -240,8 +246,13 @@ export function buildingCard(b: Building): Card {
     sub = `${fmt(b.pupils)} of ${fmt(b.seats)} seats taken`;
     facts.push(['Teachers', `${fmt(b.occupied)} of ${fmt(b.capacity)}`]);
   } else sub = `${fmt(b.occupied)} of ${fmt(b.capacity)} jobs filled`;
+  const mixed = b.zone === Zone.Mixed;
+  if (mixed) facts.push(['Shop jobs filled', `${fmt(b.workers)} of ${fmt(b.jobs)}`]);
   facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);
-  if (b.payers > 1) facts.push([home ? 'Per adult' : 'Per job', cents(b.taxCents / b.payers)]);
+  if (b.payers > 1) {
+    const each = mixed ? 'Per adult or job' : home ? 'Per adult' : 'Per job';
+    facts.push([each, cents(b.taxCents / b.payers)]);
+  }
   return {
     title: home ? homeTitle(b) : capital(place(b)),
     sub,
