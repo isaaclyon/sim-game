@@ -23,7 +23,8 @@ line where it crosses any height is exact, and every reader gets the same answer
   saved. It never changes: no command digs. A later generator cannot move the river under a city.
 - **The river is all ground below `EDGE`** (-2.4 m). The land falls gently and evenly to that line
   for 24 m and past it, which keeps the 16 m grid from showing in the outline. The sim traces the
-  outline once; lots are cut with it and the page draws it. Its surface is at -3.2 m.
+  outline once; lots are cut with it and the page draws it. How deep the water looks is the page's
+  business.
 - **The generator promises a town site**: a dry square at least 700 m across that holds the middle
   of the map, with the river along one side. The river crosses the whole map, north to south or west
   to east, 84 to 116 m wide.

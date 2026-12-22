@@ -1,0 +1,83 @@
+//! Cities beside a river, and what the page draws of the river and its bridges (ADR 0074).
+
+use super::{Config, World};
+use crate::geometry::Shape;
+use crate::land::{Land, Refusal};
+use crate::road::RoadClass;
+use crate::snap::{self, Join};
+
+/// Floats per bridge in `write_bridges`.
+pub const BRIDGE_STRIDE: usize = 5;
+
+impl World {
+    /// A fresh city beside a river the seed makes, on a map like `empty`'s.
+    pub fn river(cfg: Config, cols: u32, rows: u32) -> Self {
+        let mut world = Self::empty(cfg, cols, rows);
+        world.land = Land::river(world.cfg.seed, world.bounds());
+        world
+    }
+
+    /// `[ax, ay, bx, by, class]` per bridge: the straight part of a road that stands over the
+    /// river, bank to bank. Changes nothing.
+    pub fn write_bridges(&self, out: &mut Vec<f32>) {
+        out.clear();
+        let mut spans = Vec::new();
+        for road in self.roads.active_roads() {
+            spans.clear();
+            self.land.write_bridges(self.roads.shape(road), &mut spans);
+            let class = f32::from(self.roads.road_class(road) as u8);
+            for [a, b] in &spans {
+                out.extend([a.0, a.1, b.0, b.1, class]);
+            }
+        }
+    }
+
+    /// What the land makes of the road through guided raw points (as `write_road_draft`): why
+    /// it refuses it, if it does (`Refusal`, else 0), then `[ax, ay, bx, by, class]` per
+    /// bridge it would build. For one point, whether a road could start there. Changes nothing.
+    pub fn write_draft_bridges(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) {
+        out.clear();
+        out.push(0.0);
+        let shape = match self.draft(raw).points[..] {
+            [p] => {
+                out[0] = self.no_start(p).map_or(0.0, |why| f32::from(why as u8));
+                return;
+            }
+            [a, b] => Shape {
+                a,
+                b,
+                control: None,
+            },
+            [a, c, b] => Shape {
+                a,
+                b,
+                control: Some(c),
+            },
+            _ => return,
+        };
+        match self.plan_road(shape, class) {
+            Ok(plan) => {
+                let mut spans = Vec::new();
+                for (leg, _) in plan.new_legs(&self.roads) {
+                    self.land.write_bridges(leg, &mut spans);
+                }
+                for [a, b] in spans {
+                    out.extend([a.0, a.1, b.0, b.1, f32::from(class as u8)]);
+                }
+            }
+            Err(why) => out[0] = why.map_or(0.0, |why| f32::from(why as u8)),
+        }
+    }
+
+    /// Why no road can start here, if the land has a say in it.
+    fn no_start(&self, p: (f32, f32)) -> Option<Refusal> {
+        let stop = snap::snap_end(&self.roads, p.0, p.1);
+        let at = (stop.x, stop.y);
+        match stop.join {
+            Join::New if self.land.off_map(at) => Some(Refusal::OffMap),
+            Join::New if self.land.needs_bridge(at) => Some(Refusal::End),
+            Join::Split(_) if self.land.needs_bridge(at) => Some(Refusal::Junction),
+            _ => None,
+        }
+    }
+}

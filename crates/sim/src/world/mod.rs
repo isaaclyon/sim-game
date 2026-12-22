@@ -25,6 +25,7 @@ mod pollution;
 mod pose;
 mod power;
 mod residents;
+mod river;
 mod roads;
 mod school;
 mod snapshot;
@@ -45,6 +46,7 @@ use crate::building::Buildings;
 use crate::era::Era;
 use crate::geometry::Shape;
 use crate::junction::Junctions;
+use crate::land::Land;
 use crate::lot::Lots;
 use crate::path::Pathfinder;
 use crate::pollution::Pollution;
@@ -74,6 +76,7 @@ pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PowerStats};
+pub use river::BRIDGE_STRIDE;
 pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
     SchoolInfo, SchoolKind, SchoolStats, Schools,
@@ -212,6 +215,9 @@ pub struct World {
     /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
     #[serde(skip)]
     pub transit: Transit,
+    /// The river and the ground beside it (ADR 0074). Saved after the rest.
+    #[serde(skip)]
+    pub land: Land,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -227,6 +233,7 @@ impl World {
             schools: Schools::default(),
             name: String::new(),
             transit: Transit::default(),
+            land: Land::default(),
             #[cfg(test)]
             bikeless: false,
             closures: Default::default(),
@@ -374,14 +381,7 @@ impl World {
                 bx,
                 by,
                 zone,
-            } => {
-                let changed = self.zones.paint(ax, ay, bx, by, zone);
-                if !changed.is_empty() {
-                    let rect = [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)];
-                    self.after_zoning(rect, &changed);
-                }
-                !changed.is_empty()
-            }
+            } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceStop { line, x, y } => self.place_stop(line, x, y),

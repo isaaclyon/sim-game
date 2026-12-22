@@ -221,3 +221,15 @@ fn a_city_saved_by_an_older_build_still_opens() {
     advance(&mut w, 3_000);
     assert!(w.stats().trips_completed > 86);
 }
+
+/// The same from the build before the land (ADR 0074): it opens as a flat map and plays on.
+#[test]
+fn a_city_saved_before_the_land_is_flat() {
+    let mut w = World::load(include_bytes!("v19.city")).unwrap();
+    assert!(w.land.is_flat());
+    let s = w.stats();
+    assert_eq!((s.population, s.trips_completed, s.cycling), (41, 6, 2));
+    assert_eq!(w.state_hash(), 0xc9c3_09b0_cece_bd89);
+    advance(&mut w, 3_000);
+    assert!(w.stats().trips_completed > 6);
+}

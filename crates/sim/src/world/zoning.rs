@@ -3,7 +3,7 @@
 use std::collections::BTreeSet;
 
 use super::World;
-use crate::block::{self, Blocks, LOT_REACH, MIN_DEEP_CELLS, Rect};
+use crate::block::{self, Blocks, Cell, LOT_REACH, MIN_DEEP_CELLS, Rect};
 use crate::lot::Lots;
 use crate::road::{RoadClass, RoadId};
 use crate::zone::Zone;
@@ -38,18 +38,30 @@ impl World {
         let Some(b) = self.blocks.at((x, y)) else {
             return false;
         };
-        let cells: Vec<u32> = self
-            .blocks
-            .cells(b, &self.zones)
-            .iter()
-            .map(|c| c.index)
-            .collect();
+        let cells: Vec<u32> = self.dry_cells(b).iter().map(|c| c.index).collect();
         let changed = self.zones.set(&cells, zone);
         if changed.is_empty() {
             return false;
         }
         self.after_zoning(self.blocks.rect(b), &changed);
         true
+    }
+
+    /// Sets the dry cells in the rectangle with these corners.
+    pub(super) fn paint_zone(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: Zone) -> bool {
+        let land = &self.land;
+        let changed = (self.zones).paint_where(ax, ay, bx, by, zone, |p| !land.in_river(p));
+        if !changed.is_empty() {
+            self.after_zoning([ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)], &changed);
+        }
+        !changed.is_empty()
+    }
+
+    /// Block `b`'s cells out of the river, where nothing can be zoned (ADR 0074).
+    fn dry_cells(&self, b: usize) -> Vec<Cell> {
+        let mut cells = self.blocks.cells(b, &self.zones);
+        cells.retain(|c| !self.land.in_river(c.at));
+        cells
     }
 
     /// After a zoning command changed cells: alleys for deep blocks, then lots for newly zoned
@@ -95,7 +107,7 @@ impl World {
                 if !eligible {
                     continue;
                 }
-                let cells = self.blocks.cells(b, &self.zones);
+                let cells = self.dry_cells(b);
                 let deep: Vec<u32> = cells
                     .iter()
                     .filter(|c| c.dist > LOT_REACH && self.zones.zone(c.index) != Zone::None)
@@ -163,7 +175,7 @@ impl World {
                 }
                 plans.extend(
                     self.blocks
-                        .cut(b, &self.zones, lots, self.cfg.seed)
+                        .cut(b, &self.zones, &self.land, lots, self.cfg.seed)
                         .into_iter()
                         .map(|plan| (plan, br)),
                 );

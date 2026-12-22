@@ -65,7 +65,7 @@ impl World {
             return false;
         };
         let mut net = self.roads.clone();
-        roads::replay(&mut net, remove, restore, &mut |_, _| {}).is_some()
+        roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {}).is_some()
             && self.pieces_fit(&net, &going, restore)
     }
 
@@ -79,10 +79,16 @@ impl World {
         if let Some(rect) = roads::area(remove, restore) {
             let mut changed = Vec::new();
             let junctions = &mut self.junctions;
-            let removed = roads::replay(&mut self.roads, remove, restore, &mut |road, rest| {
-                junctions.remap_split(road, rest);
-                changed.push(road);
-            })
+            let removed = roads::replay(
+                &mut self.roads,
+                &self.land,
+                remove,
+                restore,
+                &mut |road, rest| {
+                    junctions.remap_split(road, rest);
+                    changed.push(road);
+                },
+            )
             .expect("checked by step_fits");
             changed.extend(removed);
             changed.extend(self.join_straight_roads());

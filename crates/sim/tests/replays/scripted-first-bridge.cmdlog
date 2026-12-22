@@ -1,0 +1,25 @@
+# Scripted (ADR 0074): a village on one bank builds its first bridge, takes it back, builds it again
+# and puts its work on the far bank. A road that ends over the river and a pump on it are refused.
+sim-game command log 1
+seed 4
+river 60 60
+0 road 3324 3640 3324 3440 street
+0 road 3464 3640 3324 3640 street
+0 road 3464 3440 3324 3440 street
+0 road 3464 3640 3464 3440 street
+0 fill 3394 3540 residential-low
+0 road 3324 3540 3210 3540 street
+0 road 3324 3540 3096 3540 street
+600 undo
+600 redo
+600 road 3096 3630 3096 3450 street
+600 road 2986 3630 2986 3450 street
+600 road 3096 3630 2986 3630 street
+600 road 3096 3450 2986 3450 street
+600 fill 3041 3540 industrial-low
+600 paint 3319 3630 3101 3450 commercial-low
+600 line 3304 3510 3116 3510
+600 water 3210 3528 pump
+600 roadgrid 3464 3400 -1 0 80 3 1 street
+end 18000
+expect hash fdaeff1edd155574 population 51 buildings 22 trips 0

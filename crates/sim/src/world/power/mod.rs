@@ -116,7 +116,10 @@ impl World {
             .map(|p| self.power.footprint(p))
             .chain(self.water.active_pieces().map(|p| self.water.footprint(p)))
             .any(|other| other.overlaps(at));
+        let ring = at.ring();
         !overlaps
+            && !self.land.wets(&ring)
+            && !ring.iter().any(|&p| self.land.off_map(p))
             && !self.station_overlaps(at)
             && !self.school_overlaps(at)
             && !near_road(ROAD_CLEARANCE)
@@ -194,7 +197,9 @@ impl World {
             self.snap_line_end(ax, ay, (bx, by)),
             self.snap_line_end(bx, by, (ax, ay)),
         ];
-        (dist(ends[0].0, ends[1].0) >= 4.0).then_some(ends)
+        // A line may cross the river, but its poles stand on land (ADR 0074).
+        let stands = |(p, _): &(Point, End)| !self.land.in_river(*p) && !self.land.off_map(*p);
+        (dist(ends[0].0, ends[1].0) >= 4.0 && ends.iter().all(stands)).then_some(ends)
     }
 
     /// Builds a transmission line, removing the buildings whose footprints it crosses.

@@ -13,9 +13,10 @@ use super::{Command, World};
 use crate::clock::clock_seconds;
 use crate::era::Era;
 use crate::geometry::{Shape, dist};
+use crate::land::{self, Land};
 use crate::power::{PlantKind, Power};
 use crate::road::{RoadClass, RoadNetwork};
-use crate::snap::{Join, Plan};
+use crate::snap::Plan;
 use crate::water::{Water, WaterKind};
 
 /// What a fresh city starts with.
@@ -164,10 +165,14 @@ impl Default for Treasury {
 }
 
 /// Upkeep per clock hour of every active road in `era`.
-pub(super) fn road_upkeep(roads: &RoadNetwork, era: Era) -> i64 {
+pub(super) fn road_upkeep(roads: &RoadNetwork, land: &Land, era: Era) -> i64 {
     let total: f64 = roads
         .active_roads()
-        .map(|r| f64::from(roads.lane_len[2 * r as usize]) * upkeep_rate(roads.road_class(r), era))
+        .map(|r| {
+            let class = roads.road_class(r);
+            f64::from(roads.lane_len[2 * r as usize]) * upkeep_rate(class, era)
+                + land.bridge_m(roads.shape(r)) * land::upkeep_rate(class)
+        })
         .sum();
     total.round() as i64
 }
@@ -181,27 +186,33 @@ fn shape_len(shape: Shape) -> f32 {
 
 /// What building `plan` as `class` costs: the length of its new legs, plus the difference in
 /// build rate along followed roads it moves to a dearer class (ADR 0048). Other followed
-/// roads, and moves to a cheaper class, cost nothing. Rates are `era`'s.
-pub(super) fn plan_cost(roads: &RoadNetwork, plan: &Plan, class: RoadClass, era: Era) -> i64 {
-    let metres: f64 = plan
-        .legs
-        .iter()
-        .zip(plan.stops.windows(2))
-        .filter(|(_, ends)| match (ends[0].join, ends[1].join) {
-            (Join::Node(a), Join::Node(b)) => !roads.has_road(a, b),
-            _ => true,
+/// roads, and moves to a cheaper class, cost nothing. Rates are `era`'s. Each metre over the
+/// river also pays the bridge rate, the same in every era (ADR 0074).
+pub(super) fn plan_cost(
+    roads: &RoadNetwork,
+    land: &Land,
+    plan: &Plan,
+    class: RoadClass,
+    era: Era,
+) -> i64 {
+    let new: f64 = plan
+        .new_legs(roads)
+        .map(|(leg, _)| {
+            f64::from(shape_len(leg)) * build_rate(class, era)
+                + land.bridge_m(leg) * land::build_rate(class)
         })
-        .map(|(&leg, _)| f64::from(shape_len(leg)))
         .sum();
     let upgrades: f64 = plan
         .reclass
         .iter()
         .map(|&(r, class)| {
             let extra = build_rate(class, era) - build_rate(roads.road_class(r), era);
+            let bridge = land::build_rate(class) - land::build_rate(roads.road_class(r));
             f64::from(roads.lane_len[2 * r as usize]) * extra.max(0.0)
+                + land.bridge_m(roads.shape(r)) * bridge.max(0.0)
         })
         .sum();
-    (metres * build_rate(class, era) + upgrades).round() as i64
+    (new + upgrades).round() as i64
 }
 
 impl World {
@@ -300,16 +311,17 @@ impl World {
     /// nothing. Changes nothing.
     pub fn class_cost(&self, x: f32, y: f32, class: RoadClass) -> Option<i64> {
         self.class_plan(x, y, class)
-            .map(|p| plan_cost(&self.roads, &p, class, self.era))
+            .map(|p| plan_cost(&self.roads, &self.land, &p, class, self.era))
     }
 
     fn shape_cost(&self, shape: Shape, class: RoadClass) -> Option<i64> {
-        crate::snap::plan(&self.roads, shape, Some(class))
-            .map(|p| plan_cost(&self.roads, &p, class, self.era))
+        self.plan_road(shape, class)
+            .ok()
+            .map(|p| plan_cost(&self.roads, &self.land, &p, class, self.era))
     }
 
     pub(super) fn refresh_upkeep(&mut self) {
-        self.treasury.upkeep = road_upkeep(&self.roads, self.era)
+        self.treasury.upkeep = road_upkeep(&self.roads, &self.land, self.era)
             + self.fire_upkeep()
             + self.school_upkeep()
             + self.bus_upkeep();
