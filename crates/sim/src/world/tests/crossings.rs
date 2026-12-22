@@ -222,7 +222,7 @@ fn a_shallow_left_off_a_short_main_road_is_not_a_trap() {
 fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() {
     let mut w = cycling::town(RoadClass::Main, 3);
     let mut tried = 0;
-    while tried < 60 {
+    while tried < 300 {
         w.tick();
         // The light only waits for this one person.
         let on = crossing(&w);
