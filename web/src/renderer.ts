@@ -167,6 +167,7 @@ export class Renderer {
     this.roads.set(segments);
     this.clearance.setRoads(segments);
     this.streetlights.set(segments, this.detail);
+    this.signals.setRoads(segments);
 
     if (fitCamera) {
       const [x0, y0, x1, y1] = bounds;

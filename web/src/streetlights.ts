@@ -4,6 +4,7 @@
 // Models stand on y = 0 with the arm along +x, toward the road; the scene reflects z.
 import * as THREE from 'three';
 import { dropArrayOnUpload, MeshBuilder } from './building-kit/mesh.ts';
+import { along, type Junction, junctions } from './road-junctions.ts';
 import { roadHalfWidth } from './road-widths.ts';
 import { PointTiles, type SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
@@ -13,11 +14,19 @@ import { Clearance } from './scenery/clearance.ts';
 const STEP = [30, 15, 45, 30];
 /** Poles stand this far onto the sidewalk. */
 const INSET = 0.4;
-/** No lamp this close to a junction where three or more segments meet, clear of its signals. */
+/** No lamp this close to a junction where three or more segments meet, clear of its signals... */
 const JUNCTION_CLEAR = 12;
+/** ...but for those that light the junction itself, which stand this far past the rounded corner
+ * on the side cars leave by. Others keep this far from them. */
+const CORNER_LAMP = 2;
+const CORNER_CLEAR = 18;
 const ARM = 1.8;
 const HEIGHT = 7;
 const POOL_RADIUS = 14;
+
+// `RoadClass` values, inlined so this module loads in Node tests without a bundler.
+const ALLEY = 2;
+const PEDESTRIAN = 6;
 
 const STEEL = new THREE.Color(0x6f747a);
 const HOUSING = new THREE.Color(0x3a3d42);
@@ -26,17 +35,27 @@ const GLOW = new THREE.Color(0xffd08a);
 
 /** `[x, y, heading]` per lamp; heading is the sim angle from the pole toward the road. */
 export function placeStreetlights(segments: Float32Array): Float32Array {
+  const out: number[] = [];
+  const cornered = new Set<string>();
+  for (const j of junctions(segments)) {
+    const spots = cornerLamps(j);
+    if (spots.length) cornered.add(`${j.x},${j.z}`);
+    for (const spot of spots) out.push(...spot);
+  }
   const ends = new Map<string, number>();
   for (let i = 0; i < segments.length; i += 5)
     for (const k of [0, 2]) {
       const key = `${segments[i + k]},${segments[i + k + 1]}`;
       ends.set(key, (ends.get(key) ?? 0) + 1);
     }
-  const junction = (x: number, y: number) => (ends.get(`${x},${y}`) ?? 0) >= 3;
+  const keepOff = (x: number, y: number) => {
+    const key = `${x},${y}`;
+    if (cornered.has(key)) return CORNER_CLEAR;
+    return (ends.get(key) ?? 0) >= 3 ? JUNCTION_CLEAR : 0;
+  };
   const clearance = new Clearance();
   clearance.setRoads(segments);
 
-  const out: number[] = [];
   let chain = 0;
   let last: number[] = [];
   for (let i = 0; i < segments.length; i += 5) {
@@ -51,10 +70,10 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     const [ux, uy] = [(bx - ax) / length, (by - ay) / length];
     const step = STEP[cls] ?? STEP[0];
     const half = roadHalfWidth(cls) + INSET;
-    const [nearA, nearB] = [junction(ax, ay), junction(bx, by)];
+    const [offA, offB] = [keepOff(ax, ay), keepOff(bx, by)];
     for (let k = Math.floor(start / step) + 1; k * step <= chain; k++) {
       const s = k * step - start;
-      if ((nearA && s < JUNCTION_CLEAR) || (nearB && length - s < JUNCTION_CLEAR)) continue;
+      if (s < offA || length - s < offB) continue;
       const side = k % 2 ? 1 : -1;
       const [x, y] = [ax + ux * s - uy * half * side, ay + uy * s + ux * half * side];
       // Closer to some other road than to its own: inside a junction or on other asphalt.
@@ -63,6 +82,30 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     }
   }
   return new Float32Array(out);
+}
+
+/** One lamp at a junction of streets, two across from each other where a main road crosses. */
+function cornerLamps(j: Junction): number[][] {
+  // An alley alone does not make a junction worth lighting.
+  const streets = j.arms.filter((a) => a.cls !== ALLEY);
+  if (streets.length < 3) return [];
+  const widest = Math.max(...streets.map((a) => a.half));
+  const spots: number[][] = [];
+  for (const a of streets) {
+    if (
+      a.half !== widest ||
+      a.cls === PEDESTRIAN ||
+      spots.length === (streets.length > 3 && widest > 4 ? 2 : 1)
+    )
+      continue;
+    const corner = j.corners[(j.arms.indexOf(a) + j.arms.length - 1) % j.arms.length];
+    const s = corner.at[1] + corner.round + CORNER_LAMP;
+    if (corner.open || s > a.length / 2) continue;
+    const [x, y] = along(a, s, -a.half - INSET);
+    const [tx, ty] = along(a, s, 0);
+    spots.push([x, y, Math.atan2(ty - y, tx - x)]);
+  }
+  return spots;
 }
 
 /** Pole, arm and head; only the lens under the head emits at night. */

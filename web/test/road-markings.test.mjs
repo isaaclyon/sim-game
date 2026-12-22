@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { STOP_LINE } from '../src/road-crossings.ts';
 import { buildRoadMarkings } from '../src/road-markings.ts';
 
 const STREET = 0;
@@ -9,10 +10,11 @@ const ALLEY = 2;
 /** Paint quads as `{ x0, x1, z0, z1 }` bounds, for roads along +x. */
 function quads(roads) {
   const mesh = buildRoadMarkings(new Float32Array(roads.flat()));
-  assert.equal(mesh.getAttribute('position').count * 1.5, mesh.index.count);
+  // The arrows of one-way streets come last, as plain triangles.
+  const count = (mesh.index.count - mesh.getAttribute('position').count) / 2;
   const p = mesh.toNonIndexed().getAttribute('position');
   const out = [];
-  for (let i = 0; i < (p?.count ?? 0); i += 6) {
+  for (let i = 0; i < count * 6; i += 6) {
     const xs = [];
     const zs = [];
     for (let j = 0; j < 6; j++) {
@@ -65,22 +67,87 @@ test('dashes keep their rhythm across the samples of one curve', () => {
   assert.ok(Math.abs(painted(whole) - painted(split)) < 1e-4);
 });
 
-test('paint stops short of junctions where three or more roads meet', () => {
-  const q = quads([
-    [-100, 0, 0, 0, MAIN],
-    [0, 0, 100, 0, MAIN],
-    [0, 0, 0, 100, STREET],
-  ]);
-  for (const m of q) {
-    const touches = m.x0 < 6 && m.x1 > -6 && m.z0 < 6 && m.z1 > -6;
-    assert.ok(!touches, `paint inside the junction: ${JSON.stringify(m)}`);
-  }
-  // Two roads meeting end to end are one road continuing, so the paint carries on.
-  const bend = quads([
-    [-100, 0, 0, 0, MAIN],
-    [0, 0, 100, 0, MAIN],
-  ]);
-  assert.ok(bend.some((m) => m.x1 === 0) && bend.some((m) => m.x0 === 0));
+/** Roads of `[angle in degrees, class]` leaving the origin, 100 m each. */
+const star = (...arms) =>
+  arms.map(([deg, cls]) => {
+    const a = (deg * Math.PI) / 180;
+    return [0, 0, Math.round(Math.cos(a) * 100), Math.round(Math.sin(a) * 100), cls];
+  });
+
+test('at a T lines stop beside the opening and run on along the far kerb', () => {
+  const roads = star([0, MAIN], [180, MAIN], [90, STREET]);
+  const q = quads(roads);
+  for (const m of q.filter((m) => m.z0 > -1 && m.z1 < 6))
+    assert.ok(m.x1 < -6 || m.x0 > 6, `paint across the opening: ${JSON.stringify(m)}`);
+  const far = q.filter((m) => m.z1 < -5.5);
+  assert.ok(far.some((m) => m.x0 === 0) && far.some((m) => m.x1 === 0), 'far edge line whole');
+  const side = q.filter((m) => m.z0 > 6 && m.x1 - m.x0 < 1 && m.x0 > -1 && m.x1 < 1);
+  assert.ok(side.length && side.every((m) => m.z0 > 6.5), 'the side street stops at the kerb');
+});
+
+test('an alley leaves the middle of the street it joins alone', () => {
+  const lane = (roads) => quads(roads).filter((m) => m.z0 > -1 && m.z1 < 1).length;
+  const plain = star([0, STREET], [180, STREET]);
+  assert.equal(lane(star([0, STREET], [180, STREET], [90, ALLEY])), lane(plain));
+  assert.ok(lane(star([0, STREET], [180, STREET], [90, STREET])) < lane(plain));
+});
+
+test('two roads meeting end to end carry their paint on', () => {
+  const q = quads(star([180, MAIN], [0, MAIN]));
+  assert.ok(q.some((m) => m.x1 === 0) && q.some((m) => m.x0 === 0));
+});
+
+test('lit crossings get crosswalks where people cross and a stop line where cars wait', () => {
+  const q = quads(star([0, MAIN], [180, MAIN], [90, STREET], [270, STREET]));
+  const bar = (m) => Math.max(m.x1 - m.x0, m.z1 - m.z0);
+  const bars = q.filter((m) => Math.abs(bar(m) - 2.4) < 0.01);
+  // The sim's walkers go 5 m from a street's centreline and 7 m from a main road's.
+  const over = (m) => (m.x0 < 5 && m.x1 > 5) || (m.x0 < -5 && m.x1 > -5);
+  const along = (m) => (m.z0 < 7 && m.z1 > 7) || (m.z0 < -7 && m.z1 > -7);
+  assert.equal(bars.filter(over).length, 20, 'two across the main road');
+  assert.equal(bars.filter((m) => along(m) && !over(m)).length, 14, 'two across the street');
+  assert.equal(bars.length, 34);
+  const stops = q.filter((m) => m.x1 - m.x0 < 0.41 && m.z1 - m.z0 > 4);
+  // Cars keep right, so eastbound ones (from -x) wait below the centreline.
+  assert.deepEqual(
+    stops.map((m) => [Math.round((m.x0 + m.x1) * 5) / 10, Math.sign(m.z0 + m.z1)]).sort(),
+    [
+      [-STOP_LINE, -1],
+      [STOP_LINE, 1],
+    ].sort(),
+  );
+  // Without a main road there are no lights, and no crosswalks.
+  const quiet = quads(star([0, 0], [180, 0], [90, 0], [270, 0]));
+  assert.ok(quiet.every((m) => m.x1 - m.x0 < 0.2 || m.z1 - m.z0 < 0.2));
+});
+
+test('nobody stops where a one-way street only leaves', () => {
+  const stops = (cls) =>
+    quads(star([0, MAIN], [180, MAIN], [90, cls], [270, STREET])).filter(
+      (m) => m.z0 > 8.9 && m.z1 < 9.5 && m.x1 - m.x0 > 3,
+    ).length;
+  assert.deepEqual([stops(4), stops(5)], [0, 1]);
+});
+
+test('paint follows a junction on a curve, whatever pieces it arrives in', () => {
+  // The first piece is shorter than the junction, so the next must be cut as well.
+  const roads = star([180, MAIN], [90, STREET], [270, STREET]);
+  roads.push([0, 0, 4, 0, MAIN], [4, 0, 8, 0, MAIN], [8, 0, 100, 0, MAIN]);
+  const lines = quads(roads).filter((m) => m.x0 > 0 && m.z1 - m.z0 < 0.21 && m.x1 - m.x0 > 2.5);
+  assert.ok(lines.length > 5 && lines.every((m) => m.x0 > STOP_LINE - 0.01));
+});
+
+test('bike lanes are carried over a junction they run straight through', () => {
+  const green = (roads) =>
+    quads(roads).filter((m) => Math.abs(m.z1 - m.z0 - 1.2) < 0.01 && Math.abs(m.x0) < 4).length;
+  assert.ok(green(star([0, 7], [180, 7], [90, STREET], [270, STREET])) >= 6);
+  assert.equal(green(star([0, 7], [180, STREET], [90, STREET], [270, STREET])), 0);
+});
+
+test('people on a pedestrian street get a crossing as wide as it over the road', () => {
+  const q = quads(star([0, STREET], [180, STREET], [90, 6], [270, 6]));
+  const bars = q.filter((m) => m.x0 < -3 && m.x1 > 3 && Math.abs(m.z0) < 4);
+  assert.equal(bars.length, 7);
 });
 
 test('main road lines join inside a bend and run round the outside, on the asphalt', () => {

@@ -1,11 +1,13 @@
 // Arrows along one-way streets, showing which way cars go: white paint on both lanes, and
 // larger ones over a road being drawn or turned round. Display only.
 import { endKey, roadEnds } from './road-bends.ts';
-import { roadHalfWidth } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ONE_WAY = 4;
 const ONE_WAY_BACK = 5;
+
+/** Arrows keep this far from a junction, clear of its stop line, metres. */
+const CLEAR = 10;
 
 export const isOneWay = (cls: number) => cls === ONE_WAY || cls === ONE_WAY_BACK;
 
@@ -66,7 +68,7 @@ function drawRun(
   const lengths = run.map(([ax, az, bx, bz]) => Math.hypot(bx - ax, bz - az));
   const total = lengths.reduce((a, b) => a + b, 0);
   const [first, last] = [run[0], run[run.length - 1]];
-  const pad = roadHalfWidth(first[4]) + 2;
+  const pad = CLEAR;
   const from = crossing(first[0], first[1]) ? pad : 0;
   const to = total - (crossing(last[2], last[3]) ? pad : 0);
   if (to - from < look.length) return;

@@ -6,13 +6,15 @@
 // - pedestrian street: bands of pale stone across it and along its edges;
 // - street with bike lanes: that, and a green lane with a white line along each side;
 // - alley: no paint.
-// Paint stops short of junctions where three or more roads meet, so crossings read as open.
-// Where two meet at a bend, lines meet inside it and run round the outside.
+// Where three or more roads meet, each line stops where the kerb beside it opens, or at the stop
+// line of a lit junction, and runs on past what it does not touch; `road-crossings.ts` paints the
+// crossing itself. Where two meet at a bend, lines meet inside it and run round the outside.
 import * as THREE from 'three';
 import { MARKINGS } from './palette.ts';
 import { eachArrow, isOneWay, PAINTED } from './road-arrows.ts';
 import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
-import { roadHalfWidth } from './road-widths.ts';
+import { paintCrossings, trim } from './road-crossings.ts';
+import { type Arm, type Junction, junctions, type Piece } from './road-junctions.ts';
 
 const LINE = 0.15;
 const EDGE_LINE = 0.2;
@@ -23,8 +25,8 @@ const DIVIDER = 3;
 const EDGE = 5.8;
 const DASH = 3;
 const DASH_PERIOD = 9;
-/** Matches the junction pads in road-geometry.ts: the widest road's half-width, circumscribed. */
-const PAD_SIDES = 12;
+/** A dash cut shorter than this at a junction is left out. */
+const SHORTEST_DASH = 1.2;
 /** Radians per piece of a line round a corner. */
 const CORNER_STEP = Math.PI / 24;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
@@ -60,12 +62,13 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
   };
 
   const ends = roadEnds(segments);
-  /** How far paint stops short of a point: the junction's radius where three or more roads meet. */
-  const trim = (at: RoadEnd[]) => {
-    if (at.length < 3) return 0;
-    const half = Math.max(...at.map((e) => roadHalfWidth(e.cls)));
-    return half / Math.cos(Math.PI / PAD_SIDES);
-  };
+  /** The junctions near each segment, by index: toward its start and toward its end. */
+  const near: ([Junction, Arm, Piece] | undefined)[][] = [[], []];
+  // Two roads of different classes meeting are one road going on: its lines do not stop.
+  for (const j of junctions(segments))
+    if (j.arms.length > 2)
+      for (const a of j.arms)
+        for (const p of a.pieces) near[p.outward ? 0 : 1][p.segment] = [j, a, p];
   /** Where a line `o` metres to the left ends, past a point where the road turns by `angle`:
    * short of it inside the bend, so it meets the next road's line, and on to the meeting point
    * outside a gentle one. Outside a corner it stops level with the point and `corner` goes on. */
@@ -106,19 +109,20 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
     const uz = (bz - az) / length;
     const atA = ends.get(endKey(ax, az)) ?? [];
     const atB = ends.get(endKey(bx, bz)) ?? [];
-    const t0 = trim(atA);
-    const t1 = length - trim(atB);
-    if (t1 <= t0) continue;
-
     const segment = i / 5;
+    const [nearA, nearB] = [near[0][segment], near[1][segment]];
+    /** Where lines stop for the junctions either way, before or past this segment included. */
+    const opens = (o: number) => (nearA ? trim(nearA[0], nearA[1], o) - nearA[2].start : -Infinity);
+    const shuts = (o: number) =>
+      nearB ? length + nearB[2].start - trim(nearB[0], nearB[1], -o) : Infinity;
     const other = (at: RoadEnd[]) =>
       at.length === 2 ? at.find((e) => e.segment !== segment) : undefined;
     const [before, after] = [other(atA), other(atB)];
     // Turns as driven from a to b.
     const turnA = before ? turn(-before.x, -before.z, ux, uz) : 0;
     const turnB = after ? turn(ux, uz, after.x, after.z) : 0;
-    const from = (o: number) => t0 - past(turnA, o);
-    const to = (o: number) => t1 + past(turnB, o);
+    const from = (o: number) => Math.max(opens(o), -past(turnA, o));
+    const to = (o: number) => Math.min(shuts(o), length + past(turnB, o));
 
     /** A strip from `s0` to `s1` metres along the segment, centred `offset` metres to its left,
      * kept between the ends of its line. */
@@ -161,14 +165,17 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
       }
     for (const o of cls === MAIN ? [-DIVIDER, DIVIDER] : [0]) {
       const color = cls === MAIN || isOneWay(cls) ? EDGE_PAINT : CENTRE;
+      const [opened, shut] = [opens(o), shuts(o)];
       const first = Math.floor((start + from(o)) / DASH_PERIOD);
       for (let k = first; k * DASH_PERIOD < start + to(o); k++) {
         const s0 = k * DASH_PERIOD - start;
+        if (Math.min(s0 + DASH, shut) - Math.max(s0, opened) < SHORTEST_DASH) continue;
         strip(s0, s0 + DASH, o, LINE, color);
       }
     }
   }
 
+  paintCrossings(segments, quad);
   eachArrow(segments, PAINTED, (corners) => {
     const j = positions.length / 3;
     for (const [x, z] of corners) {

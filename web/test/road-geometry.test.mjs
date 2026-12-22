@@ -14,6 +14,11 @@ function geometry(roads) {
 function covers(mesh, x, z) {
   const p = mesh.getAttribute('position');
   for (let i = 0; i < p.count; i += 3) {
+    // A triangle without area would seem to cover every point in line with it.
+    const area =
+      (p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)) -
+      (p.getZ(i + 1) - p.getZ(i)) * (p.getX(i + 2) - p.getX(i));
+    if (Math.abs(area) < 1e-6) continue;
     const sides = [0, 1, 2].map((j) => {
       const a = i + j;
       const b = i + ((j + 1) % 3);
@@ -50,39 +55,126 @@ test('ribbons have eight-metre width in any direction and face up', () => {
   }
 });
 
-test('bends, T-junctions and crossings get a gap-free pad only at the shared endpoint', () => {
-  for (const ends of [
+/** Roads of `[angle in degrees, class]` leaving the origin; every other one runs toward it. */
+const star = (...arms) =>
+  arms.map(([deg, cls], i) => {
+    const a = (deg * Math.PI) / 180;
+    const far = [Math.cos(a) * 100, Math.sin(a) * 100];
+    return i % 2 ? [...far, 0, 0, cls] : [0, 0, ...far, cls];
+  });
+
+test('a bend gets a gap-free round pad, only at the shared endpoint', () => {
+  const mesh = geometry(star([0, 0], [90, 0]));
+  assert.equal(mesh.getAttribute('position').count, 2 * 6 + 48 * 3);
+  for (let i = 0; i < 360; i++) {
+    const angle = (i * Math.PI) / 180;
+    assert.ok(covers(mesh, 3.99 * Math.cos(angle), 3.99 * Math.sin(angle)));
+  }
+  mesh.dispose();
+});
+
+test('the kerb runs straight past the far side of a T', () => {
+  for (const side of [0, 1]) {
+    const mesh = geometry(star([0, 1], [180, 1], [90, side]));
+    for (let x = -12; x <= 12; x += 0.5) {
+      assert.ok(covers(mesh, x, -5.99), `gap at ${x}`);
+      assert.ok(!covers(mesh, x, -6.02), `bump at ${x}`);
+    }
+  }
+});
+
+test('kerbs round every corner of a junction, square, sharp or wide', () => {
+  for (const arms of [
     [
-      [100, 0],
-      [0, 100],
+      [0, 0],
+      [180, 0],
+      [90, 0],
+      [270, 0],
     ],
     [
-      [60, 80],
-      [80, 60],
+      [0, 1],
+      [180, 1],
+      [90, 0],
+      [270, 7],
     ],
     [
-      [100, 0],
-      [-100, 0],
-      [0, 100],
+      [0, 1],
+      [180, 1],
+      [35, 0],
     ],
     [
-      [100, 0],
-      [-100, 0],
-      [0, 100],
-      [0, -100],
+      [0, 1],
+      [72, 0],
+      [144, 1],
+      [216, 0],
+      [288, 7],
     ],
   ]) {
-    // Alternate endpoint order, as the sim may emit a join at either end of a road.
-    const mesh = geometry(ends.map(([x, z], i) => (i % 2 ? [x, z, 0, 0, 10] : [0, 0, x, z, 10])));
-    // Two roads meeting at a corner get a rounder pad: it is the visible outside of the bend.
-    const sides = ends.length === 2 ? 48 : 12;
-    assert.equal(mesh.getAttribute('position').count, ends.length * 6 + sides * 3);
-    for (let i = 0; i < 360; i++) {
-      const angle = (i * Math.PI) / 180;
-      assert.ok(covers(mesh, 3.99 * Math.cos(angle), 3.99 * Math.sin(angle)));
+    const roads = star(...arms);
+    for (const extra of [0, 2]) {
+      const mesh = buildRoadGeometry(new Float32Array(roads.flat()), extra).toNonIndexed();
+      const p = mesh.getAttribute('position');
+      // Every triangle faces up: the outline never folds over itself.
+      for (let i = 0; i < p.count; i += 3) {
+        const area =
+          (p.getZ(i + 1) - p.getZ(i)) * (p.getX(i + 2) - p.getX(i)) -
+          (p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i));
+        assert.ok(area > -1e-4, `${JSON.stringify(arms)} folds`);
+      }
     }
-    mesh.dispose();
   }
+  const square = geometry(star([0, 0], [180, 0], [90, 0], [270, 0]));
+  assert.ok(covers(square, 4.4, 4.4), 'asphalt past where the kerbs would meet');
+  // People wait 5 m from both centrelines, and dense buildings start 4.8 m from them.
+  assert.ok(!covers(square, 4.8, 4.8), 'but not to where people stand');
+});
+
+test('the bigger road shows whole where a smaller one joins it', () => {
+  const colors = [0, 1, 2, 3, 4, 5, 6, 7].map((v) => new THREE.Color(v / 8, 0, 0));
+  /** The class drawn last, so on top, at a point. */
+  const top = (roads, x, z) => {
+    const mesh = buildRoadGeometry(new Float32Array(roads.flat()), 0, colors).toNonIndexed();
+    const [p, c] = [mesh.getAttribute('position'), mesh.getAttribute('color')];
+    let cls = null;
+    for (let i = 0; i < p.count; i += 3) {
+      const one = new THREE.BufferGeometry();
+      one.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(p.array.slice(i * 3, i * 3 + 9), 3),
+      );
+      if (covers(one, x, z)) cls = Math.round(c.getX(i) * 8);
+    }
+    return cls;
+  };
+  for (const deg of [90, 50, 25])
+    for (const order of [1, -1]) {
+      const roads = star([0, 1], [180, 1], [deg, 0]).slice();
+      if (order < 0) roads.reverse();
+      for (let x = -40; x <= 40; x += 1.3)
+        for (const z of [-5.8, 0.2, 5.8]) assert.equal(top(roads, x, z), 1, `${deg}° at ${x},${z}`);
+    }
+  // A main road that ends at a street stops at its kerb.
+  const tee = star([0, 0], [180, 0], [90, 1]);
+  for (let x = -12; x <= 12; x += 1.1)
+    for (const z of [-3.8, 0.2, 3.8]) assert.equal(top(tee, x, z), 0);
+  assert.equal(top(tee, 0, 12), 1);
+});
+
+test('a main road narrows into a street without a step', () => {
+  const mesh = geometry(star([0, 1], [180, 0]));
+  const edge = (x) => {
+    let z = 0;
+    while (z < 20 && covers(mesh, x, z + 0.05)) z += 0.05;
+    return z;
+  };
+  let last = edge(-14);
+  assert.ok(Math.abs(last - 4) < 0.1);
+  for (let x = -13.5; x <= 2; x += 0.5) {
+    const now = edge(x);
+    assert.ok(now >= last - 1e-6 && now - last < 0.2, `step of ${now - last} m at ${x}`);
+    last = now;
+  }
+  assert.ok(Math.abs(last - 6) < 0.1);
 });
 
 /** Builds through unsnapped `[x, y]` points; the guided end's length, 0 if refused. */
@@ -142,20 +234,12 @@ test('a slight bend in a main road has asphalt out to where its edge lines meet'
   mesh.dispose();
 });
 
-test('main roads are wider, and junction pads fit the widest road', () => {
+test('main roads are wider', () => {
   const main = geometry([[0, 0, 100, 0, 1]]);
   assert.ok(covers(main, 50, 5.9));
   assert.ok(!covers(main, 50, 6.1));
   const street = geometry([[0, 0, 100, 0, 0]]);
   assert.ok(!covers(street, 50, 4.1));
-  const junction = geometry([
-    [0, 0, 100, 0, 1],
-    [0, 0, 0, 100, 0],
-  ]);
-  for (let i = 0; i < 360; i++) {
-    const angle = (i * Math.PI) / 180;
-    assert.ok(covers(junction, 5.99 * Math.cos(angle), 5.99 * Math.sin(angle)));
-  }
 });
 
 test('the sim rejects unknown road classes', () => {
@@ -190,13 +274,13 @@ test('sidewalk width and class colours', async () => {
   const c = mesh.getAttribute('color');
   assert.equal(c.count, p.count);
   assert.deepEqual(
-    [p.count, mesh.index.count],
-    [4 * 2 + 49, 6 * 2 + 48 * 3],
-    'four corners per ribbon, one fan per pad',
+    [p.count > 4 * 2, mesh.index.count > 6 * 2],
+    [true, true],
+    'four corners per ribbon, then the corner between them',
   );
   assert.equal(Math.max(...Array.from({ length: 4 }, (_, i) => Math.abs(p.getZ(i)))), 8);
   assert.equal(c.getY(0), 1, 'main road colour');
-  // The junction pad takes the wider main road's colour.
+  // The corner takes the wider main road's colour.
   assert.equal(c.getY(p.count - 1), 1);
 });
 

@@ -46,9 +46,28 @@ test('lamps keep clear of junctions and never stand on another road', () => {
   );
   assert.ok(placed.length > 20);
   for (const [x, y] of placed) {
-    assert.ok(Math.hypot(x, y) >= 12, `lamp at ${x}, ${y} crowds the junction`);
+    assert.ok(Math.hypot(x, y) >= 9.5, `lamp at ${x}, ${y} crowds the junction`);
     assert.ok(Math.min(Math.abs(x), Math.abs(y)) > 4, 'not on asphalt');
   }
+});
+
+test('junctions are lit, crossings of main roads from two corners', () => {
+  const near = (main, side) =>
+    lamps(
+      [
+        [-200, 0, 0, 0, main],
+        [0, 0, 200, 0, main],
+        [0, 0, 0, 200, side],
+        [0, -200, 0, 0, side],
+      ].flat(),
+    ).filter(([x, y]) => Math.hypot(x, y) < 14);
+  assert.equal(near(STREET, STREET).length, 1);
+  const two = near(MAIN, STREET);
+  assert.equal(two.length, 2);
+  assert.ok(two[0][0] * two[1][0] < 0 && two[0][1] * two[1][1] < 0, 'across from each other');
+  // Beside the lane cars leave by: signals stand on the other side.
+  for (const [x, y] of two) assert.ok(x * y < 0);
+  assert.equal(near(STREET, ALLEY).length, 0);
 });
 
 test('spacing carries across the samples of a curve', () => {
