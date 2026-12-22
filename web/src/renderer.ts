@@ -1,14 +1,6 @@
 // Three.js scene: roads as flat ribbons and pads (`RoadSurface`), agents drawn by `AgentLayer`. Sim (x, y) maps
 // to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
 //
-// Current choices, all cheap to change:
-// - WebGLRenderer. WebGPURenderer is still experimental; write new shaders in TSL so switching
-//   later is easy.
-// - camera-controls for the camera (MapControls was cruder at damping, bounds, zoom-to-cursor).
-// - Agent matrices are written on the CPU each frame. If that becomes the bottleneck, move
-//   interpolation and orientation into a vertex shader fed by the raw snapshot.
-// - Tools pick against the ground plane; building inspection picks roof and facade triangles.
-// - Roads share one static mesh, rebuilt only when the road snapshot changes.
 // - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
 //   streetlights (`streetlights.ts`), placed along the roads snapshot and lit at night.
 // - The sky (`sky.ts`) and hills (`scenery/hills.ts`) draw before everything, in that order.
@@ -40,6 +32,8 @@ import { ProblemBadges } from './problem-badges.ts';
 import type { Era, FromWorker } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
+import { SceneDetail } from './scene-detail.ts';
+import { Clearance } from './scenery/clearance.ts';
 import { Scenery } from './scenery/index.ts';
 import { SchoolLayer } from './school-layer.ts';
 import { SignalLayer } from './signal-layer.ts';
@@ -69,14 +63,18 @@ export class Renderer {
   /** Held-key camera motion; main.ts reports the keys each frame. */
   readonly keyCamera: KeyCamera;
   private readonly clock = new THREE.Clock();
+  private readonly detail = new SceneDetail();
   private readonly roads = new RoadSurface();
   private readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
     compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour)),
+    undefined,
+    this.detail,
   );
-  private readonly scenery = new Scenery();
-  private readonly lotScenery = new LotLayer();
+  private readonly clearance = new Clearance();
+  private readonly scenery = new Scenery(this.clearance);
+  private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
   /** Pollution, traffic and services views (ADR 0037, 0057); main.ts feeds the latter two. */
   readonly ground = new DataOverlays();
@@ -103,8 +101,11 @@ export class Renderer {
     container.appendChild(this.renderer.domElement);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    // Building and lot tiles keep their vertices only on the GPU; rebuild them if it loses them.
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this.sky.restore();
+      this.roads.restore();
+      this.streetlights.set(this.clearance.segments, this.detail);
+      this.scenery.restore();
       this.buildings.restore();
       this.lotScenery.restore();
     });
@@ -159,9 +160,8 @@ export class Renderer {
   /** `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not per road ID. */
   setRoads(segments: Float32Array, bounds: [number, number, number, number], fitCamera: boolean) {
     this.roads.set(segments);
-    this.scenery.setRoads(segments);
-    this.lotScenery.setRoads(segments);
-    this.streetlights.set(segments);
+    this.clearance.setRoads(segments);
+    this.streetlights.set(segments, this.detail);
 
     if (fitCamera) {
       const [x0, y0, x1, y1] = bounds;
@@ -359,12 +359,12 @@ export class Renderer {
    */
   setZones(cells: Uint8Array, layout: [number, number, number, number, number], flash = false) {
     this.overlay.setZones(cells, layout, flash && !reducedMotion() ? seconds() : null);
-    this.scenery.setZones(cells, layout);
+    this.clearance.setZones(cells, layout);
   }
 
   /** Colors and property outlines are editing aids, not permanent scenery. */
   setZoningVisible(visible: boolean) {
-    this.overlay.group.visible = visible;
+    this.overlay.setVisible(visible);
   }
 
   /** Outlines the rectangle the zone brush would paint from `a` to `b`; `null` hides it. */
@@ -380,8 +380,7 @@ export class Renderer {
   /** Draws lot edges over the zones: `[n, x0, y0, …]` per lot (see `lots` in protocol.ts). */
   setLots(rings: Float32Array) {
     this.overlay.setLots(rings);
-    this.scenery.setLots(rings);
-    this.lotScenery.setLots(rings);
+    this.clearance.setLots(rings);
   }
 
   /** Draw the full centreline selected by the sim, in the destructive-action color. */
@@ -484,15 +483,17 @@ export class Renderer {
     this.smoke.animate(reducedMotion() ? 1000 : now, [target.x, target.z]);
     this.badges.update(this.controls.distance, this.camera.fov, innerHeight);
     this.tools.update(delta, !reducedMotion());
-    this.scenery.update();
-    this.lotScenery.update();
     this.lighting.update(
       this.scene,
       this.controls.getTarget(this.look, false),
       this.controls.distance,
     );
     this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
-    this.streetlights.update(this.lighting.streetlights.value);
+    this.detail.update(this.scene, this.camera, this.lighting.sun, innerHeight);
+    this.scenery.update(this.detail);
+    this.buildings.select();
+    this.lotScenery.update(this.detail);
+    this.streetlights.update(this.lighting.streetlights.value, this.detail);
     this.renderer.render(this.scene, this.camera);
     return moved;
   }

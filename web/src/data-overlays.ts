@@ -3,7 +3,7 @@
 // pollution views and plain haze stay in `pollution-overlay.ts`; `DataOverlays` picks between
 // them by the Views list's ground overlay.
 import * as THREE from 'three';
-import { flat, mesh, Triangles } from './overlay-mesh.ts';
+import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, RoadClass, TRAFFIC_STRIDE } from './protocol.ts';
@@ -76,7 +76,9 @@ export class DataOverlays {
   private readonly services = mesh(flat(0.6), 1.2, 0);
   /** The tax map (ADR 0060). Its mesh is built only while it shows. */
   private readonly taxes = mesh(flat(0.7), 1.2, 0);
-  private taxLots = new Float32Array();
+  private taxLots: Float32Array = new Float32Array();
+  private serviceLots: Float32Array = new Float32Array();
+  private segments: Float32Array = new Float32Array();
   /** The schools view (ADR 0055); it also knows which school stands where. */
   readonly schools = new SchoolView();
   private jams = new Map<number, number>();
@@ -107,15 +109,31 @@ export class DataOverlays {
       view === 'traffic' || view === 'services' || view === 'schools' || view === 'taxes';
     this.pollution.setView(data ? 'plain' : view);
     this.schools.visible = view === 'schools';
-    this.traffic.visible = view === 'traffic';
-    this.services.visible = view === 'services';
-    this.taxes.visible = view === 'taxes';
-    this.drawTaxes();
+    if (this.traffic.visible !== (view === 'traffic')) {
+      this.traffic.visible = view === 'traffic';
+      this.drawTraffic();
+    }
+    if (this.services.visible !== (view === 'services')) {
+      this.services.visible = view === 'services';
+      this.drawServices();
+    }
+    if (this.taxes.visible !== (view === 'taxes')) {
+      this.taxes.visible = view === 'taxes';
+      this.drawTaxes();
+    }
   }
 
   /** `segments` as in the `traffic` message: one quad per segment, coloured by its road. */
   setTraffic(segments: Float32Array) {
+    // Keep easing on every message even while hidden.
     this.jams = easeJams(this.jams, segments);
+    this.segments = segments;
+    this.drawTraffic();
+  }
+
+  private drawTraffic() {
+    if (!this.traffic.visible) return clearMesh(this.traffic);
+    const { segments } = this;
     const quads = new Triangles();
     for (let i = 0; i < segments.length; i += TRAFFIC_STRIDE) {
       const [ax, ay, bx, by, cls, road] = segments.subarray(i, i + 6);
@@ -127,16 +145,23 @@ export class DataOverlays {
 
   /** `lots` as in the `taxes` message: each building's lot, filled by `taxColor`. */
   setTaxes(lots: Float32Array) {
-    this.taxLots = lots as Float32Array<ArrayBuffer>;
+    this.taxLots = lots;
     this.drawTaxes();
   }
 
   private drawTaxes() {
-    if (this.taxes.visible) fillLots(this.taxes, this.taxLots, taxColor);
+    if (!this.taxes.visible) return clearMesh(this.taxes);
+    fillLots(this.taxes, this.taxLots, taxColor);
   }
 
   /** `lots` as in the `services` message: each building's lot, filled by `gapColor`. */
   setServices(lots: Float32Array) {
-    fillLots(this.services, lots, (gaps) => new THREE.Color(gapColor(gaps)));
+    this.serviceLots = lots;
+    this.drawServices();
+  }
+
+  private drawServices() {
+    if (!this.services.visible) return clearMesh(this.services);
+    fillLots(this.services, this.serviceLots, (gaps) => new THREE.Color(gapColor(gaps)));
   }
 }

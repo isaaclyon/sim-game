@@ -208,6 +208,6 @@ export function rooftop(
       const t = (i * Math.PI) / 2;
       return inside([c[0] + Math.cos(t) * r, c[1] + Math.sin(t) * r], ring);
     });
-    if (clear) mb.box(c, h, sx, sy, sz, rot, col);
+    if (clear && !mb.far) mb.box(c, h, sx, sy, sz, rot, col);
   }
 }

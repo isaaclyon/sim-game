@@ -3,7 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { Lighting } from '../src/lighting.ts';
 import { createSimScene } from '../src/scene.ts';
-import { LAMP_POST, LIGHT_POOL, placeStreetlights } from '../src/streetlights.ts';
+import { LAMP_POST, LIGHT_POOL, placeStreetlights, StreetlightLayer } from '../src/streetlights.ts';
 
 const STREET = 0;
 const MAIN = 1;
@@ -85,6 +85,24 @@ test('the post has a glowing lens over the road and the pool fades to nothing at
     if (r < 0.01) assert.ok(pc.getX(i) > 0.5);
   }
   assert.ok(Math.abs(rim - 14) < 0.01, 'light spreads 14 m from under the lens');
+});
+
+test('posts and pools share one upload, even when the pools light up later', () => {
+  const layer = new StreetlightLayer(new THREE.MeshLambertMaterial());
+  const roads = new Float32Array([100, 200, 100, 400, STREET]);
+  layer.set(roads);
+  layer.update(0);
+  const [posts, pools] = layer.group.children;
+  assert.equal(posts.instanceMatrix, pools.instanceMatrix);
+  assert.equal(posts.count, placeStreetlights(roads).length / 3);
+  assert.equal(pools.visible, false);
+  const poses = posts.instanceMatrix.array;
+  posts.instanceMatrix.onUploadCallback();
+  assert.equal(posts.instanceMatrix.array, null);
+  layer.update(1);
+  assert.ok(pools.visible && pools.boundingSphere && pools.count === posts.count);
+  layer.set(roads);
+  assert.deepEqual(pools.instanceMatrix.array, poses, 'road snapshot restores all poses');
 });
 
 test('streetlights are off by day, switch on at dusk and stay on through the night', () => {

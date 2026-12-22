@@ -396,6 +396,40 @@ fn combined_save_validates_and_hashes_each_system() {
 }
 
 #[test]
+fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
+    let mut w = zoned_town();
+    w.name = "Old Town".to_owned();
+    w.treasury.carry = 0; // Valid in both dollar-minutes (v12) and cents (v13+).
+    let compact = w.save().unwrap();
+    let cells = w.zones.cells.len();
+    assert!(!w.lots.is_empty());
+    w.lots.save_dense_owners(cells);
+    let mut dense = w.save().unwrap();
+    assert!(dense.len() >= compact.len() + cells);
+    assert!(matches!(
+        World::load(&dense),
+        Err(SaveError::Invalid("cell owners"))
+    ));
+    dense[8..12].copy_from_slice(&14u32.to_le_bytes());
+    let loaded = World::load(&dense).unwrap();
+    assert_eq!(loaded.save().unwrap(), compact);
+    assert_eq!(loaded.state_hash(), w.state_hash());
+    for i in 0..cells as u32 {
+        assert_eq!(loaded.lots.owner(i), w.lots.owner(i));
+    }
+    let mut old = signed(&dense[HEADER..dense.len() - 1 - w.name.len()]);
+    for version in [12u32, 13] {
+        old[8..12].copy_from_slice(&version.to_le_bytes());
+        let migrated = World::load(&old).unwrap();
+        assert_eq!(
+            migrated.lots.active_lots().count(),
+            w.lots.active_lots().count()
+        );
+        assert!(migrated.name.is_empty());
+    }
+}
+
+#[test]
 fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;

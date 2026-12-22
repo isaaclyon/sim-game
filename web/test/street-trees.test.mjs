@@ -82,7 +82,9 @@ test('every tree is drawn, however many there are', () => {
     }));
   for (const n of [0, 100, 40000, 100]) {
     layer.set(forest(n));
-    const counts = layer.group.children.map((m) => m.count).sort((a, b) => a - b);
+    const counts = layer.group.children
+      .map((m) => m.geometry.instanceCount ?? m.count)
+      .sort((a, b) => a - b);
     const conifers = Math.ceil(n / 4);
     assert.deepEqual(
       counts,

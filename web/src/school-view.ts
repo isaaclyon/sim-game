@@ -2,7 +2,7 @@
 // an area, and each school's site by how full it is. Display only: the sim decides every area
 // and count. Also answers which school stands at a point, so a click can inspect it.
 import * as THREE from 'three';
-import { flat, mesh, Triangles } from './overlay-mesh.ts';
+import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SCHOOL_VIEW, SERVICES } from './palette.ts';
 import { SCHOOL_ROAD_STRIDE, SCHOOL_VIEW_STRIDE, SchoolArea } from './protocol.ts';
 
@@ -43,26 +43,37 @@ export class SchoolView {
   private readonly lots = mesh(flat(0.6), 1.2, 0);
   /** Over roads and their paint, like the traffic view. */
   private readonly roads = mesh(flat(0.7), 6, 0.05);
-  private schools: Float32Array = new Float32Array();
+  private snapshot?: SchoolViewMessage;
 
   constructor() {
     this.group.add(this.lots, this.roads);
   }
 
   set visible(on: boolean) {
+    if (on === this.lots.visible) return;
     this.lots.visible = this.roads.visible = on;
+    if (on) this.draw();
+    else {
+      clearMesh(this.lots);
+      clearMesh(this.roads);
+    }
   }
 
   /** The school at a ground point, as `schoolAt`. Works whether or not the view shows. */
   at(x: number, y: number): number | null {
-    return schoolAt(this.schools, x, y);
+    return this.snapshot ? schoolAt(this.snapshot.schools, x, y) : null;
   }
 
   /** The `schoolView` message. */
   set(view: SchoolViewMessage) {
-    this.schools = view.schools;
+    this.snapshot = view;
+    if (this.lots.visible) this.draw();
+  }
+
+  private draw() {
+    if (!this.snapshot) return;
     const lots = new Triangles();
-    const { homes, schools, roads } = view;
+    const { homes, schools, roads } = this.snapshot;
     for (let i = 0; i < homes.length; i += 2 + 2 * homes[i + 1])
       lots.ring(homes, i + 2, homes[i + 1], new THREE.Color(areaColor(homes[i])));
     for (let i = 0; i < schools.length; i += SCHOOL_VIEW_STRIDE) {

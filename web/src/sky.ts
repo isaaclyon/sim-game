@@ -152,6 +152,12 @@ export class Sky {
     }
   }
 
+  /** Only the GPU holds the cloud vertices. The same seed rebuilds every puff. */
+  restore() {
+    this.clouds.geometry.dispose();
+    this.clouds.geometry = cloudGeometry();
+  }
+
   /** The sky at a game time; `seconds` of real time drift the clouds (hold it for no motion). */
   update(secondOfDay: number, seconds: number) {
     const day = daylight(secondOfDay);

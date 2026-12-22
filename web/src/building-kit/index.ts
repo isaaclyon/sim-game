@@ -13,7 +13,7 @@ import { PRESENT_DAY, type Style, VILLAGE } from './style.ts';
 export function buildBuildingGeometry(
   data: Float32Array,
   style: Style = PRESENT_DAY,
-  options?: { compact?: boolean },
+  options?: { compact?: boolean; far?: boolean },
 ): THREE.BufferGeometry {
   const mb = new MeshBuilder(options);
   const groups: { start: number; count: number }[] = [];

@@ -74,6 +74,9 @@ export class AgentLayer {
   drawn = new Float32Array();
   /** Model index per agent id, cached because the hash runs for every car every frame. */
   private models = new Uint8Array();
+  /** Interpolated facing and chosen detail survive the sizing pass, not another frame. */
+  private headings = new Float64Array();
+  private levels = new Uint8Array();
   /** Colours cars by speed instead of paint: red stopped, yellow slow, green at the limit. */
   trafficView = false;
 
@@ -111,58 +114,26 @@ export class AgentLayer {
     this.last = inputs;
     this.lastView.copy(this.view);
     const count = curr.length / AGENT_STRIDE;
-    if (this.models.length < count) {
-      const models = new Uint8Array(Math.ceil(count * 1.5));
-      for (let i = 0; i < models.length; i++) models[i] = vehicleModel(i);
-      this.models = models;
-    }
-    const perModel = MODELS.map(() => 0);
-    let walkers = 0;
-    for (let i = 0; i < count; i++) {
-      const o = i * AGENT_STRIDE;
-      if (curr[o + 3] < 0) continue;
-      const kind = curr[o + 4];
-      if (onFoot(kind)) walkers++;
-      else perModel[kind === AgentKind.FireTruck ? TRUCK : this.models[i]]++;
-    }
-    MODELS.forEach((v, m) => {
-      this.bodies[m] = ensureInstances(
-        this.scene,
-        this.bodies[m],
-        perModel[m],
-        v.body,
-        this.material,
-      );
-      this.trims[m] = ensureInstances(
-        this.scene,
-        this.trims[m],
-        perModel[m],
-        v.trim,
-        this.material,
-      );
-      this.fars[m] = ensureInstances(this.scene, this.fars[m], perModel[m], v.far, this.material);
-    });
-    this.farWalkers = ensureInstances(
-      this.scene,
-      this.farWalkers,
-      walkers,
-      FAR_WALKER,
-      this.material,
-    );
-    this.frustum.setFromProjectionMatrix(this.view);
-    const eye = this.scene.worldToLocal(this.eye.copy(camera.position));
-    for (const p of PARTS) {
-      const n = walkers * PER_WALKER[p];
-      this.figure[p] = ensureInstances(this.scene, this.figure[p], n, FIGURE[p], this.material);
+    const capacity = this.models.length;
+    if (capacity < count || capacity > Math.max(256, count * 4)) {
+      const size = Math.max(count, capacity < count ? Math.ceil(capacity * 1.5) : 0);
+      this.models = new Uint8Array(size);
+      for (let i = 0; i < size; i++) this.models[i] = vehicleModel(i);
+      this.headings = new Float64Array(size);
+      this.levels = new Uint8Array(size);
+      this.drawn = new Float32Array(size * 2);
     }
 
-    if (this.drawn.length < count * 2) this.drawn = new Float32Array(count * 3);
+    // Count visible instances by detail first. At map zoom we need distant cars
+    // but no body or trim batches for them, and no limbs for distant walkers.
+    const perModel = MODELS.map(() => 0);
+    const perFar = MODELS.map(() => 0);
+    let walkers = 0;
+    let distantWalkers = 0;
+    this.frustum.setFromProjectionMatrix(this.view);
+    const eye = this.scene.worldToLocal(this.eye.copy(camera.position));
     this.drawn.fill(Number.NaN);
-    const used = MODELS.map(() => 0);
-    const usedFar = MODELS.map(() => 0);
-    let w = 0;
-    let fw = 0;
-    this.hairs = [0, 0];
+    this.levels.fill(Detail.Hidden);
     for (let i = 0; i < count; i++) {
       const o = i * AGENT_STRIDE;
       const ratio = curr[o + 3];
@@ -184,18 +155,75 @@ export class AgentLayer {
         }
       }
       this.pos.set(x, 0, y);
-      // Local +z holds sim +y, so negate here; the scene reflects all positions and headings.
-      this.quat.setFromAxisAngle(this.up, -h);
-      this.matrix.compose(this.pos, this.quat, this.scale);
       this.drawn[i * 2] = x;
       this.drawn[i * 2 + 1] = y;
       const distance = this.pos.distanceTo(eye);
       this.sphere.set(this.pos, 4 + distance * 0.05);
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
+      this.headings[i] = h;
+      if (onFoot(kind)) {
+        const tall = WALKER_HEIGHT * (kind === AgentKind.Child ? CHILD_SCALE : 1);
+        const d = detail(tall, distance, pxPerMetre, WALKER_DETAIL_PX, WALKER_HIDE_PX);
+        this.levels[i] = d;
+        if (d === Detail.Full) walkers++;
+        else if (d === Detail.Simple) distantWalkers++;
+      } else {
+        const m = kind === AgentKind.FireTruck ? TRUCK : this.models[i];
+        const d = detail(MODELS[m].length, distance, pxPerMetre, CAR_DETAIL_PX);
+        this.levels[i] = d;
+        if (d === Detail.Simple) perFar[m]++;
+        else perModel[m]++;
+      }
+    }
+    MODELS.forEach((v, m) => {
+      this.bodies[m] = ensureInstances(
+        this.scene,
+        this.bodies[m],
+        perModel[m],
+        v.body,
+        this.material,
+      );
+      this.trims[m] = ensureInstances(
+        this.scene,
+        this.trims[m],
+        perModel[m],
+        v.trim,
+        this.material,
+      );
+      this.fars[m] = ensureInstances(this.scene, this.fars[m], perFar[m], v.far, this.material);
+    });
+    this.farWalkers = ensureInstances(
+      this.scene,
+      this.farWalkers,
+      distantWalkers,
+      FAR_WALKER,
+      this.material,
+    );
+    for (const p of PARTS) {
+      const n = walkers * PER_WALKER[p];
+      this.figure[p] = ensureInstances(this.scene, this.figure[p], n, FIGURE[p], this.material);
+    }
+
+    const used = MODELS.map(() => 0);
+    const usedFar = MODELS.map(() => 0);
+    let w = 0;
+    let fw = 0;
+    this.hairs = [0, 0];
+    for (let i = 0; i < count; i++) {
+      const d = this.levels[i];
+      if (d === Detail.Hidden) continue;
+      const o = i * AGENT_STRIDE;
+      const ratio = curr[o + 3];
+      const kind = curr[o + 4];
+      const x = this.drawn[i * 2];
+      const y = this.drawn[i * 2 + 1];
+      const h = this.headings[i];
+      this.pos.set(x, 0, y);
+      // Local +z holds sim +y, so negate here; the scene reflects all positions and headings.
+      this.quat.setFromAxisAngle(this.up, -h);
+      this.matrix.compose(this.pos, this.quat, this.scale);
       if (onFoot(kind)) {
         const small = kind === AgentKind.Child ? CHILD_SCALE : 1;
-        const tall = WALKER_HEIGHT * small;
-        const d = detail(tall, distance, pxPerMetre, WALKER_DETAIL_PX, WALKER_HIDE_PX);
         if (d === Detail.Full)
           this.drawWalker(w++, i, x * Math.cos(h) + y * Math.sin(h), ratio, i === selected, small);
         else if (d === Detail.Simple) {
@@ -214,7 +242,7 @@ export class AgentLayer {
       if (i === selected) this.color.copy(SELECTED_COLOR);
       else if (this.trafficView) this.color.setHSL(Math.min(ratio, 1) * 0.33, 0.85, 0.55);
       else this.color.copy(m === TRUCK ? FIRE_RED : vehiclePaint(i));
-      if (detail(MODELS[m].length, distance, pxPerMetre, CAR_DETAIL_PX) === Detail.Simple) {
+      if (d === Detail.Simple) {
         const far = this.fars[m] as THREE.InstancedMesh;
         far.setMatrixAt(usedFar[m], this.matrix);
         far.setColorAt(usedFar[m]++, this.color);

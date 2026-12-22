@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import * as THREE from 'three';
 import { MeshBuilder } from '../src/building-kit/mesh.ts';
 import { inside } from '../src/building-kit/polygon.ts';
 import { boundary } from '../src/lot-scenery/boundary.ts';
+import { fenceMaterial, YardBuilder } from '../src/lot-scenery/fences.ts';
 import { lotGeometry } from '../src/lot-scenery/geometry.ts';
 import { LotLayer } from '../src/lot-scenery/layer.ts';
 import { fits } from '../src/lot-scenery/placement.ts';
@@ -103,8 +105,9 @@ test('placement rejects concave crossings, building overlaps and road intrusions
 });
 
 test('lot scenery follows standing buildings, clears on removal and reuses unchanged tiles', () => {
-  const layer = new LotLayer();
-  layer.setLots(packedLots(lot));
+  const clearance = new Clearance();
+  const layer = new LotLayer(clearance);
+  clearance.setLots(packedLots(lot));
   layer.update();
   assert.equal(layer.group.children.length, 0, 'vacant land has no developed scenery');
   layer.setBuildings(packedBuildings(building()));
@@ -116,7 +119,7 @@ test('lot scenery follows standing buildings, clears on removal and reuses uncha
   layer.update();
   assert.equal(layer.group.children[0].children[1], mesh, 'identical snapshots retain the mesh');
   assert.equal(mesh.geometry, geometry, 'identical snapshots retain geometry');
-  layer.setLots(packedLots(lot));
+  clearance.setLots(packedLots(lot));
   layer.update();
   assert.equal(layer.group.children[0].children[1], mesh, 'unchanged lots retain the mesh too');
   assert.equal(mesh.geometry, geometry, 'unchanged lots retain geometry too');
@@ -160,6 +163,48 @@ test('garden boundaries enclose all sides and meet at corners, leaving only the 
   }
   for (const [start, end] of sides[3])
     assert.ok(end <= 11.25 || start >= 16.75, 'front entrance remains open');
+});
+
+test('fence templates reproduce the same painted corners on every side of a rotated lot', () => {
+  // Expand one template as the vertex shader does, including the middle of a picket.
+  function corners(g) {
+    const { position, ends, middle, color } = g.attributes;
+    const result = [];
+    for (let i = 0; i < (g.instanceCount ?? 1); i++) {
+      for (const j of g.index.array) {
+        const x = position.getX(j),
+          y = position.getY(j),
+          z = position.getZ(j);
+        const point = ends
+          ? [
+              x < 0 ? ends.getX(i) : x > 0 ? ends.getZ(i) : middle.getX(i),
+              y * middle.getZ(i),
+              z < 0 ? ends.getY(i) : z > 0 ? ends.getW(i) : middle.getY(i),
+            ]
+          : [x, y, z];
+        const k = ends ? i : j;
+        result.push([...point, color.getX(k), color.getY(k), color.getZ(k)].join(','));
+      }
+    }
+    return result;
+  }
+  const site = lot.map(([x, z]) => [6400 + x * 0.6 - z * 0.8, 2100 + x * 0.8 + z * 0.6]);
+  for (const style of ['picket', 'metal']) {
+    const plain = new MeshBuilder({ compact: true });
+    const batched = new YardBuilder();
+    for (const mb of [plain, batched]) boundary(mb, site, [], new Clearance(), style);
+    const group = new THREE.Group();
+    batched.drawFences(group, fenceMaterial());
+    assert.equal(group.children.length, style === 'picket' ? 2 : 1);
+    const actual = corners(batched.geometry());
+    for (const { geometry: g } of group.children) {
+      const { ends, middle, color } = g.attributes;
+      assert.equal(ends.data, middle.data);
+      assert.equal(ends.array.byteLength + color.array.byteLength, 32 * g.instanceCount);
+      actual.push(...corners(g));
+    }
+    assert.deepEqual(actual.sort(), corners(plain.geometry()).sort());
+  }
 });
 
 test('one obstruction cuts only its opening rather than removing the whole boundary', () => {
@@ -253,20 +298,22 @@ test('irregular and rotated lots never put props through walls or property edges
 });
 
 test('lots and buildings match by location, not packed snapshot order', () => {
-  const layer = new LotLayer();
+  const clearance = new Clearance();
+  const layer = new LotLayer(clearance);
   const far = { ...building(5), ring: rect(307, 6, 14, 14) };
-  layer.setLots(packedLots(rect(300, 0, 28, 40), lot));
+  clearance.setLots(packedLots(rect(300, 0, 28, 40), lot));
   layer.setBuildings(packedBuildings(building(), far));
   layer.update();
   assert.equal(layer.group.children.length, 2);
-  layer.setLots(packedLots(lot));
+  clearance.setLots(packedLots(lot));
   layer.update();
   assert.equal(layer.group.children.length, 1, 'removed lots leave no stale scenery');
 });
 
 test('lot tiles drop their vertices once drawn and rebuild them when the GPU loses them', () => {
-  const layer = new LotLayer();
-  layer.setLots(packedLots(lot));
+  const clearance = new Clearance();
+  const layer = new LotLayer(clearance);
+  clearance.setLots(packedLots(lot));
   layer.setBuildings(packedBuildings(building()));
   layer.update();
   const meshes = () => layer.group.children.flatMap((tile) => tile.children);

@@ -47,12 +47,12 @@ export function band(
 
 /** A plinth band `h` tall around the footprint, leaving out edge `skip`. */
 export function plinth(mb: MeshBuilder, ring: Pt[], h: number, col: THREE.Color, skip = -1) {
-  band(mb, ring, 0, h, PLINTH_OUT, col, false, skip);
+  if (!mb.far) band(mb, ring, 0, h, PLINTH_OUT, col, false, skip);
 }
 
 /** A cornice band just under a flat roof at `h`, with its soffit. */
 export function cornice(mb: MeshBuilder, ring: Pt[], h: number, col: THREE.Color) {
-  band(mb, ring, h - CORNICE, h, CORNICE_OUT, col, true);
+  if (!mb.far) band(mb, ring, h - CORNICE, h, CORNICE_OUT, col, true);
 }
 
 /** Room a surround needs above an opening, so it stays clear of a cornice or eave. */
@@ -72,6 +72,7 @@ export function surround(
   col: THREE.Color,
   sill: boolean,
 ) {
+  if (mb.far) return;
   const bottom = sill ? y0 - FRAME : y0;
   mb.wall(
     along(e, s0 - FRAME, FRAME_OUT),
@@ -96,6 +97,7 @@ export function surround(
 
 /** A step in front of a door centred `m` along `e`, reaching just above the plinth. */
 export function step(mb: MeshBuilder, e: Edge, m: number, col: THREE.Color) {
+  if (mb.far) return;
   const rot = Math.atan2(-e.u[1], e.u[0]);
   mb.box(along(e, m, 0.35), 0, 1.6, PLINTH + 0.02, 0.7, rot, col);
 }

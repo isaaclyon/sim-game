@@ -8,7 +8,6 @@ import { hash2 } from './noise.ts';
 
 /** Jittered triangles `cell` metres wide, each coloured by the patch under its centre. */
 export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
-  const mb = new MeshBuilder();
   const [x0, y0, x1, y1] = land.extent;
   const [i0, k0] = [Math.floor(x0 / cell), Math.floor(y0 / cell)];
   const [i1, k1] = [Math.ceil(x1 / cell), Math.ceil(y1 / cell)];
@@ -18,26 +17,75 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     const j = edge ? 0 : cell * 0.35;
     return [i * cell + (hash2(i * 3 + 1, k) - 0.5) * j, k * cell + (hash2(i, k * 3 + 2) - 0.5) * j];
   };
+  // One instance per patch: four ground points and two paints, rather than six
+  // independent vertices with repeated height, normal, colour and index.
+  const count = (i1 - i0) * (k1 - k0);
+  const ab = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const cd = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+  const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
+  const first = new THREE.InterleavedBufferAttribute(paints, 3, 0, true);
+  const second = new THREE.InterleavedBufferAttribute(paints, 3, 4, true);
   const color = new THREE.Color();
-  const tri = (a: Pt, b: Pt, c: Pt) => {
+  let n = 0;
+  const paint = (attr: THREE.InterleavedBufferAttribute, a: Pt, b: Pt, c: Pt) => {
     const [cx, cy] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
     color.set(GROUND[land.patch(cx, cy)]);
     // A faint per-triangle shade keeps large patches from looking flat.
     color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
-    mb.tri([a[0], 0, a[1]], [b[0], 0, b[1]], [c[0], 0, c[1]], color, [0, 1, 0]);
+    attr.setXYZ(n, color.r, color.g, color.b);
   };
   for (let i = i0; i < i1; i++)
     for (let k = k0; k < k1; k++) {
       const [a, b, c, d] = [vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)];
+      // Rotate the template by a corner to take the other diagonal.
       if (hash2(i, k) < 0.5) {
-        tri(a, b, c);
-        tri(a, c, d);
+        ab.setXYZW(n, ...a, ...b);
+        cd.setXYZW(n, ...c, ...d);
+        paint(first, a, b, c);
+        paint(second, a, c, d);
       } else {
-        tri(a, b, d);
-        tri(b, c, d);
+        ab.setXYZW(n, ...d, ...a);
+        cd.setXYZW(n, ...b, ...c);
+        paint(first, a, b, d);
+        paint(second, b, c, d);
       }
+      n++;
     }
-  return mb.geometry();
+  const g = new THREE.InstancedBufferGeometry();
+  g.instanceCount = count;
+  // Template x selects a corner, y the paint. Wound up as ACB, ADC.
+  g.setAttribute(
+    'position',
+    new THREE.Float32BufferAttribute([0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0, 2, 1, 0], 3),
+  );
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([0, 1, 0]).flat(), 3));
+  g.setAttribute('ab', ab);
+  g.setAttribute('cd', cd);
+  g.setAttribute('color', first);
+  g.setAttribute('second', second);
+  g.boundingSphere = new THREE.Sphere(
+    new THREE.Vector3(((i0 + i1) * cell) / 2, 0, ((k0 + k1) * cell) / 2),
+    (Math.hypot(i1 - i0, k1 - k0) * cell) / 2,
+  );
+  return g;
+}
+
+/** Expand the shared ground template before Lambert lighting and shadow lookup. */
+export function groundMaterial() {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = `attribute vec4 ab, cd;
+      attribute vec3 second;
+      ${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `vec2 point = position.x < 1.5
+        ? (position.x < 0.5 ? ab.xy : ab.zw)
+        : (position.x < 2.5 ? cd.xy : cd.zw);
+      vec3 transformed = vec3(point.x, 0.0, point.y);
+      if (position.y > 0.5) vColor.rgb = second;`,
+    );
+  };
+  return material;
 }
 
 /** Shore, bank, then three depths, each drawn over the last. */
