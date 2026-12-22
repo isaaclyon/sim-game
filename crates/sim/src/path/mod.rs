@@ -1,6 +1,6 @@
 //! A* over the lane graph. Cost is free-flow travel time, raised by a small per-driver
-//! amount (ADR 0024), plus a per-lane congestion delay, so routes prefer fast main roads until
-//! they back up. Long trips search only main roads in their middle (ADR 0017). Walks search
+//! amount (ADR 0024), plus what junctions, turns and the cars in the way take (ADR 0071), so
+//! routes prefer fast main roads until they back up. Long trips search only main roads in their middle (ADR 0017). Walks search
 //! plain distance over every road (ADR 0026), rides how long it feels (ADR 0070).
 
 use std::cmp::Ordering;
@@ -8,14 +8,19 @@ use std::collections::BinaryHeap;
 
 use crate::road::{LaneId, MAIN_SPEED, NodeId, RoadClass, RoadNetwork};
 
+mod cost;
 mod rejoin;
 
-/// Weighted A*: routes cost at most this much more than optimal.
-const HEURISTIC_WEIGHT: f32 = 1.5;
+pub use cost::queue_delay;
+pub use rejoin::Blocked;
+
+/// Weighted A*: the search aims at the trip's end this much harder than the fastest limit allows.
+/// Trips average little more than half that limit, so it is close to the time really left.
+const HEURISTIC_WEIGHT: f32 = 1.75;
 /// Straight-line distance from a trip's start or end within which it may use local streets.
 /// Farther from both, the search follows main roads only, the way a driver heads for the
-/// nearest main road, rides it, and leaves it near the destination (ADR 0017).
-pub const MAIN_ROAD_REACH: f32 = 500.0;
+/// nearest main road, rides it, and leaves it near the destination (ADR 0017, 0071).
+pub const MAIN_ROAD_REACH: f32 = 800.0;
 /// Most a driver's taste raises a lane's free-flow time, as a fraction. Each driver sees each
 /// lane as up to this much slower, fixed per driver and lane, so drivers split over routes
 /// that cost about the same instead of all taking the single cheapest (ADR 0024).
@@ -36,12 +41,15 @@ struct Costs<'a> {
     delay: &'a [f32],
     driver: Option<u64>,
     mode: Mode,
+    turns: &'a cost::Turns,
+    /// How much the driver minds turning: 1 is what turns really take.
+    turn_taste: f32,
 }
 
 impl Costs<'_> {
-    /// Seconds to drive `lane`: free-flow time scaled by the driver's taste, plus congestion.
-    /// Metres for walks.
-    fn lane(&self, lane: LaneId) -> f32 {
+    /// Seconds to drive `lane`, reached `g` seconds into the trip: free-flow time scaled by the
+    /// driver's taste, plus congestion. Metres for walks.
+    fn lane(&self, lane: LaneId, g: f32) -> f32 {
         let l = lane as usize;
         match self.mode {
             Mode::Drive => {}
@@ -49,12 +57,29 @@ impl Costs<'_> {
             Mode::Ride(_) => return self.net.lane_len[l] * self.net.lane_class(lane).felt(),
         }
         let mut time = self.net.lane_len[l] / self.net.lane_speed[l];
+        time *= cost::dislike(self.net.lane_class(lane));
         if let Some(driver) = self.driver {
             // Top 24 bits as a uniform [0, 1), as `Rng::unit` does.
             let unit = (crate::rng::mix(driver, u64::from(lane)) >> 40) as f32 / (1 << 24) as f32;
             time *= 1.0 + ROUTE_NOISE * unit;
         }
-        time + self.delay.get(l).unwrap_or(&0.0)
+        let tracks = if self.net.has_inner(lane) { 2.0 } else { 1.0 };
+        time + self.delay.get(l).unwrap_or(&0.0) / tracks * cost::still_there(g)
+    }
+
+    /// `lane`, with the turn onto it from `came` (`LaneId::MAX` where a trip starts) and the
+    /// junction at its end, unless the trip ends there first.
+    fn step(&self, came: LaneId, lane: LaneId, to: NodeId, g: f32) -> f32 {
+        let mut cost = self.lane(lane, g);
+        if self.mode == Mode::Drive {
+            if came != LaneId::MAX {
+                cost += self.turns.turn(came, lane) * self.turn_taste;
+            }
+            if self.net.lane_to[lane as usize] != to {
+                cost += self.turns.wait(lane);
+            }
+        }
+        cost
     }
 }
 
@@ -73,6 +98,8 @@ pub struct Pathfinder {
     on_route: Vec<u32>,
     route_stamp: Vec<u32>,
     rest: Vec<f32>,
+    /// What turns and junctions cost, kept until the roads change.
+    turns: cost::Turns,
 }
 
 #[derive(PartialEq)]
@@ -103,7 +130,8 @@ impl PartialOrd for Open {
 
 impl Pathfinder {
     /// Writes the lanes from `from` to `to` into `out`. Returns false if `to` is unreachable.
-    /// `delay` is extra seconds per lane (congestion); lanes past its end cost nothing extra.
+    /// `delay` is extra seconds per lane (congestion), shared between its tracks; lanes past its end
+    /// cost nothing extra.
     /// `driver` seeds the driver's route taste (`ROUTE_NOISE`); `None` uses plain travel times.
     ///
     /// Farther than `MAIN_ROAD_REACH` from both ends, only main roads are searched. If that
@@ -119,14 +147,20 @@ impl Pathfinder {
         out: &mut Vec<LaneId>,
     ) -> bool {
         self.last_expanded = 0;
+        let mut turns = std::mem::take(&mut self.turns);
+        turns.sync(net);
         let costs = Costs {
             net,
             delay,
             driver,
             mode: Mode::Drive,
+            turns: &turns,
+            turn_taste: driver.map_or(1.0, cost::turn_taste),
         };
-        (net.has_main_roads() && self.search(&costs, from, to, MAIN_ROAD_REACH, out))
-            || self.search(&costs, from, to, f32::INFINITY, out)
+        let found = (net.has_main_roads() && self.search(&costs, from, to, MAIN_ROAD_REACH, out))
+            || self.search(&costs, from, to, f32::INFINITY, out);
+        self.turns = turns;
+        found
     }
 
     /// Writes the shortest walk by distance from `from` to `to` into `out`, over every road in
@@ -144,6 +178,8 @@ impl Pathfinder {
             delay: &[],
             driver: None,
             mode: Mode::Walk,
+            turns: &cost::Turns::default(),
+            turn_taste: 1.0,
         };
         self.search(&costs, from, to, f32::INFINITY, out)
     }
@@ -164,6 +200,8 @@ impl Pathfinder {
             delay: &[],
             driver: None,
             mode: Mode::Ride(limit),
+            turns: &cost::Turns::default(),
+            turn_taste: 1.0,
         };
         self.search(&costs, from, to, f32::INFINITY, out)
     }
@@ -237,6 +275,7 @@ impl Pathfinder {
             }
             self.last_expanded += 1;
             let main_only = !local(node);
+            let came = self.via[node as usize];
             for &lane in net.out_lanes(node) {
                 if drive && !net.drives(lane) {
                     continue;
@@ -246,7 +285,7 @@ impl Pathfinder {
                 }
                 let l = lane as usize;
                 let next = net.lane_to[l];
-                let ng = g + costs.lane(lane);
+                let ng = g + costs.step(came, lane, to, g);
                 let ni = next as usize;
                 if self.stamp[ni] != self.generation || ng < self.g[ni] {
                     self.visit(next, ng, lane);

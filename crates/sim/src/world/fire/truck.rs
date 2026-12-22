@@ -81,6 +81,8 @@ impl World {
         self.agents.dest[a] = home;
         let from = self.roads.lane_to[lane as usize];
         let mut back = Vec::new();
+        // Not saved, so an edit just after loading would find none.
+        self.measure_queues();
         if from != home
             && self
                 .pathfinder

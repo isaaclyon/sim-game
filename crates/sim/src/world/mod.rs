@@ -89,9 +89,6 @@ pub use water::{WATER_PIECE_STRIDE, WaterStats};
 pub const SNAPSHOT_STRIDE: usize = 5;
 /// Floats per signalised approach in `write_signal_snapshot`.
 pub const SIGNAL_STRIDE: usize = 4;
-/// Expected delay each queued car adds to a lane, seconds. Feeds route choice so traffic
-/// spreads off backed-up avenues.
-const QUEUE_DELAY_S: f32 = 1.0;
 
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
 pub struct Stats {
@@ -439,23 +436,7 @@ impl World {
         self.ensure_water();
         self.tick_residents();
         self.wake_parked();
-        self.lane_delay.clear();
-        self.lane_delay.extend(
-            (self
-                .traffic
-                .queues
-                .iter()
-                .zip(&self.traffic.inner)
-                .enumerate())
-            .map(|(l, (o, i))| {
-                let tracks = if self.roads.has_inner(l as LaneId) {
-                    2.0
-                } else {
-                    1.0
-                };
-                (o.len() + i.len()) as f32 * QUEUE_DELAY_S / tracks
-            }),
-        );
+        self.measure_queues();
         self.plan_paths();
         self.tick_transit();
         self.enter_lanes();

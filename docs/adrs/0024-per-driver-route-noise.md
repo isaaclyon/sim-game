@@ -1,6 +1,6 @@
 # 0024. Per-driver route noise
 
-- Status: Accepted
+- Status: Accepted; queue delay superseded by [0071](0071-routes-cost-what-trips-take.md)
 - Date: 2026-11-01
 
 ## Context

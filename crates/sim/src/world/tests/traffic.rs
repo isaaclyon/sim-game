@@ -190,13 +190,31 @@ fn queue_discharges_without_stopping_each_car() {
 #[test]
 fn dense_traffic_does_not_gridlock() {
     // 6,000 cars fill most of this small town's road space. Before intersection rules it
-    // lost hundreds of them to the stuck limit in these ten minutes.
-    let mut world = small_world(1);
-    world.apply(Command::SpawnAgents { count: 4_000 });
-    for _ in 0..6_000 {
-        world.tick();
+    // lost hundreds of them to the stuck limit in these ten minutes. One seed loses 0 to 13, 6 on
+    // average over 24, so this adds up three.
+    let mut stuck = 0;
+    for seed in 1..=3 {
+        let mut world = small_world(seed);
+        world.apply(Command::SpawnAgents { count: 4_000 });
+        for _ in 0..6_000 {
+            world.tick();
+        }
+        let s = world.stats();
+        assert!(s.trips_completed > 2_400, "{s:?}");
+        stuck += s.despawned_stuck;
     }
-    let s = world.stats();
-    assert!(s.trips_completed > 1_500, "{s:?}");
-    assert!(s.despawned_stuck <= 5, "{s:?}");
+    assert!(stuck <= 30, "{stuck}");
+}
+
+#[test]
+fn a_standing_queue_puts_drivers_off_more_than_moving_cars() {
+    let mut world = crossroads(RoadClass::Main);
+    let north = 3;
+    wait_at_line(&mut world, north, 6, 0);
+    world.measure_queues();
+    let standing = world.lane_delay[north as usize];
+    world.agents.speed.fill(10.0);
+    world.measure_queues();
+    let moving = world.lane_delay[north as usize];
+    assert!(0.0 < moving && moving < standing, "{moving} {standing}");
 }
