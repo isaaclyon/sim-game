@@ -21,8 +21,8 @@ export const PRICES = {
   ],
   station: { cost: 6000, upkeep: 360 },
   schools: [
-    { cost: 4000, upkeep: 180 },
-    { cost: 7000, upkeep: 315 },
+    { cost: 4000, upkeep: 180, seats: 510 },
+    { cost: 7000, upkeep: 315, seats: 1020 },
   ],
   stop: { cost: 500, upkeep: 180 },
 };

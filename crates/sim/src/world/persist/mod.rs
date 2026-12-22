@@ -176,6 +176,7 @@ impl World {
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world.refit_schools();
         world.agents.look_ahead_all();
         world
             .lots

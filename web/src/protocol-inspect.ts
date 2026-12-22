@@ -89,7 +89,7 @@ export interface Citizen {
   trip: { done: number; minutesLeft: number } | null;
 }
 
-/** What the player gives a fire station, in trucks, a school, in classes, or a bus line, in
+/** What the player gives a fire station, in trucks, a school, in wings, or a bus line, in
  * buses (ADR 0056). */
 export interface Budget {
   units: number;
@@ -140,7 +140,7 @@ export interface Building extends Place {
   land: number | null;
   /** `Site` bits behind a home's land value; 0 for anything else. */
   site: number;
-  /** A school's budget in classes (ADR 0056); null for anything else. */
+  /** A school's budget in wings (ADR 0056); null for anything else. */
   budget: Budget | null;
   /** The first few people living here, adults first in each household, or working here. */
   people: Citizen[];

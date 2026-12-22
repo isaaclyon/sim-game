@@ -52,7 +52,7 @@ export interface Card {
   facts: [string, string][];
 }
 export interface BudgetPlate {
-  /** `4 classes`. */
+  /** `4 wings`. */
   words: string;
   /** What one is called, for the buttons. */
   unit: string;
@@ -235,7 +235,7 @@ function trouble(b: Building): string | null {
   if (!b.powered) return 'No power: nobody new moves in';
   if (b.seats !== null && b.pupils !== null && b.pupils >= b.seats) {
     const room = b.budget && b.budget.units < b.budget.max;
-    return `Full: more children need another ${room ? 'class' : 'school'}`;
+    return `Full: more children need another ${room ? 'wing' : 'school'}`;
   }
   return null;
 }
@@ -279,7 +279,7 @@ export function buildingCard(b: Building): Card {
     people: b.people.map((c) => row(c, b)),
     more: Math.max(0, b.occupied - b.people.length),
     land: land(b),
-    budget: b.budget ? budget(b.budget, 'class', 'classes') : null,
+    budget: b.budget ? budget(b.budget, 'wing', 'wings') : null,
     facts,
   };
 }

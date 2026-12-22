@@ -106,16 +106,21 @@ impl SchoolKind {
     /// Seats per seat block.
     pub fn block_seats(self) -> u32 {
         match self {
-            Self::Primary => 30,
-            Self::High => 40,
+            Self::Primary => 170,
+            Self::High => 340,
         }
+    }
+
+    /// Seats a new school opens with.
+    pub fn opening_seats(self) -> u32 {
+        START_BLOCKS * self.block_seats()
     }
 
     /// Teacher jobs per seat block.
     pub fn block_teachers(self) -> u32 {
         match self {
-            Self::Primary => 2,
-            Self::High => 3,
+            Self::Primary => 4,
+            Self::High => 8,
         }
     }
 
@@ -214,6 +219,11 @@ impl Schools {
 
     pub(super) fn bump(&mut self) {
         self.version = self.version.wrapping_add(1);
+    }
+
+    /// Children without a seat look for one on the next tick.
+    pub(in crate::world) fn look_again(&mut self) {
+        self.pending = true;
     }
 
     fn grow(&mut self, c: CitizenId) {

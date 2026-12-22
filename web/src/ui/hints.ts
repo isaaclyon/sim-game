@@ -1,7 +1,7 @@
 // What the build strip's line of words says while a tool is in use (`hint-line.ts`).
 import { type Price, type Prices, RoadClass, Zone } from '../protocol';
 import type { Tool } from './catalog';
-import { dollars } from './figures';
+import { dollars, fmt } from './figures';
 
 /** The sim's quote for the previewed road (ADR 0036), and how many existing roads it would
  * change to the drawn class (ADR 0048) and buildings it would cut off by car (ADR 0066). */
@@ -121,13 +121,17 @@ export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
   }
 }
 
+/** `510 seats`. */
+export const seatsText = (seats: number) => `${fmt(seats)} seats`;
+
 /** What to know about an item before placing it, for the strip: `$4,000, then $180 an hour`. */
 export function factsText(price: Price | 'free' | null, tool: Tool | null) {
   if (price === null) return '';
   if (price === 'free') return 'Free';
   if (tool?.kind === 'stop')
     return `${dollars(price.cost)} a stop, ${dollars(price.upkeep)} an hour a line`;
-  return `${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour`;
+  const cost = `${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour`;
+  return price.seats ? `${seatsText(price.seats)}. ${cost}` : cost;
 }
 
 /** Says so when the city cannot pay for a placement; its price is beside its name. */

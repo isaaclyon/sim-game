@@ -57,7 +57,7 @@ planning and to offer trade-offs, not to cause problems: debt keeps its ADR 0036
 ## Slice 2 as built (2026-12-22)
 
 - **Limits and standards.** Every station and school takes 1 to 6 units. A new station has 2
-  trucks, a new school 3 classes ("class" is the player's word for a seat block). The lowest is
+  trucks, a new school 3 classes ("class" was the player's word for a seat block; since ADR 0055's bigger schools it is "wing"). The lowest is
   1, not 0: bulldozing already closes a building, and a school with no seats would be a trap.
 - **Prices are unchanged at the standard.** A truck costs $180 an hour and brings 6 jobs; a class
   costs what a seat block did.

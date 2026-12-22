@@ -161,3 +161,20 @@ section wins.
   children without a school seat.
 - **Saves.** Still save version 12. Who rides with whom and who waits are saved, and hashed
   only when set, so a city without lifts hashes as it did before.
+
+## Amendment (2026-12-22): bigger schools
+
+The owner asked for schools the size of real ones. This replaces the seats and teachers above.
+
+- **Sizes.** A primary school's wing (seat block) has 170 seats and 4 teacher jobs, a high school's
+  340 seats and 8. Opening with 3 wings, they have 510 and 1,020 seats; at the most, 6 wings, twice
+  that. "Wing" replaces "class" as the player's word: a class is not 170 children.
+- **Money is unchanged.** Prices, and upkeep per wing, stay as they were, so no town's budget
+  changes. A seat is therefore five to nine times cheaper. What limits a school now is mostly
+  its area (800 m and 1,200 m) and the walk, not its seats, until a town is dense.
+- **The seats show before placing**: on the board under the price, and in the strip.
+- **Older cities.** Seats and teacher jobs follow from wings and were never saved as such, so the
+  save version stays. On loading, a school short of teacher jobs gets them, and children
+  without a seat look again.
+- **Traffic**, measured in a town of 15,000 with one full school of each kind (1,530 pupils): about
+  1,000 more people on the move at the busiest moment, and no fewer trips completed.

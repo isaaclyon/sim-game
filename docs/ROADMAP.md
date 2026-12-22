@@ -527,8 +527,8 @@ Goals and consequences, kept light so they don't crowd out building.
     school and 10% university; children and grown children have none until schools exist.
     Dense industry prefers primary and dense commerce high school; a less-educated seeker
     takes such a job only after waiting a quarter to half a clock day. Save version 10.
-  - Slice 2, school buildings — implemented. Primary schools ($4,000, 90 seats, 6 teachers)
-    and high schools ($7,000, 120 seats, 9 teachers) are placed beside a road from the
+  - Slice 2, school buildings — implemented. Primary schools ($4,000, now 510 seats, 12 teachers)
+    and high schools ($7,000, now 1,020 seats, 24 teachers) are placed beside a road from the
     Services menu, bulldozed and undone like fire stations. A child takes a seat at the
     nearest school of their stage that covers their home, is within walking reach and has
     room; a child seated for at least half a stage when it ends gains that level. Teacher
