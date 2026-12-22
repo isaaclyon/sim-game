@@ -244,6 +244,10 @@ test('putting a tool away keeps focus on screen and closes the panel its options
   assert.equal(el['category-zones'].attributes['aria-expanded'], 'false');
   t.key('r');
   t.pressId('snaps');
+  t.key('Tab');
+  assert.equal(el['snaps-panel'].hidden, true, 'the board takes its place too');
+  t.key('Tab');
+  t.pressId('snaps');
   assert.equal(el['snaps-panel'].hidden, false);
   el['snap-angle'].focus();
   t.key('b', { target: el['snap-angle'] });

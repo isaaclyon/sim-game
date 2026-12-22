@@ -227,9 +227,8 @@ export class BuildMenu {
     const using = this.categoryOf(s.tool);
     const near = this.categories.find((c) => c.id === using)?.items ?? [this.bulldoze];
     const item = near.find((i) => sameTool(i.tool, s.tool)) ?? null;
-    this.strip.show(item, using, s);
     // The hint stays up without a tool when it says why a locked tool was refused.
-    this.strip.el.hidden = s.tool ? this.unfolded : !this.hint.textContent;
+    this.strip.show(item, using, s, s.tool ? !this.unfolded : !!this.hint.textContent);
     // Focus in a board that just closed moves to its category, so the keyboard keeps its place.
     // A panel closed with the strip has handed its focus to the strip, so look again.
     const now = document.activeElement as HTMLElement | null;

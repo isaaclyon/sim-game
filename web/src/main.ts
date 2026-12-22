@@ -54,11 +54,16 @@ const topBar = new TopBar(byId, popovers, {
   setSpeed,
   openCategory: (id, focus) => menu.openCategory(id, focus),
   setFires: (on) => send({ type: 'setFires', on }),
-  showPoint: (x, y) => renderer.showPoint(x, y),
+  showPoint: visit,
 });
+/** Moves the camera to a place, letting go of anyone it follows. */
+function visit(x: number, y: number) {
+  inspector.setFollow(false);
+  renderer.showPoint(x, y);
+}
 const places = {
   bearing: (x: number, y: number) => renderer.bearing(x, y),
-  showPoint: (x: number, y: number) => renderer.showPoint(x, y),
+  showPoint: visit,
   openCategory: (id: string, focus: boolean) => menu.openCategory(id, focus),
 };
 const notices = new Notices(byId('notices'), byId('signs-setting'), {

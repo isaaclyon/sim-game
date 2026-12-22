@@ -120,8 +120,8 @@ button:disabled {
   font-weight: 800;
   white-space: nowrap;
 }
-.panel button:not(.text-link):hover:enabled,
-.card .actions button:hover:enabled {
+.panel button:not(.text-link, [aria-pressed="true"]):hover:enabled,
+.card .actions button:not([aria-pressed="true"]):hover:enabled {
   background: var(--lit);
 }
 .panel button.primary,

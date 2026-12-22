@@ -79,6 +79,11 @@ impl World {
         };
         let path = &self.agents.path[a];
         let at = self.agents.path_idx[a] as usize;
+        // A walk starts at a front door partway along its first lane.
+        let start = (self.agents.citizen[a].filter(|_| on_foot))
+            .and_then(|c| self.frontage(self.citizens.location[c as usize]))
+            .filter(|&(road, _)| path.first().is_some_and(|&lane| lane / 2 == road))
+            .map_or(0.0, |(_, offset)| self.along(path[0], offset));
         let (mut behind, mut ahead, mut seconds) = (0.0f32, 0.0f32, 0.0f32);
         for (k, &lane) in path.iter().enumerate() {
             let mut len = self.roads.lane_len[lane as usize];
@@ -95,7 +100,8 @@ impl World {
             } else {
                 self.roads.lane_speed[lane as usize]
             };
-            behind += passed;
+            let skipped = if k == 0 { start.min(passed) } else { 0.0 };
+            behind += passed - skipped;
             ahead += len - passed;
             seconds += (len - passed) / speed.max(0.1);
         }

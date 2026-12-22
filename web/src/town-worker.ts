@@ -7,7 +7,8 @@ const ADVICE_INTERVAL_MS = 1000;
 const STRIDE = 5;
 
 export class TownSender {
-  private sent = '';
+  /** The signs last sent, or null when even an empty list is news. */
+  private sent: string | null = null;
   private sentAt = -Infinity;
   private readonly post: (msg: FromWorker) => void;
 
@@ -17,7 +18,7 @@ export class TownSender {
 
   /** A new city: its name, and its signs from scratch. */
   reset(s: Sim) {
-    this.sent = '';
+    this.sent = null;
     this.sentAt = -Infinity;
     this.post({ type: 'townName', name: s.town_name() });
   }

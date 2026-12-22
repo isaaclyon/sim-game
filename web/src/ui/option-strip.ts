@@ -85,12 +85,14 @@ export class OptionStrip {
     );
   }
 
-  /** Shows the strip for `item` of `category`, or, for no item, the hint alone. */
-  show(item: Item | null, category: string | null, s: Selection) {
+  /** Shows the strip for `item` of `category`, or, for no item, the hint alone; its panels go
+   * when it does. */
+  show(item: Item | null, category: string | null, s: Selection, visible: boolean) {
+    this.el.hidden = !visible;
     this.category = category;
     // A panel opened from options that are going away closes with them.
     for (const p of this.panels) {
-      const gone = p.category !== category || !p.options.some((o) => optionShown(o, s));
+      const gone = !visible || p.category !== category || !p.options.some((o) => optionShown(o, s));
       if (gone && this.popovers.isOpen(p.el)) this.popovers.close();
     }
     if (item !== this.item) {

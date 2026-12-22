@@ -181,9 +181,11 @@ test('the worker names towns, saves the name with them, and says what they lack'
   await w.send({ type: 'setSpeed', speed: 1 });
   assert.deepEqual([...(last('advice')?.signs ?? [])], []);
   for (const x of [60, 180, 300, 420]) await w.send({ type: 'fillBlock', x, y: 60, zone: 1 });
-  for (let i = 0; i < 3000 && !last('advice'); i++) w.advance(101);
+  for (let i = 0; i < 3000 && !last('advice')?.signs.length; i++) w.advance(101);
   const [sign] = last('advice').signs;
   assert.ok(sign.count > 0 && Object.values(Need).includes(sign.need));
+  await w.send({ type: 'newCity' });
+  assert.deepEqual([...last('advice').signs], [], 'a fresh town clears the last one’s signs');
 });
 
 test('a building lists its people, and one of them can be inspected by ID', async () => {

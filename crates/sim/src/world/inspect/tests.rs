@@ -47,6 +47,37 @@ fn driving_citizen(w: &mut World) -> u32 {
 }
 
 #[test]
+fn a_trip_runs_from_nothing_to_done_on_foot_or_by_car() {
+    let mut w = town();
+    let mut walked = false;
+    let mut last: Vec<f32> = Vec::new();
+    for _ in 0..30_000 {
+        w.tick();
+        for c in 0..w.citizens.active.len() {
+            last.resize(w.citizens.active.len(), 0.0);
+            let Some(t) = w.trip_progress(c as u32) else {
+                last[c] = 0.0;
+                continue;
+            };
+            assert!((0.0..=1.0).contains(&t.done), "{t:?}");
+            let on_foot = !w.citizens.car_out[c] && w.riding_with(c as u32).is_none();
+            if on_foot && last[c] == 0.0 {
+                assert!(t.done < 0.1, "a walk starts at the front door: {t:?}");
+                walked = true;
+            }
+            if on_foot {
+                assert!(t.done >= last[c], "a walk only goes forward");
+            }
+            last[c] = t.done.max(1e-6);
+        }
+        if walked && w.totals.walks_completed > 5 {
+            return;
+        }
+    }
+    panic!("nobody finished walking");
+}
+
+#[test]
 fn reports_resident_facts_as_the_sim_holds_them() {
     let mut w = town();
     let c = driving_citizen(&mut w);

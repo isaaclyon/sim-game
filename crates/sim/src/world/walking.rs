@@ -30,7 +30,7 @@ impl World {
 
     /// The road building `b` fronts and its front point's distance along that road's lane
     /// `2k`, or `None` without access.
-    fn frontage(&self, b: BuildingId) -> Option<(RoadId, f32)> {
+    pub(super) fn frontage(&self, b: BuildingId) -> Option<(RoadId, f32)> {
         if self.buildings.active.get(b as usize) != Some(&true) {
             return None;
         }
@@ -39,7 +39,7 @@ impl World {
     }
 
     /// Distance along `lane` of the point `offset` metres along its road's lane `2k`.
-    fn along(&self, lane: LaneId, offset: f32) -> f32 {
+    pub(super) fn along(&self, lane: LaneId, offset: f32) -> f32 {
         if lane.is_multiple_of(2) {
             offset
         } else {
