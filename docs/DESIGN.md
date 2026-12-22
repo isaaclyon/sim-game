@@ -33,7 +33,9 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
   costs, or would cut off, is on the sign by the cursor and nowhere else.
 - **Everything explains itself on hover.** Tips are ours, not the browser's: a white tag with the
   name, one line and the key (`data-tip`, `tips.ts`). Never use `title`. A new button, picture
-  or figure whose meaning is not plain gets one.
+  or figure whose meaning is not plain gets one. Where the
+  player chooses between things, a `+ ` line says what this one is good for and a `− ` line what
+  it costs, true to the sim.
 - **Roads are drawn as their lanes** seen from above (`road-lanes.ts`), so types can be told
   apart without reading. Everything else shows a picture of its own model.
 - **Everything can be found by name** with /.

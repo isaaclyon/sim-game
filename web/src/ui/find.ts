@@ -17,7 +17,7 @@ export function findItems(all: readonly Findable[], query: string): Findable[] {
     const name = item.label.toLowerCase();
     if (name.startsWith(words[0]) && words.every((w) => name.includes(w))) return 0;
     if (words.every((w) => name.includes(w))) return 1;
-    const text = `${name} ${board} ${item.tip}`.toLowerCase();
+    const text = `${name} ${board} ${item.tip.split('\n')[0]}`.toLowerCase();
     return words.every((w) => text.includes(w)) ? 2 : 3;
   };
   return all

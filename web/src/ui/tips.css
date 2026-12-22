@@ -5,7 +5,7 @@
   display: grid;
   gap: 2px;
   max-width: 290px;
-  text-wrap: balance;
+  text-wrap: pretty;
   box-sizing: border-box;
   padding: 9px 13px 7px;
   border-radius: 8px;
@@ -32,6 +32,21 @@
   background: var(--ink);
   color: var(--white);
   white-space: nowrap;
+}
+/* What speaks for a choice and against it, each behind its own mark. */
+.tip .pro,
+.tip .con {
+  display: flex;
+  gap: 7px;
+  margin-top: 2px;
+}
+.tip i {
+  flex: none;
+  width: 11px;
+  font-style: normal;
+  font-weight: 800;
+  text-align: center;
+  color: var(--ink);
 }
 @keyframes tip-in {
   from {

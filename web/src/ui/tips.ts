@@ -134,12 +134,20 @@ function ownerOf(target: EventTarget | null): HTMLElement | null {
   return term instanceof HTMLElement && term.hasAttribute('data-tip') ? term : null;
 }
 
+/** Lines that weigh a choice: what it is good for, and what it costs you. */
+const SIDES: Record<string, string> = { '+ ': 'pro', '− ': 'con' };
+
 /** A tip's name and key on one line, and the rest below. */
 export function tipParts(text: string): HTMLElement[] {
   const [name, ...rest] = text.split('\n');
   const key = rest.at(-1)?.startsWith('Key: ') ? rest.pop()?.slice(5) : undefined;
   return [
     h('span', { class: 'tip-name' }, h('b', {}, name), ...(key ? [h('kbd', {}, key)] : [])),
-    ...rest.filter(Boolean).map((line) => h('span', {}, line)),
+    ...rest.filter(Boolean).map((line) => {
+      const side = SIDES[line.slice(0, 2)];
+      return side
+        ? h('span', { class: side }, h('i', {}, line.slice(0, 1)), h('span', {}, line.slice(2)))
+        : h('span', {}, line);
+    }),
   ];
 }
