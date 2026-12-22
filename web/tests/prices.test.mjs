@@ -12,7 +12,10 @@ test('items that place things show their price on the card and in the tooltip', 
   assert.equal(tag(coal).textContent, '', 'no price before the sim sends one');
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
   assert.equal(tag(coal).textContent, '$20,000');
-  assert.match(coal.title, /Costs \$20,000 to build and \$120 an hour to keep\./);
+  assert.match(
+    coal.getAttribute('data-tip'),
+    /Costs \$20,000 to build and \$120 an hour to keep\./,
+  );
   assert.equal(tag(t.elements['water-tower']).textContent, '$4,000');
   assert.equal(tag(t.elements['fire-station']).textContent, '$6,000');
   assert.equal(tag(t.elements['power-line']).textContent, 'Free');

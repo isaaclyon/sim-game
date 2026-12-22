@@ -43,7 +43,8 @@ impl World {
         !self.walkable(self.home_building(c), school, limit)
     }
 
-    fn idle_at_home(&self, c: CitizenId) -> bool {
+    /// Whether `c` is home with no trip under way.
+    pub(in crate::world) fn idle_at_home(&self, c: CitizenId) -> bool {
         let i = c as usize;
         self.citizens.activity[i] == Activity::Home
             && self.citizens.destination[i].is_none()

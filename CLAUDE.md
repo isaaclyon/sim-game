@@ -151,7 +151,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   child walks to school between 7:30 and 8:00 (or gets a lift from a household adult with a car
   when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
   home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
-  for coal, solar, wind, pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses).
+  for coal, solar, wind, pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses). `Sim.school_seats` lists the seats a new
+  primary and high school open with (ADR 0055).
 - Buses (ADR 0069): `placeStop`/`previewStop` take `line` (null = a new one) and a point; the stop
   goes to the end of the line (`stop x y line` in command logs). At a stop that stands there they
   only name its line. `stopPlaced` answers with the line in hand, null = refused; `stopPreview` is

@@ -27,6 +27,13 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// Seats a new school opens with: primary, then high.
+    pub fn school_seats() -> Vec<u32> {
+        [SchoolKind::Primary, SchoolKind::High]
+            .map(SchoolKind::opening_seats)
+            .to_vec()
+    }
+
     pub fn schools_version(&self) -> u32 {
         self.world.schools_version()
     }

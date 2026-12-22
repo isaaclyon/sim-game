@@ -32,7 +32,7 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
   const item = el['test-turbine'];
   assert.equal(item.localName, 'button');
   assert.equal(item.attributes['aria-label'], 'Test turbine');
-  assert.match(item.title, /^Test turbine\nAn item added by one list entry\.$/);
+  assert.match(item.getAttribute('data-tip'), /^Test turbine\nAn item added by one list entry\.$/);
   assert.equal(item.querySelector('img').attributes.alt, 'Test turbine');
   assert.ok(
     t.pictures.asked[0].some((p) => p.kind === 'plant' && p.plant === PlantKind.Wind),
