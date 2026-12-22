@@ -125,3 +125,10 @@ test('one-way streets get a white line between their lanes and an arrow on each,
   assert.deepEqual(noses(OUT), both(1));
   assert.deepEqual(noses(BACK), both(-1));
 });
+
+test('a pedestrian street has pale bands across it and no lane paint', () => {
+  const bands = quads([[0, 0, 60, 0, 6]]);
+  const across = bands.filter((q) => q.z1 - q.z0 > 7);
+  assert.equal(across.length, 10, 'one every 6 m');
+  assert.equal(bands.length, 12, 'and one along each side');
+});

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { dropArrayOnUpload } from '../building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from '../instances.ts';
 import { TREES } from '../palette.ts';
+import { roadEnds } from '../road-bends.ts';
 import { roadHalfWidth } from '../road-widths.ts';
 import { CELL, PointTiles, type SceneDetail } from '../scene-detail.ts';
 import { Uprights, uprightPoses } from '../upright.ts';
@@ -61,6 +62,38 @@ const AVENUE_GAP = 5;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
 const TREE_LINED = 3;
+const PEDESTRIAN = 6;
+/** Metres between the trees down the middle of a pedestrian street, and clear of its ends. */
+const PROMENADE_STEP = 20;
+const PROMENADE_CLEAR = 11;
+
+/** A row of trees down the middle of every pedestrian street (ADR 0068). */
+export function promenadeTrees(segments: Float32Array): Tree[] {
+  const out: Tree[] = [];
+  const ends = roadEnds(segments);
+  // Where it stops or meets anything but its own next piece.
+  const stops: number[][] = [];
+  for (const [key, at] of ends)
+    if (at.some((e) => e.cls === PEDESTRIAN) && (at.length !== 2 || at[0].cls !== at[1].cls))
+      stops.push(key.split(',').map(Number));
+  let chain = 0;
+  let last: number[] = [];
+  for (let i = 0; i < segments.length; i += 5) {
+    const [ax, ay, bx, by, cls] = segments.subarray(i, i + 5);
+    const l = Math.hypot(bx - ax, by - ay);
+    const start = last[0] === ax && last[1] === ay && last[2] === cls ? chain : 0;
+    chain = start + l;
+    last = [bx, by, cls];
+    if (cls !== PEDESTRIAN || l === 0) continue;
+    for (let k = Math.ceil(start / PROMENADE_STEP); k * PROMENADE_STEP < chain; k++) {
+      const s = (k * PROMENADE_STEP - start) / l;
+      const [x, y] = [ax + (bx - ax) * s, ay + (by - ay) * s];
+      if (stops.some(([ex, ey]) => Math.hypot(ex - x, ey - y) < PROMENADE_CLEAR)) continue;
+      out.push({ x, y, kind: 'street', scale: 0.9 + hash2(Math.round(y), Math.round(x)) * 0.25 });
+    }
+  }
+  return out;
+}
 
 /** Both sides of every tree-lined street, whatever it runs through (ADR 0062). */
 export function avenueTrees(segments: Float32Array, clearance: Clearance): Tree[] {
@@ -109,7 +142,7 @@ export function streetTrees(segments: Float32Array, clearance: Clearance): Tree[
   const out: Tree[] = [];
   for (let i = 0; i < segments.length; i += 5) {
     const [ax, ay, bx, by, cls] = segments.subarray(i, i + 5);
-    if (cls === ALLEY || cls === TREE_LINED) continue;
+    if (cls === ALLEY || cls === TREE_LINED || cls === PEDESTRIAN) continue;
     const l = Math.hypot(bx - ax, by - ay);
     if (l < 8) continue;
     const [ux, uy] = [(bx - ax) / l, (by - ay) / l];

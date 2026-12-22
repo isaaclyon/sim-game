@@ -1,12 +1,13 @@
-//! Which places cars can get between, once some streets are one-way (ADR 0066).
+//! Which places cars can get between, once some streets are one-way (ADR 0066) or
+//! closed to them (ADR 0068).
 
 use super::{LaneId, NodeId, RoadNetwork};
 
 impl RoadNetwork {
-    /// Whether any active road is one-way.
-    pub fn has_one_way(&self) -> bool {
+    /// Whether any active road is one-way or pedestrian.
+    pub fn has_closed_lanes(&self) -> bool {
         self.active_roads()
-            .any(|r| self.class[r as usize].is_one_way())
+            .any(|r| self.class[r as usize].closes_lanes())
     }
 
     /// Per node, the lowest node it is joined to by road, whichever way cars go: where
@@ -21,7 +22,7 @@ impl RoadNetwork {
 
     /// Per node, the lowest node it can drive to and back from.
     pub fn drive_components(&self) -> Vec<u32> {
-        if !self.has_one_way() {
+        if !self.has_closed_lanes() {
             return self.walk_components();
         }
         // Kosaraju: finish order along the traffic, then floods against it.
@@ -78,10 +79,10 @@ impl RoadNetwork {
         }
     }
 
-    /// Per node, whether one-way streets keep cars there from driving out to the rest of its
+    /// Per node, whether closed lanes keep cars there from driving out to the rest of its
     /// town and back: it is not in the largest part of it that hangs together by car.
     pub fn cut_off(&self) -> Vec<bool> {
-        if !self.has_one_way() {
+        if !self.has_closed_lanes() {
             return vec![false; self.node_count()];
         }
         let (walk, drive) = (self.walk_components(), self.drive_components());

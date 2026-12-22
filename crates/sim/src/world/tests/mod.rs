@@ -4,6 +4,7 @@ mod editing;
 mod four_lane;
 mod mixed_use;
 mod one_way;
+mod pedestrian;
 mod traffic;
 
 use super::*;

@@ -20,6 +20,8 @@ const CAR_NOISE: f32 = 0.5;
 const TREE_NOISE: f32 = 0.5;
 /// Land value a tree-lined street adds to the lots on it, as a share of full value.
 const TREE_BOOST: f32 = 0.05;
+/// The same on a pedestrian street (ADR 0068).
+const PEDESTRIAN_BOOST: f32 = 0.08;
 /// Emission per 1,000 m² of industrial footprint; high density emits half as much again.
 const FACTORY_AIR: f32 = 1.0;
 const FACTORY_NOISE: f32 = 0.5;
@@ -77,7 +79,7 @@ impl World {
         self.fire_boost(&mut src);
         self.school_boost(&mut src);
         self.shop_boost(&mut src);
-        self.tree_boost(&mut src);
+        self.street_boost(&mut src);
         src
     }
 
@@ -106,20 +108,25 @@ impl World {
         }
     }
 
-    /// Whether `lot` faces a tree-lined street.
-    pub(super) fn lot_has_trees(&self, lot: LotId) -> bool {
-        self.roads.road_class(self.lots.road[lot as usize]) == RoadClass::TreeLined
+    /// The class of the road `lot` faces.
+    pub(super) fn lot_street(&self, lot: LotId) -> RoadClass {
+        self.roads.road_class(self.lots.road[lot as usize])
     }
 
-    /// Raises land value once in every cell under a lot that faces a tree-lined street, built
-    /// on or not.
-    fn tree_boost(&self, src: &mut Sources) {
+    /// Raises land value in every cell under a lot that faces a tree-lined or pedestrian
+    /// street, built on or not: once, for the first such lot by ID.
+    fn street_boost(&self, src: &mut Sources) {
         let mut seen = vec![false; src.boost.len()];
-        for lot in self.lots.active_lots().filter(|&l| self.lot_has_trees(l)) {
+        for lot in self.lots.active_lots() {
+            let boost = match self.lot_street(lot) {
+                RoadClass::TreeLined => TREE_BOOST,
+                RoadClass::Pedestrian => PEDESTRIAN_BOOST,
+                _ => continue,
+            };
             for &cell in self.lots.cells(lot) {
                 let c = self.pollution.cell_of_zone_cell(cell, self.zones.cols);
                 if !std::mem::replace(&mut seen[c], true) {
-                    src.boost[c] += TREE_BOOST;
+                    src.boost[c] += boost;
                 }
             }
         }

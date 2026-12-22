@@ -24,8 +24,8 @@ impl World {
         let open = self.open_end(lane);
         let (from, to) = if self.agents.state[a] == AgentState::Walking {
             (
-                Along::walking(&self.roads, lane),
-                Along::walking(&self.roads, next),
+                Along::walking(&self.roads, lane, agent),
+                Along::walking(&self.roads, next, agent),
             )
         } else {
             if !open && !self.agents.cleared[a] {
@@ -113,7 +113,7 @@ impl World {
         let walking = agents.state[a] == AgentState::Walking;
         let along = |lane, inner| {
             if walking {
-                Along::walking(&self.roads, lane)
+                Along::walking(&self.roads, lane, agent)
             } else {
                 Along::driving(&self.roads, Track { lane, inner })
             }

@@ -39,7 +39,8 @@ impl World {
 
     /// Whether `school` is past child `c`'s walking reach from home.
     fn needs_lift(&self, c: CitizenId, school: BuildingId) -> bool {
-        self.front_distance(self.home_building(c), school) > self.citizens.walk_limit[c as usize]
+        let limit = self.citizens.walk_limit[c as usize];
+        !self.walkable(self.home_building(c), school, limit)
     }
 
     fn idle_at_home(&self, c: CitizenId) -> bool {

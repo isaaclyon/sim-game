@@ -46,7 +46,7 @@ export type Picture =
  * streets and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
-  const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay];
+  const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay, RoadClass.Pedestrian];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
   const dense: Zone[] = [
     Zone.ResidentialHigh,
@@ -165,7 +165,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'roads',
     label: 'Roads',
-    tip: 'Streets, tree-lined and one-way streets, and main roads',
+    tip: 'Streets, pedestrian and one-way streets, and main roads',
     icon: { kind: 'icon', name: 'roads' },
     noun: 'road',
     items: [
@@ -184,6 +184,14 @@ export const CATEGORIES: Category[] = [
         tip: 'Two lanes under trees: half the traffic noise, and dearer land for the lots on it.',
         picture: { kind: 'road', roadClass: RoadClass.TreeLined },
         tool: { kind: 'road', roadClass: RoadClass.TreeLined },
+      },
+      {
+        id: 'pedestrian-street',
+        group: 'Local',
+        label: 'Pedestrian street',
+        tip: 'No cars: quiet, dearer land, and people walk half as far again to get there. Cars stop at its ends.',
+        picture: { kind: 'road', roadClass: RoadClass.Pedestrian },
+        tool: { kind: 'road', roadClass: RoadClass.Pedestrian },
       },
       {
         id: 'one-way-street',

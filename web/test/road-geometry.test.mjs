@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import * as THREE from 'three';
 import { initSync, Sim } from '../src/pkg/sim_wasm.js';
 import { buildRoadGeometry } from '../src/road-geometry.ts';
 
@@ -126,7 +127,7 @@ test('main roads are wider, and junction pads fit the widest road', () => {
 
 test('the sim rejects unknown road classes', () => {
   const sim = new Sim(1, 0, 0);
-  assert.equal(build(sim, [0, 0, 100, 0], 6), 0);
+  assert.equal(build(sim, [0, 0, 100, 0], 7), 0);
   assert.equal(build(sim, [0, 0, 100, 0], 1), 2);
   assert.equal(sim.road_segments()[4], 1, 'snapshot carries the class');
   sim.free();
@@ -164,6 +165,26 @@ test('sidewalk width and class colours', async () => {
   assert.equal(c.getY(0), 1, 'main road colour');
   // The junction pad takes the wider main road's colour.
   assert.equal(c.getY(p.count - 1), 1);
+});
+
+test('a crossing is paved for walkers unless two roads with cars meet there', () => {
+  const colors = [0, 1, 2, 3, 4, 5, 6].map((v) => new THREE.Color(v / 6, 0, 0));
+  const [walk, street] = [6, 0];
+  const pad = (...classes) => {
+    const ways = [
+      [0, 0, 50, 0],
+      [0, 0, -50, 0],
+      [0, 0, 0, 50],
+    ];
+    const roads = classes.flatMap((cls, i) => [...ways[i], cls]);
+    const g = buildRoadGeometry(new Float32Array(roads), 0, colors);
+    const c = g.getAttribute('color');
+    return Math.round(c.getX(c.count - 1) * 6);
+  };
+  assert.equal(pad(walk, walk, street), walk);
+  assert.equal(pad(walk, street, street), street);
+  assert.equal(pad(street, street, walk), street);
+  assert.equal(pad(walk, walk), walk);
 });
 
 test('an alley is drawn under the road it joins, whichever was built first', () => {

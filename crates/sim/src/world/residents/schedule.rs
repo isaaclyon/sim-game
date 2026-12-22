@@ -156,7 +156,7 @@ impl World {
             // A school run is always by car: the children could not walk it.
             self.citizens.car_out[i] = self.citizens.owns_car[i]
                 && (self.citizens.activity[i] == Activity::SchoolRun
-                    || self.front_distance(home, destination) > self.citizens.walk_limit[i]);
+                    || !self.walkable(home, destination, self.citizens.walk_limit[i]));
         }
         let (Some(from), Some(to)) = (
             self.building_node(self.citizens.location[i]),

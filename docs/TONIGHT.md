@@ -10,9 +10,10 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
 - [x] **2. One-way streets** (town era), with a warning for buildings they cut off
 - [x] **3. Service budgets.** Pay more or less for each service and get more or less of it
 - [x] **4. Mixed-use zoning.** Shops on the ground floor, homes above
-- [ ] **5. Walking and cycling.** Pedestrian streets, then bikes if there is time
+- [x] **5. Walking.** Pedestrian streets. Cycling moved to the end
 - [ ] **6. Buses.** Stops and lines, people who ride them instead of driving
 - [ ] **7. Speed.** Win back the time four-lane roads cost in huge cities
+- [ ] **8. Cycling.** Bikes for trips too far to walk
 
 ## Log
 
@@ -68,3 +69,15 @@ planned them.
   corner building has shop windows on one street only.
 - A review that opened the game found planters standing at the flats' front doors and a plain white
   zone outline. Both fixed.
+
+**5. Pedestrian streets.** Built, [ADR 0068](adrs/0068-pedestrian-streets.md). Cycling is not.
+- In the roads board, $15 a metre, town era. Paved, with trees down the middle. Draw one, or click
+  a street with Upgrade to close it to cars; it can be opened again.
+- Cars stop at its ends. People walk half as far again to reach a home, job, shop or school on it,
+  and lots there gain more land value than on a tree-lined street.
+- A corner where every street is pedestrian has no way in by car. The preview warns, as for one-way
+  streets.
+- Checked in the game: a crossing of three pedestrian streets and one ordinary one, the board, and
+  dense and low buildings beside it.
+- Left: fire engines cannot use them, so the middle of a large pedestrian area has no fire cover.
+  Few people were about in my noon screenshots; worth a look at 8:00 or 17:00.

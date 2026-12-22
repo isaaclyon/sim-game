@@ -73,6 +73,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0065](0065-cars-brake-and-steer.md) | Cars brake, slow for turns and steer round them along curves | Accepted |
 | [0066](0066-one-way-streets.md) | One-way streets are a road class with a direction | Accepted |
 | [0067](0067-flats-over-shops.md) | Flats over shops are one zone, homes and a workplace at once | Accepted |
+| [0068](0068-pedestrian-streets.md) | Pedestrian streets are roads that no car may use | Accepted |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

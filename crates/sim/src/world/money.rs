@@ -45,6 +45,7 @@ fn build_rate(class: RoadClass, era: Era) -> f64 {
             RoadClass::Alley => 5.0,
             RoadClass::TreeLined => 16.0,
             RoadClass::OneWay | RoadClass::OneWayBack => 12.0,
+            RoadClass::Pedestrian => 15.0,
         }
 }
 
@@ -57,6 +58,7 @@ fn upkeep_rate(class: RoadClass, era: Era) -> f64 {
             RoadClass::Alley => 0.05,
             RoadClass::TreeLined => 0.16,
             RoadClass::OneWay | RoadClass::OneWayBack => 0.12,
+            RoadClass::Pedestrian => 0.15,
         }
 }
 

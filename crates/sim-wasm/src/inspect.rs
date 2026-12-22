@@ -75,7 +75,7 @@ pub struct BuildingView {
     pub payers: u32,
     /// A home's land value, 0 to 255, and its `sim::world::SITE_*` bits.
     pub land: Option<u8>,
-    pub site: Option<u8>,
+    pub site: Option<u16>,
     /// A school's budget (ADR 0056); `None` for anything else.
     pub budget: Option<BudgetView>,
 }

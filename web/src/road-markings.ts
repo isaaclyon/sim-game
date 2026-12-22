@@ -3,6 +3,7 @@
 //   dashed white line between the two lanes of each direction, solid white edge lines;
 // - street, tree-lined or not: one dashed yellow centre line;
 // - one-way street: a dashed white line between its two lanes, and arrows (`road-arrows.ts`);
+// - pedestrian street: bands of pale stone across it and along its edges;
 // - alley: no paint.
 // Paint stops short of junctions where three or more roads meet, so crossings read as open.
 // Where two meet at a bend, lines meet inside it and run round the outside.
@@ -28,9 +29,15 @@ const CORNER_STEP = Math.PI / 24;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const MAIN = 1;
 const ALLEY = 2;
+const PEDESTRIAN = 6;
+/** Pale stone in a pedestrian street: a band across it every so often, and one along each side. */
+const BAND = 0.35;
+const BAND_PERIOD = 6;
+const BAND_EDGE = 3.6;
 
 const CENTRE = new THREE.Color(MARKINGS.centre);
 const EDGE_PAINT = new THREE.Color(MARKINGS.edge);
+const PAVING = new THREE.Color(MARKINGS.paving);
 
 /** Paint quads from `[ax, ay, bx, by, class]` per segment, with vertex colours. */
 export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry {
@@ -128,6 +135,14 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
         corner([ax, az, -before.x, -before.z, turnA], offset, width, color);
     };
 
+    if (cls === PEDESTRIAN) {
+      for (const o of [-BAND_EDGE, BAND_EDGE]) solid(o, BAND, PAVING);
+      for (let k = Math.ceil(start / BAND_PERIOD); k * BAND_PERIOD < chain; k++) {
+        const s0 = k * BAND_PERIOD - start;
+        strip(s0, s0 + BAND, 0, 2 * BAND_EDGE, PAVING);
+      }
+      continue;
+    }
     if (cls === MAIN) {
       for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) solid(o, LINE, CENTRE);
       for (const o of [-EDGE, EDGE]) solid(o, EDGE_LINE, EDGE_PAINT);

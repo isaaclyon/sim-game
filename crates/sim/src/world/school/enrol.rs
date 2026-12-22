@@ -148,7 +148,7 @@ impl World {
                 continue;
             }
             let school = self.schools.building[k];
-            if self.front_distance(home, school) > reach {
+            if !self.walkable(home, school, reach) {
                 let gate = self.building_node(school);
                 if !driven || gate.is_none_or(|gate| self.only_on_foot(node, gate)) {
                     continue;

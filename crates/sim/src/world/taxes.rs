@@ -5,6 +5,7 @@
 use super::World;
 use crate::building::{BuildingId, NO_LOT};
 use crate::pollution::{POLLUTION_CELL, Sources};
+use crate::road::RoadClass;
 
 /// Cents an adult pays per clock hour on worthless and on the best land; linear between.
 const HOME_TAX: (u32, u32) = (50, 400);
@@ -19,15 +20,17 @@ const NOTABLE: u8 = 32;
 
 /// `BuildingInfo::land` bits, as the city stands now; land value itself follows at the next
 /// pollution update. What raises it …
-pub const SITE_SHOPS: u8 = 1;
-pub const SITE_FIRE: u8 = 2;
-pub const SITE_PRIMARY: u8 = 4;
-pub const SITE_HIGH: u8 = 8;
-pub const SITE_TREES: u8 = 128;
+pub const SITE_SHOPS: u16 = 1;
+pub const SITE_FIRE: u16 = 2;
+pub const SITE_PRIMARY: u16 = 4;
+pub const SITE_HIGH: u16 = 8;
+pub const SITE_TREES: u16 = 128;
+/// It stands on a pedestrian street (ADR 0068).
+pub const SITE_ON_FOOT: u16 = 256;
 /// … and what lowers it.
-pub const SITE_AIR: u8 = 16;
-pub const SITE_NOISE: u8 = 32;
-pub const SITE_GROUND: u8 = 64;
+pub const SITE_AIR: u16 = 16;
+pub const SITE_NOISE: u16 = 32;
+pub const SITE_GROUND: u16 = 64;
 
 /// Cents an adult pays per clock hour on land worth `land`.
 fn home_rate(land: u8) -> u32 {
@@ -112,7 +115,7 @@ impl World {
     }
 
     /// Home `b`'s land value and its `SITE_*` bits; None for anything else.
-    pub(super) fn home_site(&self, b: BuildingId) -> Option<(u8, u8)> {
+    pub(super) fn home_site(&self, b: BuildingId) -> Option<(u8, u16)> {
         let land = self.home_land(b)?;
         let cells = self.lot_cells(self.buildings.lot[b as usize]);
         let mut site = 0;
@@ -122,9 +125,11 @@ impl World {
         if self.building_covered(b) {
             site |= SITE_FIRE;
         }
-        if self.lot_has_trees(self.buildings.lot[b as usize]) {
-            site |= SITE_TREES;
-        }
+        site |= match self.lot_street(self.buildings.lot[b as usize]) {
+            RoadClass::TreeLined => SITE_TREES,
+            RoadClass::Pedestrian => SITE_ON_FOOT,
+            _ => 0,
+        };
         let [primary, high] = self
             .building_node(b)
             .map_or([false; 2], |n| self.school_kinds(n));
