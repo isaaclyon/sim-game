@@ -179,7 +179,7 @@ export type ToWorker =
    * Answered with `station`. */
   | { type: 'inspectStation'; x: number; y: number; selection: number }
   /** Gives the fire station or school at the point, or the line of the bus stop there, this many
-   * trucks, classes or buses (ADR 0056).
+   * trucks, wings or buses (ADR 0056).
    * Refused outside its budget's `min` to `max`. */
   | { type: 'setUnits'; x: number; y: number; units: number }
   /** A `frame`'s agents the page no longer draws, transferred back for the worker to refill. */

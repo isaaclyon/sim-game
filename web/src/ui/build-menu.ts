@@ -18,7 +18,7 @@ import { h, press, tooltip } from './dom';
 import { dollars } from './figures';
 import { Find } from './find';
 import type { HintLine } from './hint-line';
-import { factsText, itemPrice, lockedText, priceText } from './hints';
+import { factsText, itemPrice, lockedText, priceText, seatsText } from './hints';
 import { OptionStrip } from './option-strip';
 import type { Popovers } from './popover';
 import { roadLanes } from './road-lanes';
@@ -347,6 +347,8 @@ export class BuildMenu {
           : ['', ''];
       button.title = tooltip(item.label, `${item.tip}${more}`, item.key);
       if (tag) tag.textContent = short;
+      if (!locked && price && price !== 'free' && price.seats)
+        tag?.append(h('span', { class: 'seats' }, seatsText(price.seats)));
       this.strip.describe(item, button.title, locked, locked ? short : factsText(price, item.tool));
     }
   }

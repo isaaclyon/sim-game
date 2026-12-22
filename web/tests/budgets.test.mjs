@@ -43,7 +43,7 @@ test('stations and schools are given more and less through the worker', async ()
     await w.send({ type: 'inspectBuilding', building: school, selection: 2 });
     const { seats, budget } = last(w, 'building').building;
     await w.send({ type: 'setUnits', x: sx, y: sy, units: budget.units + 1 });
-    assert.equal(last(w, 'building').building.seats, seats + 30, 'one more class');
+    assert.equal(last(w, 'building').building.seats, seats + 170, 'one more wing');
   }
 
   await w.send({ type: 'inspectStation', x, y, selection: 3 });
