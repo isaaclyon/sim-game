@@ -120,5 +120,8 @@ planned them.
 - Saved sessions play out differently now, because some people ride instead of driving.
 - A review found riders sometimes ran a red light, and rode to shops only a bus should reach. Both
   fixed, with tests. The population panel counts people cycling now.
+- That new count nearly locked everyone out of their older cities, and every test passed. I only saw
+  it because the page refused my test city. It never reached `main`. A real older city is now part
+  of the tests, and I opened saves from ten builds back to v0.0.1 to be sure.
 - Left: children do not ride, main roads have no bike lanes, and bikes and cars pass through each
   other at junctions, as walkers and cars do.
