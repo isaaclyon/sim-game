@@ -7,7 +7,6 @@ use super::SchoolKind;
 use crate::building::{BuildingId, NO_LOT};
 use crate::citizen::Education;
 use crate::world::World;
-use crate::zone::Zone;
 
 /// Floats per school in `write_school_view`'s schools.
 pub const SCHOOL_VIEW_STRIDE: usize = 9;
@@ -114,10 +113,7 @@ impl World {
         }
         for b in self.buildings.active_buildings() {
             let i = b as usize;
-            let home = matches!(
-                self.buildings.zone[i],
-                Zone::ResidentialLow | Zone::ResidentialHigh
-            );
+            let home = self.buildings.zone[i].is_home();
             if !home || self.buildings.lot[i] == NO_LOT {
                 continue;
             }

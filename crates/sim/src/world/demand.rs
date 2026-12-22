@@ -72,7 +72,8 @@ impl World {
     fn demand_for(&self, zone: Zone) -> i32 {
         let d = self.demand();
         match zone {
-            Zone::ResidentialLow | Zone::ResidentialHigh => d.residential,
+            // Mixed use is mostly homes, so homes decide when it grows (ADR 0067).
+            Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => d.residential,
             Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
             Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
             Zone::None | Zone::PrimarySchool | Zone::HighSchool => 0,
@@ -97,9 +98,11 @@ impl World {
         let jobs = self.residents.jobs[i];
         let total = match self.buildings.zone[i] {
             // Teacher jobs (ADR 0055) count as commerce, like fire stations' (ADR 0053).
-            Zone::CommercialLow | Zone::CommercialHigh | Zone::PrimarySchool | Zone::HighSchool => {
-                &mut self.supply.commercial_jobs
-            }
+            Zone::CommercialLow
+            | Zone::CommercialHigh
+            | Zone::Mixed
+            | Zone::PrimarySchool
+            | Zone::HighSchool => &mut self.supply.commercial_jobs,
             Zone::IndustrialLow | Zone::IndustrialHigh => &mut self.supply.industrial_jobs,
             _ => return,
         };
@@ -164,7 +167,9 @@ impl World {
                 continue;
             }
             match self.buildings.zone[b] {
-                Zone::CommercialLow | Zone::CommercialHigh => commercial += self.residents.jobs[b],
+                Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed => {
+                    commercial += self.residents.jobs[b]
+                }
                 Zone::IndustrialLow | Zone::IndustrialHigh => industrial += self.residents.jobs[b],
                 _ => {}
             }

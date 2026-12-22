@@ -198,7 +198,7 @@ export class Toolbox {
     else if (k === 'b') this.use(this.roads.mode === 'bulldoze' ? null : { kind: 'bulldoze' });
     else if (k === 'm') this.toggleMainRoad();
     else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.ResidentialHigh);
-    else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh);
+    else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
     else if (k === 'g') {
@@ -229,8 +229,9 @@ export class Toolbox {
   }
 
   /** Z, X and C pick a zone; pressing again switches density. */
-  private zoneKey(low: Zone, high: Zone) {
-    this.useZone(this.zoning.zone === low ? high : low);
+  private zoneKey(...zones: Zone[]) {
+    const at = (zones as (Zone | null)[]).indexOf(this.zoning.zone);
+    this.useZone(zones[(at + 1) % zones.length]);
   }
 
   private useZone(zone: Zone | null) {

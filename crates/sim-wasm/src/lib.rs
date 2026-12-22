@@ -161,7 +161,7 @@ impl Sim {
     }
 
     /// `zone` is the cell byte (ADR 0014): 0 = none, 1/2 residential, 3/4 commercial,
-    /// 5/6 industrial, low/high. Unknown values change nothing.
+    /// 5/6 industrial, low/high, 9 = flats over shops (ADR 0067). Unknown values change nothing.
     pub fn paint_zone(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: u8) -> bool {
         let Some(zone) = Zone::from_u8(zone) else {
             return false;

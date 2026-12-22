@@ -298,6 +298,7 @@ impl World {
             match self.buildings.zone[b] {
                 Zone::CommercialLow
                 | Zone::CommercialHigh
+                | Zone::Mixed
                 | Zone::PrimarySchool
                 | Zone::HighSchool => commercial += u64::from(r.jobs[b]),
                 Zone::IndustrialLow | Zone::IndustrialHigh => industrial += u64::from(r.jobs[b]),

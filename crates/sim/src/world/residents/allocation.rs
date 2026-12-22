@@ -5,12 +5,19 @@ use crate::road::NodeId;
 use crate::zone::Zone;
 use std::cmp::Reverse;
 
+/// Height of the shops under flats, metres; the flats' floors are 3 m (ADR 0067).
+pub(crate) const SHOP_STOREY: f32 = 4.0;
+/// Ground floor per job under flats, square metres.
+const MIXED_JOB_M2: f32 = 40.0;
+
 /// Employment capacity, not physical attendance. Low shops staff their ground-floor trade;
 /// dense commerce uses all floors, while industrial height never implies extra job floors.
 fn job_capacity(zone: Zone, area: f32, height: f32) -> u32 {
     match zone {
         Zone::CommercialLow => (area / 25.0).floor().max(2.0) as u32,
         Zone::CommercialHigh => (area * (height / 4.0).floor() / 30.0).floor().max(1.0) as u32,
+        // Entrances, stairs and stores take part of the ground floor.
+        Zone::Mixed => (area / MIXED_JOB_M2).floor().max(2.0) as u32,
         Zone::IndustrialLow => (area / 30.0).floor().max(5.0) as u32,
         Zone::IndustrialHigh => (area / 10.0).floor().max(10.0) as u32,
         _ => 0,
@@ -30,8 +37,13 @@ pub(in crate::world) fn capacity(zone: Zone, area: f32, height: f32) -> Capacity
         home_size: 0,
         jobs: job_capacity(zone, area, height),
     };
-    if matches!(zone, Zone::ResidentialLow | Zone::ResidentialHigh) {
-        let usable = area * (height / 3.0).floor().max(1.0);
+    if zone.is_home() {
+        let shop = if zone == Zone::Mixed {
+            SHOP_STOREY
+        } else {
+            0.0
+        };
+        let usable = area * ((height - shop) / 3.0).floor().max(1.0);
         c.homes = if zone == Zone::ResidentialLow {
             1
         } else {
@@ -219,10 +231,7 @@ impl World {
                     && self.building_powered(b as u32)
                     && self.building_watered(b as u32)
             } else {
-                matches!(
-                    self.buildings.zone[b],
-                    Zone::CommercialLow | Zone::CommercialHigh
-                )
+                self.buildings.zone[b].is_shop()
             };
             if !eligible
                 || !self.building_accepts_assignments(b as u32)

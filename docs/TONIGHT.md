@@ -9,7 +9,7 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
       brake for queues and lights at a believable rate, and pull away again
 - [x] **2. One-way streets** (town era), with a warning for buildings they cut off
 - [x] **3. Service budgets.** Pay more or less for each service and get more or less of it
-- [ ] **4. Mixed-use zoning.** Shops on the ground floor, homes above
+- [x] **4. Mixed-use zoning.** Shops on the ground floor, homes above
 - [ ] **5. Walking and cycling.** Pedestrian streets, then bikes if there is time
 - [ ] **6. Buses.** Stops and lines, people who ride them instead of driving
 - [ ] **7. Speed.** Win back the time four-lane roads cost in huge cities
@@ -55,3 +55,14 @@ planned them.
 - Left: power and water have no budget, and there are no city-wide sliders.
 - A review opened the game this time, and found that clicking a station's or school's roof or tower
   did nothing. Fixed: any part of the model opens its card.
+
+**4. Mixed-use zoning.** Built, [ADR 0067](adrs/0067-flats-over-shops.md).
+- "Flats over shops", under Zones, or press X three times. Shops with awnings at street level, three
+  to six floors of flats above, in five designs. Town era.
+- One building is a home, a workplace and a shop. Its card shows the residents and the shop jobs.
+  Someone who works in their own building never goes outside to get there.
+- It grows when people want homes. It never grows just because the town wants shops.
+- Checked in the game at noon and at night. That caught one bug the tests had missed: the buildings
+  stood there but were not drawn. Fixed, with a test.
+- Left for you to judge: whether they are too deep (they fill the lot, as stores do), and that a
+  corner building has shop windows on one street only.

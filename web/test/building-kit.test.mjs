@@ -96,6 +96,21 @@ test('industrial roofs follow the sim roof choice and each building is independe
   assert.deepEqual(shapes[1], [...build(records[1]).getAttribute('position').array], 'stable');
 });
 
+test('the city draws flats over shops, and leaves schools to their own layer', async () => {
+  const THREE = await import('three');
+  const { BuildingLayer } = await import('../src/building-kit/layer.ts');
+  for (const [zone, tiles] of [
+    [7, 0],
+    [8, 0],
+    [9, 1],
+  ]) {
+    const layer = new BuildingLayer(new THREE.MeshBasicMaterial());
+    const data = record(zone, 16, 0, 0, rect(10, 10, 16, 14));
+    layer.update(new Float32Array(data), new Uint32Array([0]));
+    assert.equal(layer.group.children.length, tiles, `zone ${zone}`);
+  }
+});
+
 test('growth rebuilds only the tiles whose buildings changed', async () => {
   const THREE = await import('three');
   const { BuildingLayer } = await import('../src/building-kit/layer.ts');

@@ -128,16 +128,16 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   t.click(100, 100);
   t.move(200, 0);
   const old = t.messages.at(-1);
-  for (const [key, low] of [
-    ['z', Zone.ResidentialLow],
-    ['x', Zone.CommercialLow],
-    ['c', Zone.IndustrialLow],
+  for (const [key, zones] of [
+    ['z', [Zone.ResidentialLow, Zone.ResidentialHigh]],
+    ['x', [Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed]],
+    ['c', [Zone.IndustrialLow, Zone.IndustrialHigh]],
   ]) {
     t.key(key);
     assert.equal(t.elements.curve.attributes['aria-pressed'], 'false');
     assert.equal(t.pans.at(-1), false, 'painting disables left-drag panning');
-    for (const expected of [low, low + 1]) {
-      if (expected !== low) t.key(key);
+    for (const expected of zones) {
+      if (expected !== zones[0]) t.key(key);
       t.down(10, 20);
       t.move(50, 60);
       assert.equal(t.zoneDrags.at(-1).zone, expected);
@@ -173,7 +173,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   t.key('b');
   assert.equal(t.pans.at(-1), true);
   const zoneItems = t.elements['items-zones'].querySelectorAll('button');
-  assert.equal(zoneItems.length, 7);
+  assert.equal(zoneItems.length, 8);
   assert.ok(zoneItems.every((b) => b.attributes['aria-pressed'] === 'false'));
   t.click(100, 50);
   assert.equal(t.messages.at(-1).type, 'deleteRoad');

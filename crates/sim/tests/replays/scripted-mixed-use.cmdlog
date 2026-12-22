@@ -1,0 +1,14 @@
+# Scripted (ADR 0067): flats over shops with no other shops, some of them repainted while lived in.
+sim-game command log 1
+seed 41
+grid 6 6
+1 unlock
+1 fill 60 60 mixed
+1 fill 180 60 mixed
+1 fill 60 180 residential-low
+1 fill 180 180 industrial-low
+2 plant 420 420 coal
+2 water 420 305 pump
+4000 fill 180 60 residential-high
+end 9000
+expect hash ce99c2bb6e54807a population 747 buildings 53 trips 480

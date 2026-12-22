@@ -67,7 +67,20 @@ export const TRAFFIC = { stuck: 0xe5383b, slow: 0xf2c14e, free: 0x38b26b };
  * Zone overlay colours by `Zone` value, translucent over the ground; low density light,
  * high density dark.
  */
-export const ZONE_OVERLAY = [null, 0x7be08f, 0x2fae4b, 0x7fb0ff, 0x2f6ae0, 0xf6c35a, 0xe08a1e];
+export const ZONE_OVERLAY = [
+  null,
+  0x7be08f,
+  0x2fae4b,
+  0x7fb0ff,
+  0x2f6ae0,
+  0xf6c35a,
+  0xe08a1e,
+  // Placed schools, never painted.
+  null,
+  null,
+  // Flats over shops: between homes' green and shops' blue.
+  0x22b8b0,
+];
 export const ZONE_OVERLAY_ALPHA = 0.38;
 
 /**

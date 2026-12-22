@@ -108,7 +108,7 @@ pub(super) fn make(
             // A pointed lot can be a yard, but must not turn into a wedge-shaped shed.
             road_box(&inset, front, facing, (width, depth), setback)
         }
-        Zone::ResidentialHigh | Zone::CommercialHigh => Some(clear),
+        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed => Some(clear),
         Zone::None | Zone::PrimarySchool | Zone::HighSchool => None,
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())

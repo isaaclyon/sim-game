@@ -33,6 +33,7 @@ const DESIGNS = {
   4: ['office', 'department', 'ribbon', 'podium', 'crown', 'stepped', 'signs'],
   5: ['classic', 'portal', 'monitor', 'arch', 'units', 'brick', 'silos'],
   6: ['classic', 'hall', 'tanks', 'cement', 'tower', 'stepped', 'domes'],
+  9: ['terrace', 'render', 'mansard', 'bays', 'garden'],
 };
 // Lot sizes and heights like the sim's for each use: [width, depth, height].
 const SIZE = {
@@ -42,6 +43,7 @@ const SIZE = {
   4: [24, 22, 24],
   5: [32, 24, 9],
   6: [44, 34, 12],
+  9: [16, 14, 16],
 };
 
 /** The first footprints (along x) that draw each design, by name. */
@@ -63,7 +65,7 @@ function samples(zone, shape = rect) {
 }
 
 test('every use draws each of its designs, chosen by footprint', () => {
-  for (const zone of [1, 2, 3, 4, 5, 6]) {
+  for (const zone of [1, 2, 3, 4, 5, 6, 9]) {
     const found = samples(zone);
     assert.deepEqual([...found.keys()].sort(), [...DESIGNS[zone]].sort(), `zone ${zone}`);
     for (const b of found.values()) assert.equal(archetype(b), archetype(structuredClone(b)));
@@ -71,7 +73,7 @@ test('every use draws each of its designs, chosen by footprint', () => {
 });
 
 test('every design stands on its lot, reaches its sim height and looks its own', () => {
-  for (const zone of [1, 2, 3, 4, 5, 6]) {
+  for (const zone of [1, 2, 3, 4, 5, 6, 9]) {
     const shapes = new Set();
     for (const [name, b] of samples(zone)) {
       const x0 = b.ring[0][0];
@@ -109,7 +111,7 @@ test('designs keep working on L-shaped and narrow lots', () => {
     [x, z + d],
   ];
   const narrow = (x, z, w, d) => rect(x, z, Math.max(5, w * 0.35), d);
-  for (const zone of [1, 2, 3, 4, 5, 6])
+  for (const zone of [1, 2, 3, 4, 5, 6, 9])
     for (const shape of [ell, narrow])
       for (const [name, b] of samples(zone, shape)) {
         const { g, min, max } = box(b);

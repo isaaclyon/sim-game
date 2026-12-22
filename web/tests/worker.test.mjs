@@ -189,7 +189,7 @@ test('the worker sends the zone grid on start and after each paint that changes 
   const count = w.messages.length;
   await w.send({ type: 'paintZone', ax: x0, ay: y0, bx: x0 + 24, by: y0 + 16, zone: 2 });
   assert.equal(w.messages.length, count, 'a paint that changes nothing sends nothing');
-  await w.send({ type: 'paintZone', ax: x0, ay: y0, bx: x0 + 24, by: y0 + 16, zone: 9 });
+  await w.send({ type: 'paintZone', ax: x0, ay: y0, bx: x0 + 24, by: y0 + 16, zone: 10 });
   assert.equal(w.messages.length, count, 'unknown zones are refused');
 });
 

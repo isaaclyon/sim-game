@@ -2,6 +2,7 @@ mod budgets;
 mod driving;
 mod editing;
 mod four_lane;
+mod mixed_use;
 mod one_way;
 mod traffic;
 

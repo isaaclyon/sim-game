@@ -171,11 +171,13 @@ export function balconies(
   front: number,
   floors: number,
   col: THREE.Color,
+  /** Height of a storey under the flats; the first floor over one gets balconies too. */
+  base = 0,
 ) {
   const e = edge(ring, front);
   if (e.L < 8) return;
-  for (let f = 1; f < floors; f++) {
-    const y = f * 3;
+  for (let f = base ? 0 : 1; f < floors; f++) {
+    const y = base + f * 3;
     for (let s = 2; s + 4 < e.L; s += 6) {
       const [a, b] = [along(e, s), along(e, s + 3)];
       const [c, d] = [along(e, s + 3, 1.2), along(e, s, 1.2)];
