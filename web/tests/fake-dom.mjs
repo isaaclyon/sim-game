@@ -94,6 +94,10 @@ export class FakeElement {
   get parentElement() {
     return this.parentNode;
   }
+  get previousElementSibling() {
+    const all = this.parentNode?.children ?? [];
+    return all[all.indexOf(this) - 1] ?? null;
+  }
   get children() {
     return this.childNodes.filter((n) => n instanceof FakeElement);
   }
@@ -254,7 +258,14 @@ export function fakeDocument(htmlFile) {
     querySelector: (selector) => document.body.querySelector(selector),
     querySelectorAll: (selector) => document.body.querySelectorAll(selector),
     addEventListener(key, fn) {
-      this.events[key] = fn;
+      // Every listener hears it, as in a browser.
+      const before = this.events[key];
+      this.events[key] = before
+        ? (e) => {
+            before(e);
+            fn(e);
+          }
+        : fn;
     },
   };
   const find = (id) => [...document.body.descendants()].find((el) => el.id === id) ?? null;

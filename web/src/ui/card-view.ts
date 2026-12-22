@@ -82,7 +82,7 @@ export class CardView {
       const label = `One ${b.unit} ${word}`;
       if (button.getAttribute('aria-label') !== label) {
         button.setAttribute('aria-label', label);
-        button.title = label;
+        button.setAttribute('data-tip', `${label}\n${b.each}`);
       }
     }
   }
@@ -151,7 +151,9 @@ function tripPlate(t: TripPlate): HTMLElement[] {
 function reachTile(r: Reach): HTMLElement {
   const icon = h('i', { 'aria-hidden': 'true' });
   icon.innerHTML = iconSvg(r.icon);
-  return h('span', r.has ? {} : { class: 'missing' }, icon, r.has ? r.name : `No ${r.none}`);
+  const name = r.has ? r.name : `No ${r.none}`;
+  const tip = `${name}\n${r.has ? 'One reason this spot is worth more.' : 'This spot is worth less without it.'}`;
+  return h('span', { class: r.has ? undefined : 'missing', 'data-tip': tip }, icon, name);
 }
 
 /** The card's text, one line per fact: what a screen reader finds on it, and what tests read. */

@@ -24,7 +24,10 @@ test('a village marks main roads and dense zones locked, with the residents stil
   frame(t, Era.Village, 300);
   for (const id of ['main-road', 'apartments', 'stores', 'heavy-industry']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), 'true', id);
-    assert.match(t.elements[id].title, /Unlocks in the town era, 1,200 more residents needed\./);
+    assert.match(
+      t.elements[id].getAttribute('data-tip'),
+      /Unlocks in the town era, 1,200 more residents needed\./,
+    );
     assert.equal(price(t, id).textContent, 'In the town era');
   }
   for (const id of [
@@ -40,7 +43,7 @@ test('a village marks main roads and dense zones locked, with the residents stil
   frame(t, Era.Town, 1500);
   for (const id of ['main-road', 'apartments', 'stores', 'heavy-industry']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
-    assert.doesNotMatch(t.elements[id].title, /Unlocks/);
+    assert.doesNotMatch(t.elements[id].getAttribute('data-tip'), /Unlocks/);
     assert.equal(price(t, id).textContent, '');
   }
 });

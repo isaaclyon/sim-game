@@ -152,6 +152,6 @@ export class HistoryButtons {
     if (b.disabled && this.hovered === redo) this.preview(null);
     b.classList.toggle('short', redo && kind !== null && !affordable);
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
-    b.title = tooltip(label, tip, key);
+    b.setAttribute('data-tip', tooltip(label, tip, key));
   }
 }

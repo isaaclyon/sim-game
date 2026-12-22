@@ -3,7 +3,7 @@
 type Props = Record<string, string | boolean | undefined>;
 
 /**
- * Makes a `tag` element. Props become attributes (`class`, `aria-*`, `title`, …); `true` sets an
+ * Makes a `tag` element. Props become attributes (`class`, `aria-*`, `data-tip`, …); `true` sets an
  * empty attribute, `false` and `undefined` skip it. Strings among `children` become text.
  */
 export function h<K extends keyof HTMLElementTagNameMap>(
@@ -27,7 +27,7 @@ export function press(el: HTMLElement, on: boolean) {
   if (el.getAttribute('aria-pressed') !== value) el.setAttribute('aria-pressed', value);
 }
 
-/** A control's tooltip: its name, one line about it and its key. */
+/** A control's `data-tip` (`tips.ts`): its name, one line about it and its key. */
 export function tooltip(label: string, tip: string, key?: string) {
   return `${label}\n${tip}${key ? `\nKey: ${key}` : ''}`;
 }
