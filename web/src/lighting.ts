@@ -1,10 +1,11 @@
 // Display-only lighting: the simulation's secondOfDay is the only time input.
 import * as THREE from 'three';
 import { HOUR_STEPS } from './building-kit/mesh.ts';
-import { LIGHT, SKY } from './palette.ts';
+import { LIGHT, SKY, SKY_LOOK } from './palette.ts';
 
 const NIGHT_SKY = new THREE.Color(0x101c35);
 const DAY_SKY = new THREE.Color(SKY);
+const DUSK_SKY = new THREE.Color(SKY_LOOK.dusk);
 const WARM = new THREE.Color(0xffb777);
 const DAY_AMBIENT = new THREE.Color(LIGHT.sky);
 const NIGHT_AMBIENT = new THREE.Color(0x7c9cdb);
@@ -14,6 +15,21 @@ const DAY_SUN = new THREE.Color(LIGHT.sun);
 export function daylight(secondOfDay: number): number {
   const hour = (((secondOfDay % 86400) + 86400) % 86400) / 3600;
   return THREE.MathUtils.smoothstep(hour, 5, 7) * (1 - THREE.MathUtils.smoothstep(hour, 17, 19));
+}
+
+/** Radians the sun has turned since sunrise at 06:00; it sets at pi. */
+const sunAngle = (secondOfDay: number) => (secondOfDay / 86400) * Math.PI * 2 - Math.PI / 2;
+
+/** Unit direction toward the drawn sun in scene-local axes; below the horizon at night. */
+export function sunDirection(secondOfDay: number, out: THREE.Vector3): THREE.Vector3 {
+  const angle = sunAngle(secondOfDay);
+  return out.set(-Math.cos(angle) * 600, Math.sin(angle) * 800, 350).normalize();
+}
+
+/** The moon crosses opposite the sun, on an arc low enough for the camera to see. */
+export function moonDirection(secondOfDay: number, out: THREE.Vector3): THREE.Vector3 {
+  const angle = sunAngle(secondOfDay);
+  return out.set(Math.cos(angle) * 600, -Math.sin(angle) * 55, 350).normalize();
 }
 
 /**
@@ -110,7 +126,7 @@ export class Lighting {
   readonly sky = new THREE.Color(SKY);
   readonly sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunIntensity);
   readonly ambient = new THREE.HemisphereLight(LIGHT.sky, LIGHT.groundBounce, LIGHT.hemisphere);
-  private secondOfDay = 21600;
+  secondOfDay = 21600;
   private readonly target = new THREE.Vector3();
 
   constructor(scene: THREE.Scene) {
@@ -132,14 +148,17 @@ export class Lighting {
     const day = daylight(this.secondOfDay);
     this.night.value = 1 - day;
     this.streetlights.value = THREE.MathUtils.smoothstep(this.night.value, 0.3, 0.5);
-    this.sky.copy(NIGHT_SKY).lerp(DAY_SKY, day);
+    this.sky
+      .copy(NIGHT_SKY)
+      .lerp(DAY_SKY, day)
+      .lerp(DUSK_SKY, 4 * day * (1 - day) * 0.6);
     if (scene.fog) scene.fog.color.copy(this.sky);
     this.ambient.intensity = 0.38 + (LIGHT.hemisphere - 0.38) * day;
     this.ambient.color.copy(NIGHT_AMBIENT).lerp(DAY_AMBIENT, day);
     this.sun.intensity = LIGHT.sunIntensity * day;
     this.sun.color.copy(WARM).lerp(DAY_SUN, day);
     this.sun.castShadow = day > 0;
-    const angle = (this.secondOfDay / 86400) * Math.PI * 2 - Math.PI / 2;
+    const angle = sunAngle(this.secondOfDay);
     // Focus is world space; lights live under the scene's z reflection.
     this.target.copy(focus);
     scene.worldToLocal(this.target);

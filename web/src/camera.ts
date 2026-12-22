@@ -47,6 +47,36 @@ export function turnAroundTarget(controls: CameraControls, angle: number) {
   if (spherical.theta !== now) controls.rotateTo(spherical.theta + angle, spherical.phi, true);
 }
 
+/** Lowest views, measured from straight down: near street level up close, higher from afar. */
+export const STREET_TILT = THREE.MathUtils.degToRad(85);
+export const FAR_TILT = THREE.MathUtils.degToRad(70);
+/** Camera distances between which the lowest view changes from one to the other. */
+const TILT_NEAR = 350;
+const TILT_FAR = 2200;
+
+/** The furthest the view may tilt from straight down at this camera distance. */
+export function maxTilt(distance: number): number {
+  const away = THREE.MathUtils.smoothstep(distance, TILT_NEAR, TILT_FAR);
+  return THREE.MathUtils.lerp(STREET_TILT, FAR_TILT, away);
+}
+
+/**
+ * Applies `maxTilt` each frame, lifting a low view as it zooms out. camera-controls checks its
+ * limit only when the user orbits. Like `turnAroundTarget`, it moves the current angle directly
+ * and keeps any unfinished mouse orbit easing in. Returns true if it lifted the view.
+ */
+export function limitTilt(controls: CameraControls): boolean {
+  const max = maxTilt(controls.distance);
+  controls.maxPolarAngle = max;
+  controls.getSpherical(spherical, true);
+  if (controls.polarAngle <= max && spherical.phi <= max) return false;
+  const { theta, phi } = spherical;
+  const azimuth = controls.azimuthAngle;
+  controls.rotateTo(azimuth, Math.min(controls.polarAngle, max), false);
+  if (theta !== azimuth || phi < max) controls.rotateTo(theta, Math.min(phi, max), true);
+  return true;
+}
+
 /** Seconds for a followed car's camera to cover about two thirds of the gap to it. */
 export const FOLLOW_EASE = 0.15;
 
