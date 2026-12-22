@@ -1,6 +1,7 @@
 //! Lifts (ADR 0055, slice 5): adults with a car drive children whose school is too far to walk.
 use super::*;
 use crate::citizen::Activity;
+use crate::road::RoadClass;
 
 /// No child can walk to any school; adults own a car or not.
 fn far(w: &mut World, cars: bool) {
@@ -143,4 +144,58 @@ fn a_lift_survives_a_save_and_a_move_ends_it() {
     assert_eq!(w.riding_with(c2), None);
     assert_eq!(w.citizens.location[c2 as usize], w.home_building(c2));
     assert_eq!(w.citizens.activity[c2 as usize], Activity::Home);
+}
+
+#[test]
+fn opening_a_pedestrian_street_to_cars_frees_the_seats_it_puts_out_of_reach() {
+    let mut w = town();
+    far(&mut w, false);
+    w.treasury.balance = 1_000_000;
+    let near = |w: &World, (x, y)| crate::snap::bulldoze_target(&w.roads, x, y).unwrap();
+    let road = near(&w, (60.0, 121.0));
+    let class = |class| Command::SetRoadClass {
+        x: 60.0,
+        y: 121.0,
+        class,
+    };
+    // Both schools stand on the street that closes.
+    assert!(place(&mut w, SchoolKind::Primary, 35.0, 135.0));
+    assert!(place(&mut w, SchoolKind::High, 85.0, 135.0));
+    for s in [0, 1] {
+        let b = w.schools.building[s];
+        assert_eq!(w.building_access(b).unwrap().0, road);
+    }
+    // Every child can reach their school only with the longer walk to a pedestrian street.
+    for c in children(&w) {
+        let s = usize::from(w.school_stage(c) == SchoolKind::High);
+        let far = w.front_distance(w.home_building(c), w.schools.building[s]);
+        w.citizens.walk_limit[c as usize] = far / 1.2;
+    }
+    w.tick();
+    assert_eq!(seats_taken(&w), 0);
+    for undo in [false, true] {
+        assert!(w.apply(class(RoadClass::Pedestrian)));
+        w.tick();
+        assert!(seats_taken(&w) > 0);
+        assert!(watch(&mut w, 1.0).in_class, "they go to it");
+        let back = if undo {
+            Command::Undo
+        } else {
+            class(RoadClass::Street)
+        };
+        assert!(w.apply(back));
+        w.tick();
+        for c in children(&w) {
+            if let Some(s) = w.school_building(c) {
+                assert!(!w.needs_lift(c, s), "a seat nobody can get to");
+            }
+        }
+        // Whoever was at school goes home after class and stays there.
+        advance(&mut w, 20_000);
+        for c in children(&w) {
+            if w.school_building(c).is_none() {
+                assert_eq!(w.citizens.location[c as usize], w.home_building(c));
+            }
+        }
+    }
 }

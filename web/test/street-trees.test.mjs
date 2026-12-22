@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Clearance } from '../src/scenery/clearance.ts';
-import { avenueTrees, streetTrees, TreeLayer } from '../src/scenery/trees.ts';
+import { avenueTrees, promenadeTrees, streetTrees, TreeLayer } from '../src/scenery/trees.ts';
 import { placeStreetlights } from '../src/streetlights.ts';
 
 const [STREET, TREE_LINED] = [0, 3];
@@ -91,4 +91,15 @@ test('every tree is drawn, however many there are', () => {
       [n, n - conifers, conifers * 2].sort((a, b) => a - b),
     );
   }
+});
+
+test('a pedestrian street has trees down its middle, clear of its ends and crossings', () => {
+  const PEDESTRIAN = 6;
+  const roads = new Float32Array([0, 0, 120, 0, PEDESTRIAN, 120, 0, 240, 0, STREET]);
+  const trees = promenadeTrees(roads);
+  assert.deepEqual(
+    trees.map((t) => [t.x, t.y]),
+    [20, 40, 60, 80, 100].map((x) => [x, 0]),
+  );
+  assert.equal(place([0, 0, 120, 0, PEDESTRIAN]).other.length, 0, 'none along its sides');
 });

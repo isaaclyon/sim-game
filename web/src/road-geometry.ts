@@ -5,6 +5,9 @@ import { roadHalfWidth } from './road-widths.ts';
 const PAD_SIDES = 12;
 // `RoadClass` value, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
+const PEDESTRIAN = 6;
+/** Drawn under the roads cars use where they meet, and never the colour of their crossing. */
+const under = (cls: number) => cls === ALLEY || cls === PEDESTRIAN;
 /** For a bend between two roads, where the pad is the visible outside of the corner. */
 const CORNER_SIDES = 48;
 
@@ -19,8 +22,8 @@ export function buildRoadGeometry(
   colors?: THREE.Color[],
 ): THREE.BufferGeometry {
   const positions: number[] = [];
-  // Everything lies in one plane, so what is indexed later shows on top: alleys go under the
-  // roads they join, or one meeting a road at a sharp angle would cover its lanes.
+  // Everything lies in one plane, so what is indexed later shows on top: alleys and
+  // pedestrian streets go under the roads they join, or one meeting a road at a sharp angle would cover its lanes.
   const alleys: number[] = [];
   const indices: number[] = [];
   const rgb: number[] = [];
@@ -37,7 +40,8 @@ export function buildRoadGeometry(
     const point = endpoints.get(key);
     if (point) {
       point.count++;
-      if (half > point.half) Object.assign(point, { half, cls });
+      if (half > point.half || (half === point.half && under(point.cls) && !under(cls)))
+        Object.assign(point, { half, cls });
     } else endpoints.set(key, { x, z, count: 1, half, cls });
   }
 
@@ -66,7 +70,7 @@ export function buildRoadGeometry(
       0,
       bz - nz,
     );
-    (cls === ALLEY ? alleys : indices).push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+    (under(cls) ? alleys : indices).push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
     paint(cls, 4);
     endpoint(ax, az, half, cls);
     endpoint(bx, bz, half, cls);
@@ -78,7 +82,10 @@ export function buildRoadGeometry(
   for (const { x, z, count, half, cls } of endpoints.values()) {
     if (count < 2) continue;
     const sides = isCorner(ends.get(endKey(x, z)) ?? []) ? CORNER_SIDES : PAD_SIDES;
-    paint(cls, sides + 1);
+    // A street that just runs into a pedestrian one ends at the paving.
+    const at = ends.get(endKey(x, z)) ?? [];
+    const driven = at.filter((e) => e.cls !== PEDESTRIAN).length;
+    paint(driven < 2 && driven < at.length ? PEDESTRIAN : cls, sides + 1);
     const centre = positions.length / 3;
     positions.push(x, 0, z);
     const radius = half / Math.cos(Math.PI / sides);

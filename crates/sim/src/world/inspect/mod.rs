@@ -82,7 +82,7 @@ pub struct BuildingInfo {
     pub tax_cents: u32,
     pub payers: u32,
     /// A home's land value, `0..=255`, and its `SITE_*` bits now; None for the rest.
-    pub land: Option<(u8, u8)>,
+    pub land: Option<(u8, u16)>,
 }
 
 impl World {

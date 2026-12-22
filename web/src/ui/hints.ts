@@ -20,6 +20,7 @@ export const ROAD_NAMES: Record<RoadClass, string> = {
   [RoadClass.TreeLined]: 'Tree-lined street',
   [RoadClass.OneWay]: 'One-way street',
   [RoadClass.OneWayBack]: 'One-way street',
+  [RoadClass.Pedestrian]: 'Pedestrian street',
 };
 
 /** Names the roads a draft would change to its class; drawing a main road only upgrades. */

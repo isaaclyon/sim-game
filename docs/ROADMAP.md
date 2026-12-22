@@ -410,6 +410,9 @@ roads move here from M7; highways and interchanges stay there.
 3. **One-way streets**, from the town era. Cars follow the direction drawn, walkers go both ways.
    A street that leaves buildings no way in or out by car can be built, with a warning. ADR 0066.
    Built; awaiting the browser playtest.
+4. **Pedestrian streets**, from the town era. No cars; people walk farther to reach them and
+   land there is worth more. Built ([ADR 0068](adrs/0068-pedestrian-streets.md)), awaiting the
+   browser playtest.
 
 Done when: a jammed main road clears after an upgrade, and a player picks a street type for
 what will stand beside it.

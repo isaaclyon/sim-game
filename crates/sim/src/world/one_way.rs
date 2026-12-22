@@ -1,4 +1,4 @@
-//! One-way streets (ADR 0066): what they do to cars already on their way, and the buildings
+//! One-way and pedestrian streets (ADR 0066, 0068): what they do to cars already on their way, and the buildings
 //! they leave without a way in or out by car.
 
 use std::collections::BTreeSet;
@@ -27,7 +27,7 @@ impl World {
     /// Takes cars off lanes that just closed to them, and sends the ones that meant to use such
     /// a lane another way. One without another way waits and tries again.
     pub(super) fn leave_closed_lanes(&mut self) {
-        if !self.roads.has_one_way() {
+        if !self.roads.has_closed_lanes() {
             return;
         }
         let mut route = Vec::new();
@@ -94,7 +94,7 @@ impl World {
 
     /// Writes the buildings the drafted road (raw points, as `write_road_draft`) would newly
     /// cut off from the rest of the town by car: how many, then `[n, x0, y0, …]` per road they
-    /// stand on. Only for one-way classes; empty when it would cut off nobody.
+    /// stand on. Only for classes that close lanes; empty when it would cut off nobody.
     pub fn write_draft_cut_off(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
         let (a, b, control) = match self.draft(raw).points[..] {
@@ -102,7 +102,7 @@ impl World {
             [a, c, b] => (a, b, Some(c)),
             _ => return,
         };
-        if class.is_one_way()
+        if class.closes_lanes()
             && self.allows_road(class)
             && let Some(plan) = snap::plan(&self.roads, Shape { a, b, control }, Some(class))
         {
@@ -113,7 +113,7 @@ impl World {
     /// The same for a click at `(x, y)` that changes a road to `class`.
     pub fn write_class_cut_off(&self, x: f32, y: f32, class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
-        if class.is_one_way()
+        if class.closes_lanes()
             && let Some(plan) = self.class_plan(x, y, class)
         {
             self.write_cut_off(plan, class, out);

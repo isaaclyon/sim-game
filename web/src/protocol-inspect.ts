@@ -23,6 +23,8 @@ export const Site = {
   Ground: 64,
   /** Its street is tree-lined (ADR 0062). */
   Trees: 128,
+  /** It stands on a pedestrian street (ADR 0068). */
+  OnFoot: 256,
 } as const;
 
 /** A building, named by its ID and original use; 7 and 8 are the placed schools. */

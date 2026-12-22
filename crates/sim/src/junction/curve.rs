@@ -64,12 +64,13 @@ impl Along {
         }
     }
 
-    pub fn walking(net: &RoadNetwork, lane: LaneId) -> Self {
-        let main = net.lane_class(lane) == RoadClass::Main;
-        let side = if main {
-            MAIN_SIDEWALK_OFFSET
-        } else {
-            SIDEWALK_OFFSET
+    /// `who` is any number that stays with the walker: on a pedestrian street it spreads them
+    /// over their half (ADR 0068).
+    pub fn walking(net: &RoadNetwork, lane: LaneId, who: u32) -> Self {
+        let side = match net.lane_class(lane) {
+            RoadClass::Main => MAIN_SIDEWALK_OFFSET,
+            RoadClass::Pedestrian => 1.4 + (who % 7) as f32 * 0.6,
+            _ => SIDEWALK_OFFSET,
         };
         Self {
             lane,

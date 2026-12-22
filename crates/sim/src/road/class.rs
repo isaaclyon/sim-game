@@ -1,4 +1,4 @@
-//! What kinds of road there are (ADR 0017, 0062, 0064, 0066).
+//! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068).
 
 use serde::{Deserialize, Serialize};
 
@@ -25,6 +25,8 @@ pub enum RoadClass {
     /// The same, along lane `2k + 1`. Only the sim picks between the two, from how a road is
     /// drawn or turned round; commands ask for `OneWay`.
     OneWayBack = 5,
+    /// Paved from wall to wall for people on foot; no cars either way (ADR 0068).
+    Pedestrian = 6,
 }
 
 impl RoadClass {
@@ -36,12 +38,18 @@ impl RoadClass {
             3 => Some(Self::TreeLined),
             4 => Some(Self::OneWay),
             5 => Some(Self::OneWayBack),
+            6 => Some(Self::Pedestrian),
             _ => None,
         }
     }
 
     pub fn is_one_way(self) -> bool {
         matches!(self, Self::OneWay | Self::OneWayBack)
+    }
+
+    /// Whether cars may not use one or both of its lanes.
+    pub fn closes_lanes(self) -> bool {
+        self.is_one_way() || self == Self::Pedestrian
     }
 
     /// The class as seen from the road's other end.
@@ -57,7 +65,7 @@ impl RoadClass {
         match self {
             Self::Street | Self::TreeLined | Self::OneWay | Self::OneWayBack => STREET_SPEED,
             Self::Main => MAIN_SPEED,
-            Self::Alley => ALLEY_SPEED,
+            Self::Alley | Self::Pedestrian => ALLEY_SPEED,
         }
     }
 }

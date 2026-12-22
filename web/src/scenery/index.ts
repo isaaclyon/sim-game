@@ -7,7 +7,7 @@ import type { Clearance } from './clearance.ts';
 import { hills } from './hills.ts';
 import { type Field, Land } from './land.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
-import { avenueTrees, Forest, streetTrees, wildTrees } from './trees.ts';
+import { avenueTrees, Forest, promenadeTrees, streetTrees, wildTrees } from './trees.ts';
 
 /** Wild trees and fields keep this far from asphalt: a sidewalk plus a verge. */
 const WILD_MARGIN = 5;
@@ -106,7 +106,7 @@ export class Scenery {
     this.fields.geometry = fieldsGeometry(fields);
     dropArraysOnUpload(this.fields.geometry);
     this.trees.index(
-      [...avenueTrees(c.segments, c), ...streetTrees(c.segments, c)],
+      [...avenueTrees(c.segments, c), ...promenadeTrees(c.segments), ...streetTrees(c.segments, c)],
       this.wild,
       open,
     );

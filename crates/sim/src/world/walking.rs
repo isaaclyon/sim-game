@@ -6,9 +6,25 @@ use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
-use crate::road::{LaneId, RoadId};
+use crate::road::{LaneId, RoadClass, RoadId};
+
+/// How much farther people walk to or from a pedestrian street (ADR 0068).
+const STROLL: f32 = 1.5;
 
 impl World {
+    /// Whether someone who walks up to `limit` metres would walk between two buildings: half as
+    /// far again if either stands on a pedestrian street (ADR 0068).
+    pub(super) fn walkable(&self, a: BuildingId, b: BuildingId, limit: f32) -> bool {
+        let far = self.front_distance(a, b);
+        far <= limit || far <= limit * STROLL && (self.on_foot_street(a) || self.on_foot_street(b))
+    }
+
+    /// Whether `b` stands on a pedestrian street.
+    fn on_foot_street(&self, b: BuildingId) -> bool {
+        self.building_access(b)
+            .is_some_and(|(road, _)| self.roads.road_class(road) == RoadClass::Pedestrian)
+    }
+
     /// Straight-line distance between two buildings' front points, metres.
     pub(super) fn front_distance(&self, a: BuildingId, b: BuildingId) -> f32 {
         let (pa, pb) = (self.building_front(a), self.building_front(b));

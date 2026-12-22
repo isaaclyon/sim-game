@@ -14,7 +14,8 @@ pub fn kerb(class: RoadClass) -> f32 {
         | RoadClass::Alley
         | RoadClass::TreeLined
         | RoadClass::OneWay
-        | RoadClass::OneWayBack => 6.0,
+        | RoadClass::OneWayBack
+        | RoadClass::Pedestrian => 6.0,
     }
 }
 

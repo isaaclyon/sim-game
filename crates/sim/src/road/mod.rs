@@ -199,7 +199,10 @@ impl RoadNetwork {
 
     /// Whether cars may use `lane`; walkers always may.
     pub fn drives(&self, lane: LaneId) -> bool {
-        self.class_along(lane) != RoadClass::OneWayBack
+        !matches!(
+            self.class_along(lane),
+            RoadClass::OneWayBack | RoadClass::Pedestrian
+        )
     }
 
     /// Whether `lane` has an inner track left of its outer one: beside the centre line of a

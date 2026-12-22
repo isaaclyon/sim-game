@@ -193,6 +193,8 @@ export const RoadClass = {
   OneWay: 4,
   /** The same, against the order of its points in `roads`; only the sim makes these. */
   OneWayBack: 5,
+  /** No cars, for people on foot (ADR 0068). */
+  Pedestrian: 6,
 } as const;
 export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
 

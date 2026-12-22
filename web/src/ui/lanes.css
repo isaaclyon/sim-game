@@ -1,0 +1,67 @@
+/* A road drawn as its lanes, seen from above. */
+.lanes {
+  display: flex;
+  flex-direction: column;
+  width: 78px;
+  height: 42px;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1.5px var(--white);
+  overflow: hidden;
+}
+.item[aria-pressed="true"] .lanes {
+  box-shadow: 0 0 0 1.5px var(--ink);
+}
+.lanes i {
+  position: relative;
+  flex: 1;
+  background: #6f747a;
+}
+.lanes .kerb {
+  flex: none;
+  height: 5px;
+  background: #d9d3c5;
+}
+.lanes .trees {
+  flex: none;
+  height: 11px;
+  background: radial-gradient(circle, #5f8f4e 0 4px, transparent 4.5px) center / 13px 11px #d9d3c5;
+}
+.lanes .line::before,
+.lanes .middle::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -1px;
+  border-top: 2px dashed var(--white);
+}
+.lanes .middle::before {
+  border-top: 2px solid #f0bd3b;
+}
+.lanes .go::after {
+  content: "";
+  position: absolute;
+  inset: 3px auto 3px 30px;
+  width: 18px;
+  background: var(--white);
+  clip-path: polygon(0 36%, 55% 36%, 55% 0, 100% 50%, 55% 100%, 55% 64%, 0 64%);
+}
+.lanes .walk {
+  background:
+    radial-gradient(circle, #5f8f4e 0 5px, transparent 5.5px) center / 26px 100%,
+    repeating-linear-gradient(90deg, #e4d8c3 0 2px, #c9ab8d 2px 9px);
+}
+.lanes.alley i {
+  background: #aba597;
+}
+/* A village's roads are trodden earth with grass verges (ADR 0059). */
+.lanes.dirt i {
+  background-color: #a08766;
+}
+.lanes.dirt .kerb,
+.lanes.dirt .trees {
+  background-color: #b7ad84;
+}
+.lanes.dirt i::before {
+  display: none;
+}

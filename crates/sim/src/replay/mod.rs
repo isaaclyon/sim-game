@@ -55,12 +55,13 @@ use crate::{Command, Config, World, Zone};
 /// does not: older logs read the same.
 pub const LOG_VERSION: u32 = 1;
 const TITLE: &str = "sim-game command log";
-const CLASSES: [(RoadClass, &str); 5] = [
+const CLASSES: [(RoadClass, &str); 6] = [
     (RoadClass::Street, "street"),
     (RoadClass::Main, "main"),
     (RoadClass::Alley, "alley"),
     (RoadClass::TreeLined, "treelined"),
     (RoadClass::OneWay, "oneway"),
+    (RoadClass::Pedestrian, "pedestrian"),
 ];
 const PLANTS: [(PlantKind, &str); 3] = [
     (PlantKind::Coal, "coal"),

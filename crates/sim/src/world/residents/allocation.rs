@@ -196,7 +196,7 @@ impl World {
         self.residents.connectivity_version = Some(self.roads.version);
     }
 
-    /// Whether roads join two nodes but one-way streets keep a car from driving there and back
+    /// Whether roads join two nodes but one-way or pedestrian streets keep a car from driving there and back
     /// (ADR 0066).
     pub(in crate::world) fn only_on_foot(&mut self, from: NodeId, to: NodeId) -> bool {
         self.refresh_resident_connectivity();
@@ -235,7 +235,7 @@ impl World {
             };
             if !eligible
                 || !self.building_accepts_assignments(b as u32)
-                || reach.is_some_and(|r| self.front_distance(origin, b as u32) > r)
+                || reach.is_some_and(|r| !self.walkable(origin, b as u32, r))
             {
                 continue;
             }
@@ -247,7 +247,7 @@ impl World {
                 None => {
                     joined(&r.component)
                         || joined(&r.walk_component)
-                            && near.is_some_and(|n| self.front_distance(origin, b as u32) <= n)
+                            && near.is_some_and(|n| self.walkable(origin, b as u32, n))
                 }
             };
             if !reached {
