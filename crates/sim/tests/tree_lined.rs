@@ -75,12 +75,14 @@ fn trees_halve_the_noise_of_the_same_traffic() {
         let s = w.pollution_at(120.0, 120.0).unwrap();
         (s.noise, s.air)
     };
-    // Speeds are the same, so both towns drive the same trips.
+    // Speeds are the same, so both towns drive the same trips by nearly the same ways: calm
+    // streets feel longer, so turns weigh a little less there (ADR 0071).
     let (plain, plain_air) = noise(false);
     let (quiet, quiet_air) = noise(true);
-    assert_eq!(plain_air, quiet_air, "the air is no cleaner");
     assert!(plain > 0.05 && plain < 1.0, "{plain}");
-    assert!((quiet - plain / 2.0).abs() < 0.01, "{quiet} of {plain}");
+    // Exhaust follows the traffic alone, so noise against it is what the trees change.
+    let halved = (quiet / quiet_air) / (plain / plain_air);
+    assert!((halved - 0.5).abs() < 0.05, "{halved}");
 }
 
 #[test]

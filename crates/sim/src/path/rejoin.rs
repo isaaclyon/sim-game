@@ -3,11 +3,26 @@
 use super::{Costs, Mode, Open, Pathfinder};
 use crate::road::{LaneId, MAIN_SPEED, NodeId, RoadNetwork};
 
+/// How much longer than waiting a detour may take, per second the driver has waited already.
+/// Less keeps cars from circling a jammed bridge, but leaves more of them in rings of full lanes
+/// until they are removed as stuck (ADR 0071).
+const IMPATIENCE: f32 = 10.0;
+
+/// A car held at the end of a lane because the next one is full.
+pub struct Blocked<'a> {
+    /// The lane it is on.
+    pub came: LaneId,
+    /// The rest of its trip, starting with the full lane.
+    pub route: &'a [LaneId],
+    /// How long it has been held, seconds.
+    pub waited: f32,
+}
+
 impl Pathfinder {
     /// Finds a short way around a blocked lane, the way a driver goes around the block.
-    /// `route` is the rest of the trip and starts with the blocked lane, which leaves the node
-    /// the search starts from. The search avoids that lane, takes only a first lane that
-    /// `first_ok` accepts, and stops after `max_expanded` nodes.
+    /// The search avoids the full lane, takes only a first lane that `first_ok` accepts, and stops
+    /// after `max_expanded` nodes. It finds nothing if every way costs too much more than waiting
+    /// (`IMPATIENCE`).
     ///
     /// The result rejoins the route at the point that minimises detour cost plus the remaining
     /// route cost. The search is A* toward the trip's end, so it stops as soon as no unexplored
@@ -17,15 +32,21 @@ impl Pathfinder {
         &mut self,
         net: &RoadNetwork,
         delay: &[f32],
-        route: &[LaneId],
+        car: &Blocked,
         first_ok: impl Fn(LaneId) -> bool,
         max_expanded: u32,
         out: &mut Vec<LaneId>,
     ) -> Option<usize> {
         out.clear();
+        let &Blocked {
+            came,
+            route,
+            waited,
+        } = car;
         let (&blocked, _) = route.split_first()?;
         let from = net.lane_from[blocked as usize];
-        let dest = net.lane_to[route[route.len() - 1] as usize] as usize;
+        let to = net.lane_to[route[route.len() - 1] as usize];
+        let dest = to as usize;
         let (tx, ty) = (net.node_x[dest], net.node_y[dest]);
         // Never overestimates the cost of reaching the trip's end, rejoin or not.
         let h = |node: NodeId| {
@@ -33,11 +54,15 @@ impl Pathfinder {
             (net.node_x[i] - tx).hypot(net.node_y[i] - ty) / MAIN_SPEED
         };
         // Detours react to a blocked lane with plain travel times, not the driver's taste.
+        let mut turns = std::mem::take(&mut self.turns);
+        turns.sync(net);
         let costs = Costs {
             net,
             delay,
             driver: None,
             mode: Mode::Drive,
+            turns: &turns,
+            turn_taste: 1.0,
         };
         self.begin(net.node_count());
         if self.route_stamp.len() < net.node_count() {
@@ -49,7 +74,7 @@ impl Pathfinder {
         self.rest.clear();
         self.rest.resize(route.len(), 0.0);
         for j in (0..route.len() - 1).rev() {
-            self.rest[j] = self.rest[j + 1] + costs.lane(route[j + 1]);
+            self.rest[j] = self.rest[j + 1] + costs.step(route[j], route[j + 1], to, 0.0);
         }
         for (j, &lane) in route.iter().enumerate() {
             let node = net.lane_to[lane as usize] as usize;
@@ -59,12 +84,13 @@ impl Pathfinder {
 
         self.open.clear();
         self.last_expanded = 0;
-        self.visit(from, 0.0, LaneId::MAX);
+        self.visit(from, 0.0, came);
         self.open.push(Open {
             f: h(from),
             g: 0.0,
             node: from,
         });
+        let stay = costs.step(came, blocked, to, 0.0) + self.rest[0] + waited * IMPATIENCE;
         let mut best: Option<(f32, NodeId)> = None;
         while let Some(Open { f, g, node }) = self.open.pop() {
             if best.is_some_and(|(total, _)| f >= total) || self.last_expanded >= max_expanded {
@@ -74,6 +100,7 @@ impl Pathfinder {
                 continue;
             }
             self.last_expanded += 1;
+            let via = self.via[node as usize];
             for &lane in net.out_lanes(node) {
                 if lane == blocked || !net.drives(lane) || (node == from && !first_ok(lane)) {
                     continue;
@@ -81,7 +108,7 @@ impl Pathfinder {
                 let l = lane as usize;
                 let next = net.lane_to[l];
                 let ni = next as usize;
-                let ng = g + costs.lane(lane);
+                let ng = g + costs.step(via, lane, to, 0.0);
                 if self.stamp[ni] == self.generation && ng >= self.g[ni] {
                     continue;
                 }
@@ -92,7 +119,9 @@ impl Pathfinder {
                     node: next,
                 });
                 if self.route_stamp[ni] == self.generation && next != from {
-                    let total = ng + self.rest[self.on_route[ni] as usize];
+                    let j = self.on_route[ni] as usize;
+                    let total =
+                        ng + self.rest[j] + route.get(j + 1).map_or(0.0, |&l| turns.turn(lane, l));
                     if best.is_none_or(|(b, _)| total < b) {
                         best = Some((total, next));
                     }
@@ -100,7 +129,8 @@ impl Pathfinder {
             }
         }
 
-        let (_, end) = best?;
+        self.turns = turns;
+        let (_, end) = best.filter(|b| b.0 <= stay)?;
         let mut cur = end;
         while cur != from {
             let lane = self.via[cur as usize];

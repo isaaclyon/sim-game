@@ -200,3 +200,16 @@ fn dense_traffic_does_not_gridlock() {
     assert!(s.trips_completed > 1_500, "{s:?}");
     assert!(s.despawned_stuck <= 5, "{s:?}");
 }
+
+#[test]
+fn a_standing_queue_puts_drivers_off_more_than_moving_cars() {
+    let mut world = crossroads(RoadClass::Main);
+    let north = 3;
+    wait_at_line(&mut world, north, 6, 0);
+    world.measure_queues();
+    let standing = world.lane_delay[north as usize];
+    world.agents.speed.fill(10.0);
+    world.measure_queues();
+    let moving = world.lane_delay[north as usize];
+    assert!(0.0 < moving && moving < standing, "{moving} {standing}");
+}

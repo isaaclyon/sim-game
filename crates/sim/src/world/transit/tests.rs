@@ -349,11 +349,13 @@ fn a_bus_going_round_a_jam_still_comes_to_its_own_stop() {
             if w.agents.state[a] != AgentState::Driving || i + 1 >= w.agents.path[a].len() {
                 continue;
             }
-            // As if the lane ahead were jammed.
+            // As if the lane ahead were jammed, and had been for a while.
             let (lane, next) = (w.agents.path[a][i], w.agents.path[a][i + 1]);
             if !w.agents.cleared[a] && w.totals.tick.is_multiple_of(100) {
                 let before = w.totals.detours;
+                let waited = std::mem::replace(&mut w.agents.stuck_ticks[a], 300);
                 w.try_detour(a as u32, lane, next);
+                w.agents.stuck_ticks[a] = waited;
                 detoured += w.totals.detours - before;
             }
         }

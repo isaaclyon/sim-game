@@ -15,21 +15,21 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0007](0007-three-js-rendering-approach.md) | Three.js rendering approach | Deprecated |
 | [0008](0008-permissive-licenses-only.md) | Permissive-license dependencies only | Accepted |
 | [0009](0009-intersection-rules.md) | Intersection rules | Accepted; ms/tick target superseded by 0011 |
-| [0010](0010-congestion-aware-routing-and-detours.md) | Congestion-aware routing and detours | Accepted; long-trip search narrowed by 0017; cost superseded by 0024 |
+| [0010](0010-congestion-aware-routing-and-detours.md) | Congestion-aware routing and detours | Accepted; long-trip search narrowed by 0017; cost superseded by 0024 and 0071; detours limited by 0071 |
 | [0011](0011-absolute-tick-budget.md) | Absolute tick budget for traffic | Accepted |
 | [0012](0012-la-scale-target.md) | Scale target: Los Angeles at rush hour, 10x speed | Accepted |
 | [0013](0013-road-deletion-tombstones.md) | Road deletion uses tombstones | Bulldoze preview shape superseded by 0015; citizen recovery by 0021; otherwise accepted |
 | [0014](0014-zone-grid.md) | Zones live on a fixed grid, independent of blocks | Accepted |
 | [0015](0015-curved-road-snapshots.md) | Curved roads use simulation-sampled segment snapshots | Accepted; road speed field superseded by 0017 |
 | [0016](0016-blocks-lots-and-alleys.md) | Blocks are derived road faces; lots are zone-cell sets; the sim adds alleys | Accepted; lots superseded by 0018 |
-| [0017](0017-road-classes-and-main-road-routing.md) | Road classes and main-road routing | Accepted; class kept by followed roads superseded by 0048 |
+| [0017](0017-road-classes-and-main-road-routing.md) | Road classes and main-road routing | Accepted; class kept by followed roads superseded by 0048; main-road reach by 0071 |
 | [0018](0018-lots-cut-along-roads.md) | Lots are shapes cut along roads; buildings take their shape from lots | Industrial frontage and buildings superseded by 0019; low-density commercial footprints by 0031; residential frontage by 0043; otherwise accepted |
 | [0019](0019-industrial-lot-variety.md) | Industrial lots combine neighbouring frontage strips | Industrial footprint fallback superseded by 0020; snapshot extended with `front` by 0027; otherwise accepted |
 | [0020](0020-rectangular-industrial-halls.md) | Industrial halls stay rectangular | Accepted |
 | [0021](0021-citizens-households-and-trips.md) | Citizens, households, homes, jobs and trips | Accepted; residents of repainted buildings superseded by 0023; walking and travel slots by 0026; industrial job-capacity tuning by 0028; low-density commercial capacity by 0030; first-activity timing by 0047 |
 | [0022](0022-citizen-inspection-query.md) | Citizen inspection is a read-only query for one selected citizen | Accepted; pedestrian picking superseded by 0026 |
 | [0023](0023-gradual-closure-of-rezoned-buildings.md) | Gradual closure of rezoned buildings | Accepted; replacement growth gated by demand in 0025 |
-| [0024](0024-per-driver-route-noise.md) | Per-driver route noise | Accepted |
+| [0024](0024-per-driver-route-noise.md) | Per-driver route noise | Accepted; queue delay superseded by 0071 |
 | [0025](0025-rci-demand-gates-growth.md) | R/C/I demand gates growth | Accepted |
 | [0026](0026-walking-trips-and-household-cars.md) | Walking trips and household cars | Accepted |
 | [0027](0027-display-only-scenery-and-building-kit.md) | Display-only scenery, building kit and agent looks | Accepted |
@@ -76,6 +76,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0068](0068-pedestrian-streets.md) | Pedestrian streets are roads that no car may use | Accepted |
 | [0069](0069-bus-lines-of-roadside-stops.md) | Bus lines are roadside stops, and buses drive in the traffic | Accepted |
 | [0070](0070-bikes-and-bike-lanes.md) | People ride bikes, farther where the streets are calm | Accepted |
+| [0071](0071-routes-cost-what-trips-take.md) | Routes cost what trips really take: turns, junctions and standing cars | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

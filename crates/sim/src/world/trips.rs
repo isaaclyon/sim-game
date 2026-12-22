@@ -5,6 +5,7 @@ use std::cmp::Reverse;
 use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::junction::{JUNCTION_RADIUS, TRACK_PATIENCE_S, Verdict};
+use crate::path::{Blocked, queue_delay};
 use crate::road::{LaneId, RoadId};
 use crate::traffic::{SPACING, Track, Traffic};
 
@@ -110,6 +111,20 @@ impl World {
             self.agents.dest[a] = dest;
             self.agents.state[a] = AgentState::AwaitingPath;
             self.path_queue.push_back(agent);
+        }
+    }
+
+    /// Works out what the cars on each lane cost whoever joins it (ADR 0071), for `plan_paths`
+    /// and detours. The search shares it between a main road's tracks. Reads the cars in memory
+    /// order: at LA size, going lane by lane costs several times as much.
+    pub(super) fn measure_queues(&mut self) {
+        self.lane_delay.clear();
+        self.lane_delay.resize(self.roads.lane_count(), 0.0);
+        let agents = &self.agents;
+        for ((state, &lane), &speed) in agents.state.iter().zip(&agents.lane).zip(&agents.speed) {
+            if *state == AgentState::Driving {
+                self.lane_delay[lane as usize] += queue_delay(speed);
+            }
         }
     }
 
@@ -423,7 +438,11 @@ impl World {
         let Some(j) = self.pathfinder.rejoin(
             roads,
             &self.lane_delay,
-            &route[..route.len() - kept],
+            &Blocked {
+                came: lane,
+                route: &route[..route.len() - kept],
+                waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
+            },
             |first| junctions.lane_clear(roads, traffic, agents, first),
             DETOUR_MAX_NODES,
             &mut self.detour,
