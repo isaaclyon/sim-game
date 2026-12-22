@@ -204,6 +204,11 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   with `BLESS_REPLAYS=1 cargo test -p sim --test replay`.
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
 
+## GitHub and merging
+- GitHub only stores pushes. Do not open pull requests or add GitHub Actions; review and merge
+  branches into `main` locally, then push `main`.
+- All testing happens locally: `scripts/check.sh` must pass on the merged `main` before it is pushed.
+
 ## Checks before finishing a change
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
