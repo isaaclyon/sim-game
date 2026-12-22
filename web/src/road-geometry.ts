@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { endKey, isCorner, roadEnds } from './road-bends.ts';
+import { endKey, isCorner, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { roadHalfWidth } from './road-widths.ts';
 
 const PAD_SIDES = 12;
@@ -81,9 +81,17 @@ export function buildRoadGeometry(
   // Pads and ribbons share one unlit material and plane; overlaps have identical color.
   for (const { x, z, count, half, cls } of endpoints.values()) {
     if (count < 2) continue;
-    const sides = isCorner(ends.get(endKey(x, z)) ?? []) ? CORNER_SIDES : PAD_SIDES;
-    // A street that just runs into a pedestrian one ends at the paving.
     const at = ends.get(endKey(x, z)) ?? [];
+    if (runsOn(at)) {
+      const outer = wedge(x, z, half, at);
+      paint(cls, 3);
+      const j = positions.length / 3;
+      for (const [px, pz] of outer) positions.push(px, 0, pz);
+      indices.push(j, j + 1, j + 2);
+      continue;
+    }
+    const sides = isCorner(at) ? CORNER_SIDES : PAD_SIDES;
+    // A street that just runs into a pedestrian one ends at the paving.
     const driven = at.filter((e) => e.cls !== PEDESTRIAN).length;
     paint(driven < 2 && driven < at.length ? PEDESTRIAN : cls, sides + 1);
     const centre = positions.length / 3;
@@ -101,4 +109,16 @@ export function buildRoadGeometry(
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   if (colors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   return geometry;
+}
+
+/** Whether one road runs on through this point, as between the segments of a curve. */
+const runsOn = (at: RoadEnd[]) => at.length === 2 && at[0].cls === at[1].cls && !isCorner(at);
+
+/** The gap two segments of a curve leave on its outside, facing up. A round pad here would
+ * poke past the kerb and make it ragged. */
+function wedge(x: number, z: number, half: number, [a, b]: RoadEnd[]): [number, number][] {
+  const side = turn(-a.x, -a.z, b.x, b.z) > 0 ? -half : half;
+  const first: [number, number] = [x + a.z * side, z - a.x * side];
+  const second: [number, number] = [x - b.z * side, z + b.x * side];
+  return side < 0 ? [[x, z], second, first] : [[x, z], first, second];
 }
