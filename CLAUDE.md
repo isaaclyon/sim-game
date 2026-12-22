@@ -234,6 +234,14 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   round `sin` and `cos` differently, so a hash only holds within one kind of build.
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
 
+## Leave nothing running
+- A session stops what it started before it reports: dev servers, browsers, tests, benchmarks and the
+  scratch worktrees they ran in. Put a `timeout` on anything that could hang.
+- `scripts/stop-leftovers.sh <dir>` stops every process working in a worktree or scratch copy (`--list`
+  only names them). Run it before `git worktree remove`; a deleted folder does not stop its processes.
+  Never run it on the repo root, where the owner's own dev server lives.
+- Whoever started a helper session closes it once its work is merged or its review is acted on.
+
 ## GitHub and merging
 - GitHub only stores pushes. Do not open pull requests or add GitHub Actions; review and merge
   branches into `main` locally, then push `main`.
