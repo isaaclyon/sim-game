@@ -10,7 +10,7 @@ const TURN_S: f32 = 1.5;
 /// What a left turn costs on top, waiting for a gap in the traffic it crosses.
 const LEFT_S: f32 = 3.0;
 /// The same from a main road at lights, where the traffic it crosses is a main road too.
-const LEFT_AT_LIGHTS_S: f32 = 8.0;
+const LEFT_AT_LIGHTS_S: f32 = 5.0;
 /// Turning round and going back.
 const U_TURN_S: f32 = 30.0;
 /// Yielding where equal roads cross.
@@ -18,7 +18,7 @@ const CROSS_S: f32 = 1.0;
 /// Getting from a side street onto or over a main road.
 const SIDE_STREET_S: f32 = 3.0;
 /// Lights, coming along the main road.
-const LIGHTS_MAIN_S: f32 = 3.0;
+const LIGHTS_MAIN_S: f32 = 1.0;
 /// Lights, coming from a side street, which gets less of the green.
 const LIGHTS_SIDE_S: f32 = 6.0;
 /// What each car on a lane costs whoever joins it, standing or moving. A standing one was

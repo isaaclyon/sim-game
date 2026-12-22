@@ -135,3 +135,138 @@ fn every_car_in_a_junction_holds_its_reservation() {
     }
     assert_eq!(conflicts, 0);
 }
+
+/// Two main roads end to end, 200 m each, with a street between them.
+fn main_street() -> World {
+    let mut world = World::generate(Config::default(), 1, 1);
+    let mut net = RoadNetwork::default();
+    let nodes =
+        [(0.0, 0.0), (200.0, 0.0), (400.0, 0.0), (200.0, 100.0)].map(|(x, y)| net.add_node(x, y));
+    net.add_road(nodes[0], nodes[1], RoadClass::Main);
+    net.add_road(nodes[1], nodes[2], RoadClass::Main);
+    net.add_road(nodes[1], nodes[3], RoadClass::Street);
+    world.roads = net;
+    world.sync_roads();
+    world.traffic.ensure_lanes(world.roads.lane_count());
+    world
+}
+
+#[test]
+fn a_car_changing_track_eases_over() {
+    let mut world = main_street();
+    let car = world.agents.push(0);
+    let a = car as usize;
+    world.agents.path[a] = vec![0, 2];
+    world.agents.state[a] = AgentState::Driving;
+    world.agents.cleared[a] = true;
+    world.agents.next_inner[a] = true;
+    world.settle_turn(car);
+    let end = world.agents.way[a].end.min(200.0);
+    let (mut last, mut steepest) = (None, 0.0f32);
+    for step in 0..600 {
+        let at = 170.0 + step as f32 * 0.1;
+        world.agents.pos[a] = at;
+        if at >= end {
+            if world.agents.path_idx[a] == 0 {
+                world.agents.path_idx[a] = 1;
+                world.agents.lane[a] = 2;
+                world.agents.inner[a] = true;
+                world.settle_turn(car);
+            }
+            world.agents.pos[a] = at - end;
+        }
+        let [_, y, _] = world.pose(car);
+        steepest = steepest.max(last.map_or(0.0, |was: f32| (y - was).abs() / 0.1));
+        last = Some(y);
+    }
+    assert!((last.unwrap() + 1.5).abs() < 0.01, "ends at {last:?}");
+    // Three metres over in thirty driven, twice as steep in the middle at most.
+    assert!(
+        (0.05..0.17).contains(&steepest),
+        "{steepest} m over per metre"
+    );
+}
+
+/// Twelve people walking `lane` 0 then 2, all exactly `pos` metres along it.
+fn crowd(world: &mut World, pos: f32) -> Vec<[f32; 3]> {
+    (0..12)
+        .map(|_| {
+            let agent = world.agents.push(0);
+            let a = agent as usize;
+            world.agents.path[a] = vec![0, 2];
+            world.agents.walk_end[a] = 100.0;
+            world.agents.state[a] = AgentState::Walking;
+            world.agents.pos[a] = pos;
+            world.settle_turn(agent);
+            world.pose(agent)
+        })
+        .collect()
+}
+
+#[test]
+fn people_at_one_kerb_stand_apart_on_the_sidewalk() {
+    let mut world = main_street();
+    let kerb = 200.0 - world.junctions.clear_of(&world.roads, 0);
+    let people = crowd(&mut world, kerb);
+    let mut close = 0;
+    for (k, p) in people.iter().enumerate() {
+        // Off the asphalt, short of the buildings, and not out on the crossing.
+        assert!((6.2..7.8).contains(&-p[1]), "{p:?}");
+        assert!((kerb - 5.0..kerb + 0.8).contains(&p[0]), "{p:?}");
+        close += people[k + 1..]
+            .iter()
+            .filter(|q| (p[0] - q[0]).hypot(p[1] - q[1]) < 0.35)
+            .count();
+    }
+    assert!(close <= 6, "{close} of 66 pairs stand in each other");
+}
+
+#[test]
+fn someone_on_foot_moves_smoothly_over_a_crossing() {
+    let mut world = main_street();
+    crowd(&mut world, 150.0);
+    for agent in 0..12u32 {
+        let a = agent as usize;
+        let mut last = world.pose(agent);
+        for _ in 0..1_300 {
+            world.agents.pos[a] += 0.1;
+            if world.agents.path_idx[a] == 0 && world.agents.pos[a] >= 200.0 {
+                world.agents.path_idx[a] = 1;
+                world.agents.lane[a] = 2;
+                world.agents.pos[a] -= 200.0;
+                world.settle_turn(agent);
+            }
+            let now = world.pose(agent);
+            let moved = now[0] - last[0];
+            assert!((0.05..0.2).contains(&moved), "{moved} m at {now:?}");
+            last = now;
+        }
+    }
+}
+
+#[test]
+fn riders_spread_out_and_never_dart_through_a_junction() {
+    let mut world = cycling::town(RoadClass::Main, 3);
+    let mut last: Vec<Option<[f32; 3]>> = Vec::new();
+    let mut seen = 0;
+    for _ in 0..30_000 {
+        world.tick();
+        last.resize(world.agents.len(), None);
+        for (a, was) in last.iter_mut().enumerate() {
+            let rides = world.agents.state[a] == AgentState::Walking
+                && (world.agents.citizen[a]).is_some_and(|c| world.citizens.bike_out[c as usize]);
+            let now = rides.then(|| world.pose(a as AgentId));
+            if let (Some(p), Some(q)) = (*was, now) {
+                let moved = (q[0] - p[0]).hypot(q[1] - p[1]);
+                // At most 5.4 m/s, and catching up; a new trip starts farther off.
+                assert!(
+                    !(1.7..30.0).contains(&moved),
+                    "{moved} m in a tick at {q:?}"
+                );
+                seen += 1;
+            }
+            *was = now;
+        }
+    }
+    assert!(seen > 1_000, "{seen}");
+}

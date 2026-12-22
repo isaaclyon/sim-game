@@ -128,6 +128,10 @@ impl Junctions {
             return Verdict::Red;
         }
 
+        if let Some(verdict) = self.yield_to_walkers(net, lane, next) {
+            return verdict;
+        }
+
         self.drop_expired(net, traffic, agents, node, tick);
         if self.crossings[n].iter().any(|c| {
             let [a, b] = c.ends();

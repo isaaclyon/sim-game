@@ -189,6 +189,7 @@ impl World {
         world.sync_roads();
         world.ensure_transit();
         world.junctions.measure_tracks(&world.roads);
+        world.junctions.measure_stops(&world.roads);
         world.settle_turns();
         world.guess_came_inner();
         Ok(world)

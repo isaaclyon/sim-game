@@ -1,4 +1,6 @@
 //! Bus lines (ADR 0069).
+mod spacing;
+
 use super::*;
 use crate::geometry::{Point, dist};
 use crate::rng::Rng;

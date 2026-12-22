@@ -40,6 +40,15 @@ were planned for M3; this pulls a simple version into M2.
   *Amended 2026-12-22:* a green ends only once everyone who started across on it is clear, and
   nobody else starts while it waits for them. Turning left crosses one road, then waits on the
   corner for the light to cross the other. Turning right crosses nothing and never waits.
+  *Amended again 2026-12-22, superseding "cars ignore walkers":* people and cars give way to each
+  other. A car does not start over a road someone is crossing, and nobody steps off in front of a
+  car already on its way. Without a light, whoever has stood longest goes first, on foot or in a
+  car; people also let cars 5 seconds away pass until they have waited 12. With a light, people
+  may start in the first 8 seconds of their green, and later only if no car waits to turn over
+  the crossing. (Letting people always go first removed 1,000 cars as stuck in a dense town, by
+  the measure where this removes 4 and ignoring each other removes none.) Fire trucks do
+  not wait. Cars stop 3.8 m farther back so their noses are off the crossing, and trips start past
+  it. That costs about 5% of trips in a city jammed solid (less road to queue on), none in a town.
 - **Failures and edits follow ADR 0021.** A walk with no route retries from the activity
   location. Road edits that remove part of a walker's route restart it from there. A car out
   at a demolished building returns home with its owner; relocating households keep their cars.

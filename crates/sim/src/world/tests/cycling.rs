@@ -197,7 +197,7 @@ fn nobody_rides_through_a_red_light() {
             {
                 continue;
             }
-            let line = w.junctions.stop[lane as usize];
+            let line = w.junctions.kerb(&w.roads, lane);
             let now = w.agents.pos[a];
             assert!(
                 !(pos < line && now > line),
