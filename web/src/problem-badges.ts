@@ -130,11 +130,19 @@ export class ProblemBadges {
     const waterBadges = groupProblems(water, area);
     const dry = new Map(waterBadges.map((b) => [key(b), b]));
     for (const b of groupProblems(power, area)) {
-      const both = dry.get(key(b));
-      if (both) placed.add(key(b));
-      this.add('power', b, both ? 1 : 0.5);
-      // The same place lacks both: side by side over one spot.
-      if (both) this.add('water', { ...b, count: both.count }, 0);
+      const w = dry.get(key(b));
+      if (!w) {
+        this.add('power', b, 0.5);
+        continue;
+      }
+      // The same place lacks both: side by side over the middle of all of them.
+      placed.add(key(b));
+      const n = b.count + w.count;
+      const x = (b.x * b.count + w.x * w.count) / n;
+      const y = (b.y * b.count + w.y * w.count) / n;
+      const top = Math.max(b.top, w.top);
+      this.add('power', { x, y, top, count: b.count }, 1);
+      this.add('water', { x, y, top, count: w.count }, 0);
     }
     for (const b of waterBadges) if (!placed.has(key(b))) this.add('water', b, 0.5);
   }

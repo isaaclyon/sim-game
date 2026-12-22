@@ -40,3 +40,15 @@ test('a building without either service shows both badges side by side, and upda
   draw(51);
   assert.equal(badges.group.children.length, 0);
 });
+
+test('badges sharing an area stand over the middle and the tallest of both kinds', () => {
+  const badges = new ProblemBadges(() => new THREE.Texture());
+  badges.set('power', [spot(10, 10, 5)]);
+  badges.set('water', [spot(30, 50, 40)]);
+  badges.update(2000, 45, 900);
+  const at = badges.group.children.map((s) => s.position.toArray());
+  assert.deepEqual(at, [
+    [20, 40, 30],
+    [20, 40, 30],
+  ]);
+});

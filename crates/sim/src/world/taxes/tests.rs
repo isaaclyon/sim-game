@@ -103,6 +103,9 @@ fn a_shops_worth_fades_with_distance_to_nothing() {
     assert!(at(180.0) > 0.8, "{}", at(180.0));
     assert!(at(60.0) < at(180.0) && at(60.0) > 0.2, "{}", at(60.0));
     assert!(at(300.0) > 0.0 && at(470.0) == 0.0);
+    for (c, &value) in access.iter().enumerate() {
+        assert_eq!(w.shop_in_reach(&[c]), value > 0.0, "cell {c}");
+    }
     assert_eq!(town(Zone::None).shop_access().iter().sum::<f32>(), 0.0);
 }
 

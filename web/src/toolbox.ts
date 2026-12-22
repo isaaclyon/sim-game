@@ -13,7 +13,7 @@ import { SchoolTools } from './school-tools';
 import { type Selection, sameTool } from './ui/build-menu';
 import { CATEGORIES, type OptionAction, type RoadMode, type Tool, unlockEra } from './ui/catalog';
 import { lockedText, zoneHelpText } from './ui/hints';
-import type { Service, Views } from './ui/views';
+import type { Views } from './ui/views';
 import { ZoneTool } from './zone-tool';
 
 export class Toolbox {
@@ -24,8 +24,6 @@ export class Toolbox {
   readonly schools: SchoolTools;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
-  /** Whether each service's view showed before its tool turned it on; null when it did not. */
-  private viewBefore: Record<Service, boolean | null> = { power: null, water: null, fire: null };
   private readonly renderer: Renderer;
   private readonly hint: HTMLElement;
   private readonly views: Views;
@@ -53,10 +51,6 @@ export class Toolbox {
     this.power = new PowerTools(send, renderer, el.hint, () => this.use(null));
     this.fire = new FireTools(send, renderer, el.hint, () => this.use(null));
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
-    // The player's own choice stands when the tool is put away.
-    views.onPlayerMarkers = (service) => {
-      this.viewBefore[service] = null;
-    };
   }
 
   get active() {
@@ -149,9 +143,7 @@ export class Toolbox {
     else if (tool?.kind === 'school') this.schools.set(tool.school);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';
-    this.showView('power', t !== null && !water);
-    this.showView('water', water);
-    this.showView('fire', this.fire.active);
+    this.views.forTool(this.fire.active ? 'fire' : water ? 'water' : t !== null ? 'power' : null);
     this.renderer.renderer.domElement.style.cursor = tool ? 'crosshair' : '';
     this.changed();
   }
@@ -239,16 +231,5 @@ export class Toolbox {
 
   private useZone(zone: Zone | null) {
     this.use(zone === null ? null : { kind: 'zone', zone });
-  }
-
-  private showView(service: Service, on: boolean) {
-    const before = this.viewBefore[service];
-    if (on && before === null) {
-      this.viewBefore[service] = this.views.markers[service];
-      this.views.setMarkers(service, true);
-    } else if (!on && before !== null) {
-      this.views.setMarkers(service, before);
-      this.viewBefore[service] = null;
-    }
   }
 }

@@ -12,14 +12,17 @@ use super::World;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older versions are
-/// refused, never read as something else. Version 2 added money (ADR 0036); version 3 added
+/// refused, never read as something else, except version 12, which `load` converts. Version 2 added money (ADR 0036); version 3 added
 /// pollution (ADR 0037); version 4 added power (ADR 0041); version 5 added water and lots
 /// waiting for it (ADR 0052) on one branch and fire (ADR 0053) on another; version 6 has both;
 /// version 7 added children, births and grown children moving out (ADR 0054); version 8 added
 /// the edit history (ADR 0051); version 9 added happiness and commute times (ADR 0058); version
 /// 10 added education levels (ADR 0055); version 11 added the city's era and each building's
-/// (ADR 0059); version 12 added schools and enrolment (ADR 0055).
-pub const SAVE_VERSION: u32 = 12;
+/// (ADR 0059); version 12 added schools and enrolment (ADR 0055); version 13 counts the
+/// treasury's remainder in cents (ADR 0060).
+pub const SAVE_VERSION: u32 = 13;
+/// Laid out like version 13, with the treasury's remainder in dollar-minutes.
+const DOLLAR_CARRY: u32 = 12;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -29,7 +32,7 @@ pub enum SaveError {
     Encode(String),
     /// The bytes do not start with the save format tag.
     NotASave,
-    /// A save of another schema version; this build reads only `SAVE_VERSION`.
+    /// A save of another schema version; this build reads `SAVE_VERSION` and the one before.
     UnsupportedVersion(u32),
     /// The bytes end before the save does.
     Truncated,
@@ -100,7 +103,7 @@ impl World {
             return Err(SaveError::Truncated);
         }
         let version = u32::from_le_bytes(le(bytes, 8));
-        if version != SAVE_VERSION {
+        if version != SAVE_VERSION && version != DOLLAR_CARRY {
             return Err(SaveError::UnsupportedVersion(version));
         }
         if bytes.len() < HEADER {
@@ -118,6 +121,9 @@ impl World {
             .map_err(|_| SaveError::Invalid("payload does not decode"))?;
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
+        }
+        if version == DOLLAR_CARRY {
+            world.treasury.carry = world.treasury.carry.saturating_mul(100);
         }
         world.validate().map_err(SaveError::Invalid)?;
         world.ensure_power();

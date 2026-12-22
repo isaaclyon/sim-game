@@ -25,8 +25,9 @@ nearly every home would have paid the same.
   primary, high school or university.
 - **Services still cost money.** Fire station and school upkeep triples, so one full set about
   pays for itself across a town of 3,000 and seats for every child cost more than they earn.
-- **Nothing new is saved.** Taxes are derived from the city whenever they are read. The save
-  version stays; an older city's land value moves to the new scale at its next pollution
+- **Taxes are not saved.** They are derived from the city whenever they are read, in cents.
+  Save version 13 counts the treasury's remainder in cents; version 12 saves and links still
+  open, converted. An older city's land value moves to the new scale at its next pollution
   update, 10 sim seconds in.
 
 ## Consequences

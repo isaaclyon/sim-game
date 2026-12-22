@@ -131,8 +131,7 @@ pub(super) const CARRY: i64 = 60 * 100;
 #[derive(Serialize, Deserialize)]
 pub(super) struct Treasury {
     pub(super) balance: i64,
-    /// Cent-minutes not yet settled as a whole dollar, `0..CARRY`. Saves from before taxes had
-    /// cents hold dollar-minutes, always fewer, so they load as a few cents less.
+    /// Cent-minutes not yet settled as a whole dollar, `0..CARRY`.
     pub(super) carry: i64,
     /// Road and fire station upkeep per clock hour; derived from them, refreshed whenever
     /// they change.

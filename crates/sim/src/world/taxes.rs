@@ -101,8 +101,7 @@ impl World {
         let land = self.home_land(b)?;
         let cells = self.lot_cells(self.buildings.lot[b as usize]);
         let mut site = 0;
-        let shops = self.shop_access();
-        if cells.iter().any(|&c| shops[c] > 0.0) {
+        if self.shop_in_reach(&cells) {
             site |= SITE_SHOPS;
         }
         if self.building_covered(b) {
@@ -136,6 +135,24 @@ impl World {
             .iter()
             .map(|&c| self.pollution.cell_of_zone_cell(c, cols))
             .collect()
+    }
+
+    /// Whether `shop_access` is above 0 in any of `cells`, asking only the shops: the inspector
+    /// reads this every frame, and the whole grid is too much for one home.
+    fn shop_in_reach(&self, cells: &[usize]) -> bool {
+        let cols = self.pollution.cols as usize;
+        let near = |a: usize, b: usize| {
+            let (dx, dy) = ((a % cols).abs_diff(b % cols), (a / cols).abs_diff(b / cols));
+            // The steps `shop_access` counts between two cells.
+            let steps = 3 * dx.max(dy) + dx.min(dy);
+            (steps as f32) / 3.0 * POLLUTION_CELL < SHOP_REACH_M
+        };
+        self.buildings.active_buildings().any(|b| {
+            let lot = self.buildings.lot[b as usize];
+            is_shop(self.buildings.zone[b as usize])
+                && lot != NO_LOT
+                && (self.lot_cells(lot).iter()).any(|&s| cells.iter().any(|&c| near(s, c)))
+        })
     }
 
     /// Per pollution cell: 1 at a standing shop, fading to 0 at `SHOP_REACH_M` from the nearest.
