@@ -65,8 +65,8 @@ fn a_village_can_build_one_at_street_speed_for_more_than_a_street() {
 
 #[test]
 fn trees_halve_the_noise_of_the_same_traffic() {
-    let noise = |trees: bool| {
-        let mut w = lattice(5);
+    let noise = |trees: bool, seed: u64| {
+        let mut w = lattice(seed);
         if trees {
             plant_trees(&mut w);
         }
@@ -75,12 +75,20 @@ fn trees_halve_the_noise_of_the_same_traffic() {
         let s = w.pollution_at(120.0, 120.0).unwrap();
         (s.noise, s.air)
     };
-    // Speeds are the same, so both towns drive the same trips.
-    let (plain, plain_air) = noise(false);
-    let (quiet, quiet_air) = noise(true);
-    assert_eq!(plain_air, quiet_air, "the air is no cleaner");
+    // Speeds are the same, so both towns drive much the same trips. Calm streets feel longer, so
+    // turns weigh less there and some drivers go another way (ADR 0071): hence several towns.
+    let mean = |trees| {
+        (1..=8).fold((0.0, 0.0), |sum, seed| {
+            let (noise, air) = noise(trees, seed);
+            (sum.0 + noise / 8.0, sum.1 + air / 8.0)
+        })
+    };
+    let (plain, plain_air) = mean(false);
+    let (quiet, quiet_air) = mean(true);
     assert!(plain > 0.05 && plain < 1.0, "{plain}");
-    assert!((quiet - plain / 2.0).abs() < 0.01, "{quiet} of {plain}");
+    // Exhaust follows the traffic alone, so noise against it is what the trees change.
+    let halved = (quiet / quiet_air) / (plain / plain_air);
+    assert!((halved - 0.5).abs() < 0.05, "{halved}");
 }
 
 #[test]

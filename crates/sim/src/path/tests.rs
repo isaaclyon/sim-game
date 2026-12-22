@@ -159,6 +159,15 @@ fn grid() -> RoadNetwork {
     net
 }
 
+/// A car held `waited` seconds at the start of `route`, as if just setting out.
+fn held(route: &[LaneId], waited: f32) -> Blocked<'_> {
+    Blocked {
+        came: LaneId::MAX,
+        route,
+        waited,
+    }
+}
+
 #[test]
 fn rejoin_goes_around_the_block() {
     let net = grid();
@@ -170,7 +179,7 @@ fn rejoin_goes_around_the_block() {
 
     let mut detour = Vec::new();
     let j = pf
-        .rejoin(&net, &[], &route, |_| true, 64, &mut detour)
+        .rejoin(&net, &[], &held(&route, 20.0), |_| true, 64, &mut detour)
         .expect("a way around exists");
     assert!(!detour.contains(&blocked));
     assert_eq!(net.lane_from[detour[0] as usize], 0);
@@ -191,9 +200,208 @@ fn rejoin_respects_its_limits() {
     let mut route = Vec::new();
     assert!(pf.find(&net, &[], None, 0, 2, &mut route));
     let mut detour = Vec::new();
-    assert_eq!(pf.rejoin(&net, &[], &route, |_| true, 1, &mut detour), None);
     assert_eq!(
-        pf.rejoin(&net, &[], &route, |_| false, 64, &mut detour),
+        pf.rejoin(&net, &[], &held(&route, 20.0), |_| true, 1, &mut detour),
         None
     );
+    assert_eq!(
+        pf.rejoin(&net, &[], &held(&route, 20.0), |_| false, 64, &mut detour),
+        None
+    );
+}
+
+/// The lane from node `a` to node `b`.
+fn lane(net: &RoadNetwork, a: NodeId, b: NodeId) -> LaneId {
+    *(net.out_lanes(a).iter())
+        .find(|&&l| net.lane_to[l as usize] == b)
+        .expect("a road joins them")
+}
+
+#[test]
+fn a_detour_must_be_worth_it_until_the_wait_is_long() {
+    // Between 0 and 1 the long way round is 1.2 km; the full lane is 100 m.
+    let mut net = RoadNetwork::default();
+    let at = [(0.0, 0.0), (100.0, 0.0), (0.0, 600.0), (100.0, 600.0)];
+    let n = at.map(|(x, y)| net.add_node(x, y));
+    for (a, b) in [(0, 1), (0, 2), (2, 3), (3, 1)] {
+        net.add_road(n[a], n[b], RoadClass::Street);
+    }
+    net.rebuild_adjacency();
+    let route = [lane(&net, 0, 1)];
+    let (mut pf, mut out) = (Pathfinder::default(), Vec::new());
+    let mut go = |waited| pf.rejoin(&net, &[], &held(&route, waited), |_| true, 64, &mut out);
+    assert_eq!(go(3.0), None, "waiting is quicker");
+    assert_eq!(go(30.0), Some(0), "enough is enough");
+}
+
+#[test]
+fn a_detour_turns_round_only_if_nothing_else_is_as_quick() {
+    // Heading east through the middle of the grid, the lane ahead is full.
+    let net = grid();
+    let route = [lane(&net, 4, 5)];
+    let car = Blocked {
+        came: lane(&net, 3, 4),
+        route: &route,
+        waited: 30.0,
+    };
+    let (mut pf, mut out) = (Pathfinder::default(), Vec::new());
+    // Going back the way it came has the only room at first.
+    let back = lane(&net, 4, 3);
+    assert!(
+        pf.rejoin(&net, &[], &car, |l| l == back, 64, &mut out)
+            .is_some()
+    );
+    // The delay makes every other way 20 s longer, still less than turning round.
+    let mut delay = vec![0.0; net.lane_count()];
+    delay[lane(&net, 4, 1) as usize] = 20.0;
+    delay[lane(&net, 4, 7) as usize] = 20.0;
+    assert!(
+        pf.rejoin(&net, &delay, &car, |_| true, 64, &mut out)
+            .is_some()
+    );
+    assert_ne!(out[0], back);
+}
+
+#[test]
+fn drivers_would_rather_go_straight_or_right_than_left_at_lights() {
+    // Main roads cross at node 6, which gets lights.
+    let mut net = RoadNetwork::default();
+    for r in 0..3 {
+        for c in 0..4 {
+            net.add_node(c as f32 * 100.0, r as f32 * 100.0);
+        }
+    }
+    for (a, b) in [
+        (4, 5),
+        (5, 6),
+        (6, 7),
+        (2, 6),
+        (6, 10),
+        (1, 5),
+        (5, 9),
+        (9, 10),
+    ] {
+        net.add_road(a, b, RoadClass::Main);
+    }
+    net.rebuild_adjacency();
+    let mut turns = cost::Turns::default();
+    turns.sync(&net);
+    let (into, left) = (lane(&net, 5, 6), lane(&net, 6, 10));
+    let (straight, right) = (lane(&net, 6, 7), lane(&net, 6, 2));
+    assert_eq!(turns.turn(into, straight), 0.0);
+    assert!(turns.turn(into, right) < turns.turn(into, left));
+    assert!(turns.turn(into, left) < turns.turn(into, into ^ 1));
+
+    // Corner to corner every way is as long, so only the turns tell them apart: one, not a zigzag.
+    let net = town(6, 6, None);
+    let mut path = Vec::new();
+    assert!(Pathfinder::default().find(&net, &[], None, 0, 35, &mut path));
+    let turned = (path.windows(2))
+        .filter(|w| net.lane_heading(w[0], 0.0) != net.lane_heading(w[1], 0.0))
+        .count();
+    assert_eq!(turned, 1);
+}
+
+#[test]
+fn drivers_passing_through_keep_out_of_calm_streets() {
+    // Along either side of a block, 4% shorter by the calm one.
+    for calm in [RoadClass::Alley, RoadClass::TreeLined] {
+        let mut net = RoadNetwork::default();
+        let at = [(0.0, 0.0), (300.0, 0.0), (150.0, 40.0), (150.0, -58.0)];
+        let n = at.map(|(x, y)| net.add_node(x, y));
+        for (b, class) in [(2, calm), (3, RoadClass::Street)] {
+            net.add_road(n[0], n[b], class);
+            net.add_road(n[b], n[1], class);
+        }
+        net.rebuild_adjacency();
+        let mut path = Vec::new();
+        let mut pf = Pathfinder::default();
+        assert!(pf.find(&net, &[], None, n[0], n[1], &mut path));
+        assert!(classes(&net, &path).iter().all(|&c| c == RoadClass::Street));
+        // A real queue on the ordinary street sends them through all the same.
+        let mut delay = vec![0.0; net.lane_count()];
+        delay[path[0] as usize] = 60.0;
+        assert!(pf.find(&net, &delay, None, n[0], n[1], &mut path));
+        assert!(classes(&net, &path).iter().all(|&c| c == calm));
+    }
+}
+
+#[test]
+fn a_queue_far_ahead_counts_for_less() {
+    let net = town(6, 6, None);
+    let costs = Costs {
+        net: &net,
+        delay: &vec![60.0; net.lane_count()],
+        driver: None,
+        mode: Mode::Drive,
+        turns: &cost::Turns::default(),
+        turn_taste: 1.0,
+    };
+    let (now, later, gone) = (costs.lane(0, 0.0), costs.lane(0, 300.0), costs.lane(0, 1e4));
+    assert!(now > later && later > gone);
+    assert_eq!(gone, net.lane_len[0] / net.lane_speed[0]);
+}
+
+/// The least any route from `from` to `to` can cost, searching over lanes, so that every turn
+/// counts exactly.
+fn cheapest(costs: &Costs, from: NodeId, to: NodeId) -> f32 {
+    let net = costs.net;
+    let mut best = vec![f32::INFINITY; net.lane_count()];
+    for &l in net.out_lanes(from) {
+        best[l as usize] = costs.step(LaneId::MAX, l, to, 0.0);
+    }
+    loop {
+        let mut changed = false;
+        for l in 0..net.lane_count() as LaneId {
+            for &next in net.out_lanes(net.lane_to[l as usize]) {
+                let cost = best[l as usize] + costs.step(l, next, to, 0.0);
+                if cost < best[next as usize] {
+                    best[next as usize] = cost;
+                    changed = true;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    (0..net.lane_count())
+        .filter(|&l| net.lane_to[l] == to)
+        .map(|l| best[l])
+        .fold(f32::INFINITY, f32::min)
+}
+
+#[test]
+fn routes_cost_little_more_than_the_cheapest() {
+    let net = RoadNetwork::generate_grid(16, 16, 120.0, &mut crate::rng::Rng::new(1));
+    let mut turns = cost::Turns::default();
+    turns.sync(&net);
+    let costs = Costs {
+        net: &net,
+        delay: &[],
+        driver: None,
+        mode: Mode::Drive,
+        turns: &turns,
+        turn_taste: 1.0,
+    };
+    let (mut pf, mut path) = (Pathfinder::default(), Vec::new());
+    let mut rng = crate::rng::Rng::new(2);
+    let (mut worst, mut total, mut n) = (1.0_f32, 0.0, 0.0);
+    for _ in 0..80 {
+        let [from, to] = [0; 2].map(|_: i32| rng.below(net.node_count() as u32));
+        if from == to || !pf.search(&costs, from, to, f32::INFINITY, &mut path) {
+            continue;
+        }
+        let mut came = LaneId::MAX;
+        let mut cost = 0.0;
+        for &l in &path {
+            cost += costs.step(came, l, to, 0.0);
+            came = l;
+        }
+        let over = cost / cheapest(&costs, from, to);
+        worst = worst.max(over);
+        total += over;
+        n += 1.0;
+    }
+    assert!(total / n < 1.05 && worst < 1.3, "{} {worst}", total / n);
 }
