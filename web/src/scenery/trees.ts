@@ -43,6 +43,9 @@ export function wildTrees(land: Land): Tree[] {
 
 /** Street trees stand this far past the asphalt, on the sidewalk. */
 const TREE_INSET = 1.2;
+/** Those of a tree-lined street stand closer in, between the asphalt and the walls of dense
+ * buildings, which start 0.8 m from it (`footprint.rs`). */
+const AVENUE_INSET = 0.5;
 /** Metres between the trees of a tree-lined street, the first half as far from its start: no
  * tree lands on a streetlight, which stand at multiples of 30 m. */
 const AVENUE_STEP = 10;
@@ -76,12 +79,13 @@ export function avenueTrees(segments: Float32Array, clearance: Clearance): Tree[
     last = [bx, by, cls];
     if (cls !== TREE_LINED || l === 0) continue;
     const [ux, uy] = [(bx - ax) / l, (by - ay) / l];
-    const half = roadHalfWidth(cls) + TREE_INSET;
+    const half = roadHalfWidth(cls) + AVENUE_INSET;
     for (let k = Math.ceil(start / AVENUE_STEP - 0.5); (k + 0.5) * AVENUE_STEP < chain; k++) {
       const s = (k + 0.5) * AVENUE_STEP - start;
       for (const side of [-1, 1]) {
         const [x, y] = [ax + ux * s - uy * half * side, ay + uy * s + ux * half * side];
-        if (clearance.roadGap(x, y) < 1 || clearance.inLot(x, y) || crowded(x, y)) continue;
+        // Lots do not matter: they start at the asphalt, so they hold the sidewalk too.
+        if (clearance.roadGap(x, y) < AVENUE_INSET - 0.1 || crowded(x, y)) continue;
         const scale = 1 + hash2(Math.round(y), Math.round(x)) * 0.3;
         const tree: Tree = { x, y, kind: 'street', scale };
         out.push(tree);
