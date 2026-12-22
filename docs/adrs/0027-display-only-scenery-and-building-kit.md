@@ -41,6 +41,13 @@ affect play yet, and later eras (village, town) need to restyle buildings withou
   centre line and white edge lines, streets a dashed yellow centre line, alleys none. Paint
   stops at junctions where three or more segments meet. Traffic signals draw as mast arms
   from the signals snapshot, with the lamps its state calls for lit. Both are display only.
+  *Amended 2026-12-22:* junctions have a shape of their own, worked out from the roads snapshot
+  (`road-junctions.ts`): rounded kerbs, the bigger road's surface on top, and a taper where a
+  wide road becomes a narrow one. Each line stops only where the kerb beside it opens. The page
+  repeats three sim rules to paint what they mean (`road-crossings.ts`): which junctions have
+  lights (ADR 0009), how far out cars wait, and how far from the asphalt people walk. If one of
+  those changes in the sim, change its named constant there. Signals now stand on posts at the
+  kerb, because heads hung over the lanes hid the crosswalks. Every junction has a streetlight.
 - Buildings carry trim from the same `Style`: a plinth, window frames with sills, framed doors
   on a step, and a cornice under flat roofs. Glass office blocks and factories skip window
   frames. Trim roughly doubles building triangles, so new detail should stay per wall or per
