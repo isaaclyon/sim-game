@@ -103,6 +103,7 @@ fn batteries_are_for_solar_and_wind_only() {
 }
 
 #[test]
+#[allow(clippy::print_stdout)] // The table is what it is for.
 fn table() {
     for (place, days) in [(Edge, 3), (Edge, 10), (Edge, 30), (Homes, 10), (Homes, 30)] {
         println!(

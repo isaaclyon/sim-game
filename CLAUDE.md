@@ -110,9 +110,11 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   including growth, closure removals (ADR 0023)
   and removals from paused road edits. Growth snapshots are capped at four
   per real second; start, edits and pause flush immediately.
-- Power (ADR 0041, 0042): plants `[kind, x, y, half_size, front_x, front_y, terminal_x,
-  terminal_y, output, grid]` per plant (`PLANT_STRIDE`), kind 0 = coal, 1 = solar, 2 = wind;
-  the square footprint is turned to face the unit front (toward its road for coal), and lines
+- Power (ADR 0041, 0042, 0073): plants `[kind, x, y, half_size, front_x, front_y, terminal_x,
+  terminal_y, output, grid, charge]` per plant (`PLANT_STRIDE`), kind 0 = coal, 1 = solar, 2 = wind,
+  3 = gas, 4 = geothermal, 5 = nuclear, 6 = battery; output is what it gives now, below 0 for a battery that
+  charges, and charge is how full a battery is, 0 to 1;
+  the square footprint is turned to face the unit front (toward its road for coal, gas, nuclear and batteries, which must stand at one), and lines
   join at the terminal; lines `[ax, ay, bx, by]` per line; buildings
   `[x, y, height, grid, powered, n, x0, y0, …]` per standing building, grid -1 = none, ending
   in its lot outline (n = 0 for schools). Grid numbers are stable within one message only. Sent whole when plants, lines, grids
@@ -151,7 +153,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   child walks to school between 7:30 and 8:00 (or gets a lift from a household adult with a car
   when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
   home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
-  for coal, solar, wind, pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses). `Sim.school_seats` lists the seats a new
+  for pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses), then
+  every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order. `inspectPlant` selects
+  the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
 - Buses (ADR 0069): `placeStop`/`previewStop` take `line` (null = a new one) and a point; the stop
   goes to the end of the line (`stop x y line` in command logs). At a stop that stands there they
@@ -241,7 +245,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v18.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v19.city`
   is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.

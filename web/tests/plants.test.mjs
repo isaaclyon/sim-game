@@ -15,7 +15,7 @@ test('the board says when to build each plant, and what it gives', async () => {
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
   const ids = ['coal', 'solar', 'wind', 'gas', 'geothermal', 'nuclear'].map((k) => `plant-${k}`);
   const lines = [...ids, 'battery'].map((id) => {
-    const line = t.elements[id].getAttribute('data-tip').match(/Build this when [^.]*\./)?.[0];
+    const line = t.elements[id].getAttribute('data-tip').match(/\n\+ (Best .+)\n− .+\nCosts /)?.[1];
     assert.ok(line, id);
     return line;
   });

@@ -77,6 +77,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0069](0069-bus-lines-of-roadside-stops.md) | Bus lines are roadside stops, and buses drive in the traffic | Accepted |
 | [0070](0070-bikes-and-bike-lanes.md) | People ride bikes, farther where the streets are calm | Accepted |
 | [0071](0071-routes-cost-what-trips-take.md) | Routes cost what trips really take: turns, junctions and standing cars | Accepted; implemented |
+| [0073](0073-each-plant-has-its-moment.md) | Each power plant has its moment, and batteries keep power for the night | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

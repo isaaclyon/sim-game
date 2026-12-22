@@ -2,8 +2,9 @@
 // options of their tools. The menu is built from it, so a new tool is one entry here and one
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
 import { ZONE_OVERLAY } from '../palette';
-import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import { Era, type PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { IconName } from './icons';
+import { PLANT_ITEMS } from './plant-items';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
  * change their class. */
@@ -131,21 +132,6 @@ const gridCell = (cell: number): Option => ({
   tip: `Lay the grid in ${cell} m blocks.`,
   group: 'Block size',
   action: { kind: 'gridCell', cell },
-});
-const plant = (
-  id: string,
-  label: string,
-  kind: PlantKind,
-  key: string | undefined,
-  tip: string,
-): Item => ({
-  id,
-  group: kind === PlantKind.Battery ? 'Storage' : 'Plants',
-  label,
-  tip,
-  key,
-  picture: { kind: 'plant', plant: kind },
-  tool: { kind: 'plant', plant: kind },
 });
 
 const water = (group: string, id: string, label: string, kind: WaterKind, tip: string): Item => ({
@@ -364,55 +350,7 @@ export const CATEGORIES: Category[] = [
     icon: { kind: 'icon', name: 'power' },
     figure: 'power',
     items: [
-      plant(
-        'plant-coal',
-        'Coal plant',
-        PlantKind.Coal,
-        'G',
-        'Build this when a big town has an empty edge to spare for its smoke.',
-      ),
-      plant(
-        'plant-solar',
-        'Solar farm',
-        PlantKind.Solar,
-        'G twice',
-        'Build this when you have land to spare and batteries or gas for the night.',
-      ),
-      plant(
-        'plant-wind',
-        'Wind turbine',
-        PlantKind.Wind,
-        'G three times',
-        'Build this when you need a little power and have little money or land.',
-      ),
-      plant(
-        'plant-gas',
-        'Gas plant',
-        PlantKind.Gas,
-        undefined,
-        'Build this when you need a lot of power now and cannot afford the plant you want.',
-      ),
-      plant(
-        'plant-geothermal',
-        'Geothermal plant',
-        PlantKind.Geothermal,
-        undefined,
-        'Build this when a mid-size town needs steady power among its homes.',
-      ),
-      plant(
-        'plant-nuclear',
-        'Nuclear plant',
-        PlantKind.Nuclear,
-        undefined,
-        'Build this when a city has filled its land and wants one clean plant for good.',
-      ),
-      plant(
-        'battery',
-        'Battery',
-        PlantKind.Battery,
-        undefined,
-        'Build this when solar or wind gives more than you use by day and too little at night.',
-      ),
+      ...PLANT_ITEMS,
       {
         id: 'power-line',
         group: 'Lines',
