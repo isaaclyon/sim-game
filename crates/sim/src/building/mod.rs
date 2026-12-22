@@ -46,7 +46,8 @@ pub struct Buildings {
     pub lot: Vec<LotId>,
     pub zone: Vec<Zone>,
     pub height: Vec<f32>,
-    /// Stable palette choice; zero outside industry.
+    /// Stable palette choice for industry. Zero elsewhere, but for the mark of an office that
+    /// was a store tower (`tower`), which is not drawn.
     pub roof: Vec<u8>,
     /// The city's era when the building went up; kept for life, looks only (ADR 0059).
     pub era: Vec<Era>,
@@ -102,7 +103,7 @@ impl Buildings {
                 continue;
             }
             let zone = lots.zone(l as LotId, zones);
-            if zone != Zone::CommercialHigh {
+            if tower::ends_towers(zone) {
                 self.forget_tower(l);
             }
             if zone == Zone::None {
@@ -169,7 +170,7 @@ impl Buildings {
         self.active[b] = false;
         self.version = self.version.wrapping_add(1);
         let zone = lots.zone(l as LotId, zones);
-        if zone != Zone::CommercialHigh {
+        if tower::ends_towers(zone) {
             self.forget_tower(l);
         }
         if lots.active[l] && zone != Zone::None {
@@ -251,9 +252,8 @@ impl Buildings {
         // The first draw sets growth time; use the next so height is independent.
         rng.next_u64();
         // A burnt store tower returns on the whole lot, as tall as it was.
-        let tower =
-            self.owner[l].filter(|&b| zone == Zone::CommercialHigh && self.is_store_tower(b));
-        let height = match zone {
+        let tower = self.burnt_tower(lot, zone);
+        let mut height = match zone {
             Zone::ResidentialLow => 3.0 * (1 + rng.below(2)) as f32,
             Zone::ResidentialHigh => 3.0 * (4 + rng.below(5)) as f32,
             Zone::CommercialLow => {
@@ -264,10 +264,7 @@ impl Buildings {
                 }
             }
             // One or two tall shop floors (ADR 0075); cities saved before then have towers.
-            Zone::CommercialHigh => match tower {
-                Some(b) => self.height[b as usize],
-                None => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
-            },
+            Zone::CommercialHigh => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
             Zone::Office => 4.0 * (3 + rng.below(5)) as f32,
             // Shops, then three to six floors of flats.
             Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
@@ -293,8 +290,11 @@ impl Buildings {
         let roof = if matches!(zone, Zone::IndustrialLow | Zone::IndustrialHigh) {
             rng.below(4) as u8
         } else {
-            0
+            tower.map_or(0, |_| tower::tower_roof(zone))
         };
+        if let Some(b) = tower {
+            height = self.height[b as usize];
+        }
         // Offices have the shape store towers had.
         let shape = tower.map_or(zone, |_| Zone::Office);
         let ring = footprint::make(lots, lot, roads, shape, &mut rng)?;
@@ -380,7 +380,7 @@ impl Buildings {
             out.extend([
                 self.zone[i] as u8 as f32,
                 self.height[i],
-                self.roof[i] as f32,
+                tower::drawn_roof(self.zone[i], self.roof[i]),
                 front as f32,
                 self.era[i] as u8 as f32,
                 ring.len() as f32,

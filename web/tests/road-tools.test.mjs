@@ -122,6 +122,16 @@ test('toolbar shortcuts leave modified, repeated and native control keys alone',
   assert.equal(t.elements.straight.attributes['aria-pressed'], 'false');
 });
 
+test('J picks the offices brush and puts it away again', async () => {
+  const t = await tools();
+  t.key('j');
+  assert.equal(t.pans.at(-1), false);
+  t.key('j');
+  assert.equal(t.pans.at(-1), true, 'dragging pans again');
+  t.key('j');
+  assert.equal(t.pans.at(-1), false);
+});
+
 test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing', async () => {
   const t = await tools();
   t.key('v');

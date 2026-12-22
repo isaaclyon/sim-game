@@ -1,22 +1,77 @@
 //! Store towers from before offices had a zone of their own (ADR 0075).
+//!
+//! A tower is a store taller than any built today, or an office carrying `TOWER_ROOF`, which was
+//! such a store until its lot was painted as offices. Both facts are in every save. Towers switch
+//! between the two uses with their staff, and a burnt one grows back in the use its lot has.
 
 use super::{BuildingId, Buildings, STORE_MAX_HEIGHT};
+use crate::lot::LotId;
 use crate::zone::Zone;
 
-impl Buildings {
-    /// Whether `b` was built when stores were towers: taller than any store built today.
-    pub(crate) fn is_store_tower(&self, b: BuildingId) -> bool {
-        let b = b as usize;
-        self.zone[b] == Zone::CommercialHigh && self.height[b] > STORE_MAX_HEIGHT
-    }
+/// The `roof` of an office that was a store tower; every other office has 0. Never drawn.
+pub(super) const TOWER_ROOF: u8 = 1;
 
-    /// A store tower that burnt down grows back as one (ADR 0075). Its lot remembers it by the
-    /// record of the building that is gone, so when the player clears or repaints the lot
-    /// that record is cut to the height of a store of today.
-    pub(super) fn forget_tower(&mut self, lot: usize) {
-        if let Some(b) = self.owner[lot].filter(|&b| self.is_store_tower(b)) {
-            debug_assert!(!self.active[b as usize]);
-            self.height[b as usize] = STORE_MAX_HEIGHT;
+/// The uses a tower can have.
+fn keeps_towers(zone: Zone) -> bool {
+    matches!(zone, Zone::CommercialHigh | Zone::Office)
+}
+
+/// Whether zoning a lot so ends the memory of its burnt tower. Unzoned land keeps it, since a
+/// piece placed over the ruins unzones them and undoing it should put everything back.
+pub(super) fn ends_towers(zone: Zone) -> bool {
+    zone != Zone::None && !keeps_towers(zone)
+}
+
+/// The roof the page draws, which knows nothing of `TOWER_ROOF`.
+pub(super) fn drawn_roof(zone: Zone, roof: u8) -> f32 {
+    if zone == Zone::Office {
+        0.0
+    } else {
+        f32::from(roof)
+    }
+}
+
+impl Buildings {
+    /// Whether `b` is or was a store built when stores were towers.
+    pub(crate) fn is_tower(&self, b: BuildingId) -> bool {
+        let b = b as usize;
+        match self.zone[b] {
+            Zone::CommercialHigh => self.height[b] > STORE_MAX_HEIGHT,
+            Zone::Office => self.roof[b] == TOWER_ROOF,
+            _ => false,
         }
     }
+
+    /// Switches a tower to the use its lot is now zoned for; true if that changed it.
+    pub(crate) fn switch_tower(&mut self, b: BuildingId, zone: Zone) -> bool {
+        if !keeps_towers(zone) || self.zone[b as usize] == zone || !self.is_tower(b) {
+            return false;
+        }
+        self.zone[b as usize] = zone;
+        self.roof[b as usize] = tower_roof(zone);
+        self.version = self.version.wrapping_add(1);
+        true
+    }
+
+    /// The burnt tower that the next building on `lot` replaces, if `zone` lets it return.
+    pub(crate) fn burnt_tower(&self, lot: LotId, zone: Zone) -> Option<BuildingId> {
+        self.owner[lot as usize].filter(|&b| keeps_towers(zone) && self.is_tower(b))
+    }
+
+    /// The lot remembers a burnt tower by the record of the building that is gone, so when the
+    /// player bulldozes the tower or repaints the lot, that record becomes one of today's.
+    pub(super) fn forget_tower(&mut self, lot: usize) {
+        if let Some(b) = self.owner[lot].filter(|&b| self.is_tower(b)) {
+            debug_assert!(!self.active[b as usize]);
+            self.roof[b as usize] = 0;
+            if self.zone[b as usize] == Zone::CommercialHigh {
+                self.height[b as usize] = STORE_MAX_HEIGHT;
+            }
+        }
+    }
+}
+
+/// The `roof` a tower has while used as `zone`.
+pub(super) fn tower_roof(zone: Zone) -> u8 {
+    if zone == Zone::Office { TOWER_ROOF } else { 0 }
 }

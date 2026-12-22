@@ -5,7 +5,7 @@ use crate::water::WaterKind;
 use crate::zone::Zone;
 
 /// Homes in the first block and `works` in the next ones, with water, grown for `ticks`.
-fn town(works: &[Zone], ticks: u32) -> World {
+pub(super) fn town(works: &[Zone], ticks: u32) -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -30,11 +30,11 @@ fn town(works: &[Zone], ticks: u32) -> World {
     w
 }
 
-fn fill(w: &mut World, x: f32, zone: Zone) {
+pub(super) fn fill(w: &mut World, x: f32, zone: Zone) {
     assert!(w.apply(Command::FillBlock { x, y: 60.0, zone }));
 }
 
-fn of(w: &World, zone: Zone) -> Vec<u32> {
+pub(super) fn of(w: &World, zone: Zone) -> Vec<u32> {
     w.buildings
         .active_buildings()
         .filter(|&b| w.buildings.zone[b as usize] == zone)
@@ -144,89 +144,4 @@ fn old_store_towers_painted_as_offices_change_at_once() {
             .filter(|&&b| b != tower)
             .all(|&b| w.building_closing(b))
     );
-}
-
-/// A grown town whose first store is the tower an older build would have put there.
-fn town_with_tower() -> (World, u32) {
-    let mut w = town(&[Zone::CommercialHigh], 8_000);
-    let tower = of(&w, Zone::CommercialHigh)[0];
-    w.buildings.height[tower as usize] = 20.0;
-    (w, tower)
-}
-
-fn burn(w: &mut World, b: u32) {
-    w.start_fire(b, w.totals.tick);
-    w.tick();
-    assert!(!w.buildings.active[b as usize]);
-}
-
-/// Runs until the lot of `gone` is built on again.
-fn regrown(w: &mut World, gone: u32) -> u32 {
-    let lot = w.buildings.lot[gone as usize];
-    for _ in 0..120_000 {
-        w.tick();
-        let on = |&b: &u32| w.buildings.lot[b as usize] == lot;
-        if let Some(b) = w.buildings.active_buildings().find(on) {
-            return b;
-        }
-    }
-    panic!("nothing grew back");
-}
-
-fn footprint_area(w: &World, b: u32) -> f32 {
-    residents::ring_area(w.buildings.footprint(b))
-}
-
-#[test]
-fn a_burnt_store_tower_grows_back_as_a_tower_each_time() {
-    let (mut w, tower) = town_with_tower();
-    let small = footprint_area(&w, tower);
-    burn(&mut w, tower);
-    // The lot remembers across a save.
-    let mut w = World::load(&w.save().unwrap()).unwrap();
-    let again = regrown(&mut w, tower);
-    assert_eq!(w.buildings.zone[again as usize], Zone::CommercialHigh);
-    assert_eq!(w.buildings.height[again as usize], 20.0);
-    assert!(
-        footprint_area(&w, again) > small * 1.2,
-        "a tower fills its lot"
-    );
-    assert!(w.supply_holds());
-    burn(&mut w, again);
-    let third = regrown(&mut w, again);
-    assert_eq!(w.buildings.height[third as usize], 20.0);
-}
-
-#[test]
-fn a_bulldozed_store_tower_grows_back_as_a_store_of_today() {
-    let (mut w, tower) = town_with_tower();
-    let ring = w.buildings.footprint(tower);
-    let n = ring.len() as f32;
-    let (x, y) = (ring.iter()).fold((0.0, 0.0), |s, p| (s.0 + p.0 / n, s.1 + p.1 / n));
-    assert!(w.apply(Command::DeleteRoad { x, y }));
-    assert!(!w.buildings.active[tower as usize]);
-    let again = regrown(&mut w, tower);
-    assert!(w.buildings.height[again as usize] <= 9.0);
-}
-
-#[test]
-fn a_repainted_store_tower_grows_back_as_a_store_of_today() {
-    // Repainted while it stands: it closes, and the lot is painted back once it is gone.
-    let (mut w, tower) = town_with_tower();
-    fill(&mut w, 180.0, Zone::IndustrialLow);
-    while w.buildings.active[tower as usize] {
-        w.tick();
-    }
-    fill(&mut w, 180.0, Zone::CommercialHigh);
-    let again = regrown(&mut w, tower);
-    assert_eq!(w.buildings.zone[again as usize], Zone::CommercialHigh);
-    assert!(w.buildings.height[again as usize] <= 9.0);
-
-    // Repainted while it lies in ruins.
-    let (mut w, tower) = town_with_tower();
-    burn(&mut w, tower);
-    fill(&mut w, 180.0, Zone::IndustrialLow);
-    fill(&mut w, 180.0, Zone::CommercialHigh);
-    let again = regrown(&mut w, tower);
-    assert!(w.buildings.height[again as usize] <= 9.0);
 }

@@ -179,7 +179,12 @@ impl World {
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
                 continue;
             }
-            if !self.cfg.ignore_demand && self.demand_for(zone) <= self.land_threshold(lot, zone) {
+            // The town already had the jobs of an old tower that burnt as offices (ADR 0075).
+            let had = zone == Zone::Office && self.buildings.burnt_tower(lot, zone).is_some();
+            if !self.cfg.ignore_demand
+                && !had
+                && self.demand_for(zone) <= self.land_threshold(lot, zone)
+            {
                 self.buildings
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
                 continue;

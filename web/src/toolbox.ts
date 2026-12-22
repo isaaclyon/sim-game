@@ -242,10 +242,11 @@ export class Toolbox {
     this.use({ kind: 'road', roadClass });
   }
 
-  /** Z, X and C pick a zone; pressing again switches density. */
+  /** Z, X and C pick a zone; pressing again switches density. J has one zone, so pressing it
+   * again puts the brush away. */
   private zoneKey(...zones: Zone[]) {
     const at = (zones as (Zone | null)[]).indexOf(this.zoning.zone);
-    this.useZone(zones[(at + 1) % zones.length]);
+    this.useZone(zones.length === 1 && at === 0 ? null : zones[(at + 1) % zones.length]);
   }
 
   private useZone(zone: Zone | null) {
