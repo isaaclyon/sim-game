@@ -1,5 +1,6 @@
 use super::*;
 use crate::snap;
+use crate::traffic::Track;
 
 #[test]
 fn painting_zones_is_hashed_and_survives_road_edits() {
@@ -279,7 +280,9 @@ fn splitting_a_road_removes_cars_that_use_it() {
         let a = agent as usize;
         world.agents.dest[a] = world.roads.lane_to[*path.last().unwrap() as usize];
         world.agents.path[a] = path.clone();
-        world.traffic.enter(path[0], agent, &mut world.agents);
+        world
+            .traffic
+            .enter(Track::outer(path[0]), agent, &mut world.agents);
         agent as usize
     };
     let on_west = drive(&mut world, vec![0, 2]);

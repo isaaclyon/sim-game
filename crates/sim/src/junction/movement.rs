@@ -7,7 +7,7 @@ use super::{
 };
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadNetwork};
-use crate::traffic::{ACCEL, SPACING, Traffic};
+use crate::traffic::{ACCEL, SPACING, Track, Traffic};
 
 /// Gap a yielding car needs before a priority car arrives, seconds. It shrinks from the max to
 /// the min over `PATIENCE_S` of waiting, so side roads can't starve.
@@ -32,17 +32,17 @@ impl Junctions {
     }
 
     /// True if movements `a1 → b1` and `a2 → b2` through the same node can collide.
-    pub(super) fn conflicts(&self, a1: LaneId, b1: LaneId, a2: LaneId, b2: LaneId) -> bool {
+    pub(super) fn conflicts(&self, a1: Track, b1: Track, a2: Track, b2: Track) -> bool {
         if a1 == a2 {
-            return false; // Same lane: the queue keeps them in order.
+            return false; // Same track: the queue keeps them in order.
         }
         if b1 == b2 {
             return true; // Merging into the same exit.
         }
-        let p1 = self.chord_in[a1 as usize];
-        let q1 = self.chord_out[b1 as usize];
-        let p2 = self.chord_in[a2 as usize];
-        let q2 = self.chord_out[b2 as usize];
+        let p1 = self.chord_start(a1);
+        let q1 = self.chord_end(b1);
+        let p2 = self.chord_start(a2);
+        let q2 = self.chord_end(b2);
         // Two chords cross iff exactly one end of the second lies on the arc p1 → q1.
         let arc = wrap(q1 - p1);
         let inside = |x: f32| {
@@ -98,7 +98,7 @@ impl Junctions {
         }
     }
 
-    /// Decides whether the front car on `lane`, waiting at its stop line, may cross to `next`.
+    /// Decides whether the front car on `from`, waiting at its stop line, may cross to `to`.
     /// On `Go` the crossing is reserved and the caller marks the car cleared.
     #[allow(clippy::too_many_arguments)]
     pub fn request(
@@ -107,34 +107,32 @@ impl Junctions {
         traffic: &Traffic,
         agents: &Agents,
         agent: AgentId,
-        lane: LaneId,
-        next: LaneId,
+        from: Track,
+        to: Track,
         tick: u64,
         dt: f32,
     ) -> Verdict {
+        let (lane, next) = (from.lane, to.lane);
         let node = net.lane_to[lane as usize];
         let n = node as usize;
         // Don't block the box: the exit must have room for the whole car past the junction, on
         // top of cars ahead in this lane already cleared into it.
-        let ahead = traffic.queues[lane as usize]
-            .iter()
-            .take_while(|&&b| b != agent)
-            .filter(|&&b| next_lane(agents, b) == Some(next))
-            .count();
-        if !self.exit_clear_for(net, traffic, agents, next, ahead) {
+        let ahead = cleared_ahead(traffic, agents, agent, from, to);
+        if !self.exit_clear_for(net, traffic, agents, to, ahead) {
             return Verdict::Wait;
         }
         let turn = self.turn(lane, next);
         let light = self.light(node, lane, turn);
-        if light == Light::Red && turn != Turn::Right {
+        // Right on red is for the kerb side only.
+        if light == Light::Red && (turn != Turn::Right || from.inner) {
             return Verdict::Red;
         }
 
         self.crossings[n].retain(|c| c.until > tick);
-        if self.crossings[n]
-            .iter()
-            .any(|c| self.conflicts(lane, next, c.from, c.to))
-        {
+        if self.crossings[n].iter().any(|c| {
+            let [a, b] = c.ends();
+            self.conflicts(from, to, a, b)
+        }) {
             return Verdict::Wait;
         }
 
@@ -143,44 +141,61 @@ impl Junctions {
         let patience = (waited as f32 * dt / PATIENCE_S).min(1.0);
         let gap = MAX_GAP_S - (MAX_GAP_S - MIN_GAP_S) * patience;
         let patience_ticks = ticks(PATIENCE_S, dt);
-        for &out in net.out_lanes(node) {
-            let other = reverse(out);
-            if other == lane {
+        let others = net.out_lanes(node).iter().map(|&out| reverse(out));
+        for beside in others.flat_map(|l| Track::of(net, l)) {
+            if beside == from {
+                continue;
+            }
+            let other = beside.lane;
+            // Facing a red, it neither has right of way nor starves.
+            if self.control[n] == Control::Signal && self.group[other as usize] != self.phase[n] {
                 continue;
             }
             // Cleared cars already hold a reservation, checked above.
-            let Some(b) = traffic.waiting(other, agents) else {
+            let Some(b) = traffic.waiting(beside, agents) else {
                 continue;
             };
             let bi = b as usize;
-            let Some(b_next) = next_lane(agents, b) else {
-                continue; // It ends its trip here.
-            };
-            if !self.conflicts(lane, next, other, b_next) {
+            let dist = self.stop[other as usize] - agents.pos[bi];
+            let at_line = dist <= 1e-3;
+            // Too far off to matter, whatever it wants; checked first because it is cheap.
+            if !at_line && dist / agents.speed[bi].max(0.5) >= gap {
                 continue;
             }
-            let dist = self.stop[other as usize] - agents.pos[bi];
+            let Some(b_to) = self.next_track(net, traffic, agents, b, dt) else {
+                continue; // It ends its trip here.
+            };
+            if !self.conflicts(from, to, beside, b_to) {
+                continue;
+            }
+            let b_next = b_to.lane;
             let b_waited = agents.stuck_ticks[bi];
             // A car that has waited past its patience at the line gets the right of way over
             // anyone who has waited less (lights still apply). Otherwise a steady stream on a
             // priority movement keeps the junction reserved and the waiting car never gets in.
-            let starving = dist <= 1e-3
+            let starving = at_line
                 && b_waited as u32 >= patience_ticks
                 && b_waited > waited
                 && self.light(node, other, self.turn(other, b_next)) != Light::Red;
-            if !starving && !self.must_yield(net, node, (lane, turn, light), (other, b_next)) {
+            // Side by side on one approach, the car that keeps its track goes first.
+            let yields = if other == lane {
+                from.inner != to.inner && beside.inner == b_to.inner
+            } else {
+                self.must_yield(net, node, (lane, turn, light), (other, b_next))
+            };
+            if !starving && !yields {
                 continue;
             }
-            if dist <= 1e-3 {
+            if at_line {
                 // Both waiting at the line. A car that can't leave anyway doesn't hold anyone up,
                 // and the longest waiter breaks yield-to-the-right cycles.
-                if !self.exit_clear(net, traffic, agents, b_next) {
+                if !self.exit_clear(net, traffic, agents, b_to) {
                     continue;
                 }
-                if b_waited > waited || (b_waited == waited && other < lane) {
+                if b_waited > waited || (b_waited == waited && beside < from) {
                     return Verdict::Wait;
                 }
-            } else if dist / agents.speed[bi].max(0.5) < gap {
+            } else {
                 return Verdict::Wait;
             }
         }
@@ -191,38 +206,35 @@ impl Junctions {
         let v = agents.speed[a];
         let accel_t = ((v * v + 2.0 * ACCEL * d).sqrt() - v) / ACCEL;
         let t = accel_t.max(d / net.lane_speed[lane as usize]) + CROSSING_MARGIN_S;
-        self.crossings[n].push(Crossing {
-            from: lane,
-            to: next,
-            until: tick + ticks(t, dt) as u64,
-        });
+        let until = tick + ticks(t, dt) as u64;
+        self.crossings[n].push(Crossing::new(from, to, until));
         Verdict::Go
     }
 
-    /// True if `lane` will have room for a car to clear the junction it starts at: either the
-    /// last car is already far enough along, or it's moving and the lane isn't nearly full.
+    /// True if `track` will have room for a car to clear the junction it starts at: either the
+    /// last car is already far enough along, or it's moving and the track isn't nearly full.
     pub fn exit_clear(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
         agents: &Agents,
-        lane: LaneId,
+        track: Track,
     ) -> bool {
-        self.exit_clear_for(net, traffic, agents, lane, 0)
+        self.exit_clear_for(net, traffic, agents, track, 0)
     }
 
-    /// `exit_clear`, with room also kept for `ahead` cars already cleared into `lane` but not on
+    /// `exit_clear`, with room also kept for `ahead` cars already cleared into `track` but not on
     /// it yet.
     pub(super) fn exit_clear_for(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
         agents: &Agents,
-        lane: LaneId,
+        track: Track,
         ahead: usize,
     ) -> bool {
-        let queue = &traffic.queues[lane as usize];
-        let len = net.lane_len[lane as usize];
+        let queue = traffic.queue(track);
+        let len = net.lane_len[track.lane as usize];
         let need = (1 + ahead) as f32 * SPACING + radius(len);
         let Some(&last) = queue.back() else {
             return ahead == 0 || len >= need;
@@ -232,4 +244,22 @@ impl Junctions {
             || (agents.speed[last] >= MOVING
                 && len - (queue.len() + ahead) as f32 * SPACING >= need + SPACING)
     }
+}
+
+/// Cars ahead of `agent` on `from` already cleared into `to`.
+pub(super) fn cleared_ahead(
+    traffic: &Traffic,
+    agents: &Agents,
+    agent: AgentId,
+    from: Track,
+    to: Track,
+) -> usize {
+    traffic
+        .queue(from)
+        .iter()
+        .take_while(|&&b| b != agent)
+        .filter(|&&b| {
+            next_lane(agents, b) == Some(to.lane) && agents.next_inner[b as usize] == to.inner
+        })
+        .count()
 }

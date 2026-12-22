@@ -182,7 +182,7 @@ export const CATEGORIES: Category[] = [
         id: 'main-road',
         group: 'Main',
         label: 'Main road',
-        tip: 'Faster and wider; carries long trips.',
+        tip: 'Two lanes each way and faster; carries long trips.',
         key: 'M',
         picture: { kind: 'road', roadClass: RoadClass.Main },
         tool: { kind: 'road', roadClass: RoadClass.Main },

@@ -1,5 +1,6 @@
 use super::*;
 use crate::agents::AgentState;
+use crate::traffic::Track;
 
 #[test]
 fn same_junction_arrives_without_allocating_car_or_failing_path() {
@@ -113,12 +114,12 @@ fn stuck_safety_valve_recovers_without_arrival() {
     let lane = w.agents.path[a][0];
     let next = w.agents.path[a][1];
     let blocker = w.agents.push(w.roads.lane_from[next as usize]);
-    w.traffic.enter(next, blocker, &mut w.agents);
+    w.traffic.enter(Track::outer(next), blocker, &mut w.agents);
     w.agents.pos[a] = w.roads.lane_len[lane as usize];
     w.agents.cleared[a] = true;
     w.cfg.stuck_limit_s = 0.1;
     let completed = w.totals.trips_completed;
-    w.resolve_exits(&[lane]);
+    w.resolve_exits(&[Track::outer(lane)]);
     assert_eq!(w.totals.despawned_stuck, 1);
     assert_eq!(w.totals.trips_completed, completed);
     assert_eq!(w.citizens.location[0], home);

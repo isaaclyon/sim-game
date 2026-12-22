@@ -251,6 +251,7 @@ fn drivers_and_lane_queues_must_match() {
         .unwrap();
     let lane = w.agents.lane[a] as usize;
     w.traffic.queues[lane].retain(|&q| q as usize != a);
+    w.traffic.inner[lane].retain(|&q| q as usize != a);
     assert_eq!(refused(&w), SaveError::Invalid("unqueued drivers"));
 
     let mut w = town();
@@ -399,9 +400,13 @@ fn combined_save_validates_and_hashes_each_system() {
 fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
-    // Versions 12 and 13 have no name after the world: one byte for an empty one.
+    // An empty town ends with one byte for its empty name and three for its empty tracks:
+    // version 14 has only the name, versions 12 and 13 neither.
     let save = w.save().unwrap();
-    let mut old = signed(&save[HEADER..save.len() - 1]);
+    let mut old = signed(&save[HEADER..save.len() - 3]);
+    old[8..12].copy_from_slice(&14u32.to_le_bytes());
+    assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
+    let mut old = signed(&save[HEADER..save.len() - 4]);
     old[8..12].copy_from_slice(&13u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().treasury.carry, 59);
     old[8..12].copy_from_slice(&12u32.to_le_bytes());

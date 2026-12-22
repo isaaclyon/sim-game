@@ -1,6 +1,6 @@
-// Lane paint by road class, display only. Every sim road is two-way with one lane each side
-// (lane centres at ±2 m), so the paint says which class a road is:
-// - main road: double solid yellow centre line, white edge lines where the shoulder starts;
+// Lane paint by road class, display only. The paint says which class a road is:
+// - main road (lane centres at ±1.5 and ±4.5 m, ADR 0063): double solid yellow centre line, a
+//   dashed white line between the two lanes of each direction, solid white edge lines;
 // - street, tree-lined or not: one dashed yellow centre line;
 // - alley: no paint.
 // Paint stops short of junctions where three or more roads meet, so crossings read as open.
@@ -11,8 +11,10 @@ import { roadHalfWidth } from './road-widths.ts';
 const LINE = 0.15;
 const EDGE_LINE = 0.2;
 const DOUBLE_GAP = 0.2;
-/** Lanes end 4 m out; the edge line sits just past them, inside main roads' shoulders. */
-const EDGE = 4.1;
+/** Between the two lanes of one direction of a main road. */
+const DIVIDER = 3;
+/** Just inside a main road's asphalt, which ends 6 m out. */
+const EDGE = 5.8;
 const DASH = 3;
 const DASH_PERIOD = 9;
 /** Matches the junction pads in road-geometry.ts: the widest road's half-width, circumscribed. */
@@ -76,12 +78,13 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
     if (cls === MAIN) {
       for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) strip(t0, t1, o, LINE, CENTRE);
       for (const o of [-EDGE, EDGE]) strip(t0, t1, o, EDGE_LINE, EDGE_PAINT);
-      continue;
     }
     for (let k = Math.floor((start + t0) / DASH_PERIOD); k * DASH_PERIOD < start + t1; k++) {
       const s0 = Math.max(k * DASH_PERIOD - start, t0);
       const s1 = Math.min(k * DASH_PERIOD + DASH - start, t1);
-      if (s1 > s0) strip(s0, s1, 0, LINE, CENTRE);
+      if (s1 <= s0) continue;
+      if (cls === MAIN) for (const o of [-DIVIDER, DIVIDER]) strip(s0, s1, o, LINE, EDGE_PAINT);
+      else strip(s0, s1, 0, LINE, CENTRE);
     }
   }
 

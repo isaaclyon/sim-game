@@ -30,10 +30,13 @@ function quads(roads) {
 const lanesAt = (q) =>
   [...new Set(q.map((m) => Math.round(((m.z0 + m.z1) / 2) * 10) / 10))].sort((a, b) => a - b);
 
-test('main roads get a solid double centre line and edge lines at the shoulder', () => {
+test('main roads get a solid double centre line, edge lines and dashed lane lines', () => {
   const q = quads([[0, 0, 100, 0, MAIN]]);
-  assert.deepEqual(lanesAt(q), [-4.1, -0.2, 0.2, 4.1]);
-  for (const m of q) assert.ok(m.x0 === 0 && m.x1 === 100, 'solid the whole way');
+  assert.deepEqual(lanesAt(q), [-5.8, -3, -0.2, 0.2, 3, 5.8]);
+  const dashed = q.filter((m) => m.x1 - m.x0 < 4);
+  assert.deepEqual(lanesAt(dashed), [-3, 3]);
+  for (const m of q)
+    assert.ok(dashed.includes(m) || (m.x0 === 0 && m.x1 === 100), 'solid the whole way');
 });
 
 test('streets get one dashed centre line and alleys get no paint', () => {

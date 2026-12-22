@@ -49,6 +49,11 @@ impl RoadClass {
         }
     }
 
+    /// Whether each direction has two lanes side by side (ADR 0063).
+    pub fn is_four_lane(self) -> bool {
+        self == Self::Main
+    }
+
     pub fn speed(self) -> f32 {
         match self {
             Self::Street | Self::TreeLined => STREET_SPEED,
@@ -215,6 +220,11 @@ impl RoadNetwork {
 
     pub fn lane_class(&self, lane: LaneId) -> RoadClass {
         self.class[lane as usize / 2]
+    }
+
+    /// Whether `lane` has an inner track beside the centre line as well as its outer one.
+    pub fn has_inner(&self, lane: LaneId) -> bool {
+        self.lane_class(lane).is_four_lane()
     }
 
     /// Whether any active road is a main road.

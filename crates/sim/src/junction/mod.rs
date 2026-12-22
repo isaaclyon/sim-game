@@ -13,18 +13,24 @@ use std::f32::consts::{PI, TAU};
 
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadClass, RoadNetwork};
+use crate::traffic::Track;
 
 mod emergency;
 mod movement;
 mod signal;
 #[cfg(test)]
 mod tests;
+mod track;
 
 /// Distance from the node centre to the stop line, metres. Clamped on short lanes.
 pub const JUNCTION_RADIUS: f32 = 8.0;
 /// Angular offset of a lane's end from its road's centreline on the junction circle, radians.
 /// Right-hand traffic: arriving lanes sit counter-clockwise of the road, leaving lanes clockwise.
 const LANE_ANGLE: f32 = 0.2;
+/// The same for a main road's outer and inner tracks (ADR 0063). Only their order around the
+/// circle matters.
+const OUTER_ANGLE: f32 = 0.25;
+const INNER_ANGLE: f32 = 0.1;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[repr(u8)]
@@ -65,6 +71,25 @@ struct Crossing {
     from: LaneId,
     to: LaneId,
     until: u64,
+    /// The tracks of `from` and `to` (ADR 0063), saved after the world (`persist::tracks`).
+    #[serde(skip)]
+    inner: [bool; 2],
+}
+
+impl Crossing {
+    fn new(from: Track, to: Track, until: u64) -> Self {
+        Self {
+            from: from.lane,
+            to: to.lane,
+            until,
+            inner: [from.inner, to.inner],
+        }
+    }
+
+    fn ends(&self) -> [Track; 2] {
+        [(self.from, self.inner[0]), (self.to, self.inner[1])]
+            .map(|(lane, inner)| Track { lane, inner })
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -76,8 +101,8 @@ pub struct Junctions {
     departure: Vec<f32>,
     /// Angle around the node at which the lane arrives, pointing back along its road.
     arrive: Vec<f32>,
-    /// Where the lane's movement chords start (as an in-lane) and end (as an out-lane) on the
-    /// junction circle.
+    /// Where movement chords on the lane's outer track start (as an in-lane) and end (as an
+    /// out-lane) on the junction circle; see `chord_start` and `chord_end`.
     chord_in: Vec<f32>,
     chord_out: Vec<f32>,
     /// Where a front car that isn't cleared must stop: the lane end, or the stop line if the
@@ -135,11 +160,21 @@ impl Junctions {
             .map(|l| net.lane_heading(l, 0.0))
             .collect();
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
-        self.chord_in = self.arrive.iter().map(|&a| wrap(a + LANE_ANGLE)).collect();
+        let side = |l: usize| {
+            if net.has_inner(l as LaneId) {
+                OUTER_ANGLE
+            } else {
+                LANE_ANGLE
+            }
+        };
+        self.chord_in = (self.arrive.iter().enumerate())
+            .map(|(l, &a)| wrap(a + side(l)))
+            .collect();
         self.chord_out = self
             .departure
             .iter()
-            .map(|&h| wrap(h - LANE_ANGLE))
+            .enumerate()
+            .map(|(l, &h)| wrap(h - side(l)))
             .collect();
         let old_control = std::mem::take(&mut self.control);
         let old_groups = std::mem::take(&mut self.groups);

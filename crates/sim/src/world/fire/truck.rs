@@ -45,8 +45,7 @@ impl World {
         let agent = self.fire.truck_agent[t];
         let a = agent as usize;
         if self.agents.state[a] == AgentState::Driving {
-            let lane = self.agents.lane[a] as usize;
-            self.traffic.queues[lane].retain(|&v| v != agent);
+            self.traffic.remove(agent, &self.agents);
         }
         self.entering.retain(|&v| v != agent);
         self.path_queue.retain(|&v| v != agent);

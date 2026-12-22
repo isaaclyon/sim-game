@@ -3,7 +3,7 @@
 use super::{Junctions, Turn, next_lane, reverse, ticks};
 use crate::agents::Agents;
 use crate::road::{LaneId, NodeId, RoadNetwork};
-use crate::traffic::Traffic;
+use crate::traffic::{Track, Traffic};
 
 const MIN_GREEN_S: f32 = 8.0;
 const MAX_GREEN_S: f32 = 40.0;
@@ -12,6 +12,8 @@ const GAP_OUT_S: f32 = 3.0;
 /// A car this close to the stop line, seconds, calls for its phase.
 const DEMAND_S: f32 = 15.0;
 const PROTECTED_LEFT_S: f32 = 6.0;
+/// A protected left lasts this long while more left-turners keep coming (ADR 0063).
+const MAX_PROTECTED_LEFT_S: f32 = 15.0;
 /// A left-turner waiting this long on green earns a protected-left phase, seconds.
 const LEFT_STARVED_S: f32 = 20.0;
 
@@ -33,10 +35,12 @@ impl Junctions {
             let g = self.phase[n];
             let groups = self.groups[n];
             if self.protected[n] {
-                if elapsed >= ticks(PROTECTED_LEFT_S, dt) {
+                let more = elapsed < ticks(MAX_PROTECTED_LEFT_S, dt)
+                    && self.left_coming(net, traffic, agents, node, g, dt);
+                if elapsed >= ticks(PROTECTED_LEFT_S, dt) && !more {
                     let next = (1..groups)
                         .map(|k| (g + k) % groups)
-                        .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S))
+                        .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S, dt))
                         .unwrap_or((g + 1) % groups);
                     self.switch(n, next, false);
                 }
@@ -47,11 +51,11 @@ impl Junctions {
             }
             let Some(next) = (1..groups)
                 .map(|k| (g + k) % groups)
-                .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S))
+                .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S, dt))
             else {
                 continue; // Nobody else is waiting: rest in green.
             };
-            let extend = self.demand(net, traffic, agents, node, g, GAP_OUT_S);
+            let extend = self.demand(net, traffic, agents, node, g, GAP_OUT_S, dt);
             if extend && elapsed < ticks(MAX_GREEN_S, dt) {
                 continue;
             }
@@ -87,21 +91,23 @@ impl Junctions {
         self.walk_call[n] |= group_bit(self.group[lane as usize]);
     }
 
-    /// Arriving lanes of signal group `group` at `node`.
-    fn group_lanes<'a>(
+    /// Arriving tracks of signal group `group` at `node`.
+    fn group_tracks<'a>(
         &'a self,
         net: &'a RoadNetwork,
         node: NodeId,
         group: u8,
-    ) -> impl Iterator<Item = LaneId> + 'a {
+    ) -> impl Iterator<Item = Track> + 'a {
         net.out_lanes(node)
             .iter()
             .map(|&l| reverse(l))
             .filter(move |&l| self.group[l as usize] == group)
+            .flat_map(|l| Track::of(net, l))
     }
 
     /// True if a car on `group` will reach its stop line within `horizon` seconds and has
     /// somewhere to go. Green for a car whose exit is full would be wasted.
+    #[allow(clippy::too_many_arguments)] // Read-only context, then which cars to ask about.
     fn demand(
         &self,
         net: &RoadNetwork,
@@ -110,16 +116,18 @@ impl Junctions {
         node: NodeId,
         group: u8,
         horizon: f32,
+        dt: f32,
     ) -> bool {
         if self.walk_call[node as usize] & group_bit(group) != 0 {
             return true;
         }
-        self.group_lanes(net, node, group).any(|lane| {
-            traffic.waiting(lane, agents).is_some_and(|b| {
-                (self.stop[lane as usize] - agents.pos[b as usize])
+        self.group_tracks(net, node, group).any(|track| {
+            traffic.waiting(track, agents).is_some_and(|b| {
+                (self.stop[track.lane as usize] - agents.pos[b as usize])
                     / agents.speed[b as usize].max(0.5)
                     < horizon
-                    && next_lane(agents, b)
+                    && self
+                        .next_track(net, traffic, agents, b, dt)
                         .is_none_or(|nx| self.exit_clear(net, traffic, agents, nx))
             })
         })
@@ -135,10 +143,36 @@ impl Junctions {
         dt: f32,
     ) -> bool {
         let limit = ticks(LEFT_STARVED_S, dt);
-        self.group_lanes(net, node, group).any(|lane| {
-            traffic.waiting(lane, agents).is_some_and(|b| {
+        self.group_tracks(net, node, group).any(|track| {
+            traffic.waiting(track, agents).is_some_and(|b| {
                 agents.stuck_ticks[b as usize] as u32 >= limit
-                    && next_lane(agents, b).is_some_and(|nx| self.turn(lane, nx) == Turn::Left)
+                    && next_lane(agents, b)
+                        .is_some_and(|nx| self.turn(track.lane, nx) == Turn::Left)
+            })
+        })
+    }
+
+    /// Whether a left-turner of `group` is about to reach its stop line and could cross.
+    fn left_coming(
+        &self,
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        node: NodeId,
+        group: u8,
+        dt: f32,
+    ) -> bool {
+        self.group_tracks(net, node, group).any(|track| {
+            traffic.waiting(track, agents).is_some_and(|b| {
+                (self.stop[track.lane as usize] - agents.pos[b as usize])
+                    / agents.speed[b as usize].max(0.5)
+                    < GAP_OUT_S
+                    && self
+                        .next_track(net, traffic, agents, b, dt)
+                        .is_some_and(|nx| {
+                            self.turn(track.lane, nx.lane) == Turn::Left
+                                && self.exit_clear(net, traffic, agents, nx)
+                        })
             })
         })
     }

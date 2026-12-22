@@ -6,6 +6,7 @@
 //! Population comes from the separate resident table, not these allocated slots.
 
 use crate::road::{LaneId, NodeId};
+use crate::traffic::Track;
 use serde::{Deserialize, Serialize};
 
 pub type AgentId = u32;
@@ -44,6 +45,13 @@ pub struct Agents {
     pub stuck_ticks: Vec<u16>,
     /// Allowed through the junction at the end of the current lane.
     pub cleared: Vec<bool>,
+    /// Driving on its lane's inner track (ADR 0063). Rebuilt from the queues on load.
+    #[serde(skip)]
+    pub inner: Vec<bool>,
+    /// Cleared to cross into the next lane's inner track, which its reservation holds. Saved
+    /// after the world (`persist::tracks`).
+    #[serde(skip)]
+    pub next_inner: Vec<bool>,
     /// Walkers only: where on the last lane of `path` the walk ends, metres.
     pub walk_end: Vec<f32>,
 }
@@ -55,6 +63,14 @@ impl Agents {
 
     pub fn is_empty(&self) -> bool {
         self.state.is_empty()
+    }
+
+    /// The track driving `agent` is on.
+    pub fn track(&self, agent: AgentId) -> Track {
+        Track {
+            lane: self.lane[agent as usize],
+            inner: self.inner[agent as usize],
+        }
     }
 
     pub fn push(&mut self, node: NodeId) -> AgentId {
@@ -69,6 +85,8 @@ impl Agents {
         self.path_idx.push(0);
         self.stuck_ticks.push(0);
         self.cleared.push(false);
+        self.inner.push(false);
+        self.next_inner.push(false);
         self.walk_end.push(0.0);
         (self.state.len() - 1) as AgentId
     }

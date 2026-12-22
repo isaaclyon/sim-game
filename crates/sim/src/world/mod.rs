@@ -410,10 +410,20 @@ impl World {
         self.wake_parked();
         self.lane_delay.clear();
         self.lane_delay.extend(
-            self.traffic
+            (self
+                .traffic
                 .queues
                 .iter()
-                .map(|q| q.len() as f32 * QUEUE_DELAY_S),
+                .zip(&self.traffic.inner)
+                .enumerate())
+            .map(|(l, (o, i))| {
+                let tracks = if self.roads.has_inner(l as LaneId) {
+                    2.0
+                } else {
+                    1.0
+                };
+                (o.len() + i.len()) as f32 * QUEUE_DELAY_S / tracks
+            }),
         );
         self.plan_paths();
         self.enter_lanes();
@@ -475,6 +485,8 @@ impl World {
     fn sync_roads(&mut self) {
         self.roads.rebuild_adjacency();
         self.traffic.ensure_lanes(self.roads.lane_count());
+        self.traffic
+            .merge_lost_tracks(&self.roads, &mut self.agents);
         self.junctions.sync(&self.roads);
     }
 }

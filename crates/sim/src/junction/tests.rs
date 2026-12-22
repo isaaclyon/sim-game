@@ -41,16 +41,8 @@ fn splitting_curve_preserves_reservations_at_the_old_far_end() {
     let mut j = Junctions::default();
     j.sync(&net);
     j.crossings[b as usize] = vec![
-        Crossing {
-            from: 0,
-            to: 2,
-            until: 50,
-        },
-        Crossing {
-            from: 3,
-            to: 1,
-            until: 60,
-        },
+        Crossing::new(Track::outer(0), Track::outer(2), 50),
+        Crossing::new(Track::outer(3), Track::outer(1), 60),
     ];
     let incoming = j.chord_in[0];
     let outgoing = j.chord_out[1];
@@ -94,29 +86,25 @@ fn turns_are_classified_for_right_hand_traffic() {
     );
 }
 
+fn clash(j: &Junctions, a1: LaneId, b1: LaneId, a2: LaneId, b2: LaneId) -> bool {
+    let [a1, b1, a2, b2] = [a1, b1, a2, b2].map(Track::outer);
+    j.conflicts(a1, b1, a2, b2)
+}
+
 #[test]
 fn conflicts_follow_crossing_paths() {
     let (_, j) = junction([S, S, S, S]);
-    assert!(j.conflicts(IN_E, OUT_W, IN_N, OUT_S), "crossing straights");
-    assert!(!j.conflicts(IN_E, OUT_W, IN_W, OUT_E), "opposite straights");
+    assert!(clash(&j, IN_E, OUT_W, IN_N, OUT_S), "crossing straights");
+    assert!(!clash(&j, IN_E, OUT_W, IN_W, OUT_E), "opposite straights");
+    assert!(!clash(&j, IN_E, OUT_N, IN_W, OUT_S), "opposite right turns");
+    assert!(clash(&j, IN_E, OUT_S, IN_W, OUT_E), "left across oncoming");
+    assert!(clash(&j, IN_E, OUT_W, IN_N, OUT_W), "merging into one exit");
     assert!(
-        !j.conflicts(IN_E, OUT_N, IN_W, OUT_S),
-        "opposite right turns"
-    );
-    assert!(
-        j.conflicts(IN_E, OUT_S, IN_W, OUT_E),
-        "left across oncoming"
-    );
-    assert!(
-        j.conflicts(IN_E, OUT_W, IN_N, OUT_W),
-        "merging into one exit"
-    );
-    assert!(
-        !j.conflicts(IN_E, OUT_W, IN_E, OUT_N),
+        !clash(&j, IN_E, OUT_W, IN_E, OUT_N),
         "same lane keeps queue order"
     );
     // Symmetric.
-    assert!(j.conflicts(IN_N, OUT_S, IN_E, OUT_W));
+    assert!(clash(&j, IN_N, OUT_S, IN_E, OUT_W));
 }
 
 #[test]
@@ -154,4 +142,45 @@ fn signals_pair_opposite_approaches() {
     assert_eq!(out.len(), 4 * 4);
     let green = out.chunks(4).filter(|s| s[3] == 1.0).count();
     assert_eq!(green, 2, "one pair of approaches is green");
+}
+
+#[test]
+fn tracks_of_a_main_road_cross_side_by_side() {
+    let (_, j) = junction([A, A, A, A]);
+    let (o, i) = (Track::outer, Track::inner);
+    let clash = |a: (Track, Track), b: (Track, Track)| {
+        assert_eq!(
+            j.conflicts(a.0, a.1, b.0, b.1),
+            j.conflicts(b.0, b.1, a.0, a.1)
+        );
+        j.conflicts(a.0, a.1, b.0, b.1)
+    };
+    let straight = (o(IN_E), o(OUT_W));
+    assert!(!clash(straight, (i(IN_E), i(OUT_W))), "side by side");
+    assert!(clash((o(IN_E), i(OUT_W)), (i(IN_E), o(OUT_W))), "swapping");
+    assert!(clash((i(IN_E), o(OUT_W)), straight), "into one track");
+    assert!(
+        !clash(straight, (i(IN_E), i(OUT_S))),
+        "left from the inner track"
+    );
+    assert!(
+        clash((o(IN_E), i(OUT_S)), (i(IN_E), i(OUT_W))),
+        "left from the outer track"
+    );
+    assert!(
+        !clash((o(IN_E), o(OUT_N)), (i(IN_E), i(OUT_W))),
+        "right from the outer track"
+    );
+    // Opposite streams pass on both tracks, and left-turners cross both.
+    for from in [o(IN_W), i(IN_W)] {
+        let to = Track {
+            inner: from.inner,
+            ..o(OUT_E)
+        };
+        assert!(!clash(straight, (from, to)));
+        assert!(clash((i(IN_E), i(OUT_S)), (from, to)));
+    }
+    // Two approaches can fill one road's two tracks at once.
+    assert!(!clash((o(IN_N), o(OUT_W)), (i(IN_E), i(OUT_W))));
+    assert!(!clash((i(IN_S), i(OUT_W)), (o(IN_N), o(OUT_W))));
 }
