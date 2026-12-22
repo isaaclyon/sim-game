@@ -38,7 +38,9 @@ const HAIRPIN: f32 = 1.8;
 /// Left turns between these, radians, take someone on foot across two roads, one at a time.
 const CORNER_FROM: f32 = 0.6;
 const CORNER_TO: f32 = 2.7;
-/// The corner between is at most this far past the node, metres.
+/// The corner between is at least this far from the first one, metres...
+const CORNER_LEAST: f32 = 1.0;
+/// ...and at most this far past the node, metres.
 const CORNER_PAST: f32 = 9.0;
 /// Headings and offsets closer than this, radians and metres, count as going straight on.
 const STRAIGHT: f32 = 0.02;
@@ -171,8 +173,9 @@ impl Curve {
         let angle = (h1 - h0 + PI).rem_euclid(TAU) - PI;
         let corner = (a.radius == 0.0 && (CORNER_FROM..CORNER_TO).contains(&angle)).then(|| {
             let across = (p3.0 - p0.0) * h1.sin() - (p3.1 - p0.1) * h1.cos();
-            // Not off down the road where the two meet at a sharp angle.
-            let d = (across / angle.sin()).clamp(0.0, before + CORNER_PAST);
+            // Off the first kerb, where they wait for the other light, and not off down the
+            // road where the two meet at a sharp angle.
+            let d = (across / angle.sin()).clamp(CORNER_LEAST, before + CORNER_PAST);
             (p0.0 + h0.cos() * d, p0.1 + h0.sin() * d)
         });
         // The handles that make a cubic closest to a circular arc.

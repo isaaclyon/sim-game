@@ -193,7 +193,6 @@ impl World {
 
     /// Moves every walker one tick along its sidewalks and ends finished walks.
     pub(super) fn advance_walkers(&mut self) {
-        self.junctions.clear_walkers();
         for k in 0..self.walking.len() {
             let agent = self.walking[k];
             if self.step_walker(agent) {
@@ -204,8 +203,6 @@ impl World {
                 self.totals.trips_completed += 1;
                 self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);
                 self.citizen_arrived(c);
-            } else {
-                self.mark_crossing(agent);
             }
         }
         let state = &self.agents.state;
@@ -251,7 +248,8 @@ impl World {
         }
     }
 
-    /// Works out who is on the crossings again, after a load.
+    /// Works out who is on the crossings, before the lights decide. From where people are now,
+    /// so a loaded city and one just edited agree.
     pub(super) fn mark_crossings(&mut self) {
         self.junctions.clear_walkers();
         for k in 0..self.walking.len() {
@@ -284,7 +282,9 @@ impl World {
                 break;
             }
             let line = self.junctions.stop[lane as usize];
-            let mut stop = (line - back).max(0.0);
+            // Not back on the crossing they came over, which would hold its light.
+            let clear = self.junctions.clear_of(&self.roads, lane);
+            let mut stop = (line - back).max(clear).min(line);
             if before > stop {
                 stop = line; // Past their place in the queue already.
             }

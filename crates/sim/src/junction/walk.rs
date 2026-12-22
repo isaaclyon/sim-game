@@ -59,6 +59,12 @@ impl Junctions {
         group.is_none_or(|g| self.phase[n] == g && !self.protected[n] && !self.closing[n])
     }
 
+    /// Whether the green at `node` only waits for people to clear.
+    #[cfg(test)]
+    pub(crate) fn is_closing(&self, node: NodeId) -> bool {
+        self.closing[node as usize]
+    }
+
     /// Whether cars arriving on `lane` have a plain green.
     #[cfg(test)]
     pub(crate) fn has_green(&self, net: &RoadNetwork, lane: LaneId) -> bool {
@@ -71,7 +77,7 @@ impl Junctions {
         self.walk_call[node as usize] |= group_bit(group);
     }
 
-    /// Forgets who was on the crossings, before every walker moves. Neither list is saved, so
+    /// Forgets who was on the crossings, before they are marked again. Neither list is saved, so
     /// after a load this makes room for them too.
     pub fn clear_walkers(&mut self) {
         self.walkers_on.resize(self.control.len(), false);

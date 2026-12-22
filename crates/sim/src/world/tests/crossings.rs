@@ -119,3 +119,132 @@ fn a_main_road_seldom_stops_for_its_side_streets() {
     assert!(stopped * 5 < passed, "{stopped} stops, {passed} cars");
     assert_eq!(w.stats().despawned_stuck, 0, "side streets still empty");
 }
+
+/// Someone on foot or on a bike who walks along `path` and never arrives, from `pos` along its
+/// first lane. Riders whose agent ID is 5 more than a multiple of 6 wait farthest from the line.
+fn send(w: &mut World, path: Vec<LaneId>, pos: f32, bike: bool) -> usize {
+    while w.agents.len() % 6 != 5 {
+        w.agents.push(0);
+    }
+    let c = w.citizens.push(0, 0, 0, false, &mut Rng::new(3));
+    // No household: only the walk itself runs.
+    w.citizens.active[c as usize] = false;
+    w.citizens.bike_out[c as usize] = bike;
+    let agent = w.agents.push(w.roads.lane_from[path[0] as usize]);
+    let a = agent as usize;
+    w.agents.citizen[a] = Some(c);
+    w.citizens.agent[c as usize] = Some(agent);
+    w.agents.lane[a] = path[0];
+    w.agents.walk_end[a] = f32::INFINITY;
+    w.agents.path[a] = path;
+    w.agents.pos[a] = pos;
+    w.agents.state[a] = AgentState::Walking;
+    w.walking.push(agent);
+    w.settle_turn(agent);
+    a
+}
+
+/// Both lights are wanted all the time, as in heavy traffic.
+fn call_everyone(w: &mut World) {
+    for n in 0..w.roads.node_count() as NodeId {
+        if w.junctions.control_at(n) == Control::Signal {
+            w.junctions.call_walk(n, 0);
+            w.junctions.call_walk(n, 1);
+        }
+    }
+}
+
+#[test]
+fn riders_between_two_close_lights_do_not_lock_them() {
+    for start in 0..12 {
+        for other in 0..12 {
+            let mut net = RoadNetwork::default();
+            let [far_w, west, east, far_e] =
+                [-100.0, 0.0, 18.0, 118.0].map(|x| net.add_node(x, 0.0));
+            for (a, b) in [(far_w, west), (west, east), (east, far_e)] {
+                assert!(net.add_road(a, b, RoadClass::Main));
+            }
+            for (n, x) in [(west, 0.0), (east, 18.0)] {
+                for y in [100.0, -100.0] {
+                    let end = net.add_node(x, y);
+                    assert!(net.add_road(n, end, RoadClass::Main));
+                }
+            }
+            let mut w = World::new(Config::default(), net, Rng::new(1));
+            let there = send(&mut w, vec![0, 2, 4], 5.0 * start as f32, true);
+            let back = send(&mut w, vec![5, 3, 1], 5.0 * other as f32, true);
+            for _ in 0..4_000 {
+                call_everyone(&mut w);
+                w.tick();
+            }
+            for a in [there, back] {
+                assert_eq!(w.agents.path_idx[a], 2, "{start} {other}: {a}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_shallow_left_off_a_short_main_road_is_not_a_trap() {
+    let mut net = RoadNetwork::default();
+    let centre = net.add_node(0.0, 0.0);
+    let turn = 48.0_f32.to_radians();
+    let west = net.add_node(-14.0, 0.0);
+    assert!(net.add_road(west, centre, RoadClass::Main));
+    for (x, y, class) in [
+        (
+            100.0 * turn.cos(),
+            100.0 * turn.sin(),
+            RoadClass::Pedestrian,
+        ),
+        (100.0, -40.0, RoadClass::Main),
+        (0.0, -100.0, RoadClass::Main),
+    ] {
+        let end = net.add_node(x, y);
+        assert!(net.add_road(centre, end, class));
+    }
+    let mut w = World::new(Config::default(), net, Rng::new(1));
+    assert_eq!(w.junctions.turn(0, 2), Turn::Left);
+    // How far out they walk on a pedestrian street goes by their agent ID: these are all seven.
+    let walkers: Vec<_> = (0..7)
+        .map(|_| send(&mut w, vec![0, 2], 1.0, false))
+        .collect();
+    for _ in 0..4_000 {
+        call_everyone(&mut w);
+        w.tick();
+    }
+    for a in walkers {
+        assert_eq!(w.agents.path_idx[a], 1, "{a}");
+    }
+}
+
+#[test]
+fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() {
+    let mut w = cycling::town(RoadClass::Main, 3);
+    let mut tried = 0;
+    while tried < 60 {
+        w.tick();
+        // The light only waits for this one person.
+        let on = crossing(&w);
+        let node = |lane: LaneId| w.roads.lane_to[lane as usize];
+        let last = |&&(_, beside): &&(usize, LaneId)| {
+            let there = on.iter().filter(|c| node(c.1) == node(beside));
+            w.junctions.is_closing(node(beside)) && there.count() == 1
+        };
+        let Some(&(a, _)) = on.iter().find(last) else {
+            continue;
+        };
+        tried += 1;
+        let bytes = w.save().unwrap();
+        let mut edited = World::load(&bytes).unwrap();
+        let road = edited.agents.path[a].last().unwrap() / 2;
+        let (x, y) = edited.roads.lane_point(2 * road, 60.0, 0.0);
+        assert!(edited.apply(Command::DeleteRoad { x, y }));
+        let mut copy = World::load(&edited.save().unwrap()).unwrap();
+        for _ in 0..200 {
+            edited.tick();
+            copy.tick();
+        }
+        assert_eq!(copy.state_hash(), edited.state_hash(), "try {tried}");
+    }
+}

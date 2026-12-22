@@ -127,8 +127,8 @@ pub struct Junctions {
     crossings: Vec<Vec<Crossing>>,
     /// Signal groups that walkers are waiting to cross with, one bit per group (ADR 0026).
     walk_call: Vec<u32>,
-    /// Whether someone on foot or on a bike is out on the crossing, as of the last tick. The
-    /// light does not change under them. Derived from the walkers, not saved.
+    /// Whether someone on foot or on a bike is out on the crossing. The light does not
+    /// change under them. Worked out every tick before signals, not saved.
     #[serde(skip)]
     walkers_on: Vec<bool>,
     /// Whether the green is only waiting for them to clear, so nobody else may start. Worked
