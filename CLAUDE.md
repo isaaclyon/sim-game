@@ -217,5 +217,6 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
   (ADR 0011) and with `--scale la` (ADR 0012).
 
 ## Licensing
-Only MIT / Apache-2.0 / BSD / ISC dependencies. GPL/AGPL projects (Egregoria, Citybound, movsim)
-are reading material only; do not copy code from them.
+Only MIT / Apache-2.0 / BSD / ISC dependencies. Fonts may also be under the SIL Open Font License
+(OFL): keep the licence file beside the font, as in `web/src/ui/fonts/`. GPL/AGPL projects
+(Egregoria, Citybound, movsim) are reading material only; do not copy code from them.
