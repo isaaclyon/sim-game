@@ -143,3 +143,8 @@ planned them.
 - Drivers now count turns, left turns, lights and standing cars when they pick a route, so they stop
   zigzagging and rarely turn round ([ADR 0071](adrs/0071-routes-cost-what-trips-take.md)). A busy
   test grid finishes 12% more trips. Main roads carry a little less of the driving than before.
+- Lit junctions have crosswalks and stop lines where people really cross and cars really stop.
+  Junctions are one clean shape with rounded kerbs, signals stand on posts at the kerb, and junctions
+  are lit at night. Side streets into a main road get a dashed give-way line.
+- Left: a waiting bus covers the stop line; at very sharp lit corners cars stop past the line; the
+  traffic view still draws the old square junctions; no turn signals.
