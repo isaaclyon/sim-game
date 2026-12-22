@@ -22,6 +22,14 @@ export function mesh(material: THREE.Material, renderOrder: number, y: number): 
   return m;
 }
 
+/** Release both copies of an overlay's triangles on leaving its view. Its owner
+ * keeps the much smaller worker snapshot to redraw when the view reopens. */
+export function clearMesh(m: THREE.Mesh) {
+  if (!m.geometry.hasAttribute('position')) return;
+  m.geometry.dispose();
+  m.geometry = new THREE.BufferGeometry();
+}
+
 /** Triangles being collected for one mesh. */
 export class Triangles {
   readonly positions: number[] = [];

@@ -2,6 +2,7 @@
 // city's era picks the surface (ADR 0059): a village's roads are dirt tracks with trodden
 // verges and no paint, a town's are asphalt, all at once when the town arrives. Display only.
 import * as THREE from 'three';
+import { dropArraysOnUpload } from './building-kit/mesh.ts';
 import { DIRT_ROADS, ROADS, SIDEWALK, VERGE } from './palette.ts';
 import { Era } from './protocol.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
@@ -28,6 +29,11 @@ export class RoadSurface {
     this.paint();
   }
 
+  /** The centreline snapshot is enough to recover the GPU buffers. */
+  restore() {
+    this.set(this.segments);
+  }
+
   /** Repaints every road for the city's era when it changes. */
   setEra(era: Era) {
     if (era === this.era) return;
@@ -43,6 +49,8 @@ export class RoadSurface {
   }
 
   private swap(mesh: THREE.Mesh, geometry: THREE.BufferGeometry) {
+    geometry.computeBoundingSphere();
+    dropArraysOnUpload(geometry);
     mesh.geometry.dispose();
     mesh.geometry = geometry;
   }

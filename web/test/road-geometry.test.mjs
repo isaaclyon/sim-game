@@ -7,7 +7,7 @@ import { buildRoadGeometry } from '../src/road-geometry.ts';
 initSync({ module: readFileSync(new URL('../src/pkg/sim_wasm_bg.wasm', import.meta.url)) });
 
 function geometry(roads) {
-  return buildRoadGeometry(new Float32Array(roads.flat()));
+  return buildRoadGeometry(new Float32Array(roads.flat())).toNonIndexed();
 }
 
 function covers(mesh, x, z) {
@@ -97,7 +97,7 @@ test('sampled roads preserve exact shared endpoints for asphalt pads', () => {
       [...segments.slice(first.length - 3, first.length - 1)],
       [...segments.slice(first.length, first.length + 2)],
     );
-    const mesh = buildRoadGeometry(segments);
+    const mesh = buildRoadGeometry(segments).toNonIndexed();
     const n = segments.length / 5;
     assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 1) * 36);
     assert.ok(covers(mesh, 0.1, 3.9), 'the shared junction has no shoulder gap');
@@ -153,7 +153,12 @@ test('sidewalk width and class colours', async () => {
   const p = mesh.getAttribute('position');
   const c = mesh.getAttribute('color');
   assert.equal(c.count, p.count);
-  assert.equal(Math.max(...Array.from({ length: 6 }, (_, i) => Math.abs(p.getZ(i)))), 8);
+  assert.deepEqual(
+    [p.count, mesh.index.count],
+    [4 * 2 + 13, 6 * 2 + 36],
+    'four corners per ribbon, one fan per pad',
+  );
+  assert.equal(Math.max(...Array.from({ length: 4 }, (_, i) => Math.abs(p.getZ(i)))), 8);
   assert.equal(c.getY(0), 1, 'main road colour');
   // The junction pad takes the wider main road's colour.
   assert.equal(c.getY(p.count - 1), 1);

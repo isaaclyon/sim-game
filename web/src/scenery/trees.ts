@@ -1,9 +1,12 @@
 // Tree placement and instanced drawing. Wild trees come from the land; street trees line
 // roads in residential and commercial zones. All of it is decoration (issue #27).
 import * as THREE from 'three';
+import { dropArrayOnUpload } from '../building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from '../instances.ts';
 import { TREES } from '../palette.ts';
 import { roadHalfWidth } from '../road-widths.ts';
+import { CELL, PointTiles, type SceneDetail } from '../scene-detail.ts';
+import { Uprights, uprightPoses } from '../upright.ts';
 import type { Clearance } from './clearance.ts';
 import type { Land } from './land.ts';
 import { hash2, rng } from './noise.ts';
@@ -17,28 +20,32 @@ export interface Tree {
   scale: number;
 }
 
-/** Woods, meadow scatter and hedgerows, before anything clears them. */
-export function wildTrees(land: Land): Tree[] {
+/** Woods, meadow scatter and hedgerows before clearance. Keep triples instead of
+ * 95,000 objects. Negative scale denotes a conifer. Retain double precision because
+ * tree colour and rotation depend on a hash of the unrounded coordinates. */
+export function wildTrees(land: Land): Float64Array {
   const [x0, y0, x1, y1] = land.extent;
   const r = rng(4242);
-  const out: Tree[] = [];
+  const out: number[] = [];
+  const add = (x: number, y: number, scale: number) => {
+    if (land.waterDistance(x, y) > 4) out.push(x, y, scale);
+  };
   for (let y = y0; y < y1; y += 16)
     for (let x = x0; x < x1; x += 16) {
       const [px, py] = [x + (r() - 0.5) * 13, y + (r() - 0.5) * 13];
       if (land.woods(px, py)) {
-        const kind = r() < 0.3 ? 'conifer' : 'round';
-        out.push({ x: px, y: py, kind, scale: 0.8 + r() * 0.5 });
+        const sign = r() < 0.3 ? -1 : 1;
+        add(px, py, sign * (0.8 + r() * 0.5));
       }
     }
   for (let y = y0; y < y1; y += 45)
     for (let x = x0; x < x1; x += 45) {
       const [px, py] = [x + r() * 40, y + r() * 40];
       if (r() < 0.14 && !land.woods(px, py) && land.waterDistance(px, py) > 8)
-        out.push({ x: px, y: py, kind: 'round', scale: 0.7 + r() * 0.5 });
+        add(px, py, 0.7 + r() * 0.5);
     }
-  for (const f of land.fields)
-    for (const [x, y] of f.hedge) out.push({ x, y, kind: 'round', scale: 0.6 + r() * 0.35 });
-  return out.filter((t) => land.waterDistance(t.x, t.y) > 4);
+  for (const f of land.fields) for (const [x, y] of f.hedge) add(x, y, 0.6 + r() * 0.35);
+  return new Float64Array(out);
 }
 
 /** Street trees stand this far past the asphalt, on the sidewalk. */
@@ -119,39 +126,63 @@ export function streetTrees(segments: Float32Array, clearance: Clearance): Tree[
   return out;
 }
 
-const UP = new THREE.Vector3(0, 1, 0);
-
-const TRUNK = () => new THREE.CylinderGeometry(0.22, 0.22, 1, 5).translate(0, 0.5, 0);
 const CANOPY = () => new THREE.IcosahedronGeometry(1, 0);
-const CONE = () => new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0);
+// An octahedron fills less of its bounding sphere than the close-up crown.
+const DISTANT = () => new THREE.OctahedronGeometry(1.18, 0);
 
-/** Three instanced meshes (trunks, round canopies, conifers) rebuilt as one batch, growing
- * with the number of trees. */
+/** Three instanced meshes: the trunks, round canopies and conifer tiers. Only the
+ * round canopies tilt in all directions and vary in colour. */
 export class TreeLayer {
   readonly group = new THREE.Group();
+  private readonly cones = new Uprights(
+    new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0),
+    new THREE.MeshLambertMaterial({ flatShading: true, color: TREES.conifer }),
+  );
+  private readonly trunks = new Uprights(
+    new THREE.CylinderGeometry(0.22, 0.22, 1, 5).translate(0, 0.5, 0),
+    new THREE.MeshLambertMaterial({ flatShading: true, color: TREES.trunk }),
+  );
   private readonly material = new THREE.MeshLambertMaterial({ flatShading: true });
-  private trunks?: THREE.InstancedMesh;
   private canopies?: THREE.InstancedMesh;
-  private cones?: THREE.InstancedMesh;
 
-  /** `mesh` with room for `count` instances. */
-  private room(
-    mesh: THREE.InstancedMesh | undefined,
-    count: number,
-    shape: () => THREE.BufferGeometry,
-  ) {
-    const roomy = ensureInstances(this.group, mesh, count, shape, this.material);
-    roomy.castShadow = true;
-    roomy.receiveShadow = true;
-    return roomy;
+  private readonly far: boolean;
+  constructor(far = false) {
+    this.far = far;
+    for (const { mesh } of [this.trunks, this.cones]) {
+      mesh.castShadow = mesh.receiveShadow = true;
+      this.group.add(mesh);
+    }
   }
 
-  set(trees: Tree[]) {
-    const conifers = trees.filter((t) => t.kind === 'conifer').length;
-    this.trunks = this.room(this.trunks, trees.length, TRUNK);
-    this.canopies = this.room(this.canopies, trees.length - conifers, CANOPY);
-    this.cones = this.room(this.cones, conifers * 2, CONE);
-    const { trunks, canopies, cones } = this;
+  set(
+    trees: Tree[],
+    wild: Float64Array = new Float64Array(),
+    open = (_x: number, _y: number) => true,
+  ) {
+    let conifers = trees.filter((t) => t.kind === 'conifer').length;
+    const kept = new Uint32Array(wild.length / 3);
+    let count = 0;
+    for (let i = 0; i < wild.length; i += 3) {
+      if (!open(wild[i], wild[i + 1])) continue;
+      kept[count++] = i;
+      if (wild[i + 2] < 0) conifers++;
+    }
+    const total = count + trees.length;
+    const trunks = uprightPoses(this.far ? 0 : total);
+    const cones = uprightPoses(conifers * (this.far ? 1 : 2));
+    this.canopies = ensureInstances(
+      this.group,
+      this.canopies,
+      total - conifers,
+      this.far ? DISTANT : CANOPY,
+      this.material,
+    );
+    const canopies = this.canopies;
+    canopies.castShadow = canopies.receiveShadow = true;
+    // The previous upload released its staging arrays. Refill the same GPU buffers.
+    for (const a of [canopies.instanceMatrix, canopies.instanceColor]) {
+      if (a && !a.array) a.array = new Float32Array(a.count * a.itemSize);
+    }
     const [m, q, p, s, c] = [
       new THREE.Matrix4(),
       new THREE.Quaternion(),
@@ -159,42 +190,113 @@ export class TreeLayer {
       new THREE.Vector3(),
       new THREE.Color(),
     ];
-    const n = { trunks: 0, canopies: 0, cones: 0 };
-    const add = (mesh: THREE.InstancedMesh, key: keyof typeof n, color: number) => {
-      m.compose(p, q, s);
-      mesh.setMatrixAt(n[key], m);
-      mesh.setColorAt(n[key], c.set(color));
-      n[key]++;
-    };
-    for (const t of trees) {
+    let crown = 0;
+    let cone = 0;
+    const t: Tree = { x: 0, y: 0, kind: 'round', scale: 1 };
+    const angles = new THREE.Euler();
+    for (let i = 0; i < total; i++) {
+      if (i < count) {
+        const j = kept[i];
+        t.x = wild[j];
+        t.y = wild[j + 1];
+        t.kind = wild[j + 2] < 0 ? 'conifer' : 'round';
+        t.scale = Math.abs(wild[j + 2]);
+      } else Object.assign(t, trees[i - count]);
       const r = hash2(Math.floor(t.x * 13.1), Math.floor(t.y * 7.7));
       if (t.kind === 'conifer') {
         const [h, rad] = [9 * t.scale, 2.4 * t.scale];
-        q.identity();
-        [p.set(t.x, 0, t.y), s.set(1, 1.6 * t.scale, 1)];
-        add(trunks, 'trunks', TREES.trunk);
-        q.setFromAxisAngle(UP, r * 3);
-        [p.set(t.x, 1.2 * t.scale, t.y), s.set(rad, h * 0.62, rad)];
-        add(cones, 'cones', TREES.conifer);
-        [p.set(t.x, 1.2 * t.scale + h * 0.38, t.y), s.set(rad * 0.72, h * 0.55, rad * 0.72)];
-        add(cones, 'cones', TREES.conifer);
+        if (!this.far) trunks.set([t.x, 0, t.y, 1.6 * t.scale, 1, 0], i * 6);
+        const x = Math.cos(r * 3) * rad;
+        const z = -Math.sin(r * 3) * rad;
+        if (this.far) {
+          cones.set([t.x, 1.2 * t.scale, t.y, h * 0.93, x, z], cone++ * 6);
+          continue;
+        }
+        cones.set([t.x, 1.2 * t.scale, t.y, h * 0.62, x, z], cone++ * 6);
+        cones.set([t.x, 1.2 * t.scale + h * 0.38, t.y, h * 0.55, x * 0.72, z * 0.72], cone++ * 6);
         continue;
       }
       const street = t.kind === 'street';
       const trunkH = (street ? 2.4 : 2) * t.scale;
       const rad = (street ? 2 : 2.7) * t.scale * (0.85 + r * 0.3);
-      q.identity();
-      [p.set(t.x, 0, t.y), s.set(1, trunkH + rad * 0.5, 1)];
-      add(trunks, 'trunks', TREES.trunk);
-      q.setFromEuler(new THREE.Euler(r * 2, r * 5, r * 3));
-      [p.set(t.x, trunkH + rad * 0.85, t.y), s.set(rad, rad * (0.85 + r * 0.15), rad)];
-      add(canopies, 'canopies', street ? TREES.street : TREES.canopy[Math.floor(r * 3)]);
+      if (!this.far) trunks.set([t.x, 0, t.y, trunkH + rad * 0.5, 1, 0], i * 6);
+      q.setFromEuler(angles.set(r * 2, r * 5, r * 3));
+      p.set(t.x, trunkH + rad * 0.85, t.y);
+      s.set(rad, rad * (0.85 + r * 0.15), rad);
+      canopies.setMatrixAt(crown, m.compose(p, q, s));
+      canopies.setColorAt(crown++, c.set(street ? TREES.street : TREES.canopy[Math.floor(r * 3)]));
     }
-    for (const [mesh, key] of [
-      [trunks, 'trunks'],
-      [canopies, 'canopies'],
-      [cones, 'cones'],
-    ] as const)
-      drawFirst(mesh, n[key]);
+    if (!this.far) this.trunks.set(trunks);
+    else this.trunks.mesh.visible = false;
+    this.cones.set(cones);
+    dropArrayOnUpload(trunks);
+    dropArrayOnUpload(cones);
+    drawFirst(canopies, crown);
+    // Even uncullable meshes need a centre for Three's draw order, after upload.
+    if (!canopies.boundingSphere) canopies.computeBoundingSphere();
+    dropArrayOnUpload(canopies.instanceMatrix);
+    if (canopies.instanceColor) dropArrayOnUpload(canopies.instanceColor);
+  }
+}
+
+// Repacking all 90k trees when one cell changes can take longer than a frame.
+// Share a batch between neighbouring cells to bound that work and draw count.
+const REGION = 4 * CELL;
+class Grove {
+  readonly cells = new PointTiles();
+  private near?: TreeLayer;
+  private far?: TreeLayer;
+
+  update(group: THREE.Group, roads: Tree[], wild: Float64Array, view?: SceneDetail) {
+    this.cells.update(view, (indices, far) => {
+      const key = far ? 'far' : 'near';
+      let layer = this[key];
+      if (!layer) {
+        if (!indices.length) return;
+        layer = new TreeLayer(far);
+        this[key] = layer;
+        group.add(layer.group);
+      }
+      const street: Tree[] = [];
+      const selected = new Float64Array(indices.length * 3);
+      let n = 0;
+      for (const i of indices) {
+        if (i < 0) street.push(roads[-1 - i]);
+        else {
+          selected[n++] = wild[i];
+          selected[n++] = wild[i + 1];
+          selected[n++] = wild[i + 2];
+        }
+      }
+      layer.set(street, selected.subarray(0, n));
+      layer.group.visible = indices.length > 0;
+    });
+  }
+}
+
+export class Forest {
+  readonly group = new THREE.Group();
+  private readonly groves = new Map<string, Grove>();
+  private street: Tree[] = [];
+
+  index(street: Tree[], wild: Float64Array, open: (x: number, y: number) => boolean) {
+    this.street = street;
+    for (const grove of this.groves.values()) grove.cells.clear();
+    const add = (i: number, x: number, z: number) => {
+      const key = `${Math.floor(x / REGION)},${Math.floor(z / REGION)}`;
+      let grove = this.groves.get(key);
+      if (!grove) {
+        grove = new Grove();
+        this.groves.set(key, grove);
+      }
+      grove.cells.add(i, x, z);
+    };
+    for (let i = 0; i < wild.length; i += 3)
+      if (open(wild[i], wild[i + 1])) add(i, wild[i], wild[i + 1]);
+    for (const [i, { x, y }] of street.entries()) add(-1 - i, x, y);
+  }
+
+  update(wild: Float64Array, view?: SceneDetail) {
+    for (const grove of this.groves.values()) grove.update(this.group, this.street, wild, view);
   }
 }

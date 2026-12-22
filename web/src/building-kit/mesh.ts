@@ -46,11 +46,14 @@ function packed(array: Int8Array | Uint8Array | Uint16Array): THREE.InterleavedB
 export function dropArraysOnUpload(geometry: THREE.BufferGeometry) {
   const { attributes, index } = geometry;
   for (const attribute of [...Object.values(attributes), ...(index ? [index] : [])])
-    ('data' in attribute ? attribute.data : attribute).onUpload(function (this: {
-      array: unknown;
-    }) {
-      this.array = null;
-    });
+    dropArrayOnUpload('data' in attribute ? attribute.data : attribute);
+}
+
+/** Also used for static instance attributes, which live on the mesh, not the geometry. */
+export function dropArrayOnUpload(attribute: THREE.BufferAttribute | THREE.InterleavedBuffer) {
+  attribute.onUpload(function (this: { array: unknown }) {
+    this.array = null;
+  });
 }
 
 /**
@@ -104,7 +107,10 @@ export class MeshBuilder {
   /** Daily on/off hours for subsequently added faces, kept when compact; zero stays dark. */
   lightSchedule: [number, number] = [0, 0];
 
-  constructor({ compact = false } = {}) {
+  /** Omit subpixel trim, never lit windows or the roof silhouette. */
+  readonly far: boolean;
+  constructor({ compact = false, far = false } = {}) {
+    this.far = far;
     this.compact = compact;
     if (!compact) return;
     this.slots = new Int32Array(2 * this.capacity);

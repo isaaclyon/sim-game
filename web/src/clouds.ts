@@ -1,6 +1,7 @@
 // Low-poly clouds around the viewer, as one mesh. They are only ever seen from its centre, so
 // puffs sorted far to near cover each other correctly without a depth buffer.
 import * as THREE from 'three';
+import { dropArraysOnUpload } from './building-kit/mesh.ts';
 import { rng } from './scenery/noise.ts';
 
 export const CLOUDS = 34;
@@ -60,5 +61,7 @@ export function cloudGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.computeVertexNormals(); // No index, so faces stay flat.
+  geometry.computeBoundingSphere();
+  dropArraysOnUpload(geometry);
   return geometry;
 }

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 
 /**
- * Returns `mesh` if it can hold `count` instances, else a bigger replacement added to `scene`
+ * Reuses `mesh` if it fits `count` with reasonable slack. Otherwise adds a replacement to `scene`
  * with a fresh `geometry()` and the same `material`. `mesh.count` is how many instances were
  * drawn last frame; `instanceMatrix.count` is capacity.
  */
@@ -15,13 +15,16 @@ export function ensureInstances(
   geometry: () => THREE.BufferGeometry,
   material: THREE.Material,
 ): THREE.InstancedMesh {
-  if (mesh && mesh.instanceMatrix.count >= count) return mesh;
+  const current = mesh?.instanceMatrix.count ?? 0;
+  if (mesh && current >= count && current <= Math.max(256, count * 4)) return mesh;
   if (mesh) {
     scene.remove(mesh);
     mesh.dispose();
     mesh.geometry.dispose();
   }
-  const capacity = Math.ceil(Math.max(count, 1024) * 1.5);
+  // A new batch (e.g. all the trees on the map) needs no headroom yet.
+  // Grow geometrically on overflow and release oversized buffers after a city switch.
+  const capacity = Math.max(16, count, current < count ? Math.ceil(current * 1.5) : 0);
   const instances = new THREE.InstancedMesh(geometry(), material, capacity);
   instances.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   instances.frustumCulled = false;

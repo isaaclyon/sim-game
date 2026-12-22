@@ -14,6 +14,7 @@ export function buildRoadGeometry(
   colors?: THREE.Color[],
 ): THREE.BufferGeometry {
   const positions: number[] = [];
+  const indices: number[] = [];
   const rgb: number[] = [];
   const paint = (cls: number, vertices: number) => {
     const c = colors?.[cls] ?? colors?.[0];
@@ -42,6 +43,7 @@ export function buildRoadGeometry(
     const nx = (-dz / length) * half;
     const nz = (dx / length) * half;
     // Counterclockwise from above: front faces point toward world +y.
+    const j = positions.length / 3;
     positions.push(
       ax + nx,
       0,
@@ -52,17 +54,12 @@ export function buildRoadGeometry(
       ax - nx,
       0,
       az - nz,
-      ax - nx,
-      0,
-      az - nz,
-      bx + nx,
-      0,
-      bz + nz,
       bx - nx,
       0,
       bz - nz,
     );
-    paint(cls, 6);
+    indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+    paint(cls, 4);
     endpoint(ax, az, half, cls);
     endpoint(bx, bz, half, cls);
   }
@@ -71,26 +68,19 @@ export function buildRoadGeometry(
   // Pads and ribbons share one unlit material and plane; overlaps have identical color.
   for (const { x, z, count, half, cls } of endpoints.values()) {
     if (count < 2) continue;
-    paint(cls, PAD_SIDES * 3);
+    paint(cls, PAD_SIDES + 1);
+    const centre = positions.length / 3;
+    positions.push(x, 0, z);
     const radius = half / Math.cos(Math.PI / PAD_SIDES);
     for (let i = 0; i < PAD_SIDES; i++) {
       const a = (i / PAD_SIDES) * Math.PI * 2;
-      const b = ((i + 1) / PAD_SIDES) * Math.PI * 2;
-      positions.push(
-        x,
-        0,
-        z,
-        x + Math.cos(b) * radius,
-        0,
-        z + Math.sin(b) * radius,
-        x + Math.cos(a) * radius,
-        0,
-        z + Math.sin(a) * radius,
-      );
+      positions.push(x + Math.cos(a) * radius, 0, z + Math.sin(a) * radius);
+      indices.push(centre, centre + 1 + ((i + 1) % PAD_SIDES), centre + 1 + i);
     }
   }
 
   const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(indices);
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   if (colors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   return geometry;

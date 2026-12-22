@@ -14,19 +14,21 @@ use super::World;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older versions are
-/// refused, never read as something else, except versions 12 to 14, which `load`
-/// converts. Version 2 added money (ADR 0036); version 3 added
-/// pollution (ADR 0037); version 4 added power (ADR 0041); version 5 added water and lots
+/// refused, except versions 12–15, which `load` converts. Version 2 added money (ADR 0036);
+/// version 3 added pollution (ADR 0037); version 4 added power (ADR 0041); version 5 added water and lots
 /// waiting for it (ADR 0052) on one branch and fire (ADR 0053) on another; version 6 has both;
 /// version 7 added children, births and grown children moving out (ADR 0054); version 8 added
 /// the edit history (ADR 0051); version 9 added happiness and commute times (ADR 0058); version
 /// 10 added education levels (ADR 0055); version 11 added the city's era and each building's
 /// (ADR 0059); version 12 added schools and enrolment (ADR 0055); version 13 counts the
-/// treasury's remainder in cents (ADR 0060); version 14 ends with the town's name (ADR 0061);
-/// version 15 adds main roads' inner tracks after it (ADR 0063).
-pub const SAVE_VERSION: u32 = 15;
+/// treasury's remainder in cents (ADR 0060); version 14 ends with the town's name (ADR 0061).
+/// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063);
+/// version 16 adds main roads' inner tracks after the name (ADR 0064).
+pub const SAVE_VERSION: u32 = 16;
 /// Ends with the name; every car on its lane's outer track.
-const ONE_TRACK: u32 = 14;
+const ONE_TRACK: u32 = 15;
+/// Last version with the dense lot owner index.
+const DENSE_OWNERS: u32 = 14;
 /// Without a name after the world; otherwise like version 14.
 const NAMELESS: u32 = 13;
 /// Laid out like version 13, with the treasury's remainder in dollar-minutes.
@@ -40,7 +42,7 @@ pub enum SaveError {
     Encode(String),
     /// The bytes do not start with the save format tag.
     NotASave,
-    /// A save of another schema version; this build reads `SAVE_VERSION` and the three before.
+    /// A save of another schema version; this build reads versions 12 through `SAVE_VERSION`.
     UnsupportedVersion(u32),
     /// The bytes end before the save does.
     Truncated,
@@ -57,7 +59,7 @@ impl fmt::Display for SaveError {
             Self::NotASave => write!(f, "not a city save"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "unsupported save version {v}; this build reads version {SAVE_VERSION}"
+                "unsupported save version {v}; this build reads versions {DOLLAR_CARRY} through {SAVE_VERSION}"
             ),
             Self::Truncated => write!(f, "the save is truncated"),
             Self::Corrupt => write!(f, "the save is corrupt"),
@@ -112,7 +114,7 @@ impl World {
             return Err(SaveError::Truncated);
         }
         let version = u32::from_le_bytes(le(bytes, 8));
-        if ![SAVE_VERSION, ONE_TRACK, NAMELESS, DOLLAR_CARRY].contains(&version) {
+        if !(DOLLAR_CARRY..=SAVE_VERSION).contains(&version) {
             return Err(SaveError::UnsupportedVersion(version));
         }
         if bytes.len() < HEADER {
@@ -144,6 +146,10 @@ impl World {
         }
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world
+            .lots
+            .restore_owners(version <= DENSE_OWNERS)
+            .map_err(SaveError::Invalid)?;
         world.ensure_power();
         world.ensure_water();
         world.refresh_upkeep();

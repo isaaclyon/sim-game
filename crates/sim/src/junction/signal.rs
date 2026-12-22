@@ -12,7 +12,7 @@ const GAP_OUT_S: f32 = 3.0;
 /// A car this close to the stop line, seconds, calls for its phase.
 const DEMAND_S: f32 = 15.0;
 const PROTECTED_LEFT_S: f32 = 6.0;
-/// A protected left lasts this long while more left-turners keep coming (ADR 0063).
+/// A protected left lasts this long while more left-turners keep coming (ADR 0064).
 const MAX_PROTECTED_LEFT_S: f32 = 15.0;
 /// A left-turner waiting this long on green earns a protected-left phase, seconds.
 const LEFT_STARVED_S: f32 = 20.0;

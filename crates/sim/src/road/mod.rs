@@ -49,7 +49,7 @@ impl RoadClass {
         }
     }
 
-    /// Whether each direction has two lanes side by side (ADR 0063).
+    /// Whether each direction has two lanes side by side (ADR 0064).
     pub fn is_four_lane(self) -> bool {
         self == Self::Main
     }

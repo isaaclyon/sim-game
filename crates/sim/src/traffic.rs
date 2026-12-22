@@ -5,7 +5,7 @@
 //! still emerge because a full lane refuses new entries.
 //!
 //! A `LaneId` is one direction of a road. On a main road that direction has two queues side by
-//! side, its tracks (ADR 0063); a car keeps its track until the junction ahead.
+//! side, its tracks (ADR 0064); a car keeps its track until the junction ahead.
 
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;

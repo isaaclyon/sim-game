@@ -39,6 +39,7 @@ export function industrialGeometry(
   const yard = Math.floor(rand() * 4);
   const wideApron = rand() < 0.5;
   surface.poly(lot, 0, new THREE.Color(grounds[groundKind]));
+  if (surface.far) return;
 
   const front = edge(b.ring, b.front);
   const occupied = [b.ring];

@@ -203,7 +203,6 @@ mod tests {
                 cells: vec![0],
             },
             [0.0, 0.0, 100.0, 100.0],
-            1,
         );
         (lots, roads)
     }

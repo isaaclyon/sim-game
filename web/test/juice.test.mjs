@@ -92,9 +92,16 @@ test('painted cells flash a lighter shade, then fade to the plain tint', () => {
   const flash = overlay.group.children[1];
   assert.equal(flash.visible, true);
   const texels = flash.material.map.image.data;
-  assert.deepEqual([...texels.subarray(0, 4)], [0, 0, 0, 0], 'unchanged cells stay plain');
-  assert.equal(texels[7], 255, 'the painted cell glows');
-  assert.ok(texels[4] > 0x7f, 'lighter than the commercial tint');
+  assert.deepEqual([...texels], [0, 4, 0], 'unchanged cells stay plain; the new zone flashes');
+  const shader = { uniforms: {}, fragmentShader: '#include <map_fragment>' };
+  flash.material.onBeforeCompile(shader);
+  const tints = shader.uniforms.zoneTints.value;
+  assert.equal(tints[0].w, 0);
+  assert.equal(tints[texels[1]].w, 1);
+  assert.ok(tints[texels[1]].x > 0.5, 'lighter than the commercial tint');
+  overlay.setZones(new Uint8Array([0, 3, 0]), layout, 2);
+  assert.deepEqual([...flash.material.map.image.data], [1, 0, 0]);
+  assert.deepEqual(tints[1].toArray(), [1, 1, 1, 1], 'unzoned cells flash white');
 
   assert.equal(overlay.animate(2 + FLASH_SECONDS / 2), true);
   assert.ok(flash.material.opacity > 0 && flash.material.opacity < 0.75);

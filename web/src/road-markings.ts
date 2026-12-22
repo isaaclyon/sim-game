@@ -1,5 +1,5 @@
 // Lane paint by road class, display only. The paint says which class a road is:
-// - main road (lane centres at ±1.5 and ±4.5 m, ADR 0063): double solid yellow centre line, a
+// - main road (lane centres at ±1.5 and ±4.5 m, ADR 0064): double solid yellow centre line, a
 //   dashed white line between the two lanes of each direction, solid white edge lines;
 // - street, tree-lined or not: one dashed yellow centre line;
 // - alley: no paint.
@@ -29,6 +29,7 @@ const EDGE_PAINT = new THREE.Color(MARKINGS.edge);
 /** Paint quads from `[ax, ay, bx, by, class]` per segment, with vertex colours. */
 export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry {
   const positions: number[] = [];
+  const indices: number[] = [];
   const rgb: number[] = [];
 
   // Junction radius per shared endpoint where three or more segments meet.
@@ -70,9 +71,10 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
       const [lo, hi] = [offset - width / 2, offset + width / 2];
       const at = (s: number, o: number) => [ax + ux * s - uz * o, 0, az + uz * s + ux * o];
       // Counterclockwise from above, like the road ribbons: front faces point up.
-      positions.push(...at(s0, hi), ...at(s1, hi), ...at(s0, lo));
-      positions.push(...at(s0, lo), ...at(s1, hi), ...at(s1, lo));
-      for (let v = 0; v < 6; v++) rgb.push(color.r, color.g, color.b);
+      const j = positions.length / 3;
+      positions.push(...at(s0, hi), ...at(s1, hi), ...at(s0, lo), ...at(s1, lo));
+      indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+      for (let v = 0; v < 4; v++) rgb.push(color.r, color.g, color.b);
     };
 
     if (cls === MAIN) {
@@ -89,6 +91,7 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
   }
 
   const geometry = new THREE.BufferGeometry();
+  geometry.setIndex(indices);
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   return geometry;

@@ -1,4 +1,4 @@
-//! Main roads with two tracks each way (ADR 0063).
+//! Main roads with two tracks each way (ADR 0064).
 use super::*;
 use crate::agents::AgentState;
 
@@ -55,7 +55,7 @@ fn a_busy_main_road_carries_far_more_than_one_lane_did() {
     waiting_to_enter(&mut world, IN_N, OUT_S, 60);
     waiting_to_enter(&mut world, IN_S, OUT_N, 60);
     run(&mut world, 300.0);
-    // With one lane each way, 256 of these cars got through (ADR 0063).
+    // With one lane each way, 256 of these cars got through (ADR 0064).
     let done = finished(&world, &main);
     assert!(done as f32 >= 1.7 * 256.0, "{done}");
 }

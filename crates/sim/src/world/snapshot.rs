@@ -8,7 +8,7 @@ use crate::snap::{self, Join};
 
 /// Distance from the road centreline to the middle of each lane, metres.
 const LANE_OFFSET: f32 = 2.0;
-/// The same for a main road's outer and inner tracks (ADR 0063).
+/// The same for a main road's outer and inner tracks (ADR 0064).
 const OUTER_OFFSET: f32 = 4.5;
 const INNER_OFFSET: f32 = 1.5;
 /// Walkers keep this far right of the centreline, just off the asphalt; wider on main roads.

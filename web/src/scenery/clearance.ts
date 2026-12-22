@@ -1,5 +1,5 @@
 // Where decorative scenery must give way: near roads, on zoned land and inside lots.
-import { inside, type Pt } from '../building-kit/polygon.ts';
+import { type Pt, rayCrosses } from '../building-kit/polygon.ts';
 import { roadHalfWidth } from '../road-widths.ts';
 
 const BUCKET = 48;
@@ -10,14 +10,33 @@ const key = (x: number, y: number) => x * 0x100000 + y;
 
 export class Clearance {
   private readonly roads = new Map<number, number[]>();
-  private segments: Float32Array = new Float32Array();
+  // Both scenery layers read the same immutable snapshots and spatial index.
+  private roadsVersion = 0;
+  private version = 0;
+  private roadData: Float32Array = new Float32Array();
+  private lotData: Float32Array = new Float32Array();
   private zones: Uint8Array | null = null;
   private layout: [number, number, number, number, number] = [0, 0, 1, 0, 0];
-  private lots = new Map<number, Pt[][]>();
+  private readonly lots = new Map<number, number[]>();
+
+  get segments() {
+    return this.roadData;
+  }
+  get rings() {
+    return this.lotData;
+  }
+  get revision() {
+    return this.version;
+  }
+  get roadRevision() {
+    return this.roadsVersion;
+  }
 
   /** `[ax, ay, bx, by, class]` per rendered road segment. */
   setRoads(segments: Float32Array) {
-    this.segments = segments;
+    this.roadData = segments;
+    this.roadsVersion++;
+    this.version++;
     this.roads.clear();
     for (let i = 0; i < segments.length; i += 5) {
       const [ax, ay, bx, by] = segments.subarray(i, i + 4);
@@ -34,25 +53,35 @@ export class Clearance {
   }
 
   setZones(cells: Uint8Array, layout: [number, number, number, number, number]) {
+    this.version++;
     this.zones = cells;
     this.layout = layout;
   }
 
   /** `[n, x0, y0, …]` per lot. */
   setLots(rings: Float32Array) {
+    this.lotData = rings;
+    this.version++;
     this.lots.clear();
-    for (let i = 0; i < rings.length; ) {
-      const n = rings[i];
-      const ring: Pt[] = [];
-      for (let k = 0; k < n; k++) ring.push([rings[i + 1 + 2 * k], rings[i + 2 + 2 * k]]);
-      i += 1 + 2 * n;
-      const xs = ring.map((p) => Math.floor(p[0] / BUCKET));
-      const ys = ring.map((p) => Math.floor(p[1] / BUCKET));
-      for (let x = Math.min(...xs); x <= Math.max(...xs); x++)
-        for (let y = Math.min(...ys); y <= Math.max(...ys); y++) {
+    for (let i = 0; i < rings.length; i += 1 + 2 * rings[i]) {
+      const end = i + 1 + 2 * rings[i];
+      let x0 = Infinity,
+        x1 = -Infinity,
+        y0 = Infinity,
+        y1 = -Infinity;
+      for (let k = i + 1; k < end; k += 2) {
+        const x = Math.floor(rings[k] / BUCKET);
+        const y = Math.floor(rings[k + 1] / BUCKET);
+        x0 = Math.min(x0, x);
+        x1 = Math.max(x1, x);
+        y0 = Math.min(y0, y);
+        y1 = Math.max(y1, y);
+      }
+      for (let x = x0; x <= x1; x++)
+        for (let y = y0; y <= y1; y++) {
           const list = this.lots.get(key(x, y));
-          if (list) list.push(ring);
-          else this.lots.set(key(x, y), [ring]);
+          if (list) list.push(i);
+          else this.lots.set(key(x, y), [i]);
         }
     }
   }
@@ -132,9 +161,34 @@ export class Clearance {
     return zone >= 1 && zone <= 4;
   }
 
-  inLot(x: number, y: number): boolean {
+  /** Offset in `rings` of the lot containing this point, or -1. Test the packed
+   * outlines in place: a whole district can hold hundreds of thousands of corners. */
+  lotAt(x: number, y: number): number {
     const list = this.lots.get(key(Math.floor(x / BUCKET), Math.floor(y / BUCKET)));
-    return !!list?.some((ring) => inside([x, y], ring));
+    if (!list) return -1;
+    const data = this.rings;
+    const point: Pt = [x, y];
+    const a: Pt = [0, 0],
+      b: Pt = [0, 0];
+    for (const i of list) {
+      const end = i + 1 + 2 * data[i];
+      a[0] = data[end - 2];
+      a[1] = data[end - 1];
+      let inside = false;
+      for (let k = i + 1; k < end; k += 2) {
+        b[0] = data[k];
+        b[1] = data[k + 1];
+        if (rayCrosses(point, a, b)) inside = !inside;
+        a[0] = b[0];
+        a[1] = b[1];
+      }
+      if (inside) return i;
+    }
+    return -1;
+  }
+
+  inLot(x: number, y: number): boolean {
+    return this.lotAt(x, y) >= 0;
   }
 
   /** True where wild scenery (woods, fields, meadow trees) may not stand. */

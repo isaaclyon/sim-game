@@ -8,7 +8,9 @@ const ALLEY = 2;
 
 /** Paint quads as `{ x0, x1, z0, z1 }` bounds, for roads along +x. */
 function quads(roads) {
-  const p = buildRoadMarkings(new Float32Array(roads.flat())).getAttribute('position');
+  const mesh = buildRoadMarkings(new Float32Array(roads.flat()));
+  assert.equal(mesh.getAttribute('position').count * 1.5, mesh.index.count);
+  const p = mesh.toNonIndexed().getAttribute('position');
   const out = [];
   for (let i = 0; i < (p?.count ?? 0); i += 6) {
     const xs = [];

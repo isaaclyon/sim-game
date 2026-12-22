@@ -1,4 +1,4 @@
-//! What a save holds about main roads' second track (ADR 0063), written after the world so the
+//! What a save holds about main roads' second track (ADR 0064), written after the world so the
 //! world itself is laid out as in earlier versions.
 
 use serde::{Deserialize, Serialize};
@@ -36,7 +36,7 @@ impl World {
     }
 
     /// Puts `tracks` back into a decoded world, before `validate`. The default puts every car
-    /// on its outer track, as saves before version 15 had them.
+    /// on its outer track, as saves before version 16 had them.
     pub(super) fn restore_tracks(&mut self, tracks: Tracks) -> Check {
         self.traffic.ensure_lanes(self.traffic.queues.len());
         let n = self.agents.len();

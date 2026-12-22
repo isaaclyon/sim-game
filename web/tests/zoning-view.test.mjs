@@ -7,8 +7,17 @@ test('zone colors and lot lines start hidden, even when new snapshots arrive', (
   const overlay = new ZoneOverlay();
   overlay.setZones(new Uint8Array([1]), [0, 0, 10, 1, 1]);
   overlay.setLots(new Float32Array([4, 0, 0, 10, 0, 10, 10, 0, 10]));
-  assert.equal(overlay.group.children.length, 2);
   assert.equal(overlay.group.visible, false);
+  const [zone] = overlay.group.children;
+  assert.equal(zone.material.map.image.data.byteLength, 1, 'one byte per cell');
+  assert.equal(overlay.group.children.length, 1, 'lot outlines stay packed');
+  overlay.setVisible(true);
+  const lots = overlay.group.children[1];
+  assert.equal(lots.geometry.getAttribute('position').count, 8);
+  overlay.setVisible(false);
+  assert.equal(lots.geometry.getAttribute('position'), undefined);
+  overlay.setVisible(true);
+  assert.equal(lots.geometry.getAttribute('position').count, 8);
 });
 
 test('every zoning brush, including unzone, shows zoning; leaving the tool hides it', async () => {

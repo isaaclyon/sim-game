@@ -2,6 +2,7 @@
 // A newly grown building rises on its own mesh inside scaffolding, in fresh pale materials,
 // then joins its tile. The rise is display only: the sim placed the building whole (ADR 0027).
 import * as THREE from 'three';
+import type { Level, SceneDetail } from '../scene-detail.ts';
 import { buildBuildingGeometry } from './index.ts';
 import { dropArraysOnUpload } from './mesh.ts';
 import type { Pt } from './polygon.ts';
@@ -38,6 +39,8 @@ interface Rising {
 }
 
 interface Tile {
+  level: Level;
+  extent: THREE.Box3;
   hash: number;
   mesh: THREE.Mesh;
   ids: number[];
@@ -84,8 +87,11 @@ export class BuildingLayer {
   private readonly material: THREE.Material;
   private readonly style?: Style;
 
+  private readonly view?: SceneDetail;
+
   /** Draws MeshBuilder's compact format, so a lit `material` needs `compactMaterial`. */
-  constructor(material: THREE.Material, style?: Style) {
+  constructor(material: THREE.Material, style?: Style, view?: SceneDetail) {
+    this.view = view;
     this.material = material;
     this.style = style;
   }
@@ -105,6 +111,7 @@ export class BuildingLayer {
     const [box, at] = [new THREE.Box3(), new THREE.Vector3()];
     const candidates: { distance: number; tile: Tile; b: number }[] = [];
     for (const tile of this.tiles.values()) {
+      if (tile.level === 'out') continue;
       const sphere = tile.mesh.geometry.boundingSphere;
       if (sphere && !local.intersectsSphere(sphere)) continue;
       for (let b = 0; b < tile.starts.length; b++) {
@@ -123,7 +130,7 @@ export class BuildingLayer {
       if (best && distance > best.distance) break;
       const o = tile.starts[b];
       const record = tile.records.subarray(o, o + 6 + 2 * tile.records[o + 5]);
-      probe.geometry = buildBuildingGeometry(record, this.style);
+      probe.geometry = buildBuildingGeometry(record, this.style, { far: tile.level === 'far' });
       const hit = ray.intersectObject(probe, false)[0];
       probe.geometry.dispose();
       if (hit && (!best || hit.distance < best.distance))
@@ -137,9 +144,9 @@ export class BuildingLayer {
     for (const tile of this.tiles.values()) {
       this.group.remove(tile.mesh);
       tile.mesh.geometry.dispose();
+      tile.mesh = this.tileMesh();
+      this.draw(tile, tile.level);
     }
-    this.tiles.clear();
-    if (this.last) this.update(this.last.data, this.last.ids);
   }
 
   /**
@@ -194,22 +201,63 @@ export class BuildingLayer {
         records.set(record, at);
         at += record.length;
       }
-      const geometry = buildBuildingGeometry(records, this.style, { compact: true });
-      const bounds = drawnBounds(geometry);
-      dropArraysOnUpload(geometry);
-      if (tile) {
-        tile.mesh.geometry.dispose();
-        tile.mesh.geometry = geometry;
-        Object.assign(tile, { hash, records, starts: offsets, bounds });
-      } else {
-        const mesh = new THREE.Mesh(geometry, this.material);
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
-        this.group.add(mesh);
-        this.tiles.set(key, { hash, mesh, ids: tileIds, records, starts: offsets, bounds });
+      const extent = new THREE.Box3();
+      const p = new THREE.Vector3();
+      for (const o of offsets) {
+        for (let j = o + 6; j < o + 6 + 2 * records[o + 5]; j += 2)
+          extent.expandByPoint(p.set(records[j], 0, records[j + 1]));
+        extent.max.y = Math.max(extent.max.y, records[o + 1]);
       }
+      extent.expandByScalar(32); // Overhangs, roof slopes and chimneys.
+      const next: Tile = {
+        hash,
+        mesh: tile?.mesh ?? this.tileMesh(),
+        ids: tileIds,
+        records,
+        starts: offsets,
+        extent,
+        level: 'out',
+        bounds: new Float32Array(),
+      };
+      this.tiles.set(key, next);
+      this.draw(next, this.view?.level(extent, tile?.level) ?? 'near');
     }
     this.known = present;
+  }
+
+  select() {
+    if (!this.view) return;
+    for (const tile of this.tiles.values()) {
+      const next = this.view.level(tile.extent, tile.level);
+      if (next === tile.level) continue;
+      if (next !== 'out' && tile.level !== 'out' && !this.view.canRefine()) continue;
+      this.draw(tile, next);
+    }
+  }
+
+  private tileMesh() {
+    const mesh = new THREE.Mesh(undefined, this.material);
+    mesh.castShadow = mesh.receiveShadow = true;
+    this.group.add(mesh);
+    return mesh;
+  }
+
+  private draw(tile: Tile, level: Level) {
+    const mesh = tile.mesh;
+    mesh.geometry.dispose();
+    tile.level = level;
+    mesh.visible = level !== 'out';
+    if (level === 'out') {
+      mesh.geometry = new THREE.BufferGeometry();
+      tile.bounds = new Float32Array();
+      return;
+    }
+    mesh.geometry = buildBuildingGeometry(tile.records, this.style, {
+      compact: true,
+      far: level === 'far',
+    });
+    tile.bounds = drawnBounds(mesh.geometry);
+    dropArraysOnUpload(mesh.geometry);
   }
 
   /** Advances rising buildings to `now` (seconds); true while any is still rising. */

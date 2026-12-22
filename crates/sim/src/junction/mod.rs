@@ -27,7 +27,7 @@ pub const JUNCTION_RADIUS: f32 = 8.0;
 /// Angular offset of a lane's end from its road's centreline on the junction circle, radians.
 /// Right-hand traffic: arriving lanes sit counter-clockwise of the road, leaving lanes clockwise.
 const LANE_ANGLE: f32 = 0.2;
-/// The same for a main road's outer and inner tracks (ADR 0063). Only their order around the
+/// The same for a main road's outer and inner tracks (ADR 0064). Only their order around the
 /// circle matters.
 const OUTER_ANGLE: f32 = 0.25;
 const INNER_ANGLE: f32 = 0.1;
@@ -71,7 +71,7 @@ struct Crossing {
     from: LaneId,
     to: LaneId,
     until: u64,
-    /// The tracks of `from` and `to` (ADR 0063), saved after the world (`persist::tracks`).
+    /// The tracks of `from` and `to` (ADR 0064), saved after the world (`persist::tracks`).
     #[serde(skip)]
     inner: [bool; 2],
 }

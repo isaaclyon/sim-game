@@ -1,4 +1,4 @@
-# 0063. Main roads have two lanes each way
+# 0064. Main roads have two lanes each way
 
 - Status: Accepted
 - Date: 2026-12-21
@@ -56,8 +56,8 @@ Baselines on `846d92a` plus ADR 0062, seed 1, native, Apple Silicon:
   its tracks. The traffic view's jam is divided the same way.
 - **Changing class keeps cars** (ADR 0048). A main road made into a street merges its two queues
   by position, cars already cleared to cross first. Cars that overlap wait until there is space.
-- **Saves:** version 15 adds the inner queues, each car's track and each reservation's tracks as
-  a section after the world, as the town name is (ADR 0061). Versions 12 to 14 still load, with
+- **Saves:** version 16 adds the inner queues, each car's track and each reservation's tracks as
+  a section after the world, as the town name is (ADR 0061). Versions 12 to 15 still load, with
   every car in the outer track. The tracks are hashed.
 - **Snapshots keep their format.** A car's position already includes its distance from the
   centreline. The page only paints the new lane lines.

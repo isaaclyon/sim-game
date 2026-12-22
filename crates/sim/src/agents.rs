@@ -45,7 +45,7 @@ pub struct Agents {
     pub stuck_ticks: Vec<u16>,
     /// Allowed through the junction at the end of the current lane.
     pub cleared: Vec<bool>,
-    /// Driving on its lane's inner track (ADR 0063). Rebuilt from the queues on load.
+    /// Driving on its lane's inner track (ADR 0064). Rebuilt from the queues on load.
     #[serde(skip)]
     pub inner: Vec<bool>,
     /// Cleared to cross into the next lane's inner track, which its reservation holds. Saved
