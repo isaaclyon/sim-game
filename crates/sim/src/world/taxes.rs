@@ -84,9 +84,27 @@ impl World {
         (homes, jobs)
     }
 
-    /// What building `b` pays, as in `tax_by_building`.
+    /// What building `b` pays, as in `tax_by_building`, looking only at who lives or works
+    /// there: the inspector reads it every frame.
     pub(super) fn building_tax(&self, b: BuildingId) -> (u32, u32) {
-        self.tax_by_building()[b as usize]
+        let people = &self.citizens;
+        if let Some(land) = self.home_land(b) {
+            // Homes are appended in building ID order, as in `building_info`.
+            let start = self.homes.building.partition_point(|&home| home < b);
+            let end = self.homes.building.partition_point(|&home| home <= b);
+            let adults = (start..end)
+                .filter_map(|h| self.homes.household[h])
+                .filter(|&hh| self.households.active[hh as usize])
+                .flat_map(|hh| &self.households.members[hh as usize])
+                .filter(|&&c| people.active[c as usize] && !people.child[c as usize])
+                .count() as u32;
+            return (adults * home_rate(land), adults);
+        }
+        (people.job.iter().enumerate())
+            .filter(|&(i, &job)| job == Some(b) && people.active[i])
+            .fold((0, 0), |(cents, jobs), (i, _)| {
+                (cents + JOB_TAX[people.education[i] as usize], jobs + 1)
+            })
     }
 
     /// Land value under home `b`, `0..=255`; None for anything else.
@@ -220,17 +238,15 @@ impl World {
         }
     }
 
-    /// `[level, n, x0, y0, …]` per standing building on a lot, in ID order: what each adult or
+    /// `[level, n, x0, y0, …]` per standing building, in ID order: what each adult or
     /// filled job there pays, 0 = the least a home or job can to 1 = the most, -1 = nobody
-    /// pays; then its lot's outline point count and points. Read-only.
+    /// pays; then the outline point count and points of its lot, or of a
+    /// school's site. Read-only.
     pub fn write_tax_map(&self, out: &mut Vec<f32>) {
         out.clear();
         let tax = self.tax_by_building();
         for b in self.buildings.active_buildings() {
             let i = b as usize;
-            if self.buildings.lot[i] == NO_LOT {
-                continue;
-            }
             let (least, most) = if is_home(self.buildings.zone[i]) {
                 HOME_TAX
             } else {
@@ -242,9 +258,15 @@ impl World {
             } else {
                 (cents as f32 / payers as f32 - least as f32) / (most - least) as f32
             };
-            let ring = self.lots.outline(self.buildings.lot[i]);
-            out.extend([level, ring.len() as f32]);
-            out.extend(ring.iter().flat_map(|p| [p.0, p.1]));
+            let mut outline = |ring: &[crate::geometry::Point]| {
+                out.extend([level, ring.len() as f32]);
+                out.extend(ring.iter().flat_map(|p| [p.0, p.1]));
+            };
+            if self.buildings.lot[i] != NO_LOT {
+                outline(self.lots.outline(self.buildings.lot[i]));
+            } else if let Some(s) = self.schools.of_building(b) {
+                outline(&self.schools.footprint(s).ring());
+            }
         }
     }
 }

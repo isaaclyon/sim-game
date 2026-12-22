@@ -135,8 +135,19 @@ fn each_kind_of_school_raises_a_home_once() {
 
 #[test]
 fn the_tax_map_covers_every_building_and_reading_changes_nothing() {
-    let w = town(Zone::CommercialLow);
+    let mut w = town(Zone::CommercialLow);
+    assert!(w.apply(Command::PlaceSchool {
+        kind: SchoolKind::Primary,
+        x: 420.0,
+        y: 140.0
+    }));
+    advance(&mut w, 200);
     let hash = w.state_hash();
+    for (b, &tax) in w.tax_by_building().iter().enumerate() {
+        if w.buildings.active[b] {
+            assert_eq!(w.building_tax(b as u32), tax, "building {b}");
+        }
+    }
     let mut out = Vec::new();
     w.write_tax_map(&mut out);
     let (mut i, mut buildings) = (0, 0);
