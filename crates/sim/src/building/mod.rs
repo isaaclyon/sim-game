@@ -5,6 +5,7 @@
 //! at once; a lot's replacement building gets a fresh design (ADR 0045).
 use serde::{Deserialize, Serialize};
 mod footprint;
+mod tower;
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -101,6 +102,9 @@ impl Buildings {
                 continue;
             }
             let zone = lots.zone(l as LotId, zones);
+            if zone != Zone::CommercialHigh {
+                self.forget_tower(l);
+            }
             if zone == Zone::None {
                 self.due[l] = None;
             } else if self.due[l].is_none_or(|(_, old, _)| old != zone) {
@@ -140,6 +144,23 @@ impl Buildings {
         dt: f32,
         seed: u64,
     ) -> bool {
+        let removed = self.burn(building, lots, zones, tick, dt, seed);
+        if removed {
+            self.forget_tower(self.lot[building as usize] as usize);
+        }
+        removed
+    }
+
+    /// As `remove`, for a building lost to fire: a store tower's lot remembers it.
+    pub(crate) fn burn(
+        &mut self,
+        building: BuildingId,
+        lots: &Lots,
+        zones: &ZoneGrid,
+        tick: u64,
+        dt: f32,
+        seed: u64,
+    ) -> bool {
         let b = building as usize;
         let l = self.lot[b] as usize;
         if !self.active[b] || self.lot[b] == NO_LOT || self.owner[l] != Some(building) {
@@ -148,6 +169,9 @@ impl Buildings {
         self.active[b] = false;
         self.version = self.version.wrapping_add(1);
         let zone = lots.zone(l as LotId, zones);
+        if zone != Zone::CommercialHigh {
+            self.forget_tower(l);
+        }
         if lots.active[l] && zone != Zone::None {
             self.schedule(l, zone, tick, dt, seed);
         }
@@ -226,6 +250,9 @@ impl Buildings {
         let mut rng = Rng::new(seed.wrapping_add(lot as u64) ^ previous);
         // The first draw sets growth time; use the next so height is independent.
         rng.next_u64();
+        // A burnt store tower returns on the whole lot, as tall as it was.
+        let tower =
+            self.owner[l].filter(|&b| zone == Zone::CommercialHigh && self.is_store_tower(b));
         let height = match zone {
             Zone::ResidentialLow => 3.0 * (1 + rng.below(2)) as f32,
             Zone::ResidentialHigh => 3.0 * (4 + rng.below(5)) as f32,
@@ -237,7 +264,10 @@ impl Buildings {
                 }
             }
             // One or two tall shop floors (ADR 0075); cities saved before then have towers.
-            Zone::CommercialHigh => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
+            Zone::CommercialHigh => match tower {
+                Some(b) => self.height[b as usize],
+                None => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
+            },
             Zone::Office => 4.0 * (3 + rng.below(5)) as f32,
             // Shops, then three to six floors of flats.
             Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
@@ -265,7 +295,9 @@ impl Buildings {
         } else {
             0
         };
-        let ring = footprint::make(lots, lot, roads, zone, &mut rng)?;
+        // Offices have the shape store towers had.
+        let shape = tower.map_or(zone, |_| Zone::Office);
+        let ring = footprint::make(lots, lot, roads, shape, &mut rng)?;
         Some(Plan {
             lot,
             zone,

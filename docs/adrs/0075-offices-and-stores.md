@@ -27,8 +27,13 @@ shop.
 - **Offices have their own demand bar**, shown once the village is a town. A shared bar could not say
   "enough shops, too few offices", which is the usual state of a town.
 - **Standing store towers stay stores**, with their jobs, staff and looks. Nothing closes on load. A
-  tower whose lot is painted as offices becomes one at once and keeps its staff. One that burns down
-  or is demolished grows back as a store of today.
+  tower whose lot is painted as offices becomes one at once and keeps its staff. One that burns
+  down grows back as a tower of the same height, so an existing town holds its jobs. One the player
+  bulldozes, builds over or repaints as anything but offices is gone for good: the next store there is
+  a store of today.
+- **The lot's last building is the memory.** Its record is already saved, so a burnt tower needs no new
+  field. When the player clears or repaints the lot, the record of the lost tower is cut to the height of
+  a store of today. A lot bulldozed in the older build and still empty on load counts as burnt.
 - **The save layout is unchanged** (version 19). Office jobs and schooled adults are counted again on
   load. A build from before this change refuses a city with an office zone in it.
 
@@ -68,19 +73,20 @@ as before. "With offices" adds offices, and more store blocks, on land the other
 
 The "before" cities, saved by the last build without offices and played four more days:
 
-| | Old build | This build |
-|---|---|---|
-| Population | 28,448 | 28,340 |
-| Jobs filled | 18,370 | 17,427 |
-| Jobs in stores (9,929 at the start) | 9,840 | 8,124 |
-| Unemployment | 0.2% | 4.8% |
+| | Old build | This build | If burnt towers became small stores |
+|---|---|---|---|
+| Population | 28,448 | 28,877 | 28,340 |
+| Jobs filled | 18,370 | 18,660 | 17,427 |
+| Jobs in stores (9,929 at the start) | 9,840 | 9,790 | 8,124 |
+| Unemployment | 0.2% | 0.3% | 4.8% |
+
+The last column was tried first and dropped: it cost an untouched town 18% of its store jobs.
 
 ## Consequences
 
 - A new town that relied on a few blocks of stores for work needs offices or more industry. Without
   them it stops about a third smaller. The sign asks for offices.
-- An old city loses jobs as burnt towers grow back as small stores: 18% of its store jobs in four days
-  in these towns. Painting the tower blocks as offices stops it, and fire stations should slow it.
+- An old city keeps store towers that a new one cannot build, until the player clears or repaints them.
 - Offices bring the traffic that store towers did, and shops now need land of their own. The town with
   offices was slightly less happy, with longer commutes.
 - Flats over shops give as many shop jobs as stores and homes too, so stores are the cheaper choice in

@@ -86,7 +86,7 @@ impl World {
         self.drop_fire(f);
         let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
         self.buildings
-            .remove(b, &self.lots, &self.zones, tick, dt, seed);
+            .burn(b, &self.lots, &self.zones, tick, dt, seed);
         let until = tick + self.secs_to_ticks(RUIN_S);
         self.fire.ruin_lot.push(lot);
         self.fire.ruin_until.push(until);

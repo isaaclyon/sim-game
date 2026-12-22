@@ -66,7 +66,7 @@ impl World {
                 continue;
             }
             let zone = self.lots.zone(lot, &self.zones);
-            if zone == Zone::Office && self.is_store_tower(b) {
+            if zone == Zone::Office && self.buildings.is_store_tower(b as BuildingId) {
                 self.turn_into_offices(b);
             }
             let matches = zone == self.buildings.zone[b];
@@ -86,12 +86,6 @@ impl World {
         if started {
             self.release_closing_jobs();
         }
-    }
-
-    /// Whether `b` is a store built when stores were towers: taller than any built today.
-    fn is_store_tower(&self, b: usize) -> bool {
-        self.buildings.zone[b] == Zone::CommercialHigh
-            && self.buildings.height[b] > crate::building::STORE_MAX_HEIGHT
     }
 
     /// Its staff keep their jobs; people out shopping there finish their visit.
