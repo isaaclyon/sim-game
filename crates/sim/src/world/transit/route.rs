@@ -6,6 +6,7 @@ use std::collections::BinaryHeap;
 
 use super::{StopId, Transit};
 use crate::frontage::frontage;
+use crate::geometry::Point;
 use crate::road::{LaneId, RoadNetwork};
 
 /// Buses keep this far from either end of a road, clear of the stop line, metres. Shorter roads
@@ -148,7 +149,7 @@ fn halt(net: &RoadNetwork, lane: LaneId, offset: f32) -> f32 {
 /// The road beside point `p` and how far along it, if a bus can stop there.
 pub(super) fn stand(
     net: &RoadNetwork,
-    p: crate::geometry::Point,
+    p: Point,
     reach: f32,
 ) -> Option<(crate::frontage::Frontage, f32)> {
     let f = frontage(net, p, reach)?;
@@ -159,6 +160,19 @@ pub(super) fn stand(
     }
     let offset = net.road_offset(f.road, f.on);
     Some((f, offset.clamp(END_CLEAR, len - END_CLEAR)))
+}
+
+/// The place `offset` metres along `road`'s first lane, and the way a stop there faces: across
+/// the road, from the side that `front` faces from.
+pub(super) fn place(net: &RoadNetwork, road: u32, offset: f32, front: Point) -> (Point, Point) {
+    let (sin, cos) = net.lane_heading(road * 2, offset).sin_cos();
+    let side = if front.1 * cos - front.0 * sin < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let on = net.lane_point(road * 2, offset, 0.0);
+    (on, (-sin * side, cos * side))
 }
 
 /// The round trip over `stops`, each with its road and the distance along it. `None` for fewer

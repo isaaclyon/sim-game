@@ -100,12 +100,22 @@ impl World {
     }
 
     /// Whether each piece in `restore` fits where it stood once the roads are `net`, by the
-    /// checks placing it by hand passes. Money is the caller's.
-    pub(super) fn pieces_fit(&self, net: &RoadNetwork, restore: &[Record]) -> bool {
+    /// checks placing it by hand passes, with the pieces `going` removed. Money is the caller's.
+    pub(super) fn pieces_fit(
+        &self,
+        net: &RoadNetwork,
+        going: &[Piece],
+        restore: &[Record],
+    ) -> bool {
+        let stop = |p: &Piece| match *p {
+            Piece::Stop(s) => Some(s),
+            _ => None,
+        };
+        let stops: Vec<u32> = going.iter().filter_map(stop).collect();
         restore.iter().all(|&record| match record {
             Record::Road(_) => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
-            Record::Stop { line, on, .. } => self.stop_fits(net, line, on),
+            Record::Stop { line, on, .. } => self.stop_fits(net, line, on, &stops),
             Record::Plant { kind, .. } => {
                 let at = footprint(record).expect("a plant has a footprint");
                 self.spot_fits_on(net, at, kind == PlantKind::Coal)

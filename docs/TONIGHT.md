@@ -98,3 +98,6 @@ planned them.
   inside the garden. They stand behind the pavement now, everywhere.
 - Left: no transfers between lines, children do not ride, a line cannot be reordered in the
   middle, and there are no fares. Trams would build on the same lines.
+- A review ran the busy town for longer and found a bus going round a jam sometimes called at its
+  stop from the wrong street. It also found stops left standing in a junction built on top of
+  them, and stops at a bend turned the wrong way. All three fixed, with tests.

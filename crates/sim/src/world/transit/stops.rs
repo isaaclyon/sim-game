@@ -14,6 +14,8 @@ const LINE_GAP: f32 = 40.0;
 const STOP_GAP: f32 = 12.0;
 /// A click this close to a stop's kerb means it, metres.
 const PICK: f32 = 5.5;
+/// A stop this near the place its road has for it stays where it is, metres.
+const STAYS: f32 = 0.5;
 /// How far the kerb is from the middle of a road, metres.
 const KERB: f32 = 4.0;
 const MAIN_KERB: f32 = 6.0;
@@ -28,19 +30,27 @@ impl World {
             return None;
         }
         let (mut f, offset) = route::stand(&self.roads, (x, y), STOP_REACH)?;
-        f.on = self.roads.lane_point(f.road * 2, offset, 0.0);
-        self.stop_fits(&self.roads, line, f.on).then_some(f)
+        (f.on, f.front) = route::place(&self.roads, f.road, offset, f.front);
+        self.stop_fits(&self.roads, line, f.on, &[]).then_some(f)
     }
 
     /// Whether `line` can have a stop at the point on one of the roads `net`: not full, and
-    /// clear of others.
-    pub(in crate::world) fn stop_fits(&self, net: &RoadNetwork, line: LineId, on: Point) -> bool {
+    /// clear of others. The stops `going` are about to be removed.
+    pub(in crate::world) fn stop_fits(
+        &self,
+        net: &RoadNetwork,
+        line: LineId,
+        on: Point,
+        going: &[StopId],
+    ) -> bool {
         let t = &self.transit;
-        let full = (t.lines.get(line as usize)).is_some_and(|l| l.len() >= MAX_STOPS);
+        let stays = |s: &StopId| !going.contains(s);
+        let full = (t.lines.get(line as usize))
+            .is_some_and(|l| l.iter().copied().filter(stays).count() >= MAX_STOPS);
         !full
             && line as usize <= t.lines.len()
             && route::stand(net, on, ON_ROAD).is_some()
-            && self.active_stops().all(|s| {
+            && self.active_stops().filter(stays).all(|s| {
                 let gap = if t.line_of[s as usize] == line {
                     LINE_GAP
                 } else {
@@ -114,13 +124,25 @@ impl World {
         self.refresh_upkeep();
     }
 
-    /// Removes stops whose road is gone, closed to cars or too short now.
+    /// Removes stops whose road is gone, closed to cars or too short now, and moves those too
+    /// near a new junction along their road.
     pub(in crate::world) fn drop_lost_stops(&mut self) {
-        let lost: Vec<StopId> = (self.active_stops())
-            .filter(|&s| route::stand(&self.roads, self.transit.point(s), ON_ROAD).is_none())
-            .collect();
-        for s in lost {
+        let stops: Vec<StopId> = self.active_stops().collect();
+        for s in stops {
+            let t = &self.transit;
+            let (was, line) = (t.point(s), t.line_of(s));
+            let to = route::stand(&self.roads, was, ON_ROAD).map(|(f, offset)| {
+                let front = (t.fx[s as usize], t.fy[s as usize]);
+                route::place(&self.roads, f.road, offset, front)
+            });
+            if to.is_some_and(|(on, _)| dist(on, was) < STAYS) {
+                continue;
+            }
+            let index = (t.lines[line as usize].iter().position(|&o| o == s)).unwrap_or(0);
             self.remove_stop(s);
+            if let Some((on, front)) = to {
+                self.add_stop(line, index, on, front);
+            }
         }
     }
 

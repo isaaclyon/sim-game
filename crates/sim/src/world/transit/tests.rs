@@ -1,5 +1,6 @@
 //! Bus lines (ADR 0069).
 use super::*;
+use crate::geometry::{Point, dist};
 use crate::rng::Rng;
 use crate::road::{RoadClass, RoadNetwork};
 use crate::world::World;
@@ -51,6 +52,14 @@ fn count(w: &World, state: AgentState) -> usize {
     w.agents.state.iter().filter(|&&s| s == state).count()
 }
 
+/// Bus `b` stands on the lane its line calls at its stop on.
+fn assert_at_its_stop(w: &World, b: usize) {
+    let bus = &w.transit.buses[b];
+    let trip = w.transit.loops[bus.line as usize].as_ref().unwrap();
+    let visit = trip.visits[trip.find(bus.stop, bus.back).unwrap()];
+    assert_eq!(w.agents.lane[bus.agent as usize], visit.lane);
+}
+
 /// Saving checks every invariant on the way back in, and nothing derived may matter.
 fn assert_saves(w: &World) -> World {
     let mut loaded = World::load(&w.save().unwrap()).unwrap();
@@ -86,6 +95,7 @@ fn a_line_runs_from_its_second_stop_and_buses_call_at_every_stop() {
         let b = &w.transit.buses[0];
         if b.task == Task::Stopped && was != Task::Stopped {
             calls[b.stop as usize] += 1;
+            assert_at_its_stop(&w, 0);
         }
         was = b.task;
     }
@@ -314,9 +324,93 @@ fn a_line_to_a_dead_end_turns_round_there() {
         let b = &w.transit.buses[0];
         if b.task == Task::Stopped && was != Task::Stopped {
             calls[b.stop as usize] += 1;
+            assert_at_its_stop(&w, 0);
         }
         was = b.task;
     }
     assert!(calls.iter().all(|&n| n >= 2), "{calls:?}");
     assert_eq!(w.stats().despawned_stuck, 0);
+}
+
+#[test]
+fn a_bus_going_round_a_jam_still_comes_to_its_own_stop() {
+    let mut w = town();
+    crosstown(&mut w);
+    let mut detoured = 0;
+    for _ in 0..20_000 {
+        w.tick();
+        for b in 0..w.transit.buses.len() {
+            let a = w.transit.buses[b].agent as usize;
+            if w.transit.buses[b].task == Task::Stopped {
+                assert_at_its_stop(&w, b);
+                continue;
+            }
+            let i = w.agents.path_idx[a] as usize;
+            if w.agents.state[a] != AgentState::Driving || i + 1 >= w.agents.path[a].len() {
+                continue;
+            }
+            // As if the lane ahead were jammed.
+            let (lane, next) = (w.agents.path[a][i], w.agents.path[a][i + 1]);
+            if !w.agents.cleared[a] && w.totals.tick.is_multiple_of(100) {
+                let before = w.totals.detours;
+                w.try_detour(a as u32, lane, next);
+                detoured += w.totals.detours - before;
+            }
+        }
+    }
+    assert!(detoured > 5, "{detoured}");
+}
+
+#[test]
+fn a_new_junction_at_a_stop_moves_it_along_and_undo_puts_it_back() {
+    let mut w = World::new(Config::default(), RoadNetwork::default(), Rng::new(1));
+    let road = |bx, by, ax| Command::BuildRoad {
+        ax,
+        ay: 0.0,
+        bx,
+        by,
+        class: RoadClass::Street,
+    };
+    assert!(w.apply(road(400.0, 0.0, 0.0)));
+    for x in [40.0, 100.0, 300.0] {
+        assert!(stop(&mut w, 0, x, 5.0));
+    }
+    let places = |w: &World| -> Vec<Point> {
+        (w.transit.lines[0].iter())
+            .map(|&s| w.transit.point(s))
+            .collect()
+    };
+    assert!(w.apply(road(100.0, 150.0, 100.0)));
+    let moved = places(&w);
+    assert!(
+        (dist(moved[1], (100.0, 0.0)) - 12.0).abs() < 0.1,
+        "{moved:?}"
+    );
+    assert_eq!((moved[0], moved[2]), ((40.0, 0.0), (300.0, 0.0)));
+    let kerb = w.transit.kerb(&w.roads, w.transit.lines[0][1]);
+    assert!(kerb.1 > 3.0, "on the side it was on: {kerb:?}");
+    assert_saves(&w);
+    assert!(w.apply(Command::Undo));
+    assert_eq!(places(&w)[1], (100.0, 0.0));
+    assert!(w.apply(Command::Redo));
+    assert_eq!(places(&w), moved);
+}
+
+#[test]
+fn a_stop_pushed_along_a_bend_faces_the_road_where_it_stands() {
+    let mut w = World::new(Config::default(), RoadNetwork::default(), Rng::new(1));
+    assert!(w.apply(Command::BuildCurve {
+        ax: 0.0,
+        ay: 0.0,
+        cx: 40.0,
+        cy: 0.0,
+        bx: 40.0,
+        by: 40.0,
+        class: RoadClass::Street,
+        chain: false,
+    }));
+    let f = w.stop_spot(0, 0.0, 5.0).unwrap();
+    let heading = w.roads.lane_heading(f.road * 2, 12.0);
+    let along = f.front.0 * heading.cos() + f.front.1 * heading.sin();
+    assert!(along.abs() < 0.01 && f.front.1 < 0.0, "{f:?}");
 }

@@ -32,7 +32,8 @@ along one street, and people without a car need a way to jobs far from home.
 - **Jobs and shops along a line are in reach** of people without a car.
 - **Nobody waits for ever.** After 15 minutes at a stop they go another way and stay off buses for
   a day. Time on a bus or waiting counts half toward a long commute (ADR 0058).
-- **Edits are gentle.** Bulldozing a stop or its road shortens the line; people bound for it choose
+- **Edits are gentle.** A new junction at a stop moves the stop along to where buses can stand
+  clear of it. Bulldozing a stop or its road shortens the line; people bound for it choose
   again, and riders get off at the next stop. All of it can be undone.
 
 Stops, lines, buses, riders and queues are saved and hashed. A city without lines hashes as before.
