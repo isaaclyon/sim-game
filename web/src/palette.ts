@@ -2,6 +2,16 @@
 // Building colours live in `building-kit/style.ts`.
 
 export const SKY = 0xd9e4e6;
+/** The sky above the horizon colour; triples are day, twilight and night. */
+export const SKY_LOOK = {
+  dusk: 0xefbd98,
+  zenith: [0x5f9fd0, 0x6f7fb0, 0x050a18],
+  cloudLit: [0xffffff, 0xffd3ac, 0x2c3a58],
+  cloudShade: [0xb9cbd8, 0xa78796, 0x141d34],
+  sun: 0xfff6dc,
+  glow: 0xff9a52,
+  moon: 0xe9eef5,
+} satisfies Record<string, number | [number, number, number]>;
 export const LIGHT = {
   sky: 0xdce8ee,
   groundBounce: 0xa39878,

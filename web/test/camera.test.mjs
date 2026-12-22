@@ -9,6 +9,8 @@ import {
   KEY_PAN_SPEED,
   KEY_TURN_SPEED,
   KeyCamera,
+  limitTilt,
+  maxTilt,
   panAlongGround,
   turnAroundTarget,
 } from '../src/camera.ts';
@@ -250,4 +252,32 @@ test('following eases onto the car without transitions, keeping zoom and angle',
   assert.equal(waiting, 0, 'no camera transitions pile up');
   assert.ok(Math.abs(c.azimuthAngle - azimuth) < 1e-9 && Math.abs(c.polarAngle - polar) < 1e-9);
   assert.ok(Math.abs(c.distance - distance) < 1e-6);
+});
+
+test('the view may tilt to street level up close and less from afar', () => {
+  const degrees = (d) => THREE.MathUtils.radToDeg(maxTilt(d));
+  assert.ok(Math.abs(degrees(100) - 85) < 1e-6);
+  assert.ok(Math.abs(degrees(8000) - 70) < 1e-6);
+  for (let d = 0; d < 5000; d += 50) assert.ok(maxTilt(d + 50) <= maxTilt(d));
+});
+
+test('zooming out of a low view lifts it with the limit, and then settles', () => {
+  const { c } = controls(0.4, 1);
+  c.minDistance = 30;
+  c.maxDistance = 16000;
+  c.dollyTo(200, false);
+  limitTilt(c);
+  c.rotateTo(0.4, 1.5, false);
+  c.update(0);
+  assert.ok(c.polarAngle > 1.4);
+  c.dollyTo(6000, true);
+  for (let i = 0; i < 600; i++) {
+    limitTilt(c);
+    assert.ok(c.polarAngle <= maxTilt(c.distance) + 1e-6);
+    c.update(1 / 60);
+  }
+  assert.equal(limitTilt(c), false);
+  assert.equal(c.update(1 / 60), false, 'settled');
+  assert.ok(Math.abs(c.polarAngle - maxTilt(6000)) < 1e-3);
+  assert.ok(Math.abs(c.azimuthAngle - 0.4) < 1e-6, 'heading unchanged');
 });

@@ -105,6 +105,10 @@ The point where the toy starts to look like a place.
   Low-density commerce now grows small, shallow shops, mostly one storey, with individual
   doors and awnings, varied roof forms, planted rear space and occasional attached pairs;
   high-density commerce keeps full-lot buildings ([ADR 0031](adrs/0031-small-low-density-shops.md)).
+- Sky and horizon (implemented): a sky that follows the game clock, with sun, moon, stars and
+  drifting clouds, over rolling hills that carry on past the map until they fade into haze.
+  Display only: the hills cannot be built on. The camera tilts down to street level when
+  zoomed in, so the sky shows.
 - Lot scenery (implemented): hide zoning colors outside zoning
   mode. Developed lots get display-only outdoor details in the existing low-poly style:
   green, varied house gardens and paths, planted shop entrances and paved factory service
