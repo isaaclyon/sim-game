@@ -313,3 +313,27 @@ fn nobody_stays_stuck_when_a_street_cuts_off_where_they_drove() {
         assert!(w.totals.paths_failed - failed < 20, "nobody keeps trying");
     }
 }
+
+#[test]
+fn a_street_turned_one_way_right_after_loading_plays_out_the_same() {
+    let mut w = small_world(1);
+    w.spawn_agents(3_000);
+    let mut rng = Rng::new(4);
+    for _ in 0..6 {
+        for _ in 0..200 {
+            w.tick();
+        }
+        let mut loaded = World::load(&w.save().unwrap()).unwrap();
+        let streets: Vec<_> = (w.roads.active_roads())
+            .filter(|&r| w.roads.road_class(r) == RoadClass::Street)
+            .collect();
+        let road = streets[rng.below(streets.len() as u32) as usize];
+        let (x, y) = w.roads.lane_point(2 * road, 40.0, 0.0);
+        assert!(w.apply(click(x, y)) && loaded.apply(click(x, y)));
+        for _ in 0..300 {
+            w.tick();
+            loaded.tick();
+        }
+        assert_eq!(loaded.state_hash(), w.state_hash());
+    }
+}

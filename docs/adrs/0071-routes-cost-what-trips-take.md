@@ -81,7 +81,8 @@ where more cars are moving.
   end, so there is no better way to find, and turn costs spread its cars a little less.
 - The figures were fitted to the junction rules as they are. A change to signal timing or right of
   way may need them measured again.
-- Fire trucks pay the same waits when they choose a route, though they do not stop for lights.
+- Fire trucks pay the same waits when they choose a route, though they do not stop for lights, and going
+  out each has a fixed taste for turns, as drivers do.
 - Drivers still choose once, when they set off. Only a full lane makes them think again.
 
 ## Rejected

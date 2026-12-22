@@ -30,6 +30,8 @@ impl World {
         if !self.roads.has_closed_lanes() {
             return;
         }
+        // Not saved, so an edit just after loading would find none.
+        self.measure_queues();
         let mut route = Vec::new();
         for agent in 0..self.agents.len() as AgentId {
             let a = agent as usize;

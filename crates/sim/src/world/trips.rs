@@ -117,7 +117,7 @@ impl World {
     /// Works out what the cars on each lane cost whoever joins it (ADR 0071), for `plan_paths`
     /// and detours. The search shares it between a main road's tracks. Reads the cars in memory
     /// order: at LA size, going lane by lane costs several times as much.
-    pub(super) fn measure_queues(&mut self) {
+    pub(in crate::world) fn measure_queues(&mut self) {
         self.lane_delay.clear();
         self.lane_delay.resize(self.roads.lane_count(), 0.0);
         let agents = &self.agents;
