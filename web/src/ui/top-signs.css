@@ -1,0 +1,145 @@
+/* The signs across the top: the green one says when, who and how much; the blue one says what
+   the town wants and opens the views and the menu. */
+.top-signs {
+  position: fixed;
+  top: 18px;
+  left: 20px;
+  right: 20px;
+  z-index: 10;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  pointer-events: none;
+}
+.top-signs > * {
+  pointer-events: auto;
+}
+.top-signs .sign {
+  display: flex;
+  align-items: center;
+  height: 66px;
+  white-space: nowrap;
+}
+.city-sign {
+  gap: 20px;
+  padding: 0 16px 0 24px;
+}
+.wants-sign {
+  gap: 6px;
+  margin-left: auto;
+  padding: 0 14px 0 14px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.15;
+}
+button.stack {
+  height: 48px;
+  padding: 2px 10px 0;
+  border-radius: 7px;
+}
+button.stack:hover,
+button.stack[aria-expanded="true"] {
+  background: var(--lit);
+}
+.big {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.medium {
+  font-size: 17px;
+  font-weight: 800;
+}
+.small,
+.quiet {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.quiet {
+  max-width: min(250px, 32vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0 -8px;
+  padding: 2px 8px 0;
+  border-radius: 6px;
+}
+.quiet:hover,
+.quiet[aria-expanded="true"] {
+  background: var(--lit);
+  color: var(--white);
+}
+/* A town in debt: the money goes red, like any stop. */
+#wants-label {
+  max-width: min(200px, 40vw);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#money.warning {
+  background: var(--red);
+}
+#money.warning .small {
+  color: var(--white);
+}
+
+/* The speed in force is a round speed-limit sign. */
+.speeds {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.speeds button {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  box-sizing: border-box;
+  padding-top: 2px;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 800;
+}
+.speeds button#speed-0 {
+  padding-top: 0;
+}
+.speeds button:hover {
+  background: var(--lit);
+}
+.speeds button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 4px var(--red);
+}
+
+/* Only a failed save shows here; the menu has the rest. */
+.save-badge {
+  max-width: 260px;
+  height: 38px;
+  overflow: hidden;
+  padding: 2px 12px 0;
+  border-radius: 7px;
+  background: var(--red);
+  font-size: 14.5px;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 900px) {
+  .city-sign {
+    gap: 10px;
+    padding: 0 10px 0 18px;
+  }
+  .top-signs .big {
+    font-size: 18px;
+  }
+  .speeds {
+    gap: 0;
+  }
+}

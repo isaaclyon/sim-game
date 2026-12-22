@@ -69,7 +69,7 @@ test('the Water category places pumps and towers the sim was asked about', async
   const t = await tools();
   const view = () => t.previews.findLast((p) => p.type === 'waterView')?.on ?? false;
   t.pressId('category-water');
-  t.pressId('water-pump');
+  t.build('water-pump');
   assert.ok(pressed(t, 'water-pump'));
   assert.equal(view(), true, 'a water tool shows the water view');
   t.move(10, 20);
@@ -84,7 +84,7 @@ test('the Water category places pumps and towers the sim was asked about', async
   assert.equal(t.previews.findLast((p) => p.type === 'plant').ok, true);
   t.click(30, 40);
   assert.deepEqual({ ...last(t, 'placeWater') }, { type: 'placeWater', kind: 0, x: 30, y: 40 });
-  t.pressId('water-tower');
+  t.build('water-tower');
   t.click(50, 60);
   assert.equal(last(t, 'placeWater').kind, WaterKind.Tower);
   assert.match(t.elements['build-hint'].textContent, /spare water/);
@@ -92,8 +92,8 @@ test('the Water category places pumps and towers the sim was asked about', async
   assert.ok(!pressed(t, 'water-tower'));
   assert.equal(view(), false, 'putting the tool away hides the view again');
   t.pressId('views');
-  t.pressId('water-view');
-  assert.equal(view(), true, 'the Views list switches water markers');
+  t.pressId('view-water');
+  assert.equal(view(), true, 'the Views tiles show it too');
   const pieces = new Float32Array(WATER_PIECE_STRIDE);
   t.reply({ type: 'water', pieces, buildings: new Float32Array() });
   assert.equal(t.previews.findLast((p) => p.type === 'water').pieces, pieces);
@@ -105,6 +105,7 @@ test('water turns red when dense buildings are dry, and its panel says why', asy
   show(t, {});
   assert.equal(el['water-value'].textContent, '50%');
   assert.equal(el.water.classList.contains('warning'), false);
+  t.pressId('category-water');
   t.pressId('water');
   assert.equal(el['water-panel'].hidden, false);
   assert.equal(el['water-title'].textContent, 'Water');
@@ -119,9 +120,6 @@ test('water turns red when dense buildings are dry, and its panel says why', asy
   assert.match(el['water-advice'].textContent, /Build a pump/);
   show(t, { supply: 0, demand: 0 });
   assert.equal(el['water-value'].textContent, '0%', 'no dense buildings need no water');
-  t.pressId('open-water');
-  assert.equal(el['water-panel'].hidden, true);
-  assert.equal(el['items-water'].hidden, false, 'Open Water opens the Water category');
 });
 
 test('the worker places pumps and towers for money, previews them and bulldozes them', async () => {

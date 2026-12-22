@@ -1,0 +1,200 @@
+// The key to each view: its colours in words, one line on how to read it, and which of the
+// town's needs it explains (ADR 0037, 0057, 0058, 0060). Colours come from the palette the map
+// itself uses.
+import { POLLUTION, SCHOOL_VIEW, SERVICES, TAXES, TRAFFIC } from '../palette';
+import { Need } from '../protocol';
+import type { IconName } from './icons';
+
+export type ViewId =
+  | 'air'
+  | 'ground'
+  | 'noise'
+  | 'land'
+  | 'happiness'
+  | 'traffic'
+  | 'services'
+  | 'schools'
+  | 'taxes'
+  | 'power'
+  | 'water'
+  | 'fire';
+
+export interface ViewKey {
+  label: string;
+  title: string;
+  icon: IconName;
+  group: 'Land' | 'People' | 'Supplies';
+  /** A ramp of colours with the words under it, or separate swatches. */
+  scale?: { colors: number[]; words: string[] };
+  swatches?: [string, string][];
+  about: string;
+  needs: Need[];
+  key?: string;
+}
+
+const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
+const mix = (a: number, b: number, t: number) => {
+  const at = (hex: number, shift: number) => (hex >> shift) & 255;
+  return [16, 8, 0].reduce(
+    (out, s) => out | (Math.round(at(a, s) + (at(b, s) - at(a, s)) * t) << s),
+    0,
+  );
+};
+/** Five steps from `a` through `mid` to `b`. */
+const ramp = (a: number, mid: number, b: number) => [a, mix(a, mid, 0.5), mid, mix(mid, b, 0.5), b];
+const PALE = 0xdfe6d2;
+const fade = (c: number) => ramp(PALE, mix(PALE, c, 0.5), c);
+const RED = '#d6333a';
+
+export const VIEW_KEYS: Record<ViewId, ViewKey> = {
+  land: {
+    label: 'Land value',
+    title: 'Land value',
+    icon: 'money',
+    group: 'Land',
+    scale: {
+      colors: ramp(POLLUTION.landLow, POLLUTION.landMid, POLLUTION.landHigh),
+      words: ['Avoided', 'Plain', 'Sought after'],
+    },
+    about:
+      'Close shops, fire cover and schools raise it; pollution and noise lower it. People pay more tax where it is high.',
+    needs: [Need.Shops, Need.FireStation, Need.PrimarySchool, Need.HighSchool],
+  },
+  air: {
+    label: 'Air',
+    title: 'Air pollution',
+    icon: 'air',
+    group: 'Land',
+    scale: { colors: fade(POLLUTION.air), words: ['Clean', 'Hazy', 'Foul'] },
+    about: 'Industry, coal plants and busy roads foul the air for a few blocks around them.',
+    needs: [],
+  },
+  noise: {
+    label: 'Noise',
+    title: 'Noise',
+    icon: 'noise',
+    group: 'Land',
+    scale: { colors: fade(POLLUTION.noise), words: ['Quiet', 'Busy', 'Loud'] },
+    about: 'Traffic and industry are loud close by. Homes one street back hear far less.',
+    needs: [],
+  },
+  ground: {
+    label: 'Ground',
+    title: 'Ground pollution',
+    icon: 'ground',
+    group: 'Land',
+    scale: { colors: fade(POLLUTION.ground), words: ['Clean', 'Tainted', 'Foul'] },
+    about: 'Builds up under industry and coal plants, and lingers for days after they go.',
+    needs: [],
+  },
+  happiness: {
+    label: 'Happiness',
+    title: 'Happiness',
+    icon: 'mood',
+    group: 'People',
+    scale: {
+      colors: [0, 0.25, 0.5, 0.75, 1].map((t) => mix(POLLUTION.moodLow, POLLUTION.moodHigh, t)),
+      words: ['Miserable', 'Getting by', 'Happy'],
+    },
+    about:
+      'Power, water, quiet, clean air, a job and a short commute. People who stay miserable leave.',
+    needs: [Need.Power, Need.Water, Need.FireStation, Need.Jobs],
+  },
+  schools: {
+    label: 'Schools',
+    title: 'Schools in reach',
+    icon: 'school',
+    group: 'People',
+    swatches: [
+      [css(SERVICES.served), 'A primary and a high school'],
+      [css(SERVICES.short), 'Only one of them'],
+      [css(SERVICES.without), 'Neither'],
+      [css(SCHOOL_VIEW.road), 'Roads a school reaches'],
+    ],
+    about: 'A school itself turns amber, then red, as its seats fill.',
+    needs: [Need.PrimarySchool, Need.HighSchool],
+  },
+  taxes: {
+    label: 'Taxes',
+    title: 'Taxes',
+    icon: 'money',
+    group: 'People',
+    scale: {
+      colors: ramp(TAXES.low, TAXES.mid, TAXES.high),
+      words: ['Pays least', '', 'Pays most'],
+    },
+    about:
+      'Per adult or job. Homes pay by land value, jobs by how well schooled their workers are. Grey lots pay nothing.',
+    needs: [Need.Shops, Need.PrimarySchool, Need.HighSchool],
+  },
+  traffic: {
+    label: 'Traffic',
+    title: 'Traffic',
+    icon: 'car',
+    group: 'People',
+    scale: {
+      colors: ramp(TRAFFIC.free, TRAFFIC.slow, TRAFFIC.stuck),
+      words: ['Flowing', 'Slow', 'Jammed'],
+    },
+    about: 'Cars and the roads they are on, by how fast they move for the limit.',
+    needs: [],
+    key: 'T',
+  },
+  power: {
+    label: 'Power',
+    title: 'Power grids',
+    icon: 'bolt',
+    group: 'Supplies',
+    swatches: [[RED, 'No power']],
+    about: 'Every other colour is one grid. Buildings of the same colour share their plants.',
+    needs: [Need.Power, Need.PowerToGrow],
+    key: 'O',
+  },
+  water: {
+    label: 'Water',
+    title: 'Water networks',
+    icon: 'drop',
+    group: 'Supplies',
+    swatches: [[RED, 'Dry']],
+    about: 'Every other colour is one network. Only dense buildings need water.',
+    needs: [Need.Water, Need.WaterToGrow],
+  },
+  fire: {
+    label: 'Fire cover',
+    title: 'Fire cover',
+    icon: 'flame',
+    group: 'Supplies',
+    swatches: [['#3f8fe0', 'A truck gets there in time']],
+    about: 'Buildings past the blue roads burn down before a truck arrives.',
+    needs: [Need.FireStation],
+  },
+  services: {
+    label: 'All services',
+    title: 'All services',
+    icon: 'checks',
+    group: 'Supplies',
+    swatches: [
+      [css(SERVICES.served), 'Power, water and fire cover'],
+      [css(SERVICES.short), 'One is missing'],
+      [css(SERVICES.without), 'More are missing'],
+    ],
+    about: 'Fire cover counts once the town is big enough for fires.',
+    needs: [Need.Power, Need.Water, Need.FireStation],
+  },
+};
+
+/** What a cell's byte means in a view, for the tag at the cursor: words and a number to 100. */
+export function cellText(view: ViewId, cell: ArrayLike<number>, mood: number): string | null {
+  const score = (v: number) => Math.round((v / 255) * 100);
+  const words = VIEW_KEYS[view].scale?.words;
+  if (!words) return null;
+  if (view === 'happiness') {
+    if (!mood) return null;
+    const v = Math.round(((mood - 1) / 254) * 100);
+    return `${words[v < 35 ? 0 : v < 65 ? 1 : 2]}, ${v}`;
+  }
+  const at = { air: 0, ground: 1, noise: 2, land: 3 }[view as string];
+  if (at === undefined) return null;
+  const v = score(cell[at]);
+  return `${words[v < 35 ? 0 : v < 65 ? 1 : 2]}, ${v}`;
+}

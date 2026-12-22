@@ -2,7 +2,8 @@
 
 Architecture decisions and their reasons live in `docs/adrs/`. Read the index before changing
 architecture. If a change contradicts an ADR, say so and write a superseding ADR.
-What to build next and why lives in `docs/ROADMAP.md`. Work on the current milestone unless told otherwise.
+What to build next and why lives in `docs/ROADMAP.md`. How the interface looks and why lives in
+`docs/DESIGN.md`; follow it for any interface change. Work on the current milestone unless told otherwise.
 
 ## Architecture
 - The sim (`crates/sim`) is the source of truth. The frontend never computes game state; it sends
@@ -38,7 +39,7 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   reach a class in place, as drawing over it would (ADR 0048); command logs write it as
   `class x y main`. `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
-  already that class), plus `cost` (null when empty), `affordable` and the echoed revision.
+  already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - Signals: `[x, y, heading, state]` per signalised approach (`SIGNAL_STRIDE`), state 0 = red,
   1 = green, 2 = protected-left green.
 - Road drafts: `previewRoad` and `buildRoad` send raw `[x, y, snap]` points (start, a curve's
@@ -166,6 +167,15 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   of their own; ADR 0054), `mood` (0 to 100), `complaints` (codes 0 no power, 1 no water, 2 no
   fire station nearby, 3 dirty air, 4 noise, 5 no job, 6 long commute) and `commute` (clock
   minutes of the last trip to work, 0 = none; ADR 0058).
+- Inspector cards (ADR 0061): `building` answers carry `people` (up to five full `citizen`
+  records: residents, or assigned workers) and `ground` (`[x, y]` per outline point of its lot or
+  a school's site); `citizen` answers carry `trip` (`done` 0 to 1, `minutesLeft` on a clear road;
+  null when not under way). `inspectCitizen` selects a citizen by ID, as `inspect` does by car.
+- Town name and problem signs (ADR 0061): `townName` arrives with every `cityReset` and after
+  `renameTown`; the name is saved after the world, never hashed, never a `Command`. `advice`
+  lists what the city lacks, most pressing first: `{ need, count, here, at }` per sign (`Need`
+  codes, `at` null without a place), sent when it changes, at most once a real second, at once on
+  start, edits and pause. Read-only; the page only words it (`web/src/ui/signs.ts`).
 - Population: frame stats carry `population` (children included) and `children`;
   `unemployed` and its percentage count adults only (ADR 0054). `happiness` carries the
   residents' mean mood and a count per complaint code (ADR 0058).

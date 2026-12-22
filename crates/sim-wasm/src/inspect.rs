@@ -1,0 +1,155 @@
+//! The inspector's answers (ADR 0022, 0029): type conversion only, like the rest of this crate.
+
+use wasm_bindgen::prelude::*;
+
+use crate::Sim;
+
+/// One citizen's details for the inspector (ADR 0022); see `World::citizen_info`. Places are
+/// building IDs with their original use as a zone byte; `None` when absent or removed.
+/// `activity` is 0 = home, 1 = work, 2 = shop, 3 = school (a child's school day), 4 = school run (an
+/// adult driving children to or from school; ADR 0055).
+#[wasm_bindgen(getter_with_clone)]
+pub struct CitizenView {
+    pub name: String,
+    pub resident: bool,
+    pub home: Option<u32>,
+    pub home_zone: Option<u8>,
+    pub job: Option<u32>,
+    pub job_zone: Option<u8>,
+    pub activity: u8,
+    pub location: Option<u32>,
+    pub location_zone: Option<u8>,
+    pub destination: Option<u32>,
+    pub destination_zone: Option<u8>,
+    pub agent: Option<u32>,
+    pub driving: bool,
+    pub on_foot: bool,
+    /// Age in years; a child until 18 (ADR 0054).
+    pub age: u32,
+    /// A child, who lives at home.
+    pub child: bool,
+    /// An adult who came of age in town.
+    pub grew_up: bool,
+    /// A grown child still living with their family, looking for a home of their own.
+    pub wants_home: bool,
+    /// Mood 0 to 100 (ADR 0058); 0 once they have left town.
+    pub mood: u8,
+    /// `sim::world::Complaint` codes, in code order.
+    pub complaints: Vec<u8>,
+    /// Clock minutes the last trip to work took; 0 = none yet or no job.
+    pub commute: u32,
+    /// `sim::citizen::Education`: 0 = none, 1 = primary, 2 = high school, 3 = university.
+    pub education: u8,
+    /// The school a child holds a seat at.
+    pub school: Option<u32>,
+    pub school_zone: Option<u8>,
+    /// A child in an adult's car on a lift; `destination` is where the car takes them.
+    pub riding: bool,
+    /// Share of the trip under way behind them, 0 to 1, and clock minutes left on a clear road;
+    /// undefined before it sets off (ADR 0061).
+    pub trip_done: Option<f32>,
+    pub trip_minutes: Option<u32>,
+}
+
+/// Sim-owned counts for one standing building; no attendance or visitor counts.
+#[wasm_bindgen]
+#[derive(Clone, Copy)]
+pub struct BuildingView {
+    pub building: u32,
+    pub zone: u8,
+    pub capacity: u32,
+    pub occupied: u32,
+    pub closing: bool,
+    pub powered: bool,
+    /// Has water, or is low density and does not need it (ADR 0052).
+    pub watered: bool,
+    /// A school's seats and seats taken (ADR 0055); `None` for anything else.
+    pub seats: Option<u32>,
+    pub pupils: Option<u32>,
+    /// Taxes in cents per clock hour, and how many adults or filled jobs pay them (ADR 0060).
+    pub tax_cents: u32,
+    pub payers: u32,
+    /// A home's land value, 0 to 255, and its `sim::world::SITE_*` bits.
+    pub land: Option<u8>,
+    pub site: Option<u8>,
+}
+
+#[wasm_bindgen]
+impl Sim {
+    pub fn building_info(&self, id: u32) -> Option<BuildingView> {
+        let b = self.world.building_info(id)?;
+        let school = self.world.school_info(id);
+        Some(BuildingView {
+            building: b.building,
+            zone: b.zone as u8,
+            capacity: b.capacity,
+            occupied: b.occupied,
+            closing: b.closing,
+            powered: self.world.building_powered(id),
+            watered: self.world.building_watered(id),
+            seats: school.map(|s| s.seats),
+            pupils: school.map(|s| s.pupils),
+            tax_cents: b.tax_cents,
+            payers: b.payers,
+            land: b.land.map(|l| l.0),
+            site: b.land.map(|l| l.1),
+        })
+    }
+
+    /// Citizen IDs of up to `max` residents of a home, or workers of anything else; see
+    /// `World::building_people`.
+    pub fn building_people(&self, id: u32, max: u32) -> Vec<u32> {
+        self.world.building_people(id, max as usize)
+    }
+
+    /// `[x, y]` per outline point of the ground building `id` stands on, not closed.
+    pub fn building_ground(&self, id: u32) -> Vec<f32> {
+        let ring = self.world.building_ground(id);
+        ring.into_iter().flat_map(|p| [p.0, p.1]).collect()
+    }
+
+    /// The resident who owns vehicle slot `agent`; `None` for synthetic or unknown slots.
+    pub fn citizen_of_agent(&self, agent: u32) -> Option<u32> {
+        self.world.citizen_of_agent(agent)
+    }
+
+    /// Read-only details of citizen `id`, or `None` for an unknown ID.
+    pub fn citizen_info(&self, id: u32) -> Option<CitizenView> {
+        let c = self.world.citizen_info(id)?;
+        let split = |p: Option<sim::world::Place>| (p.map(|p| p.building), p.map(|p| p.zone as u8));
+        let (home, home_zone) = split(c.home);
+        let (job, job_zone) = split(c.job);
+        let (location, location_zone) = split(c.location);
+        let (destination, destination_zone) = split(c.destination);
+        let (school, school_zone) = split(c.school);
+        Some(CitizenView {
+            name: c.name,
+            resident: c.resident,
+            home,
+            home_zone,
+            job,
+            job_zone,
+            activity: c.activity as u8,
+            location,
+            location_zone,
+            destination,
+            destination_zone,
+            agent: c.agent,
+            driving: c.driving,
+            on_foot: c.on_foot,
+            age: c.age,
+            child: c.child,
+            grew_up: c.grew_up,
+            wants_home: c.wants_home,
+            mood: c.mood,
+            complaints: c.complaints.iter().map(|&k| k as u8).collect(),
+            commute: c.commute,
+            education: c.education as u8,
+            school,
+            school_zone,
+            riding: c.riding,
+            trip_done: c.trip.map(|t| t.done),
+            trip_minutes: c.trip.map(|t| t.minutes_left),
+        })
+    }
+}

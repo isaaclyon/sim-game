@@ -85,7 +85,7 @@ test('the Services menu sells both schools; the tool follows the sim preview', a
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
   const hint = () => t.elements['build-hint'].textContent;
   t.pressId('category-services');
-  t.pressId('primary-school');
+  t.build('primary-school');
   assert.match(hint(), /^Primary school: \$4,000, then \$180 an hour\. Click beside a road/);
   t.move(30, 40);
   const ask = last(t, 'previewSchool');
@@ -96,7 +96,7 @@ test('the Services menu sells both schools; the tool follows the sim preview', a
   assert.match(hint(), /^Not enough money: a primary school costs \$4,000\./);
   assert.equal(t.previews.findLast((p) => p.type === 'plant').ok, false);
 
-  t.pressId('high-school');
+  t.build('high-school');
   assert.match(hint(), /^High school: \$7,000, then \$315 an hour\./);
   t.click(30, 40);
   const place = last(t, 'placeSchool');

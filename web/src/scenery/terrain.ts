@@ -49,11 +49,13 @@ const RINGS: [number, number][] = [
   [-16, WATER.deep],
 ];
 
-export function waterGeometry(land: Land): THREE.BufferGeometry {
+/** The lake, and the river running on for `reach` metres past the countryside at both ends. */
+export function waterGeometry(land: Land, reach = 0): THREE.BufferGeometry {
   const mb = new MeshBuilder();
   const [, y0, , y1] = land.extent;
   const river: Pt[] = [];
-  for (let y = y0; y <= y1 + 25; y += 25) river.push([land.riverX(y), y]);
+  for (let y = y0 - Math.ceil(reach / 25) * 25; y <= y1 + reach + 25; y += 25)
+    river.push([land.riverX(y), y]);
   for (const [d, hex] of RINGS) {
     const color = new THREE.Color(hex);
     mb.poly(land.lakeRing(d), 0, color);

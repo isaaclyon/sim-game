@@ -5,7 +5,8 @@
 // a time about the latest cursor position, and draws the answers.
 
 import { type FromWorker, RoadClass, Snap, type ToWorker } from './protocol';
-import { type Quote, roadHelpText } from './ui/hints';
+import { type Quote, quoteText, roadHelpText } from './ui/hints';
+import { Readout } from './ui/readout';
 
 export type RoadMode = 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null;
 /** A ground position: x and z in world space, sim x and y. */
@@ -49,9 +50,6 @@ const SNAP_ALL = Snap.Angle | Snap.Guides | Snap.Length;
 const SNAP_REACH_PX = 10;
 /** The grid's starting block size in metres, one of the menu's (ADR 0049). */
 const GRID_CELL = 80;
-const READOUT_OFFSET_PX = 16;
-/** Closer than this to the right or bottom edge, the readout flips to the cursor's other side. */
-const READOUT_EDGE_PX = 120;
 
 export class RoadTool {
   mode: RoadMode = null;
@@ -80,11 +78,13 @@ export class RoadTool {
   private send: (msg: ToWorker) => void;
   private draw: Drawing;
   private el: Elements;
+  private readonly readout: Readout;
 
   constructor(send: (msg: ToWorker) => void, draw: Drawing, el: Elements) {
     this.send = send;
     this.draw = draw;
     this.el = el;
+    this.readout = new Readout(el.readout);
   }
 
   /** Turns one drawing guide (`Snap` flag) on or off; the preview follows at once. */
@@ -245,6 +245,8 @@ export class RoadTool {
   private showUpgrade(msg: Extract<FromWorker, { type: 'roadClassPreview' }>) {
     this.draw.setUpgradePreview(msg.segment, msg.affordable, this.roadClass);
     this.quote = msg.segment.length > 0 ? { cost: msg.cost, affordable: msg.affordable } : null;
+    if (msg.from === null || !this.screen) this.readout.hide();
+    else this.readout.upgrade(this.screen, msg.from, this.roadClass, this.quote);
     this.updateHelp();
   }
 
@@ -263,7 +265,7 @@ export class RoadTool {
       this.draw.setAngles(null);
       this.refused = true;
       this.quote = null;
-      this.el.readout.hidden = true;
+      this.readout.hide();
       this.updateHelp();
       return;
     }
@@ -292,27 +294,19 @@ export class RoadTool {
     this.draw.setAngles(msg.angles);
     this.refused = !planned;
     this.quote = planned ? { cost: msg.cost, affordable: msg.affordable } : null;
-    const blocks = `${Math.abs(msg.cols)} × ${Math.abs(msg.rows)} blocks · `;
+    const blocks = `${Math.abs(msg.cols)} × ${Math.abs(msg.rows)} blocks`;
     this.showReadout(edge.length === 4 ? (msg.cols ? blocks : '') : null, msg.length, msg.angle);
     this.updateHelp();
   }
 
-  /** The length and angle by the cursor after `prefix`; a null prefix hides it. */
-  private showReadout(prefix: string | null, length: number, angle: number) {
-    const show = prefix !== null && this.screen !== null;
-    this.el.readout.hidden = !show;
-    if (show && this.screen) {
-      const degrees = Number.isNaN(angle) ? '' : ` · ${Math.round(angle)}°`;
-      this.el.readout.textContent = `${prefix}${Math.round(length)} m${degrees}`;
-      const { clientX: x, clientY: y } = this.screen;
-      // Near the right or bottom edge, the label goes on the other side of the cursor.
-      const flipX = x > innerWidth - READOUT_EDGE_PX;
-      const flipY = y > innerHeight - READOUT_EDGE_PX;
-      const r = this.el.readout.style;
-      r.left = `${x + (flipX ? -READOUT_OFFSET_PX : READOUT_OFFSET_PX)}px`;
-      r.top = `${y + (flipY ? -READOUT_OFFSET_PX : READOUT_OFFSET_PX)}px`;
-      r.transform = `translate(${flipX ? '-100%' : '0'}, ${flipY ? '-100%' : '0'})`;
-    }
+  /** A sign by the cursor: `title`, or the length for an empty one, then price and angle. Null
+   * hides it. */
+  private showReadout(title: string | null, length: number, angle: number) {
+    if (title === null || !this.screen) return this.readout.hide();
+    const metres = `${Math.round(length)} m`;
+    const degrees = Number.isNaN(angle) ? '' : `${Math.round(angle)}°`;
+    const about = [quoteText(this.quote), title ? metres : '', degrees].filter(Boolean).join(', ');
+    this.readout.show(this.screen, title || metres, about, this.quote?.affordable === false);
   }
 
   private needsControl() {
@@ -400,7 +394,7 @@ export class RoadTool {
     this.draw.setPreview(null, null, null);
     this.draw.setGuides(null);
     this.draw.setAngles(null);
-    this.el.readout.hidden = true;
+    this.readout.hide();
   }
 
   private updateHelp() {

@@ -14,6 +14,7 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
         id: 'test-turbine',
         label: 'Test turbine',
         tip: 'An item added by one list entry.',
+        group: 'Tests',
         picture: { kind: 'plant', plant: PlantKind.Wind },
         tool: { kind: 'plant', plant: PlantKind.Wind },
       });
@@ -39,7 +40,9 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
   );
   item.click({ detail: 0 });
   assert.ok(pressed(t, 'test-turbine'));
-  assert.equal(el['items-transit'].hidden, false, 'its own row stays open');
+  assert.equal(el['items-transit'].hidden, true, 'its board folds to a strip');
+  assert.equal(el['build-options'].hidden, false);
+  assert.match(el['strip-current'].textContent, /Test turbineChange line/);
   t.move(10, 20);
   const ask = last(t, 'previewPlant');
   assert.deepEqual([ask.kind, ask.x, ask.y], [PlantKind.Wind, 10, 20]);
@@ -56,28 +59,44 @@ test('a category opens its items without starting a tool; an item starts one', a
   assert.equal(el['build-options'].hidden, true, 'no options row before a tool is in use');
   t.move(10, 20);
   assert.equal(last(t, 'previewRoad'), undefined, 'opening the category starts nothing');
-  t.pressId('street');
+  t.build('street');
   assert.ok(pressed(t, 'street') && pressed(t, 'straight'));
   assert.equal(el['build-options'].hidden, false);
   assert.equal(el['options-roads'].hidden, false);
   assert.match(el['build-hint'].textContent, /Click the road start/);
   t.pressId('curve');
   assert.ok(pressed(t, 'curve') && !pressed(t, 'straight'), 'an option changes the tool in use');
-  t.pressId('main-road');
+  t.build('main-road');
   assert.ok(pressed(t, 'main-road') && pressed(t, 'curve'), 'the shape carries over');
+  assert.equal(el['items-roads'].hidden, true, 'picking folds the board again');
   t.pressId('category-zones');
   assert.ok(!pressed(t, 'main-road'), 'another category puts the road tool away');
   assert.equal(el['items-roads'].hidden, true);
   assert.equal(el['build-options'].hidden, true);
-  t.pressId('apartments');
+  t.build('apartments');
   assert.ok(pressed(t, 'apartments'));
   assert.match(el['build-hint'].textContent, /Click a block/);
-  t.pressId('apartments');
-  assert.ok(!pressed(t, 'apartments'), 'clicking the item in use puts it away');
-  assert.equal(el['items-zones'].hidden, true, 'and closes its row');
+  t.build('apartments');
+  assert.ok(pressed(t, 'apartments'), 'picking the item in use carries on with it');
+  assert.equal(el['items-zones'].hidden, true, 'its board folded');
+  t.key('Tab');
+  assert.equal(el['items-zones'].hidden, false, 'Tab unfolds the board');
+  assert.equal(t.document.activeElement.id, 'apartments', 'and the keyboard goes on from it');
+  assert.equal(el['build-options'].hidden, true, 'in place of the strip');
+  t.key('Tab');
+  assert.equal(el['items-zones'].hidden, true, 'and folds it');
+  const [houses, flats] = el['strip-siblings'].querySelectorAll('button');
+  assert.deepEqual([houses.textContent, flats.textContent], ['Houses', 'Apartments']);
+  t.press(houses);
+  assert.ok(pressed(t, 'houses'), 'a near neighbour is one click away');
+  t.key('Escape');
   assert.equal(el['build-hint'].textContent, '');
   t.key('x');
-  assert.equal(el['items-zones'].hidden, false, 'a key opens its category too');
+  assert.equal(
+    el['category-zones'].attributes['aria-expanded'],
+    'true',
+    'a key opens its category',
+  );
   t.key('Escape');
   assert.ok(!pressed(t, 'small-shops'));
   assert.equal(el['items-zones'].hidden, true);
@@ -98,7 +117,6 @@ test('Bulldoze sits apart at the right of the category bar, before undo and redo
     'category-services',
     'divider',
     'bulldoze',
-    'views',
     'divider',
     'undo',
     'redo',
@@ -113,48 +131,61 @@ test('Bulldoze sits apart at the right of the category bar, before undo and redo
   assert.ok(!pressed(t, 'bulldoze'), 'a second press puts it away');
 });
 
-test('Views shows one ground overlay at a time, with traffic and power as switches', async () => {
+test('Views shows one view at a time, with a key in words; a tool only borrows it', async () => {
   const t = await tools();
   const { elements: el } = t;
   const latest = (type) => t.previews.findLast((p) => p.type === type);
-  t.pressId('views');
-  assert.equal(el['views-panel'].hidden, false);
-  assert.equal(el.views.attributes['aria-expanded'], 'true');
-  t.pressId('view-noise');
+  const pick = (id) => {
+    if (el['views-panel'].hidden) t.pressId('views');
+    t.pressId(id);
+  };
+  assert.equal(el['view-key'].hidden, true);
+  pick('view-noise');
   assert.equal(latest('pollutionView').view, 'noise');
-  assert.ok(pressed(t, 'view-noise') && !pressed(t, 'view-plain'));
-  t.pressId('view-land');
-  assert.ok(pressed(t, 'view-land') && !pressed(t, 'view-noise'), 'one overlay at a time');
-  t.pressId('traffic');
-  t.pressId('power-view');
-  assert.ok(pressed(t, 'traffic') && pressed(t, 'power-view'));
+  assert.equal(el['views-panel'].hidden, true, 'the key takes the place of the tiles');
+  assert.equal(el['view-title'].textContent, 'Noise');
+  assert.match(el['view-scale'].textContent, /Quiet.*Loud/);
+  pick('view-land');
+  assert.ok(pressed(t, 'view-land') && !pressed(t, 'view-noise'));
+  pick('view-power');
   assert.equal(latest('powerView').on, true);
   assert.equal(latest('pollutionView').view, 'plain', 'one meaning per lot colour');
-  t.pressId('water-view');
-  assert.ok(pressed(t, 'water-view') && !pressed(t, 'power-view'), 'one network at a time');
+  pick('view-land');
   assert.equal(latest('powerView').on, false);
-  t.pressId('water-view');
-  assert.ok(pressed(t, 'view-land'), 'the overlay comes back after the network view');
-  t.pressId('power-view');
-  t.pressId('view-land');
-  assert.ok(pressed(t, 'view-land') && !pressed(t, 'power-view'), 'the latest pick wins');
-  t.key('p');
-  assert.ok(pressed(t, 'view-happiness'), 'P carries on from the overlay picked in the list');
-  t.key('p');
-  assert.ok(pressed(t, 'view-traffic'), 'then the data overlays');
-  t.key('p');
-  assert.equal(latest('pollutionView').view, 'services');
-  t.key('p');
-  assert.equal(latest('pollutionView').view, 'schools');
-  t.key('p');
-  assert.equal(latest('pollutionView').view, 'taxes');
-  t.key('p');
-  assert.ok(pressed(t, 'view-plain'), 'P wraps back to none');
-  assert.ok(el.views.classList.contains('on'), 'traffic still shows');
+  t.build('water-pump');
+  assert.equal(el['view-title'].textContent, 'Water networks');
   t.key('Escape');
-  assert.equal(el['views-panel'].hidden, true);
-  t.key('t');
+  assert.equal(el['view-title'].textContent, 'Land value', 'back when the tool is put away');
+  assert.equal(latest('pollutionView').view, 'land');
+  assert.ok(el.views.classList.contains('on'));
+  t.pressId('view-close');
+  assert.equal(el['view-key'].hidden, true);
+  assert.equal(latest('pollutionView').view, 'plain');
   assert.ok(!el.views.classList.contains('on'));
+});
+
+test('Find lists items by name from anywhere and starts the first on Enter', async () => {
+  const t = await tools();
+  const { elements: el, document } = t;
+  t.key('/');
+  const input = el['find-input'];
+  assert.equal(document.activeElement, input);
+  const type = (text) => {
+    input.value = text;
+    input.oninput();
+    return el['find-results'].children.map((b) => b.textContent);
+  };
+  assert.deepEqual(type('sch'), [
+    'Primary schoolServices',
+    'High schoolServices',
+    'ClearBulldozer',
+  ]);
+  assert.deepEqual(type('zebra'), []);
+  assert.match(el['find-panel'].textContent, /Nothing to build by that name/);
+  type('pum');
+  input.onkeydown({ key: 'Enter' });
+  assert.equal(el['find-panel'].hidden, true);
+  assert.ok(pressed(t, 'water-pump'));
 });
 
 test('Traffic and services messages reach the data overlays', async () => {
@@ -171,8 +202,9 @@ test('every control has an accessible name, is a native control, and shows its p
   const t = await tools();
   const all = [...t.document.body.descendants()];
   const controls = all.filter((el) => el.matches('button, input'));
-  assert.ok(controls.length > 40);
+  assert.ok(controls.length > 60);
   for (const el of controls) {
+    if (el.closest('.arm-wrap') || el.id === 'save-badge') continue;
     const name = el.attributes['aria-label'] ?? el.textContent.trim();
     assert.ok(name, `${el.id} has an accessible name`);
     assert.notEqual(el.attributes.tabindex, '-1', `${el.id} can be reached with Tab`);
@@ -184,10 +216,14 @@ test('every control has an accessible name, is a native control, and shows its p
     'only native controls take clicks, so Enter and Space work on all of them',
   );
   const menu = t.elements['build-menu'];
-  // Undo and redo show line icons instead of pictures.
+  // Undo and redo show line icons instead of pictures; roads show their lanes.
   const buttons = menu.querySelectorAll('button[aria-label]:not(.history-button)');
-  assert.ok(buttons.length >= 17, 'every category, item, Bulldoze and Views');
+  assert.ok(buttons.length >= 22, 'every category, item and Clear');
   for (const b of buttons) {
+    if (b.closest('#items-roads')) {
+      assert.ok(b.querySelector('.lanes'), `${b.id} shows its lanes`);
+      continue;
+    }
     const img = b.querySelector('img');
     assert.equal(img.attributes.alt, b.attributes['aria-label']);
     assert.equal(img.hidden, false, `${b.id} shows its picture`);
@@ -205,9 +241,13 @@ test('putting a tool away keeps focus on screen and closes the panel its options
   el.houses.click({ detail: 0 });
   t.key('Escape', { target: el.houses });
   assert.equal(el['items-zones'].hidden, true);
-  assert.equal(focused(), 'category-zones', 'focus moves to the category of the closed row');
+  assert.equal(focused(), 'category-zones', 'focus moves to the category of the closed board');
   assert.equal(el['category-zones'].attributes['aria-expanded'], 'false');
   t.key('r');
+  t.pressId('snaps');
+  t.key('Tab');
+  assert.equal(el['snaps-panel'].hidden, true, 'the board takes its place too');
+  t.key('Tab');
   t.pressId('snaps');
   assert.equal(el['snaps-panel'].hidden, false);
   el['snap-angle'].focus();

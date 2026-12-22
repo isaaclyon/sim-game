@@ -16,15 +16,18 @@ import type {
   WaterKind,
   WaterStats,
 } from './protocol-services.ts';
+import type { TownCommand, TownMessage } from './protocol-town.ts';
 
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-services.ts';
+export * from './protocol-town.ts';
 
 export type ToWorker =
   | HistoryCommand
   | SchoolCommand
+  | TownCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false
    * starts on an empty map of that size, as the game does.
@@ -155,6 +158,8 @@ export type ToWorker =
    * frame and edit while selected. `selection` is echoed so replies to an older one are dropped.
    */
   | { type: 'inspect'; agent: number | null; selection: number }
+  /** Selects a citizen by ID, as `inspect` does by car: someone listed on a building's card. */
+  | { type: 'inspectCitizen'; citizen: number; selection: number }
   /** Selects a stable building ID, replacing any citizen selection. Same refresh and
    * selection-counter contract as inspect; null clears either kind of selection. */
   | { type: 'inspectBuilding'; building: number | null; selection: number }
@@ -390,6 +395,7 @@ export type FromWorker =
   | ServiceMessage
   | HistoryMessage
   | OverlayMessage
+  | TownMessage
   /** `[x, y]` per outline sample of the block under the cursor, closed; empty outside blocks. */
   | { type: 'blockPreview'; outline: Float32Array; revision: number }
   /** `end` is the built road's guided end, where a chained road starts; null when refused. */
@@ -407,10 +413,11 @@ export type FromWorker =
   /** `[x, y]` centreline samples of the road `setRoadClass` would change, as for
    * `bulldozePreview`; empty when it would change nothing (no road in reach, or already that
    * class). `cost` is dollars, null when empty; `affordable` false means it would be refused
-   * for money (ADR 0050). */
+   * for money (ADR 0050). `from` is the road's class now, null when empty. */
   | {
       type: 'roadClassPreview';
       segment: Float32Array;
+      from: RoadClass | null;
       cost: number | null;
       affordable: boolean;
       revision: number;

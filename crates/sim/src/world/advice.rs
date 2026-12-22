@@ -1,0 +1,196 @@
+//! What the city lacks most and where (ADR 0061): the problem signs. Read-only: computed on
+//! request from what stands and who lives where, never saved, hashed or fed back into growth.
+
+use std::collections::BTreeMap;
+
+use super::World;
+use super::fire::FIRE_THRESHOLD;
+use super::school::SchoolKind;
+use crate::building::BuildingId;
+use crate::pollution::POLLUTION_CELL;
+
+/// Floats per sign in `write_advice`.
+pub const ADVICE_STRIDE: usize = 5;
+/// People are counted together over squares this wide, to point at the worst spot.
+const SPOT_M: f32 = 8.0 * POLLUTION_CELL;
+/// Fewer affected people (children for schools) than this are not worth a sign.
+const MIN_PEOPLE: u32 = 50;
+const MIN_CHILDREN: u32 = 15;
+/// People without a shop to walk to must also be at least this percent of the city.
+const MIN_SHOPLESS_PERCENT: u32 = 15;
+/// Unemployment worth a sign: this percent of adults and this many of them.
+const MIN_JOBLESS_PERCENT: u32 = 20;
+const MIN_JOBLESS: u32 = 15;
+/// Fire cover is worth a sign from this percent of the population where fires start.
+const FIRE_SOON_PERCENT: u32 = 80;
+
+/// What to do about it. The frontend reads these as codes; append only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Need {
+    /// Standing buildings without power.
+    Power = 0,
+    /// Lots that would build with more power.
+    PowerToGrow = 1,
+    /// Dense buildings without water.
+    Water = 2,
+    /// Dense lots that would build with more water.
+    WaterToGrow = 3,
+    /// People no fire station reaches, once fires start or soon will.
+    FireStation = 4,
+    /// Children without a seat, by the school their age needs.
+    PrimarySchool = 5,
+    HighSchool = 6,
+    /// People with no shop to walk to.
+    Shops = 7,
+    /// Adults without a job.
+    Jobs = 8,
+}
+
+/// One sign: how many are affected in the city, how many of them around `at`, and where the
+/// most of them are together. Lots and jobs have no place.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Advice {
+    pub need: Need,
+    pub count: u32,
+    pub here: u32,
+    pub at: Option<(f32, f32)>,
+}
+
+/// Affected people or buildings gathered by square.
+#[derive(Default)]
+struct Spots {
+    total: u32,
+    squares: BTreeMap<(i32, i32), (u32, f32, f32)>,
+}
+
+impl Spots {
+    fn add(&mut self, at: (f32, f32), n: u32) {
+        if n == 0 {
+            return;
+        }
+        self.total += n;
+        let key = (
+            (at.0 / SPOT_M).floor() as i32,
+            (at.1 / SPOT_M).floor() as i32,
+        );
+        let s = self.squares.entry(key).or_default();
+        let weight = n as f32;
+        *s = (s.0 + n, s.1 + at.0 * weight, s.2 + at.1 * weight);
+    }
+
+    /// The sign for `need` if at least `min` are affected, at the fullest square's middle;
+    /// ties keep the first square.
+    fn sign(self, need: Need, min: u32, out: &mut Vec<Advice>) {
+        if self.total < min.max(1) {
+            return;
+        }
+        let mut best = (0, 0.0, 0.0);
+        for &s in self.squares.values() {
+            if s.0 > best.0 {
+                best = s;
+            }
+        }
+        out.push(Advice {
+            need,
+            count: self.total,
+            here: best.0,
+            at: Some((best.1 / best.0 as f32, best.2 / best.0 as f32)),
+        });
+    }
+}
+
+impl World {
+    /// What the city lacks, most pressing first.
+    pub fn advice(&self) -> Vec<Advice> {
+        let mut out = Vec::new();
+        let nowhere = |need, count| Advice {
+            need,
+            count,
+            here: 0,
+            at: None,
+        };
+        let (mut dark, mut dry) = (Spots::default(), Spots::default());
+        for b in self.buildings.active_buildings() {
+            dark.add(
+                self.building_centre(b),
+                u32::from(!self.building_powered(b)),
+            );
+            dry.add(
+                self.building_centre(b),
+                u32::from(!self.building_watered(b)),
+            );
+        }
+        let (power, water) = (self.power_stats().waiting, self.water_stats().waiting);
+        let any_dark = dark.total > 0;
+        let any_dry = dry.total > 0;
+        dark.sign(Need::Power, 1, &mut out);
+        dry.sign(Need::Water, 1, &mut out);
+        if !any_dark && power > 0 {
+            out.push(nowhere(Need::PowerToGrow, power));
+        }
+        if !any_dry && water > 0 {
+            out.push(nowhere(Need::WaterToGrow, water));
+        }
+        self.home_signs(&mut out);
+        let adults = self.residents.population - self.residents.children;
+        let jobless = adults - self.residents.employed;
+        if jobless >= MIN_JOBLESS && jobless * 100 >= adults * MIN_JOBLESS_PERCENT {
+            out.push(nowhere(Need::Jobs, jobless));
+        }
+        out
+    }
+
+    /// The signs about where people live: fire cover, schools and shops.
+    fn home_signs(&self, out: &mut Vec<Advice>) {
+        let population = self.residents.population;
+        let fires = self.fire.enabled && population * 100 >= FIRE_THRESHOLD * FIRE_SOON_PERCENT;
+        let shops = self.shop_access();
+        let mut uncovered = Spots::default();
+        let mut unschooled = [Spots::default(), Spots::default()];
+        let mut shopless = Spots::default();
+        for hh in 0..self.households.active.len() {
+            if !self.households.active[hh] {
+                continue;
+            }
+            let members = &self.households.members[hh];
+            let b: BuildingId = self.homes.building[self.households.home[hh] as usize];
+            let at = self.building_centre(b);
+            let people = members.len() as u32;
+            if fires && !self.building_covered(b) {
+                uncovered.add(at, people);
+            }
+            if self
+                .pollution
+                .cell_at(at.0, at.1)
+                .is_some_and(|c| shops[c] <= 0.0)
+            {
+                shopless.add(at, people);
+            }
+            for &c in members {
+                if self.citizens.child[c as usize] && self.schools.school_of(c).is_none() {
+                    let stage = self.school_stage(c);
+                    unschooled[usize::from(stage == SchoolKind::High)].add(at, 1);
+                }
+            }
+        }
+        uncovered.sign(Need::FireStation, MIN_PEOPLE, out);
+        let [primary, high] = unschooled;
+        primary.sign(Need::PrimarySchool, MIN_CHILDREN, out);
+        high.sign(Need::HighSchool, MIN_CHILDREN, out);
+        let enough = MIN_PEOPLE.max(population * MIN_SHOPLESS_PERCENT / 100);
+        shopless.sign(Need::Shops, enough, out);
+    }
+
+    /// `[need, count, here, x, y]` per sign of `advice`, `x` and `y` NaN without a place.
+    pub fn write_advice(&self, out: &mut Vec<f32>) {
+        out.clear();
+        for a in self.advice() {
+            let (x, y) = a.at.unwrap_or((f32::NAN, f32::NAN));
+            out.extend([f32::from(a.need as u8), a.count as f32, a.here as f32, x, y]);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

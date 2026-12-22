@@ -33,10 +33,17 @@ export function readCitizen(s: Sim, id: number): Citizen | null {
     education: v.education as Citizen['education'],
     school: place(v.school, v.school_zone),
     riding: v.riding,
+    trip:
+      v.trip_done === undefined || v.trip_minutes === undefined
+        ? null
+        : { done: v.trip_done, minutesLeft: v.trip_minutes },
   };
   v.free();
   return citizen;
 }
+
+/** How many of a building's people its card lists. */
+const PEOPLE = 5;
 
 /** The sim's details of building `id`; null once it is gone. */
 export function readBuilding(s: Sim, id: number): Building | null {
@@ -56,6 +63,8 @@ export function readBuilding(s: Sim, id: number): Building | null {
     payers: v.payers,
     land: v.land ?? null,
     site: v.site ?? 0,
+    people: Array.from(s.building_people(id, PEOPLE)).flatMap((c) => readCitizen(s, c) ?? []),
+    ground: s.building_ground(id),
   };
   v.free();
   return building;

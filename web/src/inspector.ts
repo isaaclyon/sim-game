@@ -1,213 +1,8 @@
 // Citizen and building inspector: one selected subject, with sim-owned live counts and facts,
-// shown as a card with a title and one small icon per line (M4.6).
-
-import { type Building, type Citizen, type Place, Site, type ToWorker } from './protocol';
-import { COMPLAINT_WORDS, cents, moodText } from './ui/figures';
-import { type IconName, iconSvg } from './ui/icons';
-
-/** Words for a building by its original use, indexed by `Zone`. */
-const BUILDING_WORDS = [
-  'building',
-  'house',
-  'apartments',
-  'shop',
-  'store',
-  'factory',
-  'factory',
-  'primary school',
-  'high school',
-];
-const label = (p: Place) => `${BUILDING_WORDS[p.zone] ?? 'building'} #${p.building}`;
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
-export interface CardLine {
-  icon: IconName;
-  text: string;
-}
-/** What the inspector card shows: a title, then one line per fact. */
-export interface Card {
-  title: string;
-  lines: CardLine[];
-}
-
-/** The card for `c`: name, then home, job, mood and complaints, and what they are doing now. */
-export function describe(c: Citizen): Card {
-  if (!c.resident) return { title: c.name, lines: [{ icon: 'leave', text: 'Left town' }] };
-  const there = (p: Place | null) => (p ? ` at ${label(p)}` : '');
-  // Indexed by `Activity`: home, work, shop, school, school run.
-  const trip = [
-    'home',
-    `to work${there(c.destination)}`,
-    `to shop${there(c.destination)}`,
-    `to school${there(c.destination)}`,
-    `children to or from school${there(c.destination)}`,
-  ];
-  const stay: CardLine[] = [
-    { icon: 'home', text: 'At home' },
-    { icon: 'work', text: `At work${c.location ? `, ${label(c.location)}` : ''}` },
-    { icon: 'shop', text: `Shopping${there(c.location)}` },
-    { icon: 'work', text: `At school${c.location ? `, ${label(c.location)}` : ''}` },
-    { icon: 'car', text: `Waiting at the school door${there(c.location)}` },
-  ];
-  const how: [IconName, string] = c.onFoot
-    ? ['walk', 'Walking']
-    : c.driving
-      ? ['car', 'Driving']
-      : ['clock', 'Waiting to drive'];
-  const now: CardLine = c.riding
-    ? { icon: 'car', text: `Riding ${trip[c.activity]}, driven by family` }
-    : !c.destination
-      ? stay[c.activity]
-      : { icon: how[0], text: `${how[1]} ${trip[c.activity]}` };
-  return {
-    title: c.name,
-    lines: [
-      { icon: 'home', text: `Home: ${c.home ? label(c.home) : 'none'}` },
-      c.child
-        ? { icon: 'people', text: `Age ${c.age}, a child: lives at home` }
-        : { icon: 'work', text: c.job ? `Job: ${label(c.job)}${commute(c)}` : 'Job: unemployed' },
-      ...(c.child ? [] : [{ icon: 'people', text: `Age ${c.age}${grewUp(c)}` } as const]),
-      schooling(c),
-      { icon: 'mood', text: `Mood: ${moodText(c.mood)}` },
-      ...(c.complaints.length
-        ? [
-            {
-              icon: 'warning',
-              text: `Complaints: ${c.complaints.map((k) => COMPLAINT_WORDS[k]).join(', ')}`,
-            } as const,
-          ]
-        : []),
-      now,
-    ],
-  };
-}
-
-/** Words for the highest school finished, indexed by `Education`. */
-const EDUCATION_WORDS = ['no schooling', 'primary school', 'high school', 'university'];
-
-/** A child's school, or how far an adult got (ADR 0055). */
-function schooling(c: Citizen): CardLine {
-  const done = EDUCATION_WORDS[c.education] ?? EDUCATION_WORDS[0];
-  if (!c.child) return { icon: 'layers', text: `Education: ${done}` };
-  if (!c.school) return { icon: 'warning', text: 'No school seat: stays home' };
-  const finished = c.education > 0 ? `, finished ${done}` : '';
-  return { icon: 'layers', text: `School: ${label(c.school)}${finished}` };
-}
-
-/** How long the last trip to work took, once there has been one (ADR 0058). */
-function commute(c: Citizen): string {
-  return c.commute > 0 ? `, ${c.commute} min commute` : '';
-}
-
-/** Where a grown child of the town stands on finding a home (ADR 0054). */
-function grewUp(c: Citizen): string {
-  if (!c.grewUp) return '';
-  return `, grew up here: ${c.wantsHome ? 'looking for' : 'has'} a home of their own`;
-}
-
-/** What raises a home's land value, then what lowers it, in words. */
-const SITE_GOOD: [number, string][] = [
-  [Site.Shops, 'shops'],
-  [Site.Fire, 'fire cover'],
-  [Site.Primary, 'primary school'],
-  [Site.High, 'high school'],
-];
-const SITE_BAD: [number, string][] = [
-  [Site.Air, 'dirty air'],
-  [Site.Noise, 'noise'],
-  [Site.Ground, 'dirty ground'],
-];
-
-/** What the building pays and, for a home, why (ADR 0060). */
-function taxes(b: Building): CardLine[] {
-  const home = b.land !== null;
-  const each = b.payers ? `, ${cents(b.taxCents / b.payers)} per ${home ? 'adult' : 'job'}` : '';
-  const lines: CardLine[] = [
-    { icon: 'money', text: b.payers ? `Taxes: ${cents(b.taxCents)}/h${each}` : 'Taxes: none' },
-  ];
-  if (b.land === null) {
-    if (b.payers) lines.push({ icon: 'layers', text: 'Better educated workers pay more' });
-    return lines;
-  }
-  const pick = (words: [number, string][], on: boolean) =>
-    words
-      .filter(([bit]) => ((b.site & bit) !== 0) === on)
-      .map(([, word]) => word)
-      .join(', ');
-  const [has, lacks, harm] = [pick(SITE_GOOD, true), pick(SITE_GOOD, false), pick(SITE_BAD, true)];
-  const value = `Land value: ${Math.round((b.land / 255) * 100)}%`;
-  lines.push({ icon: 'layers', text: value });
-  if (has) lines.push({ icon: 'open', text: `In reach: ${has}` });
-  if (lacks) lines.push({ icon: 'open', text: `Not in reach: ${lacks}` });
-  if (harm) lines.push({ icon: 'warning', text: `Spoiled by: ${harm}` });
-  return lines;
-}
-
-/** Counts describe residency or assigned jobs, never physical attendance. */
-export function describeBuilding(b: Building): Card {
-  const residential = b.zone === 1 || b.zone === 2;
-  if (b.seats != null && b.pupils != null)
-    return {
-      title: capital(label(b)),
-      lines: [
-        { icon: 'building', text: `Seats: ${b.seats}` },
-        { icon: 'people', text: `Pupils: ${b.pupils}` },
-        b.pupils >= b.seats
-          ? { icon: 'warning', text: 'Full: more children need another school' }
-          : { icon: 'open', text: `Free seats: ${b.seats - b.pupils}` },
-        { icon: 'work', text: `Teachers: ${b.occupied} of ${b.capacity} jobs filled` },
-        ...taxes(b),
-      ],
-    };
-  return {
-    title: capital(label(b)),
-    lines: [
-      { icon: 'layers', text: `${b.zone % 2 ? 'Low' : 'High'} density` },
-      ...(b.closing
-        ? [{ icon: 'warning', text: 'Closing: not accepting new residents or workers' } as const]
-        : []),
-      ...(b.watered
-        ? []
-        : [
-            {
-              icon: 'warning',
-              text: 'No water: no one moves in, and people leave after a day',
-            } as const,
-          ]),
-      ...(residential
-        ? ([
-            { icon: 'building', text: `Resident capacity: ${b.capacity}` },
-            { icon: 'people', text: `Residents: ${b.occupied}` },
-          ] as const)
-        : ([
-            { icon: 'work', text: `Total jobs: ${b.capacity}` },
-            { icon: 'people', text: `Filled jobs: ${b.occupied}` },
-            { icon: 'open', text: `Unfilled jobs: ${b.capacity - b.occupied}` },
-          ] as const)),
-      ...taxes(b),
-    ],
-  };
-}
-
-/** The card as plain text, one fact per line; what a screen reader reads. */
-export const cardText = (card: Card) => [card.title, ...card.lines.map((l) => l.text)].join('\n');
-
-interface Button {
-  hidden: boolean | string;
-  disabled: boolean;
-  setAttribute(key: string, value: string): void;
-  onclick: ((event: never) => unknown) | null;
-}
-
-/** The card's parts in index.html. */
-export interface CardElements {
-  panel: HTMLElement;
-  title: HTMLElement;
-  /** A list; each fact becomes one item with its icon. */
-  lines: HTMLElement;
-  follow: Button;
-  close: Button;
-}
+// shown as a card beside where it was picked and marked on the map (ADR 0022, 0029, 0061).
+import type { Building, Citizen, ToWorker } from './protocol';
+import { CardView } from './ui/card-view';
+import { buildingCard, type Card, citizenCard } from './ui/cards';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
@@ -215,35 +10,62 @@ export interface InspectorView {
   follow(agent: number, seconds: number): boolean;
   /** Zoom toward the followed car instead of the cursor while following. */
   setFollowing(on: boolean): void;
+  /** Outlines the ground of the building picked; empty clears it. */
+  highlight(ground: Float32Array): void;
+  showPoint(x: number, y: number): void;
 }
+
+type Subject =
+  /** A car slot, which belongs to one citizen for good (ADR 0021). */
+  | { kind: 'agent'; id: number }
+  /** A citizen by ID, from a building's list. */
+  | { kind: 'citizen'; id: number }
+  /** `visit`: move the camera there once the sim says where it is. */
+  | { kind: 'building'; id: number; visit: boolean };
+
+/** The card opens this far right of the pointer, and stays this far from other signs. */
+const BESIDE_PX = 70;
+const EDGE_PX = 20;
+const NONE = new Float32Array();
 
 export class Inspector {
   /** Bumped on every selection change, so replies to an older one are dropped. */
   private selection = 0;
-  /** The selected car slot, which belongs to one citizen for good (ADR 0021). */
-  private agent: number | null = null;
+  private subject: Subject | null = null;
   private citizen: Citizen | null = null;
-  private building: number | null = null;
   private following = false;
-  /** The card's text as last drawn, so an unchanged reply touches nothing. */
-  private drawn = '';
-
+  /** Where the pointer picked the subject; null keeps the card where it is. */
+  private picked: { x: number; y: number } | null = null;
   private readonly send: (msg: ToWorker) => void;
   private readonly view: InspectorView;
-  private readonly el: CardElements;
+  private readonly card: CardView;
+  private readonly panel: HTMLElement;
+  private readonly followButton: HTMLButtonElement;
+  private readonly homeButton: HTMLElement;
 
-  constructor(send: (msg: ToWorker) => void, view: InspectorView, el: CardElements) {
+  constructor(
+    send: (msg: ToWorker) => void,
+    view: InspectorView,
+    byId: (id: string) => HTMLElement,
+  ) {
     this.send = send;
     this.view = view;
-    this.el = el;
-    el.panel.hidden = true;
-    el.follow.onclick = () => this.toggleFollow();
-    el.close.onclick = () => this.select(null);
+    this.card = new CardView(byId, { pickCitizen: (id) => this.selectCitizen(id) });
+    this.panel = byId('inspector');
+    this.followButton = byId('follow') as HTMLButtonElement;
+    this.homeButton = byId('inspector-home');
+    this.followButton.onclick = () => this.toggleFollow();
+    this.homeButton.onclick = () => {
+      const home = this.citizen?.home;
+      if (home) this.selectBuilding(home.building, undefined, true);
+    };
+    byId('inspector-close').onclick = () => this.select(null);
   }
 
-  /** The car to highlight, or null. */
+  /** The car or walker to highlight, or null. */
   get selected(): number | null {
-    return this.agent;
+    const s = this.subject;
+    return this.citizen?.agent ?? (s?.kind === 'agent' ? s.id : null);
   }
 
   get isFollowing(): boolean {
@@ -251,100 +73,109 @@ export class Inspector {
   }
 
   /** Selects the resident of car `agent`, or clears with null. Reselecting is a no-op. */
-  select(agent: number | null) {
-    if (agent === this.agent && this.building === null) return;
-    this.selection++;
-    this.building = null;
-    this.el.follow.hidden = false;
-    this.agent = agent;
-    this.citizen = null;
-    this.setFollow(false);
-    this.hide();
+  select(agent: number | null, at?: { x: number; y: number }) {
+    if (agent === null) {
+      if (!this.subject) return;
+      this.start(null);
+    } else {
+      if (agent === this.selected) return;
+      this.start({ kind: 'agent', id: agent }, at);
+    }
     this.send({ type: 'inspect', agent, selection: this.selection });
   }
 
-  /** Selects a stable building ID. Citizen and building inspection share one card. */
-  selectBuilding(building: number) {
-    if (building === this.building) return;
-    this.selection++;
-    this.building = building;
-    this.agent = null;
-    this.citizen = null;
-    this.setFollow(false);
-    this.el.follow.hidden = true;
-    this.hide();
+  /** Selects someone listed on a building's card; the card stays where it is. */
+  selectCitizen(citizen: number) {
+    this.start({ kind: 'citizen', id: citizen });
+    this.send({ type: 'inspectCitizen', citizen, selection: this.selection });
+  }
+
+  /** Selects a stable building ID, moving the camera there for `visit`. Citizen and building
+   * inspection share one card. */
+  selectBuilding(building: number, at?: { x: number; y: number }, visit = false) {
+    const s = this.subject;
+    if (s?.kind === 'building' && s.id === building) return;
+    this.start({ kind: 'building', id: building, visit }, at);
     this.send({ type: 'inspectBuilding', building, selection: this.selection });
   }
 
-  receiveBuilding(selection: number, building: Building | null) {
-    if (selection !== this.selection || this.building === null) return;
-    if (!building) return this.select(null);
-    this.draw(describeBuilding(building));
+  private start(subject: Subject | null, at?: { x: number; y: number }) {
+    this.selection++;
+    this.subject = subject;
+    this.citizen = null;
+    this.picked = at ?? null;
+    this.setFollow(false);
+    this.followButton.hidden = this.homeButton.hidden = subject?.kind === 'building';
+    this.view.highlight(NONE);
+    this.card.hide();
   }
 
-  /** A `citizen` reply from the worker. */
+  /** A `building` reply from the worker; null once it is gone. */
+  receiveBuilding(selection: number, building: Building | null) {
+    const s = this.subject;
+    if (selection !== this.selection || s?.kind !== 'building') return;
+    if (!building) return this.select(null);
+    const { ground } = building;
+    this.view.highlight(ground);
+    if (s.visit && ground.length) {
+      s.visit = false;
+      let [x, y] = [0, 0];
+      for (let i = 0; i < ground.length; i += 2) {
+        x += (2 * ground[i]) / ground.length;
+        y += (2 * ground[i + 1]) / ground.length;
+      }
+      this.view.showPoint(x, y);
+      // It lands in the middle of the view: the card goes beside it.
+      this.picked = { x: innerWidth / 2 + BESIDE_PX, y: innerHeight / 2 };
+    }
+    this.draw(buildingCard(building));
+  }
+
+  /** A `citizen` reply from the worker; null for a car without a resident. */
   receive(selection: number, citizen: Citizen | null) {
-    if (selection !== this.selection || this.agent === null) return;
+    if (selection !== this.selection || !this.subject || this.subject.kind === 'building') return;
     if (!citizen) {
-      this.agent = null;
+      this.subject = null;
       this.citizen = null;
       this.setFollow(false);
-      this.hide();
+      this.card.hide();
       return;
     }
     this.citizen = citizen;
     if (!citizen.resident) this.setFollow(false);
-    this.el.follow.disabled = !citizen.resident;
-    this.draw(describe(citizen));
+    this.followButton.disabled = !citizen.resident || citizen.agent === null;
+    this.homeButton.hidden = !citizen.home;
+    this.draw(citizenCard(citizen));
   }
 
   toggleFollow() {
-    if (this.citizen?.resident) this.setFollow(!this.following);
+    if (this.citizen?.resident && this.citizen.agent !== null) this.setFollow(!this.following);
   }
 
   setFollow(on: boolean) {
     if (on === this.following) return;
     this.following = on;
     this.view.setFollowing(on);
-    this.el.follow.setAttribute('aria-pressed', String(on));
+    this.followButton.setAttribute('aria-pressed', String(on));
   }
 
   /** Moves the camera with the followed car; it holds still while the car is hidden. */
   update(seconds: number) {
-    if (this.following && this.agent !== null) this.view.follow(this.agent, seconds);
-  }
-
-  /** Hides and empties the card, so the next subject's card is read in full. */
-  private hide() {
-    this.el.panel.hidden = true;
-    this.el.title.textContent = '';
-    this.el.lines.replaceChildren();
-    this.drawn = '';
+    const agent = this.selected;
+    if (this.following && agent !== null) this.view.follow(agent, seconds);
   }
 
   private draw(card: Card) {
-    this.el.panel.hidden = false;
-    const text = cardText(card);
-    if (text === this.drawn) return;
-    this.drawn = text;
-    // Only what changed is rewritten, so a screen reader announces just that.
-    if (this.el.title.textContent !== card.title) this.el.title.textContent = card.title;
-    const list = this.el.lines;
-    card.lines.forEach((line, i) => {
-      let li = list.children[i] as HTMLElement | undefined;
-      if (!li) {
-        li = document.createElement('li');
-        list.append(li);
-      }
-      let span = li.querySelector('span');
-      if (!span || li.dataset.icon !== line.icon) {
-        span ??= document.createElement('span');
-        li.dataset.icon = line.icon;
-        li.innerHTML = iconSvg(line.icon);
-        li.append(span);
-      }
-      if (span.textContent !== line.text) span.textContent = line.text;
-    });
-    while (list.children.length > card.lines.length) list.children[card.lines.length].remove();
+    this.card.draw(card);
+    if (!this.picked) return;
+    // Beside the pointer, on whichever side has room, clear of the signs above and below.
+    const { x, y } = this.picked;
+    const { offsetWidth: w, offsetHeight: hgt, style } = this.panel;
+    const fits = x + BESIDE_PX + w <= innerWidth - EDGE_PX;
+    const left = fits ? x + BESIDE_PX : x - BESIDE_PX - w;
+    style.left = `${Math.max(EDGE_PX, Math.min(left, innerWidth - EDGE_PX - w))}px`;
+    style.right = 'auto';
+    const [top, bottom] = [100, innerHeight - 125 - hgt];
+    style.top = `${Math.max(top, Math.min(y - hgt / 3, bottom))}px`;
   }
 }

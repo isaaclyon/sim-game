@@ -106,7 +106,7 @@ test('the top bar shows the balance and net income with the grant, and turns red
   const { elements: el } = t;
   show(t, {});
   assert.equal(el['money-value'].textContent, '$12,345');
-  assert.equal(el['money-rate'].textContent, '+$1,180/h');
+  assert.equal(el['money-rate'].textContent, '+$1,180 an hour');
   assert.equal(el.money.classList.contains('warning'), false);
   t.pressId('money');
   assert.equal(el['money-panel'].hidden, false, 'money opens its details');
@@ -123,7 +123,7 @@ test('the top bar shows the balance and net income with the grant, and turns red
     'plants, pumps and towers cost upkeep',
   );
   assert.equal(el['money-value'].textContent, '-$40');
-  assert.equal(el['money-rate'].textContent, '-$120/h');
+  assert.equal(el['money-rate'].textContent, 'In debt, -$120 an hour');
   assert.equal(el.money.classList.contains('warning'), true, 'debt is red');
   assert.match(el.money.attributes['aria-label'], /in debt/);
   assert.equal(el['money-title'].textContent, 'In debt');

@@ -34,15 +34,13 @@ test('city buttons wait for startup; saving is acknowledged only by worker statu
   t.frame();
   assert.match(t.elements['save-status'].textContent, /full/);
   assert.match(badge.textContent, /full/);
-  assert.equal(badge.dataset.error, 'true', 'a failed save shows red in the top bar');
+  assert.equal(badge.hidden, false, 'a failed save shows on the top sign');
   assert.equal(t.elements.menu.hidden, true, 'without opening the menu');
   assert.equal(save.disabled, false);
   t.reply(status());
   t.frame();
   assert.match(t.elements['save-status'].textContent, /Saved/);
-  assert.equal(badge.dataset.error, 'false');
-  t.press(badge);
-  assert.equal(t.elements.menu.hidden, false, 'the save status opens the menu too');
+  assert.equal(badge.hidden, true, 'a save that worked takes no room');
 });
 
 test('new city requires confirmation; cancel sends nothing and storage errors allow starting over', async () => {
@@ -134,7 +132,7 @@ test('city reset clears tools, follow and interpolation, and synchronizes pause 
   };
   t.reply(frame);
   t.pressId('category-roads');
-  t.pressId('street');
+  t.build('street');
   assert.equal(t.canvas.style.cursor, 'crosshair');
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
   assert.equal(t.canvas.style.cursor, '');

@@ -9,7 +9,7 @@ import { pictureModel } from './picture-models.ts';
 
 /** CSS pixel sizes from build-menu.css: item cards and category bar icons. */
 const ITEM_SIZE = [112, 76];
-const ICON_SIZE = [40, 34];
+const ICON_SIZE = [52, 44];
 /** Seen from in front and a little to the right, looking down; as the game's camera does. */
 const VIEW = new THREE.Vector3(0.45, 0.62, 1).normalize();
 /** The sun from the viewer's left, so fronts are lit and right sides shaded. In scene-local

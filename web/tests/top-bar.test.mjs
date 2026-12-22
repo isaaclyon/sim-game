@@ -66,7 +66,7 @@ const showing = (t) =>
 test('while playing, only the top bar and the category bar show', async () => {
   const t = await tools();
   show(t);
-  assert.deepEqual(showing(t), ['top-bar', 'build-menu']);
+  assert.deepEqual(showing(t), ['top-bar', 'left-signs', 'build-menu']);
   const menu = t.elements['build-menu'].children.filter((el) => !el.hidden);
   assert.deepEqual(
     menu.map((el) => el.localName),
@@ -75,8 +75,14 @@ test('while playing, only the top bar and the category bar show', async () => {
   );
   const text = t.elements['top-bar'].textContent;
   assert.doesNotMatch(text, /fps|tick|stuck|failed/, 'no developer numbers');
-  assert.equal(t.elements.clock.textContent, 'Day 2 · 08:05');
-  assert.equal(t.elements['population-value'].textContent, 'Pop 1,234');
+  assert.equal(t.elements.clock.textContent, 'Day 2, 08:05');
+  t.reply({ type: 'townName', name: 'Fernhill' });
+  show(t);
+  assert.equal(t.elements['population-value'].textContent, 'Fernhill, 1,234 people');
+  assert.equal(t.elements['wants-label'].textContent, 'Fernhill wants');
+  assert.equal(t.elements['wants-value'].textContent, 'Homes');
+  show(t, { demand: { residential: 12, commercial: 40, industrial: 9 } });
+  assert.equal(t.elements['wants-value'].textContent, 'Shops and homes', 'the most wanted first');
 });
 
 test('the backtick key shows the developer numbers', async () => {
@@ -119,7 +125,7 @@ test('population opens its details; a second click or Esc closes them', async ()
   assert.equal(el['pop-driving'].textContent, '2');
   assert.equal(el['pop-walking'].textContent, '4');
   assert.equal(el['pop-parked'].textContent, '3');
-  assert.equal(el['pop-trips'].textContent, '4 · 25% on foot');
+  assert.equal(el['pop-trips'].textContent, '4, 25% on foot');
   t.pressId('population');
   assert.equal(el['population-panel'].hidden, true);
   t.pressId('population');
@@ -135,12 +141,12 @@ test('a panel opened from the keyboard takes focus, and gives it back when it cl
   const t = await tools();
   show(t);
   const { elements: el, document } = t;
-  el.population.focus();
+  el.money.focus();
   const focused = () => document.activeElement.id;
-  el.population.click({ detail: 0 });
-  assert.equal(focused(), 'population-panel', 'a panel of figures is read whole');
+  el.money.click({ detail: 0 });
+  assert.equal(focused(), 'money-panel', 'a panel of figures is read whole');
   t.key('Escape');
-  assert.equal(focused(), 'population');
+  assert.equal(focused(), 'money');
   el['menu-button'].click({ detail: 0 });
   assert.equal(focused(), 'sound', 'the first control that can take focus');
   t.reply({ type: 'cityStatus', ready: true, busy: false, dirty: false, savedAt: 0, error: null });
@@ -155,6 +161,7 @@ test('power turns red when the town needs more than it has, and its panel says w
   show(t);
   assert.equal(el['power-value'].textContent, '80%');
   assert.equal(el.power.classList.contains('warning'), false);
+  t.pressId('category-power');
   t.pressId('power');
   assert.equal(el['power-title'].textContent, 'Power');
   show(t, {
@@ -169,10 +176,6 @@ test('power turns red when the town needs more than it has, and its panel says w
   assert.equal(el['power-unpowered'].textContent, '4 buildings without power');
   assert.equal(el['power-waiting'].textContent, '1 lot waiting for power');
   assert.match(el['power-advice'].textContent, /Build a plant/);
-  t.pressId('open-power');
-  assert.equal(el['power-panel'].hidden, true);
-  assert.equal(el['items-power'].hidden, false, 'Open Power opens the Power category');
-  assert.equal(el['category-power'].attributes['aria-expanded'], 'true');
 });
 
 test('power turns red while lots wait for power, even with supply to spare', async () => {
@@ -184,6 +187,7 @@ test('power turns red while lots wait for power, even with supply to spare', asy
   assert.equal(el['power-value'].textContent, '99%');
   assert.equal(el.power.classList.contains('warning'), true);
   assert.match(el.power.attributes['aria-label'], /3 lots waiting for power/);
+  t.pressId('category-power');
   t.pressId('power');
   assert.equal(el['power-title'].textContent, 'More power needed');
   assert.equal(el['power-title'].classList.contains('problem'), true);
@@ -195,21 +199,24 @@ test('power turns red while lots wait for power, even with supply to spare', asy
   assert.equal(el['power-title'].textContent, 'Power');
 });
 
-test('Open Power from the keyboard moves focus to the first Power item', async () => {
+test('Open Zones from the keyboard moves focus to the first zone', async () => {
   const t = await tools();
   const { elements: el, document } = t;
   show(t);
-  el.power.focus();
-  el.power.click({ detail: 0 });
-  el['open-power'].focus();
-  el['open-power'].click({ detail: 0 });
-  assert.equal(el['items-power'].hidden, false);
-  assert.equal(document.activeElement.id, 'plant-coal');
+  el.wants.focus();
+  el.wants.click({ detail: 0 });
+  assert.equal(document.activeElement.id, 'open-zones');
+  el['open-zones'].click({ detail: 0 });
+  assert.equal(el['items-zones'].hidden, false);
+  assert.equal(document.activeElement.id, 'houses');
 });
 
 test('the save status opens and closes the menu, and Esc closes it from the link field', async () => {
   const t = await tools();
   const { elements: el } = t;
+  assert.equal(el['save-badge'].hidden, true, 'only trouble shows on the sign');
+  t.reply({ type: 'cityStatus', ready: true, busy: false, dirty: true, savedAt: 0, error: 'Full' });
+  show(t);
   t.pressId('save-badge');
   assert.equal(el.menu.hidden, false);
   assert.equal(el['save-badge'].attributes['aria-expanded'], 'true');
@@ -273,6 +280,7 @@ test('fire warns as the town nears the threshold, and turns red for a fire with 
   show(t, { population: 1200, fire: burning });
   assert.equal(el['fire-value'].textContent, '2 burning');
   assert.equal(el.fire.classList.contains('warning'), true);
+  t.pressId('category-services');
   t.pressId('fire');
   assert.equal(el['fire-title'].textContent, 'Fire with no truck');
   assert.equal(el['fire-trucks'].textContent, '1 of 2 free');

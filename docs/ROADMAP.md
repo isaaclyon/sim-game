@@ -105,6 +105,10 @@ The point where the toy starts to look like a place.
   Low-density commerce now grows small, shallow shops, mostly one storey, with individual
   doors and awnings, varied roof forms, planted rear space and occasional attached pairs;
   high-density commerce keeps full-lot buildings ([ADR 0031](adrs/0031-small-low-density-shops.md)).
+- Sky and horizon (implemented): a sky that follows the game clock, with sun, moon, stars and
+  drifting clouds, over rolling hills that carry on past the map until they fade into haze.
+  Display only: the hills cannot be built on. The camera tilts down to street level when
+  zoomed in, so the sky shows.
 - Lot scenery (implemented): hide zoning colors outside zoning
   mode. Developed lots get display-only outdoor details in the existing low-poly style:
   green, varied house gardens and paths, planted shop entrances and paved factory service
@@ -372,6 +376,24 @@ the town needs more than it has and its panel explains why, and money turns red 
 pictures come from the game's models; every control works from the keyboard and has an
 accessible name; `scripts/check.sh` passes; and a small town can be built in the browser using
 only the new interface.
+
+## M4.7 – Road signs
+
+**Status: implemented; awaiting the browser playtest.** The interface is redrawn as road signs,
+and says what to do next. Rules are in [DESIGN.md](DESIGN.md); names and problem signs are in
+[ADR 0061](adrs/0061-town-names-and-problem-signs.md). It replaces M4.6's glass look and its top
+bar figures, whose details now sit on their boards.
+
+- **Boards** hold items in groups and fold to a strip while building, with Upgrade beside Build
+  new, roads drawn as lanes, and / to find anything. They are built to hold fifteen road types
+  and twenty services; those and transit lines come with the features themselves.
+- **First day:** the town's welcome sign ticks off a first street, houses, work and power.
+- **Problem signs** point the way to what the town lacks, and mark what answers it on the boards.
+- **Cards** name the family in a house, lead to each person, and show a trip as it goes.
+- **Views** are twelve tiles, one at a time, each with a key in words.
+
+Done when: a new player builds a street, homes, work and power without help, and someone looking
+at a grown town can say what it needs next and where.
 
 ## M5 – A game loop
 

@@ -2,6 +2,7 @@
 // way to roads, zones and lots as they appear; it never changes what the sim does (issue #27).
 import * as THREE from 'three';
 import { Clearance } from './clearance.ts';
+import { hills } from './hills.ts';
 import { type Field, Land } from './land.ts';
 import { fieldsGeometry, groundGeometry, waterGeometry } from './terrain.ts';
 import { streetTrees, type Tree, TreeLayer, wildTrees } from './trees.ts';
@@ -20,15 +21,22 @@ export class Scenery {
   private trees?: TreeLayer;
   private dirty = false;
 
-  /** Lays out the land once, over `[x0, y0, x1, y1]` in sim metres. */
-  setExtent(extent: [number, number, number, number]) {
+  /**
+   * Lays out the land once, over `[x0, y0, x1, y1]` in sim metres, with hills for `reach`
+   * metres beyond. The river and lake are placed from the extent alone.
+   */
+  setExtent(extent: [number, number, number, number], reach: number) {
     this.group.clear();
     const land = new Land(extent);
     this.land = land;
+    this.group.add(hills(land, reach, -11));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
     // Flat layers share the ground plane: no depth writes, drawn in this order before
     // anything else, so roads and the zone overlay cover them.
-    for (const [i, geometry] of [groundGeometry(land, GROUND_CELL), waterGeometry(land)].entries())
+    for (const [i, geometry] of [
+      groundGeometry(land, GROUND_CELL),
+      waterGeometry(land, reach),
+    ].entries())
       this.group.add(flat(geometry, material, -10 + i));
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     this.group.add(this.fields);
@@ -36,6 +44,13 @@ export class Scenery {
     this.trees = new TreeLayer(this.wild.length + 20000);
     this.group.add(this.trees.group);
     this.dirty = true;
+  }
+
+  /** Whether a sim point is on the countryside rather than the hills around it. */
+  covers(x: number, y: number): boolean {
+    if (!this.land) return true;
+    const [x0, y0, x1, y1] = this.land.extent;
+    return x >= x0 && x <= x1 && y >= y0 && y <= y1;
   }
 
   setRoads(segments: Float32Array) {

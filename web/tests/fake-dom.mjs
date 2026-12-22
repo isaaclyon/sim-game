@@ -91,6 +91,9 @@ export class FakeElement {
   set title(value) {
     this.attributes.title = value;
   }
+  get parentElement() {
+    return this.parentNode;
+  }
   get children() {
     return this.childNodes.filter((n) => n instanceof FakeElement);
   }

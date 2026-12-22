@@ -1,8 +1,9 @@
-// The top bar: clock, speed, population, money, power, water, fire, R/C/I demand and the save
-// status.
-// Clicking a figure opens its details; a figure turns red when something is wrong.
+// The signs across the top: clock, speed, population and money on the green one, what the town
+// wants on the blue one, and the panels behind them. Power, water and fire keep their figures
+// at the head of their boards in the build menu; a figure turns red when something is wrong.
 import { type CityStatus, FIRE_STRIDE, type Stats } from '../protocol';
 import {
+  anHour,
   clockText,
   demandFill,
   demandLabel,
@@ -15,11 +16,12 @@ import {
   powerFigures,
   saveBadge,
   taxText,
+  wantsText,
   waterAdvice,
   waterFigures,
 } from './figures';
-import { watchFit } from './fit';
 import type { Popovers } from './popover';
+import { put } from './signs';
 
 type Lookup = (id: string) => HTMLElement;
 
@@ -36,10 +38,6 @@ export interface TopBarActions {
 const SPEEDS = [0, 1, 3, 10];
 const USES = ['residential', 'commercial', 'industrial'] as const;
 
-/** Writes only on change, so a frame that changes nothing touches no text. */
-function put(el: HTMLElement, text: string) {
-  if (el.textContent !== text) el.textContent = text;
-}
 function show(el: HTMLElement, on: boolean) {
   if (el.hidden === on) el.hidden = !on;
 }
@@ -55,6 +53,7 @@ export class TopBar {
   private fires: Float32Array = new Float32Array();
   private nextFire = 0;
   private firesOn = true;
+  private name = '';
 
   constructor(byId: Lookup, popovers: Popovers, actions: TopBarActions) {
     this.byId = byId;
@@ -62,19 +61,16 @@ export class TopBar {
     this.speeds.forEach((b, i) => {
       b.onclick = () => actions.setSpeed(SPEEDS[i]);
     });
-    for (const figure of ['population', 'money', 'power', 'water', 'fire'])
+    for (const figure of ['population', 'money', 'wants'])
       popovers.bind(byId(figure), byId(`${figure}-panel`));
+    for (const figure of ['power', 'water', 'fire'])
+      popovers.bind(byId(figure), byId(`${figure}-panel`), true);
     popovers.bind(byId('menu-button'), byId('menu'), false, byId('save-badge'));
-    for (const [button, category] of [
-      ['open-power', 'power'],
-      ['open-water', 'water'],
-      ['open-services', 'services'],
-    ])
-      byId(button).onclick = (e?: MouseEvent) => {
-        popovers.close();
-        actions.openCategory(category, e?.detail === 0);
-      };
-    watchFit(byId('top-bar'));
+    byId('open-zones').onclick = (e?: MouseEvent) => {
+      popovers.close();
+      actions.openCategory('zones', e?.detail === 0);
+    };
+    watchHeight(byId('top-bar'));
     byId('fire-setting').onclick = () => actions.setFires(!this.firesOn);
     byId('show-fire').onclick = () => {
       const at = this.fireToShow();
@@ -85,6 +81,10 @@ export class TopBar {
   /** The `fires` list of the latest fire message (see protocol.ts). */
   setFires(fires: Float32Array) {
     this.fires = fires;
+  }
+
+  setName(name: string) {
+    this.name = name;
   }
 
   showSpeed(speed: number) {
@@ -103,10 +103,14 @@ export class TopBar {
     const badge = saveBadge(this.city, now);
     const saveEl = $('save-badge');
     put(saveEl, badge.text);
-    saveEl.dataset.error = String(badge.error);
+    show(saveEl, badge.error);
     if (!s) return;
     put($('clock'), clockText(s));
-    put($('population-value'), `Pop ${fmt(s.population)}`);
+    const people = s.population === 1 ? '1 person' : `${fmt(s.population)} people`;
+    put(
+      $('population-value'),
+      s.population === 0 ? 'Nobody lives here yet' : `${this.name}, ${people}`,
+    );
     for (const [id, text] of Object.entries(populationRows(s))) put($(id), text);
     this.drawMoney(s);
     this.drawPower(s);
@@ -120,8 +124,7 @@ export class TopBar {
     const net = s.taxes + s.grant - s.upkeep - s.utilities;
     const debt = s.balance < 0;
     put($('money-value'), dollars(s.balance));
-    put($('money-rate'), perHour(net));
-    mark($('money-rate'), 'losing', net < 0);
+    put($('money-rate'), debt ? `In debt, ${anHour(net)}` : anHour(net));
     mark($('money'), 'warning', debt);
     put($('money-title'), debt ? 'In debt' : 'Money');
     mark($('money-title'), 'problem', debt);
@@ -238,6 +241,11 @@ export class TopBar {
   /** ADR 0025: a bar grows right of the middle for demand and left of it for a surplus. */
   private drawDemand(s: Stats) {
     const $ = this.byId;
+    put(
+      $('wants-label'),
+      s.population === 0 ? 'First it needs' : `${this.name || 'The town'} wants`,
+    );
+    put($('wants-value'), wantsText(s));
     for (const use of USES) {
       const f = demandFill(s.demand[use]);
       const style = $(`demand-${use}`).style;
@@ -252,4 +260,14 @@ export class TopBar {
       root.title = label;
     }
   }
+}
+
+/** Keeps what hangs below the top signs clear of them: they wrap in a narrow window. */
+function watchHeight(bar: HTMLElement) {
+  // Tests run without a layout engine; there is nothing to measure.
+  if (typeof ResizeObserver === 'undefined') return;
+  new ResizeObserver(() => {
+    const below = `${Math.round(bar.getBoundingClientRect().bottom) + 12}px`;
+    document.documentElement.style.setProperty('--below-top-bar', below);
+  }).observe(bar);
 }

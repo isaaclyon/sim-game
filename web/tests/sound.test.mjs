@@ -22,12 +22,13 @@ test('N turns ambient sound on and off', async () => {
   assert.equal(t.sound.toggles, 2, 'holding N does not flicker the sound');
 });
 
-test('T switches cars between paint and traffic colours', async () => {
+test('T shows and hides traffic: cars by speed and roads by how backed up they are', async () => {
   const t = await tools();
+  const latest = (type) => t.previews.findLast((p) => p.type === type);
   t.key('t');
-  assert.equal(t.elements.traffic.attributes['aria-pressed'], 'true');
+  assert.equal(latest('trafficView').on, true);
+  assert.equal(latest('pollutionView').view, 'traffic');
   t.key('T');
-  assert.equal(t.elements.traffic.attributes['aria-pressed'], 'false');
-  t.elements.traffic.onclick();
-  assert.equal(t.elements.traffic.attributes['aria-pressed'], 'true', 'the button does the same');
+  assert.equal(latest('trafficView').on, false);
+  assert.equal(latest('pollutionView').view, 'plain');
 });

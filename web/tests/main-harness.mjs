@@ -3,18 +3,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { extname } from 'node:path';
 import { createContext, SourceTextModule, SyntheticModule } from 'node:vm';
 
-import {
-  Era,
-  FIRE_STRIDE,
-  PlantKind,
-  RoadClass,
-  SCHOOL_STRIDE,
-  SchoolKind,
-  Site,
-  Snap,
-  WaterKind,
-  Zone,
-} from '../src/protocol.ts';
+import * as protocol from '../src/protocol.ts';
 import { fakeDocument } from './fake-dom.mjs';
 
 // Exercise main.ts's event handlers without a WebGL context or a running clock. `catalog`, if
@@ -36,6 +25,29 @@ export const PRICES = {
     { cost: 7000, upkeep: 315 },
   ],
 };
+
+/** The inspector card's parts that show, one fact per line, as `name: value` for a pair. */
+function cardText(card) {
+  const lines = [];
+  const text = (el) => el.textContent.trim();
+  const part = (id) => [...card.descendants()].find((el) => el.id === `inspector-${id}`);
+  for (const id of ['title', 'sub', 'alert']) if (!part(id).hidden) lines.push(text(part(id)));
+  for (const row of part('people').children) {
+    const name = row.querySelector('strong');
+    lines.push(name ? `${text(name)}: ${text(row.querySelector('small'))}` : text(row));
+  }
+  for (const id of ['trip', 'land'])
+    if (!part(id).hidden)
+      lines.push(
+        ...[...part(id).descendants()]
+          .filter((el) => el.localName === 'span' || el.classList.contains('spoiled'))
+          .map(text),
+        ...[...part(id).querySelectorAll('small')].map(text),
+      );
+  const facts = part('facts').children;
+  for (let i = 0; i < facts.length; i += 2) lines.push(`${text(facts[i])}: ${text(facts[i + 1])}`);
+  return lines.filter(Boolean).join('\n');
+}
 
 export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   const document = fakeDocument(new URL('../index.html', import.meta.url));
@@ -156,10 +168,17 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setRoads(segments, bounds, fitCamera) {
       previews.push({ type: 'roads', segments, bounds, fitCamera });
     }
-    trafficView = false;
-    toggleTrafficView() {
-      this.trafficView = !this.trafficView;
-      return this.trafficView;
+    setTrafficView(on) {
+      previews.push({ type: 'trafficView', on });
+    }
+    setHighlight(ground) {
+      previews.push({ type: 'highlight', ground });
+    }
+    setSample(on) {
+      previews.push({ type: 'sample', on });
+    }
+    bearing(x, y) {
+      return { distance: Math.hypot(x, y), degrees: 90 };
     }
     setBuildings(_data, _ids, rise) {
       previews.push({ type: 'buildings', rise });
@@ -251,6 +270,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
         previews.push({ type: 'pollution', cells, layout, mood }),
       setTraffic: (segments) => previews.push({ type: 'traffic', segments }),
       setServices: (lots) => previews.push({ type: 'services', lots }),
+      setTaxes: () => {},
+      schools: { set: () => {} },
     };
   }
   const context = createContext({
@@ -305,21 +326,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   for (const [name, exports] of [
     ['renderer', { Renderer }],
     ['ambient-sound', { AmbientSound }],
-    [
-      'protocol',
-      {
-        Era,
-        FIRE_STRIDE,
-        PlantKind,
-        RoadClass,
-        SCHOOL_STRIDE,
-        SchoolKind,
-        Site,
-        Snap,
-        WaterKind,
-        Zone,
-      },
-    ],
+    ['protocol', { ...protocol }],
   ]) {
     const identifier = new URL(`./${name}.ts`, mainUrl).href;
     modules.set(
@@ -381,13 +388,16 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     document,
     elements,
     press,
+    /** Picks an item in the build menu as a person does, opening its board if it is folded. */
+    build(id) {
+      const board = elements[id].closest('.board');
+      if (board?.hidden) press(elements[board.id.replace('items-', 'category-')]);
+      press(elements[id]);
+    },
     /** Presses the control with this ID. */
     pressId: (id) => press(elements[id]),
-    /** The inspector card's title and lines, one per line of text. */
-    card: () =>
-      [elements['inspector-title'], ...elements['inspector-lines'].children]
-        .map((el) => el.textContent)
-        .join('\n'),
+    /** The inspector card as text, one fact per line. */
+    card: () => cardText(elements.inspector),
     pictures,
     confirm,
     page,

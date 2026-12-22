@@ -1,0 +1,53 @@
+// The worker's side of the town's name and problem signs (ADR 0061): it asks the sim.
+import type { Sim } from './pkg/sim_wasm';
+import type { Advice, FromWorker } from './protocol';
+
+/** Needs change slowly, and finding them walks every household. */
+const ADVICE_INTERVAL_MS = 1000;
+const STRIDE = 5;
+
+export class TownSender {
+  /** The signs last sent, or null when even an empty list is news. */
+  private sent: string | null = null;
+  private sentAt = -Infinity;
+  private readonly post: (msg: FromWorker) => void;
+
+  constructor(post: (msg: FromWorker) => void) {
+    this.post = post;
+  }
+
+  /** A new city: its name, and its signs from scratch. */
+  reset(s: Sim) {
+    this.sent = null;
+    this.sentAt = -Infinity;
+    this.post({ type: 'townName', name: s.town_name() });
+  }
+
+  /** Renames the town; true when that changed the city. */
+  rename(s: Sim, name: string): boolean {
+    if (!s.set_town_name(name)) return false;
+    this.post({ type: 'townName', name: s.town_name() });
+    return true;
+  }
+
+  send(s: Sim, force = false) {
+    const now = performance.now();
+    if (!force && now - this.sentAt < ADVICE_INTERVAL_MS) return;
+    this.sentAt = now;
+    const data = s.advice();
+    const key = data.join();
+    if (key === this.sent) return;
+    this.sent = key;
+    const signs: Advice[] = [];
+    for (let i = 0; i < data.length; i += STRIDE) {
+      const [need, count, here, x, y] = data.subarray(i, i + STRIDE);
+      signs.push({
+        need: need as Advice['need'],
+        count,
+        here,
+        at: Number.isNaN(x) ? null : [x, y],
+      });
+    }
+    this.post({ type: 'advice', signs });
+  }
+}

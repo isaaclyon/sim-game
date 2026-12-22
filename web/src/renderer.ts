@@ -11,6 +11,7 @@
 // - Roads share one static mesh, rebuilt only when the road snapshot changes.
 // - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
 //   streetlights (`streetlights.ts`), placed along the roads snapshot and lit at night.
+// - The sky (`sky.ts`) and hills (`scenery/hills.ts`) draw before everything, in that order.
 // - Flat layers share y = 0 without depth writes. Ground draws first; the zone overlay, pollution
 //   or services, lots, sidewalks, roads, lane paint and the traffic view draw in the transparent
 //   pass, after buildings and cars, in that order.
@@ -25,10 +26,11 @@ import { AgentLayer } from './agent-layer';
 import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BuildingLayer } from './building-kit/layer.ts';
-import { followPoint, KeyCamera } from './camera';
+import { bearing, followPoint, KeyCamera, limitTilt, STREET_TILT } from './camera';
 import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
 import { FireLayer } from './fire-layer.ts';
+import { Highlight } from './highlight.ts';
 import { compactMaterial, Lighting, nightMaterial } from './lighting.ts';
 import { LotLayer } from './lot-scenery/layer.ts';
 import { SKY } from './palette';
@@ -41,11 +43,13 @@ import { createSimScene } from './scene';
 import { Scenery } from './scenery/index.ts';
 import { SchoolLayer } from './school-layer.ts';
 import { SignalLayer } from './signal-layer.ts';
+import { Sky } from './sky.ts';
 import { SmokeLayer } from './smoke-layer.ts';
 import { StreetlightLayer } from './streetlights.ts';
 import { type Ground, ToolPreview } from './tool-preview.ts';
 import type { Picture } from './ui/catalog.ts';
 import { drawPictures } from './ui/pictures.ts';
+import type { Bearing } from './ui/signs';
 import type { PollutionView } from './ui/views.ts';
 import { WaterLayer } from './water-layer.ts';
 import { ZoneOverlay } from './zone-overlay';
@@ -67,6 +71,7 @@ export class Renderer {
   private readonly clock = new THREE.Clock();
   private readonly roads = new RoadSurface();
   private readonly lighting = new Lighting(this.scene);
+  private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
     compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour)),
   );
@@ -83,6 +88,7 @@ export class Renderer {
   private readonly power = new PowerLayer();
   private readonly water = new WaterLayer();
   private readonly badges = new ProblemBadges();
+  private readonly highlight = new Highlight();
   private readonly fire = new FireLayer();
   private readonly schools = new SchoolLayer();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -103,6 +109,7 @@ export class Renderer {
       this.lotScenery.restore();
     });
     this.scene.add(
+      this.sky.group,
       this.scenery.group,
       this.roads.group,
       this.lotScenery.group,
@@ -117,6 +124,7 @@ export class Renderer {
       this.streetlights.group,
       this.tools.group,
       this.badges.group,
+      this.highlight.mesh,
     );
 
     this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 50000);
@@ -127,7 +135,7 @@ export class Renderer {
     this.controls.dollyToCursor = true;
     this.controls.verticalDragToForward = true;
     this.controls.minPolarAngle = 0;
-    this.controls.maxPolarAngle = THREE.MathUtils.degToRad(70);
+    this.controls.maxPolarAngle = STREET_TILT;
     this.controls.minDistance = 30;
     this.keyCamera = new KeyCamera(this.controls);
     const pans =
@@ -160,11 +168,14 @@ export class Renderer {
       const cx = (x0 + x1) / 2;
       const cz = -(y0 + y1) / 2;
       const span = Math.max(x1 - x0, y1 - y0);
-      // Land reaches past the pan boundary and fades into the sky before its edge.
+      // The countryside reaches past the pan boundary. Hills carry on from it until well inside
+      // solid fog from any camera position, so the land never visibly ends.
       const land = span * 0.35;
-      this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land]);
+      this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land], span * 6);
       this.scene.fog = new THREE.Fog(SKY, span * 1.3, span * 3);
-      this.controls.setLookAt(cx, span * 0.9, cz + span * 0.5, cx, 0, cz, false);
+      // Empty land is seen from low enough to draw a first street on.
+      const back = segments.length ? span : Math.min(span, 1100);
+      this.controls.setLookAt(cx, back * 0.9, cz + back * 0.5, cx, 0, cz, false);
       this.controls.maxDistance = span * 2;
       const pad = span * 0.25;
       this.controls.setBoundary(
@@ -209,10 +220,23 @@ export class Renderer {
     );
   }
 
-  /** Switches cars between paint and speed colours; returns whether traffic view is on. */
-  toggleTrafficView(): boolean {
-    this.agents.trafficView = !this.agents.trafficView;
-    return this.agents.trafficView;
+  /** Colours cars by speed instead of paint. */
+  setTrafficView(on: boolean) {
+    this.agents.trafficView = on;
+  }
+
+  /** Marks a sample street on the grass in view, for a town without any, or clears it. */
+  setSample = (on: boolean) => this.tools.setSample(on ? this.listener() : null);
+
+  /** Outlines the ground of the building picked, `[x, y]` per point; empty clears it. */
+  setHighlight(ring: Float32Array) {
+    this.highlight.set(ring);
+  }
+
+  /** Where sim point (x, y) is from the middle of the view, and which way on screen. */
+  bearing(x: number, y: number): Bearing {
+    const { x: cx, y: cy } = this.listener();
+    return bearing(x - cx, y - cy, this.controls.azimuthAngle);
   }
 
   /** Plain shows haze and stains; the others tint the ground, roads or lots by one measure. */
@@ -281,13 +305,14 @@ export class Renderer {
     return { x: this.look.x, y: this.look.z, distance: this.controls.distance };
   }
 
-  /** Ground-plane point in scene-local (sim x, y as x, z), or null if the ray misses. */
+  /** Ground-plane point in scene-local (sim x, y as x, z), or null for sky and distant hills. */
   pick(clientX: number, clientY: number): THREE.Vector3 | null {
     const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
     const point = ray.ray.intersectPlane(new THREE.Plane(this.up, 0), new THREE.Vector3());
-    return point ? this.scene.worldToLocal(point) : null;
+    if (point) this.scene.worldToLocal(point);
+    return point && this.scenery.covers(point.x, point.z) ? point : null;
   }
 
   /** Ground metres one screen pixel spans at the point, across or down, whichever is more;
@@ -407,9 +432,7 @@ export class Renderer {
   }
 
   /** Draws the schools; see `schools` in protocol-services.ts. */
-  setSchools(schools: Float32Array) {
-    this.schools.set(schools);
-  }
+  setSchools = (schools: Float32Array) => this.schools.set(schools);
 
   /** The fire view shows the roads and buildings stations reach (ADR 0053). */
   setFireView(on: boolean) {
@@ -449,7 +472,8 @@ export class Renderer {
   /** Draws a frame; true if the camera moved. */
   render(): boolean {
     const delta = this.clock.getDelta();
-    const moved = this.controls.update(delta);
+    const lifted = limitTilt(this.controls);
+    const moved = this.controls.update(delta) || lifted;
     const now = seconds();
     this.buildings.animate(now);
     this.overlay.animate(now);
@@ -467,6 +491,7 @@ export class Renderer {
       this.controls.getTarget(this.look, false),
       this.controls.distance,
     );
+    this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
     this.streetlights.update(this.lighting.streetlights.value);
     this.renderer.render(this.scene, this.camera);
     return moved;

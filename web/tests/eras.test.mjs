@@ -25,7 +25,7 @@ test('a village marks main roads and dense zones locked, with the residents stil
   for (const id of ['main-road', 'apartments', 'stores', 'heavy-industry']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), 'true', id);
     assert.match(t.elements[id].title, /Unlocks in the town era, 1,200 more residents needed\./);
-    assert.equal(price(t, id).textContent, 'Town');
+    assert.equal(price(t, id).textContent, 'In the town era');
   }
   for (const id of ['street', 'houses', 'small-shops', 'light-industry', 'unzone'])
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
@@ -56,8 +56,8 @@ test('locked tools are refused with a hint, by key or by the menu', async () => 
   assert.match(hint(t), /^Apartments\. Unlocks in the town era/);
 
   t.pressId('category-roads');
-  t.pressId('street');
-  t.pressId('main-road');
+  t.build('street');
+  t.build('main-road');
   assert.ok(pressed(t, 'street'), 'a street being drawn stays a street');
   t.move(10, 20);
   assert.equal(t.messages.findLast((m) => m.type === 'previewRoad').class, 0);

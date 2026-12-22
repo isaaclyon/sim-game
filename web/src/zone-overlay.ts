@@ -47,12 +47,7 @@ export class ZoneOverlay {
     texture.minFilter = THREE.NearestFilter;
     texture.needsUpdate = true;
     if (!this.zones) {
-      const [x1, y1] = [x0 + cols * size, y0 + rows * size];
       const geom = new THREE.BufferGeometry();
-      geom.setAttribute(
-        'position',
-        new THREE.Float32BufferAttribute([x0, 0, y0, x1, 0, y0, x1, 0, y1, x0, 0, y1], 3),
-      );
       geom.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
       geom.setIndex([0, 1, 2, 0, 2, 3]);
       // Unzoned texels are discarded; zoned ones blend over the ground.
@@ -67,6 +62,12 @@ export class ZoneOverlay {
       this.zones.frustumCulled = false;
       this.group.add(this.zones);
     }
+    // Another city's map can be another size.
+    const [x1, y1] = [x0 + cols * size, y0 + rows * size];
+    this.zones.geometry.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([x0, 0, y0, x1, 0, y0, x1, 0, y1, x0, 0, y1], 3),
+    );
     this.zones.material.map?.dispose();
     this.zones.material.map = texture;
     this.zones.material.needsUpdate = true;

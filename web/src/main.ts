@@ -7,9 +7,13 @@ import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
 import { BULLDOZE, CATEGORIES } from './ui/catalog';
 import { DebugPanel } from './ui/debug-panel';
+import { Guide } from './ui/guide';
 import { HistoryButtons } from './ui/history-buttons';
+import { Notices } from './ui/notices';
 import { Popovers } from './ui/popover';
 import { TopBar } from './ui/top-bar';
+import { renameable } from './ui/town-name';
+import { ViewKeyPanel } from './ui/view-key';
 import { Views } from './ui/views';
 
 const byId = (id: string): HTMLElement => {
@@ -36,7 +40,7 @@ const menu = new BuildMenu(
   },
   popovers,
 );
-const views = new Views(menu.viewsButton, renderer, popovers);
+const views = new Views(byId('views'), renderer, popovers);
 const tools = new Toolbox(
   send,
   renderer,
@@ -50,8 +54,35 @@ const topBar = new TopBar(byId, popovers, {
   setSpeed,
   openCategory: (id, focus) => menu.openCategory(id, focus),
   setFires: (on) => send({ type: 'setFires', on }),
-  showPoint: (x, y) => renderer.showPoint(x, y),
+  showPoint: visit,
 });
+/** Moves the camera to a place, letting go of anyone it follows. */
+function visit(x: number, y: number) {
+  inspector.setFollow(false);
+  renderer.showPoint(x, y);
+}
+const places = {
+  bearing: (x: number, y: number) => renderer.bearing(x, y),
+  showPoint: visit,
+  openCategory: (id: string, focus: boolean) => menu.openCategory(id, focus),
+};
+const notices = new Notices(byId('notices'), byId('signs-setting'), {
+  ...places,
+  mark: (items) => menu.setNeeds(items),
+});
+const guide = new Guide(byId, { ...places, sample: (on) => renderer.setSample(on) });
+const viewKey = new ViewKeyPanel(byId, {
+  ...places,
+  close: () => views.pick(null),
+  find: (...needs) => notices.find(...needs),
+  go: (need, focus) => notices.go(need, focus),
+});
+views.onChange = (view) => viewKey.show(view);
+for (const [heading, button] of [
+  ['guide-name', 'guide-rename'],
+  ['town-name', 'town-rename'],
+])
+  renameable(byId(heading), byId(button), (name) => send({ type: 'renameTown', name }));
 // Each item's picture is drawn once from the game's own models (M4.6); the debug panel shows
 // how long that added to startup.
 const picturesStart = performance.now();
@@ -69,14 +100,10 @@ const inspector = new Inspector(
       renderer.keyCamera.stopPan();
       for (const key of 'wasd') if (heldCameraKeys.delete(key)) ignoredCameraKeys.add(key);
     },
+    highlight: (ground) => renderer.setHighlight(ground),
+    showPoint: (x, y) => renderer.showPoint(x, y),
   },
-  {
-    panel: byId('inspector'),
-    title: byId('inspector-title'),
-    lines: byId('inspector-lines'),
-    follow: byId('follow') as HTMLButtonElement,
-    close: byId('inspector-close') as HTMLButtonElement,
-  },
+  byId,
 );
 renderer.onUserPan = () => inspector.setFollow(false);
 
@@ -93,14 +120,23 @@ let buildingsSeen = false;
 
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
-  if (msg.type === 'fire') topBar.setFires(msg.fires);
+  if (msg.type === 'fire') {
+    topBar.setFires(msg.fires);
+    notices.setFires(msg.fires);
+  } else if (msg.type === 'power') guide.setPlants(msg.plants);
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg)) return;
   if (msg.type === 'cityStatus') {
     cityControls.receive(msg);
     topBar.setCity(msg);
   } else if (msg.type === 'cityFile' || msg.type === 'commandLog') {
     void cityControls.receiveFile(msg);
+  } else if (msg.type === 'townName') {
+    topBar.setName(msg.name);
+    byId('guide-name').textContent = byId('town-name').textContent = msg.name;
+  } else if (msg.type === 'advice') {
+    notices.set(msg.signs);
   } else if (msg.type === 'cityReset') {
+    guide.reset();
     menu.setPrices(msg.prices);
     tools.setPrices(msg.prices);
     tools.use(null);
@@ -117,6 +153,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     frameGap = 100;
     setSpeed(msg.speed);
   } else if (msg.type === 'roads') {
+    guide.setRoads(msg.segments);
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
     roadsSeen = true;
     zoning.roadsChanged();
@@ -131,9 +168,11 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   ) {
     roads.receive(msg);
   } else if (msg.type === 'zones') {
+    guide.setZones(msg.cells);
     renderer.setZones(msg.cells, msg.layout, zonesSeen);
     zonesSeen = true;
   } else if (msg.type === 'pollution') {
+    viewKey.setCells(msg.cells, msg.layout, msg.mood);
     renderer.ground.setPollution(msg.cells, msg.layout, msg.mood);
   } else if (msg.type === 'traffic') {
     renderer.ground.setTraffic(msg.segments);
@@ -217,8 +256,9 @@ canvas.addEventListener('pointerup', (e) => {
         agent === null
           ? (renderer.buildingAt(e.clientX, e.clientY) ?? renderer.schoolAt(e.clientX, e.clientY))
           : null;
-      if (building !== null) inspector.selectBuilding(building);
-      else inspector.select(agent);
+      const at = { x: e.clientX, y: e.clientY };
+      if (building !== null) inspector.selectBuilding(building, at);
+      else inspector.select(agent, at);
     }
     return;
   }
@@ -235,11 +275,13 @@ function hover(e: { clientX: number; clientY: number }) {
   if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
-  if (roads.mode) roads.hover(renderer.pick(e.clientX, e.clientY), e);
+  if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
+  if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
 }
 canvas.addEventListener('pointermove', hover);
-canvas.addEventListener('pointerleave', () => {
+canvas.addEventListener('pointerleave', (e) => {
   pointer = null;
+  viewKey.hover(null, e);
   power.hover(null);
   fire.hover(null);
   schools.hover(null);
@@ -321,6 +363,13 @@ addEventListener('keydown', (e) => {
   // Space activates a focused button natively; it must not also pause the sim.
   if (e.key === ' ' && target?.closest('button, a[href], [role="button"]')) return;
   if (e.key === 'Escape') return cancel();
+  if (e.key === '/') {
+    e.preventDefault?.();
+    return menu.openFind();
+  }
+  // With the page itself in focus Tab swaps what is being built; on a control it moves on.
+  if (e.key === 'Tab' && !e.shiftKey && !target?.closest('button') && menu.unfold(true))
+    return e.preventDefault?.();
   if (debug.key(e.key) || tools.key(e.key) || views.key(e.key)) return;
   const key = e.key.toLowerCase();
   if (key === 'f') inspector.toggleFollow();
@@ -329,6 +378,13 @@ addEventListener('keydown', (e) => {
   else if (key === '1') setSpeed(1);
   else if (key === '2') setSpeed(3);
   else if (key === '3') setSpeed(10);
+});
+
+// A control clicked with the pointer gives the keyboard back to the game: Space pauses and Tab
+// swaps what is being built, instead of pressing that control again.
+document.addEventListener('click', (e) => {
+  const control = document.activeElement as HTMLElement | null;
+  if (e.detail > 0 && control?.closest('button')) control.blur();
 });
 
 // --- frame loop ---
@@ -349,6 +405,10 @@ function frame() {
   if (renderer.render() && pointer) hover(pointer);
   sound.update(now / 1000, curr, stats?.secondOfDay ?? 43200, renderer.listener());
   topBar.draw(stats, Date.now());
+  guide.draw(stats, tools.active);
+  // The welcome sign leaves room for one more.
+  viewKey.draw();
+  notices.draw(guide.visible ? 1 : 3, viewKey.need);
   debug.draw(stats, fps, tickMs);
   requestAnimationFrame(frame);
 }

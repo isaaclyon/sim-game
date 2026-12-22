@@ -24,6 +24,8 @@ export class Toolbox {
   readonly schools: SchoolTools;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
+  /** The last shape that draws roads, for coming back from upgrading. */
+  private drawShape: RoadMode = 'straight';
   private readonly renderer: Renderer;
   private readonly hint: HTMLElement;
   private readonly views: Views;
@@ -176,6 +178,7 @@ export class Toolbox {
   /** An option in the build menu's options row. A block size starts the grid tool. */
   option(action: OptionAction) {
     if (action.kind === 'roadMode') this.setShape(action.mode);
+    else if (action.kind === 'buildRoads') this.setShape(this.drawShape);
     else if (action.kind === 'gridCell') {
       this.roads.setCell(action.cell);
       this.setShape('grid');
@@ -210,6 +213,7 @@ export class Toolbox {
   /** Starts the road tool in `mode`, or switches the one in use to it. */
   private setShape(mode: RoadMode) {
     this.shape = mode;
+    if (mode !== 'upgrade') this.drawShape = mode;
     if (this.roads.roadMode) {
       this.roads.setMode(mode);
       this.changed();
@@ -220,7 +224,7 @@ export class Toolbox {
   private toggleMainRoad() {
     const roadClass = this.roads.roadClass === RoadClass.Main ? RoadClass.Street : RoadClass.Main;
     if (this.roads.roadMode) return this.use({ kind: 'road', roadClass });
-    this.shape = 'straight';
+    this.shape = this.drawShape = 'straight';
     this.use({ kind: 'road', roadClass });
   }
 

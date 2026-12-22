@@ -24,12 +24,14 @@ export const taxText = (total: number, payers: number, payer: string) =>
   payers > 0
     ? `${perHour(Math.round(total))} (${cents((100 * total) / payers)} per ${payer})`
     : perHour(Math.round(total));
+/** The same on a sign: `+$5,166 an hour`. */
+export const anHour = (n: number) => `${n < 0 ? '-' : '+'}${dollars(Math.abs(n))} an hour`;
 const percent = (part: number, whole: number) => (whole ? (100 * part) / whole : 0);
 
 export function clockText(s: Pick<Stats, 'day' | 'secondOfDay'>) {
   const hh = String(Math.floor(s.secondOfDay / 3600)).padStart(2, '0');
   const mm = String(Math.floor((s.secondOfDay % 3600) / 60)).padStart(2, '0');
-  return `Day ${s.day} · ${hh}:${mm}`;
+  return `Day ${s.day}, ${hh}:${mm}`;
 }
 
 /** A mood from the sim, 0 to 100, in a word with its number: `Content (62)` (ADR 0058). */
@@ -85,7 +87,7 @@ export function populationRows(s: Stats): Record<string, string> {
     'pop-driving': fmt(s.driving),
     'pop-walking': fmt(s.walking),
     'pop-parked': fmt(s.parked),
-    'pop-trips': `${fmt(s.tripsCompleted)} · ${percent(s.walksCompleted, s.tripsCompleted).toFixed(0)}% on foot`,
+    'pop-trips': `${fmt(s.tripsCompleted)}, ${percent(s.walksCompleted, s.tripsCompleted).toFixed(0)}% on foot`,
   };
 }
 
@@ -160,6 +162,23 @@ export function fireFigures(f: FireStats, population: number) {
 /** Signed share of a bar's half-width for a demand in people; never overflows the track. */
 export function demandFill(people: number): number {
   return people / (Math.abs(people) + 60);
+}
+
+/** What each kind of demand asks for, on the blue sign. */
+const WANTS = { residential: 'homes', commercial: 'shops', industrial: 'industry' };
+/** Less demand than this, in people, is not worth asking for. */
+const WANTED = 10;
+
+/** What the town wants built, the most wanted first, two at most: `Shops and industry`. */
+export function wantsText(s: Pick<Stats, 'demand' | 'population'>): string {
+  if (s.population === 0) return 'Somewhere to live';
+  const wanted = (Object.keys(WANTS) as (keyof Demand)[])
+    .filter((use) => s.demand[use] >= WANTED)
+    .sort((a, b) => s.demand[b] - s.demand[a])
+    .slice(0, 2)
+    .map((use) => WANTS[use]);
+  const text = wanted.join(' and ') || 'nothing more';
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function demandLabel(demand: Demand) {

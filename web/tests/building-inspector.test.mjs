@@ -2,17 +2,48 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tools } from './main-harness.mjs';
 
+const work = { building: 40, zone: 6 };
+const ada = {
+  id: 1,
+  name: 'Ada Moreno',
+  resident: true,
+  agent: 3,
+  age: 34,
+  child: false,
+  grewUp: false,
+  wantsHome: false,
+  activity: 1,
+  home: { building: 9, zone: 2 },
+  job: work,
+  school: null,
+  destination: null,
+  location: work,
+  driving: false,
+  onFoot: false,
+  riding: false,
+  trip: null,
+  mood: 60,
+  complaints: [],
+  commute: 0,
+  education: 2,
+};
+const hugo = { ...ada, id: 2, name: 'Hugo Moreno', age: 7, child: true, activity: 0 };
 const home = {
   building: 9,
   zone: 2,
   capacity: 84,
   occupied: 53,
   closing: false,
+  powered: true,
   watered: true,
+  seats: null,
+  pupils: null,
   taxCents: 14_310,
   payers: 53,
   land: 158,
   site: 2 | 32,
+  people: [ada, hugo],
+  ground: new Float32Array([0, 0, 10, 0, 10, 10, 0, 10]),
 };
 const asks = (t) => t.messages.filter((m) => m.type === 'inspectBuilding');
 const text = (t) => t.card();
@@ -26,72 +57,74 @@ function select(t, building = home) {
   return ask;
 }
 
-test('homes show live resident counts; workplaces show total, filled and unfilled jobs', async () => {
+test('homes show who lives there, their spot and their tax, and lead to each person', async () => {
   const t = await tools();
   const ask = select(t);
   assert.equal(t.elements.inspector.hidden, false);
-  assert.match(text(t), /^Apartments #9$/m);
-  assert.match(text(t), /^High density$/m);
-  assert.match(text(t), /^Resident capacity: 84$/m);
-  assert.match(text(t), /^Residents: 53$/m);
-  const lines = t.elements['inspector-lines'].children;
-  assert.ok(
-    lines.every((li) => li.querySelector('svg')?.getAttribute('aria-hidden') === 'true'),
-    'each line has an icon that screen readers skip',
-  );
+  assert.match(text(t), /^Apartments$/m);
+  assert.match(text(t), /^53 people, room for 31 more$/m);
+  assert.match(text(t), /^Ada Moreno, 34: At work, factory$/m);
+  assert.match(text(t), /^Hugo Moreno, 7: No school seat, home all day$/m);
+  assert.match(text(t), /^and 51 more$/m);
+  assert.match(text(t), /^A good spot$/m);
+  assert.match(text(t), /^Fire cover$/m);
+  assert.match(text(t), /^No shops$/m);
+  assert.match(text(t), /^Spoiled by noise$/m);
+  assert.match(text(t), /^Pays in tax: \$143\.10 an hour$/m);
+  assert.match(text(t), /^Per adult: \$2\.70$/m);
+  const marked = t.previews.findLast((p) => p.type === 'highlight').ground;
+  assert.equal(marked, home.ground, 'its lot is outlined on the map');
   assert.equal(t.elements.follow.hidden, true);
   t.key('f');
   assert.notEqual(t.elements.follow.attributes['aria-pressed'], 'true');
-  t.reply({ type: 'building', selection: ask.selection, building: { ...home, occupied: 60 } });
-  assert.match(text(t), /^Residents: 60$/m);
-  assert.doesNotMatch(text(t), /water/);
-  assert.match(text(t), /^Taxes: \$143\.10\/h, \$2\.70 per adult$/m);
-  assert.match(text(t), /^Land value: 62%$/m);
-  assert.match(text(t), /^In reach: fire cover$/m);
-  assert.match(text(t), /^Not in reach: shops, primary school, high school$/m);
-  assert.match(text(t), /^Spoiled by: noise$/m);
-  t.reply({ type: 'building', selection: ask.selection, building: { ...home, watered: false } });
-  assert.match(text(t), /^No water: no one moves in, and people leave after a day$/m);
-  for (const zone of [3, 4, 5, 6]) {
-    const ask = select(t, {
-      ...home,
-      building: zone + 20,
-      zone,
-      capacity: 120,
-      occupied: 71,
-      land: null,
-    });
-    assert.match(text(t), /^Total jobs: 120$/m);
-    assert.match(text(t), /^Filled jobs: 71$/m);
-    assert.match(text(t), /^Unfilled jobs: 49$/m);
-    assert.match(text(t), /per job$/m);
-    assert.doesNotMatch(text(t), /Land value/);
-    t.reply({
-      type: 'building',
-      selection: ask.selection,
-      building: { ...home, zone, closing: true },
-    });
-    assert.match(text(t), /^Closing/m);
-  }
-  const school = {
-    ...home,
-    building: 31,
-    zone: 7,
-    capacity: 4,
-    occupied: 3,
-    seats: 60,
-    pupils: 12,
-    land: null,
+  // A refresh keeps the row under the pointer, so a click on it lands.
+  const row = t.elements['inspector-people'].querySelector('button');
+  const away = { ...ada, destination: work, driving: true };
+  const people = [away, hugo];
+  t.reply({ type: 'building', selection: ask.selection, building: { ...home, people } });
+  assert.equal(t.elements['inspector-people'].querySelector('button'), row);
+  assert.match(text(t), /^Ada Moreno, 34: Driving to work$/m);
+  t.press(row);
+  const asked = t.messages.at(-1);
+  assert.deepEqual([asked.type, asked.citizen], ['inspectCitizen', 1]);
+  t.reply({ type: 'citizen', selection: asked.selection, citizen: away });
+  assert.match(text(t), /^Ada Moreno$/m);
+  assert.equal(t.previews.findLast((p) => p.type === 'highlight').ground.length, 0);
+  t.pressId('inspector-home');
+  const visit = asks(t).at(-1);
+  t.reply({ type: 'building', selection: visit.selection, building: home });
+  const { x, y } = t.previews.findLast((p) => p.type === 'showPoint');
+  assert.deepEqual([x, y], [5, 5], 'the camera goes to the middle of the lot');
+});
+
+test('a house is its family; workplaces and schools say how full they are and what is wrong', async () => {
+  const t = await tools();
+  const show = (building) => {
+    select(t, { ...home, ...building });
+    return text(t);
   };
-  const asked = select(t, school);
-  assert.match(text(t), /^Primary school #31$/m);
-  assert.match(text(t), /^Seats: 60$/m);
-  assert.match(text(t), /^Pupils: 12$/m);
-  assert.match(text(t), /^Free seats: 48$/m);
-  assert.match(text(t), /^Teachers: 3 of 4 jobs filled$/m);
-  assert.doesNotMatch(text(t), /density/);
-  t.reply({ type: 'building', selection: asked.selection, building: { ...school, pupils: 60 } });
-  assert.match(text(t), /^Full: more children need another school$/m);
+  const people = [ada, hugo];
+  assert.match(
+    show({ building: 1, zone: 1, capacity: 7, occupied: 2, people }),
+    /^The Moreno house$/m,
+  );
+  const lodger = { ...ada, name: 'Sam Kim' };
+  assert.match(show({ building: 2, zone: 1, occupied: 2, people: [ada, lodger] }), /^House$/m);
+  assert.match(show({ building: 3, zone: 1, occupied: 0, people: [] }), /^Empty house$/m);
+  assert.match(show({ building: 4, watered: false }), /^No water: people leave after a day$/m);
+  assert.match(show({ building: 5, powered: false }), /^No power: nobody new moves in$/m);
+  assert.match(show({ building: 6, closing: true }), /^Closing: takes nobody new$/m);
+  const work = { zone: 3, capacity: 120, occupied: 71, land: null, people: [] };
+  const shop = show({ building: 7, ...work });
+  assert.match(shop, /^Corner shop$/m);
+  assert.match(shop, /^71 of 120 jobs filled$/m);
+  assert.doesNotMatch(shop, /spot/, 'only homes have a land value');
+  const school = { ...work, zone: 7, capacity: 4, occupied: 3, seats: 60, pupils: 60 };
+  const full = show({ building: 8, ...school });
+  assert.match(full, /^Primary school$/m);
+  assert.match(full, /^60 of 60 seats taken$/m);
+  assert.match(full, /^Teachers: 3 of 4$/m);
+  assert.match(full, /^Full: more children need another school$/m);
 });
 
 test('building and citizen selections replace each other; stale replies and removal cannot reopen panels', async () => {
@@ -106,20 +139,7 @@ test('building and citizen selections replace each other; stale replies and remo
   t.reply({
     type: 'citizen',
     selection: citizenAsk.selection,
-    citizen: {
-      id: 1,
-      name: 'Ada Moreno',
-      resident: true,
-      agent: 3,
-      activity: 0,
-      home: null,
-      job: null,
-      destination: null,
-      location: null,
-      driving: false,
-      onFoot: false,
-      complaints: [],
-    },
+    citizen: ada,
   });
   assert.equal(t.elements.follow.hidden, false);
   t.key('f');

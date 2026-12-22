@@ -36,7 +36,7 @@ fn home_rate(land: u8) -> u32 {
 }
 
 fn is_home(zone: Zone) -> bool {
-    matches!(zone, Zone::ResidentialLow | Zone::ResidentialHigh)
+    zone.is_home()
 }
 
 fn is_shop(zone: Zone) -> bool {
@@ -174,7 +174,7 @@ impl World {
     }
 
     /// Per pollution cell: 1 at a standing shop, fading to 0 at `SHOP_REACH_M` from the nearest.
-    fn shop_access(&self) -> Vec<f32> {
+    pub(super) fn shop_access(&self) -> Vec<f32> {
         let p = &self.pollution;
         let (cols, rows) = (p.cols as usize, p.rows as usize);
         // Steps cost 3 straight and 4 diagonal, close to three times the distance in cells.

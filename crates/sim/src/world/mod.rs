@@ -1,6 +1,7 @@
 //! The world: owns all sim state and advances it one fixed step at a time.
 
 use serde::{Deserialize, Serialize};
+mod advice;
 mod closure;
 mod command;
 mod config;
@@ -13,6 +14,7 @@ mod happiness;
 mod history;
 mod inspect;
 mod money;
+mod name;
 mod overlays;
 mod persist;
 mod pollution;
@@ -46,6 +48,7 @@ use crate::traffic::Traffic;
 use crate::water::Water;
 use crate::zone::ZoneGrid;
 
+pub use advice::{ADVICE_STRIDE, Advice, Need};
 pub use command::Command;
 pub use config::Config;
 pub use demand::Demand;
@@ -57,8 +60,9 @@ pub use happiness::{
 pub use history::{
     History, HistoryView, MAX_RECORDS, MAX_STEPS, Record, RoadRecord, Step, StepKind,
 };
-pub use inspect::{BuildingInfo, CitizenInfo, Place};
+pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
 pub use money::{GRANT, Money, START_FUNDS, plant_price, price_list, water_price};
+pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PowerStats};
@@ -191,6 +195,9 @@ pub struct World {
     pub happiness: Happiness,
     /// Schools, seats and enrolment (ADR 0055).
     pub schools: Schools,
+    /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
+    #[serde(skip)]
+    name: String,
 }
 
 impl World {
@@ -200,6 +207,7 @@ impl World {
             fire: fire::Fire::new(cfg.seed),
             happiness: Happiness::new(cfg.seed),
             schools: Schools::default(),
+            name: String::new(),
             closures: Default::default(),
             supply: Default::default(),
             treasury: Default::default(),

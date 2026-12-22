@@ -4,7 +4,16 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ## Unreleased
 
+### Added
+
+- **Road signs:** The whole interface is redrawn as road signs. Boards group what you can build and fold to a strip while you build, roads show their lanes, and `/` finds anything by name.
+- **What to do next:** A new town's welcome sign walks through the first street, homes, work, and power. Later, arrow signs say what the town lacks and point the way there.
+- **Families:** Houses are named after the family that lives there. Pick a person from the card to see their trip, job, and mood, and jump back to their home.
+- **Town names:** Every town has a name you can change. It is saved and shared with the town.
+
 ### Changed
+
+- **Views:** Twelve views replace the two lists. One shows at a time, each with a key that explains its colours.
 
 - **Taxes follow quality:** Adults pay for where they live by its land value, and jobs pay by how educated their workers are. Children no longer pay. The money panel splits home and job taxes, buildings show what they pay and why, and a new Taxes view colours the city.
 - **Land value:** Close shops, fire cover, and schools now raise it. Clean land with nothing nearby sits halfway.

@@ -97,7 +97,7 @@ test('power snapshots reach the renderer and O toggles the power view', async ()
   assert.equal(t.previews.findLast((p) => p.type === 'power').plants, plants);
   t.key('o');
   assert.equal(t.previews.findLast((p) => p.type === 'powerView').on, true);
-  assert.ok(pressed(t, 'power-view'));
+  assert.ok(pressed(t, 'view-power'));
   assert.ok(t.elements.views.classList.contains('on'), 'the Views button shows a view is on');
 });
 
@@ -106,10 +106,10 @@ test('a power tool shows the power view and puts back what showed before', async
   const view = () => t.previews.findLast((p) => p.type === 'powerView')?.on ?? false;
   t.pressId('category-power');
   assert.equal(view(), false, 'opening the category starts nothing');
-  t.pressId('plant-solar');
+  t.build('plant-solar');
   assert.ok(pressed(t, 'plant-solar'));
   assert.equal(view(), true);
-  t.pressId('power-line');
+  t.build('power-line');
   assert.equal(view(), true, 'switching power tools keeps it');
   t.key('Escape');
   assert.equal(view(), false, 'putting the tool away hides it again');
@@ -124,19 +124,17 @@ test('a power tool shows the power view and puts back what showed before', async
   assert.equal(view(), false, "the player's own choice while placing stands");
 
   t.pressId('views');
-  t.pressId('water-view');
-  t.key('Escape'); // Closes the list.
+  t.pressId('view-water');
   t.key('l');
-  assert.ok(pressed(t, 'power-view') && !pressed(t, 'water-view'), 'the tool shows its own');
+  assert.ok(pressed(t, 'view-power') && !pressed(t, 'view-water'), 'the tool shows its own');
   t.key('Escape');
-  assert.ok(pressed(t, 'water-view') && !pressed(t, 'power-view'), "then the player's is back");
+  assert.ok(pressed(t, 'view-water') && !pressed(t, 'view-power'), "then the player's is back");
   t.key('o');
   t.key('l');
   t.pressId('views');
-  t.pressId('water-view');
-  t.key('Escape'); // Closes the list.
+  t.pressId('view-water');
   t.key('Escape');
-  assert.ok(pressed(t, 'water-view'), 'a network picked while placing stays');
+  assert.ok(pressed(t, 'view-water'), 'a network picked while placing stays');
 });
 
 test('the worker places plants and lines, answers previews and reports power', async () => {

@@ -5,72 +5,93 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>sim-game</title>
     <link rel="stylesheet" href="/src/ui/theme.css" />
-    <link rel="stylesheet" href="/src/ui/top-bar.css" />
+    <link rel="stylesheet" href="/src/ui/top-signs.css" />
+    <link rel="stylesheet" href="/src/ui/left-signs.css" />
     <link rel="stylesheet" href="/src/ui/panels.css" />
+    <link rel="stylesheet" href="/src/ui/card.css" />
     <link rel="stylesheet" href="/src/ui/build-menu.css" />
   </head>
   <body>
-    <header id="top-bar" class="glass">
-      <div id="clock" class="clock" aria-live="off">Day 1 · 06:00</div>
-      <span class="divider" aria-hidden="true"></span>
-      <fieldset class="speeds" aria-label="Speed">
-        <button type="button" id="speed-0" aria-pressed="false" aria-label="Pause" title="Pause (Space)">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" /><rect x="14" y="5" width="4" height="14" rx="1" /></svg>
+    <header id="top-bar" class="top-signs">
+      <div class="sign city-sign">
+        <div class="stack">
+          <div id="clock" class="big" aria-live="off">Day 1, 06:00</div>
+          <button type="button" id="population" class="quiet" aria-expanded="false" aria-controls="population-panel" title="Population details">
+            <span id="population-value">Nobody lives here yet</span>
+          </button>
+        </div>
+        <fieldset class="speeds" aria-label="Speed">
+          <button type="button" id="speed-0" aria-pressed="false" aria-label="Pause" title="Pause (Space)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke-width="3.5" /></svg>
+          </button>
+          <button type="button" id="speed-1" aria-pressed="true" title="Normal speed (1)">1</button>
+          <button type="button" id="speed-3" aria-pressed="false" title="Three times as fast (2)">3</button>
+          <button type="button" id="speed-10" aria-pressed="false" title="Ten times as fast (3)">10</button>
+        </fieldset>
+        <button type="button" id="money" class="stack" aria-expanded="false" aria-controls="money-panel" title="Money details">
+          <span id="money-value" class="big">$0</span>
+          <span id="money-rate" class="small">+$0 an hour</span>
         </button>
-        <button type="button" id="speed-1" aria-pressed="true" title="Normal speed (1)">1×</button>
-        <button type="button" id="speed-3" aria-pressed="false" title="Fast (2)">3×</button>
-        <button type="button" id="speed-10" aria-pressed="false" title="Fastest (3)">10×</button>
-      </fieldset>
-      <span class="divider" aria-hidden="true"></span>
-      <button type="button" id="population" class="figure" aria-expanded="false" aria-controls="population-panel" title="Population details">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3 19.5c0-3.4 2.7-5.8 6-5.8s6 2.4 6 5.8" /><circle cx="17" cy="9" r="2.5" /><path d="M16 13.8c2.6.3 4.6 2.4 4.6 5.4" /></svg>
-        <span id="population-value">Pop 0</span>
-      </button>
-      <span class="divider" aria-hidden="true"></span>
-      <button type="button" id="money" class="figure" aria-expanded="false" aria-controls="money-panel" title="Money details">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="2.8" /><path d="M5 6v4c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8V6M5 10v4c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-4M5 14v4c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-4" /></svg>
-        <span id="money-value">$0</span>
-        <span id="money-rate" class="rate">+$0/h</span>
-      </button>
-      <span class="divider" aria-hidden="true"></span>
-      <button type="button" id="power" class="figure" aria-expanded="false" aria-controls="power-panel" title="Power details">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M13.5 2 4.5 13.5h6.2L9.8 22l9.2-12h-6.3z" /></svg>
-        <span id="power-value">0%</span>
-      </button>
-      <span class="divider" aria-hidden="true"></span>
-      <button type="button" id="water" class="figure" aria-expanded="false" aria-controls="water-panel" title="Water details">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M12 2.5C9 7 6 10.4 6 14a6 6 0 0 0 12 0c0-3.6-3-7-6-11.5z" /></svg>
-        <span id="water-value">0%</span>
-      </button>
-      <span class="divider" aria-hidden="true"></span>
-      <button type="button" id="fire" class="figure" aria-expanded="false" aria-controls="fire-panel" title="Fire details">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M12 2c.6 3.4-1.4 5.2-3.1 7.1C7.2 11 6 12.9 6 15.3 6 19 8.7 22 12 22s6-3 6-6.7c0-2.6-1.3-4.6-2.6-6-.2 1.6-.9 2.8-2 3.5.4-3.6-.4-7.6-1.4-10.8z" /></svg>
-        <span id="fire-value">No fires yet</span>
-      </button>
-      <span class="divider" aria-hidden="true"></span>
-      <div id="demand" class="demand" role="img" aria-label="demand">
-        <span class="use">R</span><span class="track"><span class="fill residential" id="demand-residential"></span></span>
-        <span class="use">C</span><span class="track"><span class="fill commercial" id="demand-commercial"></span></span>
-        <span class="use">I</span><span class="track"><span class="fill industrial" id="demand-industrial"></span></span>
       </div>
-      <span class="spacer"></span>
-      <button type="button" id="save-badge" class="save-badge" aria-controls="menu" title="Saving and sharing">Opening city…</button>
-      <button type="button" id="menu-button" class="menu-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu: save, share, sound and controls">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-      </button>
+      <div class="sign info wants-sign">
+        <button type="button" id="save-badge" class="save-badge" aria-controls="menu" title="Saving and sharing" hidden></button>
+        <button type="button" id="wants" class="stack" aria-expanded="false" aria-controls="wants-panel" title="What the town wants built">
+          <span id="wants-label" class="small">First it needs</span>
+          <span id="wants-value" class="medium">Somewhere to live</span>
+        </button>
+        <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" title="Views: land value, traffic, power and more (P, T, O)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></svg>
+        </button>
+        <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" title="Menu: save, share, sound and controls">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
+        </button>
+      </div>
     </header>
 
-    <section id="population-panel" class="glass panel" aria-label="Population details" hidden>
-      <h2>Population</h2>
+    <aside id="left-signs" class="left-signs" aria-label="What the town needs">
+      <section id="guide" class="town-sign" aria-labelledby="guide-name" hidden>
+        <p>Welcome to</p>
+        <div class="name-row">
+          <h1 id="guide-name">Your town</h1>
+          <button type="button" id="guide-rename" class="text-link">Rename</button>
+        </div>
+        <p id="guide-population">Population 0</p>
+        <ol id="guide-steps" class="steps"></ol>
+        <button type="button" id="guide-skip" class="text-link">I know what I'm doing</button>
+      </section>
+      <div id="notices" class="notices"></div>
+    </aside>
+
+    <section id="view-key" class="sign info view-key" aria-labelledby="view-title" hidden>
+      <h2 id="view-title">View</h2>
+      <button type="button" id="view-close" class="icon-button corner" aria-label="Close view" title="Close view">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <div id="view-scale"></div>
+      <p id="view-about"></p>
+      <div id="view-advice"></div>
+    </section>
+    <div id="view-tag" class="tag" aria-hidden="true" hidden></div>
+
+    <section id="population-panel" class="sign panel" aria-label="Population details" hidden>
+      <div class="name-row">
+        <h2 id="town-name">Your town</h2>
+        <button type="button" id="town-rename" class="text-link">Rename</button>
+      </div>
       <dl class="rows">
         <dt>Residents</dt><dd id="pop-residents">0</dd>
         <dt>Adults</dt><dd id="pop-adults">0</dd>
         <dt>Children</dt><dd id="pop-children">0</dd>
-        <dt>Unemployed adults</dt><dd id="pop-unemployed">0</dd>
-        <dt>Adults' schooling</dt><dd id="pop-education">no adults yet</dd>
+        <dt>Adults out of work</dt><dd id="pop-unemployed">0</dd>
         <dt>Children without a school</dt><dd id="pop-unschooled">0</dd>
         <dt>Happiness</dt><dd id="pop-happiness">nobody yet</dd>
-        <dt>Top complaints</dt><dd id="pop-complaints">none</dd>
+      </dl>
+      <h3>Most common complaints</h3>
+      <p id="pop-complaints">none</p>
+      <h3>Adults' schooling</h3>
+      <p id="pop-education">no adults yet</p>
+      <h3>Getting around</h3>
+      <dl class="rows">
         <dt>Driving</dt><dd id="pop-driving">0</dd>
         <dt>Walking</dt><dd id="pop-walking">0</dd>
         <dt>Parked cars</dt><dd id="pop-parked">0</dd>
@@ -78,21 +99,39 @@
       </dl>
     </section>
 
-    <section id="money-panel" class="glass panel" aria-label="Money details" hidden>
+    <section id="money-panel" class="sign panel" aria-label="Money details" hidden>
       <h2 id="money-title">Money</h2>
       <dl class="rows">
         <dt>Balance</dt><dd id="money-balance">$0</dd>
         <dt>Home taxes</dt><dd id="money-home-taxes">+$0/h</dd>
         <dt>Job taxes</dt><dd id="money-job-taxes">+$0/h</dd>
         <dt>Grant</dt><dd id="money-grant">+$0/h</dd>
-        <dt>Roads and stations</dt><dd id="money-upkeep">-$0/h</dd>
-        <dt>Utilities</dt><dd id="money-utilities">-$0/h</dd>
-        <dt>Net</dt><dd id="money-net">+$0/h</dd>
+        <dt>Roads and services</dt><dd id="money-upkeep">-$0/h</dd>
+        <dt>Power and water</dt><dd id="money-utilities">-$0/h</dd>
+        <dt class="total">Net</dt><dd id="money-net" class="total">+$0/h</dd>
       </dl>
-      <p id="money-debt" class="warning" hidden>The city is in debt. No new roads until the balance is above zero.</p>
+      <p id="money-debt" class="warning" hidden>The town is in debt. No new roads until the balance is above zero.</p>
     </section>
 
-    <section id="power-panel" class="glass panel" aria-label="Power details" hidden>
+    <section id="wants-panel" class="sign info panel" aria-label="What the town wants" hidden>
+      <h2>What the town wants</h2>
+      <div id="demand" class="demand" role="img" aria-label="demand">
+        <span>Homes</span><span class="track"><span class="fill residential" id="demand-residential"></span></span>
+        <span>Shops</span><span class="track"><span class="fill commercial" id="demand-commercial"></span></span>
+        <span>Industry</span><span class="track"><span class="fill industrial" id="demand-industrial"></span></span>
+      </div>
+      <p class="advice">Bars to the right mean people want more. Bars to the left mean there is enough already.</p>
+      <button type="button" id="open-zones" class="primary">Open Zones</button>
+    </section>
+
+    <!-- Each figure sits at the head of its board in the build menu. -->
+    <div id="figures" hidden>
+      <button type="button" id="power" class="figure" aria-expanded="false" aria-controls="power-panel" title="Power details">Power used <span id="power-value">0%</span></button>
+      <button type="button" id="water" class="figure" aria-expanded="false" aria-controls="water-panel" title="Water details">Water used <span id="water-value">0%</span></button>
+      <button type="button" id="fire" class="figure" aria-expanded="false" aria-controls="fire-panel" title="Fire details">Fire <span id="fire-value">No fires yet</span></button>
+    </div>
+
+    <section id="power-panel" class="sign panel" aria-label="Power details" hidden>
       <h2 id="power-title">Power</h2>
       <div class="meter" aria-hidden="true"><span id="power-meter-fill" class="meter-fill"></span><span id="power-meter-over" class="meter-over"></span><span id="power-meter-mark" class="meter-mark"></span></div>
       <dl class="rows">
@@ -102,13 +141,9 @@
       <p id="power-unpowered" hidden></p>
       <p id="power-waiting" hidden></p>
       <p id="power-advice" class="advice"></p>
-      <button type="button" id="open-power" class="primary">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M13.5 2 4.5 13.5h6.2L9.8 22l9.2-12h-6.3z" /></svg>
-        Open Power
-      </button>
     </section>
 
-    <section id="water-panel" class="glass panel" aria-label="Water details" hidden>
+    <section id="water-panel" class="sign panel" aria-label="Water details" hidden>
       <h2 id="water-title">Water</h2>
       <dl class="rows">
         <dt>Needed</dt><dd id="water-needed">0</dd>
@@ -118,13 +153,9 @@
       <p id="water-dry" hidden></p>
       <p id="water-waiting" hidden></p>
       <p id="water-advice" class="advice"></p>
-      <button type="button" id="open-water" class="primary">
-        <svg viewBox="0 0 24 24" aria-hidden="true" class="solid"><path d="M12 2.5C9 7 6 10.4 6 14a6 6 0 0 0 12 0c0-3.6-3-7-6-11.5z" /></svg>
-        Open Water
-      </button>
     </section>
 
-    <section id="fire-panel" class="glass panel" aria-label="Fire details" hidden>
+    <section id="fire-panel" class="sign panel" aria-label="Fire details" hidden>
       <h2 id="fire-title">Fire</h2>
       <dl class="rows">
         <dt>Stations</dt><dd id="fire-stations">0</dd>
@@ -139,54 +170,64 @@
         <button type="button" id="show-fire" hidden>Show a fire</button>
         <button type="button" id="fire-setting" aria-pressed="false">Turn fires off</button>
       </div>
-      <button type="button" id="open-services" class="primary">Open Services</button>
     </section>
 
-    <section id="menu" class="glass panel menu" aria-label="Menu" hidden>
-      <h2>City</h2>
+    <section id="menu" class="sign info panel menu" aria-label="Menu" hidden>
+      <h2>Your town</h2>
       <div class="menu-actions">
-        <button type="button" id="save-city" disabled>Save city</button>
-        <button type="button" id="new-city" disabled>New city</button>
-        <button type="button" id="download-city" disabled title="Save this city as a file to send or keep">Download</button>
-        <button type="button" id="open-city" disabled title="Open a city file someone sent you">Open file…</button>
-        <button type="button" id="copy-link" disabled title="Copy a link that opens a copy of this city">Copy link</button>
-        <button type="button" id="command-log" hidden title="Download the commands since this city started, for replay tests">Command log</button>
+        <button type="button" id="save-city" disabled>Save</button>
+        <button type="button" id="new-city" disabled>New town</button>
+        <button type="button" id="open-city" disabled title="Open a town file someone sent you">Open file…</button>
+        <button type="button" id="download-city" disabled title="Save this town as a file to send or keep">Download</button>
+        <button type="button" id="copy-link" disabled title="Copy a link that opens a copy of this town">Copy link</button>
+        <button type="button" id="command-log" hidden title="Download the commands since this town started, for replay tests">Command log</button>
       </div>
-      <input type="file" id="open-city-file" accept=".city,application/octet-stream" aria-label="City file" hidden />
+      <input type="file" id="open-city-file" accept=".city,application/octet-stream" aria-label="Town file" hidden />
       <div id="save-status" class="status" role="status" aria-live="polite" aria-atomic="true">Opening city…</div>
       <div id="share-status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
       <input type="text" id="share-url" readonly hidden aria-label="Share link" />
-      <p id="save-note" class="note">Your city lives in this browser and autosaves every minute. Clearing browser data removes it. Shared links and files give friends their own copy.</p>
-      <h2>Settings</h2>
+      <p id="save-note" class="note">Your town lives in this browser and saves itself every minute. Clearing browser data removes it. Shared links and files give friends their own copy.</p>
+      <h3>Settings</h3>
       <div class="menu-actions">
         <button type="button" id="sound" aria-pressed="true" title="Ambient sound that follows the camera (N)">Sound on</button>
+        <button type="button" id="signs-setting" aria-pressed="true" title="Signs on the left that say what the town lacks">Problem signs</button>
       </div>
-      <h2>Controls</h2>
+      <h3>Controls</h3>
       <dl class="keys">
         <dt>Move</dt><dd>W A S D or drag</dd>
         <dt>Turn</dt><dd>Q E or right-drag</dd>
         <dt>Zoom</dt><dd>Mouse wheel</dd>
         <dt>Inspect</dt><dd>Click a car, walker or building</dd>
         <dt>Speed</dt><dd>Space pauses, 1 2 3</dd>
+        <dt>Find</dt><dd>/ finds anything to build</dd>
+        <dt>Change</dt><dd>Tab swaps what you are building</dd>
         <dt>Cancel</dt><dd>Esc or right-click</dd>
         <dt>Debug</dt><dd>` shows frame timings</dd>
       </dl>
     </section>
 
-    <pre id="debug" class="glass debug" hidden></pre>
+    <pre id="debug" class="debug" hidden></pre>
 
-    <section id="inspector" class="glass card" aria-labelledby="inspector-title" hidden>
-      <div id="inspector-body" aria-live="polite">
+    <section id="inspector" class="sign card" aria-labelledby="inspector-title" hidden>
+      <button type="button" id="inspector-close" class="icon-button corner" aria-label="Close" title="Close (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <div id="inspector-head" aria-live="polite">
         <h2 id="inspector-title">Inspector</h2>
-        <ul id="inspector-lines" class="card-lines"></ul>
+        <p id="inspector-sub"></p>
       </div>
+      <p id="inspector-alert" class="alert" hidden></p>
+      <div id="inspector-trip" class="trip" hidden></div>
+      <div id="inspector-people" class="people"></div>
+      <div id="inspector-land" class="land" hidden></div>
+      <dl id="inspector-facts" class="rows"></dl>
       <div class="actions">
         <button type="button" id="follow" aria-pressed="false" title="Camera follows this citizen (F)">Follow</button>
-        <button type="button" id="inspector-close" title="Close (Esc)">Close</button>
+        <button type="button" id="inspector-home">Show home</button>
       </div>
     </section>
 
-    <div id="road-readout" aria-hidden="true" hidden></div>
+    <div id="road-readout" class="sign readout" aria-hidden="true" hidden></div>
     <div id="build-menu" class="build-menu"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -38,6 +38,11 @@ impl Zone {
         })
     }
 
+    /// Somewhere people live.
+    pub fn is_home(self) -> bool {
+        matches!(self, Zone::ResidentialLow | Zone::ResidentialHigh)
+    }
+
     /// A placed school's building rather than a zoned use (ADR 0055).
     pub fn is_school(self) -> bool {
         matches!(self, Zone::PrimarySchool | Zone::HighSchool)
