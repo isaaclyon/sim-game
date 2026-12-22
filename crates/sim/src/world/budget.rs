@@ -171,4 +171,23 @@ impl World {
             "truck budgets in range",
         )
     }
+
+    /// Gives a loaded city's schools the staff today's rules allow. A save made while schools
+    /// were smaller has fewer teacher jobs, and children waiting who now have a seat.
+    pub(super) fn refit_schools(&mut self) {
+        for s in 0..self.schools.active.len() {
+            let (k, jobs) = (
+                self.schools.building[s] as usize,
+                self.schools.teachers(s as u32),
+            );
+            let known = self.schools.active[s] && k < self.residents.registered;
+            if known && self.residents.jobs[k] < jobs {
+                let before = std::mem::replace(&mut self.residents.jobs[k], jobs);
+                if self.supply.counted.get(k) == Some(&true) {
+                    self.supply.commercial_jobs += jobs - before;
+                }
+                self.schools.look_again();
+            }
+        }
+    }
 }

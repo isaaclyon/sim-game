@@ -2,14 +2,14 @@
 // when its own content changes, and rows are reused in place, so a card that refreshes with
 // every frame can still be read and clicked.
 import type { BudgetPlate, Card, PersonRow, Reach, TripPlate } from './cards';
-import { h } from './dom';
+import { h, setTip } from './dom';
 import { iconSvg } from './icons';
 import { diamond, put } from './signs';
 
 export interface CardActions {
   /** Opens the card of a person listed on a building's. */
   pickCitizen(id: number): void;
-  /** Gives the station, school or bus line on the card this many trucks, classes or buses. */
+  /** Gives the station, school or bus line on the card this many trucks, wings or buses. */
   setUnits(units: number): void;
 }
 
@@ -82,8 +82,8 @@ export class CardView {
       const label = `One ${b.unit} ${word}`;
       if (button.getAttribute('aria-label') !== label) {
         button.setAttribute('aria-label', label);
-        button.title = label;
       }
+      setTip(button, `${label}\n${b.each}`);
     }
   }
 
@@ -151,7 +151,9 @@ function tripPlate(t: TripPlate): HTMLElement[] {
 function reachTile(r: Reach): HTMLElement {
   const icon = h('i', { 'aria-hidden': 'true' });
   icon.innerHTML = iconSvg(r.icon);
-  return h('span', r.has ? {} : { class: 'missing' }, icon, r.has ? r.name : `No ${r.none}`);
+  const name = r.has ? r.name : `No ${r.none}`;
+  const tip = `${name}\n${r.has ? 'One reason this spot is worth more.' : 'This spot would be worth more with it nearby.'}`;
+  return h('span', { class: r.has ? undefined : 'missing', 'data-tip': tip }, icon, name);
 }
 
 /** The card's text, one line per fact: what a screen reader finds on it, and what tests read. */

@@ -12,6 +12,7 @@ import { Guide } from './ui/guide';
 import { HistoryButtons } from './ui/history-buttons';
 import { Notices } from './ui/notices';
 import { Popovers } from './ui/popover';
+import { Tips } from './ui/tips';
 import { TopBar } from './ui/top-bar';
 import { renameable } from './ui/town-name';
 import { ViewKeyPanel } from './ui/view-key';
@@ -29,6 +30,7 @@ const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: '
 const send = (msg: ToWorker) => worker.postMessage(msg);
 const cityControls = new CityControls(send, byId, import.meta.env.DEV);
 const popovers = new Popovers();
+new Tips();
 const debug = new DebugPanel(byId('debug'));
 // The build menu starts tools through the toolbox, which tells the menu what is in use.
 const menu = new BuildMenu(

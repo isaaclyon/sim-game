@@ -186,6 +186,7 @@ impl World {
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
+        world.refit_schools();
         world.agents.look_ahead_all();
         world
             .lots

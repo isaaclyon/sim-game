@@ -68,7 +68,7 @@ export class Views {
       id: `view-${view}`,
       'aria-pressed': 'false',
       'aria-keyshortcuts': key,
-      title: tooltip(label, about, key),
+      'data-tip': tooltip(label, about, key),
     });
     b.innerHTML = iconSvg(icon);
     b.append(label);

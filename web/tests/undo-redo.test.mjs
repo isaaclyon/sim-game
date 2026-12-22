@@ -29,12 +29,12 @@ test('the undo and redo buttons name the step and its money (ADR 0051)', async (
   show(t, { ...NONE, undo: 'coal', undoRefund: 20000, redo: 'road', redoCost: 1200 });
   assert.equal(undo.disabled, false);
   assert.equal(undo.attributes['aria-label'], 'Undo: place coal plant');
-  assert.match(undo.title, /Gives back \$20,000\.\nKey: Ctrl\+Z$/);
+  assert.match(undo.getAttribute('data-tip'), /Gives back \$20,000\.\nKey: Ctrl\+Z$/);
   assert.equal(redo.attributes['aria-label'], 'Redo: build road');
-  assert.match(redo.title, /Costs \$1,200, more than the city has\./);
+  assert.match(redo.getAttribute('data-tip'), /Costs \$1,200, more than the city has\./);
   assert.ok(redo.classList.contains('short'), 'an unaffordable redo is marked');
   show(t, { ...NONE, redo: 'bulldoze', redoCost: 0, redoAffordable: true });
-  assert.match(redo.title, /Costs nothing\./);
+  assert.match(redo.getAttribute('data-tip'), /Costs nothing\./);
   assert.ok(!redo.classList.contains('short'));
 });
 

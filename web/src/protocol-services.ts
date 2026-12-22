@@ -28,6 +28,8 @@ export type SchoolKind = (typeof SchoolKind)[keyof typeof SchoolKind];
 export interface Price {
   cost: number;
   upkeep: number;
+  /** Seats a new school opens with; absent for anything else. */
+  seats?: number;
 }
 
 /** Prices of what the build menu sells besides roads, which are quoted while drawn. Power

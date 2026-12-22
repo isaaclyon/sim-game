@@ -215,7 +215,7 @@
   font-size: 16px;
 }
 
-/* How many trucks or classes it is given, with buttons for fewer and more. */
+/* How many trucks or wings it is given, with buttons for fewer and more. */
 .budget {
   display: grid;
   grid-template-columns: 1fr 44px 44px;
