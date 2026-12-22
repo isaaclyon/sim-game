@@ -24,12 +24,17 @@ mod signal;
 mod tests;
 mod track;
 mod walk;
+mod yielding;
 
 pub use curve::{Along, Curve, Way};
 pub use track::TRACK_PATIENCE_S;
+pub use yielding::Leg;
 
 /// Distance from the node centre to the stop line, metres. Clamped on short lanes.
 pub const JUNCTION_RADIUS: f32 = 8.0;
+/// How much farther back the middle of a waiting car stops, so its nose is clear of the people
+/// crossing in front of it, metres. Shorter on roads too short for the full radius.
+const SETBACK: f32 = 3.8;
 /// Angular offset of a lane's end from its road's centreline on the junction circle, radians.
 /// Right-hand traffic: arriving lanes sit counter-clockwise of the road, leaving lanes clockwise.
 const LANE_ANGLE: f32 = 0.2;
@@ -135,6 +140,12 @@ pub struct Junctions {
     /// out every tick before walkers move, not saved.
     #[serde(skip)]
     closing: Vec<bool>,
+    /// Per lane, whether someone is crossing the road it leaves the junction along, and which
+    /// lanes those are. Worked out as walkers move, before cars ask to cross, not saved.
+    #[serde(skip)]
+    on_foot: Vec<bool>,
+    #[serde(skip)]
+    walked: Vec<LaneId>,
     /// Signalised nodes in id order.
     signals: Vec<NodeId>,
 }
@@ -154,6 +165,10 @@ fn wrap(a: f32) -> f32 {
 
 fn radius(len: f32) -> f32 {
     JUNCTION_RADIUS.min(len * 0.3)
+}
+
+fn setback(len: f32) -> f32 {
+    SETBACK * radius(len) / JUNCTION_RADIUS
 }
 
 fn ticks(secs: f32, dt: f32) -> u32 {
@@ -209,15 +224,7 @@ impl Junctions {
                 }
             })
             .collect();
-        self.stop = (0..lanes)
-            .map(|l| {
-                let len = net.lane_len[l];
-                match self.control[net.lane_to[l] as usize] {
-                    Control::None => len,
-                    _ => len - radius(len),
-                }
-            })
-            .collect();
+        self.measure_stops(net);
 
         self.group = vec![0; lanes];
         self.groups = vec![0; nodes];
@@ -264,6 +271,35 @@ impl Junctions {
             }
         }
         true
+    }
+
+    /// Works out where cars stop, from who controls each lane's end. Also after a load: older
+    /// cities had cars stop over the crossing.
+    pub(crate) fn measure_stops(&mut self, net: &RoadNetwork) {
+        self.stop = (0..net.lane_count())
+            .map(|l| {
+                let len = net.lane_len[l];
+                match self.control.get(net.lane_to[l] as usize) {
+                    None | Some(Control::None) => len,
+                    _ => len - radius(len) - setback(len),
+                }
+            })
+            .collect();
+    }
+
+    /// Where on `lane` a car starts its trip.
+    pub fn start_of(&self, net: &RoadNetwork, lane: LaneId) -> f32 {
+        let len = net.lane_len[lane as usize];
+        radius(len) + setback(len)
+    }
+
+    /// Where someone on foot or on a bike waits on `lane`: past the cars, at the crossing.
+    pub fn kerb(&self, net: &RoadNetwork, lane: LaneId) -> f32 {
+        let len = net.lane_len[lane as usize];
+        match self.control[net.lane_to[lane as usize] as usize] {
+            Control::None => len,
+            _ => len - radius(len),
+        }
     }
 
     /// Who goes first at `node`.

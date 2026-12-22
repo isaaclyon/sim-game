@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 use super::World;
 use crate::agents::{AgentId, AgentState};
-use crate::junction::{JUNCTION_RADIUS, TRACK_PATIENCE_S, Verdict};
+use crate::junction::{TRACK_PATIENCE_S, Verdict};
 use crate::road::{LaneId, RoadId};
 use crate::traffic::{SPACING, Track, Traffic};
 
@@ -197,9 +197,11 @@ impl World {
             // One that needs a track waits for it: a left-turner in the outer one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.
-            let open = self.traffic.has_room(want, JUNCTION_RADIUS, &self.agents);
+            // Past the junction and the people crossing there, not out of nowhere among them.
+            let entry = self.junctions.start_of(&self.roads, want.lane);
+            let open = self.traffic.has_room(want, entry, &self.agents);
             if open {
-                self.traffic.enter(want, 0.0, agent, &mut self.agents);
+                self.traffic.enter(want, entry, agent, &mut self.agents);
                 self.settle_entered(agent);
             }
             !open

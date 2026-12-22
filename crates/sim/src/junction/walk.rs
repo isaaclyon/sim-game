@@ -23,8 +23,7 @@ impl Crossings {
 impl Junctions {
     /// The lights a walker obeys from `lane` onto `next`. They keep to the right, so turning
     /// right crosses nothing, straight on crosses with the traffic beside them, and turning
-    /// left crosses one road and then the other. Other junctions never hold walkers, and cars
-    /// do not yield to them.
+    /// left crosses one road and then the other. Other junctions have none; see `yielding`.
     pub fn crossings(&self, net: &RoadNetwork, lane: LaneId, next: LaneId) -> Crossings {
         let n = net.lane_to[lane as usize] as usize;
         if self.control[n] != Control::Signal {
@@ -73,8 +72,8 @@ impl Junctions {
     }
 
     /// A walker waits to cross with `group`: it calls for a green like a waiting car.
-    pub fn call_walk(&mut self, node: NodeId, group: u8) {
-        self.walk_call[node as usize] |= group_bit(group);
+    pub fn call_walk(&mut self, node: NodeId, group: Option<u8>) {
+        self.walk_call[node as usize] |= group.map_or(0, group_bit);
     }
 
     /// Forgets who was on the crossings, before they are marked again. Neither list is saved, so
