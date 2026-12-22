@@ -14,7 +14,7 @@ import {
   type Tool,
   unlockEra,
 } from './catalog';
-import { h, press, tooltip } from './dom';
+import { h, press, setTip, tooltip } from './dom';
 import { dollars } from './figures';
 import { Find } from './find';
 import type { HintLine } from './hint-line';
@@ -275,7 +275,7 @@ export class BuildMenu {
 
   private categoryButton(c: Category) {
     const b = this.barButton(`category-${c.id}`, c.label, c.icon, this.needMark(c.items), {
-      title: tooltip(c.label, c.tip),
+      'data-tip': tooltip(c.label, c.tip),
       'aria-expanded': 'false',
       'aria-controls': `items-${c.id}`,
     });
@@ -293,7 +293,7 @@ export class BuildMenu {
     const need = diamond();
     need.hidden = true;
     const button = this.barButton(item.id, item.label, item.picture, need, {
-      title: tooltip(item.label, item.tip, item.key),
+      'data-tip': tooltip(item.label, item.tip, item.key),
       'aria-pressed': 'false',
       'aria-keyshortcuts': shortcut(item.key),
     });
@@ -345,11 +345,12 @@ export class BuildMenu {
         : price
           ? [` ${priceText(price, item.tool)}`, price === 'free' ? 'Free' : dollars(price.cost)]
           : ['', ''];
-      button.title = tooltip(item.label, `${item.tip}${more}`, item.key);
+      const tip = tooltip(item.label, `${item.tip}${more}`, item.key);
+      setTip(button, tip);
       if (tag) tag.textContent = short;
       if (!locked && price && price !== 'free' && price.seats)
         tag?.append(h('span', { class: 'seats' }, seatsText(price.seats)));
-      this.strip.describe(item, button.title, locked, locked ? short : factsText(price, item.tool));
+      this.strip.describe(item, tip, locked, locked ? short : factsText(price, item.tool));
     }
   }
 
@@ -394,7 +395,7 @@ export class BuildMenu {
         'aria-label': item.label,
         'aria-pressed': 'false',
         'aria-keyshortcuts': shortcut(item.key),
-        title: tooltip(item.label, item.tip, item.key),
+        'data-tip': tooltip(item.label, item.tip, item.key),
       },
       h('span', { class: 'frame' }, art),
       h('span', { class: 'label' }, item.label),

@@ -3,7 +3,7 @@
 import type { Selection } from './build-menu';
 import { sameTool, shortcut } from './build-menu';
 import type { Category, Item, Option } from './catalog';
-import { h, press, tooltip } from './dom';
+import { h, press, setTip, tooltip } from './dom';
 import { HintLine } from './hint-line';
 import { type IconName, iconSvg } from './icons';
 import type { Popovers } from './popover';
@@ -46,7 +46,7 @@ export class OptionStrip {
   private readonly siblings = h('div', { class: 'options', id: 'strip-siblings', hidden: true });
   private siblingButtons: [Item, HTMLElement][] = [];
   /** Each item's tooltip, facts and lock, as on its board. */
-  private readonly about = new Map<Item, { title: string; locked: boolean; facts: string }>();
+  private readonly about = new Map<Item, { tip: string; locked: boolean; facts: string }>();
   private readonly groups = new Map<string, HTMLElement>();
   private readonly options: [Option, HTMLElement][] = [];
   /** Sets of options, hidden while none of theirs can do anything. */
@@ -64,7 +64,7 @@ export class OptionStrip {
         type: 'button',
         id: 'strip-current',
         class: 'current',
-        title: tooltip('All choices', 'Opens the board to pick something else.', 'Tab'),
+        'data-tip': tooltip('All choices', 'Opens the board to pick something else.', 'Tab'),
         'aria-keyshortcuts': 'Tab',
       },
       h('span', {}, this.name, this.facts),
@@ -122,8 +122,8 @@ export class OptionStrip {
 
   /** What the menu says about `item` on its board: its tooltip, what it costs and whether the
    * city's era still locks it. */
-  describe(item: Item, title: string, locked: boolean, facts: string) {
-    this.about.set(item, { title, locked, facts });
+  describe(item: Item, tip: string, locked: boolean, facts: string) {
+    this.about.set(item, { tip, locked, facts });
     if (item === this.item || this.siblingButtons.some(([i]) => i === item)) this.write();
   }
 
@@ -138,7 +138,7 @@ export class OptionStrip {
     this.current.setAttribute('aria-label', label);
     for (const [i, b] of this.siblingButtons) {
       const about = this.about.get(i);
-      if (about) b.title = about.title;
+      if (about) setTip(b, about.tip);
       if (about?.locked) b.setAttribute('aria-disabled', 'true');
       else b.removeAttribute('aria-disabled');
     }
@@ -152,7 +152,7 @@ export class OptionStrip {
         class: 'tile',
         'aria-label': item.label,
         'aria-pressed': 'false',
-        title: tooltip(item.label, item.tip, item.key),
+        'data-tip': tooltip(item.label, item.tip, item.key),
       },
       this.actions.art(item),
     );
@@ -167,7 +167,7 @@ export class OptionStrip {
       'aria-label': o.label,
       'aria-pressed': 'false',
       'aria-keyshortcuts': shortcut(o.key),
-      title: tooltip(o.label, o.tip, o.key),
+      'data-tip': tooltip(o.label, o.tip, o.key),
     });
     if (o.icon) b.innerHTML = iconSvg(o.icon);
     else b.append(o.label);
@@ -211,7 +211,7 @@ export class OptionStrip {
         id,
         class: 'drop',
         'aria-label': name,
-        title: tooltip(name, GROUP_TIPS[name] ?? ''),
+        'data-tip': tooltip(name, GROUP_TIPS[name] ?? ''),
         'aria-controls': panel.id,
         'aria-expanded': 'false',
       });

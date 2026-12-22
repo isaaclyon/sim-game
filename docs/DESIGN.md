@@ -31,6 +31,9 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
   (`hint-line.ts`); after that the strip speaks only to say what is refused, short or about to
   change. Every picture and icon keeps its name in its tooltip and for screen readers. What a road
   costs, or would cut off, is on the sign by the cursor and nowhere else.
+- **Everything explains itself on hover.** Tips are ours, not the browser's: a white tag with the
+  name, one line and the key (`data-tip`, `tips.ts`). Never use `title`. A new button, picture
+  or figure whose meaning is not plain gets one.
 - **Roads are drawn as their lanes** seen from above (`road-lanes.ts`), so types can be told
   apart without reading. Everything else shows a picture of its own model.
 - **Everything can be found by name** with /.

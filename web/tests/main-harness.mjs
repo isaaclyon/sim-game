@@ -4,7 +4,7 @@ import { extname } from 'node:path';
 import { createContext, SourceTextModule, SyntheticModule } from 'node:vm';
 
 import * as protocol from '../src/protocol.ts';
-import { fakeDocument } from './fake-dom.mjs';
+import { FakeElement, fakeDocument } from './fake-dom.mjs';
 
 // Exercise main.ts's event handlers without a WebGL context or a running clock. `catalog`, if
 // given, may change the build menu's list (`src/ui/catalog.ts`) before the menu is built.
@@ -73,7 +73,14 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   const clock = { now: 0, cameraMoved: false };
   const confirm = { answer: false, prompts: [] };
   // City sharing: the page URL, downloads made and text copied.
-  const page = { hash, replaced: [], downloads: [], copied: [] };
+  const page = {
+    /** What `setTimeout` was asked to run; the tests run it. */
+    timers: [],
+    hash,
+    replaced: [],
+    downloads: [],
+    copied: [],
+  };
   // Inspector: the car under the next click, and what the renderer was asked to do.
   const cars = {
     at: null,
@@ -317,7 +324,14 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     DecompressionStream,
     atob,
     btoa,
-    setTimeout: () => {},
+    setTimeout: (fn) => page.timers.push(fn),
+    clearTimeout: (n) => {
+      if (n) page.timers[n - 1] = null;
+    },
+    setInterval: () => 0,
+    clearInterval: () => {},
+    Element: FakeElement,
+    HTMLElement: FakeElement,
     URL,
     Worker,
     confirm: (prompt) => {
