@@ -5,7 +5,8 @@
 // a time about the latest cursor position, and draws the answers.
 
 import { type FromWorker, RoadClass, Snap, type ToWorker } from './protocol';
-import { type Quote, quoteText, roadHelpText } from './ui/hints';
+import type { HintLine } from './ui/hint-line';
+import { type Quote, quoteText, roadHelp } from './ui/hints';
 import { Readout } from './ui/readout';
 
 export type RoadMode = 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null;
@@ -41,7 +42,7 @@ interface Drawing {
 
 interface Elements {
   /** The build menu's hint line, shared by every tool. */
-  help: HTMLElement;
+  help: HintLine;
   readout: HTMLElement;
 }
 
@@ -115,7 +116,7 @@ export class RoadTool {
     this.invalidate();
     // The hint line is shared: clear it only if this tool was the one using it.
     if (mode) this.updateHelp();
-    else if (was) this.el.help.textContent = '';
+    else if (was) this.el.help.clear();
   }
 
   /** A fresh city: nothing is in flight any more. */
@@ -419,15 +420,10 @@ export class RoadTool {
           : this.needsControl() && n === 1
             ? 'control'
             : 'end';
-    const building = this.pendingBuild !== null;
-    this.el.help.textContent = roadHelpText(
-      this.mode,
-      stage,
-      building,
-      this.roadClass,
-      this.refused,
-      this.quote,
-    );
+    // The sign by the cursor says what is too dear, until the click that is refused for it.
+    const unpaid = !this.cursor && this.quote?.affordable === false;
+    const refused = this.refused ? 'shape' : unpaid ? 'money' : null;
+    this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote));
   }
 }
 

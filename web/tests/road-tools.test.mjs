@@ -277,7 +277,7 @@ test('refused curves retain their control, successful curves chain, and late bui
   assert.deepEqual([...chained.points], [248, 0, 0, 350, 100, ALL, 450, 0, ALL]);
   t.key('b');
   t.reply({ type: 'buildResult', id: chained.id, success: true, end: [450, 0] });
-  assert.match(t.elements['build-hint'].textContent, /remove it/);
+  assert.match(t.elements['build-hint'].textContent, /Click a highlighted road/);
   t.move(350, 50);
   assert.equal(t.messages.at(-1).type, 'previewBulldoze');
   t.click(350, 50, 2);
@@ -289,7 +289,7 @@ test('M builds main roads with either road tool until switched off', async () =>
   t.key('m');
   assert.equal(t.elements['main-road'].attributes['aria-pressed'], 'true');
   assert.equal(t.elements.straight.attributes['aria-pressed'], 'true', 'picks the road tool');
-  assert.match(t.elements['build-hint'].textContent, /Main road/);
+  assert.match(t.elements['strip-current'].textContent, /^Main road/);
   t.click(0, 0);
   t.click(100, 0);
   const straight = t.messages.at(-1);

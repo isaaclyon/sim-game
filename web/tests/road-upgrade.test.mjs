@@ -14,12 +14,13 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
   t.build('main-road');
   const option = t.elements['upgrade-road'];
   assert.equal(option.localName, 'button', 'a native, keyboard-reachable control');
-  assert.equal(option.textContent, 'Upgrade', 'named by its label');
+  assert.equal(option.getAttribute('aria-label'), 'Upgrade', 'named by its label');
   t.pressId('upgrade-road');
   assert.ok(pressed(t, 'upgrade-road'));
   assert.ok(pressed(t, 'main-road'), 'the item picks the class roads take');
   assert.equal(pressed(t, 'straight'), false);
-  assert.ok(t.elements.straight.closest('[hidden]'), 'shapes are for new roads');
+  assert.ok(!t.elements.straight.closest('[hidden]'), 'a shape goes back to drawing');
+  assert.ok(t.elements.snaps.closest('[hidden]') ?? t.elements.snaps.hidden, 'nothing to snap');
   assert.match(hint(t), /Click a road to make it a main road/);
 
   t.move(50, 3);
@@ -43,7 +44,6 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
     ok: true,
     roadClass: RoadClass.Main,
   });
-  assert.match(hint(t), /Costs \$1,500/);
   const readout = t.elements['road-readout'];
   assert.match(readout.textContent, /Street.*Main road.*\$1,500 to change/, 'from, to and price');
 
@@ -65,7 +65,7 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
     affordable: false,
   });
   assert.equal(lastUpgrade(t).ok, false, 'drawn in the refusal red');
-  assert.match(hint(t), /Not enough money: costs \$90,000/);
+  assert.match(readout.textContent, /Not enough money: \$90,000/);
 });
 
 test('Upgrade drops stale answers, follows the class keys and leaves the other keys alone', async () => {
@@ -132,22 +132,19 @@ test('a draft that follows roads says and shows which roads change class (ADR 00
     reclass: more,
   });
   t.reply(preview(ask.revision, reclass, 0, true));
-  assert.match(hint(t), /Changes 1 road to street\. Costs \$0\. Click the road end/);
+  assert.match(hint(t), /^Changes 1 road to street\. Click the road end/);
   const drawn = t.previews.findLast((p) => p.type === 'road');
   assert.deepEqual(drawn.reclass, reclass, 'the changing road is drawn at its new class');
 
   t.key('m');
   const two = new Float32Array([2, 0, 0, 50, 0, 2, 50, 0, 100, 0]);
   t.reply(preview(t.messages.at(-1).revision, two, 1240, true));
-  assert.match(hint(t), /Upgrades 2 roads to main road\. Costs \$1,240\./);
+  assert.match(hint(t), /^Upgrades 2 roads to main road\./);
 
   t.build('tree-lined-street');
   assert.equal(t.messages.at(-1).class, RoadClass.TreeLined);
   t.reply(preview(t.messages.at(-1).revision, two, 600, true));
-  assert.match(
-    hint(t),
-    /^Tree-lined street\. Changes 2 roads to tree-lined street\. Costs \$600\./,
-  );
+  assert.match(hint(t), /^Changes 2 roads to tree-lined street\./);
 
   t.reply(preview(t.messages.at(-1).revision, new Float32Array(), 1000, true));
   assert.doesNotMatch(hint(t), /road to|roads to/, 'no hint when nothing changes class');
@@ -166,12 +163,11 @@ test('One-way asks again to turn a street round and warns of buildings it would 
   const reply = (more) => t.reply({ ...answer, ...more, revision: t.messages.at(-1).revision });
   reply({ from: RoadClass.Street, cutOff });
   const warning = /12 buildings would have no way in or out by car/;
-  assert.match(hint(t), warning);
   assert.match(t.elements['road-readout'].textContent, warning);
   assert.deepEqual(t.previews.at(-1), { type: 'cutOff', cutOff });
 
   t.move(51, 3);
   reply({ from: RoadClass.OneWayBack, cost: 0 });
-  assert.doesNotMatch(hint(t), warning);
+  assert.doesNotMatch(t.elements['road-readout'].textContent, warning);
   assert.match(t.elements['road-readout'].textContent, /Turn it round/);
 });
