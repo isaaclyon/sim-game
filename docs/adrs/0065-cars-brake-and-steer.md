@@ -72,3 +72,24 @@ against the route at every use.
 
 Trips, routes, detours and cars removed as stuck are the same to the last one. The next cost is
 the car-following sums themselves, then route searches.
+
+## Amendment (2026-12-22): drawing people apart, and cars that come, go and change track
+
+What the sim keeps is one line per lane and one point per kerb. Drawn as it stands, people walked
+and waited inside each other, a car going from one track of a main road to the other darted three
+metres sideways within the junction, and cars popped in and out at full speed. All of this is
+display only: `world/pose.rs` and the page, never the sim's state or its hash.
+
+- **People** are drawn up to 4 m behind and 0.7 m beside where the sim has them, by amounts that
+  come from their agent ID. They catch up over a crossing, so the light and the cars that wait for
+  it still agree with what is seen. Riders waiting half way round a left turn spread over the corner.
+- **Changing track** straight on takes 14 m of the next road as well as the junction.
+- **Playback** (`web/src/agent-playback.ts`) follows sim ticks on a smooth clock one frame behind,
+  instead of easing each frame over the usual gap. Pausing holds the picture where it is.
+- **Trips** grow in over 0.35 s, and roll on and shrink out over 0.5 s of game time
+  (`web/src/agent-motion.ts`). **Brake lights** come from the speed falling between snapshots.
+  Indicators would need the next turn in the snapshot and are not drawn.
+
+Staged town, 6,000 ticks: pairs of people standing within 35 cm fell from 350,364 to 24,144, and
+moving from 193,418 to 50,397. On-screen speed of steady cars varied by 14% (1x), 11% (3x) and 11%
+(10x), and now by 3%, 2% and 6%.
