@@ -191,6 +191,7 @@ impl World {
         world.junctions.measure_tracks(&world.roads);
         world.settle_turns();
         world.guess_came_inner();
+        world.mark_crossings();
         Ok(world)
     }
 }

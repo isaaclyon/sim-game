@@ -125,3 +125,11 @@ planned them.
   of the tests, and I opened saves from ten builds back to v0.0.1 to be sure.
 - Left: children do not ride, main roads have no bike lanes, and bikes and cars pass through each
   other at junctions, as walkers and cars do.
+
+**After the playtest: lights and side streets**
+- People crossed the main road while its cars had green. Two causes: the light could change with
+  someone half way over, and anyone turning left walked diagonally over both roads on one light.
+  Now the light waits for them to clear, and left turns cross one road at a time.
+- Cars on a main road kept stopping where there is no light. A car on a side street was let in after
+  20 seconds, whatever was coming. It is 40 now: 16% of passing cars stop in a busy test, was 23%.
+- Left: cars stop with their noses over the crossing, so people walk through the bonnets.

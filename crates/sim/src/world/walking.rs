@@ -193,6 +193,7 @@ impl World {
 
     /// Moves every walker one tick along its sidewalks and ends finished walks.
     pub(super) fn advance_walkers(&mut self) {
+        self.junctions.clear_walkers();
         for k in 0..self.walking.len() {
             let agent = self.walking[k];
             if self.step_walker(agent) {
@@ -203,11 +204,59 @@ impl World {
                 self.totals.trips_completed += 1;
                 self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);
                 self.citizen_arrived(c);
+            } else {
+                self.mark_crossing(agent);
             }
         }
         let state = &self.agents.state;
         self.walking
             .retain(|&agent| state[agent as usize] == AgentState::Walking);
+    }
+
+    /// Tells the junction if `agent` is out on one of its crossings.
+    fn mark_crossing(&mut self, agent: AgentId) {
+        let a = agent as usize;
+        let (lane, pos) = (self.agents.lane[a], self.agents.pos[a]);
+        let idx = self.agents.path_idx[a] as usize;
+        let path = &self.agents.path[a];
+        let leaving = path.get(idx + 1).filter(|_| {
+            let end = self.agents.way[a]
+                .end
+                .min(self.roads.lane_len[lane as usize]);
+            // At `end` it waits on the corner half way.
+            pos > self.junctions.stop[lane as usize] && pos < end
+        });
+        let from = |l: &&LaneId| {
+            // An edit may have taken the road it came from.
+            self.roads.is_road_active(**l / 2)
+                && self.roads.lane_to[**l as usize] == self.roads.lane_from[lane as usize]
+        };
+        let (from, to) = if let Some(&next) = leaving {
+            (lane, next)
+        } else if idx > 0
+            && pos < self.junctions.clear_of(&self.roads, lane)
+            && let Some(&last) = path.get(idx - 1).filter(from)
+        {
+            (last, lane)
+        } else {
+            return;
+        };
+        if self
+            .junctions
+            .crossings(&self.roads, from, to)
+            .first
+            .is_some()
+        {
+            self.junctions.walker_on(self.roads.lane_to[from as usize]);
+        }
+    }
+
+    /// Works out who is on the crossings again, after a load.
+    pub(super) fn mark_crossings(&mut self) {
+        self.junctions.clear_walkers();
+        for k in 0..self.walking.len() {
+            self.mark_crossing(self.walking[k]);
+        }
     }
 
     /// One tick of walking; true when `agent` reaches the end of its walk. A walker reaching
@@ -239,14 +288,25 @@ impl World {
             if before > stop {
                 stop = line; // Past their place in the queue already.
             }
-            if before <= stop && pos > stop && !self.junctions.walk_allowed(&self.roads, lane) {
-                self.junctions.call_walk(&self.roads, lane);
-                pos = stop;
-                moving = false;
-                break;
-            }
+            let node = self.roads.lane_to[lane as usize];
+            let onto = self.agents.path[a][next];
             let way = self.agents.way[a];
             let end = way.end.min(self.roads.lane_len[lane as usize]);
+            if pos > stop {
+                let lights = self.junctions.crossings(&self.roads, lane, onto);
+                // At the kerb, then on the corner half way round a left turn.
+                let held = [(stop, lights.first), (end, lights.second)]
+                    .into_iter()
+                    .find(|&(at, group)| {
+                        before <= at && pos >= at && !self.junctions.walk_allowed(node, group)
+                    });
+                if let Some((at, Some(group))) = held {
+                    self.junctions.call_walk(node, group);
+                    pos = at;
+                    moving = false;
+                    break;
+                }
+            }
             if pos < end {
                 break;
             }

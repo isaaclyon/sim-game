@@ -28,6 +28,9 @@ not place controls yet.
     right. If every approach is waiting, the car that has waited longest goes, then lowest lane id.
 - **Gap acceptance with patience.** A yielding car goes when the conflicting traffic leaves a
   big enough gap. The gap it needs shrinks the longer it waits, so side roads cannot starve.
+  *Amended 2026-12-22:* a car waiting on a smaller road stops the traffic on the bigger one only
+  after 40 seconds, not 20. At 20, a busy main road stopped 23% of the cars passing its side
+  streets, for no reason a player could see; at 40 it stops 16% and the side streets still empty.
 - **Left turns** yield to oncoming traffic. Right turns on red are allowed after yielding, using
   the same gap check.
 - **Signals** pair opposite approaches (N+S, then E+W). With 5+ roads, each approach gets its own

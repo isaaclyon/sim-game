@@ -5,7 +5,7 @@ use crate::citizen::CitizenId;
 use crate::zone::Zone;
 
 /// Homes along one side of a town of `class` roads and work along the other, 720 m away.
-fn town(class: RoadClass, seed: u64) -> World {
+pub(super) fn town(class: RoadClass, seed: u64) -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -188,7 +188,12 @@ fn nobody_rides_through_a_red_light() {
                 || w.agents.path_idx[a] != at
                 || w.agents.lane[a] != lane
                 || at as usize + 1 >= w.agents.path[a].len()
-                || w.junctions.walk_allowed(&w.roads, lane)
+                || {
+                    let next = w.agents.path[a][at as usize + 1];
+                    let lights = w.junctions.crossings(&w.roads, lane, next);
+                    let node = w.roads.lane_to[lane as usize];
+                    w.junctions.walk_allowed(node, lights.first)
+                }
             {
                 continue;
             }
