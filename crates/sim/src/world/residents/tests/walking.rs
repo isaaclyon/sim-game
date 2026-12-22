@@ -212,7 +212,7 @@ fn walkers_wait_at_red_signals_and_call_for_green() {
     w.citizens.agent[c as usize] = Some(a as u32);
     w.agents.path[a] = vec![lane, next];
     w.agents.lane[a] = lane;
-    let stop = w.junctions.stop[lane as usize];
+    let stop = w.junctions.kerb(&w.roads, lane);
     w.agents.pos[a] = stop - 0.5;
     w.agents.walk_end[a] = w.roads.lane_len[next as usize];
     w.agents.state[a] = AgentState::Walking;

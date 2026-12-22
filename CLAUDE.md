@@ -229,7 +229,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   map, as the game starts) or `grid` (generated streets); fixtures live in
   `crates/sim/tests/replays/*.cmdlog`; together they must use every command kind and option
   (`tests/replay/coverage.rs`), so a new command needs a fixture line. Refresh `expect` lines only for intended gameplay changes
-  with `BLESS_REPLAYS=1 cargo test -p sim --test replay`.
+  with `BLESS_REPLAYS=1 cargo test -p sim --test replay`, never `--release`: optimised builds
+  round `sin` and `cos` differently, so a hash only holds within one kind of build.
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
 
 ## GitHub and merging

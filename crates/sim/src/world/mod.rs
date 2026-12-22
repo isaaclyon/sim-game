@@ -22,6 +22,7 @@ mod one_way;
 mod overlays;
 mod persist;
 mod pollution;
+mod pose;
 mod power;
 mod residents;
 mod roads;

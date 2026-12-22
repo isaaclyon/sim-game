@@ -81,6 +81,9 @@ impl World {
             // A line given up and begun again.
             self.transit.units[l] = START_BUSES;
             self.transit.boarded[l] = [0; 2];
+            if let Some(timed) = self.transit.timed.get_mut(l) {
+                *timed = [0.0; 2];
+            }
         }
         self.add_stop(line, end, f.on, f.front);
         true

@@ -214,6 +214,7 @@ export class Renderer {
     curr: Float32Array,
     t: number,
     selected: number | null = null,
+    seconds = 0,
   ) {
     this.agents.draw(
       prev,
@@ -222,6 +223,7 @@ export class Renderer {
       selected,
       this.camera,
       pixelsPerMetre(this.camera, innerHeight),
+      seconds,
     );
   }
 
