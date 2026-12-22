@@ -13,13 +13,26 @@ use crate::traffic::{Track, Traffic};
 
 /// Without a light, nobody steps off if a car will be there within this, seconds.
 const STEP_OFF_S: f32 = 5.0;
-/// A car standing there this long goes before people who have just come, seconds.
-const CAR_PATIENCE_S: f32 = 6.0;
-/// Someone on foot who has waited this long steps off as soon as the road is clear, and cars
-/// that can still stop do, seconds.
+/// Without a light, someone on foot who has waited this long steps off as soon as the road is
+/// clear, and cars that can still stop do, seconds.
 const WALK_PATIENCE_S: f32 = 12.0;
+/// With a light, people have this first part of their green to start, seconds. After that a car
+/// waiting to turn over the crossing goes first, or a crowd would use up the whole green.
+const WALK_S: f32 = 8.0;
 /// Slower than this, m/s, a car is stopping anyway.
 const ROLLING: f32 = 1.0;
+/// A car this close to its stop line stands at it, metres.
+const AT_LINE: f32 = 1.0;
+
+/// What someone about to cross should do.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StepOff {
+    Go,
+    /// A car goes first.
+    Wait,
+    /// It is their turn, once a car already on its way is past. No other may start.
+    Next,
+}
 
 /// Which roads someone crosses: all of them, or for a left turn those before or after the corner.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -69,7 +82,7 @@ impl Junctions {
         self.on_foot.resize(self.stop.len(), false);
     }
 
-    /// Someone is on `leg`, or will not wait any longer: cars stay off the roads it crosses.
+    /// Someone is on `leg`, or next to go: cars stay off the roads it crosses.
     pub fn take_arms(&mut self, net: &RoadNetwork, leg: Leg) {
         let from = self.walked.len();
         let mut walked = std::mem::take(&mut self.walked);
@@ -80,14 +93,10 @@ impl Junctions {
         self.walked = walked;
     }
 
-    /// Whether someone has waited so long for cars that the next ones let them cross.
-    pub fn insists(waited: u16, dt: f32) -> bool {
-        u32::from(waited) >= ticks(WALK_PATIENCE_S, dt)
-    }
-
-    /// Whether cars leave the roads of `leg` free for someone who has `waited` for them.
+    /// Whether someone who has `waited` at the kerb may start on `leg` now. Without a light
+    /// whoever has waited longest goes first, on foot or in a car, so neither starves.
     #[allow(clippy::too_many_arguments)] // Read-only context, then who asks.
-    pub fn may_step_off(
+    pub fn step_off(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
@@ -96,21 +105,26 @@ impl Junctions {
         waited: u16,
         tick: u64,
         dt: f32,
-    ) -> bool {
+    ) -> StepOff {
         let node = net.lane_to[leg.from as usize];
-        self.arms(net, leg).all(|arm| {
+        let mut answer = StepOff::Go;
+        for arm in self.arms(net, leg) {
             let over = |from: LaneId, to: LaneId| to == arm || from == reverse(arm);
+            if self.car_first(net, traffic, agents, node, over, waited, dt) {
+                return StepOff::Wait;
+            }
             let taken = self.crossings[node as usize].iter().any(|c| {
                 over(c.from, c.to) && (c.until > tick || under_way(net, traffic, agents, c.ends()))
             });
-            !taken
-                && (self.control[node as usize] == Control::Signal
-                    || Self::insists(waited, dt)
-                    || !self.car_first(net, traffic, agents, node, over, dt))
-        })
+            if taken {
+                answer = StepOff::Next;
+            }
+        }
+        answer
     }
 
-    /// Whether a car going `over` a crossing without a light is about to, or has waited to.
+    /// Whether a car going `over` a crossing has its turn before someone who has `waited`.
+    #[allow(clippy::too_many_arguments)] // As `step_off`.
     fn car_first(
         &self,
         net: &RoadNetwork,
@@ -118,10 +132,21 @@ impl Junctions {
         agents: &Agents,
         node: NodeId,
         over: impl Fn(LaneId, LaneId) -> bool,
+        waited: u16,
         dt: f32,
     ) -> bool {
+        let n = node as usize;
+        let light = self.control[n] == Control::Signal;
+        if light && self.elapsed[n] < ticks(WALK_S, dt) {
+            return false;
+        }
+        let insists = u32::from(waited) >= ticks(WALK_PATIENCE_S, dt);
         let arriving = net.out_lanes(node).iter().map(|&out| reverse(out));
         arriving.flat_map(|l| Track::of(net, l)).any(|track| {
+            let lane = track.lane as usize;
+            if light && self.group[lane] != self.phase[n] {
+                return false; // It has a green of its own to come.
+            }
             let Some(b) = traffic.waiting(track, agents) else {
                 return false;
             };
@@ -129,12 +154,14 @@ impl Junctions {
                 return false;
             };
             let (b, speed) = (b as usize, agents.speed[b as usize]);
-            let left = self.stop[track.lane as usize] - agents.pos[b];
+            let left = self.stop[lane] - agents.pos[b];
             over(track.lane, next)
-                && if speed > ROLLING {
-                    left / speed < STEP_OFF_S
+                && if light {
+                    left < AT_LINE
+                } else if speed > ROLLING {
+                    !insists && left / speed < STEP_OFF_S
                 } else {
-                    u32::from(agents.stuck_ticks[b]) >= ticks(CAR_PATIENCE_S, dt)
+                    agents.stuck_ticks[b] > waited
                 }
         })
     }

@@ -49,8 +49,11 @@ export class Playback {
   push(tick: number, now: number): boolean {
     const step = tick - this.curr;
     if (step === 0) return false;
+    const shown = this.prev + (this.curr - this.prev) * this.t;
     this.prev = this.curr;
     this.curr = tick;
+    // A frame sent just before a pause can arrive after it: the picture stays where it is.
+    if (this.speed === 0) this.t = Math.max((shown - this.prev) / step, -BEFORE);
     this.frames++;
     const passed = now - this.at;
     const read = this.tick + this.rate * passed;

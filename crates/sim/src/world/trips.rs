@@ -197,10 +197,13 @@ impl World {
             // One that needs a track waits for it: a left-turner in the outer one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.
-            // Past the junction and the people crossing there, not out of nowhere among them.
-            let entry = self.junctions.start_of(&self.roads, want.lane);
-            let open = self.traffic.has_room(want, entry, &self.agents);
+            let clear = self.junctions.clear_of(&self.roads, want.lane);
+            let open = self.traffic.has_room(want, clear, &self.agents);
             if open {
+                // Past the people crossing there if it fits, not out of nowhere among them.
+                let last = self.traffic.queue(want).back();
+                let room = last.map_or(f32::INFINITY, |&b| self.agents.pos[b as usize] - SPACING);
+                let entry = self.junctions.start_of(&self.roads, want.lane).min(room);
                 self.traffic.enter(want, entry, agent, &mut self.agents);
                 self.settle_entered(agent);
             }

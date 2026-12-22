@@ -53,6 +53,8 @@ impl Junctions {
             let Some(next) = (1..groups)
                 .map(|k| (g + k) % groups)
                 .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S, dt))
+                // People who missed this green get another only after a change.
+                .or((self.walk_call[n] & group_bit(g) != 0).then_some((g + 1) % groups))
             else {
                 continue; // Nobody else is waiting: rest in green.
             };

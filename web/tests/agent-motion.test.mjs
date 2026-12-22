@@ -115,3 +115,13 @@ test('someone on foot comes round a corner instead of flicking to a new heading'
   for (let k = 0; k < 50; k++) m.update(at(0, k / 10, 1.57), at(0, (k + 1) / 10, 1.57), 1, 0.016);
   assert.ok(Math.abs(m.heading[0] - 1.57) < 0.05);
 });
+
+test('a frame that lands just after a pause does not move the picture', () => {
+  const playback = new Playback();
+  for (let k = 0; k <= 10; k++) playback.push(k, k * 100);
+  playback.between(1050, false);
+  playback.setSpeed(0, 1050);
+  const held = 9 + playback.between(1050, true);
+  playback.push(11, 1060);
+  assert.ok(Math.abs(10 + playback.between(1070, true) - held) < 1e-6);
+});

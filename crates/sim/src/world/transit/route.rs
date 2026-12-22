@@ -7,11 +7,12 @@ use std::collections::BinaryHeap;
 use super::{StopId, Transit};
 use crate::frontage::frontage;
 use crate::geometry::Point;
+use crate::junction::{JUNCTION_RADIUS, SETBACK};
 use crate::road::{LaneId, RoadNetwork};
 
 /// Buses keep this far from either end of a road, clear of the stop line, metres. Shorter roads
 /// than two of these and a bit have no room for a stop.
-const END_CLEAR: f32 = 12.0;
+const END_CLEAR: f32 = JUNCTION_RADIUS + SETBACK + 0.2;
 /// A bus averages this share of the speed limit between stops, and spends this long at each
 /// junction and stop, seconds. Only for timetables.
 const PACE: f32 = 0.6;

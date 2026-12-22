@@ -7,7 +7,7 @@ use super::transit::StopId;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
-use crate::junction::{Junctions, Leg, Turn};
+use crate::junction::{Leg, StepOff, Turn};
 use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
 /// How much farther people walk to or from a pedestrian street (ADR 0068).
@@ -242,31 +242,11 @@ impl World {
             })
     }
 
-    /// Keeps cars off the road `agent` is crossing, or is done waiting to cross.
+    /// Keeps cars off the road `agent` is crossing.
     fn take_crossing(&mut self, agent: AgentId) {
-        let a = agent as usize;
-        let waited = self.agents.stuck_ticks[a];
-        let waits = self.agents.speed[a] == 0.0;
-        if waits && !Junctions::insists(waited, self.cfg.dt) {
-            return;
-        }
-        let kerb = || {
-            let lane = self.agents.lane[a];
-            let next = self.agents.path[a].get(self.agents.path_idx[a] as usize + 1);
-            next.map(|&to| Leg {
-                from: lane,
-                to,
-                second: false,
-            })
-        };
-        let at_kerb =
-            waits && self.agents.pos[a] <= self.junctions.kerb(&self.roads, self.agents.lane[a]);
-        let leg = if at_kerb {
-            kerb()
-        } else {
-            self.crossing_of(agent)
-        };
-        if let Some(leg) = leg {
+        if self.agents.speed[agent as usize] > 0.0
+            && let Some(leg) = self.crossing_of(agent)
+        {
             self.junctions.take_arms(&self.roads, leg);
         }
     }
@@ -347,6 +327,7 @@ impl World {
                     }
                     if !self.junctions.walk_allowed(node, group) {
                         self.junctions.call_walk(node, group);
+                        self.agents.stuck_ticks[a] = 0;
                         held = Some(at);
                         break;
                     }
@@ -356,7 +337,7 @@ impl World {
                         second,
                     };
                     let waited = self.agents.stuck_ticks[a];
-                    if !self.junctions.may_step_off(
+                    let answer = self.junctions.step_off(
                         &self.roads,
                         &self.traffic,
                         &self.agents,
@@ -364,12 +345,19 @@ impl World {
                         waited,
                         self.totals.tick,
                         self.cfg.dt,
-                    ) {
-                        self.agents.stuck_ticks[a] = waited.saturating_add(1);
-                        held = Some(at);
-                        break;
+                    );
+                    if answer == StepOff::Go {
+                        self.agents.stuck_ticks[a] = 0;
+                        continue;
                     }
-                    self.agents.stuck_ticks[a] = 0;
+                    if answer == StepOff::Next {
+                        self.junctions.take_arms(&self.roads, leg);
+                    }
+                    // Missing this green, they call for the next.
+                    self.junctions.call_walk(node, group);
+                    self.agents.stuck_ticks[a] = waited.saturating_add(1);
+                    held = Some(at);
+                    break;
                 }
                 if let Some(at) = held {
                     pos = at;

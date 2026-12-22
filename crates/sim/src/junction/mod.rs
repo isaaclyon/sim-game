@@ -28,13 +28,13 @@ mod yielding;
 
 pub use curve::{Along, Curve, Way};
 pub use track::TRACK_PATIENCE_S;
-pub use yielding::Leg;
+pub use yielding::{Leg, StepOff};
 
 /// Distance from the node centre to the stop line, metres. Clamped on short lanes.
 pub const JUNCTION_RADIUS: f32 = 8.0;
 /// How much farther back the middle of a waiting car stops, so its nose is clear of the people
 /// crossing in front of it, metres. Shorter on roads too short for the full radius.
-const SETBACK: f32 = 3.8;
+pub const SETBACK: f32 = 3.8;
 /// Angular offset of a lane's end from its road's centreline on the junction circle, radians.
 /// Right-hand traffic: arriving lanes sit counter-clockwise of the road, leaving lanes clockwise.
 const LANE_ANGLE: f32 = 0.2;
