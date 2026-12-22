@@ -26,6 +26,7 @@ const resident = {
   education: 2,
   school: null,
   riding: false,
+  trip: { done: 0.25, minutesLeft: 8 },
 };
 const inspects = (t) => t.messages.filter((m) => m.type === 'inspect');
 /** Clicks car `agent` in idle mode and answers as the worker would. */
@@ -101,9 +102,11 @@ test('clicking a car in idle mode shows its resident from the sim', async () => 
     'inspector-title',
     'screen readers name the card by its title',
   );
-  assert.match(panel(t), /^Home: house #4$/m);
-  assert.match(panel(t), /^Job: factory #40$/m);
-  assert.match(panel(t), /^Driving to work at factory #40$/m);
+  assert.match(panel(t), /^34, finished high school$/m);
+  assert.match(panel(t), /^Lives in: A house$/m);
+  assert.match(panel(t), /^Works at: A workshop$/m);
+  for (const line of [/^Driving to work$/m, /^8 min left$/m, /^Home$/m, /^Workshop$/m])
+    assert.match(panel(t), line, 'the trip under way');
   showCars(t);
   step(t);
   assert.equal(t.cars.drawnSelected.at(-1), 3, 'the selected car is highlighted');
@@ -116,19 +119,16 @@ test('the panel tells the truth about each state', async () => {
     t.reply({ type: 'citizen', selection: ask.selection, citizen: { ...resident, ...changes } });
     return panel(t);
   };
-  assert.match(show({ job: null }), /^Job: unemployed$/m);
-  assert.match(show({}), /^Age 34$/m);
+  assert.match(show({ job: null }), /^Works at: No job$/m);
   assert.match(show({}), /^Mood: Content \(62\)$/m);
-  assert.doesNotMatch(show({}), /Complaints/, 'nothing to complain about');
+  assert.doesNotMatch(show({}), /Bothered/, 'nothing to complain about');
   const unhappy = show({ mood: 21, complaints: [0, 3, 6], commute: 75 });
   assert.match(unhappy, /^Mood: Miserable \(21\)$/m);
-  assert.match(unhappy, /^Complaints: no power, dirty air, long commute$/m);
-  assert.match(unhappy, /^Job: factory #40, 75 min commute$/m);
-  assert.match(
-    show({ age: 19, grewUp: true, wantsHome: true }),
-    /^Age 19, grew up here: looking for a home of their own$/m,
-  );
-  assert.match(show({ age: 21, grewUp: true }), /^Age 21, grew up here: has a home of their own$/m);
+  assert.match(unhappy, /^Bothered by: No power, dirty air, long commute$/m);
+  assert.match(unhappy, /^Usual commute: 75 min$/m);
+  const grown = show({ age: 19, education: 0, grewUp: true, wantsHome: true });
+  assert.match(grown, /^19, never went to school, grew up here$/m);
+  assert.match(grown, /^Looking for: A home of their own$/m);
   const child = show({
     job: null,
     age: 7,
@@ -136,54 +136,39 @@ test('the panel tells the truth about each state', async () => {
     activity: Activity.Home,
     destination: null,
   });
-  assert.match(child, /^Age 7, a child: lives at home$/m);
-  assert.doesNotMatch(child, /Job:/);
-  assert.match(child, /^At home$/m);
+  assert.match(child, /^7, lives with family$/m);
+  assert.doesNotMatch(child, /Works at/);
+  assert.match(child, /^No school has a seat in reach$/m);
+  assert.match(child, /^School: No seat$/m);
+  assert.match(child, /^Now: No school seat, home all day$/m);
   const school = { building: 12, zone: 7 };
-  const pupil = { job: null, age: 7, child: true, activity: Activity.School };
+  const pupil = { job: null, age: 7, child: true, activity: Activity.School, school };
   assert.match(
     show({ ...pupil, driving: false, onFoot: true, destination: school }),
-    /^Walking to school at primary school #12$/m,
+    /^Walking to school$/m,
   );
-  assert.match(
-    show({ ...pupil, driving: false, destination: null, location: school }),
-    /^At school, primary school #12$/m,
-  );
-  assert.match(child, /^No school seat: stays home$/m);
-  assert.match(show({ ...pupil, school, education: 0 }), /^School: primary school #12$/m);
-  assert.match(
-    show({ ...pupil, school: { building: 13, zone: 8 }, education: 1 }),
-    /^School: high school #13, finished primary school$/m,
-  );
+  const there = show({ ...pupil, driving: false, destination: null, location: school });
+  assert.match(there, /^Now: At school$/m);
+  assert.match(there, /^School: Primary school$/m);
   assert.match(
     show({ ...pupil, driving: false, riding: true, destination: school }),
-    /^Riding to school at primary school #12, driven by family$/m,
+    /^Riding to school, driven by family$/m,
   );
-  assert.match(
-    show({ ...pupil, driving: false, riding: true, activity: Activity.Home, destination: null }),
-    /^Riding home, driven by family$/m,
-  );
-  assert.match(show({}), /^Education: high school$/m);
-  assert.match(show({ education: 0 }), /^Education: no schooling$/m);
   assert.match(
     show({ activity: Activity.SchoolRun, destination: school }),
-    /^Driving children to or from school at primary school #12$/m,
+    /^Driving the children$/m,
   );
-  assert.match(show({ driving: false, onFoot: true }), /^Walking to work at factory #40$/m);
+  assert.match(show({ driving: false, onFoot: true }), /^Walking to work$/m);
+  const waiting = show({ driving: false, trip: null });
+  assert.match(waiting, /^About to drive to work$/m, 'not on the road yet');
+  assert.match(waiting, /^Setting off$/m);
   assert.match(
-    show({ driving: false }),
-    /^Waiting to drive to work at factory #40$/m,
-    'a trip that has not reached the road yet',
+    show({ driving: false, destination: null, activity: Activity.Home }),
+    /^Now: At home$/m,
   );
-  assert.match(show({ driving: false, destination: null, activity: Activity.Home }), /^At home$/m);
   assert.match(
-    show({
-      driving: false,
-      destination: null,
-      activity: Activity.Shop,
-      location: { building: 9, zone: Zone.CommercialHigh },
-    }),
-    /^Shopping at store #9$/m,
+    show({ driving: false, destination: null, activity: Activity.Shop }),
+    /^Now: Out shopping$/m,
   );
   const gone = show({
     resident: false,
@@ -196,32 +181,27 @@ test('the panel tells the truth about each state', async () => {
   });
   assert.match(gone, /Ada Moreno/);
   assert.match(gone, /^Left town$/m);
-  assert.doesNotMatch(gone, /house|factory/, 'no stale places after leaving');
+  assert.doesNotMatch(gone, /house|workshop/, 'no stale places after leaving');
   assert.equal(t.elements.follow.disabled, true, 'nobody to follow');
 });
 
-test('a live update rewrites only what changed, inside the region screen readers announce', async () => {
+test('a live update rewrites only what changed, and only the name is announced', async () => {
   const t = await tools();
   const ask = pickCar(t, 3);
-  const live = t.elements['inspector-body'];
+  const live = t.elements['inspector-head'];
   assert.equal(live.getAttribute('aria-live'), 'polite');
-  assert.ok(live.contains(t.elements['inspector-title']), 'the name is read with the lines');
-  assert.ok(live.contains(t.elements['inspector-lines']));
-  const lines = () => t.elements['inspector-lines'].children;
-  const texts = () => lines().map((li) => li.querySelector('span'));
-  const before = texts();
-  for (let i = 0; i < 5; i++)
-    t.reply({ type: 'citizen', selection: ask.selection, citizen: { ...resident } });
-  assert.deepEqual(texts(), before, 'unchanged details are not rewritten');
-  const kept = before.map((span) => span.childNodes[0]);
-  t.reply({
-    type: 'citizen',
-    selection: ask.selection,
-    citizen: { ...resident, destination: null, location: resident.job },
-  });
-  assert.match(panel(t), /^At work, factory #40$/m);
-  const changed = texts().filter((span, i) => span.childNodes[0] !== kept[i]);
-  assert.equal(changed.length, 1, 'only the line that changed is read again');
+  assert.ok(live.contains(t.elements['inspector-title']), 'the name is read');
+  assert.ok(!live.contains(t.elements['inspector-trip']), 'not every minute of a trip');
+  const facts = () => t.elements['inspector-facts'].children;
+  const before = facts();
+  const [plate] = t.elements['inspector-trip'].children;
+  const reply = (citizen) => t.reply({ type: 'citizen', selection: ask.selection, citizen });
+  for (let i = 0; i < 5; i++) reply({ ...resident });
+  assert.deepEqual(facts(), before, 'unchanged details are not rewritten');
+  reply({ ...resident, trip: { done: 0.5, minutesLeft: 5 } });
+  assert.deepEqual(facts(), before, 'a trip moving on leaves the rest alone');
+  assert.notEqual(t.elements['inspector-trip'].children[0], plate);
+  assert.match(panel(t), /^5 min left$/m);
 });
 
 test('stale replies, empty ground, Esc and close deselect predictably', async () => {
@@ -298,7 +278,7 @@ test('follow rides with the car, holds while it is hidden and stops when its res
   });
   step(t);
   assert.equal(t.elements.follow.attributes['aria-pressed'], 'true', 'an arrival holds follow');
-  assert.match(panel(t), /^At work, factory #40$/m);
+  assert.match(panel(t), /^Now: At work, workshop$/m);
   t.reply({
     type: 'citizen',
     selection: ask.selection,

@@ -1,0 +1,35 @@
+// The town's name and its problem signs (ADR 0061). Re-exported from `protocol.ts`.
+
+/** What the city lacks, matching the sim's `Need`. */
+export const Need = {
+  Power: 0,
+  PowerToGrow: 1,
+  Water: 2,
+  WaterToGrow: 3,
+  FireStation: 4,
+  PrimarySchool: 5,
+  HighSchool: 6,
+  Shops: 7,
+  Jobs: 8,
+} as const;
+export type Need = (typeof Need)[keyof typeof Need];
+
+/** One thing the city lacks: `count` people, children, buildings or lots, `here` of them
+ * around `at`, the worst spot; null when it has no place. */
+export interface Advice {
+  need: Need;
+  count: number;
+  here: number;
+  at: [number, number] | null;
+}
+
+export type TownCommand =
+  /** Names the town; the sim tidies and shortens it. Answered with `townName` if it changed. */
+  { type: 'renameTown'; name: string };
+
+export type TownMessage =
+  /** Sent with each new or opened city and after a rename. */
+  | { type: 'townName'; name: string }
+  /** What the city lacks, most pressing first. Sent when it changes, at most once a real
+   * second while running; start, edits and pause send at once. */
+  | { type: 'advice'; signs: Advice[] };

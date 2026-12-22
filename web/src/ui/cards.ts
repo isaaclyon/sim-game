@@ -1,0 +1,221 @@
+// What the inspector card says about one citizen or building (ADR 0022, 0029, 0061), from the
+// sim's answer. Counts describe residency or assigned jobs, never physical attendance.
+import { type Building, type Citizen, type Place, Site } from '../protocol';
+import { COMPLAINT_WORDS, cents, fmt, moodText } from './figures';
+import type { IconName } from './icons';
+
+export interface PersonRow {
+  id: number;
+  name: string;
+  doing: string;
+  icon: IconName;
+  warn: boolean;
+}
+export interface TripPlate {
+  doing: string;
+  left: string;
+  from: string;
+  to: string;
+  done: number;
+  icon: IconName;
+}
+export interface Reach {
+  name: string;
+  /** Its name after "No". */
+  none: string;
+  icon: IconName;
+  has: boolean;
+}
+export interface Card {
+  title: string;
+  sub: string;
+  /** Something wrong, in yellow. */
+  alert: string | null;
+  trip: TripPlate | null;
+  people: PersonRow[];
+  /** How many more people than the rows show. */
+  more: number;
+  land: { words: string; value: string; reach: Reach[]; spoiled: string } | null;
+  facts: [string, string][];
+}
+
+/** Words for a building by its original use, indexed by `Zone`. */
+const PLACES = [
+  'building',
+  'house',
+  'apartments',
+  'corner shop',
+  'store',
+  'workshop',
+  'factory',
+  'primary school',
+  'high school',
+];
+const place = (p: Place) => PLACES[p.zone] ?? 'building';
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+const surname = (name: string) => name.split(' ').slice(1).join(' ');
+
+/** What each `Activity` is travelling to do: home, work, shop, school, school run. */
+const GOING = ['home', 'to work', 'to the shops', 'to school', 'the children'];
+
+/** `Driving home`, `At work`, `No school seat, home all day`. */
+export function doing(c: Citizen): string {
+  if (!c.resident) return 'Left town';
+  if (c.riding) return `Riding ${GOING[c.activity]}, driven by family`;
+  if (c.destination) {
+    const how = c.onFoot ? 'Walking' : c.driving ? 'Driving' : 'About to drive';
+    return `${how} ${GOING[c.activity]}`;
+  }
+  if (c.child && !c.school && c.activity === 0) return 'No school seat, home all day';
+  const at = c.location ? place(c.location) : null;
+  // Staying put, by `Activity`.
+  return [
+    'At home',
+    at ? `At work, ${at}` : 'At work',
+    'Out shopping',
+    'At school',
+    'Waiting at the school door',
+  ][c.activity];
+}
+
+const SCHOOLING = [
+  'never went to school',
+  'finished primary school',
+  'finished high school',
+  'went to university',
+];
+
+function citizenSub(c: Citizen): string {
+  if (!c.resident) return 'Left town';
+  if (c.child) return `${c.age}, lives with family`;
+  return [`${c.age}`, SCHOOLING[c.education], c.grewUp ? 'grew up here' : '']
+    .filter(Boolean)
+    .join(', ');
+}
+
+function trip(c: Citizen): TripPlate | null {
+  if (!c.resident || !c.destination) return null;
+  const minutes = c.trip?.minutesLeft ?? 0;
+  const home = c.home?.building;
+  const name = (p: Place | null) =>
+    !p ? 'Nowhere' : p.building === home ? 'Home' : capital(place(p));
+  return {
+    doing: doing(c),
+    left: !c.trip ? 'Setting off' : minutes === 1 ? '1 min left' : `${minutes} min left`,
+    from: name(c.location),
+    to: name(c.destination),
+    done: c.trip?.done ?? 0,
+    icon: c.onFoot ? 'walk' : 'car',
+  };
+}
+
+/** The card for a citizen: who they are, the trip they are on, then their life in town. */
+export function citizenCard(c: Citizen): Card {
+  const facts: [string, string][] = [];
+  const under = trip(c);
+  if (c.resident) {
+    if (!under) facts.push(['Now', doing(c)]);
+    facts.push(['Lives in', c.home ? `${c.home.zone === 2 ? '' : 'A '}${place(c.home)}` : 'none']);
+    if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
+    else facts.push(['Works at', c.job ? `A ${place(c.job)}` : 'No job']);
+    if (c.commute > 0 && c.job) facts.push(['Usual commute', `${c.commute} min`]);
+    facts.push(['Mood', moodText(c.mood)]);
+    if (c.complaints.length)
+      facts.push(['Bothered by', capital(c.complaints.map((k) => COMPLAINT_WORDS[k]).join(', '))]);
+    if (c.wantsHome) facts.push(['Looking for', 'A home of their own']);
+  }
+  const alert = c.resident && c.child && !c.school ? 'No school has a seat in reach' : null;
+  const nobody = { people: [], more: 0, land: null };
+  return { title: c.name, sub: citizenSub(c), alert, trip: under, ...nobody, facts };
+}
+
+/** `b`: the building whose card lists them, which needs no naming. */
+const row = (c: Citizen, b: Building): PersonRow => ({
+  id: c.id,
+  name: `${c.name}, ${c.age}`,
+  doing:
+    !c.destination && c.location?.building === b.building
+      ? doing({ ...c, location: null })
+      : doing(c),
+  icon: c.child ? 'school' : 'person',
+  warn: c.child && !c.school,
+});
+
+const REACH: [number, Omit<Reach, 'has'>][] = [
+  [Site.Shops, { name: 'Shops', none: 'shops', icon: 'shop' }],
+  [Site.Fire, { name: 'Fire cover', none: 'fire cover', icon: 'flame' }],
+  [Site.Primary, { name: 'Primary school', none: 'primary school', icon: 'school' }],
+  [Site.High, { name: 'High school', none: 'high school', icon: 'school' }],
+];
+const SPOILERS: [number, string][] = [
+  [Site.Air, 'dirty air'],
+  [Site.Noise, 'noise'],
+  [Site.Ground, 'dirty ground'],
+];
+
+function land(b: Building): Card['land'] {
+  if (b.land === null) return null;
+  const value = Math.round((b.land / 255) * 100);
+  const words =
+    value >= 80
+      ? 'A sought-after spot'
+      : value >= 60
+        ? 'A good spot'
+        : value >= 40
+          ? 'A plain spot'
+          : 'A poor spot';
+  const harm = SPOILERS.filter(([bit]) => b.site & bit).map(([, word]) => word);
+  return {
+    words,
+    value: `${value} of 100`,
+    reach: REACH.map(([bit, r]) => ({ ...r, has: (b.site & bit) !== 0 })),
+    spoiled: harm.length ? `Spoiled by ${harm.join(' and ')}` : '',
+  };
+}
+
+/** What is wrong with a building, the worst first. */
+function trouble(b: Building): string | null {
+  if (b.closing) return 'Closing: takes nobody new';
+  if (!b.watered) return 'No water: people leave after a day';
+  if (!b.powered) return 'No power: nobody new moves in';
+  if (b.seats !== null && b.pupils !== null && b.pupils >= b.seats)
+    return 'Full: more children need another school';
+  return null;
+}
+
+/** `The Moreno house` when everyone in it shares a name. */
+function homeTitle(b: Building): string {
+  if (b.zone !== 1) return 'Apartments';
+  const names = new Set(b.people.map((c) => surname(c.name)));
+  if (!b.occupied) return 'Empty house';
+  return names.size === 1 && b.people.length === b.occupied
+    ? `The ${[...names][0]} house`
+    : 'House';
+}
+
+/** The card for a building: who is there, then what its spot and its people bring in. */
+export function buildingCard(b: Building): Card {
+  const home = b.zone === 1 || b.zone === 2;
+  const free = b.capacity - b.occupied;
+  const facts: [string, string][] = [];
+  let sub: string;
+  if (home) {
+    const people = b.occupied === 1 ? '1 person' : `${fmt(b.occupied)} people`;
+    sub = `${people}, ${free > 0 ? `room for ${fmt(free)} more` : 'full'}`;
+  } else if (b.seats !== null && b.pupils !== null) {
+    sub = `${fmt(b.pupils)} of ${fmt(b.seats)} seats taken`;
+    facts.push(['Teachers', `${fmt(b.occupied)} of ${fmt(b.capacity)}`]);
+  } else sub = `${fmt(b.occupied)} of ${fmt(b.capacity)} jobs filled`;
+  facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);
+  if (b.payers > 1) facts.push([home ? 'Per adult' : 'Per job', cents(b.taxCents / b.payers)]);
+  return {
+    title: home ? homeTitle(b) : capital(place(b)),
+    sub,
+    alert: trouble(b),
+    trip: null,
+    people: b.people.map((c) => row(c, b)),
+    more: Math.max(0, b.occupied - b.people.length),
+    land: land(b),
+    facts,
+  };
+}

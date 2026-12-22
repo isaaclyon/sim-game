@@ -69,6 +69,12 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// The class that road has now, or undefined if nothing would change.
+    pub fn class_from(&self, x: f32, y: f32, class: u8) -> Option<u8> {
+        let class = RoadClass::from_u8(class)?;
+        Some(self.world.class_from(x, y, class)? as u8)
+    }
+
     /// What `set_road_class` would charge in dollars, or undefined if it would change nothing.
     pub fn class_cost(&self, x: f32, y: f32, class: u8) -> Option<f64> {
         let class = RoadClass::from_u8(class)?;

@@ -81,6 +81,13 @@ impl World {
         snap::reclass_plan(&self.roads, road, class)
     }
 
+    /// The class the road `SetRoadClass` at this point would change has now, or None if it
+    /// would change nothing.
+    pub fn class_from(&self, x: f32, y: f32, class: RoadClass) -> Option<RoadClass> {
+        let plan = self.class_plan(x, y, class)?;
+        Some(self.roads.road_class(plan.reclass[0]))
+    }
+
     /// Charges for and builds a plan of `class`; refused when the city cannot afford it.
     fn build_plan(&mut self, plan: snap::Plan, class: RoadClass) -> bool {
         let cost = money::plan_cost(&self.roads, &plan, class, self.era);

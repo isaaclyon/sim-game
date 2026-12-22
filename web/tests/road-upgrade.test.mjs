@@ -11,7 +11,7 @@ const lastUpgrade = (t) => t.previews.findLast((p) => p.type === 'upgrade');
 test('Upgrade under Roads highlights the road under the cursor and a click sets its class (ADR 0050)', async () => {
   const t = await tools();
   t.pressId('category-roads');
-  t.pressId('main-road');
+  t.build('main-road');
   const option = t.elements['upgrade-road'];
   assert.equal(option.localName, 'button', 'a native, keyboard-reachable control');
   assert.equal(option.textContent, 'Upgrade', 'named by its label');
@@ -19,6 +19,7 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
   assert.ok(pressed(t, 'upgrade-road'));
   assert.ok(pressed(t, 'main-road'), 'the item picks the class roads take');
   assert.equal(pressed(t, 'straight'), false);
+  assert.ok(t.elements.straight.closest('[hidden]'), 'shapes are for new roads');
   assert.match(hint(t), /Click a road to make it a main road/);
 
   t.move(50, 3);
@@ -30,6 +31,7 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
   const segment = new Float32Array([0, 0, 100, 0]);
   t.reply({
     type: 'roadClassPreview',
+    from: RoadClass.Street,
     revision: ask.revision,
     segment,
     cost: 1500,
@@ -42,6 +44,8 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
     roadClass: RoadClass.Main,
   });
   assert.match(hint(t), /Costs \$1,500/);
+  const readout = t.elements['road-readout'];
+  assert.match(readout.textContent, /Street.*Main road.*\$1,500 to change/, 'from, to and price');
 
   t.click(50, 3);
   assert.deepEqual(
@@ -54,6 +58,7 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
   const dear = t.messages.at(-1);
   t.reply({
     type: 'roadClassPreview',
+    from: RoadClass.Street,
     revision: dear.revision,
     segment,
     cost: 90_000,
@@ -66,7 +71,7 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
 test('Upgrade drops stale answers, follows the class keys and leaves the other keys alone', async () => {
   const t = await tools();
   t.pressId('category-roads');
-  t.pressId('street');
+  t.build('street');
   t.pressId('upgrade-road');
   t.move(10, 0);
   const old = t.messages.at(-1);

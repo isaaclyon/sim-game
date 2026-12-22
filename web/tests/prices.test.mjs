@@ -36,7 +36,7 @@ test('placing hints name the price, and say so when the city cannot pay', async 
   assert.match(hint(), /^Coal plant: \$20,000/);
 
   t.pressId('category-services');
-  t.pressId('fire-station');
+  t.build('fire-station');
   assert.match(hint(), /^Fire station: \$6,000, then \$360 an hour\./);
   t.move(30, 40);
   const station = last(t, 'previewStation');

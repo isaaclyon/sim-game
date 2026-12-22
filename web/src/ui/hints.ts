@@ -15,6 +15,12 @@ function changeText(quote: Quote, main: boolean) {
   return `${main ? 'Upgrades' : 'Changes'} ${roads} to ${main ? 'main road' : 'street'}. `;
 }
 
+/** The price alone, for the sign by the cursor: `$1,280`, or that the city is short. */
+export function quoteText(quote: Quote) {
+  if (!quote || quote.cost === null) return '';
+  return quote.affordable ? dollars(quote.cost) : `Not enough money: ${dollars(quote.cost)}`;
+}
+
 function costText(quote: Quote) {
   if (!quote || quote.cost === null) return '';
   return quote.affordable

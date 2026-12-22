@@ -3,8 +3,11 @@
 #[cfg(test)]
 mod buildings_tests;
 mod names;
+mod people;
 #[cfg(test)]
 mod tests;
+
+pub use people::TripProgress;
 
 use super::{Complaint, World};
 use crate::agents::{AgentId, AgentState};
@@ -58,6 +61,8 @@ pub struct CitizenInfo {
     pub school: Option<Place>,
     /// A child in a household adult's car, on the way to `destination` (a lift).
     pub riding: bool,
+    /// How far the trip under way has come, once it is on the road or the sidewalk.
+    pub trip: Option<TripProgress>,
 }
 
 /// Counts for one standing building. Occupancy means residents or assigned workers,
@@ -172,6 +177,7 @@ impl World {
             education: self.citizens.education[i],
             school: self.school_building(c).filter(|_| resident).and_then(place),
             riding,
+            trip: destination.and_then(|_| self.trip_progress(c)),
         })
     }
 }

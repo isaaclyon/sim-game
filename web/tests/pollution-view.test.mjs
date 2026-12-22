@@ -67,25 +67,17 @@ test('plain haze darkens with the ground at night; the pollution views stay read
   assert.equal(material().type, 'MeshLambertMaterial');
 });
 
-test('P cycles the pollution views, land value, happiness, traffic, services, schools and taxes, then back to plain', async () => {
+test('P steps through every view and back to none', async () => {
   const t = await tools();
-  const views = [];
-  for (let i = 0; i < 10; i++) {
+  const seen = [];
+  for (;;) {
     t.key('p');
-    views.push(t.previews.findLast((p) => p.type === 'pollutionView').view);
+    if (t.elements['view-key'].hidden) break;
+    seen.push(t.elements['view-title'].textContent);
   }
-  assert.deepEqual(views, [
-    'air',
-    'ground',
-    'noise',
-    'land',
-    'happiness',
-    'traffic',
-    'services',
-    'schools',
-    'taxes',
-    'plain',
-  ]);
+  assert.equal(new Set(seen).size, 12);
+  assert.equal(seen[0], 'Land value');
+  assert.equal(t.previews.findLast((p) => p.type === 'pollutionView').view, 'plain');
   t.reply({
     type: 'pollution',
     cells: new Uint8Array(4),

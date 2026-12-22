@@ -169,21 +169,6 @@ function bulldozerIcon(): THREE.Object3D {
   return meshOf(mb);
 }
 
-/** Binoculars: two barrels and a bridge, tipped toward the viewer. */
-function viewsIcon(): THREE.Object3D {
-  const mb = new MeshBuilder();
-  const body = color(0x3d4048);
-  for (const x of [-2.3, 2.3]) {
-    mb.cylinder([x, 0], 0, 1.9, 5, 10, body);
-    mb.cylinder([x, 0], -0.3, 1.5, 0.3, 10, color(0x9ec3d6));
-    mb.cylinder([x, 0], 5, 1.3, 2.2, 10, body);
-  }
-  mb.box([0, 0], 1.5, 2.8, 2.5, 1.4, 0, body);
-  const binoculars = meshOf(mb);
-  binoculars.rotation.x = 1.15;
-  return binoculars;
-}
-
 /** A two-tone eraser lying at an angle. */
 function eraserIcon(): THREE.Object3D {
   const mb = new MeshBuilder();
@@ -223,7 +208,6 @@ export function pictureModel(p: Picture): THREE.Object3D {
       if (p.name === 'power') return powerIcon();
       if (p.name === 'water') return waterIcon();
       if (p.name === 'bulldoze') return bulldozerIcon();
-      if (p.name === 'views') return viewsIcon();
       return eraserIcon();
   }
 }

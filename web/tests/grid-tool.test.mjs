@@ -32,7 +32,7 @@ const answer = (ask, roads, extra = {}) => ({
 test('Grid under Roads asks for the first edge, then the area, and builds one grid (ADR 0049)', async () => {
   const t = await tools();
   t.pressId('category-roads');
-  t.pressId('main-road');
+  t.build('main-road');
   t.pressId('grid-road');
   assert.ok(pressed(t, 'grid-road'));
   assert.ok(pressed(t, 'grid-80'), 'blocks start at 80 m');
@@ -74,7 +74,7 @@ test('Grid under Roads asks for the first edge, then the area, and builds one gr
   assert.equal(drawn.ok, true);
   assert.equal(drawn.roadClass, RoadClass.Main);
   assert.match(hint(t), /Costs \$2,400/);
-  assert.equal(t.elements['road-readout'].textContent, '2 × 1 blocks · 80 m · 0°');
+  assert.equal(t.elements['road-readout'].textContent, '2 × 1 blocks$2,400, 80 m, 0°');
 
   t.click(160, 70);
   const build = t.messages.at(-1);
@@ -93,10 +93,10 @@ test('Grid under Roads asks for the first edge, then the area, and builds one gr
   assert.ok(pressed(t, 'grid-road'), 'the tool stays on');
 });
 
-test('a refused grid keeps its clicks, and a block size switches to the grid tool', async () => {
+test('a refused grid keeps its clicks, and block sizes show only for a grid', async () => {
   const t = await tools();
   t.pressId('category-roads');
-  t.pressId('street');
+  t.build('street');
   t.pressId('grid-road');
   t.click(0, 0);
   t.click(80, 0);
@@ -110,13 +110,14 @@ test('a refused grid keeps its clicks, and a block size switches to the grid too
   t.reply({ type: 'buildResult', id: build.id, success: false, end: null });
   assert.match(hint(t), /Nothing to build here.*whole blocks/, 'still choosing the area');
 
-  t.pressId('straight');
-  assert.equal(pressed(t, 'grid-road'), false);
   t.pressId('block-size');
   t.pressId('grid-112');
-  assert.ok(pressed(t, 'grid-road'), 'a block size starts the grid tool');
+  assert.ok(pressed(t, 'grid-road'));
   assert.ok(pressed(t, 'grid-112'));
   assert.equal(pressed(t, 'grid-80'), false);
+  t.pressId('straight');
+  assert.equal(t.elements['block-size'].hidden, true);
+  t.pressId('grid-road');
   t.click(0, 0);
   t.move(50, 0);
   assert.equal(t.messages.at(-1).cell, 112);

@@ -7,8 +7,9 @@ import { historyCommand, readHistory } from './history-worker';
 import { readBuilding, readCitizen } from './inspect-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
-import type { FromWorker, ToWorker } from './protocol';
+import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
+import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
 
 /** If the sim falls this far behind, drop the backlog instead of spiralling. */
@@ -121,6 +122,7 @@ function sendPollutionIfChanged(s: Sim, force = false) {
 const fire = new CivicSender(post);
 const water = new WaterSender(post);
 const overlays = new OverlaySender(post);
+const town = new TownSender(post);
 
 /** After an edit: zoning can add alleys, and road edits can recut lots (ADR 0016). */
 function sendEdits(s: Sim) {
@@ -133,6 +135,7 @@ function sendEdits(s: Sim) {
   water.sendIfChanged(s, true);
   sendPollutionIfChanged(s, true);
   overlays.send(s, true);
+  town.send(s, true);
   sendFrame(s); // Cars and signals also change while paused.
 }
 
@@ -155,6 +158,7 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   overlays.reset();
   inspected = null;
   post({ type: 'cityReset', speed, prices: readPrices() });
+  town.reset(next);
   sendEdits(next);
 });
 let started = false;
@@ -224,6 +228,7 @@ function step() {
       sendPollutionIfChanged(sim);
       fire.sendIfChanged(sim);
       overlays.send(sim);
+      town.send(sim);
     }
     if (frameDue && now - frameSentAt >= FRAME_INTERVAL_MS) sendFrame(sim, lastTickMs);
   }
@@ -278,7 +283,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         sendPollutionIfChanged(sim, true);
         fire.sendIfChanged(sim, true);
         overlays.send(sim, true);
+        town.send(sim, true);
       }
+      break;
+    case 'renameTown':
+      if (cities.ready && sim && town.rename(sim, msg.name)) cities.changed();
       break;
     case 'spawn':
       if (cities.ready && sim?.spawn_agents(msg.count)) cities.changed();
@@ -395,7 +404,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const segment = sim?.class_preview(msg.x, msg.y, msg.class) ?? new Float32Array();
       const cost = segment.length > 0 ? (sim?.class_cost(msg.x, msg.y, msg.class) ?? null) : null;
       const affordable = cost !== null && !!sim?.can_afford(cost);
-      post({ type: 'roadClassPreview', segment, cost, affordable, revision: msg.revision }, [
+      const from = (sim?.class_from(msg.x, msg.y, msg.class) ?? null) as RoadClass | null;
+      post({ type: 'roadClassPreview', segment, from, cost, affordable, revision: msg.revision }, [
         segment.buffer,
       ]);
       break;
@@ -429,6 +439,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       }
       break;
     }
+    case 'inspectCitizen':
+      inspected = { selection: msg.selection, kind: 'citizen', id: msg.citizen };
+      if (sim) sendCitizen(sim);
+      break;
     case 'inspectBuilding': {
       inspected =
         msg.building === null

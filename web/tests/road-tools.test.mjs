@@ -16,6 +16,8 @@ const answer = (ask, points, stops, extra = {}) => ({
   length: 0,
   angle: Number.NaN,
   reclass: new Float32Array(),
+  cost: null,
+  affordable: false,
   ...extra,
 });
 /** The last road preview drawn, skipping guide lines. */
@@ -77,10 +79,10 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
     t.frame();
   };
   show({});
-  assert.equal(t.elements['population-value'].textContent, 'Pop 1,234');
+  assert.equal(t.elements['population-value'].textContent, ', 1,234 people');
   assert.equal(t.elements['pop-unemployed'].textContent, '56 (4.5%)');
   show({ population: 0, unemployed: 0, unemploymentPercent: 0 });
-  assert.equal(t.elements['population-value'].textContent, 'Pop 0');
+  assert.equal(t.elements['population-value'].textContent, 'Nobody lives here yet');
   assert.equal(t.elements['pop-unemployed'].textContent, '0 (0.0%)');
   assert.match(t.elements.menu.textContent, /W A S D or drag/, 'camera help is in the ☰ menu');
 });
@@ -165,7 +167,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   assert.equal(curve.type, 'buildRoad', 'V still builds a curve after zoning');
   assert.equal(curve.points.length, 9, 'start, control and end');
   t.pressId('category-zones');
-  t.pressId('houses');
+  t.build('houses');
   assert.equal(t.elements.houses.attributes['aria-pressed'], 'true');
   assert.equal(t.pans.at(-1), false, 'the Houses item picks the brush');
   t.key('b');
@@ -254,7 +256,7 @@ test('switching from curve to bulldoze discards a delayed preview and resets con
 test('refused curves retain their control, successful curves chain, and late build replies cannot revive a cancelled tool', async () => {
   const t = await tools();
   t.pressId('category-roads');
-  t.pressId('street');
+  t.build('street');
   t.pressId('curve');
   t.click(0, 0);
   t.click(100, 100);
@@ -297,7 +299,7 @@ test('M builds main roads with either road tool until switched off', async () =>
   t.click(50, 50);
   t.click(100, 0);
   assert.equal(t.messages.at(-1).class, RoadClass.Main, 'kept across road tools');
-  t.pressId('street');
+  t.build('street');
   assert.equal(t.elements['main-road'].attributes['aria-pressed'], 'false');
   assert.equal(t.elements.street.attributes['aria-pressed'], 'true');
   assert.equal(t.elements.curve.attributes['aria-pressed'], 'true', 'the shape stays');
@@ -337,7 +339,7 @@ test('snapping can be switched per kind, or held off with Shift, and the readout
   const { b } = lastRoad(t);
   assert.deepEqual([b.x, b.z], [96, 0], 'the end marker sits on the guided point');
   assert.equal(t.elements['road-readout'].hidden, false);
-  assert.equal(t.elements['road-readout'].textContent, '96 m · 0°');
+  assert.equal(t.elements['road-readout'].textContent, '96 m0°');
   // Shift asks again at once, with no snapping, without a cursor move.
   t.key('Shift');
   const free = t.messages.at(-1);
@@ -387,8 +389,8 @@ test('the readout flips to the other side of the cursor near the right and botto
     t.reply(answer(ask, [0, 0, x, y], [0, 0, 0, x, y, 0], { length: 10, angle: 0 }));
     return [readout.style.left, readout.style.top, readout.style.transform];
   };
-  assert.deepEqual(place(500, 300), ['516px', '316px', 'translate(0, 0)']);
-  assert.deepEqual(place(990, 690), ['974px', '674px', 'translate(-100%, -100%)']);
+  assert.deepEqual(place(500, 300), ['518px', '318px', 'translate(0, 0)']);
+  assert.deepEqual(place(990, 690), ['972px', '672px', 'translate(-100%, -100%)']);
 });
 
 test('angle marks are drawn as the sim sent them and cleared with the tool', async () => {
@@ -422,7 +424,7 @@ test('road and grid requests carry a snap reach of ten screen pixels at the curr
   const g = await tools();
   g.zoom.metresPerPixel = 3;
   g.pressId('category-roads');
-  g.pressId('main-road');
+  g.build('main-road');
   g.pressId('grid-road');
   g.move(0, 0);
   ask = g.messages.at(-1);

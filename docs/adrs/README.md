@@ -66,6 +66,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0058](0058-citizen-happiness-steers-demand-and-move-outs.md) | Citizen happiness steers housing demand and move-outs | Accepted; implemented |
 | [0059](0059-eras-village-and-town.md) | The city has an era; buildings keep the era they were built in | Accepted; implemented |
 | [0060](0060-land-value-starts-halfway-and-sets-taxes.md) | Land value starts halfway, amenities raise it, and it sets home taxes | Accepted; implemented |
+| [0061](0061-town-names-and-problem-signs.md) | Towns have names saved beside the world, and the sim says what they lack | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

@@ -3,6 +3,7 @@
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
 import { ZONE_OVERLAY } from '../palette';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import type { IconName } from './icons';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
  * change their class. */
@@ -22,6 +23,8 @@ export type Tool =
 /** What an option changes on the tool in use. */
 export type OptionAction =
   | { kind: 'roadMode'; mode: RoadMode }
+  /** Back from upgrading to drawing roads, in the shape last used. */
+  | { kind: 'buildRoads' }
   | { kind: 'snap'; flag: number }
   | { kind: 'gridCell'; cell: number };
 
@@ -36,7 +39,7 @@ export type Picture =
   | { kind: 'school'; school: SchoolKind }
   | {
       kind: 'icon';
-      name: 'roads' | 'zones' | 'power' | 'water' | 'bulldoze' | 'views' | 'eraser';
+      name: 'roads' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
     };
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads and dense zones. The
@@ -63,6 +66,8 @@ export interface Item {
   key?: string;
   picture: Picture;
   tool: Tool;
+  /** Items sharing a group stand together under its name on the board. */
+  group: string;
   /** CSS colour of the strip under the card: the zone's overlay colour. */
   stripe?: string;
 }
@@ -73,6 +78,9 @@ export interface Option {
   tip: string;
   key?: string;
   action: OptionAction;
+  icon?: IconName;
+  /** Options before the others in a set of their own, such as Build new and Upgrade. */
+  first?: boolean;
   /** Options sharing a group sit behind one button that opens them, such as Snaps. */
   group?: string;
 }
@@ -82,14 +90,26 @@ export interface Category {
   label: string;
   tip: string;
   icon: Picture;
+  /** What one of its items is called when swapping it: `Change road`. */
+  noun: string;
+  /** ID in index.html of the figure shown at the head of its board. */
+  figure?: string;
   /** A category with no items is not shown. */
   items: Item[];
   options?: Option[];
 }
 
 const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
-const zone = (id: string, label: string, z: Zone, key: string, tip: string): Item => ({
+const zone = (
+  group: string,
+  id: string,
+  label: string,
+  z: Zone,
+  key: string,
+  tip: string,
+): Item => ({
   id,
+  group,
   label,
   tip,
   key,
@@ -108,6 +128,7 @@ const gridCell = (cell: number): Option => ({
 });
 const plant = (id: string, label: string, kind: PlantKind, key: string, tip: string): Item => ({
   id,
+  group: 'Plants',
   label,
   tip,
   key,
@@ -115,8 +136,9 @@ const plant = (id: string, label: string, kind: PlantKind, key: string, tip: str
   tool: { kind: 'plant', plant: kind },
 });
 
-const water = (id: string, label: string, kind: WaterKind, tip: string): Item => ({
+const water = (group: string, id: string, label: string, kind: WaterKind, tip: string): Item => ({
   id,
+  group,
   label,
   tip,
   picture: { kind: 'water', water: kind },
@@ -125,6 +147,7 @@ const water = (id: string, label: string, kind: WaterKind, tip: string): Item =>
 
 const school = (id: string, label: string, kind: SchoolKind, tip: string): Item => ({
   id,
+  group: 'Learning',
   label,
   tip,
   picture: { kind: 'school', school: kind },
@@ -137,9 +160,11 @@ export const CATEGORIES: Category[] = [
     label: 'Roads',
     tip: 'Streets and main roads',
     icon: { kind: 'icon', name: 'roads' },
+    noun: 'road',
     items: [
       {
         id: 'street',
+        group: 'Local',
         label: 'Street',
         tip: 'Two lanes for homes and shops. R starts a straight road.',
         picture: { kind: 'road', roadClass: RoadClass.Street },
@@ -147,6 +172,7 @@ export const CATEGORIES: Category[] = [
       },
       {
         id: 'main-road',
+        group: 'Main',
         label: 'Main road',
         tip: 'Faster and wider; carries long trips.',
         key: 'M',
@@ -156,7 +182,22 @@ export const CATEGORIES: Category[] = [
     ],
     options: [
       {
+        id: 'build-road',
+        label: 'Build new',
+        tip: 'Draw new roads.',
+        first: true,
+        action: { kind: 'buildRoads' },
+      },
+      {
+        id: 'upgrade-road',
+        label: 'Upgrade',
+        tip: 'Click a road to give it the chosen type; alleys become streets.',
+        first: true,
+        action: { kind: 'roadMode', mode: 'upgrade' },
+      },
+      {
         id: 'straight',
+        icon: 'straight',
         label: 'Straight',
         tip: 'Click the start, then the end.',
         key: 'R',
@@ -164,6 +205,7 @@ export const CATEGORIES: Category[] = [
       },
       {
         id: 'curve',
+        icon: 'curve',
         label: 'Curve',
         tip: 'Click the start, a bend point, then the end.',
         key: 'V',
@@ -171,21 +213,17 @@ export const CATEGORIES: Category[] = [
       },
       {
         id: 'continuous-curve',
-        label: 'Continuous',
+        icon: 'winding',
+        label: 'Winding',
         tip: 'A chain of smoothly joined curves.',
         action: { kind: 'roadMode', mode: 'continuous' },
       },
       {
         id: 'grid-road',
+        icon: 'grid',
         label: 'Grid',
         tip: 'Click the start and the end of the first edge, then click to fill whole blocks.',
         action: { kind: 'roadMode', mode: 'grid' },
-      },
-      {
-        id: 'upgrade-road',
-        label: 'Upgrade',
-        tip: 'Click a road to give it the chosen class; alleys become streets.',
-        action: { kind: 'roadMode', mode: 'upgrade' },
       },
       {
         id: 'snap-angle',
@@ -216,14 +254,22 @@ export const CATEGORIES: Category[] = [
     label: 'Zones',
     tip: 'Paint where homes, shops and industry may grow',
     icon: { kind: 'icon', name: 'zones' },
+    noun: 'zone',
     items: [
-      zone('houses', 'Houses', Zone.ResidentialLow, 'Z', 'Low-density homes.'),
-      zone('apartments', 'Apartments', Zone.ResidentialHigh, 'Z twice', 'Dense homes.'),
-      zone('small-shops', 'Small shops', Zone.CommercialLow, 'X', 'Corner shops.'),
-      zone('stores', 'Stores', Zone.CommercialHigh, 'X twice', 'Big stores.'),
-      zone('light-industry', 'Light industry', Zone.IndustrialLow, 'C', 'Workshops.'),
-      zone('heavy-industry', 'Heavy industry', Zone.IndustrialHigh, 'C twice', 'Factories.'),
-      zone('unzone', 'Unzone', Zone.None, 'U', 'Remove zoning.'),
+      zone('Homes', 'houses', 'Houses', Zone.ResidentialLow, 'Z', 'Low-density homes.'),
+      zone('Homes', 'apartments', 'Apartments', Zone.ResidentialHigh, 'Z twice', 'Dense homes.'),
+      zone('Shops', 'small-shops', 'Small shops', Zone.CommercialLow, 'X', 'Corner shops.'),
+      zone('Shops', 'stores', 'Stores', Zone.CommercialHigh, 'X twice', 'Big stores.'),
+      zone('Industry', 'light-industry', 'Light industry', Zone.IndustrialLow, 'C', 'Workshops.'),
+      zone(
+        'Industry',
+        'heavy-industry',
+        'Heavy industry',
+        Zone.IndustrialHigh,
+        'C twice',
+        'Factories.',
+      ),
+      zone('Remove', 'unzone', 'Unzone', Zone.None, 'U', 'Remove zoning.'),
     ],
   },
   {
@@ -231,12 +277,15 @@ export const CATEGORIES: Category[] = [
     label: 'Power',
     tip: 'Plants and power lines',
     icon: { kind: 'icon', name: 'power' },
+    noun: 'piece',
+    figure: 'power',
     items: [
       plant('plant-coal', 'Coal plant', PlantKind.Coal, 'G', 'Steady power; stands beside a road.'),
       plant('plant-solar', 'Solar farm', PlantKind.Solar, 'G twice', 'Power by day only.'),
       plant('plant-wind', 'Wind turbine', PlantKind.Wind, 'G three times', 'Power with the wind.'),
       {
         id: 'power-line',
+        group: 'Lines',
         label: 'Power line',
         tip: 'Joins a plant to a road, or one road network to another.',
         key: 'L',
@@ -250,9 +299,23 @@ export const CATEGORIES: Category[] = [
     label: 'Water',
     tip: 'Pumps and water towers; pipes follow roads',
     icon: { kind: 'icon', name: 'water' },
+    noun: 'piece',
+    figure: 'water',
     items: [
-      water('water-pump', 'Pump', WaterKind.Pump, 'Water for apartments, stores and factories.'),
-      water('water-tower', 'Water tower', WaterKind.Tower, 'Stores spare water for shortages.'),
+      water(
+        'Supply',
+        'water-pump',
+        'Pump',
+        WaterKind.Pump,
+        'Water for apartments, stores and factories.',
+      ),
+      water(
+        'Storage',
+        'water-tower',
+        'Water tower',
+        WaterKind.Tower,
+        'Stores spare water for shortages.',
+      ),
     ],
   },
   // Later milestones fill these; until then they are hidden.
@@ -261,9 +324,12 @@ export const CATEGORIES: Category[] = [
     label: 'Services',
     tip: 'Fire stations and schools; police and health later',
     icon: { kind: 'station' },
+    noun: 'building',
+    figure: 'fire',
     items: [
       {
         id: 'fire-station',
+        group: 'Safety',
         label: 'Fire station',
         tip: 'Sends trucks to fires along the roads; stands beside a road.',
         key: 'H',
@@ -289,6 +355,7 @@ export const CATEGORIES: Category[] = [
     label: 'Transit',
     tip: 'Buses and trains',
     icon: { kind: 'icon', name: 'roads' },
+    noun: 'line',
     items: [],
   },
   {
@@ -296,6 +363,7 @@ export const CATEGORIES: Category[] = [
     label: 'Councilors',
     tip: 'Helpers who build districts for you',
     icon: { kind: 'icon', name: 'zones' },
+    noun: 'councilor',
     items: [],
   },
 ];
@@ -303,7 +371,8 @@ export const CATEGORIES: Category[] = [
 /** Sits apart on the right of the category bar; it has no items of its own. */
 export const BULLDOZE: Item = {
   id: 'bulldoze',
-  label: 'Bulldoze',
+  group: 'Clear',
+  label: 'Clear',
   tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school or ruins.',
   key: 'B',
   picture: { kind: 'icon', name: 'bulldoze' },

@@ -1,73 +1,91 @@
-/* Panels that open over the city: figure details, the ☰ menu, the debug numbers and the
-   inspector card. Positions are set from code next to the button that opened them. */
+/* Signs that open over the city: figure details, the menu, the views and their key, and the
+   debug numbers. Positions are set from code next to the button that opened them. */
 .panel {
   position: fixed;
   z-index: 20;
-  min-width: 260px;
-  max-width: 380px;
-  padding: 16px 18px;
-  box-sizing: border-box;
-  background: var(--glass-strong);
-  font-size: 14px;
-  line-height: 1.45;
+  min-width: 290px;
+  max-width: 400px;
+  max-height: calc(100vh - 120px);
+  overflow-y: auto;
+  padding: 22px 24px 20px;
+  font-size: 15.5px;
+  line-height: 1.4;
+  scrollbar-color: var(--white) transparent;
 }
 .panel h2,
-.card h2 {
-  margin: 0 0 10px;
-  font-size: 17px;
-  font-weight: 650;
-  letter-spacing: 0.01em;
+.view-key h2 {
+  margin: 0 0 11px;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
 }
-.panel h2:not(:first-child) {
-  margin-top: 16px;
-  font-size: 13px;
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
+.panel h3 {
+  margin: 17px 0 -3px;
+  font-size: 16px;
+  font-weight: 800;
 }
 .panel p {
-  margin: 8px 0 0;
+  margin: 9px 0 0;
+  font-weight: 600;
+}
+.panel h2.problem::before {
+  content: "!";
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 9px;
+  padding-top: 2px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--red);
+  box-shadow: 0 0 0 2px var(--white);
+  font-size: 15px;
+}
+.panel h3 + dl,
+.panel h3 + div {
+  margin-top: 8px;
 }
 .rows {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 4px 24px;
+  gap: 5px 22px;
   margin: 0;
 }
 .rows dt {
-  color: var(--text-dim);
+  font-weight: 600;
 }
 .rows dd {
   margin: 0;
   text-align: right;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+}
+.rows .total {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 2px solid var(--white);
 }
 .panel .warning {
-  padding: 8px 10px;
-  border-radius: var(--radius-small);
-  background: var(--danger-soft);
-  border: 1px solid rgba(239, 68, 68, 0.5);
+  padding: 9px 13px 7px;
+  border-radius: 7px;
+  background: var(--red);
 }
 .panel .advice {
-  padding-top: 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-  color: var(--text-dim);
+  color: var(--soft);
 }
 .panel .primary {
   width: 100%;
-  margin-top: 12px;
-  min-height: 38px;
+  margin-top: 15px;
 }
 
 /* Power: what the town needs against what it has; red past the mark is the shortfall. */
 .meter {
   position: relative;
-  height: 10px;
-  margin: 4px 0 12px;
+  height: 16px;
+  margin: 4px 0 14px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.1);
+  background: var(--lit);
+  box-shadow: 0 0 0 2px var(--white);
   overflow: hidden;
 }
 .meter-fill,
@@ -79,132 +97,259 @@
   width: 0;
 }
 .meter-fill {
-  background: #d7dde4;
+  background: var(--yellow);
 }
 .meter-over {
-  background: var(--danger);
+  background: var(--red);
 }
 .meter-mark {
   position: absolute;
   top: 0;
   bottom: 0;
+  width: 3px;
+  margin-left: -1.5px;
+  background: var(--white);
+}
+
+/* R/C/I demand: right of the middle for demand, left of it for a surplus. */
+.demand {
+  display: grid;
+  grid-template-columns: auto 190px;
+  align-items: center;
+  gap: 9px 16px;
+}
+.demand .track {
+  position: relative;
+  height: 16px;
+  border-radius: 4px;
+  background: var(--lit);
+}
+.demand .track::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
   width: 2px;
   margin-left: -1px;
-  background: white;
+  background: var(--white);
+}
+.demand .fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+}
+.demand .fill.residential {
+  background: var(--residential);
+}
+.demand .fill.commercial {
+  background: var(--commercial);
+}
+.demand .fill.industrial {
+  background: var(--industrial);
+}
+.demand .fill.surplus {
+  background: #9fb4cb;
 }
 
 .menu {
-  min-width: 320px;
+  width: 390px;
 }
 .menu-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
+}
+.panel p + .menu-actions {
+  margin-top: 13px;
 }
 .menu .status {
-  margin-top: 10px;
+  margin-top: 11px;
   overflow-wrap: anywhere;
-  color: var(--text-dim);
 }
 .menu .status:empty {
   display: none;
 }
 .menu .status[data-error="true"] {
-  color: #ffb4ab;
+  padding: 8px 12px 6px;
+  border-radius: 7px;
+  background: var(--red);
 }
 #share-url {
   width: 100%;
   box-sizing: border-box;
-  margin-top: 6px;
-  padding: 6px 8px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
-  background: rgba(0, 0, 0, 0.3);
-  color: var(--text);
-  font: 12px var(--mono);
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font: 13px var(--mono);
 }
 .menu .note {
-  font-size: 12.5px;
-  color: var(--text-faint);
+  font-size: 14px;
+  color: var(--soft);
 }
 .keys {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 3px 16px;
+  gap: 3px 18px;
   margin: 0;
-  font-size: 13px;
+  font-size: 14.5px;
 }
 .keys dt {
-  color: var(--text-dim);
+  font-weight: 800;
 }
 .keys dd {
   margin: 0;
+  font-weight: 600;
+}
+
+/* The views, twelve tiles in three groups. */
+.panel.views {
+  width: 408px;
+  padding: 18px 18px 16px;
+}
+.panel.views h3 {
+  margin: 10px 0 3px 6px;
+}
+.panel.views h3:first-child {
+  margin-top: 0;
+}
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+.panel .tiles button {
+  flex-direction: column;
+  gap: 6px;
+  height: 70px;
+  padding: 4px 2px 0;
+  box-shadow: none;
+  font-size: 13.5px;
+  font-weight: 700;
+}
+
+/* The key to the view that shows: its colours in words, and what to do about it. */
+.view-key {
+  position: fixed;
+  z-index: 11;
+  right: 20px;
+  top: var(--below-top-bar, 94px);
+  width: 336px;
+  padding: 22px 23px 20px;
+}
+.view-key h2 {
+  margin-right: 34px;
+}
+.view-key > p {
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--soft);
+}
+.scale {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: 22px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--white);
+  overflow: hidden;
+}
+.scale-words {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 9px;
+  font-size: 14px;
+}
+.swatches {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 11px;
+  align-items: center;
+  font-size: 14.5px;
+}
+.swatches i {
+  width: 30px;
+  height: 18px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px var(--white);
+}
+#view-advice:not(:empty) {
+  margin-top: 15px;
+}
+.view-key .arm-wrap {
+  filter: none;
+}
+/* What the cursor is over, in a view. */
+.tag {
+  position: fixed;
+  z-index: 8;
+  transform: translate(-50%, calc(-100% - 16px));
+  padding: 8px 12px 5px;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 800;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgba(10, 25, 15, 0.35);
+  pointer-events: none;
 }
 
 .debug {
   position: fixed;
-  left: 10px;
-  top: var(--below-top-bar, 72px);
+  right: 20px;
+  bottom: 20px;
   z-index: 15;
   margin: 0;
-  padding: 10px 12px;
+  padding: 10px 14px;
+  border-radius: 7px;
+  background: var(--ink);
+  color: var(--white);
   font: 12px / 1.5 var(--mono);
-  color: var(--text-dim);
   pointer-events: none;
 }
 
-/* The inspector card: who or what is selected, one small icon per line. */
-.card {
-  position: fixed;
-  top: var(--below-top-bar, 72px);
-  right: 10px;
-  z-index: 12;
-  width: 290px;
-  padding: 16px 18px;
-  box-sizing: border-box;
-  background: var(--glass-strong);
-  font-size: 14px;
-}
-.card-lines {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 7px;
-}
-.card-lines li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  line-height: 1.35;
-}
-.card-lines svg {
-  margin-top: 0;
-  color: var(--text-dim);
-}
-.card-lines .note {
-  color: var(--text-dim);
-}
-.card .actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
-}
-.card .actions button {
-  flex: 1;
-}
-
-#road-readout {
+/* Beside the cursor while drawing: how long, how much, and what an upgrade changes. */
+.readout {
   position: fixed;
   z-index: 15;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 11px 18px 8px;
   pointer-events: none;
-  padding: 4px 9px;
-  border-radius: 8px;
-  background: var(--glass-strong);
-  border: 1px solid var(--glass-border);
-  color: var(--text);
-  font: 600 13px / 1.4 var(--font);
-  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.readout.refused {
+  --paint: var(--red);
+  --soft: var(--white);
+}
+.readout b {
+  display: block;
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.15;
+}
+.readout small {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.readout .change {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: center;
+}
+.readout .change small {
+  margin-top: 5px;
 }

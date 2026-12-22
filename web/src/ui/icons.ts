@@ -1,4 +1,4 @@
-// Small line icons for the inspector card and the undo and redo buttons, drawn in the text colour (24 × 24 view box).
+// Small line icons for the signs, cards and buttons, drawn in the text colour (24 × 24 view box).
 // Constant markup only; text never goes through here.
 
 const PATHS = {
@@ -16,7 +16,27 @@ const PATHS = {
   open: '<circle cx="12" cy="12" r="8"/><path d="M8.5 12h7"/>',
   mood: '<circle cx="12" cy="12" r="8"/><path d="M8.5 14.5a4 4 0 0 0 7 0M9.5 10v.5M14.5 10v.5"/>',
   money:
-    '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.3c-.5-.8-1.4-1.3-2.5-1.3-1.5 0-2.6.8-2.6 2s1 1.7 2.6 2 2.7.8 2.7 2-1.200 2-2.700 2c-1.200 0-2.200-.5-2.700-1.400M12 6.500v11"/>',
+    '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.3c-.5-.8-1.4-1.3-2.5-1.3-1.5 0-2.6.8-2.6 2s1 1.7 2.6 2 2.7.8 2.7 2-1.2 2-2.7 2c-1.2 0-2.2-.5-2.7-1.400M12 6.500v11"/>',
+  air: '<path d="M3 9h11a3 3 0 1 0-3-3M3 13h15a3 3 0 1 1-3 3M3 17h7a2.5 2.5 0 1 1-2.5 2.5"/>',
+  noise: '<path d="M4 9.500v5h4l5 4v-13l-5 4zM16.5 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>',
+  ground:
+    '<path d="M3 11c3-2 6 2 9 0s6-2 9 0M3 16c3-2 6 2 9 0s6-2 9 0M7 6h.01M12 5h.01M17 6h.01"/>',
+  school:
+    '<path d="M2.5 9.5 12 5l9.5 4.500L12 14zM6.5 11.500V17c3 2.3 8 2.3 11 0v-5.500M21.5 9.500V15"/>',
+  bolt: '<path class="fill" d="M13.5 2 4.5 13.500h6.200L9.8 22l9.2-12h-6.300z"/>',
+  drop: '<path class="fill" d="M12 2.500C9 7 6 10.4 6 14a6 6 0 0 0 12 0c0-3.6-3-7-6-11.500z"/>',
+  flame:
+    '<path class="fill" d="M12 2c.6 3.4-1.4 5.2-3.1 7.100C7.2 11 6 12.9 6 15.3 6 19 8.7 22 12 22s6-3 6-6.700c0-2.6-1.3-4.6-2.6-6-.2 1.6-.9 2.8-2 3.5.4-3.6-.4-7.6-1.4-10.800z"/>',
+  checks:
+    '<path d="m4 6 1.5 1.500L8 5M4 12l1.5 1.500L8 11M4 18l1.5 1.500L8 17M12 6h8M12 12h8M12 18h8"/>',
+  person: '<circle cx="12" cy="8" r="3.8"/><path d="M4.5 21c0-4.2 3.3-7 7.5-7s7.5 2.8 7.5 7"/>',
+  arrow: '<path d="M12 20V5M6 11l6-6 6 6"/>',
+  next: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  straight: '<path d="M5 19 19 5"/>',
+  curve: '<path d="M4 19C5 10 11 5 20 5"/>',
+  winding: '<path d="M3 17c4 0 4-9 9-9s5 8 9 8"/>',
+  grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
   warning: '<path d="M12 4 21 19.5H3zM12 10v4.5M12 17v.5"/>',
   undo: '<path d="M9 5 4.5 9.5 9 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/>',
   redo: '<path d="m15 5 4.5 4.5L15 14m4.5-4.5H10a5.5 5.5 0 0 0 0 11h3"/>',

@@ -166,3 +166,12 @@ export class KeyCamera {
     this.speed.fill(0);
   }
 }
+
+/** How far off a sim offset is, metres, and which way it lies on screen for a camera turned to
+ * `azimuth` radians: degrees clockwise from straight up. Sim y runs up the screen at 0. */
+export function bearing(dx: number, dy: number, azimuth: number) {
+  const right = dx * Math.cos(azimuth) + dy * Math.sin(azimuth);
+  const up = dy * Math.cos(azimuth) - dx * Math.sin(azimuth);
+  const degrees = (Math.atan2(right, up) * 180) / Math.PI;
+  return { distance: Math.hypot(dx, dy), degrees };
+}

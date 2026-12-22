@@ -84,6 +84,7 @@ export class CitySession {
     const sim = options.grid
       ? new Sim(options.seed, options.cols, options.rows)
       : Sim.empty(options.seed, options.cols, options.rows);
+    sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
     if (options.agents > 0) sim.spawn_agents(options.agents);
     return sim;
   }

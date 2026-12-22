@@ -2,7 +2,7 @@
 // time; a second click on its button, Esc or a click elsewhere closes it.
 
 const GAP_PX = 8;
-const EDGE_PX = 10;
+const EDGE_PX = 20;
 
 interface Open {
   /** The button that opened it: the panel sits beside it, and focus goes back to it. */
@@ -90,6 +90,8 @@ export class Popovers {
     const open = this.current;
     if (!open) return;
     const r = open.button.getBoundingClientRect();
+    // Clear of the whole sign the button is on, not only of the button.
+    const sign = (open.button.closest('.sign') ?? open.button).getBoundingClientRect();
     const width = open.panel.offsetWidth;
     const left = Math.min(
       Math.max(r.left + r.width / 2 - width / 2, EDGE_PX),
@@ -98,10 +100,10 @@ export class Popovers {
     open.panel.style.left = `${Math.max(left, EDGE_PX)}px`;
     if (open.above) {
       open.panel.style.top = '';
-      open.panel.style.bottom = `${innerHeight - r.top + GAP_PX}px`;
+      open.panel.style.bottom = `${innerHeight - sign.top + GAP_PX}px`;
     } else {
       open.panel.style.bottom = '';
-      open.panel.style.top = `${r.bottom + GAP_PX}px`;
+      open.panel.style.top = `${sign.bottom + GAP_PX}px`;
     }
   }
 }

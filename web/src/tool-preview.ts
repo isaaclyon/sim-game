@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { Spot } from './power-tools.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 
-export const PREVIEW_COLOR = new THREE.Color(0x4a8bd0);
+export const PREVIEW_COLOR = new THREE.Color(0x1c8a66);
 export const PREVIEW_REFUSED_COLOR = new THREE.Color(0xe5484d);
 /** Snap markers, indexed by join: new end (not drawn), existing node, split road. */
 const JOIN_COLORS = [null, new THREE.Color(0xffffff), new THREE.Color(0xf5c542)];
@@ -125,6 +125,13 @@ export class ToolPreview {
       o.frustumCulled = false;
       this.group.add(o);
     }
+  }
+
+  /** A short street drawn as a draft near sim point `at`, to show what to do; null clears it. */
+  setSample(at: { x: number; y: number } | null) {
+    if (!at) return this.setRoad(null, null, null);
+    const { x, y } = at;
+    this.setRoad(new Float32Array([x - 60, y - 70, 0, x + 170, y - 20, 0]), null, null);
   }
 
   /** See `Renderer.setPreview`. `roadClass` sets the ribbon width. */

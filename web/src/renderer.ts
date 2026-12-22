@@ -26,10 +26,11 @@ import { AgentLayer } from './agent-layer';
 import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BuildingLayer } from './building-kit/layer.ts';
-import { followPoint, KeyCamera, limitTilt, STREET_TILT } from './camera';
+import { bearing, followPoint, KeyCamera, limitTilt, STREET_TILT } from './camera';
 import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
 import { FireLayer } from './fire-layer.ts';
+import { Highlight } from './highlight.ts';
 import { compactMaterial, Lighting, nightMaterial } from './lighting.ts';
 import { LotLayer } from './lot-scenery/layer.ts';
 import { SKY } from './palette';
@@ -48,6 +49,7 @@ import { StreetlightLayer } from './streetlights.ts';
 import { type Ground, ToolPreview } from './tool-preview.ts';
 import type { Picture } from './ui/catalog.ts';
 import { drawPictures } from './ui/pictures.ts';
+import type { Bearing } from './ui/signs';
 import type { PollutionView } from './ui/views.ts';
 import { WaterLayer } from './water-layer.ts';
 import { ZoneOverlay } from './zone-overlay';
@@ -86,6 +88,7 @@ export class Renderer {
   private readonly power = new PowerLayer();
   private readonly water = new WaterLayer();
   private readonly badges = new ProblemBadges();
+  private readonly highlight = new Highlight();
   private readonly fire = new FireLayer();
   private readonly schools = new SchoolLayer();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -121,6 +124,7 @@ export class Renderer {
       this.streetlights.group,
       this.tools.group,
       this.badges.group,
+      this.highlight.mesh,
     );
 
     this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 50000);
@@ -169,7 +173,9 @@ export class Renderer {
       const land = span * 0.35;
       this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land], span * 6);
       this.scene.fog = new THREE.Fog(SKY, span * 1.3, span * 3);
-      this.controls.setLookAt(cx, span * 0.9, cz + span * 0.5, cx, 0, cz, false);
+      // Empty land is seen from low enough to draw a first street on.
+      const back = segments.length ? span : Math.min(span, 1100);
+      this.controls.setLookAt(cx, back * 0.9, cz + back * 0.5, cx, 0, cz, false);
       this.controls.maxDistance = span * 2;
       const pad = span * 0.25;
       this.controls.setBoundary(
@@ -214,10 +220,23 @@ export class Renderer {
     );
   }
 
-  /** Switches cars between paint and speed colours; returns whether traffic view is on. */
-  toggleTrafficView(): boolean {
-    this.agents.trafficView = !this.agents.trafficView;
-    return this.agents.trafficView;
+  /** Colours cars by speed instead of paint. */
+  setTrafficView(on: boolean) {
+    this.agents.trafficView = on;
+  }
+
+  /** Marks a sample street on the grass in view, for a town without any, or clears it. */
+  setSample = (on: boolean) => this.tools.setSample(on ? this.listener() : null);
+
+  /** Outlines the ground of the building picked, `[x, y]` per point; empty clears it. */
+  setHighlight(ring: Float32Array) {
+    this.highlight.set(ring);
+  }
+
+  /** Where sim point (x, y) is from the middle of the view, and which way on screen. */
+  bearing(x: number, y: number): Bearing {
+    const { x: cx, y: cy } = this.listener();
+    return bearing(x - cx, y - cy, this.controls.azimuthAngle);
   }
 
   /** Plain shows haze and stains; the others tint the ground, roads or lots by one measure. */
@@ -413,9 +432,7 @@ export class Renderer {
   }
 
   /** Draws the schools; see `schools` in protocol-services.ts. */
-  setSchools(schools: Float32Array) {
-    this.schools.set(schools);
-  }
+  setSchools = (schools: Float32Array) => this.schools.set(schools);
 
   /** The fire view shows the roads and buildings stations reach (ADR 0053). */
   setFireView(on: boolean) {

@@ -396,10 +396,14 @@ fn combined_save_validates_and_hashes_each_system() {
 }
 
 #[test]
-fn a_version_12_remainder_loads_in_cents() {
+fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
-    let mut old = w.save().unwrap();
+    // Versions 12 and 13 have no name after the world: one byte for an empty one.
+    let save = w.save().unwrap();
+    let mut old = signed(&save[HEADER..save.len() - 1]);
+    old[8..12].copy_from_slice(&13u32.to_le_bytes());
+    assert_eq!(World::load(&old).unwrap().treasury.carry, 59);
     old[8..12].copy_from_slice(&12u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().treasury.carry, 5_900);
     assert_eq!(World::load(&w.save().unwrap()).unwrap().treasury.carry, 59);

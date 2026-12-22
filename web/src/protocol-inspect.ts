@@ -74,6 +74,9 @@ export interface Citizen {
   /** A child in a household adult's car, on the way to `destination` (ADR 0055); they have
    * no car or walker of their own while riding. */
   riding: boolean;
+  /** How far the trip under way has come, 0 to 1, and clock minutes left on a clear road; null
+   * while staying put and before setting off (ADR 0061). */
+  trip: { done: number; minutesLeft: number } | null;
 }
 
 /** Sim-owned counts, not physical attendance. Original use persists during closure. */
@@ -98,4 +101,8 @@ export interface Building extends Place {
   land: number | null;
   /** `Site` bits behind a home's land value; 0 for anything else. */
   site: number;
+  /** The first few people living here, adults first in each household, or working here. */
+  people: Citizen[];
+  /** `[x, y]` per outline point of its lot, or a school's site, for the highlight. */
+  ground: Float32Array;
 }

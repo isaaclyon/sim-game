@@ -1,0 +1,41 @@
+# Interface design
+
+The interface is made of road signs, because the game is about laying out roads and signs are
+made to be read at a glance. These rules keep it readable as the game grows. Layout and style
+need no ADR ([adrs/AGENTS.md](adrs/AGENTS.md)); a change to these rules belongs in this file.
+
+## Signs and what they mean
+
+| Sign | Use |
+|---|---|
+| Green, white line inside the edge | Where you are and what you build: the clock and money, the build bar, cards |
+| Blue, white line inside the edge | Information and choices: boards, views and their keys, the menu |
+| White arrow | The way to something the town lacks; it can always be clicked |
+| Yellow diamond | A warning, or what answers one |
+| Red | Stop or trouble only: a fire, debt, a failed save, something refused |
+| White with a black line | The sign at the edge of town: its name and first jobs |
+
+Tokens are in `web/src/ui/theme.css`. The typeface is Overpass, drawn after the American highway
+alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt`).
+
+## Building
+
+- **The bar grows slowly.** New things join a group on a board. A new button on the bar is for a
+  new way of building, such as transit lines.
+- **A board holds about twenty items** in named groups. Past that, a group moves out to its own
+  button.
+- **A board folds to a strip** once something is picked, so the town stays in view. Tab opens it
+  again. The strip shows the picked item, its near neighbours and only the options that apply.
+- **Roads are drawn as their lanes** seen from above (`road-lanes.ts`), so types can be told
+  apart without reading. Everything else shows a picture of its own model.
+- **Everything can be found by name** with /.
+- One entry in `web/src/ui/catalog.ts` adds a working item.
+
+## Saying things
+
+- A sign states what is wrong and where, in the sim's numbers. It never promises a result.
+- A view always has a key: its colours in words, one line on how to read it, and the sign for
+  what the town lacks there.
+- People have names, houses are named after their family, and places are named by what they are,
+  never by an ID.
+- Red and yellow are never the only signal: each comes with words or a symbol.
