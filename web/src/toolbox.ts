@@ -39,7 +39,7 @@ export class Toolbox {
 
   /** `changed` runs after every switch, so the menu can show what is in use. */
   constructor(
-    send: (msg: ToWorker) => void,
+    toWorker: (msg: ToWorker) => void,
     renderer: Renderer,
     el: { hint: HintLine; readout: HTMLElement },
     views: Views,
@@ -47,6 +47,11 @@ export class Toolbox {
   ) {
     this.renderer = renderer;
     this.hint = el.hint;
+    // Asking is free; anything else a tool sends changes the map, so its lesson is learnt.
+    const send = (msg: ToWorker) => {
+      if (!msg.type.startsWith('preview')) this.hint.learnt();
+      toWorker(msg);
+    };
     this.views = views;
     this.changed = changed;
     this.roads = new RoadTool(send, renderer, { help: el.hint, readout: el.readout });
@@ -136,7 +141,7 @@ export class Toolbox {
     this.zoning.set(null);
     this.roads.setMode(null);
     this.hint.clear();
-    if (tool) this.hint.picked(tool.kind === 'road' ? this.shape : tool.kind);
+    if (tool) this.hint.picked(tool.kind === 'road' ? this.shape : lesson(tool));
     if (tool?.kind === 'road') {
       this.roads.setRoadClass(tool.roadClass);
       this.roads.setMode(this.shape);
@@ -245,4 +250,12 @@ export class Toolbox {
   private useZone(zone: Zone | null) {
     this.use(zone === null ? null : { kind: 'zone', zone });
   }
+}
+
+/** What a tool's lessons are counted by: tools explained in the same words share them. */
+function lesson(tool: Tool) {
+  if (tool.kind === 'plant') return `plant-${tool.plant}`;
+  if (tool.kind === 'water') return `water-${tool.water}`;
+  if (tool.kind === 'zone') return tool.zone === Zone.None ? 'unzone' : 'zone';
+  return tool.kind;
 }

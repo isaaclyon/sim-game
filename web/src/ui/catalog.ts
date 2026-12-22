@@ -393,7 +393,7 @@ export const CATEGORIES: Category[] = [
         id: 'bus-line',
         group: 'Buses',
         label: 'Bus line',
-        tip: 'Click stop after stop beside roads; buses drive there and back, and people ride instead of driving.',
+        tip: 'Click stop after stop beside roads; buses drive there and back, and people ride instead of driving. Right-click ends a line.',
         picture: { kind: 'stop' },
         tool: { kind: 'stop' },
       },

@@ -63,7 +63,7 @@ export function roadHelp(
   tool: 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze',
   stage: keyof typeof STAGES,
   road: RoadClass,
-  refused: boolean,
+  refused: 'shape' | 'money' | null,
   quote: Quote,
 ): Hint {
   if (tool === 'bulldoze') return ['', 'Click a highlighted road, building or power piece.'];
@@ -77,7 +77,11 @@ export function roadHelp(
       : tool === 'grid'
         ? 'Nothing to build here. Move the grid off the roads in its way.'
         : 'Cannot build here. Move the end away from overlaps or short joins.';
-  return [refused ? problem : changeText(quote, road), `${STAGES[stage]} Shift places freely.`];
+  const news = { shape: problem, money: `${quoteText(quote)}.` };
+  return [
+    refused ? news[refused] : changeText(quote, road),
+    `${STAGES[stage]} Shift places freely.`,
+  ];
 }
 
 /** How to use the zone brushes. */
@@ -121,8 +125,9 @@ export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
 export function factsText(price: Price | 'free' | null, tool: Tool | null) {
   if (price === null) return '';
   if (price === 'free') return 'Free';
-  const each = tool?.kind === 'stop' ? ' a stop' : '';
-  return `${dollars(price.cost)}${each}, then ${dollars(price.upkeep)} an hour`;
+  if (tool?.kind === 'stop')
+    return `${dollars(price.cost)} a stop, ${dollars(price.upkeep)} an hour a line`;
+  return `${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour`;
 }
 
 /** Says so when the city cannot pay for a placement; its price is beside its name. */

@@ -27,7 +27,7 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
 - **A board folds to a strip** once something is picked, so the town stays in view. Tab opens it
   again. The strip shows the picked item and its near neighbours as pictures, the
   picked one's name and price, and only the options that apply, as icons.
-- **Words are for news.** A tool explains itself the first three times it is picked
+- **Words are for news.** A tool explains itself until it has been used three times
   (`hint-line.ts`); after that the strip speaks only to say what is refused, short or about to
   change. Every picture and icon keeps its name in its tooltip and for screen readers. What a road
   costs, or would cut off, is on the sign by the cursor and nowhere else.

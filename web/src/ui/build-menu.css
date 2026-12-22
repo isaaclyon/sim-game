@@ -206,6 +206,10 @@
 .strip-row:not(:has(> :not([hidden]))) {
   display: none;
 }
+/* Nothing to pick and nothing to say, such as a bulldozer already learnt. */
+.strip:not(:has(.strip-row > :not([hidden]))):has(.hint:empty) {
+  display: none;
+}
 .strip .divider {
   width: 2px;
   height: 40px;
@@ -409,6 +413,9 @@ kbd {
 }
 
 @media (max-width: 860px) {
+  .strip .divider {
+    display: none;
+  }
   .bar-button {
     width: 66px;
     font-size: 13px;

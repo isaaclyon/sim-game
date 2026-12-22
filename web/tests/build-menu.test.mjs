@@ -224,6 +224,7 @@ test('every control has an accessible name, is a native control, and shows its p
   const buttons = menu.querySelectorAll('button[aria-label]:not(.history-button)');
   assert.ok(buttons.length >= 22, 'every category, item and Clear');
   for (const b of buttons) {
+    if (b.id === 'strip-current') continue;
     if (b.id === 'block-size') continue; // its choices are lengths, so it says so in words
     if (b.closest('#build-options')) {
       assert.ok(b.querySelector('.lanes, img, svg'), `${b.id} is a picture`);

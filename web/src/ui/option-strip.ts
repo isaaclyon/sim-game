@@ -132,7 +132,10 @@ export class OptionStrip {
     const { item } = this;
     if (!item) return;
     this.name.textContent = item.label;
-    this.facts.textContent = this.about.get(item)?.facts ?? '';
+    const facts = this.about.get(item)?.facts ?? '';
+    this.facts.textContent = facts;
+    const label = [item.label, facts, 'all choices'].filter(Boolean).join(', ');
+    this.current.setAttribute('aria-label', label);
     for (const [i, b] of this.siblingButtons) {
       const about = this.about.get(i);
       if (about) b.title = about.title;
@@ -208,7 +211,7 @@ export class OptionStrip {
         id,
         class: 'drop',
         'aria-label': name,
-        title: name,
+        title: tooltip(name, GROUP_TIPS[name] ?? ''),
         'aria-controls': panel.id,
         'aria-expanded': 'false',
       });
@@ -223,6 +226,9 @@ export class OptionStrip {
   }
 }
 
+const GROUP_TIPS: Record<string, string> = {
+  Snaps: 'What a road lines up with. Hold Shift to place freely.',
+};
 /** Groups of options whose button is a picture. */
 const GROUP_ICONS: Record<string, IconName> = { Snaps: 'magnet' };
 const divider = () => h('span', { class: 'divider', 'aria-hidden': 'true' });

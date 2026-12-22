@@ -93,7 +93,7 @@ test('the tool adds stop after stop to one line until a right click ends it', as
   assert.equal(t.previews.findLast((p) => p.type === 'busView').on, true, 'lines show');
   over(10, 20);
   assert.match(hint(), /^Click beside a road to start a line/);
-  assert.match(t.elements['strip-current'].textContent, /\$500 a stop/);
+  assert.match(t.elements['strip-current'].textContent, /\$500 a stop, \$180 an hour a line/);
   t.click(10, 20);
   assert.deepEqual({ ...last(t, 'placeStop') }, { type: 'placeStop', line: null, x: 10, y: 20 });
   t.click(90, 20);

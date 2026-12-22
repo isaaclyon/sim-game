@@ -175,5 +175,6 @@ test('the road tool shows what a road costs and says when the city cannot pay', 
   assert.equal(build.type, 'buildRoad');
   t.reply({ type: 'buildResult', id: build.id, success: false });
   const help = t.elements['build-hint'].textContent;
+  assert.match(help, /^Not enough money: \$2,500\./, 'its sign went with the click');
   assert.doesNotMatch(help, /Cannot build here/, 'refused for money, not for its shape');
 });

@@ -420,7 +420,10 @@ export class RoadTool {
           : this.needsControl() && n === 1
             ? 'control'
             : 'end';
-    this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, this.refused, this.quote));
+    // The sign by the cursor says what is too dear, until the click that is refused for it.
+    const unpaid = !this.cursor && this.quote?.affordable === false;
+    const refused = this.refused ? 'shape' : unpaid ? 'money' : null;
+    this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote));
   }
 }
 
