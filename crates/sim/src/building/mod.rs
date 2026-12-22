@@ -16,6 +16,8 @@ use crate::rng::Rng;
 use crate::road::RoadNetwork;
 use crate::zone::{Zone, ZoneGrid};
 
+/// Height of a two-storey store, metres; one storey is 4 m less (ADR 0075).
+pub(crate) const STORE_MAX_HEIGHT: f32 = 9.0;
 pub type BuildingId = u32;
 
 /// The lot of a service building (a school, ADR 0055): it stands on no lot, so growth,
@@ -234,7 +236,9 @@ impl Buildings {
                     4.0
                 }
             }
-            Zone::CommercialHigh => 4.0 * (3 + rng.below(5)) as f32,
+            // One or two tall shop floors (ADR 0075); cities saved before then have towers.
+            Zone::CommercialHigh => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
+            Zone::Office => 4.0 * (3 + rng.below(5)) as f32,
             // Shops, then three to six floors of flats.
             Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
             Zone::IndustrialLow | Zone::IndustrialHigh => {

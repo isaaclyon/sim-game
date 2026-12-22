@@ -223,6 +223,8 @@ export const Zone = {
   IndustrialHigh: 6,
   /** Flats over shops (ADR 0067). 7 and 8 are placed schools, never painted. */
   Mixed: 9,
+  /** Offices (ADR 0075): only work, and nothing to buy. */
+  Office: 10,
 } as const;
 export type Zone = (typeof Zone)[keyof typeof Zone];
 
@@ -245,6 +247,8 @@ export interface Demand {
   residential: number;
   commercial: number;
   industrial: number;
+  /** 0 in a village, which has no offices (ADR 0075). */
+  offices: number;
 }
 
 export interface Stats {

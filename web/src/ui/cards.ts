@@ -76,6 +76,7 @@ const PLACES = [
   'primary school',
   'high school',
   'shop with flats above',
+  'office',
 ];
 const place = (p: Place) => PLACES[p.zone] ?? 'building';
 /** Where someone lives, as their card says it. */
@@ -165,7 +166,11 @@ export function citizenCard(c: Citizen): Card {
     if (c.bus) facts.push(['Bus', lineName(c.busLine)]);
     facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
-    else facts.push(['Works at', c.job ? `A ${place(c.job)}` : 'No job']);
+    else
+      facts.push([
+        'Works at',
+        c.job ? `${c.job.zone === Zone.Office ? 'An' : 'A'} ${place(c.job)}` : 'No job',
+      ]);
     if (c.commute > 0 && c.job) facts.push(['Usual commute', `${c.commute} min`]);
     facts.push(['Mood', moodText(c.mood)]);
     if (c.complaints.length)

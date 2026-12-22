@@ -3,7 +3,8 @@
 //! A building closes while its original zone differs from its lot's effective zone. Workers
 //! lose their jobs when closure starts. Each step relocates one household; the first step that
 //! finds none removes the building, and the lot grows for whatever zone it has by then.
-//! Restoring the exact original zone cancels the remaining steps.
+//! Restoring the exact original zone cancels the remaining steps. Stores built as towers, before
+//! offices had a zone, turn into offices at once instead of closing (ADR 0075).
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -12,6 +13,7 @@ use std::collections::BinaryHeap;
 use super::World;
 use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId, HouseholdId};
+use crate::zone::Zone;
 
 /// Sim seconds between closure steps, drawn uniformly per step. Tuning, not configuration.
 pub(crate) const STEP_MIN_S: f32 = 3.0;
@@ -63,7 +65,11 @@ impl World {
                 // Service buildings (ADR 0055) ignore zoning and never close.
                 continue;
             }
-            let matches = self.lots.zone(lot, &self.zones) == self.buildings.zone[b];
+            let zone = self.lots.zone(lot, &self.zones);
+            if zone == Zone::Office && self.is_store_tower(b) {
+                self.turn_into_offices(b);
+            }
+            let matches = zone == self.buildings.zone[b];
             if !matches && !closing {
                 self.schedule_closure_step(b as BuildingId);
                 self.list_vacancies(b as BuildingId, false);
@@ -79,6 +85,22 @@ impl World {
         }
         if started {
             self.release_closing_jobs();
+        }
+    }
+
+    /// Whether `b` is a store built when stores were towers: taller than any built today.
+    fn is_store_tower(&self, b: usize) -> bool {
+        self.buildings.zone[b] == Zone::CommercialHigh
+            && self.buildings.height[b] > crate::building::STORE_MAX_HEIGHT
+    }
+
+    /// Its staff keep their jobs; people out shopping there finish their visit.
+    fn turn_into_offices(&mut self, b: usize) {
+        self.buildings.zone[b] = Zone::Office;
+        self.buildings.version = self.buildings.version.wrapping_add(1);
+        if self.supply.counted.get(b) == Some(&true) {
+            self.supply.commercial_jobs -= self.residents.jobs[b];
+            self.supply.office_jobs += self.residents.jobs[b];
         }
     }
 

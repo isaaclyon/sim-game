@@ -201,7 +201,7 @@ export class Toolbox {
     }
   }
 
-  /** The tool keys: R, V, B, M, Z, X, C, U, G, L and H. False for any other key. */
+  /** The tool keys: R, V, B, M, Z, X, J, C, U, G, L and H. False for any other key. */
   key(key: string): boolean {
     const k = key.toLowerCase();
     const toggle = (mode: RoadMode) =>
@@ -212,6 +212,7 @@ export class Toolbox {
     else if (k === 'm') this.toggleMainRoad();
     else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.ResidentialHigh);
     else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed);
+    else if (k === 'j') this.zoneKey(Zone.Office);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
     else if (k === 'g') {

@@ -1,4 +1,4 @@
-//! Low-density commerce is a small-shop district, not full-lot commercial blocks.
+//! What shops, stores and offices look like on their lots and how many work there.
 use sim::{Command, Config, World, Zone};
 
 fn shops(zone: Zone) -> World {
@@ -92,16 +92,57 @@ fn low_shops_are_shallow_rectangles_mostly_one_storey_with_some_pairs() {
     );
 }
 
+fn jobs(w: &World) -> u32 {
+    (w.buildings.active_buildings())
+        .map(|b| w.building_info(b).unwrap().jobs)
+        .sum()
+}
+
+/// ADR 0075: a shopping street, wall to wall along the pavement with yards behind.
 #[test]
-fn high_commerce_keeps_large_footprints_and_inspection_stays_sim_owned() {
+fn stores_are_one_or_two_floors_in_rows_with_a_few_times_the_jobs_of_small_shops() {
     let w = shops(Zone::CommercialHigh);
+    let all: Vec<_> = w.buildings.active_buildings().collect();
+    let heights: Vec<f32> = all
+        .iter()
+        .map(|&b| w.buildings.height[b as usize])
+        .collect();
+    assert!(heights.iter().all(|&h| h == 5.0 || h == 9.0), "{heights:?}");
+    assert!(heights.contains(&5.0) && heights.contains(&9.0));
+    let joined = all.iter().filter(|&&b| {
+        let ring = w.buildings.footprint(b);
+        (all.iter()).any(|&other| other != b && shares_wall(ring, w.buildings.footprint(other)))
+    });
+    assert!(joined.count() * 10 >= all.len() * 9, "rows, not kiosks");
+    for &b in &all {
+        // No point of a store is deeper than 30 m behind the 4 m pavement line.
+        let lot = w.buildings.lot[b as usize] as usize;
+        let (fx, fy) = (w.lots.front_x[lot], w.lots.front_y[lot]);
+        let (dx, dy) = (w.lots.facing_x[lot], w.lots.facing_y[lot]);
+        for &(x, y) in w.buildings.footprint(b) {
+            let behind = -((x - fx) * dx + (y - fy) * dy);
+            assert!(behind <= 34.1, "{behind} m deep");
+        }
+    }
+    let times = f64::from(jobs(&w)) / f64::from(jobs(&shops(Zone::CommercialLow)));
+    assert!((3.0..=5.0).contains(&times), "{times:.1} times the jobs");
+}
+
+#[test]
+fn offices_are_towers_on_the_whole_lot_with_many_times_the_jobs_of_stores() {
+    let w = shops(Zone::Office);
+    assert!(
+        (w.buildings.active_buildings())
+            .all(|b| (12.0..=28.0).contains(&w.buildings.height[b as usize]))
+    );
     assert!(w.buildings.active_buildings().any(|b| {
         let ring = w.buildings.footprint(b);
         (0..ring.len()).any(|i| {
             let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
             (p.0 - q.0).hypot(p.1 - q.1) > 25.0
-        }) && w.buildings.height[b as usize] >= 12.0
+        })
     }));
+    assert!(jobs(&w) > 5 * jobs(&shops(Zone::CommercialHigh)));
     let again = shops(Zone::CommercialLow);
     assert_eq!(again.state_hash(), shops(Zone::CommercialLow).state_hash());
 }

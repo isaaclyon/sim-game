@@ -24,6 +24,10 @@ pub(super) struct Residents {
     pub population: u32,
     /// Active residents who are children (ADR 0054).
     pub children: u32,
+    /// Adults who finished high school (ADR 0075). Follows from hashed state; counted again on
+    /// load.
+    #[serde(skip)]
+    pub schooled: u32,
     /// Active residents with an assigned job; changes only where `Citizens::job` does.
     pub employed: u32,
     pub connectivity_version: Option<u32>,
@@ -58,6 +62,7 @@ impl Residents {
             workers: Vec::new(),
             population: 0,
             children: 0,
+            schooled: 0,
             employed: 0,
             connectivity_version: None,
             component: Vec::new(),

@@ -55,7 +55,7 @@ const stats = {
   children: 0,
   unemployed: 0,
   unemploymentPercent: 0,
-  demand: { residential: 0, commercial: 0, industrial: 0 },
+  demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
   agents: 0,
   parked: 0,
   driving: 0,

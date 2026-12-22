@@ -9,7 +9,7 @@ use crate::zone::Zone;
 pub(super) fn risk(zone: Zone) -> u32 {
     match zone {
         Zone::ResidentialLow | Zone::CommercialLow => 150,
-        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed => 300,
+        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed | Zone::Office => 300,
         Zone::IndustrialLow => 450,
         Zone::IndustrialHigh => 750,
         // Schools do not burn (ADR 0055).

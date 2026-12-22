@@ -96,7 +96,7 @@ test('city reset clears tools, follow and interpolation, and synchronizes pause 
       children: 0,
       unemployed: 0,
       unemploymentPercent: 0,
-      demand: { residential: 0, commercial: 0, industrial: 0 },
+      demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
       power: { supply: 0, starter: 150, used: 0, demand: 0, unpowered: 0, waiting: 0 },
       water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
       fire: {
