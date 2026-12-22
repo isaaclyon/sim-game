@@ -88,6 +88,7 @@ impl World {
         {
             self.agents.path[a].extend(back);
         }
+        self.settle_turn(agent);
     }
 
     /// Called when a truck reaches the end of its route.

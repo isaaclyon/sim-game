@@ -77,6 +77,7 @@ impl World {
                 let path = &mut self.agents.path[a];
                 path.truncate(keep);
                 path.append(&mut route);
+                self.agents.look_ahead(agent);
                 continue;
             }
             if driving {

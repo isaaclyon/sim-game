@@ -11,6 +11,9 @@ use serde::{Deserialize, Serialize};
 
 pub type AgentId = u32;
 
+/// Stands for no lane in `Agents::ahead`.
+const NO_LANE: LaneId = LaneId::MAX;
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum AgentState {
@@ -45,6 +48,11 @@ pub struct Agents {
     /// Lanes for the current trip. Each agent keeps its Vec so capacity is reused across trips.
     pub path: Vec<Vec<LaneId>>,
     pub path_idx: Vec<u32>,
+    /// Driving agents only: the next two lanes of `path`, `NO_LANE` past its end. Every car at the
+    /// head of a queue is asked for them every tick, and `path` is a trip to main memory each.
+    /// Derived: `look_ahead` keeps it.
+    #[serde(skip)]
+    ahead: Vec<[LaneId; 2]>,
     /// Consecutive ticks spent blocked at the end of a lane or a stop line.
     pub stuck_ticks: Vec<u16>,
     /// Allowed through the junction at the end of the current lane.
@@ -88,6 +96,34 @@ impl Agents {
         }
     }
 
+    /// Notes the lanes after the current one again, once `path` or `path_idx` has changed.
+    pub(crate) fn look_ahead(&mut self, agent: AgentId) {
+        self.ahead[agent as usize] = self.route_ahead(agent);
+    }
+
+    /// `look_ahead` for everyone, after a load.
+    pub(crate) fn look_ahead_all(&mut self) {
+        self.ahead = vec![[NO_LANE; 2]; self.len()];
+        (0..self.len() as AgentId).for_each(|a| self.look_ahead(a));
+    }
+
+    fn route_ahead(&self, agent: AgentId) -> [LaneId; 2] {
+        let a = agent as usize;
+        let at = self.path_idx[a] as usize;
+        [1, 2].map(|k| self.path[a].get(at + k).copied().unwrap_or(NO_LANE))
+    }
+
+    /// The lanes driving `agent` takes after its current one, and after that.
+    pub fn next_lanes(&self, agent: AgentId) -> [Option<LaneId>; 2] {
+        let ahead = self.ahead[agent as usize];
+        debug_assert_eq!(
+            ahead,
+            self.route_ahead(agent),
+            "stale lanes ahead of {agent}"
+        );
+        ahead.map(|l| (l != NO_LANE).then_some(l))
+    }
+
     pub fn push(&mut self, node: NodeId) -> AgentId {
         self.state.push(AgentState::Parked);
         self.citizen.push(None);
@@ -98,6 +134,7 @@ impl Agents {
         self.speed.push(0.0);
         self.path.push(Vec::new());
         self.path_idx.push(0);
+        self.ahead.push([NO_LANE; 2]);
         self.stuck_ticks.push(0);
         self.cleared.push(false);
         self.inner.push(false);

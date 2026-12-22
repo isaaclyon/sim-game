@@ -295,8 +295,7 @@ impl Junctions {
 
 /// The lane `agent` takes after its current one, if any.
 pub fn next_lane(agents: &Agents, agent: AgentId) -> Option<LaneId> {
-    let a = agent as usize;
-    agents.path[a].get(agents.path_idx[a] as usize + 1).copied()
+    agents.next_lanes(agent)[0]
 }
 
 impl Junctions {
