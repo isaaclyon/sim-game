@@ -16,6 +16,7 @@ mod grid;
 mod happiness;
 mod history;
 mod inspect;
+mod modes;
 mod money;
 mod name;
 mod one_way;
@@ -69,6 +70,7 @@ pub use history::{
     History, HistoryView, MAX_RECORDS, MAX_STEPS, Record, RoadRecord, Step, StepKind,
 };
 pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
+pub use modes::Way;
 pub use money::{GRANT, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
@@ -212,6 +214,10 @@ pub struct World {
     /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
     #[serde(skip)]
     pub transit: Transit,
+    /// Per citizen: what their way of going saves them on this trip, for their card. Forgotten
+    /// on a load, as nothing else reads it.
+    #[serde(skip)]
+    savings: Vec<Option<(Way, u32)>>,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -227,6 +233,7 @@ impl World {
             schools: Schools::default(),
             name: String::new(),
             transit: Transit::default(),
+            savings: Vec::new(),
             #[cfg(test)]
             bikeless: false,
             closures: Default::default(),

@@ -4,24 +4,17 @@
 use super::{BUS_SEATS, LineId, Ride, StopId};
 use crate::agents::AgentState;
 use crate::building::BuildingId;
-use crate::citizen::{Activity, CitizenId};
+use crate::citizen::CitizenId;
 use crate::geometry::{Point, dist};
-use crate::rng::mix;
 use crate::world::World;
 
 /// How far people walk to a stop, or from one, in a straight line, metres.
 const STOP_WALK: f32 = 350.0;
-/// Streets are this much longer than a straight line.
-const DETOUR: f32 = 1.25;
-/// How fast a drive goes on average, m/s, for choosing. Traffic slows buses and cars alike.
-const DRIVE_SPEED: f32 = 8.0;
-/// Someone with a car takes the bus if it costs them less than this much longer, seconds, drawn
-/// per person from nothing to the most.
-const MOST_PATIENCE_S: u32 = 600;
+/// A walk that short takes this much longer than the straight line: round the corner and over the road.
+const STOP_DETOUR: f32 = 1.5;
 /// People give up on a bus after waiting this long, seconds, and stay off buses for a day.
 const WAIT_LIMIT_S: f32 = 900.0;
 const SHUN_DAYS: f32 = 1.0;
-const PATIENCE_SALT: u64 = 0x6275_7365;
 
 /// The stop of one running line nearest a place.
 #[derive(Clone, Copy, Debug)]
@@ -67,27 +60,32 @@ impl World {
         })
     }
 
-    /// The quickest ride from `a` to `b` for citizen `c` and how long it all takes, seconds:
-    /// both walks, half the time between buses and one bus more for every busload already at
-    /// the stop or on its way there, and the ride.
-    fn best_ride(&self, c: CitizenId, a: BuildingId, b: BuildingId) -> Option<(f32, Ride)> {
-        let to = self.building_front(b);
-        let speed = self.citizens.walk_speed[c as usize];
+    /// The quickest ride from where citizen `c` is to `to` and how long it all takes, seconds:
+    /// both walks, the wait for a bus with room, and the ride (ADR 0072). `None` for those who
+    /// stay off buses, and where they would give up waiting.
+    pub(in crate::world) fn best_ride(
+        &mut self,
+        c: CitizenId,
+        to: BuildingId,
+    ) -> Option<(f32, Ride)> {
+        let i = c as usize;
+        let shunned = (self.transit.shun.get(i)).is_some_and(|&t| t > self.totals.tick);
+        if self.transit.lines.is_empty() || self.citizens.child[i] || shunned {
+            return None;
+        }
+        let goal = self.building_front(to);
+        let speed = self.citizens.walk_speed[i];
         let mut best: Option<(f32, Ride)> = None;
-        for n in self.stops_near(a) {
-            let Some(t) = self.nearest_stop(n.line, to).filter(|t| t.stop != n.stop) else {
+        for n in self.stops_near(self.citizens.location[i]) {
+            let Some(t) = self.nearest_stop(n.line, goal).filter(|t| t.stop != n.stop) else {
                 continue;
             };
-            let trip = self.transit.loops[n.line as usize].as_ref();
-            let trip = trip.expect("only running lines are near");
-            let Some(ride_s) = trip.ride_s(n.stop, t.stop) else {
+            self.time_line(n.line);
+            let Some((wait, ride_s)) = self.wait_and_ride_s(n.line, n.stop, t.stop) else {
                 continue;
             };
-            let every = trip.seconds / self.transit.units[n.line as usize] as f32;
-            let busloads = self.transit.headed[n.stop as usize] as usize / BUS_SEATS;
-            let wait = every * (0.5 + busloads as f32);
-            let time = (n.metres + t.metres) * DETOUR / speed + wait + ride_s;
-            if best.is_none_or(|(old, _)| time < old) {
+            let time = (n.metres + t.metres) * STOP_DETOUR / speed + wait + ride_s;
+            if wait < WAIT_LIMIT_S && best.is_none_or(|(old, _)| time < old) {
                 let ride = Ride {
                     line: n.line,
                     from: n.stop,
@@ -100,47 +98,16 @@ impl World {
         best
     }
 
-    /// Whether `c`, about to leave for `to`, takes the bus, and which. Their mode is chosen
-    /// without one already: `car_out` says whether they would drive (ADR 0026).
-    pub(in crate::world) fn choose_ride(&mut self, c: CitizenId, to: BuildingId) {
+    /// Citizen `c` sets out to catch a bus.
+    pub(in crate::world) fn take_bus(&mut self, c: CitizenId, ride: Ride) {
         let i = c as usize;
-        if self.transit.lines.is_empty() {
-            return;
+        let t = &mut self.transit;
+        if t.rides.len() <= i {
+            t.rides.resize(i + 1, None);
+            t.shun.resize(i + 1, 0);
         }
-        self.leave_transit(c);
-        let from = self.citizens.location[i];
-        let shunned = (self.transit.shun.get(i)).is_some_and(|&t| t > self.totals.tick);
-        let drives = self.citizens.car_out[i];
-        if self.citizens.child[i]
-            || shunned
-            || self.citizens.bike_out[i]
-            || self.citizens.activity[i] == Activity::SchoolRun
-            || (drives && from != self.home_building(c))
-        {
-            return;
-        }
-        let Some((time, ride)) = self.best_ride(c, from, to) else {
-            return;
-        };
-        let metres = self.front_distance(from, to) * DETOUR;
-        let takes = if drives {
-            let seed = mix(self.cfg.seed ^ PATIENCE_SALT, u64::from(c));
-            let patience = (seed % u64::from(MOST_PATIENCE_S)) as f32;
-            time <= metres / DRIVE_SPEED + patience
-        } else {
-            let limit = self.citizens.walk_limit[i];
-            time < metres / self.citizens.walk_speed[i] || !self.walkable(from, to, limit)
-        };
-        if takes {
-            let t = &mut self.transit;
-            if t.rides.len() <= i {
-                t.rides.resize(i + 1, None);
-                t.shun.resize(i + 1, 0);
-            }
-            t.rides[i] = Some(ride);
-            t.headed[ride.from as usize] += 1;
-            self.citizens.car_out[i] = false;
-        }
+        t.rides[i] = Some(ride);
+        t.headed[ride.from as usize] += 1;
     }
 
     /// Someone who found no way to or from a stop does without buses for a day.
@@ -277,7 +244,7 @@ impl World {
             let agent = self.citizens.agent[c as usize];
             let state = agent.map(|a| self.agents.state[a as usize]);
             let runs = (self.transit.loops[r.line as usize].as_ref())
-                .is_some_and(|t| t.ride_s(r.from, r.to).is_some());
+                .is_some_and(|t| t.between(r.from, r.to).is_some());
             if runs || state == Some(AgentState::Riding) {
                 continue;
             }

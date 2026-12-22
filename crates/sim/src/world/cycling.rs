@@ -111,6 +111,11 @@ impl World {
         }
     }
 
+    /// How fast `c` goes on foot or by bike on an ordinary street, m/s.
+    pub(super) fn own_pace(&self, c: CitizenId, bike: bool) -> f32 {
+        self.citizens.walk_speed[c as usize] * if bike { PEDAL } else { 1.0 }
+    }
+
     /// How fast `c`, not in a car, goes along `lane`, m/s.
     pub(super) fn own_speed(&self, c: CitizenId, lane: LaneId) -> f32 {
         let i = c as usize;

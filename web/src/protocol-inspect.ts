@@ -84,6 +84,10 @@ export interface Citizen {
   /** Their trip by bus until they get off, and its line (ADR 0069). */
   bus: BusLeg;
   busLine: number;
+  /** Clock minutes they reckoned to save by going the way they do, and over which other: 1 =
+   * walking, 2 = cycling, 3 = driving (ADR 0072). 0 = nothing to say. */
+  saves: number;
+  savesOver: number;
   /** How far the trip under way has come, 0 to 1, and clock minutes left on a clear road; null
    * while staying put and before setting off (ADR 0061). */
   trip: { done: number; minutesLeft: number } | null;

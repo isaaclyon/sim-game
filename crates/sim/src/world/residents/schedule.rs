@@ -150,19 +150,7 @@ impl World {
             self.citizen_arrived(c);
             return;
         }
-        // The mode is chosen leaving home and kept until home again, so the car comes back.
-        let home = self.home_building(c);
-        if self.citizens.location[i] == home {
-            // A school run is always by car: the children could not walk it.
-            self.citizens.car_out[i] = self.citizens.owns_car[i]
-                && (self.citizens.activity[i] == Activity::SchoolRun
-                    || !self.walkable(home, destination, self.citizens.walk_limit[i]));
-            self.choose_bike(c, destination);
-        }
-        self.choose_ride(c, destination);
-        if self.citizens.location[i] == home {
-            self.ride_anyway(c, destination);
-        }
+        let stranded = self.choose_mode(c, destination);
         let (Some(from), Some(to)) = (
             self.building_node(self.citizens.location[i]),
             self.building_node(destination),
@@ -170,17 +158,11 @@ impl World {
             self.schedule_activity(c, 30.0);
             return;
         };
-        // Leaving home for somewhere no car gets to and back from: they find other work, and
-        // walk anywhere else.
-        if self.citizens.car_out[i]
-            && self.citizens.location[i] == home
-            && self.only_on_foot(from, to)
-        {
-            self.citizens.car_out[i] = false;
-            if self.citizens.activity[i] == Activity::Work {
-                self.dismiss(c, destination);
-                return;
-            }
+        // Nowhere a car gets to and back from, and no other way: they find other work, and walk
+        // anywhere else.
+        if stranded && self.citizens.activity[i] == Activity::Work {
+            self.dismiss(c, destination);
+            return;
         }
         if from == to && self.citizens.car_out[i] {
             self.totals.trips_completed += 1;

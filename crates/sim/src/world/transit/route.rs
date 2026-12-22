@@ -61,7 +61,7 @@ impl Loop {
     }
 
     /// How many calls after visit `v` the bus is at `to`, unless it is back at `v`'s stop first.
-    fn ahead(&self, v: usize, to: StopId) -> Option<usize> {
+    pub(super) fn ahead(&self, v: usize, to: StopId) -> Option<usize> {
         let n = self.visits.len();
         (1..n)
             .map(|k| (k, self.visits[(v + k) % n].stop))
@@ -98,15 +98,12 @@ impl Loop {
         (left - path.first().map_or(0.0, |&l| pos / pace(l))).clamp(0.0, leg.max(0.0))
     }
 
-    /// Seconds on the bus from stop `from` to stop `to`.
-    pub(super) fn ride_s(&self, from: StopId, to: StopId) -> Option<f32> {
+    /// The calls at which someone going from stop `from` to stop `to` gets on and off.
+    pub(super) fn between(&self, from: StopId, to: StopId) -> Option<(usize, usize)> {
         let n = self.visits.len();
         (0..n)
             .filter(|&v| self.visits[v].stop == from)
-            .find_map(|v| {
-                let to = self.visits[(v + self.ahead(v, to)?) % n].at;
-                Some((to - self.visits[v].at).rem_euclid(self.seconds))
-            })
+            .find_map(|v| Some((v, (v + self.ahead(v, to)?) % n)))
     }
 }
 

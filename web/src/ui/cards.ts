@@ -156,6 +156,9 @@ function trip(c: Citizen): TripPlate | null {
   };
 }
 
+/** The way of going that `Citizen.savesOver` names. */
+const WAYS = ['', 'walking', 'cycling', 'driving'];
+
 /** The card for a citizen: who they are, the trip they are on, then their life in town. */
 export function citizenCard(c: Citizen): Card {
   const facts: [string, string][] = [];
@@ -163,6 +166,7 @@ export function citizenCard(c: Citizen): Card {
   if (c.resident) {
     if (!under) facts.push(['Now', doing(c)]);
     if (c.bus) facts.push(['Bus', lineName(c.busLine)]);
+    if (c.saves) facts.push(['Saves', `${c.saves} min over ${WAYS[c.savesOver]}`]);
     facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
     else facts.push(['Works at', c.job ? `A ${place(c.job)}` : 'No job']);
