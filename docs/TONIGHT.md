@@ -23,7 +23,10 @@ Newest last. What was built, what was checked, what surprised me, what is left.
 - Checked in the game frame by frame at a bend and at a crossing, plus a new test that fails if
   anything jumps, spins or stops dead.
 - Surprise: my first version stranded cars at bends, because cars pulling out always took the gap
-  first. The old gridlock test caught it. 23 removed as stuck became 3, over 12 test towns
-  (it was 0 before tonight).
-- Costs: 6 to 7% fewer trips, as cars slow down now. LA-size cities take about 70% longer per
+  first. The old gridlock test caught it. 23 removed as stuck became 6, over 12 test towns
+  (it was 0 before tonight, out of 48,000 cars).
+- Costs: 7 to 8% fewer trips, as cars slow down now. LA-size cities take about 70% longer per
   tick; item 7 has to win that back.
+- A review found cars and fire trucks could still be in a junction after their reservation ran
+  out, and that cars braked instantly onto slower roads. Both fixed, with tests.
+- The reviewer read code and ran tests but did not look at the game; only I did that. Worth your own look.

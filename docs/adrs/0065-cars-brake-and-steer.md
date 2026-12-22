@@ -18,11 +18,13 @@ lanes overlap and no clean curve exists, so the heading comes round evenly.
 
 **Drivers look ahead.** Acceleration is 3 m/s² and braking 3.5 m/s². Each car takes the highest
 speed from which it could still stop behind the car ahead, at the stop line, or slow to the
-curve's speed. That speed comes from 4 m/s² sideways, and is never under 2.5 m/s. Cars react to
+curve's speed or the next road's. The curve's speed comes from 4 m/s² sideways, and is never under 2.5 m/s. Cars react to
 the car ahead as it was at the start of the tick (Krauss's model), which cannot collide.
 
-**Junctions reserve honest times.** A crossing is held for as long as the car needs to reach the
-line, slow down and drive the curve.
+**A reservation lasts until the car is through.** A crossing is held for as long as the car should
+need to reach the line and drive the curve, and after that for as long as a car is still on it. One
+held up by the car ahead therefore never drives through without a reservation. Fire trucks follow
+the same rule. Cars making the same movement share one reservation.
 
 **Jams sleep.** Cars standing still behind a car that may not go are skipped until it may.
 
@@ -30,7 +32,9 @@ line, slow down and drive the curve.
 always took the gap, and cars on the road waited there until they were removed as stuck.
 
 Turns are derived state: they are not saved, and are worked out again after a load or a road edit.
-The save format does not change.
+The save format does not
+change. After a load, a car a few metres past a junction may be drawn as if it came from the other
+lane of a main road.
 
 ## Results
 
@@ -38,14 +42,14 @@ Seed 1, native, against `main` before this change.
 
 | | Before | After |
 | --- | --- | --- |
-| 50k cars, trips in an hour | 102,317 | 94,905 |
-| 50k cars, ms per tick | 0.76 | 0.84 |
-| LA size, trips | 40,663 | 38,191 |
-| LA size, ms per tick | 5.7 | 9.8 |
-| Small town, 12 seeds, removed as stuck | 0 | 3 |
+| 50k cars, trips in an hour | 102,317 | 93,655 |
+| 50k cars, ms per tick | 0.76 | 0.83 |
+| LA size, trips | 40,663 | 37,625 |
+| LA size, ms per tick | 5.7 | 9.7 |
+| Small town, 12 seeds, removed as stuck | 0 | 6 |
 | Four lanes against one, straight on | 2.0x | 2.0x |
 
-- Cities carry 6 to 7% fewer trips, because slowing down takes time.
+- Cities carry 7 to 8% fewer trips, because slowing down takes time.
 - **LA size costs about 70% more per tick.** Ordinary towns barely notice. Winning it back is on
   the list in `docs/TONIGHT.md`.
 - `world/tests/driving.rs` watches a busy town: nobody moves more than 1 m beyond what their speed

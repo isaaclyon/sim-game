@@ -54,7 +54,7 @@ impl World {
         for car in tracks.next_inner {
             *(self.agents.next_inner.get_mut(car as usize)).ok_or("inner track cars")? = true;
         }
-        self.agents.came_inner = self.agents.inner.clone();
+        self.agents.came_inner = vec![false; n];
         ensure(
             self.junctions.restore_crossings(&tracks.crossings),
             "inner track crossings",

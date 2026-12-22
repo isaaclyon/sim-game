@@ -18,6 +18,7 @@ use crate::traffic::Track;
 mod curve;
 mod emergency;
 mod movement;
+mod reserve;
 mod signal;
 #[cfg(test)]
 mod tests;

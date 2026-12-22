@@ -157,6 +157,7 @@ impl World {
         world.ensure_schools();
         world.sync_roads();
         world.settle_turns();
+        world.guess_came_inner();
         Ok(world)
     }
 }
