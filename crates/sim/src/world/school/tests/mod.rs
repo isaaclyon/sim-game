@@ -4,6 +4,7 @@ use crate::citizen::Education;
 use crate::world::residents::family::CHILDHOOD_DAYS;
 use crate::{Command, Config};
 
+mod growing_up;
 mod lifts;
 mod view;
 

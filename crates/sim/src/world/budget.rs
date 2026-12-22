@@ -182,7 +182,10 @@ impl World {
             );
             let known = self.schools.active[s] && k < self.residents.registered;
             if known && self.residents.jobs[k] < jobs {
-                self.residents.jobs[k] = jobs;
+                let before = std::mem::replace(&mut self.residents.jobs[k], jobs);
+                if self.supply.counted.get(k) == Some(&true) {
+                    self.supply.commercial_jobs += jobs - before;
+                }
                 self.schools.look_again();
             }
         }

@@ -63,10 +63,21 @@ impl World {
         Demand {
             residential: RESIDENTIAL_BASE + jobs - adults - room + self.happiness_demand(),
             commercial: COMMERCIAL_BASE + population * COMMERCIAL_SHARE / 100
-                - commercial_jobs as i32,
+                - (commercial_jobs - self.teacher_jobs()) as i32,
             industrial: INDUSTRIAL_BASE + population * INDUSTRIAL_SHARE / 100
                 - industrial_jobs as i32,
         }
+    }
+
+    /// Teacher jobs among the commercial total. They are work for residents but sell nothing, so
+    /// a school does not take the place of shops (ADR 0055).
+    fn teacher_jobs(&self) -> u32 {
+        (0..self.schools.active.len())
+            .filter(|&s| self.schools.active[s])
+            .map(|s| self.schools.building[s] as usize)
+            .filter(|&b| self.supply.counted.get(b) == Some(&true))
+            .map(|b| self.residents.jobs[b])
+            .sum()
     }
 
     fn demand_for(&self, zone: Zone) -> i32 {
