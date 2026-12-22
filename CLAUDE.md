@@ -218,6 +218,20 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.
+- **Look at it.** Any change that can alter what is on screen (`web/`, or a sim change to what a
+  snapshot draws) needs a visual check in the running game, by whoever writes it and again by
+  whoever reviews it. Tests passing is not a visual check, and neither is reading the diff.
+  - Run `npm run dev -- --port <free port> --strictPort` in `web/` and drive headless Chrome
+    (`playwright-core`, `channel: 'chrome'`, installed outside the repo) at `/?test`, which has
+    everything unlocked. A new browser context leaves the player's saves alone.
+  - Look at a busy town as well as an empty map: open one with `/?test#city=…` (the save bytes,
+    raw deflate, base64url). Aim with `renderer.controls.setLookAt(x, height, -y + back, x, 0, -y)`
+    on `window`; the page draws the sim's `y` as `-z`.
+  - Open the screenshots once they are written (not in the same batch of calls) and study them, close up and from above. Cover the awkward cases for the
+    change: bends, sharp angles, mixed road classes, day and night, before and after an upgrade.
+  - Say in the report what was looked at and what was wrong. If no browser could run, say the
+    visual check was not done; a review without it is not finished.
+  - Stop every server and browser you started. Leave the user's running.
 - The repo is public. `.githooks/pre-commit` runs gitleaks on staged changes; enable it per clone
   with `git config core.hooksPath .githooks`. Never bypass it with `--no-verify`.
 - `clippy.toml` bans `HashMap`/`HashSet` and `Instant::now`/`SystemTime::now` to protect

@@ -165,3 +165,17 @@ test('sidewalk width and class colours', async () => {
   // The junction pad takes the wider main road's colour.
   assert.equal(c.getY(p.count - 1), 1);
 });
+
+test('an alley is drawn under the road it joins, whichever was built first', () => {
+  const main = [0, 0, 100, 0, 1];
+  const alley = [0, 0, 100, 20, 2];
+  for (const roads of [
+    [main, alley],
+    [alley, main],
+  ]) {
+    const mesh = buildRoadGeometry(new Float32Array(roads.flat()));
+    const first = roads.indexOf(alley) * 4;
+    const ribbon = [...mesh.index.array.slice(0, 6)];
+    assert.ok(ribbon.every((v) => v >= first && v < first + 4));
+  }
+});

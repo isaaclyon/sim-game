@@ -3,6 +3,8 @@ import { endKey, isCorner, roadEnds } from './road-bends.ts';
 import { roadHalfWidth } from './road-widths.ts';
 
 const PAD_SIDES = 12;
+// `RoadClass` value, inlined so this module loads in Node tests without a bundler.
+const ALLEY = 2;
 /** For a bend between two roads, where the pad is the visible outside of the corner. */
 const CORNER_SIDES = 48;
 
@@ -17,6 +19,9 @@ export function buildRoadGeometry(
   colors?: THREE.Color[],
 ): THREE.BufferGeometry {
   const positions: number[] = [];
+  // Everything lies in one plane, so what is indexed later shows on top: alleys go under the
+  // roads they join, or one meeting a road at a sharp angle would cover its lanes.
+  const alleys: number[] = [];
   const indices: number[] = [];
   const rgb: number[] = [];
   const paint = (cls: number, vertices: number) => {
@@ -61,7 +66,7 @@ export function buildRoadGeometry(
       0,
       bz - nz,
     );
-    indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
+    (cls === ALLEY ? alleys : indices).push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
     paint(cls, 4);
     endpoint(ax, az, half, cls);
     endpoint(bx, bz, half, cls);
@@ -85,7 +90,7 @@ export function buildRoadGeometry(
   }
 
   const geometry = new THREE.BufferGeometry();
-  geometry.setIndex(indices);
+  geometry.setIndex(alleys.concat(indices));
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   if (colors) geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
   return geometry;
