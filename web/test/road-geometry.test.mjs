@@ -102,7 +102,7 @@ test('sampled roads preserve exact shared endpoints for asphalt pads', () => {
     );
     const mesh = buildRoadGeometry(segments).toNonIndexed();
     const n = segments.length / 5;
-    assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 2) * 3 + 48 * 3);
+    assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 2) * 6 + 48 * 3);
     assert.ok(covers(mesh, 0.1, 3.9), 'the shared junction has no shoulder gap');
     mesh.dispose();
     sim.free();
@@ -129,6 +129,17 @@ test('a curve’s kerb is smooth and has no gaps, whichever way it bends', () =>
     }
     mesh.dispose();
   }
+});
+
+test('a slight bend in a main road has asphalt out to where its edge lines meet', () => {
+  const turn = (19 * Math.PI) / 180;
+  const mesh = geometry([
+    [-40, 0, 0, 0, 1],
+    [0, 0, Math.cos(turn) * 40, Math.sin(turn) * 40, 1],
+  ]);
+  const point = 6 / Math.cos(turn / 2) - 0.01;
+  assert.ok(covers(mesh, Math.sin(turn / 2) * point, -Math.cos(turn / 2) * point));
+  mesh.dispose();
 });
 
 test('main roads are wider, and junction pads fit the widest road', () => {

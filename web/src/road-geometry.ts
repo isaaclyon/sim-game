@@ -84,10 +84,10 @@ export function buildRoadGeometry(
     const at = ends.get(endKey(x, z)) ?? [];
     if (runsOn(at)) {
       const outer = wedge(x, z, half, at);
-      paint(cls, 3);
+      paint(cls, 4);
       const j = positions.length / 3;
       for (const [px, pz] of outer) positions.push(px, 0, pz);
-      indices.push(j, j + 1, j + 2);
+      indices.push(j, j + 1, j + 2, j, j + 2, j + 3);
       continue;
     }
     const sides = isCorner(at) ? CORNER_SIDES : PAD_SIDES;
@@ -115,10 +115,14 @@ export function buildRoadGeometry(
 const runsOn = (at: RoadEnd[]) => at.length === 2 && at[0].cls === at[1].cls && !isCorner(at);
 
 /** The gap two segments of a curve leave on its outside, facing up. A round pad here would
- * poke past the kerb and make it ragged. */
+ * poke past the kerb and make it ragged; this reaches the point where the kerbs, and the
+ * lines painted beside them, meet. */
 function wedge(x: number, z: number, half: number, [a, b]: RoadEnd[]): [number, number][] {
   const side = turn(-a.x, -a.z, b.x, b.z) > 0 ? -half : half;
   const first: [number, number] = [x + a.z * side, z - a.x * side];
   const second: [number, number] = [x - b.z * side, z + b.x * side];
-  return side < 0 ? [[x, z], second, first] : [[x, z], first, second];
+  const [mx, mz] = [(first[0] + second[0]) / 2 - x, (first[1] + second[1]) / 2 - z];
+  const out = (half * half) / (mx * mx + mz * mz);
+  const mitre: [number, number] = [x + mx * out, z + mz * out];
+  return side < 0 ? [[x, z], second, mitre, first] : [[x, z], first, mitre, second];
 }

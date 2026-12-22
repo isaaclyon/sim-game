@@ -43,7 +43,6 @@ impl World {
         self.agents.inner = vec![false; n];
         self.agents.next_inner = vec![false; n];
         self.agents.way = vec![Default::default(); n];
-        self.agents.look_ahead_all();
         self.agents.halt = vec![f32::INFINITY; n];
         for (lane, cars) in tracks.queues {
             let queue = self.traffic.inner.get_mut(lane as usize);
