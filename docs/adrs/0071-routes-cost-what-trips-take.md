@@ -47,36 +47,35 @@ circle.
 
 ## Results
 
-Before and after, same seeds. Small networks: six seeds of 30 minutes each, trips begun after the
-first five.
+Before and after on the junction rules of ADR 0026 as amended the same day, same seeds. Small
+networks: three seeds of 40 minutes each.
 
-| Mean trip, seconds | Before | After |
-|---|---|---|
-| 20 x 20 grid, 800 cars | 126.2 | 122.9 |
-| 20 x 20 grid, 4,500 cars | 277.0 | 251.0 |
-| One main road and side streets | 106.3 | 88.3 |
-| Streets only | 92.5 | 82.4 |
-| Two halves joined by two bridges | 129.2 | 127.6 |
-| Every other cross street an alley | 54.0 | 50.5 |
-| Tree-lined streets between plain ones | 74.2 | 66.9 |
+| Mean trip, seconds | Before | After | Driving on main roads |
+|---|---|---|---|
+| 20 x 20 grid, 800 cars | 129.0 | 126.6 | 82% to 81% |
+| 20 x 20 grid, 4,500 cars | 318.1 | 285.2 | 62% to 57% |
+| One main road and side streets | 113.4 | 91.3 | 29% to 22% |
+| Streets only | 98.9 | 85.0 | none |
+| Two halves joined by two bridges | 142.5 | 129.4 | 34% to 27% |
+| Every other cross street an alley | 56.7 | 50.3 | 30% to 23% |
+| Tree-lined streets between plain ones | 77.2 | 69.9 | 31% to 26% |
 
 | | Before | After |
 |---|---|---|
-| 4,500-car grid: trips, stuck, detours | 85,532, 11, 17,533 | 97,978, 3, 8,228 |
-| The same: trips that turn round | 2.1% | 0.4% |
-| Bridges: trips that turn round | 2.7% | 0.7% |
-| Through traffic on tree-lined streets | 35% | 24% |
-| 50k grid, three seeds of 30 minutes: trips, stuck | 122,553, 37 | 133,402, 26 |
-| 50k hand-drawn town, the same | 91,374, 0 | 89,221, 2 |
-| `--scale la`: trips, stuck | 37,729, 13 | 42,104, 18 |
-| `--scale la`: ms per tick, four alternating runs | 10.7 | 10.9 |
-| 50k grid from a cold start: ms per tick | 0.95 | 1.13 |
+| 4,500-car grid: trips, stuck, detours | 53,601, 11, 13,367 | 60,124, 6, 7,794 |
+| The same: trips that turn round | 2.8% | 0.8% |
+| 50k grid: trips, stuck | 7,849, 8 | 8,525, 2 |
+| `--scale la`: trips, stuck | 35,459, 22 | 39,213, 12 |
+
+Ticks take about 2% longer at `--scale la`, and 15 to 20% longer in the 50k grid from a cold start,
+where more cars are moving.
 
 ## Consequences
 
-- **Small towns use their main roads less.** Lights cost more than a main road's speed wins back
-  over a few blocks, so in a 7 x 5 block town the share of driving done on main roads fell from
-  47% to 32%, and side streets are busier. Trips there rose 3% (one seed).
+- **Lights on a main road are priced at 1 s though they cost about 3.** At 3 s trips are no faster
+  and small towns use their main roads half as much (15% of driving in the third row, 5% in the
+  sixth), which fills side streets and makes a main road a poor buy. At 0 s trips get slower.
+  A left turn at lights is priced at 5 s for the same reason.
 - Trips are shorter on every small network and the generated grid carries more. **The hand-drawn
   town of 50,000 cars, all streets and no main roads, completes 2% fewer.** It is full from end to
   end, so there is no better way to find, and turn costs spread its cars a little less.

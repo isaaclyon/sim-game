@@ -140,3 +140,6 @@ planned them.
   pop in and out.
 - Buses of one line keep apart: one that has caught up waits up to 20 seconds at a stop. In a quiet
   town with three buses the wait for one fell from about 3 minutes to 1.
+- Drivers now count turns, left turns, lights and standing cars when they pick a route, so they stop
+  zigzagging and rarely turn round ([ADR 0071](adrs/0071-routes-cost-what-trips-take.md)). A busy
+  test grid finishes 12% more trips. Main roads carry a little less of the driving than before.

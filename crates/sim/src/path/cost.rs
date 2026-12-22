@@ -17,7 +17,8 @@ const U_TURN_S: f32 = 30.0;
 const CROSS_S: f32 = 1.0;
 /// Getting from a side street onto or over a main road.
 const SIDE_STREET_S: f32 = 3.0;
-/// Lights, coming along the main road.
+/// Lights, coming along the main road. Less than the 3 s they cost, so that small towns still
+/// drive on their main roads; trips are as fast (ADR 0071).
 const LIGHTS_MAIN_S: f32 = 1.0;
 /// Lights, coming from a side street, which gets less of the green.
 const LIGHTS_SIDE_S: f32 = 6.0;
