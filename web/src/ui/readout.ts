@@ -3,7 +3,7 @@
 import type { RoadClass } from '../protocol';
 import { h } from './dom';
 import { dollars } from './figures';
-import type { Quote } from './hints';
+import { type Quote, ROAD_NAMES } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 
@@ -11,8 +11,6 @@ const OFFSET_PX = 18;
 /** Closer than this to the right or bottom edge, it flips to the cursor's other side. */
 const EDGE_PX = { x: 260, y: 200 };
 type Screen = { clientX: number; clientY: number };
-/** Names by `RoadClass`. */
-const NAMES = ['Street', 'Main road', 'Alley'];
 
 export class Readout {
   private readonly el: HTMLElement;
@@ -39,7 +37,7 @@ export class Readout {
     this.set(`${from}|${to}|${price}`, () => {
       const arrow = h('span', { 'aria-hidden': 'true' });
       arrow.innerHTML = iconSvg('next');
-      const road = (c: RoadClass) => h('span', {}, roadLanes(c), h('small', {}, NAMES[c]));
+      const road = (c: RoadClass) => h('span', {}, roadLanes(c), h('small', {}, ROAD_NAMES[c]));
       return [
         h('span', { class: 'change' }, road(from), arrow, road(to)),
         h('span', {}, h('b', {}, price)),

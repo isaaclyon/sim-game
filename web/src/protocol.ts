@@ -167,11 +167,13 @@ export type ToWorker =
   | { type: 'spareAgents'; agents: Float32Array };
 
 /** Road classes, matching the sim's `RoadClass` (ADR 0017). Main roads carry long
- * trips; the sim lays alleys to reach deep lots. */
+ * trips; the sim lays alleys to reach deep lots; tree-lined streets are quieter and raise land
+ * value beside them (ADR 0062). */
 export const RoadClass = {
   Street: 0,
   Main: 1,
   Alley: 2,
+  TreeLined: 3,
 } as const;
 export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
 

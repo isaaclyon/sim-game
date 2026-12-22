@@ -34,6 +34,8 @@ pub enum RoadClass {
     Main = 1,
     /// Laid by the sim to reach deep lots (ADR 0017).
     Alley = 2,
+    /// A street under trees: quieter, and the homes and shops on it are worth more (ADR 0062).
+    TreeLined = 3,
 }
 
 impl RoadClass {
@@ -42,13 +44,14 @@ impl RoadClass {
             0 => Some(Self::Street),
             1 => Some(Self::Main),
             2 => Some(Self::Alley),
+            3 => Some(Self::TreeLined),
             _ => None,
         }
     }
 
     pub fn speed(self) -> f32 {
         match self {
-            Self::Street => STREET_SPEED,
+            Self::Street | Self::TreeLined => STREET_SPEED,
             Self::Main => MAIN_SPEED,
             Self::Alley => ALLEY_SPEED,
         }

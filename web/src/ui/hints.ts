@@ -1,5 +1,5 @@
 // The one-line hint in the build menu's options row, shown while a tool is in use.
-import { type Price, type Prices, Zone } from '../protocol';
+import { type Price, type Prices, RoadClass, Zone } from '../protocol';
 import type { Tool } from './catalog';
 import { dollars } from './figures';
 
@@ -7,12 +7,21 @@ import { dollars } from './figures';
  * change to the drawn class (ADR 0048). */
 export type Quote = { cost: number | null; affordable: boolean; changes?: number } | null;
 
+/** What each road class is called on signs. */
+export const ROAD_NAMES: Record<RoadClass, string> = {
+  [RoadClass.Street]: 'Street',
+  [RoadClass.Main]: 'Main road',
+  [RoadClass.Alley]: 'Alley',
+  [RoadClass.TreeLined]: 'Tree-lined street',
+};
+
 /** Names the roads a draft would change to its class; drawing a main road only upgrades. */
-function changeText(quote: Quote, main: boolean) {
+function changeText(quote: Quote, road: RoadClass) {
   const n = quote?.changes ?? 0;
   if (!n) return '';
   const roads = n === 1 ? '1 road' : `${n} roads`;
-  return `${main ? 'Upgrades' : 'Changes'} ${roads} to ${main ? 'main road' : 'street'}. `;
+  const verb = road === RoadClass.Main ? 'Upgrades' : 'Changes';
+  return `${verb} ${roads} to ${ROAD_NAMES[road].toLowerCase()}. `;
 }
 
 /** The price alone, for the sign by the cursor: `$1,280`, or that the city is short. */
@@ -42,7 +51,7 @@ export function roadHelpText(
   tool: 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null,
   stage: keyof typeof STAGES,
   building: boolean,
-  main: boolean,
+  road: RoadClass,
   refused: boolean,
   quote: Quote,
 ) {
@@ -50,7 +59,7 @@ export function roadHelpText(
     return 'Click a highlighted road, building or power piece to remove it. Esc or right-click cancels.';
   if (!tool) return '';
   if (tool === 'upgrade')
-    return `${costText(quote)}Click a road to make it a ${main ? 'main road' : 'street'}. Esc or right-click cancels.`;
+    return `${costText(quote)}Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}. Esc or right-click cancels.`;
   if (building) return tool === 'grid' ? 'Building grid…' : 'Building road…';
   const problem = refused
     ? tool === 'continuous'
@@ -58,8 +67,10 @@ export function roadHelpText(
       : tool === 'grid'
         ? 'Nothing to build here. Move the grid off the roads in its way. '
         : 'Cannot build here. Move the end away from overlaps or short joins. '
-    : `${changeText(quote, main)}${costText(quote)}`;
-  return `${main ? 'Main road. ' : ''}${problem}${STAGES[stage]} Hold Shift to place freely. Esc or right-click cancels.`;
+    : `${changeText(quote, road)}${costText(quote)}`;
+  // The plain street goes without saying.
+  const name = road === RoadClass.Street ? '' : `${ROAD_NAMES[road]}. `;
+  return `${name}${problem}${STAGES[stage]} Hold Shift to place freely. Esc or right-click cancels.`;
 }
 
 /** Help for the zone brushes; empty when none is active. */

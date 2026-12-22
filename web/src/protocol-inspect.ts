@@ -21,6 +21,8 @@ export const Site = {
   Air: 16,
   Noise: 32,
   Ground: 64,
+  /** Its street is tree-lined (ADR 0062). */
+  Trees: 128,
 } as const;
 
 /** A building, named by its ID and original use; 7 and 8 are the placed schools. */

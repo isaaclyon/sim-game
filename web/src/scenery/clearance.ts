@@ -1,9 +1,8 @@
 // Where decorative scenery must give way: near roads, on zoned land and inside lots.
 import { inside, type Pt } from '../building-kit/polygon.ts';
+import { roadHalfWidth } from '../road-widths.ts';
 
 const BUCKET = 48;
-/** Asphalt half-widths by `RoadClass` (street, main, alley), as drawn. */
-const HALF = [4, 6, 4];
 /** Roads are indexed this far past their edges, the widest margin callers ask about. */
 const REACH = 12;
 /** One number per bucket; distinct while bucket coordinates stay within ±2^19 (25,000 km). */
@@ -22,7 +21,7 @@ export class Clearance {
     this.roads.clear();
     for (let i = 0; i < segments.length; i += 5) {
       const [ax, ay, bx, by] = segments.subarray(i, i + 4);
-      const pad = (HALF[segments[i + 4]] ?? HALF[0]) + REACH;
+      const pad = roadHalfWidth(segments[i + 4]) + REACH;
       const [x0, x1] = [Math.min(ax, bx) - pad, Math.max(ax, bx) + pad];
       const [y0, y1] = [Math.min(ay, by) - pad, Math.max(ay, by) + pad];
       for (let x = Math.floor(x0 / BUCKET); x <= Math.floor(x1 / BUCKET); x++)
@@ -89,7 +88,7 @@ export class Clearance {
       for (let y = Math.floor(box[1] / BUCKET); y <= Math.floor(box[3] / BUCKET); y++)
         for (const i of this.roads.get(key(x, y)) ?? []) {
           // A millimetre more than rounding could need.
-          const pad = (HALF[s[i + 4]] ?? HALF[0]) + margin + 1e-3;
+          const pad = roadHalfWidth(s[i + 4]) + margin + 1e-3;
           if (
             Math.max(s[i], s[i + 2]) + pad >= box[0] &&
             Math.min(s[i], s[i + 2]) - pad <= box[2] &&
@@ -113,7 +112,7 @@ export class Clearance {
     const [ax, ay, bx, by] = [s[i], s[i + 1], s[i + 2], s[i + 3]];
     const [dx, dy] = [bx - ax, by - ay];
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(x - ax - dx * t, y - ay - dy * t) - (HALF[s[i + 4]] ?? HALF[0]);
+    return Math.hypot(x - ax - dx * t, y - ay - dy * t) - roadHalfWidth(s[i + 4]);
   }
 
   private zoneAt(x: number, y: number): number {

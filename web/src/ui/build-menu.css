@@ -215,6 +215,11 @@
   height: 5px;
   background: #d9d3c5;
 }
+.lanes .trees {
+  flex: none;
+  height: 11px;
+  background: radial-gradient(circle, #5f8f4e 0 4px, transparent 4.5px) center / 13px 11px #d9d3c5;
+}
 .lanes .line::before,
 .lanes .middle::before {
   content: "";
@@ -232,10 +237,11 @@
 }
 /* A village's roads are trodden earth with grass verges (ADR 0059). */
 .lanes.dirt i {
-  background: #a08766;
+  background-color: #a08766;
 }
-.lanes.dirt .kerb {
-  background: #b7ad84;
+.lanes.dirt .kerb,
+.lanes.dirt .trees {
+  background-color: #b7ad84;
 }
 .lanes.dirt i::before {
   display: none;

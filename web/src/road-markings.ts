@@ -1,11 +1,12 @@
 // Lane paint by road class, display only. Every sim road is two-way with one lane each side
 // (lane centres at ±2 m), so the paint says which class a road is:
 // - main road: double solid yellow centre line, white edge lines where the shoulder starts;
-// - street: one dashed yellow centre line;
+// - street, tree-lined or not: one dashed yellow centre line;
 // - alley: no paint.
 // Paint stops short of junctions where three or more roads meet, so crossings read as open.
 import * as THREE from 'three';
 import { MARKINGS } from './palette.ts';
+import { roadHalfWidth } from './road-widths.ts';
 
 const LINE = 0.15;
 const EDGE_LINE = 0.2;
@@ -15,12 +16,10 @@ const EDGE = 4.1;
 const DASH = 3;
 const DASH_PERIOD = 9;
 /** Matches the junction pads in road-geometry.ts: the widest road's half-width, circumscribed. */
-const MAIN_HALF = 6;
-const STREET_HALF = 4;
 const PAD_SIDES = 12;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
-const STREET = 0;
 const MAIN = 1;
+const ALLEY = 2;
 
 const CENTRE = new THREE.Color(MARKINGS.centre);
 const EDGE_PAINT = new THREE.Color(MARKINGS.edge);
@@ -33,7 +32,7 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
   // Junction radius per shared endpoint where three or more segments meet.
   const ends = new Map<string, { count: number; half: number }>();
   for (let i = 0; i < segments.length; i += 5) {
-    const half = segments[i + 4] === MAIN ? MAIN_HALF : STREET_HALF;
+    const half = roadHalfWidth(segments[i + 4]);
     for (const k of [0, 2]) {
       const key = `${segments[i + k]},${segments[i + k + 1]}`;
       const e = ends.get(key) ?? { count: 0, half: 0 };
@@ -57,7 +56,7 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
     const start = continues ? chain : 0;
     chain = start + length;
     last = [bx, bz, cls];
-    if (length === 0 || (cls !== MAIN && cls !== STREET)) continue;
+    if (length === 0 || cls === ALLEY) continue;
     const ux = (bx - ax) / length;
     const uz = (bz - az) / length;
     const t0 = trim(ax, az);

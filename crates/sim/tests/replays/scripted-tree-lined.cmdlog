@@ -1,0 +1,15 @@
+# Scripted (ADR 0062): a village draws tree-lined streets beside plain ones, plants trees along
+# one street by click, takes them off another, and undoes that.
+sim-game command log 1
+seed 4
+map 20 20
+0 road 0 0 240 0 treelined
+0 road 0 120 240 120 street
+0 road 0 0 0 120 treelined
+0 road 240 0 240 120 street
+5 class 120 120 treelined
+10 class 0 60 street
+20 undo
+30 fill 120 60 residential-low
+end 6000
+expect hash d9cb0798ee21a13c population 47 buildings 21 trips 0

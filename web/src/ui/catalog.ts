@@ -158,7 +158,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'roads',
     label: 'Roads',
-    tip: 'Streets and main roads',
+    tip: 'Streets, tree-lined streets and main roads',
     icon: { kind: 'icon', name: 'roads' },
     noun: 'road',
     items: [
@@ -169,6 +169,14 @@ export const CATEGORIES: Category[] = [
         tip: 'Two lanes for homes and shops. R starts a straight road.',
         picture: { kind: 'road', roadClass: RoadClass.Street },
         tool: { kind: 'road', roadClass: RoadClass.Street },
+      },
+      {
+        id: 'tree-lined-street',
+        group: 'Local',
+        label: 'Tree-lined street',
+        tip: 'Two lanes under trees: half the traffic noise, and dearer land for the lots on it.',
+        picture: { kind: 'road', roadClass: RoadClass.TreeLined },
+        tool: { kind: 'road', roadClass: RoadClass.TreeLined },
       },
       {
         id: 'main-road',

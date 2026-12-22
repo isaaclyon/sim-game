@@ -1,13 +1,7 @@
 import * as THREE from 'three';
-import type { RoadClass } from './protocol';
+import { roadHalfWidth } from './road-widths.ts';
 
-// Two lane centres at ±2 m, 2 m wide cars, plus 1 m of shoulder on each side.
-const HALF_WIDTH = 4;
-// Main roads have the same two lanes but wide shoulders, so they read as main roads.
-const MAIN_HALF_WIDTH = 6;
 const PAD_SIDES = 12;
-// `RoadClass.Main`, inlined so this module loads in Node tests without a bundler.
-const MAIN: RoadClass = 1;
 
 /** Flat asphalt ribbons and shared-endpoint pads from `[ax, ay, bx, by, class]`.
  * This is display geometry only; the sim remains responsible for joining roads.
@@ -44,7 +38,7 @@ export function buildRoadGeometry(
     const dz = bz - az;
     const length = Math.hypot(dx, dz);
     if (length === 0) continue;
-    const half = (cls === MAIN ? MAIN_HALF_WIDTH : HALF_WIDTH) + extra;
+    const half = roadHalfWidth(cls) + extra;
     const nx = (-dz / length) * half;
     const nz = (dx / length) * half;
     // Counterclockwise from above: front faces point toward world +y.

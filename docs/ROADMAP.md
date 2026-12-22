@@ -395,6 +395,24 @@ bar figures, whose details now sit on their boards.
 Done when: a new player builds a street, homes, work and power without help, and someone looking
 at a grown town can say what it needs next and where.
 
+## M4.8 – Road types
+
+More kinds of road, so the player can fix traffic and shape neighbourhoods. Multi-lane main
+roads move here from M7; highways and interchanges stay there.
+
+1. **Tree-lined street: implemented; awaiting the browser playtest.** Half the traffic noise and
+   dearer land for the lots on it, for a higher price, from the village era
+   ([ADR 0062](adrs/0062-tree-lined-streets.md)).
+2. **Four-lane main roads.** Main roads get the two lanes each way they are drawn with in the
+   road board. Cars pick a lane as they enter, by their next turn and the shorter queue. No lane
+   changes mid-road at first. **ADR** first.
+3. **One-way streets**, from the town era. Cars follow the direction drawn, walkers go both ways.
+   A street that leaves buildings no way in or out by car can be built, with a warning. **ADR**
+   first.
+
+Done when: a jammed main road clears after an upgrade, and a player picks a street type for
+what will stand beside it.
+
 ## M5 – A game loop
 
 Goals and consequences, kept light so they don't crowd out building.
@@ -588,7 +606,7 @@ councilor for a new district is happy with what they build.
 - Reach the scale target in ADR 0012: a Los Angeles-sized city at rush hour (about 250k cars
   driving) at 10x speed, measured with `traffic_bench --scale la`. Culled or delta snapshots,
   shader-side vehicle interpolation, wasm threads if a profile calls for them (ADR 0002).
-- Multi-lane roads and lane changes, highways and interchanges.
+- Lane changes, highways and interchanges.
 - Electron or Tauri wrapper, settings menu, keybinding options.
 - Steam page, achievements, workshop (only if mods are in scope). **ADR** for mod support.
 

@@ -408,13 +408,12 @@ export class RoadTool {
           : this.needsControl() && n === 1
             ? 'control'
             : 'end';
-    const main = this.roadClass === RoadClass.Main;
     const building = this.pendingBuild !== null;
     this.el.help.textContent = roadHelpText(
       this.mode,
       stage,
       building,
-      main,
+      this.roadClass,
       this.refused,
       this.quote,
     );
