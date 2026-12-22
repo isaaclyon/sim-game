@@ -1,7 +1,7 @@
 # 0062. Tree-lined streets are a road class
 
 - Status: Accepted; implemented
-- Date: 2026-12-22
+- Date: 2026-12-21
 - Extends: [0017](0017-road-classes-and-main-road-routing.md) and
   [0060](0060-land-value-starts-halfway-and-sets-taxes.md)
 

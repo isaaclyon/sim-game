@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Clearance } from '../src/scenery/clearance.ts';
-import { avenueTrees, streetTrees } from '../src/scenery/trees.ts';
+import { avenueTrees, streetTrees, TreeLayer } from '../src/scenery/trees.ts';
 import { placeStreetlights } from '../src/streetlights.ts';
 
 const [STREET, TREE_LINED] = [0, 3];
@@ -43,5 +43,36 @@ test('trees keep out of the lamps and off crossing roads', () => {
     assert.ok(Math.abs(t.x) > 4.9, `tree on the crossing at ${t.x}`);
     for (let i = 0; i < lamps.length; i += 3)
       assert.ok(Math.hypot(t.x - lamps[i], t.y - lamps[i + 1]) > 3);
+  }
+});
+
+test('streets that meet do not plant two trees in one place', () => {
+  const legs = [-120, 0, 0, 0, TREE_LINED, 0, 0, 120, 0, TREE_LINED];
+  legs.push(0, -120, 0, 0, TREE_LINED, 0, 0, 0, 120, TREE_LINED);
+  for (const segments of [legs, legs.slice(5, 15)]) {
+    const { trees } = place(segments);
+    assert.ok(trees.length > 20);
+    for (const [i, a] of trees.entries())
+      for (const b of trees.slice(i + 1)) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 5);
+  }
+});
+
+test('every tree is drawn, however many there are', () => {
+  const layer = new TreeLayer();
+  const forest = (n) =>
+    Array.from({ length: n }, (_, x) => ({
+      x,
+      y: 0,
+      kind: x % 4 ? 'street' : 'conifer',
+      scale: 1,
+    }));
+  for (const n of [0, 100, 40000, 100]) {
+    layer.set(forest(n));
+    const counts = layer.group.children.map((m) => m.count).sort((a, b) => a - b);
+    const conifers = Math.ceil(n / 4);
+    assert.deepEqual(
+      counts,
+      [n, n - conifers, conifers * 2].sort((a, b) => a - b),
+    );
   }
 });

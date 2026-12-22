@@ -41,7 +41,7 @@ export class Scenery {
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     this.group.add(this.fields);
     this.wild = wildTrees(land);
-    this.trees = new TreeLayer(this.wild.length + 20000);
+    this.trees = new TreeLayer();
     this.group.add(this.trees.group);
     this.dirty = true;
   }
