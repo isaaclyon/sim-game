@@ -458,6 +458,7 @@ impl World {
         self.plan_paths();
         self.tick_transit();
         self.enter_lanes();
+        self.mark_crossings();
         self.junctions
             .update_signals(&self.roads, &self.traffic, &self.agents, self.cfg.dt);
         self.advance_walkers();

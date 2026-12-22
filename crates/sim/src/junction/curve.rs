@@ -35,6 +35,13 @@ const TIGHTEST: f32 = 3.0;
 const SWING: f32 = 0.67;
 /// Turns sharper than this, radians, are hairpins.
 const HAIRPIN: f32 = 1.8;
+/// Left turns between these, radians, take someone on foot across two roads, one at a time.
+const CORNER_FROM: f32 = 0.6;
+const CORNER_TO: f32 = 2.7;
+/// The corner between is at least this far from the first one, metres...
+const CORNER_LEAST: f32 = 1.0;
+/// ...and at most this far past the node, metres.
+const CORNER_PAST: f32 = 9.0;
 /// Headings and offsets closer than this, radians and metres, count as going straight on.
 const STRAIGHT: f32 = 0.02;
 const LEVEL: f32 = 0.1;
@@ -136,6 +143,9 @@ pub struct Curve {
     before: f32,
     after: f32,
     lane_len: f32,
+    /// Someone on foot or on a bike turning left goes by way of this corner, crossing one road
+    /// and then the other.
+    corner: Option<Point>,
     /// How far the heading turns, radians, -π to π, left positive.
     angle: f32,
 }
@@ -161,6 +171,13 @@ impl Curve {
             net.lane_heading(b.lane, after),
         );
         let angle = (h1 - h0 + PI).rem_euclid(TAU) - PI;
+        let corner = (a.radius == 0.0 && (CORNER_FROM..CORNER_TO).contains(&angle)).then(|| {
+            let across = (p3.0 - p0.0) * h1.sin() - (p3.1 - p0.1) * h1.cos();
+            // Off the first kerb, where they wait for the other light, and not off down the
+            // road where the two meet at a sharp angle.
+            let d = (across / angle.sin()).clamp(CORNER_LEAST, before + CORNER_PAST);
+            (p0.0 + h0.cos() * d, p0.1 + h0.sin() * d)
+        });
         // The handles that make a cubic closest to a circular arc.
         let reach = (p3.0 - p0.0).hypot(p3.1 - p0.1) / (3.0 * (angle / 4.0).cos().powi(2));
         // Round a hairpin the two lanes all but touch: a car swings out into the junction.
@@ -179,6 +196,7 @@ impl Curve {
             before,
             after,
             lane_len,
+            corner,
             angle,
         })
     }
@@ -214,17 +232,28 @@ impl Curve {
     }
 
     pub fn length(&self) -> f32 {
-        self.measure()[PIECES]
+        let [first, second] = self.halves();
+        first + second
+    }
+
+    /// Lengths of the parts driven or walked on each lane.
+    fn halves(&self) -> [f32; 2] {
+        let apart = |a: Point, b: Point| (a.0 - b.0).hypot(a.1 - b.1);
+        match self.corner {
+            Some(c) => [apart(self.points[0], c), apart(c, self.points[3])],
+            None => [self.measure()[PIECES] / 2.0; 2],
+        }
     }
 
     /// What the curve means for driving it.
     pub fn way(&self, open: bool) -> Way {
-        let length = self.length();
+        let [first, second] = self.halves();
+        let length = first + second;
         let bend = (CORNERING * length / self.angle.abs().max(1e-3)).sqrt();
         Way {
             from: self.lane_len - self.before,
-            end: self.lane_len - (self.before - length / 2.0).max(0.0),
-            entry: (self.after - length / 2.0).max(0.0),
+            end: self.lane_len - (self.before - first).max(0.0),
+            entry: (self.after - second).max(0.0),
             speed: bend.max(SLOWEST_TURN),
             open,
         }
@@ -240,6 +269,20 @@ impl Curve {
             pos <= from
         } {
             return None;
+        }
+        if let Some(corner) = self.corner {
+            let [first, second] = self.halves();
+            let (a, b, share) = if arrived {
+                let entry = (self.after - second).max(0.0);
+                let share = (pos - entry) / (self.after - entry).max(1e-3);
+                (corner, self.points[3], share)
+            } else {
+                let share = (pos - from) / first.min(self.before).max(1e-3);
+                (self.points[0], corner, share)
+            };
+            let share = share.clamp(0.0, 1.0);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            return Some([a.0 + dx * share, a.1 + dy * share, dy.atan2(dx)]);
         }
         let table = self.measure();
         let half = table[PIECES] / 2.0;

@@ -2,7 +2,7 @@
 
 use super::{Junctions, Turn, next_lane, reverse, ticks};
 use crate::agents::Agents;
-use crate::road::{LaneId, NodeId, RoadNetwork};
+use crate::road::{NodeId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
 
 const MIN_GREEN_S: f32 = 8.0;
@@ -31,6 +31,7 @@ impl Junctions {
             let node = self.signals[i];
             let n = node as usize;
             self.elapsed[n] += 1;
+            self.closing[n] = false;
             let elapsed = self.elapsed[n];
             let g = self.phase[n];
             let groups = self.groups[n];
@@ -55,8 +56,13 @@ impl Junctions {
             else {
                 continue; // Nobody else is waiting: rest in green.
             };
-            let extend = self.demand(net, traffic, agents, node, g, GAP_OUT_S, dt);
+            // Not walkers of this group: one kept from starting now waits for its next green.
+            let extend = self.cars_coming(net, traffic, agents, node, g, GAP_OUT_S, dt);
             if extend && elapsed < ticks(MAX_GREEN_S, dt) {
+                continue;
+            }
+            if self.walkers_on[n] {
+                self.closing[n] = true;
                 continue;
             }
             if self.left_starved(net, traffic, agents, node, g, dt) {
@@ -76,21 +82,6 @@ impl Junctions {
         }
     }
 
-    /// Whether a walker on the sidewalk of `lane` may cross at the node it leads to. Walkers
-    /// cross with parallel traffic: at a signal only while `lane`'s own group has a plain
-    /// green. Other junctions never hold walkers, and cars do not yield to them (ADR 0026).
-    pub fn walk_allowed(&self, net: &RoadNetwork, lane: LaneId) -> bool {
-        let n = net.lane_to[lane as usize] as usize;
-        self.control[n] != super::Control::Signal
-            || (self.group[lane as usize] == self.phase[n] && !self.protected[n])
-    }
-
-    /// A walker waits to cross from `lane`: its group calls for a green like a waiting car.
-    pub fn call_walk(&mut self, net: &RoadNetwork, lane: LaneId) {
-        let n = net.lane_to[lane as usize] as usize;
-        self.walk_call[n] |= group_bit(self.group[lane as usize]);
-    }
-
     /// Arriving tracks of signal group `group` at `node`.
     fn group_tracks<'a>(
         &'a self,
@@ -105,9 +96,8 @@ impl Junctions {
             .flat_map(|l| Track::of(net, l))
     }
 
-    /// True if a car on `group` will reach its stop line within `horizon` seconds and has
-    /// somewhere to go. Green for a car whose exit is full would be wasted.
-    #[allow(clippy::too_many_arguments)] // Read-only context, then which cars to ask about.
+    /// Whether anyone, in a car or on foot, wants `group` to go; `horizon` as `cars_coming`.
+    #[allow(clippy::too_many_arguments)] // As `cars_coming`.
     fn demand(
         &self,
         net: &RoadNetwork,
@@ -118,9 +108,23 @@ impl Junctions {
         horizon: f32,
         dt: f32,
     ) -> bool {
-        if self.walk_call[node as usize] & group_bit(group) != 0 {
-            return true;
-        }
+        self.walk_call[node as usize] & group_bit(group) != 0
+            || self.cars_coming(net, traffic, agents, node, group, horizon, dt)
+    }
+
+    /// True if a car on `group` will reach its stop line within `horizon` seconds and has
+    /// somewhere to go. Green for a car whose exit is full would be wasted.
+    #[allow(clippy::too_many_arguments)] // Read-only context, then which cars to ask about.
+    fn cars_coming(
+        &self,
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        node: NodeId,
+        group: u8,
+        horizon: f32,
+        dt: f32,
+    ) -> bool {
         self.group_tracks(net, node, group).any(|track| {
             traffic.waiting(track, agents).is_some_and(|b| {
                 (self.stop[track.lane as usize] - agents.pos[b as usize])
@@ -219,6 +223,6 @@ impl Junctions {
 }
 
 /// A signal group's bit in `walk_call`. Nodes with more than 32 approaches share the top bit.
-fn group_bit(group: u8) -> u32 {
+pub(super) fn group_bit(group: u8) -> u32 {
     1 << group.min(31)
 }

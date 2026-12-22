@@ -23,6 +23,7 @@ mod signal;
 #[cfg(test)]
 mod tests;
 mod track;
+mod walk;
 
 pub use curve::{Along, Curve, Way};
 pub use track::TRACK_PATIENCE_S;
@@ -126,6 +127,14 @@ pub struct Junctions {
     crossings: Vec<Vec<Crossing>>,
     /// Signal groups that walkers are waiting to cross with, one bit per group (ADR 0026).
     walk_call: Vec<u32>,
+    /// Whether someone on foot or on a bike is out on the crossing. The light does not
+    /// change under them. Worked out every tick before signals, not saved.
+    #[serde(skip)]
+    walkers_on: Vec<bool>,
+    /// Whether the green is only waiting for them to clear, so nobody else may start. Worked
+    /// out every tick before walkers move, not saved.
+    #[serde(skip)]
+    closing: Vec<bool>,
     /// Signalised nodes in id order.
     signals: Vec<NodeId>,
 }
@@ -241,6 +250,8 @@ impl Junctions {
         self.elapsed.resize(nodes, 0);
         self.crossings.resize_with(nodes, Vec::new);
         self.walk_call.resize(nodes, 0);
+        self.walkers_on.resize(nodes, false);
+        self.closing.resize(nodes, false);
         for n in 0..nodes {
             let kept = old_control.get(n) == Some(&Control::Signal)
                 && self.control[n] == Control::Signal

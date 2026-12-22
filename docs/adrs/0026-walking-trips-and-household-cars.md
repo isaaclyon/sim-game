@@ -37,6 +37,9 @@ were planned for M3; this pulls a simple version into M2.
 - **Walkers obey signals; cars ignore walkers.** At a signalised junction, a walker continues
   only while the approach it arrives on has green, crossing with parallel traffic. Other
   junctions do not hold walkers. Junction reservations and conflict points are unchanged.
+  *Amended 2026-12-22:* a green ends only once everyone who started across on it is clear, and
+  nobody else starts while it waits for them. Turning left crosses one road, then waits on the
+  corner for the light to cross the other. Turning right crosses nothing and never waits.
 - **Failures and edits follow ADR 0021.** A walk with no route retries from the activity
   location. Road edits that remove part of a walker's route restart it from there. A car out
   at a demolished building returns home with its owner; relocating households keep their cars.

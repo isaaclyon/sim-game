@@ -1,6 +1,8 @@
 //! Walking trips and household cars (ADR 0026).
 use super::*;
 use crate::agents::AgentState;
+use crate::junction::Turn;
+use crate::road::LaneId;
 use crate::road::{RoadClass, RoadNetwork};
 use crate::world::SNAPSHOT_STRIDE;
 
@@ -163,6 +165,20 @@ fn road_edit_on_a_walk_restarts_it_from_the_last_place() {
     assert_eq!(w.totals.despawned_by_edit, 0, "walkers are not cars");
 }
 
+fn straight_on(w: &World, lane: LaneId) -> LaneId {
+    let out = w.roads.out_lanes(w.roads.lane_to[lane as usize]);
+    *out.iter()
+        .find(|&&l| w.junctions.turn(lane, l) == Turn::Straight)
+        .unwrap()
+}
+
+/// Whether someone walking along `lane` may go straight on.
+fn may_cross(w: &World, lane: LaneId) -> bool {
+    let lights = w.junctions.crossings(&w.roads, lane, straight_on(w, lane));
+    let node = w.roads.lane_to[lane as usize];
+    w.junctions.walk_allowed(node, lights.first)
+}
+
 /// A walker on a red approach of a signalised cross waits at the stop line, calls for a
 /// green although no car is waiting, and crosses once it comes.
 #[test]
@@ -188,9 +204,9 @@ fn walkers_wait_at_red_signals_and_call_for_green() {
     let lane = out
         .iter()
         .map(|&l| l ^ 1)
-        .find(|&l| !w.junctions.walk_allowed(&w.roads, l))
+        .find(|&l| !may_cross(&w, l))
         .expect("one approach starts red");
-    let next = *out.iter().find(|&&l| l != lane ^ 1).unwrap();
+    let next = straight_on(&w, lane);
     let a = w.agents.push(centre) as usize;
     w.agents.citizen[a] = Some(c);
     w.citizens.agent[c as usize] = Some(a as u32);
@@ -213,10 +229,7 @@ fn walkers_wait_at_red_signals_and_call_for_green() {
         w.tick();
         // Signals change before walkers move, so the light after the tick is the one obeyed.
         if w.agents.lane[a] == next || w.agents.pos[a] > stop {
-            assert!(
-                w.junctions.walk_allowed(&w.roads, lane),
-                "crossed on green only"
-            );
+            assert!(may_cross(&w, lane), "crossed on green only");
             crossed = true;
             break;
         }

@@ -12,6 +12,10 @@ use crate::traffic::{SPACING, Track, Traffic};
 const MAX_GAP_S: f32 = 4.0;
 const MIN_GAP_S: f32 = 1.0;
 const PATIENCE_S: f32 = 20.0;
+/// How long a car on a smaller road waits before traffic on a bigger one stops to let it in,
+/// seconds. Longer than `PATIENCE_S`, or a busy main road keeps stopping for its side streets;
+/// well under `Config::stuck_limit_s`, or they never empty.
+const SIDE_PATIENCE_S: f32 = 40.0;
 /// An exit lane whose last car moves at least this fast, m/s, is flowing.
 const MOVING: f32 = 3.0;
 
@@ -137,6 +141,7 @@ impl Junctions {
         let patience = (waited as f32 * dt / PATIENCE_S).min(1.0);
         let gap = MAX_GAP_S - (MAX_GAP_S - MIN_GAP_S) * patience;
         let patience_ticks = ticks(PATIENCE_S, dt);
+        let side_patience_ticks = ticks(SIDE_PATIENCE_S, dt);
         let others = net.out_lanes(node).iter().map(|&out| reverse(out));
         for beside in others.flat_map(|l| Track::of(net, l)) {
             if beside == from {
@@ -169,8 +174,15 @@ impl Junctions {
             // A car that has waited past its patience at the line gets the right of way over
             // anyone who has waited less (lights still apply). Otherwise a steady stream on a
             // priority movement keeps the junction reserved and the waiting car never gets in.
+            let from_smaller = self.control[n] == Control::Priority
+                && net.lane_class(other).speed() < net.lane_class(lane).speed();
+            let enough = if from_smaller {
+                side_patience_ticks
+            } else {
+                patience_ticks
+            };
             let starving = at_line
-                && b_waited as u32 >= patience_ticks
+                && b_waited as u32 >= enough
                 && b_waited > waited
                 && self.light(node, other, self.turn(other, b_next)) != Light::Red;
             // Side by side on one approach, the car that keeps its track goes first.
