@@ -8,7 +8,8 @@ use crate::block::{LotPlan, Rect};
 use crate::geometry::Point;
 use crate::road::RoadId;
 use crate::zone::{Zone, ZoneGrid};
-use serde::{Deserialize, Serialize};
+use serde::de::{SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// A recut lot whose front and outline points all lie this close to an old lot's keeps its id,
 /// metres.
@@ -16,6 +17,67 @@ const SAME_OUTLINE: f32 = 0.01;
 
 pub type LotId = u32;
 const NO_LOT: LotId = LotId::MAX;
+/// Consecutive cells in one lazily allocated page of the reverse index.
+const PAGE: usize = 128;
+
+#[derive(Default)]
+struct Owners {
+    pages: Vec<Option<Box<[LotId; PAGE]>>>,
+    /// Nonzero only between decoding a pre-v15 save and rebuilding the index.
+    legacy_len: usize,
+}
+
+impl Owners {
+    fn get(&self, cell: usize) -> LotId {
+        self.pages
+            .get(cell / PAGE)
+            .and_then(Option::as_ref)
+            .map_or(NO_LOT, |page| page[cell % PAGE])
+    }
+
+    fn set(&mut self, cell: usize, lot: LotId) {
+        let p = cell / PAGE;
+        if p >= self.pages.len() {
+            self.pages.resize_with(p + 1, || None);
+        }
+        let page = self.pages[p].get_or_insert_with(|| Box::new([NO_LOT; PAGE]));
+        page[cell % PAGE] = lot;
+    }
+}
+
+// The old wire slot is an empty sequence in new saves. Read v12–14 one
+// cell at a time: even a temporary dense Vec would raise the WASM heap's
+// high-water mark by a full map, and WASM can't shrink it afterwards.
+impl Serialize for Owners {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_seq((0..self.legacy_len).map(|i| self.get(i)))
+    }
+}
+
+impl<'de> Deserialize<'de> for Owners {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        struct Cells;
+        impl<'de> Visitor<'de> for Cells {
+            type Value = Owners;
+
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a sequence of lot owners")
+            }
+
+            fn visit_seq<A: SeqAccess<'de>>(self, mut cells: A) -> Result<Owners, A::Error> {
+                let mut owners = Owners::default();
+                while let Some(id) = cells.next_element::<LotId>()? {
+                    if id != NO_LOT {
+                        owners.set(owners.legacy_len, id);
+                    }
+                    owners.legacy_len += 1;
+                }
+                Ok(owners)
+            }
+        }
+        d.deserialize_seq(Cells)
+    }
+}
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Lots {
@@ -38,8 +100,8 @@ pub struct Lots {
     // CSR: lot l owns cells[cell_start[l]..cell_start[l + 1]].
     cell_start: Vec<u32>,
     cells: Vec<u32>,
-    /// Owning lot per zone cell, `NO_LOT` if none. Empty until the first lot is cut.
-    owner: Vec<LotId>,
+    /// Reverse of active lots' cell lists (ADR 0063).
+    owner: Owners,
     /// Bumped on every change so the frontend knows when to redraw.
     pub version: u32,
 }
@@ -75,10 +137,8 @@ impl Lots {
 
     /// The active lot owning zone cell `index`.
     pub fn owner(&self, index: u32) -> Option<LotId> {
-        self.owner
-            .get(index as usize)
-            .copied()
-            .filter(|&l| l != NO_LOT)
+        let id = self.owner.get(index as usize);
+        (id != NO_LOT).then_some(id)
     }
 
     /// The most common zone among the lot's cells; ties go to the lower zone value.
@@ -128,27 +188,24 @@ impl Lots {
         );
         for i in start..end {
             let cell = self.cells[i] as usize;
-            if self.owner[cell] == lot {
-                self.owner[cell] = NO_LOT;
+            if self.owner.get(cell) == lot {
+                self.owner.set(cell, NO_LOT);
             }
         }
     }
 
     /// Appends a lot unless one of its cells already has one. Returns whether it was added.
-    pub(crate) fn push(&mut self, plan: LotPlan, block: Rect, grid_cells: usize) -> bool {
-        if self.owner.is_empty() {
-            self.owner = vec![NO_LOT; grid_cells];
-        }
+    pub(crate) fn push(&mut self, plan: LotPlan, block: Rect) -> bool {
         if self.cell_start.is_empty() {
             self.cell_start.push(0);
             self.outline_start.push(0);
         }
-        if plan.cells.iter().any(|&c| self.owner[c as usize] != NO_LOT) {
+        if plan.cells.iter().any(|&c| self.owner(c).is_some()) {
             return false;
         }
         let id = self.active.len() as LotId;
         for &c in &plan.cells {
-            self.owner[c as usize] = id;
+            self.owner.set(c as usize, id);
         }
         self.road.push(plan.road);
         self.frontage.push(plan.frontage);
@@ -197,12 +254,73 @@ impl Lots {
         below(&self.cells, grid_cells, "lot cell ids")?;
         below(&self.road, roads, "lot roads")?;
         ensure(
-            self.owner.is_empty() || self.owner.len() == grid_cells,
+            self.owner.legacy_len == 0 || self.owner.legacy_len == grid_cells,
             "cell owners",
-        )?;
-        ensure(
-            self.owner.iter().all(|&l| l == NO_LOT || (l as usize) < n),
-            "cell owner ids",
         )
+    }
+
+    /// Only after checking the offsets and cell IDs. Retired lots can overlap their successors.
+    pub(crate) fn restore_owners(&mut self, legacy: bool) -> crate::check::Check {
+        use crate::check::ensure;
+        let dense = self.owner.legacy_len > 0;
+        ensure(dense == (legacy && !self.is_empty()), "cell owners")?;
+        let mut owners = Owners::default();
+        for lot in self.active_lots() {
+            for &cell in self.cells(lot) {
+                let c = cell as usize;
+                ensure(owners.get(c) == NO_LOT, "overlapping lots")?;
+                owners.set(c, lot);
+            }
+        }
+        // Both indexes were built from scratch, so only occupied pages exist.
+        ensure(!dense || self.owner.pages == owners.pages, "cell owner ids")?;
+        self.owner = owners;
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn save_dense_owners(&mut self, cells: usize) {
+        self.owner.legacy_len = cells;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn owner_pages_are_sparse_and_retired_lots_do_not_reclaim_cells() {
+        let mut lots = Lots::default();
+        let block = [0., 0., 100., 100.];
+        let plan = || LotPlan {
+            road: 0,
+            frontage: 10.,
+            front: (0., 0.),
+            facing: (0., 1.),
+            outline: vec![(0., 0.), (10., 0.), (10., 10.)],
+            cells: vec![127, 128, 1_000_000],
+        };
+        assert!(lots.push(plan(), block));
+        assert_eq!(lots.owner.pages.iter().flatten().count(), 3);
+        assert_eq!(lots.owner(500_000), None);
+        assert_eq!(lots.owner(u32::MAX), None);
+        assert!(!lots.push(plan(), block));
+        lots.retire(0);
+        assert_eq!(lots.owner(128), None);
+        assert!(lots.push(plan(), block));
+        let mut restored: Lots =
+            postcard::from_bytes(&postcard::to_allocvec(&lots).unwrap()).unwrap();
+        restored.check(1_000_001, 1).unwrap();
+        restored.restore_owners(false).unwrap();
+        assert_eq!(restored.owner(127), Some(1));
+        assert_eq!(restored.owner(128), Some(1));
+        assert_eq!(restored.owner(1_000_000), Some(1));
+        // A well-shaped old grid must still agree with the active lot IDs.
+        restored.save_dense_owners(1_000_001);
+        restored.owner.set(128, 0);
+        assert_eq!(restored.restore_owners(true), Err("cell owner ids"));
+        restored.save_dense_owners(0);
+        restored.active[0] = true;
+        assert_eq!(restored.restore_owners(false), Err("overlapping lots"));
     }
 }

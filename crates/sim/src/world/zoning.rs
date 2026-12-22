@@ -198,7 +198,7 @@ impl World {
                 .filter(|&&c| self.zones.zone(c) != Zone::None)
                 .count();
             if zoned > 0 && 2 * zoned >= plan.cells.len() {
-                changed |= self.lots.push(plan, br, self.zones.cells.len());
+                changed |= self.lots.push(plan, br);
             }
         }
         if changed {
