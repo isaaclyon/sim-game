@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { dropArrayOnUpload, MeshBuilder } from './building-kit/mesh.ts';
 import { roadHalfWidth } from './road-widths.ts';
+import { PointTiles, type SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
 
 /** Metres between lamps along a road, alternating sides, by class: street, main road, alley,
@@ -77,11 +78,12 @@ export function LAMP_POST(): THREE.BufferGeometry {
 }
 
 /** A flat fan under the lens, bright in the middle and black (adds nothing) at the rim. */
-export function LIGHT_POOL(): THREE.BufferGeometry {
-  const sides = 24;
+export function LIGHT_POOL(far = false): THREE.BufferGeometry {
+  const sides = far ? 10 : 24;
+  const steps = far ? 3 : 8;
   // Brightness falls off with the square of the distance left to the rim: a long, soft edge.
-  const rings = Array.from({ length: 9 }, (_, k): [number, number] => {
-    const f = k / 8;
+  const rings = Array.from({ length: steps + 1 }, (_, k): [number, number] => {
+    const f = k / steps;
     return [POOL_RADIUS * f, (1 - f) ** 2];
   });
   const at = (r: number, i: number) => {
@@ -112,8 +114,15 @@ export function LIGHT_POOL(): THREE.BufferGeometry {
   return g;
 }
 
-export class StreetlightLayer {
-  readonly group = new THREE.Group();
+function distantPost() {
+  const mb = new MeshBuilder();
+  mb.cylinder([0, 0], 0, 0.1, HEIGHT, 3, STEEL);
+  mb.glow.copy(GLOW);
+  mb.box([ARM, 0], HEIGHT - 0.3, 0.6, 0.1, 0.26, 0, LENS);
+  return mb.geometry();
+}
+
+class LampBatch {
   private readonly posts: THREE.InstancedMesh;
   private readonly pools: THREE.InstancedMesh;
   /** Additive and unlit: warm light added to whatever lies under it, scaled by `opacity`. */
@@ -128,27 +137,26 @@ export class StreetlightLayer {
   });
 
   /** `postMaterial` should glow with night emission, as from `nightMaterial`. */
-  constructor(postMaterial: THREE.Material) {
-    this.posts = new THREE.InstancedMesh(LAMP_POST(), postMaterial, 0);
-    this.pools = new THREE.InstancedMesh(LIGHT_POOL(), this.poolMaterial, 0);
+  constructor(group: THREE.Group, postMaterial: THREE.Material, far: boolean) {
+    this.posts = new THREE.InstancedMesh(far ? distantPost() : LAMP_POST(), postMaterial, 0);
+    this.pools = new THREE.InstancedMesh(LIGHT_POOL(far), this.poolMaterial, 0);
     this.posts.frustumCulled = this.pools.frustumCulled = false;
     this.posts.castShadow = true;
     // Draw after lane paint (render order 5) so pools light the markings too.
     this.pools.renderOrder = 6;
-    this.group.add(this.posts, this.pools);
+    group.add(this.posts, this.pools);
   }
 
-  /** Re-places every lamp from `[ax, ay, bx, by, class]` per rendered road segment. */
-  set(segments: Float32Array) {
-    const lamps = placeStreetlights(segments);
-    const count = lamps.length / 3;
+  set(lamps: Float32Array, indices: number[]) {
+    const count = indices.length;
     // Both draws share a single transform buffer. Keep Three's native matrix
     // arithmetic: small differences at a pool's triangle edges add visible light.
     const poses = new THREE.InstancedBufferAttribute(new Float32Array(count * 16), 16);
     const m = new THREE.Matrix4();
     for (let i = 0; i < count; i++) {
       // The scene reflects z; local +x turns towards sim +y.
-      m.makeRotationY(-lamps[i * 3 + 2]).setPosition(lamps[i * 3], 0, lamps[i * 3 + 1]);
+      const j = indices[i];
+      m.makeRotationY(-lamps[j + 2]).setPosition(lamps[j], 0, lamps[j + 1]);
       m.toArray(poses.array, i * 16);
     }
     for (const mesh of [this.posts, this.pools]) {
@@ -165,5 +173,36 @@ export class StreetlightLayer {
     // Wide pools overlap on main roads, so each one is dimmer than a lone lamp would need.
     this.poolMaterial.opacity = on * 0.32;
     this.pools.visible = on > 0;
+  }
+}
+
+export class StreetlightLayer {
+  readonly group = new THREE.Group();
+  private readonly batches: LampBatch[];
+  private readonly cells = new PointTiles();
+  private lamps: Float32Array = new Float32Array();
+
+  constructor(material: THREE.Material) {
+    this.batches = [
+      new LampBatch(this.group, material, false),
+      new LampBatch(this.group, material, true),
+    ];
+  }
+
+  set(segments: Float32Array, view?: SceneDetail) {
+    const lamps = placeStreetlights(segments);
+    this.lamps = lamps;
+    this.cells.clear();
+    for (let i = 0; i < lamps.length; i += 3) this.cells.add(i, lamps[i], lamps[i + 1]);
+    this.select(view);
+  }
+
+  private select(view?: SceneDetail) {
+    this.cells.update(view, (indices, far) => this.batches[far ? 1 : 0].set(this.lamps, indices));
+  }
+
+  update(on: number, view?: SceneDetail) {
+    if (view) this.select(view);
+    for (const b of this.batches) b.update(on);
   }
 }

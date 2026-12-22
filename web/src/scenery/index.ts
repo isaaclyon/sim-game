@@ -2,11 +2,12 @@
 // way to roads, zones and lots as they appear; it never changes what the sim does (issue #27).
 import * as THREE from 'three';
 import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
+import type { SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from './clearance.ts';
 import { hills } from './hills.ts';
 import { type Field, Land } from './land.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
-import { avenueTrees, streetTrees, TreeLayer, wildTrees } from './trees.ts';
+import { avenueTrees, Forest, streetTrees, wildTrees } from './trees.ts';
 
 /** Wild trees and fields keep this far from asphalt: a sidewalk plus a verge. */
 const WILD_MARGIN = 5;
@@ -19,7 +20,7 @@ export class Scenery {
   private reach = 0;
   private wild: Float64Array = new Float64Array();
   private fields?: THREE.Mesh;
-  private trees?: TreeLayer;
+  private trees?: Forest;
   private drawnRevision = -1;
 
   constructor(clearance: Clearance) {
@@ -31,6 +32,10 @@ export class Scenery {
    * metres beyond. The river and lake are placed from the extent alone.
    */
   setExtent(extent: [number, number, number, number], reach: number) {
+    this.rebuild(extent, reach);
+  }
+
+  private rebuild(extent: [number, number, number, number], reach: number, forest?: Forest) {
     // Removing a node doesn't release its WebGL buffers. A new city can replace
     // the whole countryside while keeping the same renderer.
     const materials = new Set<THREE.Material>();
@@ -65,14 +70,15 @@ export class Scenery {
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     this.group.add(this.fields);
     this.wild = wildTrees(land);
-    this.trees = new TreeLayer();
+    this.trees = forest ?? new Forest();
     this.group.add(this.trees.group);
     this.drawnRevision = -1;
   }
 
   /** Rebuild the GPU-only meshes on the next frame after context loss. */
   restore() {
-    if (this.land) this.setExtent(this.land.extent, this.reach);
+    // Refill the same grove batches so cells in the transition band don't pop.
+    if (this.land) this.rebuild(this.land.extent, this.reach, this.trees);
   }
 
   /** Whether a sim point is on the countryside rather than the hills around it. */
@@ -83,7 +89,12 @@ export class Scenery {
   }
 
   /** Rebuilds what the latest roads, zones and lots cleared; call once per frame. */
-  update() {
+  update(view?: SceneDetail) {
+    this.reindex();
+    this.trees?.update(this.wild, view);
+  }
+
+  private reindex() {
     const c = this.clearance;
     if (this.drawnRevision === c.revision || !this.land || !this.trees || !this.fields) return;
     this.drawnRevision = c.revision;
@@ -94,7 +105,11 @@ export class Scenery {
     this.fields.geometry.dispose();
     this.fields.geometry = fieldsGeometry(fields);
     dropArraysOnUpload(this.fields.geometry);
-    this.trees.set([...avenueTrees(c.segments, c), ...streetTrees(c.segments, c)], this.wild, open);
+    this.trees.index(
+      [...avenueTrees(c.segments, c), ...streetTrees(c.segments, c)],
+      this.wild,
+      open,
+    );
   }
 }
 

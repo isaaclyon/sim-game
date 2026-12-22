@@ -107,7 +107,10 @@ export class MeshBuilder {
   /** Daily on/off hours for subsequently added faces, kept when compact; zero stays dark. */
   lightSchedule: [number, number] = [0, 0];
 
-  constructor({ compact = false } = {}) {
+  /** Omit subpixel trim, never lit windows or the roof silhouette. */
+  readonly far: boolean;
+  constructor({ compact = false, far = false } = {}) {
+    this.far = far;
     this.compact = compact;
     if (!compact) return;
     this.slots = new Int32Array(2 * this.capacity);

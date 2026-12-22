@@ -31,6 +31,7 @@ export function lotGeometry(
   const rand = seeded(b.ring);
   // Flat surfaces share the terrain plane without depth writes. Zones and roads draw later.
   surface.poly(lot, 0, new THREE.Color(lawn[Math.floor(rand() * lawn.length)]));
+  if (surface.far) return;
   if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads);
 
   // Flats: a shared entrance, hedged grounds, planters and a rear garden.

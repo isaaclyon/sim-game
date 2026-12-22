@@ -64,6 +64,7 @@ export function commercialGeometry(
   // Storage is the most common rear use. Dense blocks have no room for trees or terraces.
   const rearKind = small ? [0, 1, 2, 2, 3][Math.floor(rand() * 5)] : rand() < 0.5 ? 2 : 3;
   surface.poly(lot, 0, small ? pick(lawns, rand()) : paving);
+  if (surface.far) return;
 
   const front = edge(b.ring, b.front);
   // Small shops have a door 30% along; dense blocks are glazed across their whole front.

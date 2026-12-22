@@ -1,12 +1,6 @@
 // Three.js scene: roads as flat ribbons and pads (`RoadSurface`), agents drawn by `AgentLayer`. Sim (x, y) maps
 // to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
 //
-// Current choices, all cheap to change:
-// - camera-controls for the camera (MapControls was cruder at damping, bounds, zoom-to-cursor).
-// - WebGLRenderer. Prefer TSL for new shaders to ease a future move to WebGPURenderer.
-// - Agent interpolation and orientation run on the CPU each frame.
-// - Tools pick against the ground plane; building inspection picks roof and facade triangles.
-// - Roads share one static mesh, rebuilt only when the road snapshot changes.
 // - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
 //   streetlights (`streetlights.ts`), placed along the roads snapshot and lit at night.
 // - The sky (`sky.ts`) and hills (`scenery/hills.ts`) draw before everything, in that order.
@@ -38,6 +32,7 @@ import { ProblemBadges } from './problem-badges.ts';
 import type { Era, FromWorker } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
+import { SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
 import { Scenery } from './scenery/index.ts';
 import { SchoolLayer } from './school-layer.ts';
@@ -68,11 +63,14 @@ export class Renderer {
   /** Held-key camera motion; main.ts reports the keys each frame. */
   readonly keyCamera: KeyCamera;
   private readonly clock = new THREE.Clock();
+  private readonly detail = new SceneDetail();
   private readonly roads = new RoadSurface();
   private readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
     compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour)),
+    undefined,
+    this.detail,
   );
   private readonly clearance = new Clearance();
   private readonly scenery = new Scenery(this.clearance);
@@ -106,7 +104,7 @@ export class Renderer {
     this.renderer.domElement.addEventListener('webglcontextrestored', () => {
       this.sky.restore();
       this.roads.restore();
-      this.streetlights.set(this.clearance.segments);
+      this.streetlights.set(this.clearance.segments, this.detail);
       this.scenery.restore();
       this.buildings.restore();
       this.lotScenery.restore();
@@ -163,7 +161,7 @@ export class Renderer {
   setRoads(segments: Float32Array, bounds: [number, number, number, number], fitCamera: boolean) {
     this.roads.set(segments);
     this.clearance.setRoads(segments);
-    this.streetlights.set(segments);
+    this.streetlights.set(segments, this.detail);
 
     if (fitCamera) {
       const [x0, y0, x1, y1] = bounds;
@@ -485,15 +483,17 @@ export class Renderer {
     this.smoke.animate(reducedMotion() ? 1000 : now, [target.x, target.z]);
     this.badges.update(this.controls.distance, this.camera.fov, innerHeight);
     this.tools.update(delta, !reducedMotion());
-    this.scenery.update();
-    this.lotScenery.update();
     this.lighting.update(
       this.scene,
       this.controls.getTarget(this.look, false),
       this.controls.distance,
     );
     this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
-    this.streetlights.update(this.lighting.streetlights.value);
+    this.detail.update(this.scene, this.camera, this.lighting.sun, innerHeight);
+    this.scenery.update(this.detail);
+    this.buildings.select();
+    this.lotScenery.update(this.detail);
+    this.streetlights.update(this.lighting.streetlights.value, this.detail);
     this.renderer.render(this.scene, this.camera);
     return moved;
   }
