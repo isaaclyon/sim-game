@@ -186,8 +186,17 @@
 .item .stripe {
   align-self: stretch;
   height: 6px;
-  margin: 1px 6px 0;
+  margin: 0 8px 4px;
   border-radius: 3px;
+}
+/* A zone's colour stands right under its picture and its name on one line, so a row lines up. */
+.item:has(.stripe:not([hidden])) {
+  width: auto;
+  min-width: 108px;
+  padding-inline: 8px;
+}
+.stripe:not([hidden]) + .label {
+  white-space: nowrap;
 }
 .item > .diamond {
   position: absolute;
