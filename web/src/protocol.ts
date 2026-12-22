@@ -253,8 +253,12 @@ export interface Stats {
   despawnedByEdit: number;
   /** The city's money in whole dollars, from the sim (ADR 0036); negative is debt. */
   balance: number;
-  /** Taxes from residents and filled jobs, dollars per clock hour. */
+  /** Home and job taxes together, dollars per clock hour. */
   taxes: number;
+  /** What adults pay for where they live, by its land value (ADR 0060). */
+  homeTaxes: number;
+  /** What filled jobs pay, by their worker's schooling (ADR 0060). */
+  jobTaxes: number;
   /** Flat grant every city receives, dollars per clock hour (ADR 0036). */
   grant: number;
   /** Road and fire station upkeep, dollars per clock hour (ADR 0036, 0053). */

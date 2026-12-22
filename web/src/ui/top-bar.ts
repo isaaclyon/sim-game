@@ -14,6 +14,7 @@ import {
   powerAdvice,
   powerFigures,
   saveBadge,
+  taxText,
   waterAdvice,
   waterFigures,
 } from './figures';
@@ -125,7 +126,9 @@ export class TopBar {
     put($('money-title'), debt ? 'In debt' : 'Money');
     mark($('money-title'), 'problem', debt);
     put($('money-balance'), dollars(s.balance));
-    put($('money-taxes'), perHour(s.taxes));
+    const adults = s.population - s.children;
+    put($('money-home-taxes'), taxText(s.homeTaxes, adults, 'adult'));
+    put($('money-job-taxes'), taxText(s.jobTaxes, adults - s.unemployed, 'job'));
     put($('money-grant'), perHour(s.grant));
     put($('money-upkeep'), perHour(-s.upkeep));
     put($('money-utilities'), perHour(-s.utilities));

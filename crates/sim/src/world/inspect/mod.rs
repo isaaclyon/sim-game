@@ -69,6 +69,11 @@ pub struct BuildingInfo {
     pub capacity: u32,
     pub occupied: u32,
     pub closing: bool,
+    /// Taxes it pays now, in cents per clock hour, and the adults or filled jobs paying them.
+    pub tax_cents: u32,
+    pub payers: u32,
+    /// A home's land value, `0..=255`, and the `SITE_*` bits behind it; None for the rest.
+    pub land: Option<(u8, u8)>,
 }
 
 impl World {
@@ -95,12 +100,16 @@ impl World {
         } else {
             (self.residents.jobs[i], self.residents.workers[i])
         };
+        let (tax_cents, payers) = self.building_tax(b);
         Some(BuildingInfo {
             building: b,
             zone,
             capacity,
             occupied,
             closing: self.building_closing(b),
+            tax_cents,
+            payers,
+            land: self.home_site(b),
         })
     }
 

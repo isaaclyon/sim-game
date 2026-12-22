@@ -44,13 +44,9 @@ export interface Prices {
 
 /** Floats per piece in `water.pieces`. */
 export const WATER_PIECE_STRIDE = 9;
-/** Floats per building in `water.buildings`. */
-export const WATER_BUILDING_STRIDE = 5;
 
 /** Floats per plant in `power.plants`. */
 export const PLANT_STRIDE = 10;
-/** Floats per building in `power.buildings`. */
-export const POWER_BUILDING_STRIDE = 5;
 
 /** Floats per station in `fire.stations`. */
 export const STATION_STRIDE = 5;
@@ -151,8 +147,9 @@ export type ServiceMessage =
    * terminalX, terminalY, output, grid]` per plant (`PLANT_STRIDE`): its footprint is the
    * square `halfSize` around (x, y), turned so its front faces the unit direction (frontX,
    * frontY) (toward its road for coal; ADR 0042); lines join it at the terminal. `lines` is
-   * `[ax, ay, bx, by]` per line. `buildings` is `[x, y, height, grid, powered]` per standing
-   * building (`POWER_BUILDING_STRIDE`): footprint mean point, metres, grid (-1 = none), 1 or 0.
+   * `[ax, ay, bx, by]` per line. `buildings` is `[x, y, height, grid, powered, n, x0,
+   * y0, …]` per standing building: footprint mean point, metres, grid (-1 = none), 1 or 0,
+   * then its lot's outline point count (0 for a school, which has no lot) and points.
    * Grid numbers are only stable within one message.
    */
   | { type: 'power'; plants: Float32Array; lines: Float32Array; buildings: Float32Array }
@@ -161,9 +158,9 @@ export type ServiceMessage =
    * growth is coalesced like `buildings`. `pieces` is `[kind, x, y, halfSize, frontX, frontY,
    * output, level, network]` per pump or tower (`WATER_PIECE_STRIDE`): its square footprint
    * faces (frontX, frontY), toward its road; output is what a pump gives now (0 for towers),
-   * level what a tower holds (0 for pumps). `buildings` is `[x, y, height, network, watered]`
-   * per standing dense building (`WATER_BUILDING_STRIDE`): footprint mean point, metres,
-   * network (-1 = none), 1 or 0. Network numbers are only stable within one message.
+   * level what a tower holds (0 for pumps). `buildings` is `[x, y, height, network, watered,
+   * n, x0, y0, …]` per standing dense building: footprint mean point, metres, network (-1 =
+   * none), 1 or 0, then its lot's outline as in `power`. Network numbers are only stable within one message.
    */
   | { type: 'water'; pieces: Float32Array; buildings: Float32Array }
   /** `outline` is the closed `[x, y]` footprint the pump or tower asked about would take,

@@ -33,8 +33,8 @@ test('a school is previewed, placed, paid for, drawn, bulldozed and undone', asy
   await w.send({ type: 'setSpeed', speed: 0 });
   assert.equal(last(w, 'schools').schools.length, 0, 'a fresh city has no schools');
   const { prices } = last(w, 'cityReset');
-  assert.deepEqual({ ...prices.schools[SchoolKind.Primary] }, { cost: 4000, upkeep: 60 });
-  assert.deepEqual({ ...prices.schools[SchoolKind.High] }, { cost: 7000, upkeep: 105 });
+  assert.deepEqual({ ...prices.schools[SchoolKind.Primary] }, { cost: 4000, upkeep: 180 });
+  assert.deepEqual({ ...prices.schools[SchoolKind.High] }, { cost: 7000, upkeep: 315 });
   const before = last(w, 'frame').stats;
 
   const kind = SchoolKind.High;
@@ -86,7 +86,7 @@ test('the Services menu sells both schools; the tool follows the sim preview', a
   const hint = () => t.elements['build-hint'].textContent;
   t.pressId('category-services');
   t.pressId('primary-school');
-  assert.match(hint(), /^Primary school: \$4,000, then \$60 an hour\. Click beside a road/);
+  assert.match(hint(), /^Primary school: \$4,000, then \$180 an hour\. Click beside a road/);
   t.move(30, 40);
   const ask = last(t, 'previewSchool');
   assert.equal(ask.kind, SchoolKind.Primary);
@@ -97,7 +97,7 @@ test('the Services menu sells both schools; the tool follows the sim preview', a
   assert.equal(t.previews.findLast((p) => p.type === 'plant').ok, false);
 
   t.pressId('high-school');
-  assert.match(hint(), /^High school: \$7,000, then \$105 an hour\./);
+  assert.match(hint(), /^High school: \$7,000, then \$315 an hour\./);
   t.click(30, 40);
   const place = last(t, 'placeSchool');
   assert.equal(place.kind, SchoolKind.High);

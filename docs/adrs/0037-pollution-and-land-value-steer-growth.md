@@ -1,6 +1,6 @@
 # 0037. Pollution lowers land value, and land value steers growth
 
-- Status: Accepted
+- Status: Accepted; amended by [0060](0060-land-value-starts-halfway-and-sets-taxes.md)
 - Date: 2026-11-04
 - Extends: [0025](0025-rci-demand-gates-growth.md) and
   [0033](0033-single-city-state-saves.md) (save version 3)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { DataOverlays, easeJams, gapColor, jamColor } from '../src/data-overlays.ts';
-import { SERVICES } from '../src/palette.ts';
+import { DataOverlays, easeJams, gapColor, jamColor, taxColor } from '../src/data-overlays.ts';
+import { SERVICES, TAXES } from '../src/palette.ts';
 import { Gap, SchoolArea, TRAFFIC_STRIDE } from '../src/protocol.ts';
 import { areaColor, schoolAt, seatColor } from '../src/school-view.ts';
 import { worker } from './worker-harness.mjs';
@@ -79,6 +79,19 @@ test('the schools view tints homes by school areas, schools by seats, and finds 
   assert.ok(!lots.visible && !roads.visible);
 });
 
+test('the tax map runs red to green, is grey where nobody pays, and builds only while shown', () => {
+  assert.equal(taxColor(0).getHex(), TAXES.low);
+  assert.equal(taxColor(1).getHex(), TAXES.high);
+  assert.equal(taxColor(-1).getHex(), TAXES.none);
+  const o = new DataOverlays();
+  const taxes = o.group.children.at(-1);
+  o.setTaxes(new Float32Array([0.5, 4, 0, 0, 10, 0, 10, 10, 0, 10]));
+  assert.equal(taxes.geometry.getAttribute('position'), undefined, 'hidden: nothing built');
+  o.setView('taxes');
+  assert.ok(taxes.visible);
+  assert.equal(taxes.geometry.getAttribute('position').count, 6);
+});
+
 test('the worker sends traffic once a real second and service gaps as the city changes', async () => {
   const w = await worker(300);
   w.ready();
@@ -103,4 +116,11 @@ test('the worker sends traffic once a real second and service gaps as the city c
     buildings++;
   }
   assert.ok(buildings > 0, 'homes grew and report their services');
+  const taxed = of('taxes').at(-1).lots;
+  let paying = 0;
+  for (let i = 0; i < taxed.length; i += 2 + 2 * taxed[i + 1]) {
+    assert.ok(taxed[i] === -1 || (taxed[i] >= 0 && taxed[i] <= 1));
+    paying += taxed[i] >= 0 ? 1 : 0;
+  }
+  assert.ok(paying > 0, 'residents pay');
 });

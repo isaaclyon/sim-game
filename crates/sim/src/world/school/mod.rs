@@ -37,8 +37,9 @@ pub use view::{
 pub const SCHOOL_STRIDE: usize = 6;
 /// Seat blocks a new school opens with (ADR 0056 lets budgets change them later).
 pub const START_BLOCKS: u32 = 3;
-/// Land value the cells of a home inside a school's area gain, as a share of full value.
-pub const SCHOOL_BOOST: f32 = 0.1;
+/// Land value the cells of a home inside a school's area gain for each kind of school, as a
+/// share of full value (ADR 0060).
+pub const SCHOOL_BOOST: f32 = 0.04;
 /// The school building stands this far inside its site on every side, metres.
 const SITE_INSET: f32 = 3.0;
 
@@ -96,8 +97,8 @@ impl SchoolKind {
     /// Upkeep per seat block per clock hour, dollars.
     pub fn block_upkeep(self) -> i64 {
         match self {
-            Self::Primary => 20,
-            Self::High => 35,
+            Self::Primary => 60,
+            Self::High => 105,
         }
     }
 
@@ -402,14 +403,25 @@ impl World {
         (d <= self.schools.kind[s as usize].cover_m()).then_some(d)
     }
 
+    /// Whether a primary and a high school's area reach `node`, in that order.
+    pub(in crate::world) fn school_kinds(&self, node: NodeId) -> [bool; 2] {
+        let mut reach = [false; 2];
+        for s in self.schools.active_schools() {
+            if self.school_distance(s, node).is_some() {
+                reach[self.schools.kind[s as usize] as usize] = true;
+            }
+        }
+        reach
+    }
+
     /// Raises land value on the cells of homes inside a school's area (ADR 0055). A home in
-    /// several areas gains once.
+    /// several areas gains once per kind.
     pub(super) fn school_boost(&self, src: &mut Sources) {
         if self.schools.active_schools().next().is_none() {
             return;
         }
         let cols = self.zones.cols;
-        let mut seen = vec![false; src.boost.len()];
+        let mut seen = vec![[false; 2]; src.boost.len()];
         for b in self.buildings.active_buildings() {
             let i = b as usize;
             let home = matches!(
@@ -419,17 +431,16 @@ impl World {
             let Some(node) = self.building_node(b).filter(|_| home) else {
                 continue;
             };
-            let covered = self
-                .schools
-                .active_schools()
-                .any(|s| self.school_distance(s, node).is_some());
-            if !covered {
+            let reach = self.school_kinds(node);
+            if reach == [false; 2] {
                 continue;
             }
             for &cell in self.lots.cells(self.buildings.lot[i]) {
                 let c = self.pollution.cell_of_zone_cell(cell, cols);
-                if !std::mem::replace(&mut seen[c], true) {
-                    src.boost[c] += SCHOOL_BOOST;
+                for k in 0..2 {
+                    if reach[k] && !std::mem::replace(&mut seen[c][k], true) {
+                        src.boost[c] += SCHOOL_BOOST;
+                    }
                 }
             }
         }

@@ -1,6 +1,7 @@
 # 0056. Taxes follow city quality, and each service building has a budget
 
-- Status: Accepted; not yet implemented
+- Status: Accepted; slice 1 (taxes) implemented, as amended by
+  [0060](0060-land-value-starts-halfway-and-sets-taxes.md)
 - Date: 2026-11-09
 - Extends: [0036](0036-money-build-costs-taxes-upkeep.md), [0037](0037-pollution-and-land-value-steer-growth.md),
   [0053](0053-fire-stations-send-trucks-through-traffic.md), [0055](0055-schools-and-education-levels.md)

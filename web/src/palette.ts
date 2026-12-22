@@ -61,13 +61,14 @@ export const ZONE_OVERLAY_ALPHA = 0.38;
 
 /**
  * Pollution views (ADR 0037): each kind ramps from clear to its colour; land value ramps from
- * low (red) to high (green). Haze and stain tint the plain view, faintly, where it is dirty.
+ * low (red) through clean land with nothing nearby (yellow) to high (green). Haze and stain tint the plain view, faintly, where it is dirty.
  */
 export const POLLUTION = {
   air: 0x7b4fc0,
   ground: 0x7a4718,
   noise: 0xe0407a,
   landLow: 0xd9483b,
+  landMid: 0xe3c04f,
   landHigh: 0x3fae5a,
   haze: 0x9a9488,
   stain: 0x5e4a30,
@@ -79,6 +80,9 @@ export const POLLUTION_ALPHA = 0.75;
 
 /** Services view (ADR 0057): lots with every service, one missing, or more missing. */
 export const SERVICES = { served: 0x3fae5a, short: 0xf2a541, without: 0xd9483b };
+
+/** The tax map (ADR 0060): least to most per adult or job, and buildings nobody pays in. */
+export const TAXES = { low: 0xd9483b, mid: 0xe3c04f, high: 0x3fae5a, none: 0x8d9299 };
 
 /** The schools view (ADR 0055): roads inside a school's area. Lots reuse `SERVICES`. */
 export const SCHOOL_VIEW = { road: 0x4f8fe0 };

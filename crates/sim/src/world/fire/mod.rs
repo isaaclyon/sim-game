@@ -30,7 +30,7 @@ pub const STATION_HALF: f32 = 12.0;
 /// What placing a station costs, dollars.
 pub const STATION_COST: i64 = 6_000;
 /// What each station costs to run per clock hour, dollars.
-pub const STATION_UPKEEP: i64 = 120;
+pub const STATION_UPKEEP: i64 = 360;
 /// Jobs each station adds to commercial demand, like a coal plant's to industry (ADR 0041).
 pub const STATION_JOBS: u32 = 12;
 /// Trucks each station owns.
@@ -46,7 +46,7 @@ pub const BURN_S: f32 = 150.0;
 /// Sim seconds ruins stand: one clock day.
 pub const RUIN_S: f32 = 4_800.0;
 /// Land value a covered building's cells gain, as a share of full value.
-pub const LAND_BOOST: f32 = 0.15;
+pub const LAND_BOOST: f32 = 0.07;
 /// Separates the fire stream from every other stream drawn from the world seed.
 const FIRE_SALT: u64 = 0xf12e_5eed;
 

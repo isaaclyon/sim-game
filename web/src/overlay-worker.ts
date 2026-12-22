@@ -8,6 +8,8 @@ type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 const TRAFFIC_INTERVAL_MS = 1000;
 /** Service gaps change with growth, so they are coalesced like buildings. */
 const SERVICES_INTERVAL_MS = 250;
+/** Taxes drift as people move and change jobs. */
+const TAXES_INTERVAL_MS = 1000;
 
 export class OverlaySender {
   private trafficAt = -Infinity;
@@ -15,6 +17,8 @@ export class OverlaySender {
   private servicesAt = -Infinity;
   private schools = '';
   private schoolsAt = -Infinity;
+  private taxes: Float32Array | null = null;
+  private taxesAt = -Infinity;
   private readonly post: Post;
 
   constructor(post: Post) {
@@ -25,6 +29,8 @@ export class OverlaySender {
   reset() {
     this.trafficAt = this.servicesAt = this.schoolsAt = -Infinity;
     this.services = this.schools = '';
+    this.taxes = null;
+    this.taxesAt = -Infinity;
   }
 
   /** After ticks; `force` after edits, pause and start, which send at once. */
@@ -50,6 +56,20 @@ export class OverlaySender {
       this.post({ type: 'services', lots }, [lots.buffer]);
     }
     this.sendSchools(s, force, now);
+    this.sendTaxes(s, force, now);
+  }
+
+  /** Who pays what follows homes, jobs, schooling and land value together, so the map itself
+   * says whether anything changed. */
+  private sendTaxes(s: Sim, force: boolean, now: number) {
+    if (!force && now - this.taxesAt < TAXES_INTERVAL_MS) return;
+    this.taxesAt = now;
+    const lots = s.tax_map();
+    const was = this.taxes;
+    if (was && was.length === lots.length && lots.every((v, i) => v === was[i])) return;
+    this.taxes = lots;
+    const copy = lots.slice();
+    this.post({ type: 'taxes', lots: copy }, [copy.buffer]);
   }
 
   /** `schoolView`: the sim's one array is `[schools_len, roads_len, schools…, roads…, homes…]`. */

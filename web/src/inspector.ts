@@ -1,8 +1,8 @@
 // Citizen and building inspector: one selected subject, with sim-owned live counts and facts,
 // shown as a card with a title and one small icon per line (M4.6).
 
-import type { Building, Citizen, Place, ToWorker } from './protocol';
-import { COMPLAINT_WORDS, moodText } from './ui/figures';
+import { type Building, type Citizen, type Place, Site, type ToWorker } from './protocol';
+import { COMPLAINT_WORDS, cents, moodText } from './ui/figures';
 import { type IconName, iconSvg } from './ui/icons';
 
 /** Words for a building by its original use, indexed by `Zone`. */
@@ -105,6 +105,43 @@ function grewUp(c: Citizen): string {
   return `, grew up here: ${c.wantsHome ? 'looking for' : 'has'} a home of their own`;
 }
 
+/** What raises a home's land value, then what lowers it, in words. */
+const SITE_GOOD: [number, string][] = [
+  [Site.Shops, 'shops nearby'],
+  [Site.Fire, 'fire cover'],
+  [Site.Primary, 'primary school'],
+  [Site.High, 'high school'],
+];
+const SITE_BAD: [number, string][] = [
+  [Site.Air, 'dirty air'],
+  [Site.Noise, 'noise'],
+  [Site.Ground, 'dirty ground'],
+];
+
+/** What the building pays and, for a home, why (ADR 0060). */
+function taxes(b: Building): CardLine[] {
+  const home = b.land !== null;
+  const each = b.payers ? `, ${cents(b.taxCents / b.payers)} per ${home ? 'adult' : 'job'}` : '';
+  const lines: CardLine[] = [
+    { icon: 'money', text: b.payers ? `Taxes: ${cents(b.taxCents)}/h${each}` : 'Taxes: none' },
+  ];
+  if (b.land === null) {
+    if (b.payers) lines.push({ icon: 'layers', text: 'Better educated workers pay more' });
+    return lines;
+  }
+  const pick = (words: [number, string][], on: boolean) =>
+    words
+      .filter(([bit]) => ((b.site & bit) !== 0) === on)
+      .map(([, word]) => word)
+      .join(', ');
+  const [has, lacks, harm] = [pick(SITE_GOOD, true), pick(SITE_GOOD, false), pick(SITE_BAD, true)];
+  const value = `Land value: ${Math.round((b.land / 255) * 100)}%`;
+  lines.push({ icon: 'layers', text: has ? `${value}, raised by ${has}` : value });
+  if (lacks) lines.push({ icon: 'open', text: `Would rise with: ${lacks}` });
+  if (harm) lines.push({ icon: 'warning', text: `Lowered by: ${harm}` });
+  return lines;
+}
+
 /** Counts describe residency or assigned jobs, never physical attendance. */
 export function describeBuilding(b: Building): Card {
   const residential = b.zone === 1 || b.zone === 2;
@@ -118,6 +155,7 @@ export function describeBuilding(b: Building): Card {
           ? { icon: 'warning', text: 'Full: more children need another school' }
           : { icon: 'open', text: `Free seats: ${b.seats - b.pupils}` },
         { icon: 'work', text: `Teachers: ${b.occupied} of ${b.capacity} jobs filled` },
+        ...taxes(b),
       ],
     };
   return {
@@ -145,6 +183,7 @@ export function describeBuilding(b: Building): Card {
             { icon: 'people', text: `Filled jobs: ${b.occupied}` },
             { icon: 'open', text: `Unfilled jobs: ${b.capacity - b.occupied}` },
           ] as const)),
+      ...taxes(b),
     ],
   };
 }

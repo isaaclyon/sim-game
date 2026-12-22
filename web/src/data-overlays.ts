@@ -4,7 +4,7 @@
 // them by the Views list's ground overlay.
 import * as THREE from 'three';
 import { flat, mesh, Triangles } from './overlay-mesh.ts';
-import { SERVICES, TRAFFIC } from './palette.ts';
+import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, RoadClass, TRAFFIC_STRIDE } from './protocol.ts';
 import { SchoolView } from './school-view.ts';
@@ -46,6 +46,27 @@ export function gapColor(gaps: number): number {
   return missing === 0 ? SERVICES.served : missing === 1 ? SERVICES.short : SERVICES.without;
 }
 
+const TAX_LOW = new THREE.Color(TAXES.low);
+const TAX_MID = new THREE.Color(TAXES.mid);
+const TAX_HIGH = new THREE.Color(TAXES.high);
+const TAX_NONE = new THREE.Color(TAXES.none);
+
+/** Colour for a building's tax `level` (0 least to 1 most, -1 nobody pays): red, yellow, green. */
+export function taxColor(level: number): THREE.Color {
+  if (level < 0) return TAX_NONE;
+  return level < 0.5
+    ? TAX_LOW.clone().lerp(TAX_MID, level * 2)
+    : TAX_MID.clone().lerp(TAX_HIGH, level * 2 - 1);
+}
+
+/** Fills `m` with `[value, n, x0, y0, …]` lots, each in its value's colour. */
+function fillLots(m: THREE.Mesh, lots: Float32Array, color: (value: number) => THREE.Color) {
+  const fills = new Triangles();
+  for (let i = 0; i < lots.length; i += 2 + 2 * lots[i + 1])
+    fills.ring(lots, i + 2, lots[i + 1], color(lots[i]));
+  fills.upload(m);
+}
+
 export class DataOverlays {
   readonly group = new THREE.Group();
   private readonly pollution = new PollutionOverlay();
@@ -53,12 +74,21 @@ export class DataOverlays {
   private readonly traffic = mesh(flat(0.85), 6, 0.05);
   /** Over the zone tint, under lot lines and roads, like the pollution views. */
   private readonly services = mesh(flat(0.6), 1.2, 0);
+  /** The tax map (ADR 0060). Its mesh is built only while it shows. */
+  private readonly taxes = mesh(flat(0.7), 1.2, 0);
+  private taxLots = new Float32Array();
   /** The schools view (ADR 0055); it also knows which school stands where. */
   readonly schools = new SchoolView();
   private jams = new Map<number, number>();
 
   constructor() {
-    this.group.add(this.pollution.group, this.traffic, this.services, this.schools.group);
+    this.group.add(
+      this.pollution.group,
+      this.traffic,
+      this.services,
+      this.schools.group,
+      this.taxes,
+    );
   }
 
   /** `cells`, `layout` and `mood` as in the `pollution` message (ADR 0037, 0058). */
@@ -70,14 +100,17 @@ export class DataOverlays {
     this.pollution.setCells(cells, layout, mood);
   }
 
-  /** The traffic, services and schools views keep the plain view's haze and stains under
+  /** The traffic, services, schools and taxes views keep the plain view's haze and stains under
    * them. */
   setView(view: PollutionView) {
-    const data = view === 'traffic' || view === 'services' || view === 'schools';
+    const data =
+      view === 'traffic' || view === 'services' || view === 'schools' || view === 'taxes';
     this.pollution.setView(data ? 'plain' : view);
     this.schools.visible = view === 'schools';
     this.traffic.visible = view === 'traffic';
     this.services.visible = view === 'services';
+    this.taxes.visible = view === 'taxes';
+    this.drawTaxes();
   }
 
   /** `segments` as in the `traffic` message: one quad per segment, coloured by its road. */
@@ -92,11 +125,18 @@ export class DataOverlays {
     quads.upload(this.traffic);
   }
 
+  /** `lots` as in the `taxes` message: each building's lot, filled by `taxColor`. */
+  setTaxes(lots: Float32Array) {
+    this.taxLots = lots as Float32Array<ArrayBuffer>;
+    this.drawTaxes();
+  }
+
+  private drawTaxes() {
+    if (this.taxes.visible) fillLots(this.taxes, this.taxLots, taxColor);
+  }
+
   /** `lots` as in the `services` message: each building's lot, filled by `gapColor`. */
   setServices(lots: Float32Array) {
-    const fills = new Triangles();
-    for (let i = 0; i < lots.length; i += 2 + 2 * lots[i + 1])
-      fills.ring(lots, i + 2, lots[i + 1], new THREE.Color(gapColor(lots[i])));
-    fills.upload(this.services);
+    fillLots(this.services, lots, (gaps) => new THREE.Color(gapColor(gaps)));
   }
 }

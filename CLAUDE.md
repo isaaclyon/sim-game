@@ -77,7 +77,7 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014).
   Sent whole when the zone grid's version changes.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
-  0 = none (land value: worthless) to 255 = full, plus a layout like the zones'; cells are
+  0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
   4×4 zone cells sharing the zone origin (ADR 0037). A parallel `mood` array has one byte per
   cell: 0 = nobody lives there, else 1 + residents' mean mood × 254 / 100 (ADR 0058). Sent
   whole when either changes, at most once a real second while running; start, edits and pause
@@ -101,8 +101,8 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   terminal_y, output, grid]` per plant (`PLANT_STRIDE`), kind 0 = coal, 1 = solar, 2 = wind;
   the square footprint is turned to face the unit front (toward its road for coal), and lines
   join at the terminal; lines `[ax, ay, bx, by]` per line; buildings
-  `[x, y, height, grid, powered]` per standing building (`POWER_BUILDING_STRIDE`), grid -1 =
-  none. Grid numbers are stable within one message only. Sent whole when plants, lines, grids
+  `[x, y, height, grid, powered, n, x0, y0, …]` per standing building, grid -1 = none, ending
+  in its lot outline (n = 0 for schools). Grid numbers are stable within one message only. Sent whole when plants, lines, grids
   or who is powered change; growth is capped like buildings. Plant preview: closed `[x, y]`
   footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
   plant or road; empty = refused. Bulldoze removes a fire station, else a school, else a
@@ -113,8 +113,8 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   beside the nearest road facing it, refused off roads, over other pieces or when unaffordable.
   `water` sends pieces `[kind, x, y, half_size, front_x, front_y, output, level, network]` per
   pump or tower (`WATER_PIECE_STRIDE`; output 0 for towers, level 0 for pumps) and buildings
-  `[x, y, height, network, watered]` per standing dense building (`WATER_BUILDING_STRIDE`),
-  network -1 = none, stable within one message only. Sent whole when pieces, networks, tower
+  `[x, y, height, network, watered, n, x0, y0, …]` per standing dense building, network -1 = none,
+  ending in its lot outline, stable within one message only. Sent whole when pieces, networks, tower
   levels or who has water change; growth is capped like buildings. Water preview answers
   `waterPreview` with a closed `[x, y]` footprint plus `ok`, like the plant preview. Frames
   carry `water` stats: `supply`, `used`, `demand`, `stored`, `capacity`, `dry`, `waiting`.
@@ -146,6 +146,9 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   `[gaps, n, x0, y0, …]` per standing building: `Gap` bits 1 = no power, 2 = no water (dense),
   4 = no fire cover (only while fires are on past the threshold), then its lot outline; sent
   whole when power, water, fire, lots, buildings or that rule change, capped like buildings.
+  `taxes` carries `lots`, `[level, n, x0, y0, …]` per standing building (ADR 0060): what each
+  adult or filled job pays, 0 = least to 1 = most, -1 = nobody pays; sent whole when it
+  changes, at most once a real second, at once on start, edits and pause.
   Read-only, not hashed. The page eases traffic colours per road ID; display only.
 - Undo and redo (ADR 0051): the sim keeps the history and saves it with the city. `undo` and
   `redo` answer `historyResult` (`ok` false = refused); command logs write them as `undo` and
@@ -175,12 +178,13 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
   at once and after every frame/edit while selected, echoing the selection counter; null after
   demolition. Capacity and occupancy are sim-owned residency/employment counts, not attendance. `watered`
   is false for a dry dense building (ADR 0052).
+  `taxCents`, `payers` and, for homes, `land` with its `Site` bits explain its taxes (ADR 0060).
   Read-only, not hashed (ADR 0029).
 - Shared cities: a `.city` file is the ADR 0033 save bytes unchanged; a link is `#city=` plus
   base64url(raw deflate(save bytes)) in the URL fragment, refused above 1,000,000 characters
   (`web/src/city-share.ts`, ADR 0035). Opening one replaces the local city as an independent copy.
 - Money: the sim owns the balance, build costs, taxes, a flat grant and upkeep (ADR 0036);
-  frames carry `balance`, `taxes`, `grant`, `upkeep` (roads) and `utilities` (plants, pumps
+  frames carry `balance`, `taxes` (`homeTaxes` plus `jobTaxes`, derived and never saved; ADR 0060), `grant`, `upkeep` (roads) and `utilities` (plants, pumps
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
 - Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `map` (empty

@@ -2,7 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { tools } from './main-harness.mjs';
 
-const home = { building: 9, zone: 2, capacity: 84, occupied: 53, closing: false, watered: true };
+const home = {
+  building: 9,
+  zone: 2,
+  capacity: 84,
+  occupied: 53,
+  closing: false,
+  watered: true,
+  taxCents: 14_310,
+  payers: 53,
+  land: 158,
+  site: 2 | 32,
+};
 const asks = (t) => t.messages.filter((m) => m.type === 'inspectBuilding');
 const text = (t) => t.card();
 function select(t, building = home) {
@@ -34,13 +45,26 @@ test('homes show live resident counts; workplaces show total, filled and unfille
   t.reply({ type: 'building', selection: ask.selection, building: { ...home, occupied: 60 } });
   assert.match(text(t), /^Residents: 60$/m);
   assert.doesNotMatch(text(t), /water/);
+  assert.match(text(t), /^Taxes: \$143\.10\/h, \$2\.70 per adult$/m);
+  assert.match(text(t), /^Land value: 62%, raised by fire cover$/m);
+  assert.match(text(t), /^Would rise with: shops nearby, primary school, high school$/m);
+  assert.match(text(t), /^Lowered by: noise$/m);
   t.reply({ type: 'building', selection: ask.selection, building: { ...home, watered: false } });
   assert.match(text(t), /^No water: no one moves in, and people leave after a day$/m);
   for (const zone of [3, 4, 5, 6]) {
-    const ask = select(t, { ...home, building: zone + 20, zone, capacity: 120, occupied: 71 });
+    const ask = select(t, {
+      ...home,
+      building: zone + 20,
+      zone,
+      capacity: 120,
+      occupied: 71,
+      land: null,
+    });
     assert.match(text(t), /^Total jobs: 120$/m);
     assert.match(text(t), /^Filled jobs: 71$/m);
     assert.match(text(t), /^Unfilled jobs: 49$/m);
+    assert.match(text(t), /per job$/m);
+    assert.doesNotMatch(text(t), /Land value/);
     t.reply({
       type: 'building',
       selection: ask.selection,
@@ -56,6 +80,7 @@ test('homes show live resident counts; workplaces show total, filled and unfille
     occupied: 3,
     seats: 60,
     pupils: 12,
+    land: null,
   };
   const asked = select(t, school);
   assert.match(text(t), /^Primary school #31$/m);

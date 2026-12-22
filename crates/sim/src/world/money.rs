@@ -1,5 +1,5 @@
 //! Money (ADR 0036): the city's balance, what roads and utilities cost to build and keep, the
-//! taxes residents and filled jobs pay, and a flat grant every city receives. Power plants,
+//! taxes adults and filled jobs pay (ADR 0060; see `taxes`), and a flat grant every city receives. Power plants,
 //! pumps and towers cost money since ADR 0052; power lines stay free.
 //!
 //! Amounts are whole dollars in `i64`. Rates are per clock hour and settle every clock minute;
@@ -20,10 +20,6 @@ use crate::water::{Water, WaterKind};
 
 /// What a fresh city starts with.
 pub const START_FUNDS: i64 = 150_000;
-/// Tax each resident pays per clock hour.
-pub const RESIDENT_TAX: i64 = 2;
-/// Tax each filled job pays per clock hour, on top of its worker's resident tax.
-pub const JOB_TAX: i64 = 1;
 /// Grant every city receives per clock hour, whatever its size. It pays for the
 /// first roads before taxes can, and covers the upkeep of about 20 km of street.
 pub const GRANT: i64 = 2_000;
@@ -113,7 +109,14 @@ fn utility_upkeep(power: &Power, water: &Water) -> i64 {
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Money {
     pub balance: i64,
+    /// Home and job taxes together.
     pub taxes: i64,
+    /// What adults pay for where they live. Derived like all taxes, so not in the save.
+    #[serde(skip)]
+    pub home_taxes: i64,
+    /// What filled jobs pay.
+    #[serde(skip)]
+    pub job_taxes: i64,
     pub grant: i64,
     /// Road and fire station upkeep (ADR 0053).
     pub upkeep: i64,
@@ -189,10 +192,12 @@ pub(super) fn plan_cost(roads: &RoadNetwork, plan: &Plan, class: RoadClass, era:
 
 impl World {
     pub fn money(&self) -> Money {
+        let (home_taxes, job_taxes) = self.tax_totals();
         Money {
             balance: self.treasury.balance,
-            taxes: self.residents.population as i64 * RESIDENT_TAX
-                + self.residents.employed as i64 * JOB_TAX,
+            taxes: home_taxes + job_taxes,
+            home_taxes,
+            job_taxes,
             grant: GRANT,
             upkeep: self.treasury.upkeep,
             utilities: self.treasury.utilities,

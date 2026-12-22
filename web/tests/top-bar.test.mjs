@@ -41,6 +41,8 @@ const STATS = {
   despawnedByEdit: 9,
   balance: 100_000,
   taxes: 0,
+  homeTaxes: 0,
+  jobTaxes: 0,
   grant: 0,
   upkeep: 0,
   utilities: 0,

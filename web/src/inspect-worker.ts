@@ -52,6 +52,10 @@ export function readBuilding(s: Sim, id: number): Building | null {
     watered: v.watered,
     seats: v.seats ?? null,
     pupils: v.pupils ?? null,
+    taxCents: v.tax_cents,
+    payers: v.payers,
+    land: v.land ?? null,
+    site: v.site ?? 0,
   };
   v.free();
   return building;

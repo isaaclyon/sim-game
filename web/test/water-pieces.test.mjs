@@ -24,14 +24,15 @@ test('pump and tower models fit the footprint the sim reserves, in one draw call
   );
 });
 
-test('dry buildings always get a marker; the water view marks every network member', () => {
+test('dry buildings always get a badge spot; the water view tints every network member', () => {
   const layer = new WaterLayer();
-  const markers = () => layer.group.children[1].geometry.getAttribute('position').count;
   const pieces = new Float32Array([WaterKind.Pump, 0, 0, 7, 0, 1, 2000, 0, 0]);
-  const buildings = new Float32Array([10, 10, 20, 0, 1, 30, 30, 20, -1, 0]);
-  layer.set(pieces, buildings);
+  const lot = [4, 0, 0, 9, 0, 9, 9, 0, 9];
+  const buildings = new Float32Array([10, 10, 20, 0, 1, ...lot, 30, 31, 20, -1, 0, ...lot]);
+  assert.deepEqual(layer.set(pieces, buildings), [{ x: 30, top: 21.5, y: 31 }]);
   assert.equal(layer.group.children[0].children.length, 1, 'one pump model');
-  assert.equal(markers(), 1, 'only the dry building');
+  const tint = layer.group.children[1];
+  assert.equal(tint.visible, false);
   layer.setView(true);
-  assert.equal(markers(), 3, 'the pump and both buildings');
+  assert.equal(tint.geometry.getAttribute('position').count, 18, 'two lots and the pump site');
 });

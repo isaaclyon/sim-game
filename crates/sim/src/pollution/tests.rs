@@ -9,7 +9,7 @@ fn grid(cols: u32, rows: u32) -> Pollution {
     p.ground = vec![0; n];
     p.air = vec![0; n];
     p.noise = vec![0; n];
-    p.land = vec![255; n];
+    p.land = vec![LAND_BASE_BYTE; n];
     p
 }
 
@@ -79,7 +79,7 @@ fn pollution_lowers_land_value_and_bumps_the_version() {
     p.update(&p.sources());
     assert_eq!(
         (p.land[0], p.version),
-        (255, 0),
+        (LAND_BASE_BYTE, 0),
         "a clean update changes nothing"
     );
     let mut src = p.sources();
@@ -87,7 +87,7 @@ fn pollution_lowers_land_value_and_bumps_the_version() {
     p.update(&src);
     assert_eq!(p.air[0], 255);
     assert_eq!(p.version, 1);
-    assert!(p.land[0] < 255 && p.land[0] > 0);
+    assert!(p.land[0] < LAND_BASE_BYTE && p.land[0] > 0);
     src.noise[0] = NOISE_FULL * 10.0;
     p.update(&src);
     assert_eq!(p.noise[0], 255, "levels saturate");
@@ -99,5 +99,5 @@ fn land_value_of_a_lot_is_the_mean_of_its_cells() {
     let mut p = grid(2, 1);
     p.land = vec![255, 55];
     assert_eq!(p.land_of([0, 1, 1].into_iter()), 121);
-    assert_eq!(p.land_of(std::iter::empty()), 255);
+    assert_eq!(p.land_of(std::iter::empty()), LAND_BASE_BYTE);
 }

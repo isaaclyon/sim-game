@@ -4,6 +4,13 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ## Unreleased
 
+### Changed
+
+- **Taxes follow quality:** Adults pay for where they live by its land value, and jobs pay by how educated their workers are. Children no longer pay. The money panel splits home and job taxes, buildings show what they pay and why, and a new Taxes view colours the city.
+- **Land value:** Close shops, fire cover, and schools now raise it. Clean land with nothing nearby sits halfway.
+- **Problem badges:** Buildings without power or water show a red badge with a bolt or a drop, grouped with a count when zoomed out. The power and water views tint lots by network instead of floating squares over buildings.
+- Fire stations and schools cost three times as much to run.
+
 ## [0.0.1] - 2026-12-06
 
 The first source preview covers the game from its first traffic sandbox to a village

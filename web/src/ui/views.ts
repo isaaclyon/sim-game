@@ -14,6 +14,7 @@ export const POLLUTION_VIEWS = [
   'traffic',
   'services',
   'schools',
+  'taxes',
 ] as const;
 export type PollutionView = (typeof POLLUTION_VIEWS)[number];
 
@@ -27,10 +28,14 @@ const OVERLAY_NAMES: Record<PollutionView, string> = {
   traffic: 'Traffic',
   services: 'Services',
   schools: 'Schools',
+  taxes: 'Taxes',
 };
 
-/** What the data overlays mean (ADR 0057); the pollution views explain themselves. */
+/** What the views mean (ADR 0057, 0060); the pollution views explain themselves. */
 const OVERLAY_TIPS: Partial<Record<PollutionView, string>> = {
+  land: 'Yellow is clean land with nothing nearby. Close shops, fire cover and schools raise it toward green; pollution and noise lower it toward red.',
+  taxes:
+    'Lots by what each adult or filled job pays: green most, red least, grey nobody. Homes pay more on valuable land, jobs with better educated workers.',
   traffic: 'Roads with cars: green flows, yellow is slow, red is jammed.',
   services:
     'Lots by what their building lacks: green has everything, amber misses power, water or fire cover, red misses more.',
@@ -49,14 +54,14 @@ export type Service = 'power' | 'water' | 'fire';
 const MARKERS: Record<Service, { id: string; label: string; tip: string; key?: string }> = {
   power: {
     id: 'power-view',
-    label: 'Power markers',
-    tip: "Each building in its grid's colour; red has no power.",
+    label: 'Power grids',
+    tip: "Each lot in its grid's colour; red has no power.",
     key: 'O',
   },
   water: {
     id: 'water-view',
-    label: 'Water markers',
-    tip: "Pumps, towers and dense buildings in their network's colour; red is dry.",
+    label: 'Water networks',
+    tip: "Pumps, towers and dense lots in their network's colour; red is dry.",
   },
   fire: {
     id: 'fire-view',

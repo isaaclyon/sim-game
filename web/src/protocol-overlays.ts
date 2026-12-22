@@ -37,6 +37,13 @@ export type OverlayMessage =
    */
   | { type: 'services'; lots: Float32Array }
   /**
+   * The tax map (ADR 0060). `lots` is `[level, n, x0, y0, …]` per standing building: how much
+   * each adult living there, or each filled job, pays between the least (0) and the most (1)
+   * a home or job can, -1 = nobody pays; then its lot's outline. Sent whole when it changes,
+   * at most once a real second while running; start, edits and pause send at once.
+   */
+  | { type: 'taxes'; lots: Float32Array }
+  /**
    * The schools view (ADR 0055). `schools` is `[x, y, half_size, front_x, front_y, kind,
    * seats, pupils, building]` per school (`SCHOOL_VIEW_STRIDE`), building its stable building
    * ID for `inspectBuilding`. `roads` is `[ax, ay, bx, by, areas]` per rendered segment of a

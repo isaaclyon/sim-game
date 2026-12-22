@@ -77,6 +77,8 @@ export function readStats(s: Sim): Stats {
     despawnedByEdit: st.despawned_by_edit,
     balance: st.balance,
     taxes: st.taxes,
+    homeTaxes: st.home_taxes,
+    jobTaxes: st.job_taxes,
     grant: st.grant,
     upkeep: st.upkeep,
     utilities: st.utilities,
