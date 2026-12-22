@@ -158,6 +158,8 @@ impl World {
                     self.citizens.bike_out[i] = false;
                 } else if self.citizens.location[i] != home {
                     self.citizens.destination[i] = Some(home);
+                } else {
+                    self.citizens.bike_out[i] = false;
                 }
                 if self.citizens.destination[i].is_some() {
                     self.schedule_activity(c, 30.0);

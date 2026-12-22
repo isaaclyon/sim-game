@@ -225,7 +225,7 @@ impl World {
             .then_some(self.citizens.walk_limit[c as usize]);
         // Without a car, a bus widens the search to wherever it goes (ADR 0069), but not for
         // someone out by bike, who rides it home.
-        let biked = !job && self.citizens.bike_out[c as usize];
+        let biked = origin != self.home_building(c) && self.citizens.bike_out[c as usize];
         let stops = match reach {
             Some(_) if !biked => self.stops_near(origin),
             _ => Vec::new(),

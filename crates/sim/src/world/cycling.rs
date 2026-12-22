@@ -68,11 +68,7 @@ impl World {
             return;
         };
         // The search runs between corners; a way may turn back along either door's road.
-        let near = |w: &Self, (_, road, at): Door| {
-            let len = w.roads.lane_len[road as usize * 2];
-            at.min(len - at) * w.roads.road_class(road).felt()
-        };
-        let reach = limit + near(self, a) + near(self, b);
+        let reach = limit + self.felt_to_node(a) + self.felt_to_node(b);
         let mut path = Vec::new();
         let rides = (self.find_way(a, b, Some(reach), &mut path))
             .is_some_and(|(start, end)| self.felt_length(&path, start, end) <= limit);
@@ -80,6 +76,18 @@ impl World {
             self.citizens.bike_out[i] = true;
             self.citizens.car_out[i] = false;
         }
+    }
+
+    /// How long the stretch between a door and its corner feels, metres. On a bend the corner
+    /// nearest as the crow flies can be the farther one along the road.
+    pub(super) fn felt_to_node(&self, (node, road, at): Door) -> f32 {
+        let lane = road as usize * 2;
+        let metres = if self.roads.lane_from[lane] == node {
+            at
+        } else {
+            self.roads.lane_len[lane] - at
+        };
+        metres * self.roads.road_class(road).felt()
     }
 
     /// How long a way feels from `start` on its first lane to `end` on its last, metres.
@@ -130,7 +138,8 @@ impl World {
         for &c in riders {
             let i = c as usize;
             let free = self.citizens.car_out.get(i) == Some(&false)
-                && !self.citizens.child[i]
+                && self.citizens.child.get(i) == Some(&false)
+                && i < self.citizens.bike_out.len()
                 && self.transit.ride(c).is_none();
             ensure(free, "citizens on bikes")?;
             self.citizens.bike_out[c as usize] = true;

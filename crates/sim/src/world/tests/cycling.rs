@@ -247,7 +247,14 @@ fn someone_out_by_bike_shops_within_a_ride_even_beside_a_bus() {
         w.citizens.active[i] && w.ride_limit(o) == 0.0 && !w.citizens.child[i]
     });
     let far = far.expect("someone never rides") as usize;
-    w.citizens.location[far] = w.home_building(far as u32);
+    let home = w.home_building(far as u32);
+    let neighbour = (0..w.buildings.active.len() as u32).find(|&b| {
+        b != home
+            && w.buildings.zone[b as usize] == Zone::ResidentialLow
+            && w.building_front(b).0 < 130.0
+            && !w.stops_near(b).is_empty()
+    });
+    w.citizens.location[far] = neighbour.unwrap();
     w.citizens.car_out[far] = false;
     w.citizens.owns_car[far] = false;
     w.citizens.walk_limit[far] = 1.0;
@@ -270,4 +277,43 @@ fn saves_with_a_child_on_a_bike_are_refused() {
     assert!(World::load(&w.save().unwrap()).is_ok());
     w.citizens.bike_out[child] = true;
     assert!(World::load(&w.save().unwrap()).is_err());
+    // A column cut short is refused too, without a panic.
+    w.citizens.child.truncate(child);
+    assert!(World::load(&w.save().unwrap()).is_err());
+}
+
+#[test]
+fn a_ride_cancelled_at_the_door_puts_the_bike_away() {
+    let mut w = town(RoadClass::Street, 5);
+    let c = loop {
+        let c = rider(&mut w).0;
+        if w.citizens.location[c as usize] == w.home_building(c) {
+            break c as usize;
+        }
+    };
+    let to = w.citizens.destination[c].unwrap();
+    w.buildings.active[to as usize] = false;
+    w.reconcile_residents();
+    assert_eq!(w.citizens.destination[c], None);
+    assert!(!w.citizens.bike_out[c]);
+}
+
+#[test]
+fn the_search_reaches_the_corner_a_door_belongs_to_on_a_lopsided_bend() {
+    let mut w = World::empty(Config::default(), 10, 10);
+    w.treasury.balance = 10_000_000;
+    assert!(w.apply(Command::BuildCurve {
+        ax: 0.0,
+        ay: 0.0,
+        cx: 200.0,
+        cy: 300.0,
+        bx: 200.0,
+        by: 0.0,
+        class: RoadClass::Street,
+        chain: false,
+    }));
+    let (from, to) = (w.roads.lane_from[0], w.roads.lane_to[0]);
+    let len = w.roads.lane_len[0];
+    assert_eq!(w.felt_to_node((from, 0, 0.6 * len)), 2.0 * 0.6 * len);
+    assert_eq!(w.felt_to_node((to, 0, 0.6 * len)), 2.0 * (len - 0.6 * len));
 }
