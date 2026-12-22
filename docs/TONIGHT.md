@@ -53,3 +53,5 @@ planned them.
   nearest to them.
 - Checked in the game: both cards, up to the limit. Old saves and saved sessions are unaffected.
 - Left: power and water have no budget, and there are no city-wide sliders.
+- A review opened the game this time, and found that clicking a station's or school's roof or tower
+  did nothing. Fixed: any part of the model opens its card.

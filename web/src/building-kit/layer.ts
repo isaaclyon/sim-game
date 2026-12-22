@@ -98,6 +98,11 @@ export class BuildingLayer {
 
   /** Picks actual roof and facade triangles, not their projection onto the ground. */
   pick(ray: THREE.Raycaster): number | null {
+    return this.hit(ray)?.id ?? null;
+  }
+
+  /** As `pick`, with how far along the ray it is. */
+  hit(ray: THREE.Raycaster): { distance: number; id: number } | null {
     this.group.updateWorldMatrix(true, true);
     let best: { distance: number; id: number } | null = null;
     for (const [id, r] of this.rising) {
@@ -136,7 +141,7 @@ export class BuildingLayer {
       if (hit && (!best || hit.distance < best.distance))
         best = { distance: hit.distance, id: tile.ids[b] };
     }
-    return best?.id ?? null;
+    return best;
   }
 
   /** Rebuilds every tile, whose vertices only the GPU held, after a lost WebGL context. */

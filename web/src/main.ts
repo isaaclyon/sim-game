@@ -256,14 +256,10 @@ canvas.addEventListener('pointerup', (e) => {
   if (!roads.mode) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
-      const building =
-        agent === null
-          ? (renderer.buildingAt(e.clientX, e.clientY) ?? renderer.schoolAt(e.clientX, e.clientY))
-          : null;
+      const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
       const at = { x: e.clientX, y: e.clientY };
-      const spot = agent === null && building === null && renderer.pick(e.clientX, e.clientY);
-      if (spot && fire.stationAt(spot)) inspector.selectStation(spot.x, spot.z, at);
-      else if (building !== null) inspector.selectBuilding(building, at);
+      if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
+      else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);
     }
     return;

@@ -40,6 +40,7 @@ import { SignalLayer } from './signal-layer.ts';
 import { Sky } from './sky.ts';
 import { SmokeLayer } from './smoke-layer.ts';
 import { StreetlightLayer } from './streetlights.ts';
+import { type Thing, thingUnder } from './thing-pick.ts';
 import { type Ground, ToolPreview } from './tool-preview.ts';
 import type { Picture } from './ui/catalog.ts';
 import { drawPictures } from './ui/pictures.ts';
@@ -264,20 +265,15 @@ export class Renderer {
     );
   }
 
-  /** Stable ID of the nearest drawn building under this screen point, or null. */
-  buildingAt(clientX: number, clientY: number): number | null {
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(
-      new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1),
-      this.camera,
-    );
-    return this.buildings.pick(ray);
-  }
-
-  /** Stable building ID of the school whose site is under this screen point, or null. */
-  schoolAt(clientX: number, clientY: number): number | null {
-    const p = this.pick(clientX, clientY);
-    return p && this.ground.schools.at(p.x, p.z);
+  /** The building, school or fire station under this screen point, or null. */
+  thingAt(clientX: number, clientY: number): Thing | null {
+    return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
+      buildings: this.buildings,
+      schools: this.schools.group,
+      stations: this.fire.stations,
+      schoolAt: (x, y) => this.ground.schools.at(x, y),
+      stationAt: (x, y) => this.fire.at(x, y),
+    });
   }
 
   /** Eases the camera toward agent `agent`; holds still and returns false while it is hidden. */
@@ -307,12 +303,17 @@ export class Renderer {
 
   /** Ground-plane point in scene-local (sim x, y as x, z), or null for sky and distant hills. */
   pick(clientX: number, clientY: number): THREE.Vector3 | null {
+    const { ray } = this.ray(clientX, clientY);
+    const point = ray.intersectPlane(new THREE.Plane(this.up, 0), new THREE.Vector3());
+    if (point) this.scene.worldToLocal(point);
+    return point && this.scenery.covers(point.x, point.z) ? point : null;
+  }
+
+  private ray(clientX: number, clientY: number): THREE.Raycaster {
     const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
-    const point = ray.ray.intersectPlane(new THREE.Plane(this.up, 0), new THREE.Vector3());
-    if (point) this.scene.worldToLocal(point);
-    return point && this.scenery.covers(point.x, point.z) ? point : null;
+    return ray;
   }
 
   /** Ground metres one screen pixel spans at the point, across or down, whichever is more;

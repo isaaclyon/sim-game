@@ -53,17 +53,10 @@ test('stations and schools are given more and less through the worker', async ()
 
 test('the station card shows its trucks, and its buttons stop at the ends', async () => {
   const t = await tools();
-  t.reply({
-    type: 'fire',
-    stations: new Float32Array([5, 5, 14, 0, 1]),
-    fires: new Float32Array(),
-    ruins: new Float32Array(),
-    coverRoads: new Float32Array(),
-    coverBuildings: new Float32Array(),
-  });
+  t.buildings.at = { kind: 'station', x: 5, y: 5 };
   t.click(5, 5);
   const ask = last(t, 'inspectStation');
-  assert.ok(ask, 'a click on its site picks the station');
+  assert.ok(ask, 'a click on it picks the station');
   const budget = { units: 2, min: 1, max: 3, upkeep: 360, unitUpkeep: 180, jobs: 12 };
   const ground = new Float32Array([0, 0, 10, 0, 10, 10, 0, 10]);
   const show = (units, home, out) =>

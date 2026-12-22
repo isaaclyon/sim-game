@@ -1,7 +1,7 @@
 // The fire station tool and the fire messages (ADR 0053). Like the plant tool, it asks the sim
 // where a station would stand and draws its answer; it never decides that itself.
 import type { Spot } from './power-tools';
-import { type FromWorker, type Prices, STATION_STRIDE, type ToWorker } from './protocol';
+import type { FromWorker, Prices, ToWorker } from './protocol';
 import { placeText } from './ui/hints';
 
 type FireMessage = Extract<FromWorker, { type: 'fire' }>;
@@ -23,7 +23,6 @@ export class FireTools {
   private short = false;
   /** The sim's prices, for the hint; null until the first city starts. */
   prices: Prices | null = null;
-  private stations: Float32Array = new Float32Array();
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: FireView;
   private readonly help: HTMLElement;
@@ -64,20 +63,9 @@ export class FireTools {
     this.ask();
   }
 
-  /** Whether a station's site is under this ground point. */
-  stationAt(p: Spot): boolean {
-    const s = this.stations;
-    for (let i = 0; i < s.length; i += STATION_STRIDE) {
-      const [dx, dy, half, fx, fy] = [p.x - s[i], p.z - s[i + 1], s[i + 2], s[i + 3], s[i + 4]];
-      if (Math.max(Math.abs(dx * fx + dy * fy), Math.abs(dx * fy - dy * fx)) <= half) return true;
-    }
-    return false;
-  }
-
   /** Handles the fire messages; true means `msg` was one of them. */
   receive(msg: FromWorker): msg is Extract<FromWorker, { type: 'fire' | 'stationPreview' }> {
     if (msg.type === 'fire') {
-      this.stations = msg.stations;
       this.draw.setFire(msg);
       return true;
     }
