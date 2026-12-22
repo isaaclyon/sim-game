@@ -52,7 +52,10 @@ fn a_fresh_city_is_clean() {
     let w = lattice(false);
     let s = w.pollution_at(300.0, 180.0).expect("inside the map");
     assert_eq!((s.air, s.ground, s.noise), (0.0, 0.0, 0.0));
-    assert_eq!(s.land_value, 1.0);
+    assert!(
+        (s.land_value - 0.5).abs() < 0.01,
+        "clean land starts halfway"
+    );
     assert!(w.pollution_at(1e7, 0.0).is_none());
 }
 
@@ -66,7 +69,7 @@ fn factories_pollute_their_surroundings_most() {
         near.air > 0.2 && near.noise > 0.1 && near.ground > 0.0,
         "{near:?}"
     );
-    assert!(near.land_value < 0.7, "{near:?}");
+    assert!(near.land_value < 0.35, "{near:?}");
     assert_eq!(far.air, 0.0, "{far:?}");
     assert!(far.land_value > near.land_value);
 }

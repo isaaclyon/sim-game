@@ -363,7 +363,7 @@ fn combined_save_restores_power_pollution_and_money_and_keeps_evolving() {
 fn combined_save_validates_and_hashes_each_system() {
     let mut w = combined_town();
     let hash = w.state_hash();
-    w.treasury.carry = 60;
+    w.treasury.carry = crate::world::money::CARRY;
     assert_ne!(w.state_hash(), hash);
     assert_eq!(refused(&w), SaveError::Invalid("money carry"));
 
@@ -393,4 +393,14 @@ fn combined_save_validates_and_hashes_each_system() {
         .resize(w.buildings.active.len() + 1, u64::MAX);
     assert_ne!(w.state_hash(), hash);
     assert_eq!(refused(&w), SaveError::Invalid("dry buildings"));
+}
+
+#[test]
+fn a_version_12_remainder_loads_in_cents() {
+    let mut w = World::empty(Config::default(), 10, 10);
+    w.treasury.carry = 59;
+    let mut old = w.save().unwrap();
+    old[8..12].copy_from_slice(&12u32.to_le_bytes());
+    assert_eq!(World::load(&old).unwrap().treasury.carry, 5_900);
+    assert_eq!(World::load(&w.save().unwrap()).unwrap().treasury.carry, 59);
 }

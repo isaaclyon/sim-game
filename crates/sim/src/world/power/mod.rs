@@ -26,7 +26,7 @@ use crate::zone::Zone;
 
 pub use alloc::PowerStats;
 pub(super) use alloc::{PowerCache, power_demand};
-pub use snapshot::{PLANT_STRIDE, POWER_BUILDING_STRIDE};
+pub use snapshot::PLANT_STRIDE;
 
 /// A plant footprint keeps this far from any road centreline, metres.
 const ROAD_CLEARANCE: f32 = 6.0;

@@ -10,6 +10,7 @@ import {
   RoadClass,
   SCHOOL_STRIDE,
   SchoolKind,
+  Site,
   Snap,
   WaterKind,
   Zone,
@@ -29,10 +30,10 @@ export const PRICES = {
     { cost: 6000, upkeep: 40 },
     { cost: 4000, upkeep: 20 },
   ],
-  station: { cost: 6000, upkeep: 120 },
+  station: { cost: 6000, upkeep: 360 },
   schools: [
-    { cost: 4000, upkeep: 60 },
-    { cost: 7000, upkeep: 105 },
+    { cost: 4000, upkeep: 180 },
+    { cost: 7000, upkeep: 315 },
   ],
 };
 
@@ -306,7 +307,18 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     ['ambient-sound', { AmbientSound }],
     [
       'protocol',
-      { Era, FIRE_STRIDE, PlantKind, RoadClass, SCHOOL_STRIDE, SchoolKind, Snap, WaterKind, Zone },
+      {
+        Era,
+        FIRE_STRIDE,
+        PlantKind,
+        RoadClass,
+        SCHOOL_STRIDE,
+        SchoolKind,
+        Site,
+        Snap,
+        WaterKind,
+        Zone,
+      },
     ],
   ]) {
     const identifier = new URL(`./${name}.ts`, mainUrl).href;

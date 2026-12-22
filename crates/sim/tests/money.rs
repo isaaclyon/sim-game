@@ -2,7 +2,7 @@
 //! a flat grant arrives every hour whatever the city's size, and a road the city cannot afford
 //! is refused.
 use sim::road::RoadClass;
-use sim::world::{GRANT, JOB_TAX, Money, RESIDENT_TAX, START_FUNDS};
+use sim::world::{GRANT, Money, START_FUNDS};
 use sim::{Command, Config, Era, World, Zone};
 
 /// Ticks in one clock hour at the default `dt` (`sim::clock`: 18 clock seconds per sim second).
@@ -39,6 +39,8 @@ fn a_fresh_city_is_an_empty_map_with_starting_funds() {
         Money {
             balance: START_FUNDS,
             taxes: 0,
+            home_tax_cents: 0,
+            job_tax_cents: 0,
             grant: GRANT,
             upkeep: 0,
             utilities: 0,
@@ -211,12 +213,16 @@ fn residents_and_filled_jobs_pay_taxes() {
     advance(&mut w, HOUR);
     let s = w.stats();
     assert!(s.population > 0 && s.unemployed < s.population, "{s:?}");
-    // Every resident pays; only adults hold jobs (ADR 0054).
-    let employed = (s.population - s.children - s.unemployed) as i64;
-    assert_eq!(
-        s.money.taxes,
-        s.population as i64 * RESIDENT_TAX + employed * JOB_TAX
+    let (adults, jobs) = (
+        i64::from(s.population - s.children),
+        i64::from(s.population - s.children - s.unemployed),
     );
+    // Each adult pays $0.50 to $4 and each job $0.50 to $2.50 (ADR 0060).
+    let m = s.money;
+    let (home, job) = (m.home_tax_cents, m.job_tax_cents);
+    assert_eq!(m.taxes, (home + job + 50) / 100);
+    assert!((adults * 50..=adults * 400).contains(&home), "{m:?}");
+    assert!((jobs * 50..=jobs * 250).contains(&job), "{m:?}");
 }
 
 #[test]

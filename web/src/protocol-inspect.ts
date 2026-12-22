@@ -12,6 +12,17 @@ export type Activity = (typeof Activity)[keyof typeof Activity];
 export const Education = { None: 0, Primary: 1, HighSchool: 2, University: 3 } as const;
 export type Education = (typeof Education)[keyof typeof Education];
 
+/** What raises or lowers a home's land value, matching the sim's `SITE_*` bits (ADR 0060). */
+export const Site = {
+  Shops: 1,
+  Fire: 2,
+  Primary: 4,
+  High: 8,
+  Air: 16,
+  Noise: 32,
+  Ground: 64,
+} as const;
+
 /** A building, named by its ID and original use; 7 and 8 are the placed schools. */
 export interface Place {
   building: number;
@@ -80,4 +91,11 @@ export interface Building extends Place {
   /** A school's seats and how many are taken (ADR 0055); null for anything else. */
   seats: number | null;
   pupils: number | null;
+  /** Taxes in cents per clock hour, and the adults or filled jobs paying them (ADR 0060). */
+  taxCents: number;
+  payers: number;
+  /** A home's land value, 0 to 255; null for anything else. */
+  land: number | null;
+  /** `Site` bits behind a home's land value; 0 for anything else. */
+  site: number;
 }

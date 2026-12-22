@@ -6,8 +6,6 @@ use crate::power::{Footprint, PlantKind};
 
 /// Floats per plant in `write_plant_snapshot`.
 pub const PLANT_STRIDE: usize = 10;
-/// Floats per building in `write_power_buildings`.
-pub const POWER_BUILDING_STRIDE: usize = 5;
 
 impl World {
     /// Changes whenever plants, lines, grids or the allocation may have changed.
@@ -50,8 +48,9 @@ impl World {
         }
     }
 
-    /// `[x, y, height, grid, powered]` per active building in ID order: its footprint's mean
-    /// point, its height, its grid (-1 when its road is gone) and 1 or 0.
+    /// `[x, y, height, grid, powered, n, x0, y0, …]` per active building in ID order: its
+    /// footprint's mean point, its height, its grid (-1 when its road is gone), 1 or 0, then
+    /// its lot's outline (see `push_lot`).
     pub fn write_power_buildings(&self, out: &mut Vec<f32>) {
         out.clear();
         let c = &self.power_cache;
@@ -66,7 +65,20 @@ impl World {
                 if grid == u32::MAX { -1.0 } else { grid as f32 },
                 f32::from(u8::from(self.building_powered(b))),
             ]);
+            self.push_lot(b, out);
         }
+    }
+
+    /// `[n, x0, y0, …]`: the outline of the lot `b` stands on, n = 0 when it has none (a school).
+    pub(in crate::world) fn push_lot(&self, b: crate::building::BuildingId, out: &mut Vec<f32>) {
+        let lot = self.buildings.lot[b as usize];
+        if lot == crate::building::NO_LOT {
+            out.push(0.0);
+            return;
+        }
+        let ring = self.lots.outline(lot);
+        out.push(ring.len() as f32);
+        out.extend(ring.iter().flat_map(|p| [p.0, p.1]));
     }
 
     /// The mean point of a building's footprint, where markers stand.

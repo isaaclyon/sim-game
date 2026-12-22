@@ -62,7 +62,7 @@ impl Sim {
         self.buf.clone()
     }
 
-    /// `[x, y, height, grid, powered]` per active building; see `World::write_power_buildings`.
+    /// `[x, y, height, grid, powered, n, x0, y0, …]` per active building; see `World::write_power_buildings`.
     pub fn power_buildings(&mut self) -> Vec<f32> {
         self.world.write_power_buildings(&mut self.buf);
         self.buf.clone()

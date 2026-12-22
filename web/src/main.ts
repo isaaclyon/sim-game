@@ -139,6 +139,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.ground.setTraffic(msg.segments);
   } else if (msg.type === 'services') {
     renderer.ground.setServices(msg.lots);
+  } else if (msg.type === 'taxes') {
+    renderer.ground.setTaxes(msg.lots);
   } else if (msg.type === 'schoolView') {
     renderer.ground.schools.set(msg);
   } else if (msg.type === 'lots') {

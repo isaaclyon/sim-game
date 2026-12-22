@@ -5,8 +5,6 @@ use crate::water::WaterKind;
 
 /// Floats per piece in `write_water_pieces`.
 pub const WATER_PIECE_STRIDE: usize = 9;
-/// Floats per building in `write_water_buildings`.
-pub const WATER_BUILDING_STRIDE: usize = 5;
 
 impl World {
     /// Changes whenever pieces, networks, tower levels or who has water may have changed.
@@ -38,9 +36,9 @@ impl World {
         }
     }
 
-    /// `[x, y, height, network, watered]` per standing dense building in ID order, the
+    /// `[x, y, height, network, watered, n, x0, y0, …]` per standing dense building in ID order, the
     /// buildings that use water: its footprint's mean point, its height, its network (-1 when
-    /// its road is gone) and 1 or 0.
+    /// its road is gone), 1 or 0, then its lot's outline (see `push_lot`).
     pub fn write_water_buildings(&self, out: &mut Vec<f32>) {
         out.clear();
         let c = &self.water_cache;
@@ -57,6 +55,7 @@ impl World {
                 network(c.net.get(i).copied()),
                 f32::from(u8::from(self.building_watered(b))),
             ]);
+            self.push_lot(b, out);
         }
     }
 

@@ -502,7 +502,9 @@ Goals and consequences, kept light so they don't crowd out building.
 - **Money follows city quality** ([ADR 0056](adrs/0056-taxes-follow-city-quality-and-services-have-budgets.md)),
   after schools. Three slices:
   1. Taxes: each resident's tax scales with their home's land value and each filled job's with
-     its worker's education. A typical home and worker pay today's $2 and $1.
+     its worker's education. Implemented, with land value reworked so shops, fire cover and
+     schools raise it ([ADR 0060](adrs/0060-land-value-starts-halfway-and-sets-taxes.md));
+     awaiting the browser check.
   2. Service budgets: each fire station and school sets its trucks or seat blocks; upkeep and
      staff follow. Cuts take effect gradually.
   3. Tax rates for residential, commercial and industry, after happiness: higher rates raise

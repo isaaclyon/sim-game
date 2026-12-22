@@ -482,7 +482,10 @@ fn coal_plants_pollute_and_solar_and_wind_do_not() {
     assert!(plant(&mut w, PlantKind::Coal, COAL.0, COAL.1));
     let at = w.power.footprint(0).centre;
     let fresh = w.pollution_at(at.0, at.1).unwrap();
-    assert_eq!(fresh.land_value, 1.0);
+    assert_eq!(
+        fresh.land_value,
+        f32::from(crate::pollution::LAND_BASE_BYTE) / 255.0
+    );
     advance(&mut w, 600);
     let s = w.pollution_at(at.0, at.1).unwrap();
     assert!(s.air > 0.5 && s.noise > 0.0 && s.ground > 0.0, "{s:?}");

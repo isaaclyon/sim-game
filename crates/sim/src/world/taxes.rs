@@ -1,0 +1,275 @@
+//! Who pays what (ADR 0060): each adult pays for where they live, by its land value, and each
+//! filled job pays by its worker's schooling. Children pay nothing. Derived from the city on
+//! every reading, so nothing here is saved or hashed; only the balance it feeds is.
+
+use super::World;
+use crate::building::{BuildingId, NO_LOT};
+use crate::pollution::{POLLUTION_CELL, Sources};
+use crate::zone::Zone;
+
+/// Cents an adult pays per clock hour on worthless and on the best land; linear between.
+const HOME_TAX: (u32, u32) = (50, 400);
+/// Cents a filled job pays per clock hour, by its worker's `Education`.
+const JOB_TAX: [u32; 4] = [50, 100, 150, 250];
+/// Land value beside a shop gains this, as a share of full value, fading to nothing over
+/// `SHOP_REACH_M` metres in a straight line.
+const SHOP_BOOST: f32 = 0.35;
+const SHOP_REACH_M: f32 = 224.0;
+/// Pollution bytes from here on count as lowering a home's land value.
+const NOTABLE: u8 = 32;
+
+/// `BuildingInfo::land` bits, as the city stands now; land value itself follows at the next
+/// pollution update. What raises it …
+pub const SITE_SHOPS: u8 = 1;
+pub const SITE_FIRE: u8 = 2;
+pub const SITE_PRIMARY: u8 = 4;
+pub const SITE_HIGH: u8 = 8;
+/// … and what lowers it.
+pub const SITE_AIR: u8 = 16;
+pub const SITE_NOISE: u8 = 32;
+pub const SITE_GROUND: u8 = 64;
+
+/// Cents an adult pays per clock hour on land worth `land`.
+fn home_rate(land: u8) -> u32 {
+    let (least, most) = HOME_TAX;
+    least + ((most - least) * u32::from(land) + 127) / 255
+}
+
+fn is_home(zone: Zone) -> bool {
+    matches!(zone, Zone::ResidentialLow | Zone::ResidentialHigh)
+}
+
+fn is_shop(zone: Zone) -> bool {
+    matches!(zone, Zone::CommercialLow | Zone::CommercialHigh)
+}
+
+impl World {
+    /// Per building ID: the cents it pays per clock hour, and how many adults or jobs pay them.
+    fn tax_by_building(&self) -> Vec<(u32, u32)> {
+        let mut rates = vec![0; self.buildings.active.len()];
+        for b in self.buildings.active_buildings() {
+            if let Some(land) = self.home_land(b) {
+                rates[b as usize] = home_rate(land);
+            }
+        }
+        let mut tax = vec![(0, 0); rates.len()];
+        let mut pay = |b: BuildingId, cents: u32| {
+            let t = &mut tax[b as usize];
+            *t = (t.0 + cents, t.1 + 1);
+        };
+        let people = &self.citizens;
+        for i in 0..people.active.len() {
+            if !people.active[i] || people.child[i] {
+                continue;
+            }
+            let home = self.home_building(i as u32);
+            pay(home, rates[home as usize]);
+            if let Some(job) = people.job[i] {
+                pay(job, JOB_TAX[people.education[i] as usize]);
+            }
+        }
+        tax
+    }
+
+    /// Cents per clock hour from homes and from jobs.
+    pub(super) fn tax_totals(&self) -> (i64, i64) {
+        let (mut homes, mut jobs) = (0i64, 0i64);
+        for (b, (cents, _)) in self.tax_by_building().into_iter().enumerate() {
+            if is_home(self.buildings.zone[b]) {
+                homes += i64::from(cents);
+            } else {
+                jobs += i64::from(cents);
+            }
+        }
+        (homes, jobs)
+    }
+
+    /// What building `b` pays, as in `tax_by_building`, looking only at who lives or works
+    /// there: the inspector reads it every frame.
+    pub(super) fn building_tax(&self, b: BuildingId) -> (u32, u32) {
+        let people = &self.citizens;
+        if let Some(land) = self.home_land(b) {
+            // Homes are appended in building ID order, as in `building_info`.
+            let start = self.homes.building.partition_point(|&home| home < b);
+            let end = self.homes.building.partition_point(|&home| home <= b);
+            let adults = (start..end)
+                .filter_map(|h| self.homes.household[h])
+                .filter(|&hh| self.households.active[hh as usize])
+                .flat_map(|hh| &self.households.members[hh as usize])
+                .filter(|&&c| people.active[c as usize] && !people.child[c as usize])
+                .count() as u32;
+            return (adults * home_rate(land), adults);
+        }
+        (people.job.iter().enumerate())
+            .filter(|&(i, &job)| job == Some(b) && people.active[i])
+            .fold((0, 0), |(cents, jobs), (i, _)| {
+                (cents + JOB_TAX[people.education[i] as usize], jobs + 1)
+            })
+    }
+
+    /// Land value under home `b`, `0..=255`; None for anything else.
+    fn home_land(&self, b: BuildingId) -> Option<u8> {
+        let i = b as usize;
+        (is_home(self.buildings.zone[i]) && self.buildings.lot[i] != NO_LOT)
+            .then(|| self.lot_land(self.buildings.lot[i]))
+    }
+
+    /// Home `b`'s land value and its `SITE_*` bits; None for anything else.
+    pub(super) fn home_site(&self, b: BuildingId) -> Option<(u8, u8)> {
+        let land = self.home_land(b)?;
+        let cells = self.lot_cells(self.buildings.lot[b as usize]);
+        let mut site = 0;
+        if self.shop_in_reach(&cells) {
+            site |= SITE_SHOPS;
+        }
+        if self.building_covered(b) {
+            site |= SITE_FIRE;
+        }
+        let [primary, high] = self
+            .building_node(b)
+            .map_or([false; 2], |n| self.school_kinds(n));
+        for (reached, bit) in [(primary, SITE_PRIMARY), (high, SITE_HIGH)] {
+            if reached {
+                site |= bit;
+            }
+        }
+        for &c in &cells {
+            let (air, noise) = self.pollution.air_noise(c);
+            let ground = self.pollution.ground_byte(c);
+            for (level, bit) in [(air, SITE_AIR), (noise, SITE_NOISE), (ground, SITE_GROUND)] {
+                if level >= NOTABLE {
+                    site |= bit;
+                }
+            }
+        }
+        Some((land, site))
+    }
+
+    /// The pollution cells under `lot`; a cell repeats for each of its zone cells.
+    fn lot_cells(&self, lot: u32) -> Vec<usize> {
+        let cols = self.zones.cols;
+        self.lots
+            .cells(lot)
+            .iter()
+            .map(|&c| self.pollution.cell_of_zone_cell(c, cols))
+            .collect()
+    }
+
+    /// Whether `shop_access` is above 0 in any of `cells`, asking only the shops: the inspector
+    /// reads this every frame, and the whole grid is too much for one home.
+    fn shop_in_reach(&self, cells: &[usize]) -> bool {
+        let cols = self.pollution.cols as usize;
+        let near = |a: usize, b: usize| {
+            let (dx, dy) = ((a % cols).abs_diff(b % cols), (a / cols).abs_diff(b / cols));
+            // The steps `shop_access` counts between two cells.
+            let steps = 3 * dx.max(dy) + dx.min(dy);
+            (steps as f32) / 3.0 * POLLUTION_CELL < SHOP_REACH_M
+        };
+        self.buildings.active_buildings().any(|b| {
+            let lot = self.buildings.lot[b as usize];
+            is_shop(self.buildings.zone[b as usize])
+                && lot != NO_LOT
+                && (self.lot_cells(lot).iter()).any(|&s| cells.iter().any(|&c| near(s, c)))
+        })
+    }
+
+    /// Per pollution cell: 1 at a standing shop, fading to 0 at `SHOP_REACH_M` from the nearest.
+    fn shop_access(&self) -> Vec<f32> {
+        let p = &self.pollution;
+        let (cols, rows) = (p.cols as usize, p.rows as usize);
+        // Steps cost 3 straight and 4 diagonal, close to three times the distance in cells.
+        let mut d = vec![u32::MAX / 2; p.len()];
+        for b in self.buildings.active_buildings() {
+            let lot = self.buildings.lot[b as usize];
+            if is_shop(self.buildings.zone[b as usize]) && lot != NO_LOT {
+                for c in self.lot_cells(lot) {
+                    d[c] = 0;
+                }
+            }
+        }
+        // Down with what lies before each cell, then back up with what lies after it.
+        for r in 0..rows {
+            for c in 0..cols {
+                let i = r * cols + c;
+                let mut best = d[i];
+                if c > 0 {
+                    best = best.min(d[i - 1] + 3);
+                }
+                if r > 0 {
+                    best = best.min(d[i - cols] + 3);
+                    if c > 0 {
+                        best = best.min(d[i - cols - 1] + 4);
+                    }
+                    if c + 1 < cols {
+                        best = best.min(d[i - cols + 1] + 4);
+                    }
+                }
+                d[i] = best;
+            }
+        }
+        for r in (0..rows).rev() {
+            for c in (0..cols).rev() {
+                let i = r * cols + c;
+                let mut best = d[i];
+                if c + 1 < cols {
+                    best = best.min(d[i + 1] + 3);
+                }
+                if r + 1 < rows {
+                    best = best.min(d[i + cols] + 3);
+                    if c + 1 < cols {
+                        best = best.min(d[i + cols + 1] + 4);
+                    }
+                    if c > 0 {
+                        best = best.min(d[i + cols - 1] + 4);
+                    }
+                }
+                d[i] = best;
+            }
+        }
+        d.into_iter()
+            .map(|d| (1.0 - d as f32 / 3.0 * POLLUTION_CELL / SHOP_REACH_M).max(0.0))
+            .collect()
+    }
+
+    /// Raises land value near shops.
+    pub(super) fn shop_boost(&self, src: &mut Sources) {
+        for (boost, access) in src.boost.iter_mut().zip(self.shop_access()) {
+            *boost += SHOP_BOOST * access;
+        }
+    }
+
+    /// `[level, n, x0, y0, …]` per standing building, in ID order: what each adult or
+    /// filled job there pays, 0 = the least a home or job can to 1 = the most, -1 = nobody
+    /// pays; then the outline point count and points of its lot, or of a
+    /// school's site. Read-only.
+    pub fn write_tax_map(&self, out: &mut Vec<f32>) {
+        out.clear();
+        let tax = self.tax_by_building();
+        for b in self.buildings.active_buildings() {
+            let i = b as usize;
+            let (least, most) = if is_home(self.buildings.zone[i]) {
+                HOME_TAX
+            } else {
+                (JOB_TAX[0], JOB_TAX[3])
+            };
+            let (cents, payers) = tax[i];
+            let level = if payers == 0 {
+                -1.0
+            } else {
+                (cents as f32 / payers as f32 - least as f32) / (most - least) as f32
+            };
+            let mut outline = |ring: &[crate::geometry::Point]| {
+                out.extend([level, ring.len() as f32]);
+                out.extend(ring.iter().flat_map(|p| [p.0, p.1]));
+            };
+            if self.buildings.lot[i] != NO_LOT {
+                outline(self.lots.outline(self.buildings.lot[i]));
+            } else if let Some(s) = self.schools.of_building(b) {
+                outline(&self.schools.footprint(s).ring());
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

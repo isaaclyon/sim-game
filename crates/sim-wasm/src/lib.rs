@@ -71,6 +71,10 @@ pub struct SimStats {
     /// Money in whole dollars (ADR 0036); taxes, grant and upkeep are per clock hour.
     pub balance: f64,
     pub taxes: f64,
+    /// `taxes` split into what adults pay for their homes and what filled jobs pay (ADR 0060).
+    /// In cents.
+    pub home_tax_cents: f64,
+    pub job_tax_cents: f64,
     pub grant: f64,
     pub upkeep: f64,
     /// Upkeep of plants, pumps and towers per clock hour (ADR 0052).
@@ -135,6 +139,12 @@ pub struct BuildingView {
     /// A school's seats and seats taken (ADR 0055); `None` for anything else.
     pub seats: Option<u32>,
     pub pupils: Option<u32>,
+    /// Taxes in cents per clock hour, and how many adults or filled jobs pay them (ADR 0060).
+    pub tax_cents: u32,
+    pub payers: u32,
+    /// A home's land value, 0 to 255, and its `sim::world::SITE_*` bits.
+    pub land: Option<u8>,
+    pub site: Option<u8>,
 }
 
 impl Sim {
@@ -266,6 +276,10 @@ impl Sim {
             watered: self.world.building_watered(id),
             seats: school.map(|s| s.seats),
             pupils: school.map(|s| s.pupils),
+            tax_cents: b.tax_cents,
+            payers: b.payers,
+            land: b.land.map(|l| l.0),
+            site: b.land.map(|l| l.1),
         })
     }
 
@@ -435,6 +449,8 @@ impl Sim {
             despawned_by_edit: s.despawned_by_edit as f64,
             balance: s.money.balance as f64,
             taxes: s.money.taxes as f64,
+            home_tax_cents: s.money.home_tax_cents as f64,
+            job_tax_cents: s.money.job_tax_cents as f64,
             grant: s.money.grant as f64,
             upkeep: s.money.upkeep as f64,
             utilities: s.money.utilities as f64,

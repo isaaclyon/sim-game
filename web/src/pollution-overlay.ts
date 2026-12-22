@@ -7,7 +7,10 @@ import { POLLUTION, POLLUTION_ALPHA } from './palette.ts';
 import type { PollutionView } from './ui/views.ts';
 
 /** The views this layer draws; the data views (ADR 0057) show the plain haze under them. */
-export type PollutionLayerView = Exclude<PollutionView, 'traffic' | 'services' | 'schools'>;
+export type PollutionLayerView = Exclude<
+  PollutionView,
+  'traffic' | 'services' | 'schools' | 'taxes'
+>;
 
 const color = (hex: number) => new THREE.Color(hex);
 const KIND = {
@@ -16,6 +19,7 @@ const KIND = {
   noise: color(POLLUTION.noise),
 };
 const LAND_LOW = color(POLLUTION.landLow);
+const LAND_MID = color(POLLUTION.landMid);
 const LAND_HIGH = color(POLLUTION.landHigh);
 const MOOD_LOW = color(POLLUTION.moodLow);
 const MOOD_HIGH = color(POLLUTION.moodHigh);
@@ -44,7 +48,10 @@ export function pollutionColor(
     out.copy(MOOD_LOW).lerp(MOOD_HIGH, (mood - 1) / 254);
     alpha = POLLUTION_ALPHA;
   } else if (view === 'land') {
-    out.copy(LAND_LOW).lerp(LAND_HIGH, land / 255);
+    // Clean land with nothing nearby sits at half (ADR 0060).
+    const level = (land / 255) * 2;
+    if (level < 1) out.copy(LAND_LOW).lerp(LAND_MID, level);
+    else out.copy(LAND_MID).lerp(LAND_HIGH, level - 1);
     alpha = POLLUTION_ALPHA;
   } else if (view === 'plain') {
     // Stain over haze: old factory ground should read even under clean air.

@@ -42,7 +42,7 @@ test('repeated power updates reuse coal geometry and preserve road orientation a
   const coalMesh = () => {
     let found;
     layer.group.traverse((object) => {
-      if (object.isMesh && object.material.vertexColors) found = object;
+      if (object.isMesh && object.visible && object.material.vertexColors) found = object;
     });
     return found;
   };

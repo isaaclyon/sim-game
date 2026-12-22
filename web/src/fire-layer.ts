@@ -16,7 +16,17 @@ type Fire = {
 };
 
 const COVER = 0x3f8fe0;
-const MARKER_PX = 7;
+const MARKER_PX = 9;
+/** Round points: opaque inside the circle, clear outside. */
+const DOT = new THREE.DataTexture(
+  Uint8Array.from({ length: 16 * 16 * 4 }, (_, i) => {
+    const [x, y] = [((i >> 2) % 16) - 7.5, (i >> 6) - 7.5];
+    return i % 4 === 3 ? Math.max(0, Math.min(1, 7.5 - Math.hypot(x, y))) * 255 : 255;
+  }),
+  16,
+  16,
+);
+DOT.needsUpdate = true;
 const flame = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
 const core = new THREE.MeshBasicMaterial({ color: 0xffd04a });
 const smoke = new THREE.MeshLambertMaterial({ color: 0x3a3a3c, transparent: true, opacity: 0.55 });
@@ -63,6 +73,8 @@ export class FireLayer {
       new THREE.BufferGeometry(),
       new THREE.PointsMaterial({
         color: COVER,
+        map: DOT,
+        transparent: true,
         size: MARKER_PX,
         sizeAttenuation: false,
         depthTest: false,

@@ -10,6 +10,8 @@ test('clean land draws nothing except as land value, which reads as high', () =>
     assert.equal(pollutionColor(view, clean)[3], 0, view);
   const [r, g, , a] = pollutionColor('land', clean);
   assert.ok(a > 0 && g > r, 'green');
+  const [mr, mg] = pollutionColor('land', [0, 0, 0, 128]);
+  assert.ok(mr > 150 && mg > 100, 'clean land with nothing nearby is yellow');
   const [lr, lg] = pollutionColor('land', [0, 0, 0, 0]);
   assert.ok(lr > lg, 'worthless land is red');
 });
@@ -65,10 +67,10 @@ test('plain haze darkens with the ground at night; the pollution views stay read
   assert.equal(material().type, 'MeshLambertMaterial');
 });
 
-test('P cycles the pollution views, land value, happiness, traffic, services and schools, then back to plain', async () => {
+test('P cycles the pollution views, land value, happiness, traffic, services, schools and taxes, then back to plain', async () => {
   const t = await tools();
   const views = [];
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 10; i++) {
     t.key('p');
     views.push(t.previews.findLast((p) => p.type === 'pollutionView').view);
   }
@@ -81,6 +83,7 @@ test('P cycles the pollution views, land value, happiness, traffic, services and
     'traffic',
     'services',
     'schools',
+    'taxes',
     'plain',
   ]);
   t.reply({
@@ -101,7 +104,7 @@ test('the worker sends the pollution grid at start and again as factories pollut
   const [first] = grids();
   assert.equal(first.cells.length, first.layout[3] * first.layout[4] * 4);
   assert.ok(
-    first.cells.every((v, i) => (i % 4 === 3 ? v === 255 : v === 0)),
+    first.cells.every((v, i) => (i % 4 === 3 ? v === 128 : v === 0)),
     'a new city is clean',
   );
   await w.send({ type: 'fillBlock', x: 50, y: 50, zone: 5 });
@@ -113,7 +116,7 @@ test('the worker sends the pollution grid at start and again as factories pollut
     'factories dirty the air',
   );
   assert.ok(
-    latest.some((v, i) => i % 4 === 3 && v < 255),
+    latest.some((v, i) => i % 4 === 3 && v < 128),
     'and lower land value',
   );
   assert.equal(first.mood.length, 0, 'no mood before anyone lives here');

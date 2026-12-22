@@ -14,6 +14,7 @@ export const POLLUTION_VIEWS = [
   'traffic',
   'services',
   'schools',
+  'taxes',
 ] as const;
 export type PollutionView = (typeof POLLUTION_VIEWS)[number];
 
@@ -27,10 +28,14 @@ const OVERLAY_NAMES: Record<PollutionView, string> = {
   traffic: 'Traffic',
   services: 'Services',
   schools: 'Schools',
+  taxes: 'Taxes',
 };
 
-/** What the data overlays mean (ADR 0057); the pollution views explain themselves. */
+/** What the views mean (ADR 0057, 0060); the pollution views explain themselves. */
 const OVERLAY_TIPS: Partial<Record<PollutionView, string>> = {
+  land: 'Yellow is clean land with nothing nearby. Close shops, fire cover and schools raise it toward green; pollution and noise lower it toward red.',
+  taxes:
+    'Lots by what each adult or filled job pays: green most, red least, grey nobody. Homes pay more on valuable land, jobs with better educated workers.',
   traffic: 'Roads with cars: green flows, yellow is slow, red is jammed.',
   services:
     'Lots by what their building lacks: green has everything, amber misses power, water or fire cover, red misses more.',
@@ -46,17 +51,21 @@ export function nextPollutionView(view: PollutionView): PollutionView {
  * fire coverage (ADR 0053). */
 export type Service = 'power' | 'water' | 'fire';
 
+/** Services whose view tints lots by network, as a ground overlay would. */
+type Network = 'power' | 'water';
+const coversGround = (view: PollutionView) => view !== 'plain' && view !== 'traffic';
+
 const MARKERS: Record<Service, { id: string; label: string; tip: string; key?: string }> = {
   power: {
     id: 'power-view',
-    label: 'Power markers',
-    tip: "Each building in its grid's colour; red has no power.",
+    label: 'Power grids',
+    tip: "Each lot in its grid's colour; red has no power.",
     key: 'O',
   },
   water: {
     id: 'water-view',
-    label: 'Water markers',
-    tip: "Pumps, towers and dense buildings in their network's colour; red is dry.",
+    label: 'Water networks',
+    tip: "Pumps, towers and dense lots in their network's colour; red is dry.",
   },
   fire: {
     id: 'fire-view',
@@ -75,11 +84,14 @@ export interface ViewDrawing {
 }
 
 export class Views {
-  /** Which service markers are on. */
-  readonly markers: Record<Service, boolean> = { power: false, water: false, fire: false };
-  /** Called when the player switches a service's markers, by key or button. */
-  onPlayerMarkers: ((service: Service) => void) | null = null;
+  /** What the player chose, whatever a tool shows meanwhile. */
   private overlay: PollutionView = 'plain';
+  private network: Network | null = null;
+  private fire = false;
+  /** The view the tool in hand asks for, until it is put away or the player picks a view. */
+  private tool: Service | null = null;
+  /** What is drawn now. */
+  private drawn = { overlay: 'plain' as PollutionView, power: false, water: false, fire: false };
   private traffic = false;
   private readonly draw: ViewDrawing;
   private readonly overlayButtons: HTMLElement[];
@@ -103,7 +115,7 @@ export class Views {
         },
         OVERLAY_NAMES[view],
       );
-      b.onclick = () => this.setOverlay(view);
+      b.onclick = () => this.pickOverlay(view);
       return b;
     });
     this.trafficButton = h(
@@ -164,13 +176,14 @@ export class Views {
     popovers.bind(button, panel, true);
   }
 
-  setOverlay(view: PollutionView) {
+  /** The player's pick. An overlay that colours the ground replaces a network view. */
+  pickOverlay(view: PollutionView) {
     this.overlay = view;
-    this.draw.setPollutionView(view);
-    POLLUTION_VIEWS.forEach((v, i) => {
-      press(this.overlayButtons[i], v === view);
-    });
-    this.mark();
+    if (coversGround(view)) {
+      this.network = null;
+      if (this.tool !== 'fire') this.tool = null;
+    }
+    this.show();
   }
 
   toggleTraffic() {
@@ -179,25 +192,53 @@ export class Views {
     this.mark();
   }
 
-  /** Shows or hides a service's markers without counting as the player's choice. */
-  setMarkers(service: Service, on: boolean) {
-    this.markers[service] = on;
-    if (service === 'power') this.draw.setPowerView(on);
-    else if (service === 'water') this.draw.setWaterView(on);
-    else this.draw.setFireView(on);
-    press(this.markerButtons[service], on);
-    this.mark();
+  /** The tool in hand shows its service's view; null puts back what the player chose. */
+  forTool(service: Service | null) {
+    this.tool = service;
+    this.show();
   }
 
+  /** The player's choice, by key or button; it stands when the tool is put away. */
   toggleMarkers(service: Service) {
-    this.setMarkers(service, !this.markers[service]);
-    this.onPlayerMarkers?.(service);
+    const on = !this.drawn[service];
+    if (this.tool === service) this.tool = null;
+    if (service === 'fire') this.fire = on;
+    else {
+      this.network = on ? service : null;
+      if (this.tool !== 'fire') this.tool = null;
+    }
+    this.show();
+  }
+
+  /** Draws the choices. One view colours the ground at a time, so no lot ever shows a blend
+   * of two meanings: a network view hides a ground overlay, which comes back after it. Roads
+   * (traffic) have their own colours. */
+  private show() {
+    const network = this.tool === 'power' || this.tool === 'water' ? this.tool : this.network;
+    const next = {
+      overlay: network && coversGround(this.overlay) ? 'plain' : this.overlay,
+      power: network === 'power',
+      water: network === 'water',
+      fire: this.fire || this.tool === 'fire',
+    } as const;
+    const was = this.drawn;
+    this.drawn = next;
+    if (next.overlay !== was.overlay) this.draw.setPollutionView(next.overlay);
+    if (next.power !== was.power) this.draw.setPowerView(next.power);
+    if (next.water !== was.water) this.draw.setWaterView(next.water);
+    if (next.fire !== was.fire) this.draw.setFireView(next.fire);
+    POLLUTION_VIEWS.forEach((v, i) => {
+      press(this.overlayButtons[i], v === next.overlay);
+    });
+    for (const service of ['power', 'water', 'fire'] as const)
+      press(this.markerButtons[service], next[service]);
+    this.mark();
   }
 
   /** P cycles the ground overlays, T and O switch traffic colours and power markers. */
   key(key: string): boolean {
     const k = key.toLowerCase();
-    if (k === 'p') this.setOverlay(nextPollutionView(this.overlay));
+    if (k === 'p') this.pickOverlay(nextPollutionView(this.drawn.overlay));
     else if (k === 't') this.toggleTraffic();
     else if (k === 'o') this.toggleMarkers('power');
     else return false;
@@ -206,8 +247,8 @@ export class Views {
 
   /** The Views button reads as on while any view shows. */
   private mark() {
-    const { power, water, fire } = this.markers;
-    const any = power || water || fire;
-    this.button.classList.toggle('on', this.overlay !== 'plain' || this.traffic || any);
+    const { overlay, power, water, fire } = this.drawn;
+    const any = overlay !== 'plain' || this.traffic || power || water || fire;
+    this.button.classList.toggle('on', any);
   }
 }

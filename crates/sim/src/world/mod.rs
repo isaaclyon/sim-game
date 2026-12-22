@@ -21,6 +21,7 @@ mod residents;
 mod roads;
 mod school;
 mod snapshot;
+mod taxes;
 mod trips;
 mod walking;
 mod water;
@@ -57,17 +58,18 @@ pub use history::{
     History, HistoryView, MAX_RECORDS, MAX_STEPS, Record, RoadRecord, Step, StepKind,
 };
 pub use inspect::{BuildingInfo, CitizenInfo, Place};
-pub use money::{
-    GRANT, JOB_TAX, Money, RESIDENT_TAX, START_FUNDS, plant_price, price_list, water_price,
-};
+pub use money::{GRANT, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use persist::{SAVE_VERSION, SaveError};
-pub use power::{PLANT_STRIDE, POWER_BUILDING_STRIDE, PowerStats};
+pub use power::{PLANT_STRIDE, PowerStats};
 pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
-pub use water::{WATER_BUILDING_STRIDE, WATER_PIECE_STRIDE, WaterStats};
+pub use taxes::{
+    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_PRIMARY, SITE_SHOPS,
+};
+pub use water::{WATER_PIECE_STRIDE, WaterStats};
 
 /// Floats per agent in `write_agent_snapshot`.
 pub const SNAPSHOT_STRIDE: usize = 5;

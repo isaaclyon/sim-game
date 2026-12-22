@@ -34,6 +34,7 @@ import { LotLayer } from './lot-scenery/layer.ts';
 import { SKY } from './palette';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
+import { ProblemBadges } from './problem-badges.ts';
 import type { Era, FromWorker } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
@@ -81,6 +82,7 @@ export class Renderer {
   private readonly tools = new ToolPreview();
   private readonly power = new PowerLayer();
   private readonly water = new WaterLayer();
+  private readonly badges = new ProblemBadges();
   private readonly fire = new FireLayer();
   private readonly schools = new SchoolLayer();
   private readonly up = new THREE.Vector3(0, 1, 0);
@@ -114,6 +116,7 @@ export class Renderer {
       this.smoke.group,
       this.streetlights.group,
       this.tools.group,
+      this.badges.group,
     );
 
     this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 50000);
@@ -377,23 +380,23 @@ export class Renderer {
     this.tools.setGrid(roads, dropped, edge, ok, roadClass);
   }
 
-  /** Draws plants, lines and power markers; see `power` in protocol.ts. */
+  /** Draws plants, lines and power badges; see `power` in protocol.ts. */
   setPower(plants: Float32Array, lines: Float32Array, buildings: Float32Array) {
-    this.power.set(plants, lines, buildings);
+    this.badges.set('power', this.power.set(plants, lines, buildings));
     this.smoke.setPlants(plants);
   }
 
-  /** The power view marks every building with its grid's colour, not only unpowered ones. */
+  /** The power view tints every lot with its grid's colour. */
   setPowerView(on: boolean) {
     this.power.setView(on);
   }
 
-  /** Draws pumps, towers and water markers; see `water` in protocol.ts. */
+  /** Draws pumps, towers and water badges; see `water` in protocol.ts. */
   setWater(pieces: Float32Array, buildings: Float32Array) {
-    this.water.set(pieces, buildings);
+    this.badges.set('water', this.water.set(pieces, buildings));
   }
 
-  /** The water view marks dense buildings, pumps and towers with their network's colour. */
+  /** The water view tints dense lots, pumps and towers with their network's colour. */
   setWaterView(on: boolean) {
     this.water.setView(on);
   }
@@ -455,6 +458,7 @@ export class Renderer {
     // Reduced motion holds the smoke still, at a moment when every chimney has puffs out.
     const target = this.scene.worldToLocal(this.controls.getTarget(this.look, false));
     this.smoke.animate(reducedMotion() ? 1000 : now, [target.x, target.z]);
+    this.badges.update(this.controls.distance, this.camera.fov, innerHeight);
     this.tools.update(delta, !reducedMotion());
     this.scenery.update();
     this.lotScenery.update();

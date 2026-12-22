@@ -1,5 +1,5 @@
 //! Money (ADR 0036): the city's balance, what roads and utilities cost to build and keep, the
-//! taxes residents and filled jobs pay, and a flat grant every city receives. Power plants,
+//! taxes adults and filled jobs pay (ADR 0060; see `taxes`), and a flat grant every city receives. Power plants,
 //! pumps and towers cost money since ADR 0052; power lines stay free.
 //!
 //! Amounts are whole dollars in `i64`. Rates are per clock hour and settle every clock minute;
@@ -20,10 +20,6 @@ use crate::water::{Water, WaterKind};
 
 /// What a fresh city starts with.
 pub const START_FUNDS: i64 = 150_000;
-/// Tax each resident pays per clock hour.
-pub const RESIDENT_TAX: i64 = 2;
-/// Tax each filled job pays per clock hour, on top of its worker's resident tax.
-pub const JOB_TAX: i64 = 1;
 /// Grant every city receives per clock hour, whatever its size. It pays for the
 /// first roads before taxes can, and covers the upkeep of about 20 km of street.
 pub const GRANT: i64 = 2_000;
@@ -113,7 +109,15 @@ fn utility_upkeep(power: &Power, water: &Water) -> i64 {
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Money {
     pub balance: i64,
+    /// Home and job taxes together, to the nearest dollar.
     pub taxes: i64,
+    /// What adults pay for where they live. Derived like all taxes, so not in the save. In
+    /// cents, as are job taxes: that is what settles.
+    #[serde(skip)]
+    pub home_tax_cents: i64,
+    /// What filled jobs pay.
+    #[serde(skip)]
+    pub job_tax_cents: i64,
     pub grant: i64,
     /// Road and fire station upkeep (ADR 0053).
     pub upkeep: i64,
@@ -121,10 +125,13 @@ pub struct Money {
     pub utilities: i64,
 }
 
+/// Cent-minutes in a dollar an hour.
+pub(super) const CARRY: i64 = 60 * 100;
+
 #[derive(Serialize, Deserialize)]
 pub(super) struct Treasury {
     pub(super) balance: i64,
-    /// Dollar-minutes not yet settled as a whole dollar, `0..60`.
+    /// Cent-minutes not yet settled as a whole dollar, `0..CARRY`.
     pub(super) carry: i64,
     /// Road and fire station upkeep per clock hour; derived from them, refreshed whenever
     /// they change.
@@ -189,10 +196,12 @@ pub(super) fn plan_cost(roads: &RoadNetwork, plan: &Plan, class: RoadClass, era:
 
 impl World {
     pub fn money(&self) -> Money {
+        let (home_tax_cents, job_tax_cents) = self.tax_totals();
         Money {
             balance: self.treasury.balance,
-            taxes: self.residents.population as i64 * RESIDENT_TAX
-                + self.residents.employed as i64 * JOB_TAX,
+            taxes: (home_tax_cents + job_tax_cents + 50) / 100,
+            home_tax_cents,
+            job_tax_cents,
             grant: GRANT,
             upkeep: self.treasury.upkeep,
             utilities: self.treasury.utilities,
@@ -305,8 +314,9 @@ impl World {
         }
         let m = self.money();
         let t = &mut self.treasury;
-        let owed = (m.taxes + m.grant - m.upkeep - m.utilities) * minutes + t.carry;
-        t.balance += owed.div_euclid(60);
-        t.carry = owed.rem_euclid(60);
+        let rate = m.home_tax_cents + m.job_tax_cents + (m.grant - m.upkeep - m.utilities) * 100;
+        let owed = rate * minutes + t.carry;
+        t.balance += owed.div_euclid(CARRY);
+        t.carry = owed.rem_euclid(CARRY);
     }
 }

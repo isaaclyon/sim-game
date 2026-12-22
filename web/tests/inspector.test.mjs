@@ -69,6 +69,8 @@ const showCars = (t) =>
       education: { adults: [0, 0, 0, 0], unschooled: 0 },
       balance: 100_000,
       taxes: 0,
+      homeTaxes: 0,
+      jobTaxes: 0,
       grant: 0,
       upkeep: 0,
       utilities: 0,

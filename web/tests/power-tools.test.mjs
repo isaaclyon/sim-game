@@ -122,6 +122,21 @@ test('a power tool shows the power view and puts back what showed before', async
   t.key('o');
   t.key('Escape');
   assert.equal(view(), false, "the player's own choice while placing stands");
+
+  t.pressId('views');
+  t.pressId('water-view');
+  t.key('Escape'); // Closes the list.
+  t.key('l');
+  assert.ok(pressed(t, 'power-view') && !pressed(t, 'water-view'), 'the tool shows its own');
+  t.key('Escape');
+  assert.ok(pressed(t, 'water-view') && !pressed(t, 'power-view'), "then the player's is back");
+  t.key('o');
+  t.key('l');
+  t.pressId('views');
+  t.pressId('water-view');
+  t.key('Escape'); // Closes the list.
+  t.key('Escape');
+  assert.ok(pressed(t, 'water-view'), 'a network picked while placing stays');
 });
 
 test('the worker places plants and lines, answers previews and reports power', async () => {
@@ -140,7 +155,7 @@ test('the worker places plants and lines, answers previews and reports power', a
   assert.equal(refused.affordable, true, 'refused for its place, not for money');
   const { prices } = last(w, 'cityReset');
   assert.deepEqual({ ...prices.plants[0] }, { cost: 20000, upkeep: 120 }, 'the sim prices coal');
-  assert.deepEqual({ ...prices.station }, { cost: 6000, upkeep: 120 });
+  assert.deepEqual({ ...prices.station }, { cost: 6000, upkeep: 360 });
   assert.equal(refused.outline.length, 10, 'a closed square outline');
 
   await w.power();

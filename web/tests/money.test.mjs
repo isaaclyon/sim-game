@@ -83,6 +83,8 @@ const stats = {
   education: { adults: [0, 0, 0, 0], unschooled: 0 },
   balance: 12_345,
   taxes: 300,
+  homeTaxes: 225,
+  jobTaxes: 75,
   grant: 1_000,
   upkeep: 120,
   utilities: 0,
@@ -108,7 +110,8 @@ test('the top bar shows the balance and net income with the grant, and turns red
   assert.equal(el.money.classList.contains('warning'), false);
   t.pressId('money');
   assert.equal(el['money-panel'].hidden, false, 'money opens its details');
-  assert.equal(el['money-taxes'].textContent, '+$300/h');
+  assert.equal(el['money-home-taxes'].textContent, '+$225/h ($22.50 per adult)');
+  assert.equal(el['money-job-taxes'].textContent, '+$75/h ($7.50 per job)');
   assert.equal(el['money-grant'].textContent, '+$1,000/h');
   assert.equal(el['money-upkeep'].textContent, '-$120/h');
   assert.equal(el['money-net'].textContent, '+$1,180/h');

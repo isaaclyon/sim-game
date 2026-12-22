@@ -19,7 +19,7 @@ use crate::water::{STEP_S, TOWER_CAPACITY, WaterKind};
 
 pub use alloc::WaterStats;
 pub(super) use alloc::{WaterCache, water_demand};
-pub use snapshot::{WATER_BUILDING_STRIDE, WATER_PIECE_STRIDE};
+pub use snapshot::WATER_PIECE_STRIDE;
 
 impl World {
     /// Where a pump or tower asked for at the cursor would stand: beside the nearest road in

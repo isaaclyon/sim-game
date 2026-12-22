@@ -4,7 +4,7 @@
 use super::World;
 use crate::building::BuildingId;
 use crate::lot::LotId;
-use crate::pollution::{GroundSource, PollutionSample, Sources, UPDATE_S};
+use crate::pollution::{GroundSource, LAND_BASE_BYTE, PollutionSample, Sources, UPDATE_S};
 use crate::power::PlantKind;
 use crate::zone::Zone;
 
@@ -23,7 +23,7 @@ const HIGH_DENSITY: f32 = 1.5;
 const COAL_AIR: f32 = 4.0;
 const COAL_NOISE: f32 = 1.0;
 /// Demand, in people, a lot with no land value needs before it builds; scaled down linearly
-/// to 0 for clean land. Industry ignores land value.
+/// to 0 for clean land with nothing nearby, and for anything better. Industry ignores land value.
 const RESIDENTIAL_LAND_PEOPLE: i32 = 150;
 const COMMERCIAL_LAND_PEOPLE: i32 = 30;
 
@@ -71,6 +71,7 @@ impl World {
         }
         self.fire_boost(&mut src);
         self.school_boost(&mut src);
+        self.shop_boost(&mut src);
         src
     }
 
@@ -154,21 +155,26 @@ impl World {
     }
 
     /// Demand a due lot's use needs before it builds: 0 on clean land, more as land value
-    /// falls (ADR 0037). Mean land value over the lot's zone cells.
+    /// falls below that (ADR 0037, 0060). Mean land value over the lot's zone cells.
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
             Zone::ResidentialLow | Zone::ResidentialHigh => RESIDENTIAL_LAND_PEOPLE,
             Zone::CommercialLow | Zone::CommercialHigh => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };
+        let base = i32::from(LAND_BASE_BYTE);
+        (base - i32::from(self.lot_land(lot))).max(0) * people / base
+    }
+
+    /// Mean land value over `lot`'s cells, `0..=255`.
+    pub(super) fn lot_land(&self, lot: LotId) -> u8 {
         let p = &self.pollution;
         let cols = self.zones.cols;
-        let land = p.land_of(
+        p.land_of(
             self.lots
                 .cells(lot)
                 .iter()
                 .map(|&c| p.cell_of_zone_cell(c, cols)),
-        );
-        (255 - i32::from(land)) * people / 255
+        )
     }
 }
