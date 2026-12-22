@@ -21,7 +21,7 @@ fn street() -> World {
 /// Puts a car on lane 0 at `pos` metres, driving at `speed` m/s.
 fn car(w: &mut World, pos: f32, speed: f32) {
     let agent = w.agents.push(w.roads.lane_from[0]);
-    w.traffic.enter(Track::outer(0), agent, &mut w.agents);
+    w.traffic.enter(Track::outer(0), 0.0, agent, &mut w.agents);
     w.agents.pos[agent as usize] = pos;
     w.agents.speed[agent as usize] = speed;
 }

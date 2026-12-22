@@ -2,12 +2,10 @@
 
 use std::f32::consts::{FRAC_PI_4, PI};
 
-use super::{
-    Control, Crossing, Junctions, Light, Turn, Verdict, next_lane, radius, reverse, ticks, wrap,
-};
+use super::{Control, Junctions, Light, Turn, Verdict, next_lane, radius, reverse, ticks, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadNetwork};
-use crate::traffic::{ACCEL, SPACING, Track, Traffic};
+use crate::traffic::{SPACING, Track, Traffic};
 
 /// Gap a yielding car needs before a priority car arrives, seconds. It shrinks from the max to
 /// the min over `PATIENCE_S` of waiting, so side roads can't starve.
@@ -16,8 +14,6 @@ const MIN_GAP_S: f32 = 1.0;
 const PATIENCE_S: f32 = 20.0;
 /// An exit lane whose last car moves at least this fast, m/s, is flowing.
 const MOVING: f32 = 3.0;
-/// Extra time a crossing holds its reservation, seconds.
-const CROSSING_MARGIN_S: f32 = 0.5;
 
 impl Junctions {
     pub fn turn(&self, from: LaneId, to: LaneId) -> Turn {
@@ -128,7 +124,7 @@ impl Junctions {
             return Verdict::Red;
         }
 
-        self.crossings[n].retain(|c| c.until > tick);
+        self.drop_expired(net, traffic, agents, node, tick);
         if self.crossings[n].iter().any(|c| {
             let [a, b] = c.ends();
             self.conflicts(from, to, a, b)
@@ -200,14 +196,7 @@ impl Junctions {
             }
         }
 
-        // Hold the movement until the car has covered the stop line → junction exit.
-        let d = net.lane_len[lane as usize] - self.stop[lane as usize]
-            + radius(net.lane_len[next as usize]);
-        let v = agents.speed[a];
-        let accel_t = ((v * v + 2.0 * ACCEL * d).sqrt() - v) / ACCEL;
-        let t = accel_t.max(d / net.lane_speed[lane as usize]) + CROSSING_MARGIN_S;
-        let until = tick + ticks(t, dt) as u64;
-        self.crossings[n].push(Crossing::new(from, to, until));
+        self.reserve(net, agents, agent, from, to, tick, dt);
         Verdict::Go
     }
 

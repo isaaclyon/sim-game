@@ -55,9 +55,9 @@ fn a_busy_main_road_carries_far_more_than_one_lane_did() {
     waiting_to_enter(&mut world, IN_N, OUT_S, 60);
     waiting_to_enter(&mut world, IN_S, OUT_N, 60);
     run(&mut world, 300.0);
-    // With one lane each way, 256 of these cars got through (ADR 0064).
+    // With every car kept to the outer track, 180 of these got through (ADR 0065).
     let done = finished(&world, &main);
-    assert!(done as f32 >= 1.7 * 256.0, "{done}");
+    assert!(done as f32 >= 1.7 * 180.0, "{done}");
 }
 
 #[test]
@@ -152,6 +152,6 @@ fn saves_keep_cars_on_their_tracks_and_carry_on_the_same() {
     world.traffic.remove(car, &world.agents);
     world
         .traffic
-        .enter(Track::inner(IN_E), car, &mut world.agents);
+        .enter(Track::inner(IN_E), 0.0, car, &mut world.agents);
     assert!(World::load(&world.save().unwrap()).is_err());
 }

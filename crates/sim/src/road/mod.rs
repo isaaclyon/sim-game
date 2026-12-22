@@ -62,6 +62,10 @@ impl RoadClass {
         }
     }
 }
+/// Nobody creeps onto the next road slower than this, however short it is, m/s.
+const SLOWEST_ENTRY: f32 = 2.5;
+/// A car is this far onto the next road, metres, by the time it first looks along it.
+const OVERSHOOT: f32 = 2.0;
 /// Alley speed limit, m/s (30 km/h). The sim lays alleys to reach deep lots (ADR 0016).
 pub const ALLEY_SPEED: f32 = 8.3;
 
@@ -96,6 +100,13 @@ impl RoadNetwork {
 
     pub fn lane_count(&self) -> usize {
         self.lane_from.len()
+    }
+
+    /// The fastest a car may drive onto `lane`: its limit, or less if it could not brake in the
+    /// `room` before the next stop line.
+    pub fn entry_speed(&self, lane: LaneId, room: f32) -> f32 {
+        let stops = (2.0 * crate::traffic::BRAKE * (room - OVERSHOOT).max(0.0)).sqrt();
+        self.lane_speed[lane as usize].min(stops.max(SLOWEST_ENTRY))
     }
 
     /// Number of active roads, not allocated ID slots.
