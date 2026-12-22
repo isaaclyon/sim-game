@@ -10,7 +10,7 @@ import type {
   PowerStats,
   Stats,
   WaterStats,
-} from '../protocol';
+} from '../protocol.ts';
 
 export const fmt = (n: number) => n.toLocaleString('en-US');
 /** Whole dollars with the sign in front: `$1,234`, `-$56`. */
@@ -95,7 +95,7 @@ export function populationRows(s: Stats): Record<string, string> {
 /** Power needed against power available (ADR 0041), whether the town is short, and whether
  * to warn: also while lots wait for power to grow. */
 export function powerFigures(p: PowerStats) {
-  const available = p.supply + p.starter;
+  const available = p.supply + p.discharging + p.starter;
   const short = p.demand > available;
   const warning = short || p.waiting > 0;
   const share = available > 0 ? Math.round(percent(p.demand, available)) : p.demand > 0 ? null : 0;
@@ -104,11 +104,23 @@ export function powerFigures(p: PowerStats) {
 
 /** One line on what to do about power. */
 export function powerAdvice(p: PowerStats) {
+  if (powerFigures(p).short && p.capacity && !p.stored)
+    return 'The batteries are empty. Build another plant, or more batteries if they fill by day.';
   if (powerFigures(p).short) return 'Build a plant, or join a grid to one with a power line.';
   if (p.unpowered)
     return 'Some buildings are on a grid without enough power. Join it to a powered road with a power line.';
   if (p.waiting) return 'New buildings need more power to grow. Build a plant.';
+  if (p.discharging) return 'Every building has power. Batteries are helping.';
   return 'Every building has power.';
+}
+
+/** How full the town's batteries are and what they do (ADR 0073): `62% full, charging`. */
+export function batteryText(p: PowerStats) {
+  const does = p.discharging ? ', giving' : p.charging ? ', charging' : '';
+  return `${Math.round(percent(p.stored, p.capacity))}% full${does} ${fmt(p.discharging || p.charging || 0)}`.replace(
+    / 0$/,
+    '',
+  );
 }
 
 /** Water use against pump output (ADR 0052); short when a dense building is dry. */

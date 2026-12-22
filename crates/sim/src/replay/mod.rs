@@ -64,10 +64,14 @@ const CLASSES: [(RoadClass, &str); 7] = [
     (RoadClass::Pedestrian, "pedestrian"),
     (RoadClass::BikeLanes, "bikelanes"),
 ];
-const PLANTS: [(PlantKind, &str); 3] = [
+const PLANTS: [(PlantKind, &str); 7] = [
     (PlantKind::Coal, "coal"),
     (PlantKind::Solar, "solar"),
     (PlantKind::Wind, "wind"),
+    (PlantKind::Gas, "gas"),
+    (PlantKind::Geothermal, "geothermal"),
+    (PlantKind::Nuclear, "nuclear"),
+    (PlantKind::Battery, "battery"),
 ];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];

@@ -156,7 +156,8 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     icon: 'bolt',
     group: 'Supplies',
     swatches: [[RED, 'No power']],
-    about: 'Every other colour is one grid. Buildings of the same colour share their plants.',
+    about:
+      'Every other colour is one grid. Buildings of the same colour share their plants. The green strip on a battery shows how full it is.',
     needs: [Need.Power, Need.PowerToGrow],
     key: 'O',
   },

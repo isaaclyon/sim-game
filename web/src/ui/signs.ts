@@ -23,7 +23,7 @@ interface NeedSign {
   items: string[];
 }
 
-const PLANTS = ['plant-coal', 'plant-solar', 'plant-wind'];
+const PLANTS = ['coal', 'solar', 'wind', 'gas', 'geothermal', 'nuclear'].map((k) => `plant-${k}`);
 export const NEED_SIGNS: Record<Need, NeedSign> = {
   [Need.Power]: {
     icon: 'bolt',

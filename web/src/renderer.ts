@@ -268,16 +268,18 @@ export class Renderer {
     );
   }
 
-  /** The building, school, fire station or bus stop under this screen point, or null. */
+  /** What `Thing` stands under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
     return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
       buildings: this.buildings,
       schools: this.schools.group,
       stations: this.fire.stations,
       stops: this.transit.stops,
+      plants: this.power.plants,
       schoolAt: (x, y) => this.ground.schools.at(x, y),
       stationAt: (x, y) => this.fire.at(x, y),
       stopAt: (x, y) => this.transit.at(x, y),
+      plantAt: (x, y) => this.power.at(x, y),
     });
   }
 
@@ -444,9 +446,7 @@ export class Renderer {
   }
 
   /** See `ToolPreview.setPlant`. */
-  setPlantPreview(outline: Float32Array, ok: boolean) {
-    this.tools.setPlant(outline, ok);
-  }
+  setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);
 
   /** See `ToolPreview.setLine`; `null` ends hide the preview. */
   setLinePreview(ends: Float32Array | null, a: Spot | null, b: Spot | null) {

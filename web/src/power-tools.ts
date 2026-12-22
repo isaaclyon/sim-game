@@ -4,13 +4,15 @@
 // views.
 import { type FromWorker, PlantKind, type Prices, type ToWorker, type WaterKind } from './protocol';
 import { placeText } from './ui/hints';
+import { PLANT_NAMES, plantWords } from './ui/plant-words';
 
-const PLANT_NAMES = ['Coal plant', 'Solar farm', 'Wind turbine'];
-const PLANT_HELP = [
-  'Coal must stand beside a road.',
-  'Join it to a road with a power line (L).',
-  'Join it to a road with a power line (L).',
-];
+const LINE_HELP = 'Join it to a road with a power line (L).';
+/** What each plant needs besides a click; the rest snap beside a road. */
+const PLANT_HELP: Partial<Record<PlantKind, string>> = {
+  [PlantKind.Solar]: LINE_HELP,
+  [PlantKind.Wind]: LINE_HELP,
+  [PlantKind.Geothermal]: LINE_HELP,
+};
 /** Water tools by `WaterKind`. */
 export const WATER_TOOLS = ['pump', 'tower'] as const;
 export type WaterTool = (typeof WATER_TOOLS)[number];
@@ -87,14 +89,12 @@ export class PowerTools {
     if (tool !== null || was !== null) this.showHelp();
   }
 
-  /** The tool G picks next: coal, solar, wind, then none. */
+  /** The tool G picks next: coal, solar, wind, then none. The others are on the board. */
   nextPlant(): PlantKind | null {
     const t = this.tool;
-    return typeof t !== 'number'
-      ? PlantKind.Coal
-      : t === PlantKind.Wind
-        ? null
-        : ((t + 1) as PlantKind);
+    if (t === PlantKind.Wind) return null;
+    if (t === PlantKind.Coal) return PlantKind.Solar;
+    return t === PlantKind.Solar ? PlantKind.Wind : PlantKind.Coal;
   }
 
   /** A pointer release on the canvas while a power tool is on. */
@@ -209,6 +209,13 @@ export class PowerTools {
           ? `${no}${this.start ? 'Click the line end.' : 'Click where the line starts: a plant, road or line.'} Esc stops.`
           : isWater(t)
             ? `${placeText(WATER_NAMES[t], this.prices?.water[waterKind(t)], !this.short)} ${WATER_HELP[t]} Esc stops.`
-            : `${placeText(PLANT_NAMES[t], this.prices?.plants[t], !this.short)} Click to place. ${PLANT_HELP[t]} Esc stops.`;
+            : this.plantHelp(t);
+  }
+
+  private plantHelp(kind: PlantKind) {
+    const price = this.prices?.plants[kind];
+    const words = price ? ` ${plantWords(price)}` : '';
+    const help = PLANT_HELP[kind] ?? 'It stands beside a road.';
+    return `${placeText(PLANT_NAMES[kind], price, !this.short)} Click to place.${words} ${help} Esc stops.`;
   }
 }

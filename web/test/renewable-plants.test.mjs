@@ -83,6 +83,7 @@ test('power snapshots keep terminals and output-driven wind animation intact', (
     42,
     800,
     0,
+    0,
     PlantKind.Wind,
     100,
     200,
@@ -92,6 +93,7 @@ test('power snapshots keep terminals and output-driven wind animation intact', (
     100,
     193,
     500,
+    0,
     0,
     PlantKind.Wind,
     120,
@@ -103,20 +105,21 @@ test('power snapshots keep terminals and output-driven wind animation intact', (
     193,
     250,
     0,
+    0,
   ]);
   layer.set(snapshot, empty, empty);
-  const plants = layer.group.children[0];
+  const [plants, poles] = layer.group.children;
   for (const [index, x, z] of [
-    [1, 50, 42],
-    [3, 100, 193],
-    [5, 120, 193],
+    [0, 50, 42],
+    [1, 100, 193],
+    [2, 120, 193],
   ]) {
-    assert.equal(plants.children[index].position.x, x);
-    assert.equal(plants.children[index].position.z, z);
+    assert.equal(poles.children[index].position.x, x);
+    assert.equal(poles.children[index].position.z, z);
   }
   const before = meshes(plants).map((mesh) => mesh.geometry);
-  const fastRotor = plants.children[2].children[0].children[1];
-  const slowRotor = plants.children[4].children[0].children[1];
+  const fastRotor = plants.children[1].children[0].children[1];
+  const slowRotor = plants.children[2].children[0].children[1];
   layer.animate(1);
   assert.ok(Math.abs(fastRotor.rotation.z - 0.8 * Math.PI) < 1e-8);
   assert.ok(Math.abs(slowRotor.rotation.z - 0.4 * Math.PI) < 1e-8);

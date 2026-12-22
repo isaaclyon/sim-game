@@ -92,7 +92,9 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
   async function source(name) {
     if (modules.has(name)) return modules.get(name);
     const module = new SourceTextModule(
-      stripTypeScriptTypes(readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8')),
+      stripTypeScriptTypes(
+        readFileSync(new URL(`../src/${name.replace(/\.ts$/, '')}.ts`, import.meta.url), 'utf8'),
+      ),
       { context },
     );
     modules.set(name, module);

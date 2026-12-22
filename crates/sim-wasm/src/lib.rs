@@ -9,6 +9,7 @@ mod happiness;
 mod history;
 mod inspect;
 mod overlays;
+mod plants;
 mod roads;
 mod schools;
 mod town;
@@ -53,6 +54,11 @@ pub struct SimStats {
     pub power_demand: u32,
     pub power_unpowered: u32,
     pub power_waiting: u32,
+    pub power_stored: u32,
+    pub power_capacity: u32,
+    pub power_discharging: u32,
+    pub power_charging: u32,
+    pub power_fuel: u32,
     /// Water (ADR 0052): pump output now, use of watered and of all dense buildings, tower
     /// storage and capacity, dry dense buildings and lots waiting for water.
     pub water_supply: u32,
@@ -311,6 +317,11 @@ impl Sim {
             power_demand: s.power.demand,
             power_unpowered: s.power.unpowered,
             power_waiting: s.power.waiting,
+            power_stored: s.power.stored,
+            power_capacity: s.power.capacity,
+            power_discharging: s.power.discharging,
+            power_charging: s.power.charging,
+            power_fuel: s.power.fuel,
             water_supply: s.water.supply,
             water_used: s.water.used,
             water_demand: s.water.demand,

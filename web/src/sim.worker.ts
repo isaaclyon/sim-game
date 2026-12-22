@@ -4,9 +4,10 @@ import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { found, gridPreview, rawDraft, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
-import { readBuilding, readCitizen, readLine, readStation } from './inspect-worker';
+import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
+import { PowerSender } from './power-worker';
 import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
@@ -25,14 +26,12 @@ let zonesVersion = -1;
 let lotsVersion = -1;
 let buildingsVersion = -1;
 let buildingsSentAt = -Infinity;
-let powerVersion = -1;
-let powerSentAt = -Infinity;
 let pollutionVersion = -1;
 let pollutionSentAt = -Infinity;
 /** One inspector subject. Citizens persist even while their travel slot is hidden. */
 type Inspected =
   | { selection: number; kind: 'citizen' | 'building' | 'line'; id: number }
-  | { selection: number; kind: 'station'; x: number; y: number };
+  | { selection: number; kind: 'station' | 'plant'; x: number; y: number };
 let inspected: Inspected | null = null;
 /** Full meshes are expensive; faster simulation must not flood the main thread. */
 const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
@@ -88,24 +87,6 @@ function sendBuildingsIfChanged(s: Sim, force = false) {
   post({ type: 'buildings', data, ids }, [data.buffer, ids.buffer]);
 }
 
-/** Power changes with growth too, so it is coalesced like buildings (ADR 0041). */
-function sendPowerIfChanged(s: Sim, force = false) {
-  const version = s.power_version();
-  if (version === powerVersion) return;
-  const now = performance.now();
-  if (!force && now - powerSentAt < BUILDING_SNAPSHOT_INTERVAL_MS) return;
-  powerVersion = version;
-  powerSentAt = now;
-  const plants = s.plant_snapshot();
-  const lines = s.line_snapshot();
-  const buildings = s.power_buildings();
-  post({ type: 'power', plants, lines, buildings }, [
-    plants.buffer,
-    lines.buffer,
-    buildings.buffer,
-  ]);
-}
-
 function sendPollutionIfChanged(s: Sim, force = false) {
   const version = s.ground_version();
   if (version === pollutionVersion) return;
@@ -123,6 +104,7 @@ function sendPollutionIfChanged(s: Sim, force = false) {
 }
 
 const fire = new CivicSender(post);
+const power = new PowerSender(post);
 const water = new WaterSender(post);
 const overlays = new OverlaySender(post);
 const town = new TownSender(post);
@@ -134,7 +116,7 @@ function sendEdits(s: Sim) {
   sendZonesIfChanged(s);
   sendLotsIfChanged(s);
   sendBuildingsIfChanged(s, true);
-  sendPowerIfChanged(s, true);
+  power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
   sendPollutionIfChanged(s, true);
   overlays.send(s, true);
@@ -148,15 +130,10 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  roadsVersion =
-    zonesVersion =
-    lotsVersion =
-    buildingsVersion =
-    powerVersion =
-    pollutionVersion =
-      -1;
-  buildingsSentAt = powerSentAt = pollutionSentAt = -Infinity;
+  roadsVersion = zonesVersion = lotsVersion = buildingsVersion = pollutionVersion = -1;
+  buildingsSentAt = pollutionSentAt = -Infinity;
   fire.reset();
+  power.reset();
   water.reset();
   overlays.reset();
   inspected = null;
@@ -188,6 +165,7 @@ function sendFrame(s: Sim, perTick = 0) {
   sendCitizen(s);
   sendBuilding(s);
   sendStation(s);
+  sendPlant(s);
   sendLine(s);
 }
 
@@ -211,6 +189,13 @@ function sendStation(s: Sim) {
   const station = readStation(s, inspected.x, inspected.y);
   post({ type: 'station', selection: inspected.selection, station });
   if (!station) inspected = null;
+}
+
+function sendPlant(s: Sim) {
+  if (inspected?.kind !== 'plant') return;
+  const plant = readPlant(s, inspected.x, inspected.y);
+  post({ type: 'plant', selection: inspected.selection, plant });
+  if (!plant) inspected = null;
 }
 
 /** One building only, using the same live query contract as citizen inspection. */
@@ -242,7 +227,7 @@ function step() {
       frameDue = true;
       sendRoadsIfChanged(sim);
       sendBuildingsIfChanged(sim);
-      sendPowerIfChanged(sim);
+      power.sendIfChanged(sim);
       water.sendIfChanged(sim);
       sendPollutionIfChanged(sim);
       fire.sendIfChanged(sim);
@@ -297,7 +282,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       speed = msg.speed;
       if (speed === 0 && sim) {
         sendBuildingsIfChanged(sim, true);
-        sendPowerIfChanged(sim, true);
+        power.sendIfChanged(sim, true);
         water.sendIfChanged(sim, true);
         sendPollutionIfChanged(sim, true);
         fire.sendIfChanged(sim, true);
@@ -482,6 +467,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'inspectStation':
       inspected = { selection: msg.selection, kind: 'station', x: msg.x, y: msg.y };
       if (sim) sendStation(sim);
+      break;
+    case 'inspectPlant':
+      inspected = { selection: msg.selection, kind: 'plant', x: msg.x, y: msg.y };
+      if (sim) sendPlant(sim);
       break;
     case 'inspectBuilding': {
       inspected =

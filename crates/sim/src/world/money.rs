@@ -68,8 +68,12 @@ fn upkeep_rate(class: RoadClass, era: Era) -> f64 {
 pub fn plant_price(kind: PlantKind) -> (i64, i64) {
     match kind {
         PlantKind::Coal => (20_000, 120),
-        PlantKind::Solar => (12_000, 40),
-        PlantKind::Wind => (4_000, 15),
+        PlantKind::Solar => (4_000, 5),
+        PlantKind::Wind => (4_000, 20),
+        PlantKind::Gas => (6_000, 10),
+        PlantKind::Geothermal => (22_000, 20),
+        PlantKind::Nuclear => (100_000, 160),
+        PlantKind::Battery => (3_000, 5),
     }
 }
 
@@ -82,24 +86,23 @@ pub fn water_price(kind: WaterKind) -> (i64, i64) {
 }
 
 /// Build cost and upkeep per clock hour of each placeable the build menu sells, in this
-/// order: coal, solar and wind plants, pump, water tower, fire station, primary school, high
-/// school. Lines are free. A school's upkeep is for the seat blocks it opens with.
-pub fn price_list() -> [(i64, i64); 9] {
+/// order: pump, water tower, fire station, primary school, high school, bus stop, then every
+/// plant by `PlantKind`. Lines are free. A school's upkeep is for the seat blocks it opens with.
+pub fn price_list() -> Vec<(i64, i64)> {
     use super::fire::{STATION_COST, TRUCK_UPKEEP, TRUCKS_PER_STATION};
     use super::school::{START_BLOCKS, SchoolKind};
     use super::transit::{BUS_UPKEEP, START_BUSES, STOP_COST};
     let school = |k: SchoolKind| (k.cost(), i64::from(START_BLOCKS) * k.block_upkeep());
-    [
-        plant_price(PlantKind::Coal),
-        plant_price(PlantKind::Solar),
-        plant_price(PlantKind::Wind),
+    let mut out = vec![
         water_price(WaterKind::Pump),
         water_price(WaterKind::Tower),
         (STATION_COST, i64::from(TRUCKS_PER_STATION) * TRUCK_UPKEEP),
         school(SchoolKind::Primary),
         school(SchoolKind::High),
         (STOP_COST, i64::from(START_BUSES) * BUS_UPKEEP),
-    ]
+    ];
+    out.extend(PlantKind::ALL.map(plant_price));
+    out
 }
 
 /// Upkeep per clock hour of every standing plant, pump and tower.
@@ -131,7 +134,7 @@ pub struct Money {
     pub grant: i64,
     /// Upkeep of roads, fire stations, schools and buses.
     pub upkeep: i64,
-    /// Upkeep of plants, pumps and towers.
+    /// Upkeep of plants, pumps and towers, and the fuel gas plants burn now (ADR 0073).
     pub utilities: i64,
 }
 
@@ -214,7 +217,7 @@ impl World {
             job_tax_cents,
             grant: GRANT,
             upkeep: self.treasury.upkeep,
-            utilities: self.treasury.utilities,
+            utilities: self.treasury.utilities + (self.fuel_cents() + 50) / 100,
         }
     }
 
@@ -325,8 +328,10 @@ impl World {
             return;
         }
         let m = self.money();
+        let fuel = self.fuel_cents();
         let t = &mut self.treasury;
-        let rate = m.home_tax_cents + m.job_tax_cents + (m.grant - m.upkeep - m.utilities) * 100;
+        let taxes = m.home_tax_cents + m.job_tax_cents;
+        let rate = taxes + (m.grant - m.upkeep - t.utilities) * 100 - fuel;
         let owed = rate * minutes + t.carry;
         t.balance += owed.div_euclid(CARRY);
         t.carry = owed.rem_euclid(CARRY);

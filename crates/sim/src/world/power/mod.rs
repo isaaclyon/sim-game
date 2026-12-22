@@ -1,13 +1,17 @@
 //! Power in the world (ADR 0041): placing and removing plants and lines, the land they take,
 //! and which buildings are powered.
 //!
-//! Plants and lines are stored state. Everything else here is derived from stored state and
+//! Plants, battery levels and lines are stored state. Everything else here is derived from stored state and
 //! the tick, so it is neither saved nor hashed: grids from roads and power, each building's
 //! power demand from its footprint, and the allocation. The allocation is recomputed whenever
 //! its inputs change and kept current between ticks, so a loaded world reads the same.
 
 mod alloc;
+mod info;
 mod snapshot;
+mod storage;
+#[cfg(test)]
+mod storage_tests;
 #[cfg(test)]
 mod tests;
 
@@ -26,6 +30,7 @@ use crate::zone::Zone;
 
 pub use alloc::PowerStats;
 pub(super) use alloc::{PowerCache, power_demand};
+pub use info::{PlantFacts, PlantInfo, plant_facts};
 pub use snapshot::PLANT_STRIDE;
 
 /// A plant footprint keeps this far from any road centreline, metres.
@@ -45,15 +50,15 @@ enum End {
 }
 
 impl World {
-    /// Where a plant of `kind` asked for at the cursor would stand. Coal snaps beside the
-    /// nearest road in reach (`roadside_spot`). Others stand where asked, facing +y. `None`
+    /// Where a plant of `kind` asked for at the cursor would stand. Coal, gas, nuclear
+    /// and batteries snap beside the nearest road in reach (`roadside_spot`). Others stand where asked, facing +y. `None`
     /// off the map.
     pub fn plant_spot(&self, kind: PlantKind, x: f32, y: f32) -> Option<Footprint> {
         if !on_map(x, y) {
             return None;
         }
         let half = kind.half_size();
-        if kind == PlantKind::Coal {
+        if kind.beside_road() {
             return self.roadside_spot(half, x, y);
         }
         Some(Footprint {
@@ -84,10 +89,10 @@ impl World {
         })
     }
 
-    /// Whether `plant_spot` is clear of roads and other plants, and for coal, beside a road.
+    /// Whether `plant_spot` is clear of roads and other plants, and beside a road if it must be.
     pub fn plant_fits(&self, kind: PlantKind, x: f32, y: f32) -> bool {
         self.plant_spot(kind, x, y)
-            .is_some_and(|at| self.spot_fits(at, kind == PlantKind::Coal))
+            .is_some_and(|at| self.spot_fits(at, kind.beside_road()))
     }
 
     /// Whether a plant, pump, tower or fire station at `at` is clear of roads, plants, pumps,
@@ -130,7 +135,7 @@ impl World {
             return false;
         };
         let cost = plant_price(kind).0;
-        if !self.spot_fits(at, kind == PlantKind::Coal) || !self.can_afford(cost) {
+        if !self.spot_fits(at, kind.beside_road()) || !self.can_afford(cost) {
             return false;
         }
         self.treasury.balance -= cost;

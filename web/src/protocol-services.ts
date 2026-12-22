@@ -1,11 +1,15 @@
 // Power, water, fire and schools (ADR 0041, 0052, 0053, 0055): kinds, snapshot strides, stats
 // and the worker messages that carry them. Re-exported from `protocol.ts`.
 
-/** Power plant kinds, matching the sim's `PlantKind` (ADR 0041). */
+/** Power plant kinds, matching the sim's `PlantKind` (ADR 0041, 0073). */
 export const PlantKind = {
   Coal: 0,
   Solar: 1,
   Wind: 2,
+  Gas: 3,
+  Geothermal: 4,
+  Nuclear: 5,
+  Battery: 6,
 } as const;
 export type PlantKind = (typeof PlantKind)[keyof typeof PlantKind];
 
@@ -30,11 +34,26 @@ export interface Price {
   upkeep: number;
 }
 
+/** What a plant kind gives and does to its neighbours, from the sim (ADR 0073), with its price. */
+export interface PlantPrice extends Price {
+  /** The most it ever gives, the most at night, and the least, day or night. */
+  most: number;
+  night: number;
+  least: number;
+  /** What a battery holds, in units for an hour; 0 for plants. */
+  capacity: number;
+  /** Pollution it gives off, in a factory's units; 0 is clean, or quiet. */
+  air: number;
+  noise: number;
+  /** Dollars for fuel per 100 units for an hour; 0 for plants that burn none to order. */
+  fuel: number;
+}
+
 /** Prices of what the build menu sells besides roads, which are quoted while drawn. Power
  * lines are free. */
 export interface Prices {
   /** By `PlantKind`. */
-  plants: Price[];
+  plants: PlantPrice[];
   /** By `WaterKind`. */
   water: Price[];
   station: Price;
@@ -48,7 +67,7 @@ export interface Prices {
 export const WATER_PIECE_STRIDE = 9;
 
 /** Floats per plant in `power.plants`. */
-export const PLANT_STRIDE = 10;
+export const PLANT_STRIDE = 11;
 
 /** Floats per station in `fire.stations`. */
 export const STATION_STRIDE = 5;
@@ -76,8 +95,8 @@ export type SchoolCommand =
 
 /** The town's power from the sim (ADR 0041), in the units of a building's demand. */
 export interface PowerStats {
-  /** What plants produce now on grids with at least one standing building, not counting
-   * starter power. A plant no building can draw from adds nothing. */
+  /** What plants can produce now on grids with at least one standing building, not counting
+   * starter power; gas plants count in full. A plant no building can draw from adds nothing. */
   supply: number;
   /** The small supply every city starts with, given to its oldest buildings. */
   starter: number;
@@ -88,6 +107,14 @@ export interface PowerStats {
   unpowered: number;
   /** Scheduled lots whose last growth check failed for power, preserved across loads. */
   waiting: number;
+  /** What all batteries hold and can hold, in units for an hour (ADR 0073). */
+  stored: number;
+  capacity: number;
+  /** What batteries give now, and what charges them. */
+  discharging: number;
+  charging: number;
+  /** Fuel burned now, dollars per clock hour; part of `utilities`. */
+  fuel: number;
 }
 
 /** The town's water from the sim (ADR 0052), in the units of a building's use. Only dense
@@ -146,9 +173,10 @@ export type ServiceMessage =
   /**
    * Power (ADR 0041), sent whole when plants, lines, grids or who is powered change; growth
    * is coalesced like `buildings`. `plants` is `[kind, x, y, halfSize, frontX, frontY,
-   * terminalX, terminalY, output, grid]` per plant (`PLANT_STRIDE`): its footprint is the
+   * terminalX, terminalY, output, grid, charge]` per plant (`PLANT_STRIDE`): its footprint is the
    * square `halfSize` around (x, y), turned so its front faces the unit direction (frontX,
-   * frontY) (toward its road for coal; ADR 0042); lines join it at the terminal. `lines` is
+   * frontY) (toward its road if it stands at one; ADR 0042); lines join it at the terminal; output is what
+   * it gives now, below 0 for a battery that charges; charge is how full a battery is, 0 to 1. `lines` is
    * `[ax, ay, bx, by]` per line. `buildings` is `[x, y, height, grid, powered, n, x0,
    * y0, …]` per standing building: footprint mean point, metres, grid (-1 = none), 1 or 0,
    * then its lot's outline point count (0 for a school, which has no lot) and points.
@@ -170,7 +198,7 @@ export type ServiceMessage =
    * `affordable` false when the city cannot pay. */
   | PlacementPreview<'waterPreview'>
   /** `outline` is the closed `[x, y]` footprint the plant asked about would take, snapped
-   * beside a road for coal (ADR 0042); `ok` and `affordable` as for `waterPreview`. */
+   * beside a road if it needs one (ADR 0042); `ok` and `affordable` as for `waterPreview`. */
   | PlacementPreview<'plantPreview'>
   /**
    * Fire (ADR 0053), sent whole when stations, fires, ruins, the fire setting, roads or

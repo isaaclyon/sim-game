@@ -4,6 +4,7 @@
 import { type CityStatus, FIRE_STRIDE, type Stats } from '../protocol';
 import {
   anHour,
+  batteryText,
   clockText,
   demandFill,
   demandLabel,
@@ -156,6 +157,10 @@ export class TopBar {
     mark($('power-title'), 'problem', warning);
     put($('power-needed'), fmt(p.demand));
     put($('power-available'), `${fmt(available)} (starter ${fmt(p.starter)})`);
+    for (const id of ['power-batteries', 'power-batteries-name']) show($(id), p.capacity > 0);
+    put($('power-batteries'), batteryText(p));
+    for (const id of ['power-fuel', 'power-fuel-name']) show($(id), p.fuel > 0);
+    put($('power-fuel'), `${dollars(p.fuel)} an hour`);
     const unpowered = $('power-unpowered');
     put(
       unpowered,

@@ -140,6 +140,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     guide.reset();
     menu.setPrices(msg.prices);
     tools.setPrices(msg.prices);
+    inspector.prices = msg.prices;
     tools.use(null);
     menu.closeCategory();
     inspector.select(null);
@@ -195,6 +196,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     inspector.receiveBuilding(msg.selection, msg.building);
   } else if (msg.type === 'station') {
     inspector.receiveStation(msg.selection, msg.station);
+  } else if (msg.type === 'plant') {
+    inspector.receivePlant(msg.selection, msg.plant);
   } else if (msg.type === 'line') {
     inspector.receiveLine(msg.selection, msg.line);
   } else if (msg.type === 'blockPreview') {
@@ -262,6 +265,7 @@ canvas.addEventListener('pointerup', (e) => {
       const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
       const at = { x: e.clientX, y: e.clientY };
       if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
+      else if (thing?.kind === 'plant') inspector.selectPlant(thing.x, thing.y, at);
       else if (thing?.kind === 'stop') inspector.selectStop(thing.x, thing.y, at);
       else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);

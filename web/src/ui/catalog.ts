@@ -138,9 +138,15 @@ const gridCell = (cell: number): Option => ({
   group: 'Block size',
   action: { kind: 'gridCell', cell },
 });
-const plant = (id: string, label: string, kind: PlantKind, key: string, tip: string): Item => ({
+const plant = (
+  id: string,
+  label: string,
+  kind: PlantKind,
+  key: string | undefined,
+  tip: string,
+): Item => ({
   id,
-  group: 'Plants',
+  group: kind === PlantKind.Battery ? 'Storage' : 'Plants',
   label,
   tip,
   key,
@@ -332,9 +338,55 @@ export const CATEGORIES: Category[] = [
     noun: 'piece',
     figure: 'power',
     items: [
-      plant('plant-coal', 'Coal plant', PlantKind.Coal, 'G', 'Steady power; stands beside a road.'),
-      plant('plant-solar', 'Solar farm', PlantKind.Solar, 'G twice', 'Power by day only.'),
-      plant('plant-wind', 'Wind turbine', PlantKind.Wind, 'G three times', 'Power with the wind.'),
+      plant(
+        'plant-coal',
+        'Coal plant',
+        PlantKind.Coal,
+        'G',
+        'Build this when a big town has an empty edge to spare for its smoke.',
+      ),
+      plant(
+        'plant-solar',
+        'Solar farm',
+        PlantKind.Solar,
+        'G twice',
+        'Build this when you have land to spare and batteries or gas for the night.',
+      ),
+      plant(
+        'plant-wind',
+        'Wind turbine',
+        PlantKind.Wind,
+        'G three times',
+        'Build this when you need a little power and have little money or land.',
+      ),
+      plant(
+        'plant-gas',
+        'Gas plant',
+        PlantKind.Gas,
+        undefined,
+        'Build this when you need a lot of power now and cannot afford the plant you want.',
+      ),
+      plant(
+        'plant-geothermal',
+        'Geothermal plant',
+        PlantKind.Geothermal,
+        undefined,
+        'Build this when a mid-size town needs steady power among its homes.',
+      ),
+      plant(
+        'plant-nuclear',
+        'Nuclear plant',
+        PlantKind.Nuclear,
+        undefined,
+        'Build this when a city has filled its land and wants one clean plant for good.',
+      ),
+      plant(
+        'battery',
+        'Battery',
+        PlantKind.Battery,
+        undefined,
+        'Build this when solar or wind gives more than you use by day and too little at night.',
+      ),
       {
         id: 'power-line',
         group: 'Lines',

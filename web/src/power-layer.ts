@@ -7,6 +7,8 @@ import { NetworkTint, type Site } from './network-tint.ts';
 import type { Spot } from './problem-badges.ts';
 import { PLANT_STRIDE, PlantKind } from './protocol.ts';
 import { createSolarPlant } from './solar-plant.ts';
+import { createCharge, createThermalPlant, type ThermalKind } from './thermal-plants.ts';
+import { onSite } from './thing-pick.ts';
 import { createWindPlant } from './wind-plant.ts';
 
 const POLE_SPACING = 40;
@@ -36,7 +38,10 @@ function part(
 
 export class PowerLayer {
   readonly group = new THREE.Group();
-  private plants = new THREE.Group();
+  /** Poles stand apart from the plants, so a click cannot pick a plant by one. */
+  private poles = new THREE.Group();
+  readonly plants = new THREE.Group();
+  private snapshot: Float32Array = new Float32Array();
   private wires: THREE.LineSegments;
   private readonly tint = new NetworkTint();
   /** Wind rotors with their output, turned in `animate`. */
@@ -48,25 +53,36 @@ export class PowerLayer {
       new THREE.LineBasicMaterial({ color: 0x2b2b2b }),
     );
     this.wires.frustumCulled = false;
-    this.group.add(this.plants, this.wires, this.tint.mesh);
+    this.group.add(this.plants, this.poles, this.wires, this.tint.mesh);
   }
 
   /** See `power` in protocol.ts. Returns where badges for unpowered buildings go. */
   set(plants: Float32Array, lines: Float32Array, buildings: Float32Array): Spot[] {
     this.plants.clear();
+    this.poles.clear();
+    this.snapshot = plants;
     this.rotors = [];
     const sites: Site[] = [];
     for (let i = 0; i < plants.length; i += PLANT_STRIDE) {
-      const [kind, x, y, half, fx, fy, tx, ty, output, grid] = plants.subarray(i, i + PLANT_STRIDE);
+      const [kind, x, y, half, fx, fy, tx, ty, output, grid, charge] = plants.subarray(
+        i,
+        i + PLANT_STRIDE,
+      );
       sites.push({ x, y, half, front: [fx, fy], network: grid });
       const plant = this.plant(kind, x, y, half, output);
+      if (kind === PlantKind.Battery) plant.add(createCharge(charge));
       // Local +z is the plant's front; turn it to face (fx, fy) on the ground (sim y = world z).
       plant.rotation.y = Math.atan2(fx, fy);
       this.plants.add(plant);
-      this.plants.add(part(cylinder, dark, tx, POLE_HEIGHT / 2, ty, 0.35, POLE_HEIGHT, 0.35));
+      this.poles.add(part(cylinder, dark, tx, POLE_HEIGHT / 2, ty, 0.35, POLE_HEIGHT, 0.35));
     }
     this.setLines(lines);
     return this.tint.set(buildings, sites);
+  }
+
+  /** Whether a plant's footprint holds a ground point. */
+  at(x: number, y: number): boolean {
+    return onSite(this.snapshot, PLANT_STRIDE, 1, x, y);
   }
 
   /** The power view tints every lot and plant by grid. */
@@ -86,6 +102,8 @@ export class PowerLayer {
       g.add(createCoalPlant(half));
     } else if (kind === PlantKind.Solar) {
       g.add(createSolarPlant(half));
+    } else if (kind !== PlantKind.Wind) {
+      g.add(createThermalPlant(kind as ThermalKind, half));
     } else {
       const { group, rotor } = createWindPlant(half);
       g.add(group);
@@ -103,7 +121,7 @@ export class PowerLayer {
       const at = (s: number) => [ax + ((bx - ax) * s) / spans, ay + ((by - ay) * s) / spans];
       for (let s = 0; s <= spans; s++) {
         const [x, y] = at(s);
-        this.plants.add(part(cylinder, dark, x, POLE_HEIGHT / 2, y, 0.35, POLE_HEIGHT, 0.35));
+        this.poles.add(part(cylinder, dark, x, POLE_HEIGHT / 2, y, 0.35, POLE_HEIGHT, 0.35));
         if (s === 0) continue;
         const [px, py] = at(s - 1);
         wire.push(px, POLE_HEIGHT, py, x, POLE_HEIGHT, y);

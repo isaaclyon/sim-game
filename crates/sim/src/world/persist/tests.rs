@@ -397,8 +397,8 @@ fn combined_save_validates_and_hashes_each_system() {
 }
 
 /// Bytes at the end of a save for a city without buses, its empty lists and day 0, and with
-/// nobody out by bike.
-const NO_BUSES: usize = 15;
+/// nobody out by bike and no batteries.
+const NO_BUSES: usize = 16;
 
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
@@ -445,7 +445,10 @@ fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     // for no truck budgets and `NO_BUSES`: version 17 lacks the last, version 16 the last two,
     // versions 14 and 15 have only the name, versions 12 and 13 none of them.
     let save = w.save().unwrap();
-    let mut old = signed(&save[HEADER..save.len() - 1]); // Nobody out by bike.
+    let mut old = signed(&save[HEADER..save.len() - 1]); // No batteries.
+    old[8..12].copy_from_slice(&19u32.to_le_bytes());
+    assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
+    let mut old = signed(&save[HEADER..save.len() - 2]); // Nobody out by bike.
     old[8..12].copy_from_slice(&18u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
     let save = &save[..save.len() - NO_BUSES];

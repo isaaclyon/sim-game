@@ -221,3 +221,18 @@ fn a_city_saved_by_an_older_build_still_opens() {
     advance(&mut w, 3_000);
     assert!(w.stats().trips_completed > 86);
 }
+
+/// A town saved by the game itself just before batteries (ADR 0073), with a coal plant, a solar
+/// farm and 15 turbines: it opens with every plant and stays lit.
+#[test]
+fn a_city_saved_before_batteries_keeps_its_power() {
+    let mut w = World::load(include_bytes!("v19.city")).unwrap();
+    let s = w.stats();
+    assert_eq!((s.population, s.trips_completed), (1342, 2261));
+    assert_eq!((s.power.demand, s.power.unpowered), (3162, 0));
+    assert_eq!(w.power.active_plants().count(), 17);
+    for _ in 0..24 {
+        advance(&mut w, 200);
+        assert_eq!(w.stats().power.unpowered, 0);
+    }
+}

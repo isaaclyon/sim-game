@@ -1,6 +1,7 @@
 //! Who gets power (ADR 0041). Starter power goes to the oldest buildings first, wherever they
 //! stand, until one does not fit. Then each grid serves the rest oldest first until one does not
-//! fit; that building and every newer one on the grid are unpowered.
+//! fit; that building and every newer one on the grid are unpowered. A grid serves from its
+//! plants, then its batteries, then gas (`power::flow`, ADR 0073).
 
 use serde::{Deserialize, Serialize};
 
@@ -9,14 +10,15 @@ use super::super::residents::{capacity, ring_area};
 use crate::building::BuildingId;
 use crate::clock::clock_seconds;
 use crate::lot::LotId;
-use crate::power::{OUTPUT_STEP_S, STARTER_POWER, grid};
+use crate::power::flow::{Flow, Pool, STEPS_PER_HOUR, steady_use};
+use crate::power::{OUTPUT_STEP_S, PlantKind, STARTER_POWER, grid};
 use crate::zone::Zone;
 
 /// The town's power, for the readout beside the demand bars.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PowerStats {
-    /// What plants produce now on grids with at least one standing building, not counting
-    /// starter power. A plant no building can draw from adds nothing.
+    /// What plants can produce now on grids with at least one standing building, not counting
+    /// starter power: gas plants count in full. A plant no building can draw from adds nothing.
     pub supply: u32,
     pub starter: u32,
     /// Demand of the powered buildings.
@@ -26,26 +28,41 @@ pub struct PowerStats {
     pub unpowered: u32,
     /// Scheduled lots that last waited for power, not demand; saved with their schedules.
     pub waiting: u32,
+    /// What all batteries hold and can hold, in units for an hour. Derived, so not in the save.
+    #[serde(skip)]
+    pub stored: u32,
+    #[serde(skip)]
+    pub capacity: u32,
+    /// What batteries give now, and what charges them.
+    #[serde(skip)]
+    pub discharging: u32,
+    #[serde(skip)]
+    pub charging: u32,
+    /// Fuel burned now, dollars per clock hour.
+    #[serde(skip)]
+    pub fuel: u32,
 }
 
 /// The derived allocation and its inputs' versions. Never saved: rebuilt on first use.
 #[derive(Default)]
 pub(in crate::world) struct PowerCache {
     /// Roads, power, buildings and lots versions and the output step the allocation is for.
-    key: Option<(u32, u32, u32, u32, u64)>,
+    pub(super) key: Option<(u32, u32, u32, u32, u64)>,
     grids_key: Option<(u32, u32)>,
     pub(super) grids: grid::Grids,
     /// Per building ID.
     pub(super) demand: Vec<u32>,
     pub(super) grid: Vec<u32>,
     pub(super) powered: Vec<bool>,
-    /// Per grid: what its plants produce now, and what is left after the oldest buildings.
-    pub(super) supply: Vec<u32>,
-    left: Vec<u32>,
+    /// Per grid: what it has for this step, and what is left after the oldest buildings.
+    pub(super) pool: Vec<Pool>,
+    /// Per grid: the use new buildings may fill where batteries stand (`flow::steady_use`).
+    steady: Vec<Option<u32>>,
+    pub(super) left: Vec<u32>,
     open: Vec<bool>,
     starter_left: u32,
     starter_open: bool,
-    /// Per plant ID.
+    /// Per plant ID: what it gives unasked.
     pub(super) output: Vec<u32>,
     /// Bumped whenever the allocation may have changed, so the frontend knows to redraw.
     pub(super) version: u32,
@@ -136,14 +153,27 @@ impl World {
         let cache = &mut self.power_cache;
         cache.grid = grid;
         cache.output = vec![0; self.power.plant_active.len()];
-        cache.supply = vec![0; cache.grids.count];
+        cache.pool = vec![Pool::default(); cache.grids.count];
+        let mut kinds = vec![Vec::new(); cache.grids.count];
         for p in self.power.active_plants() {
             let i = p as usize;
-            let out = self.power.plant_kind[i].output(self.cfg.seed, at);
+            let kind = self.power.plant_kind[i];
+            let out = kind.output(self.cfg.seed, at);
             cache.output[i] = out;
-            cache.supply[cache.grids.piece[i] as usize] += out;
+            let g = cache.grids.piece[i] as usize;
+            let pool = &mut cache.pool[g];
+            pool.run += out;
+            pool.stored += self.power.plant_level[i];
+            if kind == PlantKind::Gas {
+                pool.gas += kind.peak();
+            }
+            kinds[g].push(kind);
         }
-        cache.left = cache.supply.clone();
+        cache.steady = kinds
+            .iter()
+            .map(|k| steady_use(k.iter().copied()))
+            .collect();
+        cache.left = cache.pool.iter().map(|p| p.total()).collect();
         cache.open = vec![true; cache.grids.count];
         cache.starter_left = STARTER_POWER;
         cache.starter_open = true;
@@ -191,10 +221,25 @@ impl World {
         c.powered[b] = source.is_some();
     }
 
-    /// Whether a lot's planned building would be powered, and from where.
+    /// How grid `g` meets its use this step.
+    pub(super) fn grid_flow(&self, g: usize) -> Flow {
+        let c = &self.power_cache;
+        c.pool[g].meet(c.pool[g].total() - c.left[g])
+    }
+
+    /// Whether a lot's planned building would be powered, and from where. Where batteries
+    /// stand, it must also fit what the grid carries through a night (ADR 0073).
     pub(in crate::world) fn power_for(&mut self, lot: LotId, demand: u32) -> Option<Source> {
         self.ensure_power();
         self.power_source(demand, self.lot_grid(lot))
+            .filter(|&source| match source {
+                Source::Starter => true,
+                Source::Grid(g) => {
+                    let c = &self.power_cache;
+                    let used = c.pool[g as usize].total() - c.left[g as usize];
+                    c.steady[g as usize].is_none_or(|most| used + demand <= most)
+                }
+            })
     }
 
     /// Records a building just built with `source` from `power_for`, keeping the allocation
@@ -225,7 +270,7 @@ impl World {
             starter: STARTER_POWER,
             ..Default::default()
         };
-        let mut served = vec![false; c.supply.len()];
+        let mut served = vec![false; c.pool.len()];
         for b in self.buildings.active_buildings() {
             let i = b as usize;
             if let Some(g) = c.grid.get(i).and_then(|&g| served.get_mut(g as usize)) {
@@ -239,10 +284,23 @@ impl World {
                 s.unpowered += 1;
             }
         }
-        s.supply = (c.supply.iter().zip(&served))
+        s.supply = (c.pool.iter().zip(&served))
             .filter(|(_, served)| **served)
-            .map(|(supply, _)| supply)
+            .map(|(pool, _)| pool.run + pool.gas)
             .sum();
+        for p in self.power.active_plants() {
+            s.stored += self.power.plant_level[p as usize];
+            s.capacity += self.power.plant_kind[p as usize].capacity();
+        }
+        s.stored /= STEPS_PER_HOUR;
+        s.capacity /= STEPS_PER_HOUR;
+        let room = self.battery_room();
+        for (g, room) in room.into_iter().enumerate() {
+            let f = self.grid_flow(g);
+            s.discharging += f.from_batteries;
+            s.charging += f.spare.min(room);
+        }
+        s.fuel = (self.fuel_cents() / 100) as u32;
         s.waiting = self.buildings.waiting_for_power();
         s
     }

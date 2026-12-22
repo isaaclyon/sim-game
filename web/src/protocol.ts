@@ -2,7 +2,7 @@
 // thread only sends commands and draws snapshots.
 
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
-import type { Building, Citizen, Station } from './protocol-inspect.ts';
+import type { Building, Citizen, Plant, Station } from './protocol-inspect.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type {
   EducationStats,
@@ -83,7 +83,7 @@ export type ToWorker =
    * line, else the pump or tower under the point (ADR 0052), else the building under the point
    * (ADR 0045), else ruins (ADR 0053), else the nearest road. */
   | { type: 'deleteRoad'; x: number; y: number }
-  /** Places a power plant at the point: coal snaps beside the nearest road and faces it, others
+  /** Places a power plant at the point: coal, gas, nuclear and batteries snap beside the nearest road and face it, others
    * centre on the point (ADR 0041, 0042). Refused, changing nothing, when it does not fit or
    * the city cannot pay (ADR 0052). */
   | { type: 'placePlant'; kind: PlantKind; x: number; y: number }
@@ -178,6 +178,8 @@ export type ToWorker =
   /** Selects the fire station whose site holds the point, as `inspectBuilding` does by ID.
    * Answered with `station`. */
   | { type: 'inspectStation'; x: number; y: number; selection: number }
+  /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
+  | { type: 'inspectPlant'; x: number; y: number; selection: number }
   /** Gives the fire station or school at the point, or the line of the bus stop there, this many
    * trucks, classes or buses (ADR 0056).
    * Refused outside its budget's `min` to `max`. */
@@ -467,6 +469,8 @@ export type FromWorker =
   | { type: 'building'; selection: number; building: Building | null }
   /** Selected fire station, or null once it is gone. Answers inspectStation. */
   | { type: 'station'; selection: number; station: Station | null }
+  /** Selected plant or battery, or null once it is gone. Answers inspectPlant. */
+  | { type: 'plant'; selection: number; plant: Plant | null }
   /**
    * `agents` is `[x, y, heading, speedRatio, kind]` per agent id (`AGENT_STRIDE`); speedRatio
    * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053).

@@ -155,11 +155,11 @@ fn an_off_road_plant_powers_the_town_only_through_a_line() {
     assert!(plant(&mut w, PlantKind::Wind, 500.0, 60.0));
     let mut grids = Vec::new();
     w.write_plant_snapshot(&mut grids);
-    let alone = grids[super::PLANT_STRIDE - 1];
+    let alone = grids[super::PLANT_STRIDE - 2];
     assert!(line(&mut w, (500.0, 60.0), (362.0, 60.0)), "plant to road");
     w.write_plant_snapshot(&mut grids);
     assert_ne!(
-        grids[super::PLANT_STRIDE - 1],
+        grids[super::PLANT_STRIDE - 2],
         alone,
         "the plant joined the road grid"
     );
@@ -359,7 +359,7 @@ fn lines_snap_to_plant_terminals_and_the_sidewalk_facing_them() {
     assert!(line(&mut w, (503.0, 62.0), (358.0, 60.0)));
     let mut plants = Vec::new();
     w.write_plant_snapshot(&mut plants);
-    let grid = plants[super::PLANT_STRIDE - 1];
+    let grid = plants[super::PLANT_STRIDE - 2];
     assert_eq!(
         w.power_cache.grids.node[0] as f32, grid,
         "the road grid reaches the turbine"
@@ -380,7 +380,7 @@ fn powered_homes_still_wait_for_the_land_value_threshold() {
     w.pollution.derive(&w.pollution.sources());
     let lot = w.lots.active_lots().next().unwrap();
     assert!(w.land_threshold(lot, Zone::ResidentialLow) > w.demand().residential);
-    assert!(w.power_cache.supply.iter().sum::<u32>() > STARTER_POWER);
+    assert!(w.power_cache.pool.iter().map(|p| p.run).sum::<u32>() > STARTER_POWER);
     advance(&mut w, 300);
     assert_eq!(w.buildings.active_buildings().count(), 0);
     assert_eq!(

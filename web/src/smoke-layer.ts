@@ -9,6 +9,7 @@ import { COAL_CHIMNEY } from './coal-plant.ts';
 import { drawFirst } from './instances.ts';
 import { SMOKE } from './palette.ts';
 import { PLANT_STRIDE, PlantKind } from './protocol.ts';
+import { VENTS } from './thermal-plants.ts';
 
 /** Seconds from leaving the stack to fading out. */
 export const PUFF_LIFE = 8;
@@ -20,6 +21,28 @@ export const MAX_STACKS = 300;
 const RESORT_METRES = 32;
 /** Coal plumes widen toward the top about this much more than a factory's. */
 const COAL_SPREAD = 2.5;
+/** Smoke and steam of each plant kind that has any (ADR 0073). */
+const PLUMES: Record<
+  number,
+  | {
+      half: number;
+      vents: { x: number; z: number; top: number }[];
+      look: { size: number; puffs: number; spread?: number };
+    }
+  | undefined
+> = {
+  [PlantKind.Coal]: {
+    half: 22,
+    vents: [COAL_CHIMNEY],
+    look: { size: 2.2, puffs: 22, spread: COAL_SPREAD },
+  },
+  [PlantKind.Gas]: { half: 14, vents: VENTS[PlantKind.Gas] ?? [], look: { size: 0.8, puffs: 8 } },
+  [PlantKind.Nuclear]: {
+    half: 40,
+    vents: VENTS[PlantKind.Nuclear] ?? [],
+    look: { size: 6, puffs: 12 },
+  },
+};
 /** Draw order in the transparent pass; see `meshFor`. */
 export const SMOKE_ORDER = 5.5;
 
@@ -123,26 +146,27 @@ export class SmokeLayer {
   }
 
   /**
-   * Takes the plants of the `power` snapshot (see protocol.ts). Every coal plant smokes from
-   * its chimney, turned and scaled like the model in `coal-plant.ts`, from the moment it stands.
+   * Takes the plants of the `power` snapshot (see protocol.ts). Coal plants always smoke, gas
+   * plants while they burn fuel, and cooling towers steam; each from its model's own vents.
    */
   setPlants(plants: Float32Array) {
     this.plantStacks = [];
     for (let i = 0; i < plants.length; i += PLANT_STRIDE) {
-      const [kind, x, y, half, fx, fy] = plants.subarray(i, i + 6);
-      if (kind !== PlantKind.Coal) continue;
+      const [kind, x, y, half, fx, fy, , , output] = plants.subarray(i, i + PLANT_STRIDE);
+      const plume = PLUMES[kind];
+      if (!plume || (kind === PlantKind.Gas && output <= 0)) continue;
       // Local +z turns to the front (fx, fy); sim y is scene z.
-      const s = half / 22;
-      const [lx, lz] = [COAL_CHIMNEY.x * s, COAL_CHIMNEY.z * s];
-      this.plantStacks.push({
-        x: x + lx * fy + lz * fx,
-        z: y - lx * fx + lz * fy,
-        top: COAL_CHIMNEY.top,
-        size: 2.2,
-        puffs: 22,
-        spread: COAL_SPREAD,
-        phase: (i * 1.618) % PUFF_LIFE,
-        from: 0,
+      const s = half / plume.half;
+      plume.vents.forEach((vent, v) => {
+        const [lx, lz] = [vent.x * s, vent.z * s];
+        this.plantStacks.push({
+          ...plume.look,
+          x: x + lx * fy + lz * fx,
+          z: y - lx * fx + lz * fy,
+          top: vent.top,
+          phase: ((i + v * 3) * 1.618) % PUFF_LIFE,
+          from: 0,
+        });
       });
     }
     this.sortedAt = null;

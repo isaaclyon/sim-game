@@ -1,7 +1,8 @@
 // The one-line hint in the build menu's options row, shown while a tool is in use.
-import { type Price, type Prices, RoadClass, Zone } from '../protocol';
+import { type PlantPrice, type Price, type Prices, RoadClass, Zone } from '../protocol';
 import type { Tool } from './catalog';
 import { dollars } from './figures';
+import { plantWords } from './plant-words';
 
 /** The sim's quote for the previewed road (ADR 0036), and how many existing roads it would
  * change to the drawn class (ADR 0048) and buildings it would cut off by car (ADR 0066). */
@@ -106,7 +107,8 @@ export function priceText(price: Price | 'free' | null, tool?: Tool) {
   if (price === 'free') return 'Free.';
   if (tool?.kind === 'stop')
     return `Costs ${dollars(price.cost)} a stop, and ${dollars(price.upkeep)} an hour for a new line’s two buses.`;
-  return `Costs ${dollars(price.cost)} to build and ${dollars(price.upkeep)} an hour to keep.`;
+  const facts = 'capacity' in price ? ` ${plantWords(price as PlantPrice)}` : '';
+  return `Costs ${dollars(price.cost)} to build and ${dollars(price.upkeep)} an hour to keep.${facts}`;
 }
 
 /** The price of what an item builds; see `priceText`. */
