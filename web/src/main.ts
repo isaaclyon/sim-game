@@ -368,7 +368,7 @@ addEventListener('keydown', (e) => {
     return menu.openFind();
   }
   // With the page itself in focus Tab swaps what is being built; on a control it moves on.
-  if (e.key === 'Tab' && !e.shiftKey && !target?.closest('button') && menu.unfold())
+  if (e.key === 'Tab' && !e.shiftKey && !target?.closest('button') && menu.unfold(true))
     return e.preventDefault?.();
   if (debug.key(e.key) || tools.key(e.key) || views.key(e.key)) return;
   const key = e.key.toLowerCase();

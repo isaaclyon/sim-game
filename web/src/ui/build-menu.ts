@@ -157,11 +157,14 @@ export class BuildMenu {
     return true;
   }
 
-  /** Tab: swaps the strip for its board and back; false without a tool that has one. */
-  unfold(): boolean {
+  /** Swaps the strip for its board and back; false without a tool that has one. `focus`, for
+   * the Tab key, moves the keyboard onto the item in use, so Tab goes on from there. */
+  unfold(focus = false): boolean {
     if (!this.selection.tool || this.open === null) return false;
     this.unfolded = !this.unfolded;
     this.render();
+    if (focus && this.unfolded)
+      this.boards.get(this.open)?.querySelector<HTMLElement>('[aria-pressed="true"]')?.focus();
     return true;
   }
 

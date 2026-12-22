@@ -81,6 +81,7 @@ test('a category opens its items without starting a tool; an item starts one', a
   assert.equal(el['items-zones'].hidden, true, 'its board folded');
   t.key('Tab');
   assert.equal(el['items-zones'].hidden, false, 'Tab unfolds the board');
+  assert.equal(t.document.activeElement.id, 'apartments', 'and the keyboard goes on from it');
   assert.equal(el['build-options'].hidden, true, 'in place of the strip');
   t.key('Tab');
   assert.equal(el['items-zones'].hidden, true, 'and folds it');

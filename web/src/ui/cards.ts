@@ -101,7 +101,13 @@ function trip(c: Citizen): TripPlate | null {
     !p ? 'Nowhere' : p.building === home ? 'Home' : capital(place(p));
   return {
     doing: doing(c),
-    left: !c.trip ? 'Setting off' : minutes === 1 ? '1 min left' : `${minutes} min left`,
+    left: !c.trip
+      ? c.riding
+        ? 'Other stops first'
+        : 'Setting off'
+      : minutes === 1
+        ? '1 min left'
+        : `${minutes} min left`,
     from: name(c.location),
     to: name(c.destination),
     done: c.trip?.done ?? 0,

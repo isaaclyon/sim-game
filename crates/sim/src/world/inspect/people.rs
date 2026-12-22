@@ -3,7 +3,7 @@
 
 use crate::agents::{AgentId, AgentState};
 use crate::building::{BuildingId, NO_LOT};
-use crate::citizen::CitizenId;
+use crate::citizen::{Activity, CitizenId};
 use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
 use crate::geometry::Point;
 use crate::world::World;
@@ -64,9 +64,20 @@ impl World {
             .map_or_else(Vec::new, |s| self.schools.footprint(s).ring().to_vec())
     }
 
-    /// How far citizen `c` has come on the trip under way, in the car they ride in if any.
+    /// How far citizen `c` has come on the trip under way, in the car they ride in if any
+    /// that is on its way to where they are going.
     pub fn trip_progress(&self, c: CitizenId) -> Option<TripProgress> {
         let driver = self.riding_with(c).unwrap_or(c);
+        if driver != c {
+            // A school run can stop elsewhere first; that leg says nothing about this child's.
+            let bound = match self.citizens.activity[c as usize] {
+                Activity::School => self.school_building(c),
+                _ => Some(self.home_building(c)),
+            };
+            if self.citizens.destination[driver as usize] != bound {
+                return None;
+            }
+        }
         self.route_progress((*self.citizens.agent.get(driver as usize)?)?)
     }
 
