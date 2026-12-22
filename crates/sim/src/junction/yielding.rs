@@ -34,8 +34,9 @@ impl Junctions {
     fn arms<'a>(&'a self, net: &'a RoadNetwork, leg: Leg) -> impl Iterator<Item = LaneId> + 'a {
         let node = net.lane_to[leg.from as usize];
         let back = reverse(leg.from);
-        let angle =
-            move |out: LaneId| wrap(self.departure[out as usize] - self.arrive[leg.from as usize]);
+        let angle = move |out: LaneId| {
+            wrap(wrap(self.departure[out as usize]) - self.arrive[leg.from as usize])
+        };
         let left = self.turn(leg.from, leg.to) == Turn::Left;
         let end = angle(leg.to);
         let any = self.control[node as usize] != Control::None;

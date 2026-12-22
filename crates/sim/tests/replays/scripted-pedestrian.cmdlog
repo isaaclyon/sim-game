@@ -14,4 +14,4 @@ grid 4 4
 2500 road 300 120 300 360 pedestrian
 4000 undo
 end 6000
-expect hash 3ff6cd20eb05f636 population 37 buildings 17 trips 512
+expect hash 699ca92851f8fbb1 population 37 buildings 17 trips 512
