@@ -82,6 +82,10 @@ impl World {
             self.truck_lost(agent);
             return;
         }
+        if self.transit.is_bus(agent) {
+            self.bus_lost(agent);
+            return;
+        }
         if let Some(c) = self.agents.citizen[agent as usize] {
             self.retry_citizen_trip(c);
             return;
@@ -120,11 +124,12 @@ impl World {
             if let Some(c) = self.agents.citizen[a] {
                 let i = c as usize;
                 if !self.citizens.car_out[i] {
-                    if self.plan_walk(agent, c) {
+                    if self.plan_walk(agent, c, None) {
                         self.totals.paths_found += 1;
                         self.walking.push(agent);
                     } else {
                         self.totals.paths_failed += 1;
+                        self.shun_buses(c);
                         self.retry_citizen_trip(c);
                     }
                     continue;
@@ -183,9 +188,12 @@ impl World {
         entering.retain(|&agent| {
             let path = &self.agents.path[agent as usize];
             let after = path.get(1).copied();
-            let want =
+            let want = if after.is_none() && self.agents.halt[agent as usize].is_finite() {
+                Track::outer(path[0]) // A bus, starting before its stop (ADR 0069).
+            } else {
                 self.junctions
-                    .wanted_track(&self.roads, &self.traffic, path[0], after, None);
+                    .wanted_track(&self.roads, &self.traffic, path[0], after, None)
+            };
             // One that needs a track waits for it: a left-turner in the outer one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.

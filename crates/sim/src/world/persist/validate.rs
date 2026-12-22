@@ -42,6 +42,8 @@ impl World {
         )?;
         self.schools
             .check(self.buildings.active.len(), self.citizens.child.len())?;
+        self.transit
+            .check(&self.agents, self.citizens.active.len())?;
         self.pollution
             .check(&self.zones, self.roads.lane_count() / 2)?;
         self.happiness
@@ -113,7 +115,10 @@ impl World {
                 "travelling agent lanes",
             )?;
             ensure(
-                a.state[i] != AgentState::Walking || a.citizen[i].is_some(),
+                !matches!(
+                    a.state[i],
+                    AgentState::Walking | AgentState::AtStop | AgentState::Riding
+                ) || a.citizen[i].is_some(),
                 "walker citizens",
             )?;
         }

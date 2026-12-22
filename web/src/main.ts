@@ -48,7 +48,7 @@ const tools = new Toolbox(
   views,
   () => menu.show(tools.selection),
 );
-const { roads, zoning, power, fire, schools } = tools;
+const { roads, zoning, power, fire, schools, stops } = tools;
 const undoRedo = new HistoryButtons(menu.bar, send, renderer, () => tools.dropDrafts());
 const topBar = new TopBar(byId, popovers, {
   setSpeed,
@@ -102,6 +102,7 @@ const inspector = new Inspector(
     },
     highlight: (ground) => renderer.setHighlight(ground),
     showPoint: (x, y) => renderer.showPoint(x, y),
+    showLine: (line) => renderer.transit.setPicked(line),
   },
   byId,
 );
@@ -124,7 +125,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     topBar.setFires(msg.fires);
     notices.setFires(msg.fires);
   } else if (msg.type === 'power') guide.setPlants(msg.plants);
-  if (power.receive(msg) || fire.receive(msg) || schools.receive(msg)) return;
+  if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
   if (msg.type === 'cityStatus') {
     cityControls.receive(msg);
     topBar.setCity(msg);
@@ -194,6 +195,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     inspector.receiveBuilding(msg.selection, msg.building);
   } else if (msg.type === 'station') {
     inspector.receiveStation(msg.selection, msg.station);
+  } else if (msg.type === 'line') {
+    inspector.receiveLine(msg.selection, msg.line);
   } else if (msg.type === 'blockPreview') {
     zoning.receive(msg);
   } else if (msg.type === 'historyResult' || msg.type === 'historyPreview') {
@@ -253,12 +256,14 @@ canvas.addEventListener('pointerup', (e) => {
   if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));
+  if (stops.active) return stops.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (!roads.mode) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
       const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
       const at = { x: e.clientX, y: e.clientY };
       if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
+      else if (thing?.kind === 'stop') inspector.selectStop(thing.x, thing.y, at);
       else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);
     }
@@ -277,6 +282,7 @@ function hover(e: { clientX: number; clientY: number }) {
   if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
+  if (stops.active) return stops.hover(renderer.pick(e.clientX, e.clientY));
   if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
   if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
 }
@@ -287,6 +293,7 @@ canvas.addEventListener('pointerleave', (e) => {
   power.hover(null);
   fire.hover(null);
   schools.hover(null);
+  stops.hover(null);
   zoning.leave();
   roads.leave();
 });

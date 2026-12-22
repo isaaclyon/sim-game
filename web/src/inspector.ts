@@ -1,8 +1,8 @@
 // Citizen and building inspector: one selected subject, with sim-owned live counts and facts,
 // shown as a card beside where it was picked and marked on the map (ADR 0022, 0029, 0061).
-import type { Building, Citizen, Station, ToWorker } from './protocol';
+import type { Building, BusLine, Citizen, Station, ToWorker } from './protocol';
 import { CardView } from './ui/card-view';
-import { buildingCard, type Card, citizenCard, stationCard } from './ui/cards';
+import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
@@ -13,6 +13,8 @@ export interface InspectorView {
   /** Outlines the ground of the building picked; empty clears it. */
   highlight(ground: Float32Array): void;
   showPoint(x: number, y: number): void;
+  /** Draws the way a bus line's buses drive; null draws none. */
+  showLine(line: number | null): void;
 }
 
 type Subject =
@@ -23,7 +25,9 @@ type Subject =
   /** `visit`: move the camera there once the sim says where it is. */
   | { kind: 'building'; id: number; visit: boolean }
   /** A fire station, by a point on its site. */
-  | { kind: 'station'; x: number; y: number };
+  | { kind: 'station'; x: number; y: number }
+  /** A bus line, and the bus it was picked by, if any. */
+  | { kind: 'line'; agent: number | null };
 
 /** The card opens this far right of the pointer, and stays this far from other signs. */
 const BESIDE_PX = 70;
@@ -46,7 +50,8 @@ export class Inspector {
   private subject: Subject | null = null;
   private citizen: Citizen | null = null;
   private following = false;
-  /** The middle of the picked school's or station's ground, which its budget is set by. */
+  /** The middle of the picked school's or station's ground, or a line's first stop, which its
+   * budget is set by. */
   private middle: { x: number; y: number } | null = null;
   /** Where the pointer picked the subject; null keeps the card where it is. */
   private picked: { x: number; y: number } | null = null;
@@ -81,10 +86,12 @@ export class Inspector {
     byId('inspector-close').onclick = () => this.select(null);
   }
 
-  /** The car or walker to highlight, or null. */
+  /** The car, bus or walker to highlight, or null. */
   get selected(): number | null {
     const s = this.subject;
-    return this.citizen?.agent ?? (s?.kind === 'agent' ? s.id : null);
+    return (
+      this.citizen?.agent ?? (s?.kind === 'agent' ? s.id : s?.kind === 'line' ? s.agent : null)
+    );
   }
 
   get isFollowing(): boolean {
@@ -128,6 +135,7 @@ export class Inspector {
     this.followButton.hidden = this.homeButton.hidden =
       subject?.kind === 'building' || subject?.kind === 'station';
     this.view.highlight(NONE);
+    this.view.showLine(null);
     this.card.hide();
   }
 
@@ -163,10 +171,33 @@ export class Inspector {
     this.draw(stationCard(station));
   }
 
+  /** Selects the bus line whose stop is at a ground point. */
+  selectStop(x: number, y: number, at?: { x: number; y: number }) {
+    this.start({ kind: 'line', agent: null }, at);
+    this.homeButton.hidden = this.followButton.hidden = true;
+    this.send({ type: 'inspectStop', x, y, selection: this.selection });
+  }
+
+  /** A `line` reply from the worker, for a stop or a bus; null once it has no stops. */
+  receiveLine(selection: number, line: BusLine | null) {
+    if (selection !== this.selection || !this.subject) return;
+    if (!line) return this.select(null);
+    if (this.subject.kind === 'agent') {
+      this.subject = { kind: 'line', agent: this.subject.id };
+      this.homeButton.hidden = true;
+      this.followButton.disabled = false;
+    }
+    if (this.subject.kind !== 'line') return;
+    const [x, y] = line.at;
+    this.middle = { x, y };
+    this.view.showLine(line.line);
+    this.draw(lineCard(line));
+  }
+
   /** A `citizen` reply from the worker; null for a car without a resident. */
   receive(selection: number, citizen: Citizen | null) {
     if (selection !== this.selection || !this.subject || this.subject.kind === 'building') return;
-    if (this.subject.kind === 'station') return;
+    if (this.subject.kind === 'station' || this.subject.kind === 'line') return;
     if (!citizen) {
       this.subject = null;
       this.citizen = null;
@@ -182,7 +213,10 @@ export class Inspector {
   }
 
   toggleFollow() {
-    if (this.citizen?.resident && this.citizen.agent !== null) this.setFollow(!this.following);
+    const s = this.subject;
+    const bus = s?.kind === 'line' && s.agent !== null;
+    if (bus || (this.citizen?.resident && this.citizen.agent !== null))
+      this.setFollow(!this.following);
   }
 
   setFollow(on: boolean) {

@@ -10,7 +10,7 @@ const last = (t, type) => t.messages.findLast((m) => m.type === type);
 test('one entry in the list adds a keyboard-reachable item that starts its tool', async () => {
   const t = await tools({
     catalog({ CATEGORIES }) {
-      CATEGORIES.find((c) => c.id === 'transit').items.push({
+      CATEGORIES.find((c) => c.id === 'councilors').items.push({
         id: 'test-turbine',
         label: 'Test turbine',
         tip: 'An item added by one list entry.',
@@ -21,13 +21,13 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
     },
   });
   const { elements: el, document } = t;
-  const category = el['category-transit'];
+  const category = el['category-councilors'];
   assert.equal(category.localName, 'button', 'a hidden category shows once it has an item');
-  assert.equal(category.attributes['aria-label'], 'Transit');
+  assert.equal(category.attributes['aria-label'], 'Councilors');
   // Enter on a focused category opens its items and moves focus to the first one.
   category.focus();
   category.click({ detail: 0 });
-  assert.equal(el['items-transit'].hidden, false);
+  assert.equal(el['items-councilors'].hidden, false);
   assert.equal(document.activeElement, el['test-turbine']);
   const item = el['test-turbine'];
   assert.equal(item.localName, 'button');
@@ -40,9 +40,9 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
   );
   item.click({ detail: 0 });
   assert.ok(pressed(t, 'test-turbine'));
-  assert.equal(el['items-transit'].hidden, true, 'its board folds to a strip');
+  assert.equal(el['items-councilors'].hidden, true, 'its board folds to a strip');
   assert.equal(el['build-options'].hidden, false);
-  assert.match(el['strip-current'].textContent, /Test turbineChange line/);
+  assert.match(el['strip-current'].textContent, /Test turbineChange councilor/);
   t.move(10, 20);
   const ask = last(t, 'previewPlant');
   assert.deepEqual([ask.kind, ask.x, ask.y], [PlantKind.Wind, 10, 20]);
@@ -115,6 +115,7 @@ test('Bulldoze sits apart at the right of the category bar, before undo and redo
     'category-power',
     'category-water',
     'category-services',
+    'category-transit',
     'divider',
     'bulldoze',
     'divider',

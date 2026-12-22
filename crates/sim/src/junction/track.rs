@@ -90,6 +90,10 @@ impl Junctions {
             return Some(Track::outer(next));
         }
         let after = agents.path[a].get(agents.path_idx[a] as usize + 2).copied();
+        // A bus stops at the kerb (ADR 0069).
+        if after.is_none() && agents.halt[a].is_finite() {
+            return Some(Track::outer(next));
+        }
         let current = net.has_inner(agents.lane[a]).then_some(agents.inner[a]);
         let want = self.wanted_track(net, traffic, next, after, current);
         let other = Track {

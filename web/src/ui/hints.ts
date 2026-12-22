@@ -100,9 +100,11 @@ export function zoneHelpText(zone: Zone | null) {
 
 /** What an item costs, for its tooltip: build cost and upkeep, or Free; null for roads and
  * zones, whose cost depends on what is drawn. */
-export function priceText(price: Price | 'free' | null) {
+export function priceText(price: Price | 'free' | null, tool?: Tool) {
   if (price === null) return null;
   if (price === 'free') return 'Free.';
+  if (tool?.kind === 'stop')
+    return `Costs ${dollars(price.cost)} a stop, and ${dollars(price.upkeep)} an hour for a new line’s two buses.`;
   return `Costs ${dollars(price.cost)} to build and ${dollars(price.upkeep)} an hour to keep.`;
 }
 
@@ -117,6 +119,8 @@ export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
       return prices.station;
     case 'school':
       return prices.schools[tool.school];
+    case 'stop':
+      return prices.stop;
     case 'line':
       return 'free';
     default:
@@ -129,6 +133,25 @@ export function placeText(name: string, price: Price | undefined, affordable: bo
   if (!price) return `${name}:`;
   if (!affordable) return `Not enough money: a ${name.toLowerCase()} costs ${dollars(price.cost)}.`;
   return `${name}: ${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour.`;
+}
+
+/** What a bus line is called: the sim counts from 0. */
+export const lineName = (line: number) => `Line ${line + 1}`;
+
+/** Help for the bus line tool: `line` is the one being drawn, and `joins` one whose stop is
+ * under the cursor. */
+export function stopHelpText(
+  line: string | null,
+  joins: string | null,
+  price: Price | undefined,
+  affordable: boolean,
+) {
+  if (joins) return `Click to add stops to ${joins.toLowerCase()}. Esc stops.`;
+  if (!affordable && price) return `Not enough money: a bus stop costs ${dollars(price.cost)}.`;
+  const cost = price ? `${dollars(price.cost)} a stop. ` : '';
+  if (line)
+    return `${line}: ${cost}Click beside a road for its next stop. Right-click ends the line, Esc stops.`;
+  return `New bus line: ${cost}Click beside a road for its first stop, or on a stop to add to its line. Esc stops.`;
 }
 
 /** Why a locked tool cannot be used yet (ADR 0059): it waits for the town. */

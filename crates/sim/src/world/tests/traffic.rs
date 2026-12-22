@@ -1,4 +1,5 @@
 use super::*;
+use crate::agents::AgentState;
 use crate::traffic::SPACING;
 
 #[test]

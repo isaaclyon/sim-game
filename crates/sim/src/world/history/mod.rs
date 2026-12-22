@@ -77,6 +77,14 @@ pub enum Record {
         centre: Point,
         front: Point,
     },
+    /// A bus stop (ADR 0069): its line and place in it, its point on the road and the direction
+    /// it faces.
+    Stop {
+        line: u32,
+        index: u32,
+        on: Point,
+        front: Point,
+    },
 }
 
 impl Record {
@@ -84,6 +92,7 @@ impl Record {
         match *self {
             Self::Road(r) => [r.a, r.b].into_iter().chain(r.control).collect(),
             Self::Line { a, b } => vec![a, b],
+            Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
             | Self::School { centre, front, .. }
@@ -105,6 +114,7 @@ pub enum StepKind {
     Water(WaterKind),
     Station,
     School(SchoolKind),
+    Stop,
 }
 
 impl StepKind {
@@ -121,6 +131,7 @@ impl StepKind {
             Command::PlaceWater { kind, .. } => Self::Water(kind),
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
+            Command::PlaceStop { .. } => Self::Stop,
             _ => return None,
         })
     }

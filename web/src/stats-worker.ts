@@ -4,7 +4,7 @@ import { Sim } from './pkg/sim_wasm';
 import type { EducationStats, HappinessStats, Price, Prices, Stats } from './protocol';
 
 /** The sim's price list (`Sim.prices`): `[cost, upkeep]` for coal, solar, wind, pump, tower
- * fire station, primary school and high school. */
+ * fire station, primary school, high school, and a bus stop with its line's first buses. */
 export function readPrices(): Prices {
   const d = Sim.prices();
   const at = (i: number): Price => ({ cost: d[2 * i], upkeep: d[2 * i + 1] });
@@ -13,6 +13,7 @@ export function readPrices(): Prices {
     water: [at(3), at(4)],
     station: at(5),
     schools: [at(6), at(7)],
+    stop: at(8),
   };
 }
 

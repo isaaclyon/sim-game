@@ -26,7 +26,9 @@ mod residents;
 mod roads;
 mod school;
 mod snapshot;
+mod stats;
 mod taxes;
+mod transit;
 mod trips;
 mod walking;
 mod water;
@@ -35,7 +37,7 @@ mod zoning;
 use std::cmp::Reverse;
 use std::collections::{BinaryHeap, VecDeque};
 
-use crate::agents::{AgentId, AgentState, Agents};
+use crate::agents::{AgentId, Agents};
 use crate::block::Blocks;
 use crate::building::Buildings;
 use crate::era::Era;
@@ -78,6 +80,7 @@ pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PRIMARY,
     SITE_SHOPS, SITE_TREES,
 };
+pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
 
 /// Floats per agent in `write_agent_snapshot`.
@@ -203,6 +206,9 @@ pub struct World {
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
+    /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
+    #[serde(skip)]
+    pub transit: Transit,
 }
 
 impl World {
@@ -213,6 +219,7 @@ impl World {
             happiness: Happiness::new(cfg.seed),
             schools: Schools::default(),
             name: String::new(),
+            transit: Transit::default(),
             closures: Default::default(),
             supply: Default::default(),
             treasury: Default::default(),
@@ -254,6 +261,7 @@ impl World {
         world.sync_roads();
         world.ensure_power();
         world.ensure_water();
+        world.ensure_transit();
         world.refresh_upkeep();
         world
     }
@@ -339,7 +347,8 @@ impl World {
             Command::BuildGrid { .. } => self.build_grid(&cmd),
             Command::SetRoadClass { x, y, class } => self.set_road_class(x, y, class),
             Command::DeleteRoad { x, y } => {
-                self.bulldoze_station(x, y)
+                self.bulldoze_stop(x, y)
+                    || self.bulldoze_station(x, y)
                     || self.bulldoze_school(x, y)
                     || self.bulldoze_power(x, y)
                     || self.bulldoze_water(x, y)
@@ -366,6 +375,7 @@ impl World {
             }
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
+            Command::PlaceStop { line, x, y } => self.place_stop(line, x, y),
             Command::PlaceSchool { kind, x, y } => self.place_school(kind, x, y),
             Command::SetUnits { x, y, units } => self.set_units(x, y, units),
             Command::UnlockAll => self.unlock_all(),
@@ -400,6 +410,7 @@ impl World {
         }
         self.ensure_fire();
         self.ensure_schools();
+        self.ensure_transit();
         if changed {
             self.after_command(chain, captured);
         }
@@ -410,6 +421,7 @@ impl World {
         self.sync_roads();
         self.ensure_fire();
         self.ensure_schools();
+        self.ensure_transit();
         self.tick_closures();
         self.ensure_power();
         self.ensure_water();
@@ -433,6 +445,7 @@ impl World {
             }),
         );
         self.plan_paths();
+        self.tick_transit();
         self.enter_lanes();
         self.junctions
             .update_signals(&self.roads, &self.traffic, &self.agents, self.cfg.dt);
@@ -456,37 +469,6 @@ impl World {
         // Current at every tick boundary, so a loaded world reads the same allocation.
         self.ensure_power();
         self.ensure_water();
-    }
-
-    pub fn stats(&self) -> Stats {
-        let mut s = self.totals;
-        s.agents = self.agents.len() as u32;
-        s.population = self.residents.population;
-        s.children = self.residents.children;
-        let adults = s.population - s.children;
-        s.unemployed = adults - self.residents.employed;
-        s.demand = self.demand();
-        s.power = self.power_stats();
-        s.water = self.water_stats();
-        s.money = self.money();
-        s.fire = self.fire_stats();
-        s.era = self.era;
-        s.happiness = self.happiness_stats();
-        s.education = self.education_stats();
-        if adults > 0 {
-            s.unemployment_percent = s.unemployed as f32 * 100.0 / adults as f32;
-        }
-        for state in &self.agents.state {
-            match state {
-                AgentState::Dormant => {}
-                AgentState::Parked => s.parked += 1,
-                AgentState::AwaitingPath => s.awaiting_path += 1,
-                AgentState::Entering => s.entering += 1,
-                AgentState::Driving => s.driving += 1,
-                AgentState::Walking => s.walking += 1,
-            }
-        }
-        s
     }
 }
 

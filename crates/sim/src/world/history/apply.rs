@@ -93,6 +93,7 @@ impl World {
         for piece in pieces {
             self.remove_piece(piece);
         }
+        self.drop_lost_stops();
         for &record in restore {
             self.restore_piece(record);
         }

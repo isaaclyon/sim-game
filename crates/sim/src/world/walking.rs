@@ -3,10 +3,11 @@
 //! each other. They wait only at red signals.
 
 use super::World;
+use super::transit::StopId;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
-use crate::road::{LaneId, RoadClass, RoadId};
+use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
 /// How much farther people walk to or from a pedestrian street (ADR 0068).
 const STROLL: f32 = 1.5;
@@ -54,6 +55,26 @@ impl World {
         Some((road, self.roads.road_offset(road, front)))
     }
 
+    /// Where a walk to or from building `b` meets the road: the nearer end of its road, the
+    /// road, and the distance along the road's lane `2k`.
+    fn door(&self, b: BuildingId) -> Option<(NodeId, RoadId, f32)> {
+        let (road, at) = self.frontage(b)?;
+        Some((self.building_node(b)?, road, at))
+    }
+
+    /// `door` for a bus stop.
+    fn stop_door(&self, s: StopId) -> Option<(NodeId, RoadId, f32)> {
+        let (road, at) = self.stop_frontage(s)?;
+        let lane = road as usize * 2;
+        let near_start = at * 2.0 <= self.roads.lane_len[lane];
+        let node = if near_start {
+            self.roads.lane_from[lane]
+        } else {
+            self.roads.lane_to[lane]
+        };
+        Some((node, road, at))
+    }
+
     /// Distance along `lane` of the point `offset` metres along its road's lane `2k`.
     pub(super) fn along(&self, lane: LaneId, offset: f32) -> f32 {
         if lane.is_multiple_of(2) {
@@ -63,21 +84,31 @@ impl World {
         }
     }
 
-    /// Puts citizen `c`'s slot `agent` on foot from their location's front point to their
-    /// destination's, over the shortest walk. False if either end lacks access or no route
+    /// Puts citizen `c`'s slot `agent` on foot from their location's front point, or the bus
+    /// stop they got off at, to their destination's front point, or the stop where they catch
+    /// their bus (ADR 0069), over the shortest walk. False if either end lacks access or no route
     /// links them.
-    pub(super) fn plan_walk(&mut self, agent: AgentId, c: CitizenId) -> bool {
+    pub(super) fn plan_walk(
+        &mut self,
+        agent: AgentId,
+        c: CitizenId,
+        off_at: Option<StopId>,
+    ) -> bool {
         let i = c as usize;
         let (origin, Some(dest)) = (self.citizens.location[i], self.citizens.destination[i]) else {
             return false;
         };
-        let (Some((from_road, from_at)), Some((to_road, to_at))) =
-            (self.frontage(origin), self.frontage(dest))
-        else {
+        let from = match off_at {
+            Some(s) => self.stop_door(s),
+            None => self.door(origin),
+        };
+        let to = match self.transit.ride(c) {
+            Some(ride) => self.stop_door(ride.from),
+            None => self.door(dest),
+        };
+        let (Some((from, from_road, from_at)), Some((to, to_road, to_at))) = (from, to) else {
             return false;
         };
-        let from = self.building_node(origin).expect("frontage implies access");
-        let to = self.building_node(dest).expect("frontage implies access");
         let a = agent as usize;
         let mut path = std::mem::take(&mut self.agents.path[a]);
         path.clear();
@@ -139,6 +170,9 @@ impl World {
             let agent = self.walking[k];
             if self.step_walker(agent) {
                 let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
+                if self.reached_stop(c) {
+                    continue;
+                }
                 self.totals.trips_completed += 1;
                 self.totals.walks_completed += 1;
                 self.citizen_arrived(c);

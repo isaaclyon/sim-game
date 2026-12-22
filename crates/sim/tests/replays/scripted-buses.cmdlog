@@ -1,0 +1,19 @@
+sim-game command log 1
+seed 12
+grid 6 4
+0 fill 40 40 residential-low
+0 fill 40 140 residential-high
+0 fill 440 40 commercial-low
+0 fill 440 140 industrial-low
+0 stop 50 95 0
+0 stop 250 95 0
+0 stop 450 95 0
+600 stop 60 205 1
+600 stop 440 205 1
+900 budget 250 100 4
+9000 delete 250 100
+9000 undo
+9000 stop 350 95 0
+12000 undo
+end 24000
+expect hash 5d43bfb6e5d41524 population 32 buildings 19 trips 29

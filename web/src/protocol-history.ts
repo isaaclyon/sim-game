@@ -2,7 +2,7 @@
 // that carry them. Re-exported from `protocol.ts`.
 
 /** What a step did, from the sim's `StepKind`: a road, curve, grid, class change or bulldoze,
- * or the plant, line, pump, tower, station or school placed. */
+ * or the plant, line, pump, tower, station, school or bus stop placed. */
 export type StepKind =
   | 'road'
   | 'curve'
@@ -17,7 +17,8 @@ export type StepKind =
   | 'tower'
   | 'station'
   | 'primary'
-  | 'high';
+  | 'high'
+  | 'stop';
 
 /** What the undo and redo buttons show, from the sim. Read-only. */
 export interface HistoryStatus {

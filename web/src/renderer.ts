@@ -42,6 +42,7 @@ import { SmokeLayer } from './smoke-layer.ts';
 import { StreetlightLayer } from './streetlights.ts';
 import { type Thing, thingUnder } from './thing-pick.ts';
 import { type Ground, ToolPreview } from './tool-preview.ts';
+import { TransitLayer } from './transit-layer.ts';
 import type { Picture } from './ui/catalog.ts';
 import { drawPictures } from './ui/pictures.ts';
 import type { Bearing } from './ui/signs';
@@ -90,6 +91,8 @@ export class Renderer {
   private readonly highlight = new Highlight();
   private readonly fire = new FireLayer();
   private readonly schools = new SchoolLayer();
+  /** Bus stops and the way each line's buses drive; the tool and inspector steer it. */
+  readonly transit = new TransitLayer();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly look = new THREE.Vector3();
   /** Called when a mouse or touch drag pans the camera, so follow can let go. */
@@ -122,6 +125,7 @@ export class Renderer {
       this.water.group,
       this.fire.group,
       this.schools.group,
+      this.transit.group,
       this.smoke.group,
       this.streetlights.group,
       this.tools.group,
@@ -230,9 +234,7 @@ export class Renderer {
   setSample = (on: boolean) => this.tools.setSample(on ? this.listener() : null);
 
   /** Outlines the ground of the building picked, `[x, y]` per point; empty clears it. */
-  setHighlight(ring: Float32Array) {
-    this.highlight.set(ring);
-  }
+  setHighlight = (ring: Float32Array) => this.highlight.set(ring);
 
   /** Where sim point (x, y) is from the middle of the view, and which way on screen. */
   bearing(x: number, y: number): Bearing {
@@ -241,9 +243,7 @@ export class Renderer {
   }
 
   /** Plain shows haze and stains; the others tint the ground, roads or lots by one measure. */
-  setPollutionView(view: PollutionView) {
-    this.ground.setView(view);
-  }
+  setPollutionView = (view: PollutionView) => this.ground.setView(view);
 
   /** Left drag pans the camera, unless a tool needs the drag (the zone brush). */
   setLeftDragPans(pans: boolean) {
@@ -265,14 +265,16 @@ export class Renderer {
     );
   }
 
-  /** The building, school or fire station under this screen point, or null. */
+  /** The building, school, fire station or bus stop under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
     return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
       buildings: this.buildings,
       schools: this.schools.group,
       stations: this.fire.stations,
+      stops: this.transit.stops,
       schoolAt: (x, y) => this.ground.schools.at(x, y),
       stationAt: (x, y) => this.fire.at(x, y),
+      stopAt: (x, y) => this.transit.at(x, y),
     });
   }
 
@@ -362,9 +364,7 @@ export class Renderer {
   }
 
   /** Colors and property outlines are editing aids, not permanent scenery. */
-  setZoningVisible(visible: boolean) {
-    this.overlay.setVisible(visible);
-  }
+  setZoningVisible = (visible: boolean) => this.overlay.setVisible(visible);
 
   /** Outlines the rectangle the zone brush would paint from `a` to `b`; `null` hides it. */
   setZoneDrag(a: THREE.Vector3 | null, b: THREE.Vector3 | null, zone: number) {
@@ -411,9 +411,7 @@ export class Renderer {
   }
 
   /** The power view tints every lot with its grid's colour. */
-  setPowerView(on: boolean) {
-    this.power.setView(on);
-  }
+  setPowerView = (on: boolean) => this.power.setView(on);
 
   /** Draws pumps, towers and water badges; see `water` in protocol.ts. */
   setWater(pieces: Float32Array, buildings: Float32Array) {
@@ -421,9 +419,7 @@ export class Renderer {
   }
 
   /** The water view tints dense lots, pumps and towers with their network's colour. */
-  setWaterView(on: boolean) {
-    this.water.setView(on);
-  }
+  setWaterView = (on: boolean) => this.water.setView(on);
 
   /** Draws stations, fires, ruins and coverage; see `fire` in protocol.ts. */
   setFire(fire: Extract<FromWorker, { type: 'fire' }>) {
@@ -434,9 +430,10 @@ export class Renderer {
   setSchools = (schools: Float32Array) => this.schools.set(schools);
 
   /** The fire view shows the roads and buildings stations reach (ADR 0053). */
-  setFireView(on: boolean) {
-    this.fire.setView(on);
-  }
+  setFireView = (on: boolean) => this.fire.setView(on);
+
+  /** The bus view draws the way every line's buses drive (ADR 0069). */
+  setBusView = (on: boolean) => this.transit.setView(on);
 
   /** See `ToolPreview.setHistory`; empty lists hide it (ADR 0051). */
   setHistoryPreview(remove: Float32Array, restore: Float32Array, ok: boolean) {

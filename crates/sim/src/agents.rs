@@ -26,6 +26,10 @@ pub enum AgentState {
     Driving,
     /// On foot along the sidewalk of `lane`, `pos` metres from its start; outside lane queues.
     Walking,
+    /// Waiting at a bus stop (ADR 0069).
+    AtStop,
+    /// On a bus.
+    Riding,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -59,8 +63,12 @@ pub struct Agents {
     /// The track it left its last lane from was an inner one. Only for drawing, so not saved.
     #[serde(skip)]
     pub came_inner: Vec<bool>,
-    /// Walkers only: where on the last lane of `path` the walk ends, metres.
+    /// Walkers and buses only: where on the last lane of `path` the trip ends, metres.
     pub walk_end: Vec<f32>,
+    /// Where on its last lane a car stands still instead of driving on: `walk_end` for a bus on
+    /// the road (ADR 0069), infinite for everyone else. Derived: `World::ensure_transit`.
+    #[serde(skip)]
+    pub halt: Vec<f32>,
 }
 
 impl Agents {
@@ -97,6 +105,7 @@ impl Agents {
         self.way.push(Default::default());
         self.came_inner.push(false);
         self.walk_end.push(0.0);
+        self.halt.push(f32::INFINITY);
         (self.state.len() - 1) as AgentId
     }
 }

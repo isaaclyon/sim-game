@@ -341,7 +341,7 @@ export class BuildMenu {
       const [more, short] = locked
         ? [` ${lockedText(this.needed)}`, 'In the town era']
         : price
-          ? [` ${priceText(price)}`, price === 'free' ? 'Free' : dollars(price.cost)]
+          ? [` ${priceText(price, item.tool)}`, price === 'free' ? 'Free' : dollars(price.cost)]
           : ['', ''];
       button.title = tooltip(item.label, `${item.tip}${more}`, item.key);
       if (tag) tag.textContent = short;

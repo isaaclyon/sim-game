@@ -12,6 +12,7 @@ mod overlays;
 mod roads;
 mod schools;
 mod town;
+mod transit;
 mod utilities;
 
 #[wasm_bindgen]

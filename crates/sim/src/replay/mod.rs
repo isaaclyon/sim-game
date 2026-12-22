@@ -331,6 +331,10 @@ fn command_text(cmd: &Command) -> String {
             nums("station", &[x, y]);
             s
         }
+        Command::PlaceStop { line, x, y } => {
+            nums("stop", &[x, y]);
+            s + &format!(" {line}")
+        }
         Command::PlaceSchool { kind, x, y } => {
             nums("school", &[x, y]);
             s + " " + name(&SCHOOLS, kind)

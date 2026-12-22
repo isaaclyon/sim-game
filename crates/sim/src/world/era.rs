@@ -42,6 +42,7 @@ impl World {
             Command::PaintZone { zone, .. } | Command::FillBlock { zone, .. } => {
                 self.allows_zone(zone)
             }
+            Command::PlaceStop { .. } => self.era >= Era::Town,
             _ => true,
         }
     }

@@ -11,7 +11,7 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
 - [x] **3. Service budgets.** Pay more or less for each service and get more or less of it
 - [x] **4. Mixed-use zoning.** Shops on the ground floor, homes above
 - [x] **5. Walking.** Pedestrian streets. Cycling moved to the end
-- [ ] **6. Buses.** Stops and lines, people who ride them instead of driving
+- [x] **6. Buses.** Stops and lines, people who ride them instead of driving
 - [ ] **7. Speed.** Win back the time four-lane roads cost in huge cities
 - [ ] **8. Cycling.** Bikes for trips too far to walk
 
@@ -84,3 +84,17 @@ planned them.
   own, and paving bands broke on curves.
 - Left: fire engines cannot use them, so the middle of a large pedestrian area has no fire cover.
   Few people were about in my noon screenshots; worth a look at 8:00 or 17:00.
+
+**6. Buses.** Built, [ADR 0069](adrs/0069-bus-lines-of-roadside-stops.md).
+- Transit has its own board now (town era). Pick Bus line and click beside roads, stop after stop,
+  $500 each; a right click ends the line. Two buses start by themselves and drive there and back.
+- People walk to the stop, queue, ride and walk on. Those without a car take jobs along the line;
+  those with one leave it at home if the bus is not much slower.
+- Click a stop or a bus for its line's card: how many are aboard and waiting, how often it comes,
+  and a plus and minus for its buses, 1 to 6 at $90 an hour each. The Buses view draws every line.
+- Checked in the game with three lines in a town of 6,600. That showed 750 people queueing at one
+  stop, so now people see a long queue coming and go another way.
+- It also showed that garden fences and hedges have always stood at the kerb with the pavement
+  inside the garden. They stand behind the pavement now, everywhere.
+- Left: no transfers between lines, children do not ride, a line cannot be reordered in the
+  middle, and there are no fares. Trams would build on the same lines.

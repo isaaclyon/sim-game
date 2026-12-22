@@ -13,6 +13,7 @@ impl World {
     /// Cancel without arrival. All traffic indexes are cleaned before the slot can be reused.
     pub fn cancel_citizen_trip(&mut self, c: CitizenId) {
         let i = c as usize;
+        self.leave_transit(c);
         if let Some(a) = self.citizens.agent[i] {
             if self.agents.state[a as usize] == AgentState::Driving {
                 self.traffic.remove(a, &self.agents);

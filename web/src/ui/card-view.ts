@@ -9,7 +9,7 @@ import { diamond, put } from './signs';
 export interface CardActions {
   /** Opens the card of a person listed on a building's. */
   pickCitizen(id: number): void;
-  /** Gives the station or school on the card this many trucks or classes. */
+  /** Gives the station, school or bus line on the card this many trucks, classes or buses. */
   setUnits(units: number): void;
 }
 

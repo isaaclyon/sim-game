@@ -1,0 +1,237 @@
+//! The way buses drive: the quickest route between stops that turns round only where there is no
+//! other way on, and the round trip of a whole line.
+
+use std::cmp::Reverse;
+use std::collections::BinaryHeap;
+
+use super::{StopId, Transit};
+use crate::frontage::frontage;
+use crate::road::{LaneId, RoadNetwork};
+
+/// Buses keep this far from either end of a road, clear of the stop line, metres. Shorter roads
+/// than two of these and a bit have no room for a stop.
+const END_CLEAR: f32 = 12.0;
+/// A bus averages this share of the speed limit between stops, and spends this long at each
+/// junction and stop, seconds. Only for timetables.
+const PACE: f32 = 0.6;
+const JUNCTION_S: f32 = 2.0;
+const STOP_S: f32 = 7.0;
+
+/// A stop's road passes within this far of it, metres.
+pub(super) const ON_ROAD: f32 = 3.0;
+
+/// A stop with where it is on its road, and whether on the way back.
+type Call = ((StopId, (u32, f32)), bool);
+
+/// One call at a stop on a line's round trip.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::world) struct Visit {
+    pub(super) stop: StopId,
+    pub(super) back: bool,
+    pub(super) lane: LaneId,
+    /// Where on the lane the bus stands, metres from its start.
+    pub(super) halt: f32,
+    /// Seconds after leaving the first stop.
+    pub(super) at: f32,
+}
+
+/// A line's round trip: out along its stops in order and back.
+#[derive(Clone, Debug, Default)]
+pub(in crate::world) struct Loop {
+    pub(super) visits: Vec<Visit>,
+    /// Per visit: the lanes from its own to the next visit's, both included.
+    pub(super) legs: Vec<Vec<LaneId>>,
+    /// Seconds for the whole round.
+    pub(super) seconds: f32,
+}
+
+impl Loop {
+    /// The visit to `stop` on the way out or `back`, or on whichever way it is called at.
+    pub(super) fn find(&self, stop: StopId, back: bool) -> Option<usize> {
+        let at = |v: &Visit| v.stop == stop;
+        (self.visits.iter().position(|v| at(v) && v.back == back))
+            .or_else(|| self.visits.iter().position(at))
+    }
+
+    /// Whether a bus leaving on visit `v` calls at `to` before it is back at the same stop.
+    pub(super) fn heads_for(&self, v: usize, to: StopId) -> bool {
+        self.ahead(v, to).is_some()
+    }
+
+    /// How many calls after visit `v` the bus is at `to`, unless it is back at `v`'s stop first.
+    fn ahead(&self, v: usize, to: StopId) -> Option<usize> {
+        let n = self.visits.len();
+        (1..n)
+            .map(|k| (k, self.visits[(v + k) % n].stop))
+            .take_while(|&(_, s)| s != self.visits[v].stop)
+            .find(|&(_, s)| s == to)
+            .map(|(k, _)| k)
+    }
+
+    /// Seconds on the bus from stop `from` to stop `to`.
+    pub(super) fn ride_s(&self, from: StopId, to: StopId) -> Option<f32> {
+        let n = self.visits.len();
+        (0..n)
+            .filter(|&v| self.visits[v].stop == from)
+            .find_map(|v| {
+                let to = self.visits[(v + self.ahead(v, to)?) % n].at;
+                Some((to - self.visits[v].at).rem_euclid(self.seconds))
+            })
+    }
+}
+
+/// Where a bus can go from the end of `lane`: on, or back where it came from if that is all.
+fn onward(net: &RoadNetwork, lane: LaneId) -> impl Iterator<Item = LaneId> + '_ {
+    let out = net.out_lanes(net.lane_to[lane as usize]);
+    let ways = move |turn: bool| {
+        (out.iter().copied()).filter(move |&l| net.drives(l) && (l == lane ^ 1) == turn)
+    };
+    let stuck = ways(false).next().is_none();
+    ways(false).chain(ways(true).filter(move |_| stuck))
+}
+
+fn seconds(net: &RoadNetwork, lane: LaneId) -> f32 {
+    let l = lane as usize;
+    net.lane_len[l] / (net.lane_speed[l] * PACE) + JUNCTION_S
+}
+
+/// The quickest way from the end of `from` onto one of the lanes `to`, starting with `from`.
+fn route(net: &RoadNetwork, from: LaneId, to: &[LaneId]) -> Option<(Vec<LaneId>, f32)> {
+    const NONE: LaneId = LaneId::MAX;
+    let mut best = vec![f32::INFINITY; net.lane_count()];
+    let mut prev = vec![NONE; net.lane_count()];
+    let mut heap = BinaryHeap::new();
+    let mut reach = |lane: LaneId, d: f32, by: LaneId, heap: &mut BinaryHeap<_>| {
+        if d < best[lane as usize] {
+            best[lane as usize] = d;
+            prev[lane as usize] = by;
+            // Non-negative floats order like their bits.
+            heap.push(Reverse((d.to_bits(), lane)));
+        }
+    };
+    for l in onward(net, from) {
+        reach(l, seconds(net, l), NONE, &mut heap);
+    }
+    let mut done = vec![false; net.lane_count()];
+    while let Some(Reverse((bits, lane))) = heap.pop() {
+        if std::mem::replace(&mut done[lane as usize], true) {
+            continue;
+        }
+        let d = f32::from_bits(bits);
+        if to.contains(&lane) {
+            let mut path = vec![lane];
+            let mut l = prev[lane as usize];
+            while l != NONE {
+                path.push(l);
+                l = prev[l as usize];
+            }
+            path.push(from);
+            path.reverse();
+            return Some((path, d));
+        }
+        for l in onward(net, lane) {
+            reach(l, d + seconds(net, l), lane, &mut heap);
+        }
+    }
+    None
+}
+
+/// Where the stop at road offset `offset` is along `lane`.
+fn halt(net: &RoadNetwork, lane: LaneId, offset: f32) -> f32 {
+    if lane.is_multiple_of(2) {
+        offset
+    } else {
+        net.lane_len[lane as usize] - offset
+    }
+}
+
+/// The road beside point `p` and how far along it, if a bus can stop there.
+pub(super) fn stand(
+    net: &RoadNetwork,
+    p: crate::geometry::Point,
+    reach: f32,
+) -> Option<(crate::frontage::Frontage, f32)> {
+    let f = frontage(net, p, reach)?;
+    let lane = f.road * 2;
+    let len = net.lane_len[lane as usize];
+    if len < 2.0 * END_CLEAR + 1.0 || !(net.drives(lane) || net.drives(lane + 1)) {
+        return None;
+    }
+    let offset = net.road_offset(f.road, f.on);
+    Some((f, offset.clamp(END_CLEAR, len - END_CLEAR)))
+}
+
+/// The round trip over `stops`, each with its road and the distance along it. `None` for fewer
+/// than two, or if buses cannot get round.
+pub(super) fn round_trip(net: &RoadNetwork, stops: &[(StopId, (u32, f32))]) -> Option<Loop> {
+    if stops.len() < 2 {
+        return None;
+    }
+    let out = stops.iter().map(|&s| (s, false));
+    let back = stops[1..stops.len() - 1].iter().rev().map(|&s| (s, true));
+    let calls: Vec<_> = out.chain(back).collect();
+    let (road, _) = calls[0].0.1;
+    // Which side it starts on decides the rest: take the shorter round.
+    [road * 2, road * 2 + 1]
+        .into_iter()
+        .filter(|&l| net.drives(l))
+        .filter_map(|first| round_from(net, &calls, first))
+        .min_by(|a, b| a.seconds.total_cmp(&b.seconds))
+}
+
+fn round_from(net: &RoadNetwork, calls: &[Call], first: LaneId) -> Option<Loop> {
+    let mut trip = Loop::default();
+    let mut lane = first;
+    for (k, &((stop, (_, offset)), back)) in calls.iter().enumerate() {
+        let here = halt(net, lane, offset);
+        trip.visits.push(Visit {
+            stop,
+            back,
+            lane,
+            halt: here,
+            at: trip.seconds,
+        });
+        let (_, (road, next)) = calls[(k + 1) % calls.len()].0;
+        let sides = [road * 2, road * 2 + 1];
+        let last = k + 1 == calls.len();
+        let to: &[LaneId] = if last { &[first] } else { &sides };
+        let ahead = halt(net, lane, next) - here;
+        let speed = |l: LaneId| net.lane_speed[l as usize] * PACE;
+        if to.contains(&lane) && ahead > 1.0 {
+            trip.legs.push(vec![lane]);
+            trip.seconds += ahead / speed(lane) + STOP_S;
+            continue;
+        }
+        let (path, time) = route(net, lane, to)?;
+        let end = path[path.len() - 1];
+        let len = |l: LaneId| net.lane_len[l as usize];
+        trip.seconds += time + (len(lane) - here) / speed(lane)
+            - (len(end) - halt(net, end, next)) / speed(end)
+            + STOP_S;
+        trip.legs.push(path);
+        lane = end;
+    }
+    Some(trip)
+}
+
+impl Transit {
+    /// Works out where stops meet the roads, and every line's round trip.
+    pub(super) fn derive(&mut self, net: &RoadNetwork) {
+        self.at = (0..self.active.len())
+            .map(|s| {
+                let at = stand(net, (self.x[s], self.y[s]), ON_ROAD).filter(|_| self.active[s])?;
+                Some((at.0.road, at.1))
+            })
+            .collect();
+        self.loops = (self.lines.iter())
+            .map(|line| round_trip(net, &self.standing(line)))
+            .collect();
+    }
+
+    /// The stops of `line` that buses can stop at, with their places.
+    pub(super) fn standing(&self, line: &[StopId]) -> Vec<(StopId, (u32, f32))> {
+        (line.iter())
+            .filter_map(|&s| Some((s, self.at[s as usize]?)))
+            .collect()
+    }
+}

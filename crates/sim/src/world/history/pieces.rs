@@ -17,6 +17,7 @@ pub(super) enum Piece {
     Water(u32),
     Station(u32),
     School(u32),
+    Stop(u32),
 }
 
 pub(super) fn footprint(record: Record) -> Option<Footprint> {
@@ -37,7 +38,7 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             centre,
             front,
         } => (centre, front, kind.half_size()),
-        Record::Road(_) | Record::Line { .. } => return None,
+        Record::Road(_) | Record::Line { .. } | Record::Stop { .. } => return None,
     };
     Some(Footprint {
         centre,
@@ -91,6 +92,7 @@ impl World {
                         })
                         .map(Piece::School)
                 }
+                Record::Stop { line, on, .. } => self.stop_like(line, on).map(Piece::Stop),
             };
             found.push(piece?);
         }
@@ -103,6 +105,7 @@ impl World {
         restore.iter().all(|&record| match record {
             Record::Road(_) => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
+            Record::Stop { line, on, .. } => self.stop_fits(net, line, on),
             Record::Plant { kind, .. } => {
                 let at = footprint(record).expect("a plant has a footprint");
                 self.spot_fits_on(net, at, kind == PlantKind::Coal)
@@ -121,6 +124,7 @@ impl World {
             Piece::Water(p) => self.water.remove(p),
             Piece::Station(s) => self.remove_station(s),
             Piece::School(s) => self.remove_school(s),
+            Piece::Stop(s) => self.remove_stop(s),
         }
     }
 
@@ -129,6 +133,12 @@ impl World {
         let at = footprint(record);
         match record {
             Record::Road(_) => {}
+            Record::Stop {
+                line,
+                index,
+                on,
+                front,
+            } => self.add_stop(line, index as usize, on, front),
             Record::Line { a, b } => {
                 if self.power.add_line(a, b) {
                     self.clear_buildings(|ring| segment_hits_ring(a, b, ring));

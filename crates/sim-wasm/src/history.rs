@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 use crate::Sim;
 
 /// What the undo and redo buttons show; see `sim::HistoryView`. Kinds are names the frontend
-/// labels: road, curve, grid, class, bulldoze, coal, solar, wind, line, pump, tower, station, primary, high.
+/// labels: road, curve, grid, class, bulldoze, coal, solar, wind, line, pump, tower, station, primary, high, stop.
 #[wasm_bindgen(getter_with_clone)]
 pub struct HistoryView {
     pub undo: Option<String>,
@@ -32,6 +32,7 @@ fn name(kind: StepKind) -> String {
         StepKind::Line => "line",
         StepKind::Water(WaterKind::Pump) => "pump",
         StepKind::Water(WaterKind::Tower) => "tower",
+        StepKind::Stop => "stop",
         StepKind::Station => "station",
         StepKind::School(SchoolKind::Primary) => "primary",
         StepKind::School(SchoolKind::High) => "high",

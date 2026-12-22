@@ -24,8 +24,11 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// treasury's remainder in cents (ADR 0060); version 14 ends with the town's name (ADR 0061).
 /// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063);
 /// version 16 adds main roads' inner tracks after the name (ADR 0064); version 17 adds each fire
-/// station's trucks after those (ADR 0056).
-pub const SAVE_VERSION: u32 = 17;
+/// station's trucks after those (ADR 0056); version 18 adds bus lines and riders at the end (ADR
+/// 0069).
+pub const SAVE_VERSION: u32 = 18;
+/// Ends with the trucks; a city without buses.
+const BUSLESS: u32 = 17;
 /// Ends with the inner tracks; every station with the standard trucks.
 const FIXED_TRUCKS: u32 = 16;
 /// Ends with the name; every car on its lane's outer track.
@@ -90,7 +93,13 @@ impl World {
     /// The complete simulation state as save bytes. Changes nothing.
     pub fn save(&self) -> Result<Vec<u8>, SaveError> {
         let encode = |e: postcard::Error| SaveError::Encode(e.to_string());
-        let payload = (self, &self.name, self.tracks(), &self.fire.station_trucks);
+        let payload = (
+            self,
+            &self.name,
+            self.tracks(),
+            &self.fire.station_trucks,
+            &self.transit,
+        );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
         // times the save's size on top of the world, and WASM memory never shrinks back.
@@ -146,6 +155,9 @@ impl World {
             let (saved, after) = postcard::take_from_bytes(rest).map_err(garbled)?;
             (trucks, rest) = (Some(saved), after);
         }
+        if version > BUSLESS {
+            (world.transit, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -165,6 +177,7 @@ impl World {
         world.ensure_fire();
         world.ensure_schools();
         world.sync_roads();
+        world.ensure_transit();
         world.junctions.measure_tracks(&world.roads);
         world.settle_turns();
         world.guess_came_inner();

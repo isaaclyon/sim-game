@@ -8,6 +8,7 @@ const PATHS = {
   tree: '<path d="M12 20v-7M12 15.5l3-2.5"/><circle cx="12" cy="8.5" r="5"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5 3 3V21M8 11l3-3.5 3 1 2 3 2.5 1M11.5 14.5 12 8"/>',
   car: '<path d="M4 16.5V12l2-5h12l2 5v4.5zM4 12h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
+  bus: '<rect x="3.5" y="5.500" width="17" height="11.5" rx="2"/><path d="M3.500 11.500h17M9.2 5.500v6M14.8 5.500v6"/><circle cx="8" cy="17.500" r="1.700"/><circle cx="16" cy="17.500" r="1.700"/>',
   clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/>',
   leave: '<path d="M14 4.5H6v15h8M10 12h10M17 9l3 3-3 3"/>',
   building: '<path d="M5 20V5.5h9V20M14 9.5h5V20M3.5 20h17M8 9h3M8 12.5h3M8 16h3"/>',

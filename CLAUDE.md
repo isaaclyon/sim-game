@@ -26,7 +26,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn
-  smaller (ADR 0055). Frames go out at most
+  smaller (ADR 0055), 4 = bus (ADR 0069; inspecting one answers `line`). Frames go out at most
   ~60 a real second; the page returns drawn agent buffers with `spareAgents` for the worker
   to refill, so a frame's agents may view a larger buffer (ADR 0003, amended).
 - Roads: `[ax, ay, bx, by, class]` per active rendered segment, class 0 = street, 1 = main road,
@@ -37,6 +37,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
   0055); empty = no target. Stations, schools, plants, lines, pumps and towers, buildings,
   then ruins win over roads.
+  Bus stops win over all of these (ADR 0069).
   Read-only. Road/lane IDs are never reused after deletion (ADR 0013). Lane counts include
   tombstone slots.
 - Road class clicks (ADR 0050): `setRoadClass` gives the road nearest `[x, y]` in bulldoze
@@ -148,7 +149,16 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   child walks to school between 7:30 and 8:00 (or gets a lift from a household adult with a car
   when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
   home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
-  for coal, solar, wind, pump, tower, fire station, primary school, high school.
+  for coal, solar, wind, pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses).
+- Buses (ADR 0069): `placeStop`/`previewStop` take `line` (null = a new one) and a point; the stop
+  goes to the end of the line (`stop x y line` in command logs). At a stop that stands there they
+  only name its line. `stopPlaced` answers with the line in hand, null = refused; `stopPreview` is
+  a closed `[x, y]` outline plus `ok` and `joins`. `transit` sends `stops`,
+  `[x, y, front_x, front_y, line]` per stop (`BUS_STOP_STRIDE`) at its kerb, and `routes`,
+  `[line, n, x0, y0, …]` per running line's round trip, whole when stops, lines or roads change.
+  `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
+  stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
+  3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
 - Data overlays (ADR 0057): `traffic` carries `segments`, `[ax, ay, bx, by, class, road, jam]`
   per rendered segment of each road with a car on it (`TRAFFIC_STRIDE`), road = stable road ID,
   jam 0 = flowing at the limit to 1 = lanes full of stopped cars; sent at most once a real

@@ -18,6 +18,8 @@ export type Tool =
   | { kind: 'water'; water: WaterKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
+  /** Draws a bus line stop by stop (ADR 0069). */
+  | { kind: 'stop' }
   | { kind: 'bulldoze' };
 
 /** What an option changes on the tool in use. */
@@ -37,15 +39,18 @@ export type Picture =
   | { kind: 'water'; water: WaterKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
+  | { kind: 'stop' }
+  | { kind: 'bus' }
   | {
       kind: 'icon';
       name: 'roads' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
     };
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets and dense zones. The
+ * streets, buses and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
+  if (tool?.kind === 'stop') return Era.Town;
   const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay, RoadClass.Pedestrian];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
   const dense: Zone[] = [
@@ -357,7 +362,6 @@ export const CATEGORIES: Category[] = [
       ),
     ],
   },
-  // Later milestones fill these; until then they are hidden.
   {
     id: 'services',
     label: 'Services',
@@ -392,12 +396,22 @@ export const CATEGORIES: Category[] = [
   {
     id: 'transit',
     label: 'Transit',
-    tip: 'Buses and trains',
-    icon: { kind: 'icon', name: 'roads' },
+    tip: 'Bus lines; trains later',
+    icon: { kind: 'bus' },
     noun: 'line',
-    items: [],
+    items: [
+      {
+        id: 'bus-line',
+        group: 'Buses',
+        label: 'Bus line',
+        tip: 'Click stop after stop beside roads; buses drive there and back, and people ride instead of driving.',
+        picture: { kind: 'stop' },
+        tool: { kind: 'stop' },
+      },
+    ],
   },
   {
+    // A later milestone fills it; until then it is hidden.
     id: 'councilors',
     label: 'Councilors',
     tip: 'Helpers who build districts for you',
@@ -412,7 +426,7 @@ export const BULLDOZE: Item = {
   id: 'bulldoze',
   group: 'Clear',
   label: 'Clear',
-  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school or ruins.',
+  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, bus stop or ruins.',
   key: 'B',
   picture: { kind: 'icon', name: 'bulldoze' },
   tool: { kind: 'bulldoze' },

@@ -9,7 +9,7 @@ mod tests;
 
 pub use people::TripProgress;
 
-use super::{Complaint, World};
+use super::{BusLeg, Complaint, World};
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId, Education};
@@ -61,6 +61,8 @@ pub struct CitizenInfo {
     pub school: Option<Place>,
     /// A child in a household adult's car, on the way to `destination` (a lift).
     pub riding: bool,
+    /// Their trip by bus and its line (ADR 0069), until they get off.
+    pub bus: Option<(BusLeg, u32)>,
     /// How far the trip under way has come, once it is on the road or the sidewalk.
     pub trip: Option<TripProgress>,
 }
@@ -183,6 +185,7 @@ impl World {
             education: self.citizens.education[i],
             school: self.school_building(c).filter(|_| resident).and_then(place),
             riding,
+            bus: self.bus_trip(c).filter(|_| resident),
             trip: destination.and_then(|_| self.trip_progress(c)),
         })
     }
