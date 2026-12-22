@@ -79,5 +79,8 @@ planned them.
   streets.
 - Checked in the game: a crossing of three pedestrian streets and one ordinary one, the board, and
   dense and low buildings beside it.
+- Review found three small bugs, all fixed: children kept seats at a school they could no longer
+  walk to once a street opened to cars again, a lot could get the smaller tree bonus instead of its
+  own, and paving bands broke on curves.
 - Left: fire engines cannot use them, so the middle of a large pedestrian area has no fire cover.
   Few people were about in my noon screenshots; worth a look at 8:00 or 17:00.

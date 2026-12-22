@@ -137,7 +137,8 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
 
     if (cls === PEDESTRIAN) {
       for (const o of [-BAND_EDGE, BAND_EDGE]) solid(o, BAND, PAVING);
-      for (let k = Math.ceil(start / BAND_PERIOD); k * BAND_PERIOD < chain; k++) {
+      // From the band the last piece of a curve may have left unfinished.
+      for (let k = Math.ceil((start - BAND) / BAND_PERIOD); k * BAND_PERIOD < chain; k++) {
         const s0 = k * BAND_PERIOD - start;
         strip(s0, s0 + BAND, 0, 2 * BAND_EDGE, PAVING);
       }

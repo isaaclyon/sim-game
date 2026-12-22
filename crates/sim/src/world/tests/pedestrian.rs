@@ -3,6 +3,7 @@ use super::*;
 use crate::agents::AgentState;
 use crate::world::SITE_ON_FOOT;
 use crate::world::advice::Need;
+use crate::world::pollution::PEDESTRIAN_BOOST;
 use crate::zone::Zone;
 
 /// `blocks` × `blocks` 120 m blocks of streets in a town that can pay for anything.
@@ -163,4 +164,57 @@ fn a_village_has_none() {
         by: 0.0,
         class: RoadClass::Pedestrian
     }));
+}
+
+#[test]
+fn where_lots_share_a_cell_the_better_street_counts_whichever_came_first() {
+    // Off the origin, so lots on both streets of the crossing share pollution cells.
+    let build = |first: RoadClass, second: RoadClass| {
+        let mut w = World::empty(Config::default(), 40, 40);
+        assert!(w.apply(Command::UnlockAll));
+        for (ax, ay, bx, by, class) in [
+            (-140.0, 10.0, 160.0, 10.0, first),
+            (10.0, -140.0, 10.0, 160.0, second),
+            (-140.0, -140.0, 160.0, -140.0, RoadClass::Street),
+            (160.0, -140.0, 160.0, 160.0, RoadClass::Street),
+            (160.0, 160.0, -140.0, 160.0, RoadClass::Street),
+            (-140.0, 160.0, -140.0, -140.0, RoadClass::Street),
+        ] {
+            assert!(w.apply(Command::BuildRoad {
+                ax,
+                ay,
+                bx,
+                by,
+                class
+            }));
+        }
+        for (x, y) in [(40.0, 40.0), (-20.0, 40.0), (40.0, -20.0), (-20.0, -20.0)] {
+            w.apply(Command::FillBlock {
+                x,
+                y,
+                zone: Zone::ResidentialLow,
+            });
+        }
+        w.tick();
+        w
+    };
+    for (a, b) in [
+        (RoadClass::TreeLined, RoadClass::Pedestrian),
+        (RoadClass::Pedestrian, RoadClass::TreeLined),
+    ] {
+        let w = build(a, b);
+        let boost = w.street_boosts();
+        let cells = |class| -> Vec<usize> {
+            w.lots
+                .active_lots()
+                .filter(|&l| w.lot_street(l) == class)
+                .flat_map(|l| w.lots.cells(l))
+                .map(|&cell| w.pollution.cell_of_zone_cell(cell, w.zones.cols))
+                .collect()
+        };
+        let trees = cells(RoadClass::TreeLined);
+        let paved = cells(RoadClass::Pedestrian);
+        assert!(paved.iter().any(|c| trees.contains(c)), "a shared cell");
+        assert!(paved.iter().all(|&c| boost[c] == PEDESTRIAN_BOOST));
+    }
 }

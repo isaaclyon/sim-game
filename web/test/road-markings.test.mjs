@@ -132,3 +132,12 @@ test('a pedestrian street has pale bands across it and no lane paint', () => {
   assert.equal(across.length, 10, 'one every 6 m');
   assert.equal(bands.length, 12, 'and one along each side');
 });
+
+test('the bands of a pedestrian street stay whole across the samples of a curve', () => {
+  // Samples of 5.9 m cut most bands in two.
+  const roads = [];
+  for (let i = 0; i < 20; i++) roads.push([i * 5.9, 0, (i + 1) * 5.9, 0, 6]);
+  const across = quads(roads).filter((q) => q.z1 - q.z0 > 7);
+  const painted = across.reduce((sum, q) => sum + q.x1 - q.x0, 0);
+  assert.ok(Math.abs(painted - 20 * 0.35) < 0.01, `${painted} m of bands`);
+});

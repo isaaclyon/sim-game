@@ -4,6 +4,7 @@
 use std::cmp::Reverse;
 
 use super::SchoolKind;
+use crate::building::BuildingId;
 use crate::citizen::{CitizenId, Education};
 use crate::world::World;
 use crate::world::residents::family::CHILDHOOD_DAYS;
@@ -132,8 +133,6 @@ impl World {
         let Some(node) = self.building_node(home) else {
             return false;
         };
-        // A school past walking reach is open to a child an adult at home can drive.
-        let (reach, driven) = (self.citizens.walk_limit[i], self.household_drives(c));
         let mut best: Option<(f32, u32)> = None;
         let open: Vec<u32> = self.schools.active_schools().collect();
         for s in open {
@@ -148,11 +147,8 @@ impl World {
                 continue;
             }
             let school = self.schools.building[k];
-            if !self.walkable(home, school, reach) {
-                let gate = self.building_node(school);
-                if !driven || gate.is_none_or(|gate| self.only_on_foot(node, gate)) {
-                    continue;
-                }
+            if !self.can_attend(c, school) {
+                continue;
             }
             best = Some((d, s));
         }
@@ -173,11 +169,36 @@ impl World {
         true
     }
 
+    /// Whether child `c` can get to `school` from home: on foot, or past their walking reach by
+    /// car with an adult of their household.
+    fn can_attend(&mut self, c: CitizenId, school: BuildingId) -> bool {
+        let home = self.home_building(c);
+        if self.walkable(home, school, self.citizens.walk_limit[c as usize]) {
+            return true;
+        }
+        let ends = self.building_node(home).zip(self.building_node(school));
+        self.household_drives(c) && ends.is_some_and(|(a, b)| !self.only_on_foot(a, b))
+    }
+
+    /// Children who can no longer get to their school, as when a pedestrian street opens to
+    /// cars again (ADR 0068), give up the seat. One who is there now goes home after class.
+    fn leave_out_of_reach(&mut self) {
+        for c in 0..self.schools.seat.len() as CitizenId {
+            if self
+                .school_building(c)
+                .is_some_and(|s| !self.can_attend(c, s))
+            {
+                self.leave_school(c);
+            }
+        }
+    }
+
     /// Every child without a seat looks again, in citizen ID order.
     fn enrol_waiting(&mut self) {
         if self.schools.active_schools().next().is_none() {
             return;
         }
+        self.leave_out_of_reach();
         for c in 0..self.citizens.active.len() as CitizenId {
             self.try_enrol(c);
         }

@@ -21,7 +21,7 @@ const TREE_NOISE: f32 = 0.5;
 /// Land value a tree-lined street adds to the lots on it, as a share of full value.
 const TREE_BOOST: f32 = 0.05;
 /// The same on a pedestrian street (ADR 0068).
-const PEDESTRIAN_BOOST: f32 = 0.08;
+pub(super) const PEDESTRIAN_BOOST: f32 = 0.08;
 /// Emission per 1,000 m² of industrial footprint; high density emits half as much again.
 const FACTORY_AIR: f32 = 1.0;
 const FACTORY_NOISE: f32 = 0.5;
@@ -79,7 +79,9 @@ impl World {
         self.fire_boost(&mut src);
         self.school_boost(&mut src);
         self.shop_boost(&mut src);
-        self.street_boost(&mut src);
+        for (total, boost) in src.boost.iter_mut().zip(self.street_boosts()) {
+            *total += boost;
+        }
         src
     }
 
@@ -113,10 +115,10 @@ impl World {
         self.roads.road_class(self.lots.road[lot as usize])
     }
 
-    /// Raises land value in every cell under a lot that faces a tree-lined or pedestrian
-    /// street, built on or not: once, for the first such lot by ID.
-    fn street_boost(&self, src: &mut Sources) {
-        let mut seen = vec![false; src.boost.len()];
+    /// The land value each cell gains from the streets of the lots on it, built on or not: the
+    /// most any one of them gives.
+    pub(super) fn street_boosts(&self) -> Vec<f32> {
+        let mut most = vec![0.0f32; self.pollution.len()];
         for lot in self.lots.active_lots() {
             let boost = match self.lot_street(lot) {
                 RoadClass::TreeLined => TREE_BOOST,
@@ -125,11 +127,10 @@ impl World {
             };
             for &cell in self.lots.cells(lot) {
                 let c = self.pollution.cell_of_zone_cell(cell, self.zones.cols);
-                if !std::mem::replace(&mut seen[c], true) {
-                    src.boost[c] += boost;
-                }
+                most[c] = most[c].max(boost);
             }
         }
+        most
     }
 
     /// An industrial building's emission, by its footprint's area.

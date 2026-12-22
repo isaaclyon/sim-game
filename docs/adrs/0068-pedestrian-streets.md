@@ -22,9 +22,11 @@ lane can be closed to cars, that a place can be reached on foot only, and to war
   street is pedestrian is out of reach, and ADR 0066 covers it: the preview warns, a sign says so
   afterwards, and people there walk.
 - **People walk half as far again** to or from a building on one, for jobs, shops and school. The
-  limit is each person's own (ADR 0026).
+  limit is each person's own (ADR 0026). When roads change, a child who can no longer get to
+  their school gives up the seat and looks for another.
 - **Lots on it gain 8% of full land value**, against 5% for a tree-lined street. It is quiet
-  because nobody drives there, with no rule of its own.
+  because nobody drives there, with no rule of its own. Where lots on both share a pollution
+  cell, the larger gain counts.
 - **Closing a street** treats the cars on it like cars on a street turned one-way against them.
 - **Fire engines keep to roads for cars.** A station covers what is nearest to a corner it can
   drive to.
