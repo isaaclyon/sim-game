@@ -94,6 +94,11 @@ export class FakeElement {
   get parentElement() {
     return this.parentNode;
   }
+  get isConnected() {
+    let el = this;
+    while (el.parentNode) el = el.parentNode;
+    return el === this.ownerDocument.body;
+  }
   get previousElementSibling() {
     const all = this.parentNode?.children ?? [];
     return all[all.indexOf(this) - 1] ?? null;

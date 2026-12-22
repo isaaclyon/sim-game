@@ -41,7 +41,7 @@
           <span id="wants-label" class="small">First it needs</span>
           <span id="wants-value" class="medium">Somewhere to live</span>
         </button>
-        <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" data-tip="Views&#10;Colours the map by land value, traffic, power and more.">
+        <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" data-tip="Views&#10;Colours the map by land value, traffic, power and more. P steps through them.">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></svg>
         </button>
         <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-tip="Menu&#10;Save, share, sound and controls.">
@@ -66,7 +66,7 @@
 
     <section id="view-key" class="sign info view-key" aria-labelledby="view-title" hidden>
       <h2 id="view-title">View</h2>
-      <button type="button" id="view-close" class="icon-button corner" aria-label="Close view" data-tip="Close view&#10;Key: Esc">
+      <button type="button" id="view-close" class="icon-button corner" aria-label="Close view" data-tip="Close view">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
       </button>
       <div id="view-scale"></div>
@@ -138,8 +138,8 @@
       <h2 id="power-title">Power</h2>
       <div class="meter" aria-hidden="true"><span id="power-meter-fill" class="meter-fill"></span><span id="power-meter-over" class="meter-over"></span><span id="power-meter-mark" class="meter-mark"></span></div>
       <dl class="rows">
-        <dt data-tip="Needed&#10;What everything standing uses now.">Needed</dt><dd id="power-needed">0</dd>
-        <dt data-tip="Available&#10;What the plants give now.">Available</dt><dd id="power-available">0</dd>
+        <dt data-tip="Needed&#10;What everything standing would use now.">Needed</dt><dd id="power-needed">0</dd>
+        <dt data-tip="Available&#10;What connected plants give now, plus the starter power every town has.">Available</dt><dd id="power-available">0</dd>
       </dl>
       <p id="power-unpowered" hidden></p>
       <p id="power-waiting" hidden></p>
@@ -171,7 +171,7 @@
       <p id="fire-advice" class="advice"></p>
       <div class="menu-actions">
         <button type="button" id="show-fire" hidden>Show a fire</button>
-        <button type="button" id="fire-setting" aria-pressed="false">Turn fires off</button>
+        <button type="button" id="fire-setting" aria-pressed="false" data-tip="Fires&#10;Turning them off also puts out every fire burning now.">Turn fires off</button>
       </div>
     </section>
 
@@ -202,6 +202,7 @@
         <dt>Zoom</dt><dd>Mouse wheel</dd>
         <dt>Inspect</dt><dd>Click a car, walker or building</dd>
         <dt>Speed</dt><dd>Space pauses, 1 2 3</dd>
+        <dt>Views</dt><dd>P steps through them</dd>
         <dt>Find</dt><dd>/ finds anything to build</dd>
         <dt>Change</dt><dd>Tab swaps what you are building</dd>
         <dt>Cancel</dt><dd>Esc or right-click</dd>

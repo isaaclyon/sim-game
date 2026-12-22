@@ -2,7 +2,7 @@
 // when its own content changes, and rows are reused in place, so a card that refreshes with
 // every frame can still be read and clicked.
 import type { BudgetPlate, Card, PersonRow, Reach, TripPlate } from './cards';
-import { h } from './dom';
+import { h, setTip } from './dom';
 import { iconSvg } from './icons';
 import { diamond, put } from './signs';
 
@@ -82,8 +82,8 @@ export class CardView {
       const label = `One ${b.unit} ${word}`;
       if (button.getAttribute('aria-label') !== label) {
         button.setAttribute('aria-label', label);
-        button.setAttribute('data-tip', `${label}\n${b.each}`);
       }
+      setTip(button, `${label}\n${b.each}`);
     }
   }
 
@@ -152,7 +152,7 @@ function reachTile(r: Reach): HTMLElement {
   const icon = h('i', { 'aria-hidden': 'true' });
   icon.innerHTML = iconSvg(r.icon);
   const name = r.has ? r.name : `No ${r.none}`;
-  const tip = `${name}\n${r.has ? 'One reason this spot is worth more.' : 'This spot is worth less without it.'}`;
+  const tip = `${name}\n${r.has ? 'One reason this spot is worth more.' : 'This spot would be worth more with it nearby.'}`;
   return h('span', { class: r.has ? undefined : 'missing', 'data-tip': tip }, icon, name);
 }
 

@@ -1,7 +1,7 @@
 // The game's own tooltips: a small white tag beside whatever the pointer rests on or the keyboard
 // reaches. Anything with a `data-tip` has one (see `tooltip` in `dom.ts`): its first line is the
 // name, a last `Key: X` line its key. A `dd` shares the tip of the `dt` that names it.
-import { h } from './dom';
+import { h, setTip } from './dom';
 
 /** The pointer rests this long before the first tip. */
 const REST_MS = 350;
@@ -13,7 +13,7 @@ const GAP_PX = 9;
 const EDGE_PX = 12;
 
 export class Tips {
-  private readonly el = h('div', { id: 'tip', class: 'tip', role: 'tooltip', hidden: true });
+  private readonly el = h('div', { id: 'tip', class: 'tip', 'aria-hidden': 'true', hidden: true });
   /** What the pointer or the keyboard is on, whether or not its tip shows. */
   private owner: HTMLElement | null = null;
   private text = '';
@@ -23,8 +23,15 @@ export class Tips {
 
   constructor() {
     document.body.append(this.el);
+    // Tips written in the page itself.
+    for (const el of document.querySelectorAll('[data-tip]')) {
+      const tip = el.getAttribute('data-tip') ?? '';
+      el.removeAttribute('data-tip');
+      setTip(el, tip);
+    }
     document.addEventListener('pointerover', (e) => {
-      if (e.pointerType !== 'touch') this.over(ownerOf(e.target));
+      // A button held down is a drag, which only passes over things.
+      if (e.pointerType !== 'touch' && !e.buttons) this.over(ownerOf(e.target));
     });
     // Leaving the window altogether.
     document.addEventListener('pointerout', (e) => {
@@ -44,6 +51,13 @@ export class Tips {
 
   private over(owner: HTMLElement | null, wait = REST_MS) {
     if (owner === this.owner) return;
+    // Redrawn under the pointer: the tip stays up for what took its place.
+    const redrawn = !this.el.hidden && owner && this.owner && !this.owner.isConnected;
+    if (redrawn) {
+      this.hide();
+      this.owner = owner;
+      return this.show();
+    }
     this.hide();
     this.owner = owner;
     if (!owner) return;
@@ -57,7 +71,6 @@ export class Tips {
     if (this.el.hidden) return;
     this.hiddenAt = performance.now();
     this.el.hidden = true;
-    this.owner?.removeAttribute('aria-describedby');
   }
 
   private show() {
@@ -67,7 +80,6 @@ export class Tips {
     this.write();
     if (!this.text) return;
     this.el.hidden = false;
-    owner.setAttribute('aria-describedby', this.el.id);
     this.place();
     this.check = setInterval(() => {
       const gone = !owner.isConnected || owner.getClientRects().length === 0;
@@ -85,15 +97,31 @@ export class Tips {
     return true;
   }
 
-  /** Above its owner in the lower half of the window, else below, and never off the side. */
+  /** Beside the panel its owner is in, or above its board, so the rows and pictures around it
+   * stay in sight. Elsewhere above its owner in the lower half of the window, else below. */
   private place() {
     if (!this.owner) return;
     const r = this.owner.getBoundingClientRect();
     const { offsetWidth: w, offsetHeight: height } = this.el;
     const left = Math.max(EDGE_PX, Math.min(r.left + (r.width - w) / 2, innerWidth - w - EDGE_PX));
+    const board = this.owner.closest('.board')?.getBoundingClientRect();
+    if (board && board.top - height - GAP_PX > EDGE_PX)
+      return this.at(left, board.top - height - GAP_PX);
+    const panel = this.owner.closest('.panel, .card')?.getBoundingClientRect();
+    if (panel) {
+      const [before, after] = [panel.left - w - GAP_PX, panel.right + GAP_PX];
+      const middle = r.top + (r.height - height) / 2;
+      const top = Math.max(EDGE_PX, Math.min(middle, innerHeight - height - EDGE_PX));
+      if (after + w + EDGE_PX <= innerWidth) return this.at(after, top);
+      if (before >= EDGE_PX) return this.at(before, top);
+    }
     const above = r.top > innerHeight / 2 && r.top - height - GAP_PX > EDGE_PX;
+    this.at(left, above ? r.top - height - GAP_PX : r.bottom + GAP_PX);
+  }
+
+  private at(left: number, top: number) {
     this.el.style.left = `${left}px`;
-    this.el.style.top = `${above ? r.top - height - GAP_PX : r.bottom + GAP_PX}px`;
+    this.el.style.top = `${top}px`;
   }
 }
 

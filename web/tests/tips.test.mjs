@@ -26,11 +26,10 @@ test('the game shows its own tips, and leaves none to the browser', async () => 
   assert.equal(tip.hidden, false);
   assert.equal(tip.querySelector('b').textContent, 'Grid');
   assert.match(tip.textContent, /fill whole blocks/);
-  assert.equal(t.elements['grid-road'].getAttribute('aria-describedby'), 'tip');
+  assert.match(t.elements['grid-road'].getAttribute('aria-description'), /fill whole blocks/);
 
   over(t.elements.curve);
   assert.equal(tip.hidden, true);
-  assert.equal(t.elements['grid-road'].getAttribute('aria-describedby'), null);
   wait();
   assert.equal(tip.querySelector('kbd').textContent, 'V', 'its key is drawn as a key');
 
@@ -61,4 +60,19 @@ test('every button that is only a picture has a tip', async () => {
   const { t } = await tipped();
   for (const b of t.document.querySelectorAll('button[aria-label]'))
     if (!b.textContent.trim()) assert.ok(b.getAttribute('data-tip'), `${b.id} explains itself`);
+});
+
+test('a drag across the bar brings up no tip; one redrawn under the pointer keeps it', async () => {
+  const { t, tip, over, wait } = await tipped();
+  const bar = t.elements['category-roads'];
+  t.document.events.pointerover({ target: bar, pointerType: 'mouse', buttons: 1 });
+  wait();
+  assert.equal(tip.hidden, true);
+  over(bar);
+  wait();
+  assert.equal(tip.hidden, false);
+  bar.remove();
+  over(t.elements['category-power']);
+  assert.equal(tip.hidden, false, 'without a wait');
+  assert.match(tip.textContent, /^Power/);
 });

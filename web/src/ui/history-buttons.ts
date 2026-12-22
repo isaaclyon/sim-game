@@ -2,7 +2,7 @@
 // Ctrl+Shift+Z (Cmd+Shift+Z) in any tool. The sim keeps the history and says what each step
 // would do; hovering a button draws what it would take away and put back.
 import type { FromWorker, HistoryStatus, StepKind, ToWorker } from '../protocol';
-import { h, tooltip } from './dom';
+import { h, setTip, tooltip } from './dom';
 import { dollars } from './figures';
 import { iconSvg } from './icons';
 
@@ -152,6 +152,6 @@ export class HistoryButtons {
     if (b.disabled && this.hovered === redo) this.preview(null);
     b.classList.toggle('short', redo && kind !== null && !affordable);
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
-    b.setAttribute('data-tip', tooltip(label, tip, key));
+    setTip(b, tooltip(label, tip, key));
   }
 }

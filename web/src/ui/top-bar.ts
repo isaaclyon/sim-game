@@ -257,7 +257,6 @@ export class TopBar {
     const root = $('demand');
     if (root.getAttribute('aria-label') !== label) {
       root.setAttribute('aria-label', label);
-      root.setAttribute('data-tip', label);
     }
   }
 }

@@ -3,7 +3,7 @@
 import type { Selection } from './build-menu';
 import { sameTool, shortcut } from './build-menu';
 import type { Category, Item, Option } from './catalog';
-import { h, press, tooltip } from './dom';
+import { h, press, setTip, tooltip } from './dom';
 import { HintLine } from './hint-line';
 import { type IconName, iconSvg } from './icons';
 import type { Popovers } from './popover';
@@ -138,7 +138,7 @@ export class OptionStrip {
     this.current.setAttribute('aria-label', label);
     for (const [i, b] of this.siblingButtons) {
       const about = this.about.get(i);
-      if (about) b.setAttribute('data-tip', about.tip);
+      if (about) setTip(b, about.tip);
       if (about?.locked) b.setAttribute('aria-disabled', 'true');
       else b.removeAttribute('aria-disabled');
     }

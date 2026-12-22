@@ -14,7 +14,7 @@ import {
   type Tool,
   unlockEra,
 } from './catalog';
-import { h, press, tooltip } from './dom';
+import { h, press, setTip, tooltip } from './dom';
 import { dollars } from './figures';
 import { Find } from './find';
 import type { HintLine } from './hint-line';
@@ -346,7 +346,7 @@ export class BuildMenu {
           ? [` ${priceText(price, item.tool)}`, price === 'free' ? 'Free' : dollars(price.cost)]
           : ['', ''];
       const tip = tooltip(item.label, `${item.tip}${more}`, item.key);
-      button.setAttribute('data-tip', tip);
+      setTip(button, tip);
       if (tag) tag.textContent = short;
       if (!locked && price && price !== 'free' && price.seats)
         tag?.append(h('span', { class: 'seats' }, seatsText(price.seats)));
