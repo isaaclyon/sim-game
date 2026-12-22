@@ -141,6 +141,14 @@ test('a draft that follows roads says and shows which roads change class (ADR 00
   t.reply(preview(t.messages.at(-1).revision, two, 1240, true));
   assert.match(hint(t), /Upgrades 2 roads to main road\. Costs \$1,240\./);
 
+  t.build('tree-lined-street');
+  assert.equal(t.messages.at(-1).class, RoadClass.TreeLined);
+  t.reply(preview(t.messages.at(-1).revision, two, 600, true));
+  assert.match(
+    hint(t),
+    /^Tree-lined street\. Changes 2 roads to tree-lined street\. Costs \$600\./,
+  );
+
   t.reply(preview(t.messages.at(-1).revision, new Float32Array(), 1000, true));
   assert.doesNotMatch(hint(t), /road to|roads to/, 'no hint when nothing changes class');
 });

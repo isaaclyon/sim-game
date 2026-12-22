@@ -24,6 +24,7 @@ pub const SITE_SHOPS: u8 = 1;
 pub const SITE_FIRE: u8 = 2;
 pub const SITE_PRIMARY: u8 = 4;
 pub const SITE_HIGH: u8 = 8;
+pub const SITE_TREES: u8 = 128;
 /// … and what lowers it.
 pub const SITE_AIR: u8 = 16;
 pub const SITE_NOISE: u8 = 32;
@@ -124,6 +125,9 @@ impl World {
         }
         if self.building_covered(b) {
             site |= SITE_FIRE;
+        }
+        if self.lot_has_trees(self.buildings.lot[b as usize]) {
+            site |= SITE_TREES;
         }
         let [primary, high] = self
             .building_node(b)

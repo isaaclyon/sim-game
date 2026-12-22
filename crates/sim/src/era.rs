@@ -36,7 +36,7 @@ impl Era {
     pub fn of_road(class: RoadClass) -> Era {
         match class {
             RoadClass::Main => Era::Town,
-            RoadClass::Street | RoadClass::Alley => Era::Village,
+            RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => Era::Village,
         }
     }
 }

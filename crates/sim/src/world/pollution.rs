@@ -6,6 +6,7 @@ use crate::building::BuildingId;
 use crate::lot::LotId;
 use crate::pollution::{GroundSource, LAND_BASE_BYTE, PollutionSample, Sources, UPDATE_S};
 use crate::power::PlantKind;
+use crate::road::RoadClass;
 use crate::zone::Zone;
 
 /// Traffic flow follows the cars on a road with this time constant, sim seconds.
@@ -15,6 +16,10 @@ const ROAD_SAMPLE_M: f32 = 16.0;
 /// Emission per car of traffic flow.
 const CAR_AIR: f32 = 0.1;
 const CAR_NOISE: f32 = 0.5;
+/// Share of its traffic's noise that gets past the trees of a tree-lined street (ADR 0062).
+const TREE_NOISE: f32 = 0.5;
+/// Land value a tree-lined street adds to the lots on it, as a share of full value.
+const TREE_BOOST: f32 = 0.05;
 /// Emission per 1,000 m² of industrial footprint; high density emits half as much again.
 const FACTORY_AIR: f32 = 1.0;
 const FACTORY_NOISE: f32 = 0.5;
@@ -72,6 +77,7 @@ impl World {
         self.fire_boost(&mut src);
         self.school_boost(&mut src);
         self.shop_boost(&mut src);
+        self.tree_boost(&mut src);
         src
     }
 
@@ -85,12 +91,35 @@ impl World {
             let len = self.roads.lane_len[lane as usize];
             let samples = (len / ROAD_SAMPLE_M).ceil().max(1.0);
             let cars = flow / samples;
+            let noise = match self.roads.road_class(r as u32) {
+                RoadClass::TreeLined => CAR_NOISE * TREE_NOISE,
+                _ => CAR_NOISE,
+            };
             for k in 0..samples as u32 {
                 let d = (k as f32 + 0.5) * len / samples;
                 let (x, y) = self.roads.lane_point(lane, d, 0.0);
                 if let Some(c) = p.cell_at(x, y) {
                     src.air[c] += cars * CAR_AIR;
-                    src.noise[c] += cars * CAR_NOISE;
+                    src.noise[c] += cars * noise;
+                }
+            }
+        }
+    }
+
+    /// Whether `lot` faces a tree-lined street.
+    pub(super) fn lot_has_trees(&self, lot: LotId) -> bool {
+        self.roads.road_class(self.lots.road[lot as usize]) == RoadClass::TreeLined
+    }
+
+    /// Raises land value once in every cell under a lot that faces a tree-lined street, built
+    /// on or not.
+    fn tree_boost(&self, src: &mut Sources) {
+        let mut seen = vec![false; src.boost.len()];
+        for lot in self.lots.active_lots().filter(|&l| self.lot_has_trees(l)) {
+            for &cell in self.lots.cells(lot) {
+                let c = self.pollution.cell_of_zone_cell(cell, self.zones.cols);
+                if !std::mem::replace(&mut seen[c], true) {
+                    src.boost[c] += TREE_BOOST;
                 }
             }
         }

@@ -71,7 +71,7 @@ pub use school::{
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
 pub use taxes::{
-    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_PRIMARY, SITE_SHOPS,
+    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_PRIMARY, SITE_SHOPS, SITE_TREES,
 };
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
 

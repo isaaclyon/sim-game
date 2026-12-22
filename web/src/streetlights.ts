@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
+import { roadHalfWidth } from './road-widths.ts';
 import { Clearance } from './scenery/clearance.ts';
 
-/** Metres between lamps along a road, alternating sides, by class: street, main road, alley. */
-const STEP = [30, 15, 45];
-/** Asphalt half-widths by class, as drawn; poles stand `INSET` onto the sidewalk. */
-const ASPHALT = [4, 6, 4];
+/** Metres between lamps along a road, alternating sides, by class: street, main road, alley,
+ * tree-lined. */
+const STEP = [30, 15, 45, 30];
+/** Poles stand this far onto the sidewalk. */
 const INSET = 0.4;
 /** No lamp this close to a junction where three or more segments meet, clear of its signals. */
 const JUNCTION_CLEAR = 12;
@@ -49,7 +50,7 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     if (length === 0) continue;
     const [ux, uy] = [(bx - ax) / length, (by - ay) / length];
     const step = STEP[cls] ?? STEP[0];
-    const half = (ASPHALT[cls] ?? ASPHALT[0]) + INSET;
+    const half = roadHalfWidth(cls) + INSET;
     const [nearA, nearB] = [junction(ax, ay), junction(bx, by)];
     for (let k = Math.floor(start / step) + 1; k * step <= chain; k++) {
       const s = k * step - start;

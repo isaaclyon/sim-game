@@ -153,6 +153,8 @@ const REACH: [number, Omit<Reach, 'has'>][] = [
   [Site.Primary, { name: 'Primary school', none: 'primary school', icon: 'school' }],
   [Site.High, { name: 'High school', none: 'high school', icon: 'school' }],
 ];
+/** Shown only where it holds: a street without trees is nothing to fix. */
+const TREES: Reach = { name: 'Street trees', none: 'street trees', icon: 'tree', has: true };
 const SPOILERS: [number, string][] = [
   [Site.Air, 'dirty air'],
   [Site.Noise, 'noise'],
@@ -174,7 +176,10 @@ function land(b: Building): Card['land'] {
   return {
     words,
     value: `${value} of 100`,
-    reach: REACH.map(([bit, r]) => ({ ...r, has: (b.site & bit) !== 0 })),
+    reach: [
+      ...REACH.map(([bit, r]) => ({ ...r, has: (b.site & bit) !== 0 })),
+      ...(b.site & Site.Trees ? [TREES] : []),
+    ],
     spoiled: harm.length ? `Spoiled by ${harm.join(' and ')}` : '',
   };
 }

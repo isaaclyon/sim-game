@@ -67,6 +67,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0059](0059-eras-village-and-town.md) | The city has an era; buildings keep the era they were built in | Accepted; implemented |
 | [0060](0060-land-value-starts-halfway-and-sets-taxes.md) | Land value starts halfway, amenities raise it, and it sets home taxes | Accepted; implemented |
 | [0061](0061-town-names-and-problem-signs.md) | Towns have names saved beside the world, and the sim says what they lack | Accepted; implemented |
+| [0062](0062-tree-lined-streets.md) | Tree-lined streets are a road class: quieter, and dearer land beside them | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

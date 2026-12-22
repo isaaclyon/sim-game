@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { drawFirst } from '../instances.ts';
 import { TREES } from '../palette.ts';
+import { roadHalfWidth } from '../road-widths.ts';
 import type { Clearance } from './clearance.ts';
 import type { Land } from './land.ts';
 import { hash2, rng } from './noise.ts';
@@ -40,19 +41,52 @@ export function wildTrees(land: Land): Tree[] {
   return out.filter((t) => land.waterDistance(t.x, t.y) > 4);
 }
 
-/** Asphalt half-widths by road class; street trees stand 1.2 m beyond, on the sidewalk. */
-const ASPHALT = [4, 6, 4];
+/** Street trees stand this far past the asphalt, on the sidewalk. */
+const TREE_INSET = 1.2;
+/** Metres between the trees of a tree-lined street, the first half as far from its start: no
+ * tree lands on a streetlight, which stand at multiples of 30 m. */
+const AVENUE_STEP = 10;
+// `RoadClass` values, inlined so this module loads in Node tests without a bundler.
+const ALLEY = 2;
+const TREE_LINED = 3;
+
+/** Both sides of every tree-lined street, whatever it runs through (ADR 0062). */
+export function avenueTrees(segments: Float32Array, clearance: Clearance): Tree[] {
+  const out: Tree[] = [];
+  let chain = 0;
+  let last: number[] = [];
+  for (let i = 0; i < segments.length; i += 5) {
+    const [ax, ay, bx, by, cls] = segments.subarray(i, i + 5);
+    const l = Math.hypot(bx - ax, by - ay);
+    // Curves arrive as consecutive samples; keep the spacing across them.
+    const start = last[0] === ax && last[1] === ay && last[2] === cls ? chain : 0;
+    chain = start + l;
+    last = [bx, by, cls];
+    if (cls !== TREE_LINED || l === 0) continue;
+    const [ux, uy] = [(bx - ax) / l, (by - ay) / l];
+    const half = roadHalfWidth(cls) + TREE_INSET;
+    for (let k = Math.ceil(start / AVENUE_STEP - 0.5); (k + 0.5) * AVENUE_STEP < chain; k++) {
+      const s = (k + 0.5) * AVENUE_STEP - start;
+      for (const side of [-1, 1]) {
+        const [x, y] = [ax + ux * s - uy * half * side, ay + uy * s + ux * half * side];
+        if (clearance.roadGap(x, y) < 1 || clearance.inLot(x, y)) continue;
+        out.push({ x, y, kind: 'street', scale: 1 + hash2(Math.round(y), Math.round(x)) * 0.3 });
+      }
+    }
+  }
+  return out;
+}
 
 /** One tree every 15 m along streets and main roads that front residential or commercial zones. */
 export function streetTrees(segments: Float32Array, clearance: Clearance): Tree[] {
   const out: Tree[] = [];
   for (let i = 0; i < segments.length; i += 5) {
     const [ax, ay, bx, by, cls] = segments.subarray(i, i + 5);
-    if (cls === 2) continue;
+    if (cls === ALLEY || cls === TREE_LINED) continue;
     const l = Math.hypot(bx - ax, by - ay);
     if (l < 8) continue;
     const [ux, uy] = [(bx - ax) / l, (by - ay) / l];
-    const half = ASPHALT[cls] + 1.2;
+    const half = roadHalfWidth(cls) + TREE_INSET;
     for (let s = 7; s < l - 4; s += 15)
       for (const side of [-1, 1]) {
         const [x, y] = [ax + ux * s - uy * half * side, ay + uy * s + ux * half * side];

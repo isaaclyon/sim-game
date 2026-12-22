@@ -10,7 +10,7 @@ use crate::road::{RoadClass, RoadId, RoadNetwork};
 pub fn kerb(class: RoadClass) -> f32 {
     match class {
         RoadClass::Main => 8.0,
-        RoadClass::Street | RoadClass::Alley => 6.0,
+        RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => 6.0,
     }
 }
 
