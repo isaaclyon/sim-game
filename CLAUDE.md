@@ -238,6 +238,9 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 - All testing happens locally: `scripts/check.sh` must pass on the merged `main` before it is pushed.
 
 ## Checks before finishing a change
+- Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v18.city`
+  is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.

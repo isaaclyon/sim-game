@@ -86,6 +86,7 @@ export function populationRows(s: Stats): Record<string, string> {
     'pop-complaints': topComplaints(s.happiness),
     'pop-driving': fmt(s.driving),
     'pop-walking': fmt(s.walking),
+    'pop-cycling': fmt(s.cycling),
     'pop-parked': fmt(s.parked),
     'pop-trips': `${fmt(s.tripsCompleted)}, ${percent(s.walksCompleted, s.tripsCompleted).toFixed(0)}% on foot`,
   };

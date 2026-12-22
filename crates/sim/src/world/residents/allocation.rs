@@ -223,8 +223,13 @@ impl World {
         // A car owner at home still walks to what is near enough.
         let near = (reach.is_none() && origin == self.home_building(c))
             .then_some(self.citizens.walk_limit[c as usize]);
-        // Without a car, a bus widens the search to wherever it goes (ADR 0069).
-        let stops = reach.map_or(Vec::new(), |_| self.stops_near(origin));
+        // Without a car, a bus widens the search to wherever it goes (ADR 0069), but not for
+        // someone out by bike, who rides it home.
+        let biked = !job && self.citizens.bike_out[c as usize];
+        let stops = match reach {
+            Some(_) if !biked => self.stops_near(origin),
+            _ => Vec::new(),
+        };
         let mut best: Option<(f32, BuildingId)> = None;
         for b in 0..self.residents.registered {
             let eligible = if job {

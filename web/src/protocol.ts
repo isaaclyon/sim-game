@@ -279,6 +279,8 @@ export interface Stats {
   driving: number;
   /** Citizens on foot now. */
   walking: number;
+  /** People riding a bike now (ADR 0070). */
+  cycling: number;
   /** Includes walks. */
   tripsCompleted: number;
   /** Trips made on foot (ADR 0026). */

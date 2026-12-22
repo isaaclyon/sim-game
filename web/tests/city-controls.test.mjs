@@ -123,6 +123,7 @@ test('city reset clears tools, follow and interpolation, and synchronizes pause 
       driving: 0,
       parked: 0,
       walking: 0,
+      cycling: 0,
       walksCompleted: 0,
       tripsCompleted: 0,
       despawnedStuck: 0,

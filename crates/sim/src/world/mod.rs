@@ -128,6 +128,10 @@ pub struct Stats {
     pub driving: u32,
     /// Citizens on foot now (ADR 0026).
     pub walking: u32,
+    /// People riding a bike now (ADR 0070). Skipped, like any field added here: every save
+    /// holds these totals, so another saved one would shift the bytes of older cities.
+    #[serde(skip)]
+    pub cycling: u32,
     /// Includes walks.
     pub trips_completed: u64,
     /// Trips finished on foot.

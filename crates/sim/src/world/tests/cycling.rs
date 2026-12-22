@@ -171,3 +171,103 @@ fn a_bike_comes_home_with_its_rider_and_survives_a_save() {
         "by bike and by car"
     );
 }
+
+#[test]
+fn nobody_rides_through_a_red_light() {
+    let mut w = town(RoadClass::Main, 3);
+    let mut waited = 0;
+    for _ in 0..40_000 {
+        let before: Vec<_> = (0..w.agents.pos.len())
+            .map(|a| (w.agents.lane[a], w.agents.pos[a], w.agents.path_idx[a]))
+            .collect();
+        w.tick();
+        for (a, &(lane, pos, at)) in before.iter().enumerate() {
+            let rides = w.agents.citizen[a].is_some_and(|c| w.citizens.bike_out[c as usize]);
+            if !rides
+                || w.agents.state[a] != AgentState::Walking
+                || w.agents.path_idx[a] != at
+                || w.agents.lane[a] != lane
+                || at as usize + 1 >= w.agents.path[a].len()
+                || w.junctions.walk_allowed(&w.roads, lane)
+            {
+                continue;
+            }
+            let line = w.junctions.stop[lane as usize];
+            let now = w.agents.pos[a];
+            assert!(
+                !(pos < line && now > line),
+                "agent {a}: {pos} to {now} past {line}"
+            );
+            waited += u32::from(pos == now);
+        }
+    }
+    assert!(waited > 100, "{waited}");
+}
+
+#[test]
+fn drivers_who_ride_keep_to_their_limit_door_to_door() {
+    let mut w = town(RoadClass::Street, 3);
+    let mut seen = 0;
+    let mut riding = vec![false; 10_000];
+    for _ in 0..60_000 {
+        w.tick();
+        for (c, was) in riding.iter_mut().enumerate().take(w.citizens.active.len()) {
+            let rides = w.citizens.bike_out[c];
+            if rides && !*was && w.citizens.owns_car[c] {
+                let i = c as CitizenId;
+                let (from, to) = (w.citizens.location[c], w.citizens.destination[c].unwrap());
+                let (a, b) = (w.door(from).unwrap(), w.door(to).unwrap());
+                let mut path = Vec::new();
+                let (start, end) = w.find_way(a, b, Some(f32::INFINITY), &mut path).unwrap();
+                let felt = w.felt_length(&path, start, end);
+                assert!(felt <= w.ride_limit(i) + 0.1, "{felt} {}", w.ride_limit(i));
+                assert!(felt + 0.1 >= 2.0 * w.front_distance(from, to), "{felt}");
+                seen += 1;
+            }
+            *was = rides;
+        }
+    }
+    assert!(seen > 20, "{seen}");
+}
+
+#[test]
+fn someone_out_by_bike_shops_within_a_ride_even_beside_a_bus() {
+    let mut w = town(RoadClass::Street, 3);
+    for x in [60.0, 180.0, 660.0, 780.0] {
+        assert!(w.apply(Command::PlaceStop {
+            line: 0,
+            x,
+            y: 115.0
+        }));
+    }
+    run(&mut w, 30_000);
+    // Someone who can neither walk nor ride to a shop, on the bus line.
+    let far = (0..w.citizens.active.len() as u32).find(|&o| {
+        let i = o as usize;
+        w.citizens.active[i] && w.ride_limit(o) == 0.0 && !w.citizens.child[i]
+    });
+    let far = far.expect("someone never rides") as usize;
+    w.citizens.location[far] = w.home_building(far as u32);
+    w.citizens.car_out[far] = false;
+    w.citizens.owns_car[far] = false;
+    w.citizens.walk_limit[far] = 1.0;
+    w.citizens.bike_out[far] = true;
+    for _ in 0..20 {
+        assert_eq!(w.choose_destination(far as u32, false), None);
+    }
+    w.citizens.bike_out[far] = false;
+    assert!(w.choose_destination(far as u32, false).is_some(), "by bus");
+}
+
+#[test]
+fn saves_with_a_child_on_a_bike_are_refused() {
+    let mut w = town(RoadClass::Street, 5);
+    run(&mut w, 20_000);
+    w.citizens.bike_out.fill(false);
+    let child = (0..w.citizens.active.len())
+        .find(|&c| w.citizens.child[c] && !w.citizens.car_out[c])
+        .unwrap();
+    assert!(World::load(&w.save().unwrap()).is_ok());
+    w.citizens.bike_out[child] = true;
+    assert!(World::load(&w.save().unwrap()).is_err());
+}

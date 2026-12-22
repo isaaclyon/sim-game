@@ -2,6 +2,7 @@
 //! faster and keeps to the edge of the asphalt: outside the car queues, over any road.
 
 use super::World;
+use super::walking::Door;
 use crate::building::BuildingId;
 use crate::check::{Check, ensure};
 use crate::citizen::{Activity, CitizenId};
@@ -63,15 +64,31 @@ impl World {
         {
             return;
         }
-        let (Some(a), Some(b)) = (self.building_node(from), self.building_node(to)) else {
+        let (Some(a), Some(b)) = (self.door(from), self.door(to)) else {
             return;
         };
-        let rides = (self.pathfinder).find_ride(&self.roads, a, b, limit, &mut self.detour);
-        self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
+        // The search runs between corners; a way may turn back along either door's road.
+        let near = |w: &Self, (_, road, at): Door| {
+            let len = w.roads.lane_len[road as usize * 2];
+            at.min(len - at) * w.roads.road_class(road).felt()
+        };
+        let reach = limit + near(self, a) + near(self, b);
+        let mut path = Vec::new();
+        let rides = (self.find_way(a, b, Some(reach), &mut path))
+            .is_some_and(|(start, end)| self.felt_length(&path, start, end) <= limit);
         if rides {
             self.citizens.bike_out[i] = true;
             self.citizens.car_out[i] = false;
         }
+    }
+
+    /// How long a way feels from `start` on its first lane to `end` on its last, metres.
+    pub(super) fn felt_length(&self, path: &[LaneId], start: f32, end: f32) -> f32 {
+        let felt = |lane: LaneId| self.roads.lane_class(lane).felt();
+        let len = |lane: LaneId| self.roads.lane_len[lane as usize];
+        let (first, last) = (path[0], path[path.len() - 1]);
+        let whole: f32 = path.iter().map(|&l| len(l) * felt(l)).sum();
+        whole - start * felt(first) - (len(last) - end) * felt(last)
     }
 
     /// Someone with neither car nor bus rides somewhere too far to walk, however it feels.
@@ -111,8 +128,11 @@ impl World {
     pub(super) fn restore_bikes(&mut self, riders: &[CitizenId]) -> Check {
         self.citizens.bike_out = vec![false; self.citizens.active.len()];
         for &c in riders {
-            let drives = self.citizens.car_out.get(c as usize).copied();
-            ensure(drives == Some(false), "citizens on bikes")?;
+            let i = c as usize;
+            let free = self.citizens.car_out.get(i) == Some(&false)
+                && !self.citizens.child[i]
+                && self.transit.ride(c).is_none();
+            ensure(free, "citizens on bikes")?;
             self.citizens.bike_out[c as usize] = true;
         }
         Ok(())

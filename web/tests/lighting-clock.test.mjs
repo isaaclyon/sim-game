@@ -26,6 +26,7 @@ test('lighting receives sim snapshot time and never advances from animation fram
       unemploymentPercent: 0,
       driving: 0,
       walking: 0,
+      cycling: 0,
       parked: 0,
       tripsCompleted: 0,
       despawnedStuck: 0,

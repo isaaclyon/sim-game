@@ -30,6 +30,7 @@ they build, without a cycling policy or a second network to draw.
   along each side. $14 a metre, $0.14 an hour, as wide as a street, town era. Cars keep closer to
   the middle on it. People ride from the village era on.
 - **Saves are version 19**, with the list of who is out by bike at the end. Older saves have none.
+  `tests/save/v18.city`, saved by the build before this, keeps that honest.
 
 ## Consequences
 

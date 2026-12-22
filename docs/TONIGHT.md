@@ -118,5 +118,7 @@ planned them.
 - People without a car now also take jobs and shops within a ride.
 - Checked in the game: riders up close, on bike lanes and on a main road, a rider's card, the board.
 - Saved sessions play out differently now, because some people ride instead of driving.
+- A review found riders sometimes ran a red light, and rode to shops only a bus should reach. Both
+  fixed, with tests. The population panel counts people cycling now.
 - Left: children do not ride, main roads have no bike lanes, and bikes and cars pass through each
   other at junctions, as walkers and cars do.
