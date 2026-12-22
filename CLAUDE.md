@@ -195,8 +195,8 @@ What to build next and why lives in `docs/ROADMAP.md`. Work on the current miles
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
 
 ## Checks before finishing a change
-- `scripts/check.sh` (same as CI): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
-  WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`.
+- `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
+  WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.
 - The repo is public. `.githooks/pre-commit` runs gitleaks on staged changes; enable it per clone
   with `git config core.hooksPath .githooks`. Never bypass it with `--no-verify`.

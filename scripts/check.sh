@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Every check CI runs, in one command. Run before finishing a change.
+# Every check, in one command. There is no CI: run this before pushing or merging.
 #   scripts/check.sh        check only
 #   scripts/check.sh --fix  apply formatter and safe lint fixes first
 set -euo pipefail
@@ -25,4 +25,5 @@ echo "==> web: wasm";      (cd web && npm run --silent wasm)
 echo "==> web: test";      (cd web && npm test)
 echo "==> web: biome";     (cd web && npx biome ci .)
 echo "==> web: typecheck"; (cd web && npm run --silent typecheck)
+echo "==> web: build";     (cd web && npx vite build --logLevel warn)
 echo "All checks passed."

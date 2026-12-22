@@ -25,10 +25,9 @@ Steam release, as described in the [roadmap](ROADMAP.md).
    `## [X.Y.Z] - YYYY-MM-DD` section (UTC), leaving an empty Unreleased heading at the
    top. Summarize player-facing changes rather than listing commits.
 2. Install the [build prerequisites](../README.md#run) and Gitleaks, then run
-   `(cd web && npm ci)` from the repository root. Run `scripts/check.sh` and
-   `(cd web && npm run build)`. Merge only after the pull request checks pass.
-   Wait for CI, including the production build, to pass on the exact `main` commit
-   you will release.
+   `(cd web && npm ci)` from the repository root. Merge only after
+   `scripts/check.sh`, which includes the production build, passes on the branch. Run it
+   again on the exact `main` commit you will release.
 3. Create an annotated tag on that checked commit. Publish a GitHub prerelease with the
    dated changelog entry as its notes. Include only GitHub's source archives; publishing
    a playable build or deploying the game is a separate step.
