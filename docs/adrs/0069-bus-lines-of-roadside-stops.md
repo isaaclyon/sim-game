@@ -39,6 +39,42 @@ along one street, and people without a car need a way to jobs far from home.
 Stops, lines, buses, riders and queues are saved and hashed. A city without lines hashes as before.
 Save version 18; version 17 loads with none.
 
+## Amendment, 2026-12-22: buses space themselves out
+
+A late bus finds more people waiting, so it gets later and the one behind catches up. Left alone,
+a line's buses ended up running in convoys.
+
+- **A bus that is too close waits.** When it is ready to leave a stop, it compares the gap to the
+  bus ahead, in timetable seconds round the loop, with an even share of the round. Under 90% of
+  that, and with the bus behind further away than the one ahead, it stays. People who turn up
+  get on.
+- **The wait is short.** At most 20 seconds at a stop, falling to 10 with a full bus, and 10 when
+  a car is close behind it. A bus alone on its line never waits.
+- **New buses start in the widest gaps**, at the stop nearest to where they would split them
+  evenly.
+- **Nothing is added to saves.** Gaps come from where the buses are, and the wait so far from
+  when the bus was ready to leave.
+- **The card shows what a round really takes**, from the line's latest legs against the
+  timetable. The timetable alone was up to 49% too long on quiet streets. These
+  timings are not saved and nothing else reads them, so just after loading the card shows the
+  timetable. People still choose by the timetable.
+
+Measured on a 1,440 m town with a seven-stop line, days 3 to 6, mean of three seeds. Spread is
+the coefficient of variation of the time between buses at a stop; 0 is perfectly even. Trips
+are finished car trips.
+
+| Town | Spread | Wait, s | Round trip, s | Car trips |
+|---|---|---|---|---|
+| Quiet, 3 buses | 1.30 to 0.08 | 173 to 61 | 372 to 367 | 2,530 to 2,498 |
+| Quiet, 5 buses | 1.70 to 0.05 | 147 to 31 | 372 to 364 | 2,458 to 2,429 |
+| Busy, 4 buses | 0.97 to 0.14 | 92 to 47 | 402 to 410 | 36,783 to 36,803 |
+| Busy main road, 5 buses | 1.06 to 0.19 | 80 to 36 | 412 to 426 | 49,801 to 49,684 |
+| Queues, 4 buses | 1.08 to 0.20 | 123 to 55 | 443 to 457 | 50,109 to 49,989 |
+| Queues, main road, 4 buses | 0.83 to 0.20 | 94 to 54 | 450 to 466 | 72,013 to 71,946 |
+
+In a gridlocked town (rounds of nearly an hour of play) waiting at stops cannot fix the spread:
+1.45 to 1.35 over ten seeds, with no clear change in traffic.
+
 ## Consequences
 
 Buses are only as fast as the streets they use, so one-way pairs and wide roads help them. A line
