@@ -1,0 +1,61 @@
+# 0074. The land is a saved height field, and the first thing in it is a river
+
+- Status: Accepted
+- Date: 2026-12-22
+- Extends: [0033](0033-single-city-state-saves.md),
+  [0034](0034-command-log-replay-tests.md), [0036](0036-money-build-costs-taxes-upkeep.md) and
+  [0052](0052-water-follows-roads-and-supplies-dense-buildings.md)
+
+## Context
+
+The map is an endless lawn. The river and lake drawn on it are scenery: the page makes them up, and
+roads run straight through them. Where to cross a river is the best decision geography can offer for
+the work it takes ([exploration](../explorations/terrain.md)). Hills should follow later in the same
+data, so the format has to hold them now.
+
+## Decision
+
+**`Land` holds one height every 16 m over the map**, in whole centimetres (`i16`), 0 being flat
+ground. The game's 8 km map has 504 × 504. Between grid points the ground is flat triangles, so the
+line where it crosses any height is exact, and every reader gets the same answer.
+
+- The land is made once from the city's seed, using only add, multiply, divide and square root, then
+  saved. It never changes: no command digs. A later generator cannot move the river under a city.
+- **The river is all ground below `EDGE`** (-2.4 m). The land falls gently and evenly to that line
+  for 24 m and past it, which keeps the 16 m grid from showing in the outline. The sim traces the
+  outline once; lots are cut with it and the page draws it. Its surface is at -3.2 m.
+- **The generator promises a town site**: a dry square at least 700 m across that holds the middle
+  of the map, with the river along one side. The river crosses the whole map, north to south or west
+  to east, 84 to 116 m wide.
+- A map is either **River** or **Flat**. Flat stores no heights and is exactly the old map. On a
+  River map nothing is built off the map, or a road could go round the end of the river.
+
+**A bridge is a road over the river**, with no type, tool or record of its own. Where a road's
+centreline is within 6 m of the river it stands on a bridge:
+
+- That stretch is straight, with no junction and no road end. The same planner serves drafts, builds,
+  undo, redo and alleys, so none can break this. A refused draft says why.
+- Each metre of bridge costs $500, or $1,000 for a main road, on top of the road itself, and $1 or
+  $2 an hour to keep. A village pays the full price: its half-price roads are dirt tracks, and a
+  bridge is not. Changing the class of a bridge pays the difference, as for any road.
+- Grids and alleys never bridge. A grid leaves out the edges that would.
+
+**Zones, lots, buildings, placed pieces and stops keep off the river.** Power lines cross it; their
+ends stand on land.
+
+**Saves** end with the land. Older saves have none and load as Flat. The state hash includes the land
+only when there is some, so existing replays keep their hashes. A command log starts a river map with
+`river cols rows`, beside `map` and `grid`; it rebuilds the land from the seed, so changing the
+generator means refreshing those logs.
+
+## Consequences
+
+- River, lake, shore, bank and land are the words for this. "Water" stays the supply of ADR 0052.
+- A bridge can be split, joined, upgraded and bulldozed with no new code, because it is a road.
+- A river save is about 250 KB larger, nearly all zeros on a map without hills, so a link hardly
+  grows. Hills will cost about 155,000 characters of a link's 1,000,000 (ADR 0035). A city too big for
+  a link is still sent to Download.
+- This slice draws the ground level right up to the river's edge. When hills are drawn, the last 24 m
+  will show its gentle fall. Buildings will need level bases then, as the exploration describes.
+- Agents, routes and buses know nothing about the land yet. Slope will be theirs to learn.
+- The page assumes one river crossing the map from side to side. Lakes and forks need more from it.
