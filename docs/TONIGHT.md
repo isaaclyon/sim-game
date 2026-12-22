@@ -12,7 +12,7 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
 - [x] **4. Mixed-use zoning.** Shops on the ground floor, homes above
 - [x] **5. Walking.** Pedestrian streets. Cycling moved to the end
 - [x] **6. Buses.** Stops and lines, people who ride them instead of driving
-- [ ] **7. Speed.** Win back the time four-lane roads cost in huge cities
+- [x] **7. Speed.** Win back the time four-lane roads cost in huge cities
 - [ ] **8. Cycling.** Bikes for trips too far to walk
 
 ## Log
@@ -101,3 +101,11 @@ planned them.
 - A review ran the busy town for longer and found a bus going round a jam sometimes called at its
   stop from the wrong street. It also found stops left standing in a junction built on top of
   them, and stops at a bend turned the wrong way. All three fixed, with tests.
+
+**7. Speed (merged)**
+- The largest city takes 7.1 ms a tick instead of 10.2, 30% less, and does exactly the same
+  thing: same trips, same routes. Before the new driving it was 5.7, so most of that is back.
+- Nearly all of it was one slow memory read, asking each car at the head of a queue where it goes
+  next. My earlier guess (the sums for braking) was wrong; timing each part showed it.
+- Also smoothed the kerbs of curved roads. Round patches at every joint stuck out past the edge.
+- Left: highways still need their own time budget.

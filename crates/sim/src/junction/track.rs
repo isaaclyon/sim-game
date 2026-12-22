@@ -1,6 +1,6 @@
 //! Which track of a main road a car takes, and where tracks meet the junction (ADR 0064).
 
-use super::{INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, next_lane, wrap};
+use super::{INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
@@ -85,11 +85,11 @@ impl Junctions {
         dt: f32,
     ) -> Option<Track> {
         let a = agent as usize;
-        let next = next_lane(agents, agent)?;
+        let [next, after] = agents.next_lanes(agent);
+        let next = next?;
         if !net.has_inner(next) {
             return Some(Track::outer(next));
         }
-        let after = agents.path[a].get(agents.path_idx[a] as usize + 2).copied();
         // A bus stops at the kerb (ADR 0069).
         if after.is_none() && agents.halt[a].is_finite() {
             return Some(Track::outer(next));

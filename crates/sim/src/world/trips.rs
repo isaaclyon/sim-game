@@ -224,8 +224,7 @@ impl World {
             let end = way.end.min(len);
             let going = self.agents.cleared[f] || way.open;
             if self.agents.pos[f] >= end || (going && self.agents.speed[f] == 0.0) {
-                let next_idx = self.agents.path_idx[f] as usize + 1;
-                if next_idx >= self.agents.path[f].len() {
+                if self.agents.next_lanes(front)[0].is_none() {
                     self.arrive(lane, front);
                 } else {
                     let past = self.agents.pos[f] - end;
@@ -236,7 +235,7 @@ impl World {
                             pos = pos.min(self.agents.pos[last as usize] - SPACING);
                         }
                         self.traffic.queue_mut(track).pop_front();
-                        self.agents.path_idx[f] = next_idx as u32;
+                        self.agents.path_idx[f] += 1;
                         self.agents.came_inner[f] = track.inner;
                         self.traffic.enter(next, pos, front, &mut self.agents);
                         self.settle_entered(front);
@@ -320,7 +319,7 @@ impl World {
         let held = std::mem::take(&mut self.held);
         for &(agent, lane, at_end) in &held {
             let a = agent as usize;
-            let next = self.agents.path[a][self.agents.path_idx[a] as usize + 1];
+            let next = self.agents.next_lanes(agent)[0].expect("held on its way somewhere");
             self.agents.stuck_ticks[a] += 1;
             let waited = self.agents.stuck_ticks[a];
             if !at_end
@@ -348,12 +347,13 @@ impl World {
     /// jam, so its wait does not count toward `stuck_limit_s`.
     fn queue_ahead_moves(&self, agent: AgentId) -> bool {
         let a = agent as usize;
-        let next = self.agents.path[a][self.agents.path_idx[a] as usize + 1];
         !self.agents.cleared[a]
-            && Track::of(&self.roads, next).any(|t| {
-                let last = self.traffic.queue(t).back();
-                last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
-            })
+            && (self.agents.next_lanes(agent)[0].into_iter())
+                .flat_map(|next| Track::of(&self.roads, next))
+                .any(|t| {
+                    let last = self.traffic.queue(t).back();
+                    last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
+                })
     }
 
     /// The track of its next lane that `agent`, at the end of its lane, can enter now at
@@ -361,7 +361,7 @@ impl World {
     /// it gives up on a full one and takes the other after `TRACK_PATIENCE_S`.
     fn way_in(&mut self, agent: AgentId, entry: f32) -> Option<Track> {
         let a = agent as usize;
-        let lane = self.agents.path[a][self.agents.path_idx[a] as usize + 1];
+        let lane = self.agents.next_lanes(agent)[0]?;
         // The road may have lost its inner tracks since.
         let inner = self.agents.next_inner[a] && self.roads.has_inner(lane);
         let next = Track { lane, inner };
@@ -434,6 +434,7 @@ impl World {
         let path = &mut self.agents.path[a];
         path.truncate(idx + 1);
         path.extend_from_slice(&self.detour);
+        self.agents.look_ahead(agent);
         self.totals.detours += 1;
     }
 }

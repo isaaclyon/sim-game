@@ -167,6 +167,7 @@ impl World {
         world.restore_budgets(trucks).map_err(SaveError::Invalid)?;
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world.agents.look_ahead_all();
         world
             .lots
             .restore_owners(version <= DENSE_OWNERS)

@@ -52,6 +52,23 @@ Seed 1, native, against `main` before this change.
 - Cities carry 7 to 8% fewer trips, because slowing down takes time.
 - **LA size costs about 70% more per tick.** Ordinary towns barely notice. Winning it back is on
   the list in `docs/TONIGHT.md`.
+  Most of it is now back: see the amendment below.
 - `world/tests/driving.rs` watches a busy town: nobody moves more than 1 m beyond what their speed
   allows in a tick, no car turns more than 0.5 radians in one, and under 0.2% of ticks brake
   harder than drivers choose to. The rest are cars that someone merged in front of.
+
+## Amendment: lanes ahead are kept beside the car
+
+The slow part was one memory read. Every car at the head of a queue is asked for its next lane
+every tick, and finding it meant following a pointer to that car's own route, about 100 MB of
+them at LA size. `Agents::next_lanes` now keeps the next two lanes in a flat array. It is derived:
+`look_ahead` refreshes it whenever a route or the place on it changes, and debug builds check it
+against the route at every use.
+
+| LA size, 3,000 ticks after 6,000 | Before | After |
+| --- | --- | --- |
+| ms per tick, mean | 10.2 | 7.1 |
+| ms per tick, 50k cars | 0.87 | 0.79 |
+
+Trips, routes, detours and cars removed as stuck are the same to the last one. The next cost is
+the car-following sums themselves, then route searches.

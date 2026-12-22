@@ -189,6 +189,7 @@ impl Traffic {
         agents.way[a] = Way::default();
         agents.stuck_ticks[a] = 0;
         agents.cleared[a] = false;
+        agents.look_ahead(agent);
         // At the back, so the cars standing still in front are none the wiser.
         self.side_mut(track).push_back(agent);
     }
@@ -405,8 +406,8 @@ impl Traffic {
     fn beyond(&self, front: AgentId, len: f32, net: &RoadNetwork, agents: &Agents) -> (f32, f32) {
         let f = front as usize;
         let way = agents.way[f];
-        let next = agents.path[f].get(agents.path_idx[f] as usize + 1);
-        let Some(&lane) = next.filter(|_| agents.cleared[f] || way.open) else {
+        let next = agents.next_lanes(front)[0];
+        let Some(lane) = next.filter(|_| agents.cleared[f] || way.open) else {
             return (f32::INFINITY, 0.0);
         };
         let inner = agents.next_inner[f] && net.has_inner(lane);

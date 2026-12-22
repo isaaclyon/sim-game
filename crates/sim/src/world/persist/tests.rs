@@ -463,3 +463,13 @@ fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     assert_eq!(World::load(&old).unwrap().treasury.carry, 5_900);
     assert_eq!(World::load(&w.save().unwrap()).unwrap().treasury.carry, 59);
 }
+
+#[test]
+fn agents_without_routes_are_refused() {
+    let mut w = combined_town();
+    w.agents.path.pop().expect("someone lives here");
+    assert_eq!(refused(&w), SaveError::Invalid("agent fields"));
+    let mut w = combined_town();
+    w.agents.path_idx.pop();
+    assert_eq!(refused(&w), SaveError::Invalid("agent fields"));
+}

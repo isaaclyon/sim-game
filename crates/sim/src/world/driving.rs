@@ -18,6 +18,7 @@ impl World {
         let a = agent as usize;
         let lane = self.agents.lane[a];
         self.agents.way[a] = Way::default();
+        self.agents.look_ahead(agent);
         let Some(&next) = self.agents.path[a].get(self.agents.path_idx[a] as usize + 1) else {
             return;
         };
@@ -64,6 +65,7 @@ impl World {
     pub(super) fn settle_entered(&mut self, agent: AgentId) {
         let a = agent as usize;
         self.agents.next_inner[a] = false;
+        self.agents.look_ahead(agent);
         if self.open_end(self.agents.lane[a]) {
             let next = self.junctions.next_track(
                 &self.roads,

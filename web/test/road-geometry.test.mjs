@@ -102,11 +102,44 @@ test('sampled roads preserve exact shared endpoints for asphalt pads', () => {
     );
     const mesh = buildRoadGeometry(segments).toNonIndexed();
     const n = segments.length / 5;
-    assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 2) * 36 + 48 * 3);
+    assert.equal(mesh.getAttribute('position').count, n * 6 + (n - 2) * 6 + 48 * 3);
     assert.ok(covers(mesh, 0.1, 3.9), 'the shared junction has no shoulder gap');
     mesh.dispose();
     sim.free();
   }
+});
+
+test('a curve’s kerb is smooth and has no gaps, whichever way it bends', () => {
+  for (const way of [1, -1]) {
+    // A quarter circle of radius 30 in steps of 5 degrees; every other segment runs backwards.
+    const at = (i) => [
+      Math.sin((i * Math.PI) / 36) * 30,
+      way * (1 - Math.cos((i * Math.PI) / 36)) * 30,
+    ];
+    const roads = Array.from({ length: 18 }, (_, i) =>
+      i % 2 ? [...at(i + 1), ...at(i), 0] : [...at(i), ...at(i + 1), 0],
+    );
+    const mesh = geometry(roads);
+    for (let deg = 1; deg < 90; deg += 0.5) {
+      const a = (deg * Math.PI) / 180;
+      const from = (r) => [Math.sin(a) * r, way * (30 - Math.cos(a) * r)];
+      assert.ok(covers(mesh, ...from(33.9)) && covers(mesh, ...from(26.1)), `gap at ${deg}`);
+      assert.ok(!covers(mesh, ...from(34.02)), `bump at ${deg}`);
+      assert.ok(!covers(mesh, ...from(25.9)), `inner bump at ${deg}`);
+    }
+    mesh.dispose();
+  }
+});
+
+test('a slight bend in a main road has asphalt out to where its edge lines meet', () => {
+  const turn = (19 * Math.PI) / 180;
+  const mesh = geometry([
+    [-40, 0, 0, 0, 1],
+    [0, 0, Math.cos(turn) * 40, Math.sin(turn) * 40, 1],
+  ]);
+  const point = 6 / Math.cos(turn / 2) - 0.01;
+  assert.ok(covers(mesh, Math.sin(turn / 2) * point, -Math.cos(turn / 2) * point));
+  mesh.dispose();
 });
 
 test('main roads are wider, and junction pads fit the widest road', () => {
