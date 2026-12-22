@@ -165,6 +165,18 @@ impl World {
             self.schedule_activity(c, 30.0);
             return;
         };
+        // Leaving home for somewhere no car gets to and back from: they find other work, and
+        // walk anywhere else.
+        if self.citizens.car_out[i]
+            && self.citizens.location[i] == home
+            && self.only_on_foot(from, to)
+        {
+            self.citizens.car_out[i] = false;
+            if self.citizens.activity[i] == Activity::Work {
+                self.dismiss(c, destination);
+                return;
+            }
+        }
         if from == to && self.citizens.car_out[i] {
             self.totals.trips_completed += 1;
             self.citizen_arrived(c);

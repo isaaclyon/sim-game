@@ -257,3 +257,58 @@ fn both_lanes_carry_cars_the_same_way() {
     let (street, one_way) = (through(false), through(true));
     assert!(one_way as f32 > 1.7 * street as f32, "{street} {one_way}");
 }
+
+#[test]
+fn nobody_stays_stuck_when_a_street_cuts_off_where_they_drove() {
+    for back in [false, true] {
+        let mut w = town(2);
+        for (ax, ay, bx, by) in [
+            (240.0, 120.0, 600.0, 120.0),
+            (600.0, 120.0, 720.0, 120.0),
+            (720.0, 120.0, 720.0, 240.0),
+            (720.0, 240.0, 600.0, 240.0),
+            (600.0, 240.0, 600.0, 120.0),
+        ] {
+            assert!(w.apply(Command::BuildRoad {
+                ax,
+                ay,
+                bx,
+                by,
+                class: RoadClass::Street,
+            }));
+        }
+        let fill = |x, y, zone| Command::FillBlock { x, y, zone };
+        assert!(w.apply(fill(660.0, 180.0, Zone::IndustrialLow)));
+        for (x, y) in [(60.0, 60.0), (60.0, 180.0), (180.0, 60.0)] {
+            assert!(w.apply(fill(x, y, Zone::ResidentialLow)));
+        }
+        let day = |w: &mut World, days: f32| {
+            for _ in 0..w.days_to_ticks(days) {
+                w.tick();
+            }
+        };
+        day(&mut w, 1.4);
+        let commuters = |w: &World| {
+            let c = &w.citizens;
+            (0..c.active.len())
+                .filter(|&i| c.active[i] && c.owns_car[i])
+                .filter(|&i| {
+                    c.job[i].is_some_and(|b| w.building_front(b).0 > 500.0)
+                        && w.front_distance(w.home_building(i as u32), c.job[i].unwrap())
+                            > c.walk_limit[i]
+                })
+                .count()
+        };
+        assert!(commuters(&w) > 3, "{}", commuters(&w));
+        // At midday, with them at work, the road there turns one-way: in, or out.
+        assert!(w.apply(click(400.0, 120.0)));
+        if back {
+            assert!(w.apply(click(400.0, 120.0)));
+        }
+        day(&mut w, 1.5);
+        assert_eq!(commuters(&w), 0, "they looked for work elsewhere");
+        let failed = w.totals.paths_failed;
+        day(&mut w, 1.0);
+        assert!(w.totals.paths_failed - failed < 20, "nobody keeps trying");
+    }
+}

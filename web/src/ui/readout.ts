@@ -40,7 +40,8 @@ export class Readout {
 
   /** Both roads as their lanes, an arrow between, and the price of the change. */
   upgrade(at: Screen, from: RoadClass, to: RoadClass, quote: Quote) {
-    const turned = from === to || from === RoadClass.OneWayBack;
+    const oneWay: RoadClass[] = [RoadClass.OneWay, RoadClass.OneWayBack];
+    const turned = to === RoadClass.OneWay && oneWay.includes(from);
     const free = turned ? 'Turn it round' : 'Free to change';
     const price = quote?.cost ? `${dollars(quote.cost)} to change` : free;
     const warning = cutOffText(quote);

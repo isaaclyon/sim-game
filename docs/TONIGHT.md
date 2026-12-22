@@ -39,3 +39,6 @@ Newest last. What was built, what was checked, what surprised me, what is left.
 - Checked in the game: lane arrows, cars using both lanes, a curve, turning a street round,
   stranding nine houses on purpose. Older saved sessions replay exactly as before.
 - Left for you to judge: the price, and whether the arrows are too many or too few.
+- A review found drivers could be stuck for good behind a street turned one-way, and parents set
+  off for schools no car could reach. Now they find other work or walk. Tested both ways round. The
+  reviewer read code only and did not look at the game.

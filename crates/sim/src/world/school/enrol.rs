@@ -133,13 +133,10 @@ impl World {
             return false;
         };
         // A school past walking reach is open to a child an adult at home can drive.
-        let reach = if self.household_drives(c) {
-            f32::INFINITY
-        } else {
-            self.citizens.walk_limit[i]
-        };
+        let (reach, driven) = (self.citizens.walk_limit[i], self.household_drives(c));
         let mut best: Option<(f32, u32)> = None;
-        for s in self.schools.active_schools() {
+        let open: Vec<u32> = self.schools.active_schools().collect();
+        for s in open {
             let k = s as usize;
             if self.schools.kind[k] != kind || self.schools.pupils[k] >= self.schools.seats(s) {
                 continue;
@@ -147,10 +144,15 @@ impl World {
             let Some(d) = self.school_distance(s, node) else {
                 continue;
             };
-            if best.is_some_and(|(old, _)| d >= old)
-                || self.front_distance(home, self.schools.building[k]) > reach
-            {
+            if best.is_some_and(|(old, _)| d >= old) {
                 continue;
+            }
+            let school = self.schools.building[k];
+            if self.front_distance(home, school) > reach {
+                let gate = self.building_node(school);
+                if !driven || gate.is_none_or(|gate| self.only_on_foot(node, gate)) {
+                    continue;
+                }
             }
             best = Some((d, s));
         }

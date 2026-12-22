@@ -33,6 +33,9 @@ a job are connected if roads join them.
 - **Cutting buildings off is allowed, with a warning.** The sim counts buildings outside the
   largest such component of their town. The preview says how many the draft would add and
   highlights their roads; afterwards a sign leads to them. People there keep walking.
+- **Nobody is stuck with a car.** Someone whose job can no longer be driven to and back from looks
+  for another. A driver caught away from home leaves the car and walks. Car owners also walk to
+  jobs and shops within their walking reach that no car can get to.
 - **Traffic already there** when a street closes to it: cars on the closed side are taken off and
   set out again, like cars on a bulldozed road; cars that meant to use it find another way.
 
