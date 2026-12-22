@@ -29,11 +29,11 @@ pub use snapshot::{FIRE_STRIDE, STATION_STRIDE};
 pub const STATION_HALF: f32 = 12.0;
 /// What placing a station costs, dollars.
 pub const STATION_COST: i64 = 6_000;
-/// What each station costs to run per clock hour, dollars.
-pub const STATION_UPKEEP: i64 = 360;
-/// Jobs each station adds to commercial demand, like a coal plant's to industry (ADR 0041).
-pub const STATION_JOBS: u32 = 12;
-/// Trucks each station owns.
+/// What each truck and its crew cost to keep per clock hour, dollars.
+pub const TRUCK_UPKEEP: i64 = 180;
+/// Jobs each truck adds to commercial demand, like a coal plant's to industry (ADR 0041).
+pub const TRUCK_JOBS: u32 = 6;
+/// Trucks a new station has; its budget changes them (ADR 0056).
 pub const TRUCKS_PER_STATION: u32 = 2;
 /// A station covers buildings whose frontage junction is this far along roads, metres.
 pub const COVER_M: f32 = 1_200.0;
@@ -60,7 +60,7 @@ pub enum Task {
     Outbound,
     /// Driving back to its station.
     Returning,
-    /// Its station was bulldozed; the agent slot stays dormant forever.
+    /// Its station was bulldozed or its budget cut; the agent slot stays dormant.
     Retired,
 }
 
@@ -77,9 +77,12 @@ pub struct Fire {
     pub station_fx: Vec<f32>,
     pub station_fy: Vec<f32>,
     pub station_active: Vec<bool>,
-    truck_agent: Vec<AgentId>,
-    truck_station: Vec<u32>,
-    truck_task: Vec<Task>,
+    /// Trucks each station is given (ADR 0056). Saved after the world, not in it.
+    #[serde(skip)]
+    pub(super) station_trucks: Vec<u32>,
+    pub(super) truck_agent: Vec<AgentId>,
+    pub(super) truck_station: Vec<u32>,
+    pub(super) truck_task: Vec<Task>,
     /// Burning buildings, the tick each burns down at, and the truck sent, if any.
     fire_building: Vec<BuildingId>,
     fire_until: Vec<u64>,
@@ -125,6 +128,7 @@ impl Fire {
             station_fx: Vec::new(),
             station_fy: Vec::new(),
             station_active: Vec::new(),
+            station_trucks: Vec::new(),
             truck_agent: Vec::new(),
             truck_station: Vec::new(),
             truck_task: Vec::new(),
@@ -160,7 +164,7 @@ impl Fire {
         self.is_truck.get(a as usize) == Some(&true)
     }
 
-    fn mark_truck(&mut self, a: AgentId) {
+    pub(super) fn mark_truck(&mut self, a: AgentId) {
         let i = a as usize;
         if self.is_truck.len() <= i {
             self.is_truck.resize(i + 1, false);
@@ -184,7 +188,7 @@ impl Fire {
         self.ruin_lot.contains(&lot)
     }
 
-    fn bump(&mut self) {
+    pub(super) fn bump(&mut self) {
         self.version = self.version.wrapping_add(1);
     }
 
@@ -213,6 +217,10 @@ impl Fire {
                 | u64::from(self.station_y[s].to_bits()));
             mix(u64::from(self.station_fx[s].to_bits()) << 32
                 | u64::from(self.station_fy[s].to_bits()));
+            // Only a changed budget, so cities from before budgets hash as they did.
+            if self.station_trucks[s] != TRUCKS_PER_STATION {
+                mix(u64::from(self.station_trucks[s]));
+            }
         }
         for t in 0..self.truck_agent.len() {
             mix(u64::from(self.truck_agent[t]) << 32 | u64::from(self.truck_station[t]));
@@ -312,12 +320,20 @@ impl World {
 
     /// Station upkeep per clock hour.
     pub(super) fn fire_upkeep(&self) -> i64 {
-        self.fire.active_stations().count() as i64 * STATION_UPKEEP
+        i64::from(self.trucks_paid()) * TRUCK_UPKEEP
     }
 
     /// Jobs at stations, counted with commercial jobs in demand.
     pub(super) fn fire_jobs(&self) -> u32 {
-        self.fire.active_stations().count() as u32 * STATION_JOBS
+        self.trucks_paid() * TRUCK_JOBS
+    }
+
+    /// Trucks in every standing station's budget.
+    fn trucks_paid(&self) -> u32 {
+        let f = &self.fire;
+        f.active_stations()
+            .map(|s| f.station_trucks[s as usize])
+            .sum()
     }
 
     /// Brings derived fire state up to date: which agents are trucks, and coverage.

@@ -94,7 +94,8 @@
 
 /* White plates on the card. */
 .trip,
-.land {
+.land,
+.budget {
   margin-top: 14px;
   padding: 14px 17px 12px;
   border-radius: 9px;
@@ -212,4 +213,43 @@
 .card .actions button {
   min-height: 44px;
   font-size: 16px;
+}
+
+/* How many trucks or classes it is given, with buttons for fewer and more. */
+.budget {
+  display: grid;
+  grid-template-columns: 1fr 44px 44px;
+  align-items: center;
+  gap: 8px;
+}
+.budget[hidden] {
+  display: none;
+}
+.budget strong {
+  display: block;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.budget small {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.card .budget button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  background: var(--green);
+  color: var(--white);
+}
+.card .budget button:hover:not(:disabled) {
+  background: var(--green-lit);
+}
+.card .budget button:disabled {
+  background: #c9d0d3;
+  color: #4b565c;
+  opacity: 1;
 }

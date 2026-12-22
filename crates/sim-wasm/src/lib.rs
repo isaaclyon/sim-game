@@ -3,6 +3,7 @@
 use sim::{Command, CommandLog, World, Zone};
 use wasm_bindgen::prelude::*;
 
+mod budget;
 mod fire;
 mod happiness;
 mod history;

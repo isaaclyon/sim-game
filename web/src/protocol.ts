@@ -2,7 +2,7 @@
 // thread only sends commands and draws snapshots.
 
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
-import type { Building, Citizen } from './protocol-inspect.ts';
+import type { Building, Citizen, Station } from './protocol-inspect.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type {
   EducationStats,
@@ -172,6 +172,12 @@ export type ToWorker =
   /** Selects a stable building ID, replacing any citizen selection. Same refresh and
    * selection-counter contract as inspect; null clears either kind of selection. */
   | { type: 'inspectBuilding'; building: number | null; selection: number }
+  /** Selects the fire station whose site holds the point, as `inspectBuilding` does by ID.
+   * Answered with `station`. */
+  | { type: 'inspectStation'; x: number; y: number; selection: number }
+  /** Gives the fire station or school at the point this many trucks or classes (ADR 0056).
+   * Refused outside its budget's `min` to `max`. */
+  | { type: 'setUnits'; x: number; y: number; units: number }
   /** A `frame`'s agents the page no longer draws, transferred back for the worker to refill. */
   | { type: 'spareAgents'; agents: Float32Array };
 
@@ -446,6 +452,8 @@ export type FromWorker =
   | { type: 'citizen'; selection: number; citizen: Citizen | null }
   /** Selected building, or null on a miss or after demolition. Answers inspectBuilding. */
   | { type: 'building'; selection: number; building: Building | null }
+  /** Selected fire station, or null once it is gone. Answers inspectStation. */
+  | { type: 'station'; selection: number; station: Station | null }
   /**
    * `agents` is `[x, y, heading, speedRatio, kind]` per agent id (`AGENT_STRIDE`); speedRatio
    * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053).

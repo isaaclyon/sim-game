@@ -1,7 +1,8 @@
 # 0056. Taxes follow city quality, and each service building has a budget
 
 - Status: Accepted; slice 1 (taxes) implemented, as amended by
-  [0060](0060-land-value-starts-halfway-and-sets-taxes.md)
+  [0060](0060-land-value-starts-halfway-and-sets-taxes.md); slice 2 (service budgets) implemented,
+  see below
 - Date: 2026-11-09
 - Extends: [0036](0036-money-build-costs-taxes-upkeep.md), [0037](0037-pollution-and-land-value-steer-growth.md),
   [0053](0053-fire-stations-send-trucks-through-traffic.md), [0055](0055-schools-and-education-levels.md)
@@ -52,3 +53,22 @@ planning and to offer trade-offs, not to cause problems: debt keeps its ADR 0036
   whatever the budget (no reason to lower it), and taxes that cost demand before happiness
   exists (tuned twice).
 - Debt penalties, loans and district policies (#61) stay out of scope.
+
+## Slice 2 as built (2026-12-22)
+
+- **Limits and standards.** Every station and school takes 1 to 6 units. A new station has 2
+  trucks, a new school 3 classes ("class" is the player's word for a seat block). The lowest is
+  1, not 0: bulldozing already closes a building, and a school with no seats would be a trap.
+- **Prices are unchanged at the standard.** A truck costs $180 an hour and brings 6 jobs; a class
+  costs what a seat block did.
+- **Teachers go at once, children do not.** Jobs over the budget end when it is cut, the newest
+  arrivals in town first, and those workers search as usual. Pupils keep their seats, so a
+  school can show more pupils than seats until they leave or graduate.
+- **Trucks.** Idle trucks over the budget go at once; one on a call goes when it is home. A
+  retired truck's agent slot is used again when the budget rises, so moving a budget up and down
+  does not grow the city.
+- **Not an undo step.** The buttons on the card already reverse it. A bulldozed building put back
+  by undo keeps the budget it had.
+- **Saves.** Version 17 adds each station's trucks after the world. Unlike the decision above,
+  older saves still load, with the standard trucks. A changed budget enters the state hash; a
+  standard one adds nothing, so older command logs replay to the same hashes.

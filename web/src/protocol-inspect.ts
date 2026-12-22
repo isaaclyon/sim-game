@@ -81,6 +81,31 @@ export interface Citizen {
   trip: { done: number; minutesLeft: number } | null;
 }
 
+/** What the player gives a fire station, in trucks, or a school, in classes (ADR 0056). */
+export interface Budget {
+  units: number;
+  /** Fewest and most it can have. */
+  min: number;
+  max: number;
+  /** Dollars per clock hour for all units, and for each. */
+  upkeep: number;
+  unitUpkeep: number;
+  jobs: number;
+}
+
+/** A fire station, which is not a building of the zones and has no ID (ADR 0056). */
+export interface Station {
+  budget: Budget;
+  /** Trucks in the station and out on the roads; after a cut, trucks out finish their call, so
+   * the two can come to more than the budget. */
+  home: number;
+  out: number;
+  /** Buildings whose nearest station this is. */
+  nearest: number;
+  /** `[x, y]` per corner of its site, for the highlight. */
+  ground: Float32Array;
+}
+
 /** Sim-owned counts, not physical attendance. Original use persists during closure. */
 export interface Building extends Place {
   /** Resident places for homes, total jobs for workplaces (teachers for a school). */
@@ -103,6 +128,8 @@ export interface Building extends Place {
   land: number | null;
   /** `Site` bits behind a home's land value; 0 for anything else. */
   site: number;
+  /** A school's budget in classes (ADR 0056); null for anything else. */
+  budget: Budget | null;
   /** The first few people living here, adults first in each household, or working here. */
   people: Citizen[];
   /** `[x, y]` per outline point of its lot, or a school's site, for the highlight. */

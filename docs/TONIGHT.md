@@ -8,7 +8,7 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
 - [x] **1. Driving that looks like driving.** Cars follow a curve through a junction, slow for it,
       brake for queues and lights at a believable rate, and pull away again
 - [x] **2. One-way streets** (town era), with a warning for buildings they cut off
-- [ ] **3. Service budgets.** Pay more or less for each service and get more or less of it
+- [x] **3. Service budgets.** Pay more or less for each service and get more or less of it
 - [ ] **4. Mixed-use zoning.** Shops on the ground floor, homes above
 - [ ] **5. Walking and cycling.** Pedestrian streets, then bikes if there is time
 - [ ] **6. Buses.** Stops and lines, people who ride them instead of driving
@@ -42,3 +42,14 @@ Newest last. What was built, what was checked, what surprised me, what is left.
 - A review found drivers could be stuck for good behind a street turned one-way, and parents set
   off for schools no car could reach. Now they find other work or walk. Tested both ways round. The
   reviewer read code only and did not look at the game.
+
+**3. Service budgets.** Built, as [ADR 0056](adrs/0056-taxes-follow-city-quality-and-services-have-budgets.md)
+planned them.
+- Click a fire station or a school: its card has a minus and a plus. A station runs 1 to 6 trucks
+  at $180 an hour each, a school 1 to 6 classes at $60 (primary) or $105 (high). Jobs follow.
+- Cuts are gentle to people using it: children keep their seats, a truck out on a call finishes it.
+  Teachers over the budget lose their jobs at once.
+- Fire stations had no card before; now they show which trucks are in and how many buildings are
+  nearest to them.
+- Checked in the game: both cards, up to the limit. Old saves and saved sessions are unaffected.
+- Left: power and water have no budget, and there are no city-wide sliders.

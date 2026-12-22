@@ -7,6 +7,7 @@ import type { FromWorker, SchoolCommand, ToWorker } from './protocol';
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type CivicCommand =
   | Extract<ToWorker, { type: 'placeStation' | 'previewStation' | 'setFires' }>
+  | Extract<ToWorker, { type: 'setUnits' }>
   | SchoolCommand;
 
 export class CivicSender {
@@ -46,6 +47,7 @@ export class CivicSender {
       this.post({ type: 'schoolPreview', outline, ok, affordable, revision }, [outline.buffer]);
       return false;
     }
+    if (msg.type === 'setUnits') return ready && !!s?.set_units(msg.x, msg.y, msg.units);
     if (msg.type !== 'placeSchool') return this.fire.command(s, msg, ready);
     return ready && !!s?.place_school(msg.kind, msg.x, msg.y);
   }

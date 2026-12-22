@@ -144,9 +144,32 @@ impl World {
                 self.water.add(kind, at);
                 self.claim_land(at);
             }
-            Record::Station { .. } => self.add_station(at.expect("a station has a footprint")),
+            Record::Station { .. } => {
+                let at = at.expect("a station has a footprint");
+                let f = &self.fire;
+                let was = (0..f.station_active.len())
+                    .rfind(|&s| f.footprint(s as u32).centre == at.centre)
+                    .map(|s| f.station_trucks[s]);
+                self.add_station(at);
+                // It keeps the budget it had.
+                if let Some(units) = was {
+                    let s = self.fire.station_active.len() as u32 - 1;
+                    self.set_trucks(s, units);
+                    self.refresh_upkeep();
+                }
+            }
             Record::School { kind, .. } => {
-                self.add_school(kind, at.expect("a school has a footprint"));
+                let at = at.expect("a school has a footprint");
+                let old = &self.schools;
+                let was = (0..old.kind.len())
+                    .rfind(|&s| old.kind[s] == kind && old.footprint(s as u32).centre == at.centre)
+                    .map(|s| old.blocks[s]);
+                self.add_school(kind, at);
+                if let Some(units) = was {
+                    let s = self.schools.kind.len() as u32 - 1;
+                    self.set_classes(s, units);
+                    self.refresh_upkeep();
+                }
             }
         }
     }

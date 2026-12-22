@@ -1,0 +1,25 @@
+# Scripted (ADR 0056): a station gets more trucks and then the fewest, a school more classes and
+# then fewer than it has pupils for; both are bulldozed and put back with their budgets.
+sim-game command log 1
+seed 31
+grid 6 6
+1 unlock
+1 fill 60 60 residential-high
+1 fill 180 60 residential-high
+1 fill 300 60 residential-low
+1 fill 60 180 commercial-low
+1 fill 180 180 industrial-low
+2 plant 420 420 coal
+2 water 420 305 pump
+600 station 305 300
+600 school 240 305 primary
+700 budget 320 300 5
+700 budget 240 320 6
+2400 budget 240 320 1
+2400 budget 320 300 1
+2600 delete 240 320
+2600 delete 320 300
+2650 undo
+2650 undo
+end 6000
+expect hash f1ce77ad76723b31 population 398 buildings 35 trips 162

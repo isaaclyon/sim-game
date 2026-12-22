@@ -1,7 +1,7 @@
 // Draws the inspector card (see `cards.ts`) into index.html's parts. Each part is touched only
 // when its own content changes, and rows are reused in place, so a card that refreshes with
 // every frame can still be read and clicked.
-import type { Card, PersonRow, Reach, TripPlate } from './cards';
+import type { BudgetPlate, Card, PersonRow, Reach, TripPlate } from './cards';
 import { h } from './dom';
 import { iconSvg } from './icons';
 import { diamond, put } from './signs';
@@ -9,6 +9,8 @@ import { diamond, put } from './signs';
 export interface CardActions {
   /** Opens the card of a person listed on a building's. */
   pickCitizen(id: number): void;
+  /** Gives the station or school on the card this many trucks or classes. */
+  setUnits(units: number): void;
 }
 
 export class CardView {
@@ -45,6 +47,7 @@ export class CardView {
       h('div', { class: 'reach' }, ...l.reach.map(reachTile)),
       ...(l.spoiled ? [h('div', { class: 'spoiled' }, l.spoiled)] : []),
     ]);
+    this.budget(card.budget);
     this.people(card.people, card.more);
     this.part('facts', card.facts, (facts) =>
       facts.flatMap(([name, value]) => [h('dt', {}, name), h('dd', {}, value)]),
@@ -59,6 +62,29 @@ export class CardView {
     const el = this.byId(`inspector-${name}`);
     el.hidden = content === null;
     el.replaceChildren(...(content === null ? [] : build(content)));
+  }
+
+  /** The buttons stay in place, so one can be pressed again and again. */
+  private budget(b: BudgetPlate | null) {
+    const el = this.byId('inspector-budget');
+    el.hidden = b === null;
+    if (!b) return;
+    put(this.byId('budget-words'), b.words);
+    put(this.byId('budget-cost'), `${b.cost}, ${b.each}`);
+    for (const [id, by, word] of [
+      ['budget-less', -1, 'fewer'],
+      ['budget-more', 1, 'more'],
+    ] as const) {
+      const button = this.byId(id) as HTMLButtonElement;
+      const units = b.units + by;
+      button.disabled = units < b.min || units > b.max;
+      button.onclick = () => this.actions.setUnits(units);
+      const label = `One ${b.unit} ${word}`;
+      if (button.getAttribute('aria-label') !== label) {
+        button.setAttribute('aria-label', label);
+        button.title = label;
+      }
+    }
   }
 
   private people(rows: PersonRow[], more: number) {
@@ -130,7 +156,7 @@ function reachTile(r: Reach): HTMLElement {
 
 /** The card's text, one line per fact: what a screen reader finds on it, and what tests read. */
 export function cardLines(card: Card): string[] {
-  const { trip, land } = card;
+  const { trip, land, budget } = card;
   return [
     card.title,
     card.sub,
@@ -141,6 +167,7 @@ export function cardLines(card: Card): string[] {
     land && `${land.words}: land value ${land.value}`,
     ...(land?.reach.map((r) => (r.has ? r.name : `No ${r.none}`)) ?? []),
     land?.spoiled,
+    budget && `${budget.words}: ${budget.cost}, ${budget.each}`,
     ...card.facts.map(([name, value]) => `${name}: ${value}`),
   ].filter((line): line is string => !!line);
 }

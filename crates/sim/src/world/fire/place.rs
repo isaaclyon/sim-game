@@ -51,17 +51,11 @@ impl World {
         f.station_fx.push(at.front.0);
         f.station_fy.push(at.front.1);
         f.station_active.push(true);
+        f.station_trucks.push(TRUCKS_PER_STATION);
         f.bump();
         self.ensure_cover();
-        let home = self.fire.cover.node[s as usize].unwrap_or(0);
         for _ in 0..TRUCKS_PER_STATION {
-            let agent = self.agents.push(home);
-            self.agents.state[agent as usize] = AgentState::Dormant;
-            let f = &mut self.fire;
-            f.truck_agent.push(agent);
-            f.truck_station.push(s);
-            f.truck_task.push(Task::Home);
-            f.mark_truck(agent);
+            self.add_truck(s);
         }
         self.claim_land(at);
         self.refresh_upkeep();
@@ -135,5 +129,24 @@ impl World {
         self.fire.ruin_until.remove(r);
         self.fire.bump();
         true
+    }
+
+    /// Gives station `s` one more truck, taking a retired one back before adding a vehicle.
+    pub(in crate::world) fn add_truck(&mut self, s: u32) {
+        let home = self.fire.cover.node[s as usize].unwrap_or(0);
+        let f = &mut self.fire;
+        let retired = (0..f.truck_task.len())
+            .find(|&t| f.truck_station[t] == s && f.truck_task[t] == Task::Retired);
+        if let Some(t) = retired {
+            f.truck_task[t] = Task::Home;
+            self.agents.node[f.truck_agent[t] as usize] = home;
+            return;
+        }
+        let agent = self.agents.push(home);
+        self.agents.state[agent as usize] = AgentState::Dormant;
+        f.truck_agent.push(agent);
+        f.truck_station.push(s);
+        f.truck_task.push(Task::Home);
+        f.mark_truck(agent);
     }
 }

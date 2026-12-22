@@ -1,8 +1,8 @@
 // Citizen and building inspector: one selected subject, with sim-owned live counts and facts,
 // shown as a card beside where it was picked and marked on the map (ADR 0022, 0029, 0061).
-import type { Building, Citizen, ToWorker } from './protocol';
+import type { Building, Citizen, Station, ToWorker } from './protocol';
 import { CardView } from './ui/card-view';
-import { buildingCard, type Card, citizenCard } from './ui/cards';
+import { buildingCard, type Card, citizenCard, stationCard } from './ui/cards';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
@@ -21,12 +21,24 @@ type Subject =
   /** A citizen by ID, from a building's list. */
   | { kind: 'citizen'; id: number }
   /** `visit`: move the camera there once the sim says where it is. */
-  | { kind: 'building'; id: number; visit: boolean };
+  | { kind: 'building'; id: number; visit: boolean }
+  /** A fire station, by a point on its site. */
+  | { kind: 'station'; x: number; y: number };
 
 /** The card opens this far right of the pointer, and stays this far from other signs. */
 const BESIDE_PX = 70;
 const EDGE_PX = 20;
 const NONE = new Float32Array();
+
+/** The mean of an outline's `[x, y]` points. */
+function middle(ground: Float32Array): { x: number; y: number } {
+  let [x, y] = [0, 0];
+  for (let i = 0; i < ground.length; i += 2) {
+    x += (2 * ground[i]) / ground.length;
+    y += (2 * ground[i + 1]) / ground.length;
+  }
+  return { x, y };
+}
 
 export class Inspector {
   /** Bumped on every selection change, so replies to an older one are dropped. */
@@ -34,6 +46,8 @@ export class Inspector {
   private subject: Subject | null = null;
   private citizen: Citizen | null = null;
   private following = false;
+  /** The middle of the picked school's or station's ground, which its budget is set by. */
+  private middle: { x: number; y: number } | null = null;
   /** Where the pointer picked the subject; null keeps the card where it is. */
   private picked: { x: number; y: number } | null = null;
   private readonly send: (msg: ToWorker) => void;
@@ -50,7 +64,12 @@ export class Inspector {
   ) {
     this.send = send;
     this.view = view;
-    this.card = new CardView(byId, { pickCitizen: (id) => this.selectCitizen(id) });
+    this.card = new CardView(byId, {
+      pickCitizen: (id) => this.selectCitizen(id),
+      setUnits: (units) => {
+        if (this.middle) this.send({ type: 'setUnits', ...this.middle, units });
+      },
+    });
     this.panel = byId('inspector');
     this.followButton = byId('follow') as HTMLButtonElement;
     this.homeButton = byId('inspector-home');
@@ -103,9 +122,11 @@ export class Inspector {
     this.selection++;
     this.subject = subject;
     this.citizen = null;
+    this.middle = null;
     this.picked = at ?? null;
     this.setFollow(false);
-    this.followButton.hidden = this.homeButton.hidden = subject?.kind === 'building';
+    this.followButton.hidden = this.homeButton.hidden =
+      subject?.kind === 'building' || subject?.kind === 'station';
     this.view.highlight(NONE);
     this.card.hide();
   }
@@ -117,23 +138,35 @@ export class Inspector {
     if (!building) return this.select(null);
     const { ground } = building;
     this.view.highlight(ground);
+    this.middle = middle(ground);
     if (s.visit && ground.length) {
       s.visit = false;
-      let [x, y] = [0, 0];
-      for (let i = 0; i < ground.length; i += 2) {
-        x += (2 * ground[i]) / ground.length;
-        y += (2 * ground[i + 1]) / ground.length;
-      }
-      this.view.showPoint(x, y);
+      this.view.showPoint(this.middle.x, this.middle.y);
       // It lands in the middle of the view: the card goes beside it.
       this.picked = { x: innerWidth / 2 + BESIDE_PX, y: innerHeight / 2 };
     }
     this.draw(buildingCard(building));
   }
 
+  /** Selects the fire station whose site holds a ground point. */
+  selectStation(x: number, y: number, at?: { x: number; y: number }) {
+    this.start({ kind: 'station', x, y }, at);
+    this.send({ type: 'inspectStation', x, y, selection: this.selection });
+  }
+
+  /** A `station` reply from the worker; null once it is gone. */
+  receiveStation(selection: number, station: Station | null) {
+    if (selection !== this.selection || this.subject?.kind !== 'station') return;
+    if (!station) return this.select(null);
+    this.view.highlight(station.ground);
+    this.middle = middle(station.ground);
+    this.draw(stationCard(station));
+  }
+
   /** A `citizen` reply from the worker; null for a car without a resident. */
   receive(selection: number, citizen: Citizen | null) {
     if (selection !== this.selection || !this.subject || this.subject.kind === 'building') return;
+    if (this.subject.kind === 'station') return;
     if (!citizen) {
       this.subject = null;
       this.citizen = null;

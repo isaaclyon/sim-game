@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 mod advice;
+mod budget;
 mod closure;
 mod command;
 mod config;
@@ -51,6 +52,7 @@ use crate::water::Water;
 use crate::zone::ZoneGrid;
 
 pub use advice::{ADVICE_STRIDE, Advice, Need};
+pub use budget::{Budget, MAX_UNITS, MIN_UNITS, StationInfo};
 pub use command::Command;
 pub use config::Config;
 pub use demand::Demand;
@@ -364,6 +366,7 @@ impl World {
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceSchool { kind, x, y } => self.place_school(kind, x, y),
+            Command::SetUnits { x, y, units } => self.set_units(x, y, units),
             Command::UnlockAll => self.unlock_all(),
             Command::SetFires { on } => self.set_fires(on),
             Command::Undo => self.undo(),
