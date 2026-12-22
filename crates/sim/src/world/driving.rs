@@ -1,5 +1,5 @@
-//! How agents get from lane to lane (ADR 0065): settling each one's turn, and where that puts
-//! it on screen.
+//! How agents get from lane to lane (ADR 0065): settling each one's turn. `pose.rs` says where
+//! that puts it on screen.
 
 use super::World;
 use crate::agents::{AgentId, AgentState};
@@ -105,7 +105,7 @@ impl World {
     }
 
     /// Where on `lane` someone on foot or on a bike goes.
-    fn beside(&self, agent: AgentId, lane: LaneId) -> Along {
+    pub(super) fn beside(&self, agent: AgentId, lane: LaneId) -> Along {
         let rides =
             self.agents.citizen[agent as usize].is_some_and(|c| self.citizens.bike_out[c as usize]);
         if rides {
@@ -113,45 +113,5 @@ impl World {
         } else {
             Along::walking(&self.roads, lane, agent)
         }
-    }
-
-    /// `[x, y, heading]` of an agent driving or walking.
-    pub(super) fn pose(&self, agent: AgentId) -> [f32; 3] {
-        let a = agent as usize;
-        let agents = &self.agents;
-        let (lane, pos) = (agents.lane[a], agents.pos[a]);
-        let idx = agents.path_idx[a] as usize;
-        let walking = agents.state[a] == AgentState::Walking;
-        let along = |lane, inner| {
-            if walking {
-                self.beside(agent, lane)
-            } else {
-                Along::driving(&self.roads, Track { lane, inner })
-            }
-        };
-        let here = along(lane, agents.inner[a]);
-        let turn = &agents.way[a];
-        if pos > turn.from {
-            let next = along(agents.path[a][idx + 1], agents.next_inner[a]);
-            let curve = Curve::between(&self.roads, here, next);
-            if let Some(pose) = curve.and_then(|c| c.pose(pos, false)) {
-                return pose;
-            }
-        } else if idx > 0 && pos < crate::junction::JUNCTION_RADIUS {
-            let last = agents.path[a][idx - 1];
-            // An edit may have taken the road it came from.
-            let l = last as usize;
-            if self.roads.is_road_active(last / 2)
-                && self.roads.lane_to[l] == self.roads.lane_from[lane as usize]
-            {
-                let inner = agents.came_inner[a] && self.roads.has_inner(last);
-                let curve = Curve::between(&self.roads, along(last, inner), here);
-                if let Some(pose) = curve.and_then(|c| c.pose(pos, true)) {
-                    return pose;
-                }
-            }
-        }
-        let (x, y) = self.roads.lane_point(lane, pos, here.side);
-        [x, y, self.roads.lane_heading(lane, pos)]
     }
 }
