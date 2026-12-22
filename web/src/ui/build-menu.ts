@@ -341,11 +341,11 @@ export class BuildMenu {
       if (locked) button.setAttribute('aria-disabled', 'true');
       else button.removeAttribute('aria-disabled');
       const [more, short] = locked
-        ? [` ${lockedText(this.needed)}`, 'In the town era']
+        ? [lockedText(this.needed), 'In the town era']
         : price
-          ? [` ${priceText(price, item.tool)}`, price === 'free' ? 'Free' : dollars(price.cost)]
+          ? [priceText(price, item.tool), price === 'free' ? 'Free' : dollars(price.cost)]
           : ['', ''];
-      const tip = tooltip(item.label, `${item.tip}${more}`, item.key);
+      const tip = tooltip(item.label, `${item.tip}${more && `\n${more}`}`, item.key);
       setTip(button, tip);
       if (tag) tag.textContent = short;
       if (!locked && price && price !== 'free' && price.seats)
@@ -386,6 +386,8 @@ export class BuildMenu {
     need.hidden = true;
     const art =
       item.picture.kind === 'road' ? this.art(item) : this.picture(item.picture, item.label);
+    const stripe = h('span', { class: 'stripe', 'aria-hidden': 'true', hidden: !item.stripe });
+    stripe.style.background = item.stripe ?? '';
     const button = h(
       'button',
       {
@@ -398,15 +400,11 @@ export class BuildMenu {
         'data-tip': tooltip(item.label, item.tip, item.key),
       },
       h('span', { class: 'frame' }, art),
+      stripe,
       h('span', { class: 'label' }, item.label),
       price,
       need,
     );
-    if (item.stripe) {
-      const stripe = h('span', { class: 'stripe', 'aria-hidden': 'true' });
-      stripe.style.background = item.stripe;
-      button.append(stripe);
-    }
     button.onclick = () => this.pick(item);
     this.items.push({ item, button, price, need });
     return button;
