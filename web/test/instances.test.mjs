@@ -12,7 +12,7 @@ const marked = (a) =>
   a.updateRanges.length === 0 ? a.array.length : a.updateRanges.reduce((n, r) => n + r.count, 0);
 
 test('drawFirst uploads only the drawn instances, not the whole capacity', () => {
-  const mesh = ensureInstances(new THREE.Group(), undefined, 10, cube, material);
+  const mesh = ensureInstances(new THREE.Group(), undefined, 1500, cube, material);
   mesh.setColorAt(0, new THREE.Color(1, 0, 0));
   const [matrix, color] = [mesh.instanceMatrix.version, mesh.instanceColor.version];
   drawFirst(mesh, 10);
@@ -21,6 +21,20 @@ test('drawFirst uploads only the drawn instances, not the whole capacity', () =>
   assert.equal(marked(mesh.instanceMatrix), 10 * 16);
   assert.equal(marked(mesh.instanceColor), 10 * 3);
   assert.ok(mesh.instanceMatrix.count > 1000, 'capacity is far above the drawn count');
+});
+
+test('instance storage fits the first batch and releases an old city’s excess capacity', () => {
+  const scene = new THREE.Group();
+  let mesh = ensureInstances(scene, undefined, 0, cube, material);
+  assert.ok(mesh.instanceMatrix.count <= 32);
+  mesh = ensureInstances(scene, mesh, 50000, cube, material);
+  assert.equal(mesh.instanceMatrix.count, 50000);
+  const grown = ensureInstances(scene, mesh, 50001, cube, material);
+  assert.ok(grown.instanceMatrix.count > 50001);
+  assert.equal(ensureInstances(scene, grown, 49999, cube, material), grown);
+  const small = ensureInstances(scene, grown, 10, cube, material);
+  assert.ok(small.instanceMatrix.count <= 32);
+  assert.deepEqual(scene.children, [small]);
 });
 
 test('drawFirst uploads nothing when nothing is drawn', () => {
@@ -48,6 +62,31 @@ test('agents upload only the cars drawn this frame', () => {
   assert.equal(floats, drawn * 16, 'only drawn matrices are uploaded');
   const idle = meshes.filter((m) => m.count === 0 && m.instanceMatrix.version > 0);
   assert.deepEqual(idle, [], 'empty meshes upload nothing');
+});
+
+test('only visible batches at the requested detail reserve space for a crowd', () => {
+  const scene = new THREE.Group();
+  const layer = new AgentLayer(scene, material);
+  const camera = new THREE.PerspectiveCamera(50, 1, 1, 5000);
+  camera.position.set(0, 400, 1);
+  camera.lookAt(0, 0, 0);
+  const crowd = new Float32Array(6000 * AGENT_STRIDE);
+  for (let i = 0; i < 6000; i++) {
+    // 2000 cars in frame, 2000 walkers too small to draw, 2000 cars off camera.
+    crowd.set([i < 4000 ? 0 : 4000, 0, 0, 1, i % 2 && i < 4000 ? 1 : 0], i * AGENT_STRIDE);
+  }
+  layer.draw(undefined, crowd, 1, null, camera, 2);
+  const meshes = scene.children.filter((m) => m.isInstancedMesh);
+  assert.equal(
+    meshes.reduce((n, m) => n + m.count, 0),
+    2000,
+  );
+  assert.ok(meshes.reduce((n, m) => n + m.instanceMatrix.count, 0) < 3000);
+  assert.equal(layer.drawn[2], 0, 'still follows a walker too small to draw');
+  assert.equal(layer.drawn[8000], 4000, 'still follows a car outside the view');
+  layer.draw(undefined, new Float32Array(), 1, null, camera, 2);
+  assert.equal(layer.drawn.length, 0);
+  assert.ok(scene.children.every((m) => m.count === 0 && m.instanceMatrix.count <= 256));
 });
 
 test('agents skip the redraw when nothing they show has changed', () => {
