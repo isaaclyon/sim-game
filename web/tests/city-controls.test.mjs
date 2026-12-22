@@ -79,6 +79,7 @@ test('city reset clears tools, follow and interpolation, and synchronizes pause 
       activity: 0,
       driving: true,
       onFoot: false,
+      cycling: false,
       complaints: [],
     },
   });

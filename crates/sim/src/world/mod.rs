@@ -6,6 +6,7 @@ mod budget;
 mod closure;
 mod command;
 mod config;
+mod cycling;
 mod demand;
 mod demolish;
 mod driving;
@@ -209,6 +210,10 @@ pub struct World {
     /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
     #[serde(skip)]
     pub transit: Transit,
+    /// Nobody rides a bike, for tests of walking and driving.
+    #[cfg(test)]
+    #[serde(skip)]
+    bikeless: bool,
 }
 
 impl World {
@@ -220,6 +225,8 @@ impl World {
             schools: Schools::default(),
             name: String::new(),
             transit: Transit::default(),
+            #[cfg(test)]
+            bikeless: false,
             closures: Default::default(),
             supply: Default::default(),
             treasury: Default::default(),

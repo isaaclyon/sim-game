@@ -51,6 +51,12 @@
     radial-gradient(circle, #5f8f4e 0 5px, transparent 5.5px) center / 26px 100%,
     repeating-linear-gradient(90deg, #e4d8c3 0 2px, #c9ab8d 2px 9px);
 }
+.lanes .bike {
+  flex: none;
+  height: 6px;
+  background: #5f9e86;
+  box-shadow: 0 0 0 1px var(--white);
+}
 .lanes.alley i {
   background: #aba597;
 }

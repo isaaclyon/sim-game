@@ -238,7 +238,9 @@ impl World {
             if !eligible
                 || !self.building_accepts_assignments(b as u32)
                 || reach.is_some_and(|r| {
-                    !self.walkable(origin, b as u32, r) && !self.bus_serves(&stops, b as u32)
+                    !self.walkable(origin, b as u32, r)
+                        && !self.rideable(c, origin, b as u32)
+                        && !self.bus_serves(&stops, b as u32)
                 })
             {
                 continue;

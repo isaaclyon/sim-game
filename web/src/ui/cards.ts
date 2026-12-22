@@ -97,7 +97,13 @@ export function doing(c: Citizen): string {
     return `${leg} the bus ${GOING[c.activity]}`;
   }
   if (c.destination) {
-    const how = c.onFoot ? 'Walking' : c.driving ? 'Driving' : 'About to drive';
+    const how = c.onFoot
+      ? 'Walking'
+      : c.cycling
+        ? 'Cycling'
+        : c.driving
+          ? 'Driving'
+          : 'About to drive';
     return `${how} ${GOING[c.activity]}`;
   }
   if (c.child && !c.school && c.activity === 0) return 'No school seat, home all day';
@@ -146,7 +152,7 @@ function trip(c: Citizen): TripPlate | null {
     from: name(c.location),
     to: name(c.destination),
     done: c.trip?.done ?? 0,
-    icon: c.onFoot ? 'walk' : 'car',
+    icon: c.onFoot ? 'walk' : c.cycling ? 'bike' : 'car',
   };
 }
 

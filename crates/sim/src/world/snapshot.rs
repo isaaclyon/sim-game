@@ -13,7 +13,7 @@ impl World {
     /// Writes `[x, y, heading, speed_ratio, kind]` per agent, indexed by agent id so the
     /// renderer can interpolate between snapshots. Heading is radians from +x. Kind is 0 = car,
     /// 1 = walker on the sidewalk (ADR 0026), 2 = fire truck (ADR 0053), 3 = child walker
-    /// (ADR 0055), 4 = bus; someone waiting at a stop is a walker standing (ADR 0069). Agents not on a road or sidewalk get
+    /// (ADR 0055), 4 = bus, 5 = someone on a bike (ADR 0070); someone waiting at a stop is a walker standing (ADR 0069). Agents not on a road or sidewalk get
     /// `speed_ratio = -1`.
     pub fn write_agent_snapshot(&self, out: &mut Vec<f32>) {
         let a = &self.agents;
@@ -34,8 +34,14 @@ impl World {
                 }
                 AgentState::Walking => {
                     let c = a.citizen[i].expect("walkers are citizens") as usize;
-                    let kind = if self.citizens.child[c] { 3.0 } else { 1.0 };
-                    (self.citizens.walk_speed[c], kind)
+                    let kind = if self.citizens.bike_out[c] {
+                        5.0
+                    } else if self.citizens.child[c] {
+                        3.0
+                    } else {
+                        1.0
+                    };
+                    (self.own_speed(c as u32, lane), kind)
                 }
                 AgentState::AtStop => {
                     let c = a.citizen[i].expect("riders are citizens");

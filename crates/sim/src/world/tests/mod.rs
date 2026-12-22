@@ -1,4 +1,5 @@
 mod budgets;
+mod cycling;
 mod driving;
 mod editing;
 mod four_lane;

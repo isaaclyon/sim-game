@@ -413,6 +413,8 @@ roads move here from M7; highways and interchanges stay there.
 4. **Pedestrian streets**, from the town era. No cars; people walk farther to reach them and
    land there is worth more. Built ([ADR 0068](adrs/0068-pedestrian-streets.md)), awaiting the
    browser playtest.
+5. **Bike lanes**, from the town era, for people who ride where it is too far to walk. Built
+   ([ADR 0070](adrs/0070-bikes-and-bike-lanes.md)), awaiting the browser playtest.
 
 Done when: a jammed main road clears after an upgrade, and a player picks a street type for
 what will stand beside it.

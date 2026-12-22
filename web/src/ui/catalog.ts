@@ -170,7 +170,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'roads',
     label: 'Roads',
-    tip: 'Streets, pedestrian and one-way streets, and main roads',
+    tip: 'Streets, some with bike lanes, one-way or for walkers only, and main roads',
     icon: { kind: 'icon', name: 'roads' },
     noun: 'road',
     items: [
@@ -197,6 +197,14 @@ export const CATEGORIES: Category[] = [
         tip: 'No cars: quiet, dearer land, and people walk half as far again to get there. Cars stop at its ends.',
         picture: { kind: 'road', roadClass: RoadClass.Pedestrian },
         tool: { kind: 'road', roadClass: RoadClass.Pedestrian },
+      },
+      {
+        id: 'bike-lane-street',
+        group: 'Local',
+        label: 'Bike lane street',
+        tip: 'Two lanes and a bike lane each side. More people leave the car at home, and they ride farther.',
+        picture: { kind: 'road', roadClass: RoadClass.BikeLanes },
+        tool: { kind: 'road', roadClass: RoadClass.BikeLanes },
       },
       {
         id: 'one-way-street',

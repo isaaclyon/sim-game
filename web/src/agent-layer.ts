@@ -17,11 +17,15 @@ import {
   vehiclePaint,
 } from './vehicle-models.ts';
 import {
+  BIKE,
+  bikeOf,
   FAR_WALKER,
   FIGURE,
   hairOf,
   hairStyle,
   LIMBS,
+  pedal,
+  RIDING,
   shirtOf,
   sizeOf,
   skinOf,
@@ -62,6 +66,7 @@ export class AgentLayer {
   private readonly trims: (THREE.InstancedMesh | undefined)[] = [];
   private readonly fars: (THREE.InstancedMesh | undefined)[] = [];
   private farWalkers?: THREE.InstancedMesh;
+  private bikes?: THREE.InstancedMesh;
   private readonly frustum = new THREE.Frustum();
   private readonly view = new THREE.Matrix4();
   /** What the last draw showed, so a paused, still view is not drawn and uploaded again. */
@@ -141,6 +146,7 @@ export class AgentLayer {
     const perModel = MODELS.map(() => 0);
     const perFar = MODELS.map(() => 0);
     let walkers = 0;
+    let bikes = 0;
     let distantWalkers = 0;
     this.frustum.setFromProjectionMatrix(this.view);
     const eye = this.scene.worldToLocal(this.eye.copy(camera.position));
@@ -178,6 +184,7 @@ export class AgentLayer {
         const d = detail(tall, distance, pxPerMetre, WALKER_DETAIL_PX, WALKER_HIDE_PX);
         this.levels[i] = d;
         if (d === Detail.Full) walkers++;
+        if (d === Detail.Full && kind === AgentKind.Cyclist) bikes++;
         else if (d === Detail.Simple) distantWalkers++;
       } else {
         const m = SERVICE[kind]?.model ?? this.models[i];
@@ -211,6 +218,7 @@ export class AgentLayer {
       FAR_WALKER,
       this.material,
     );
+    this.bikes = ensureInstances(this.scene, this.bikes, bikes, BIKE, this.material);
     for (const p of PARTS) {
       const n = walkers * PER_WALKER[p];
       this.figure[p] = ensureInstances(this.scene, this.figure[p], n, FIGURE[p], this.material);
@@ -220,6 +228,7 @@ export class AgentLayer {
     const usedFar = MODELS.map(() => 0);
     let w = 0;
     let fw = 0;
+    let bk = 0;
     this.hairs = [0, 0];
     for (let i = 0; i < count; i++) {
       const d = this.levels[i];
@@ -236,9 +245,17 @@ export class AgentLayer {
       this.matrix.compose(this.pos, this.quat, this.scale);
       if (onFoot(kind)) {
         const small = kind === AgentKind.Child ? CHILD_SCALE : 1;
-        if (d === Detail.Full)
-          this.drawWalker(w++, i, x * Math.cos(h) + y * Math.sin(h), ratio, i === selected, small);
-        else if (d === Detail.Simple) {
+        if (d === Detail.Full) {
+          const rides = kind === AgentKind.Cyclist;
+          if (rides) {
+            const bike = this.bikes as THREE.InstancedMesh;
+            bike.setMatrixAt(bk, this.matrix);
+            bike.setColorAt(bk++, i === selected ? SELECTED_COLOR : bikeOf(i));
+            this.pos.y = RIDING.lift;
+          }
+          const along = x * Math.cos(h) + y * Math.sin(h);
+          this.drawWalker(w++, i, along, ratio, i === selected, small, rides);
+        } else if (d === Detail.Simple) {
           const [height, build] = sizeOf(i);
           this.size.set(build * small, height * small, build * small);
           this.matrix.compose(this.pos, this.quat, this.size);
@@ -272,13 +289,14 @@ export class AgentLayer {
       finish(this.fars[m], usedFar[m]);
     });
     finish(this.farWalkers, fw);
+    finish(this.bikes, bk);
     for (const p of PARTS) finish(this.figure[p], w * PER_WALKER[p]);
     finish(this.figure.hair, this.hairs[0]);
     finish(this.figure.longHair, this.hairs[1]);
   }
 
   /** Walker `w` of this frame, agent `agent`, posed from `walked` metres along its heading
-   * and scaled by `small` (1 = adult). A child's shorter legs take the same swing. */
+   * and scaled by `small` (1 = adult), sitting on a bike if it `rides`. A child's shorter legs take the same swing. */
   private drawWalker(
     w: number,
     agent: number,
@@ -286,6 +304,7 @@ export class AgentLayer {
     ratio: number,
     selected: boolean,
     small: number,
+    rides: boolean,
   ) {
     const f = this.figure as Record<Part, THREE.InstancedMesh>;
     const shirt = selected ? SELECTED_COLOR : shirtOf(agent);
@@ -302,14 +321,15 @@ export class AgentLayer {
     f.torso.setColorAt(w, shirt);
     f.head.setMatrixAt(w, this.matrix);
     f.head.setColorAt(w, skinOf(agent));
-    const angles = swing(walked, ratio, agent);
+    const angles = rides ? pedal(walked, ratio) : swing(walked, ratio, agent);
+    const forward = rides ? [RIDING.legs, RIDING.arms] : [0, 0];
     for (const [k, p] of (['leg', 'arm'] as const).entries()) {
       const { y, z } = LIMBS[p];
       for (const [side, sign] of [
         [0, 1],
         [1, -1],
       ]) {
-        this.limb.makeRotationAxis(Z, angles[k] * sign).setPosition(0, y, z[side]);
+        this.limb.makeRotationAxis(Z, forward[k] + angles[k] * sign).setPosition(0, y, z[side]);
         f[p].setMatrixAt(w * 2 + side, this.limb.premultiply(this.matrix));
         f[p].setColorAt(w * 2 + side, p === 'leg' ? trousersOf(agent) : shirt);
       }
@@ -317,9 +337,9 @@ export class AgentLayer {
   }
 }
 
-/** Whether an agent of `kind` is drawn as a walking figure. */
+/** Whether an agent of `kind` is drawn as a figure, on foot or on a bike. */
 function onFoot(kind: number): boolean {
-  return kind === AgentKind.Walker || kind === AgentKind.Child;
+  return kind === AgentKind.Walker || kind === AgentKind.Child || kind === AgentKind.Cyclist;
 }
 
 function finish(mesh: THREE.InstancedMesh | undefined, count: number) {

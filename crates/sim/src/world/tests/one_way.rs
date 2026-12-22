@@ -13,6 +13,7 @@ fn town(blocks: u32) -> World {
         RoadNetwork::generate_lattice(blocks + 1, blocks + 1, 120.0),
         Rng::new(5),
     );
+    w.bikeless = true;
     w.treasury.balance = 10_000_000;
     w.sync_roads();
     w

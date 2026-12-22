@@ -20,6 +20,7 @@ const ada = {
   location: work,
   driving: false,
   onFoot: false,
+  cycling: false,
   riding: false,
   trip: null,
   mood: 60,

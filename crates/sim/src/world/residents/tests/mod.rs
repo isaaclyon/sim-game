@@ -29,6 +29,7 @@ fn town_at(tick: u64) -> World {
         crate::road::RoadNetwork::generate_lattice(4, 3, 120.0),
         crate::rng::Rng::new(1),
     );
+    w.bikeless = true;
     w.totals.tick = tick;
     for (x, zone) in [
         (50.0, Zone::ResidentialLow),

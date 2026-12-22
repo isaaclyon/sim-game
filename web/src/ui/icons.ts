@@ -6,6 +6,7 @@ const PATHS = {
   work: '<rect x="3.5" y="7.5" width="17" height="11.5" rx="2"/><path d="M9 7.5V5.5h6v2M3.5 12.5h17"/>',
   shop: '<path d="M5.5 8h13l-1 11.5h-11zM9 8V6.5a3 3 0 0 1 6 0V8"/>',
   tree: '<path d="M12 20v-7M12 15.5l3-2.5"/><circle cx="12" cy="8.5" r="5"/>',
+  bike: '<circle cx="6" cy="16" r="3.8"/><circle cx="18" cy="16" r="3.8"/><path d="m6 16 3.5-7h6L18 16M9.5 9l3 7H6M12.5 16l3-7M8 9h3M15.5 9l-.7-2.5H17"/>',
   walk: '<circle cx="13" cy="4.5" r="1.8"/><path d="m9 21 2.5-6.5 3 3V21M8 11l3-3.5 3 1 2 3 2.5 1M11.5 14.5 12 8"/>',
   car: '<path d="M4 16.5V12l2-5h12l2 5v4.5zM4 12h16"/><circle cx="7.5" cy="16.5" r="1.8"/><circle cx="16.5" cy="16.5" r="1.8"/>',
   bus: '<rect x="3.5" y="5.500" width="17" height="11.5" rx="2"/><path d="M3.500 11.500h17M9.2 5.500v6M14.8 5.500v6"/><circle cx="8" cy="17.500" r="1.700"/><circle cx="16" cy="17.500" r="1.700"/>',

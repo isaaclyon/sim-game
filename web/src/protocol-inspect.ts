@@ -58,6 +58,8 @@ export interface Citizen {
   driving: boolean;
   /** The current trip is on foot (ADR 0026); the walker is drawn once it sets off. */
   onFoot: boolean;
+  /** It is by bike (ADR 0070). */
+  cycling: boolean;
   /** Age in years from the sim; a child until 18 (ADR 0054). */
   age: number;
   /** A child, who lives at home with their household. */

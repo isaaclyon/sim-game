@@ -1,4 +1,4 @@
-//! Citizens on foot (ADR 0026): walk routes between building fronts, and walkers stepping
+//! Citizens on foot (ADR 0026) or on a bike (ADR 0070): walk routes between building fronts, and walkers stepping
 //! along sidewalks each tick. Walkers stay out of lane queues, so they never block cars or
 //! each other. They wait only at red signals.
 
@@ -11,6 +11,8 @@ use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
 /// How much farther people walk to or from a pedestrian street (ADR 0068).
 const STROLL: f32 = 1.5;
+/// Between bikes waiting at a red light, metres.
+const BIKE_GAP: f32 = 1.9;
 
 impl World {
     /// Whether someone who walks up to `limit` metres would walk between two buildings: half as
@@ -86,7 +88,7 @@ impl World {
 
     /// Puts citizen `c`'s slot `agent` on foot from their location's front point, or the bus
     /// stop they got off at, to their destination's front point, or the stop where they catch
-    /// their bus (ADR 0069), over the shortest walk. False if either end lacks access or no route
+    /// their bus (ADR 0069), over the shortest walk, or the calmest ride if they came by bike. False if either end lacks access or no route
     /// links them.
     pub(super) fn plan_walk(
         &mut self,
@@ -118,7 +120,12 @@ impl World {
             (self.along(lane, from_at), self.along(lane, to_at))
         } else {
             let mut route = std::mem::take(&mut self.detour);
-            let found = self.pathfinder.find_walk(&self.roads, from, to, &mut route);
+            let net = &self.roads;
+            let found = if self.citizens.bike_out[i] {
+                (self.pathfinder).find_ride(net, from, to, f32::INFINITY, &mut route)
+            } else {
+                self.pathfinder.find_walk(net, from, to, &mut route)
+            };
             self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
             if !found {
                 self.detour = route;
@@ -148,13 +155,14 @@ impl World {
             self.detour = route;
             (start, self.along(lane, to_at))
         };
+        let speed = self.own_speed(c, path[0]);
         let agents = &mut self.agents;
         agents.lane[a] = path[0];
         agents.path[a] = path;
         agents.path_idx[a] = 0;
         agents.pos[a] = start;
         agents.walk_end[a] = end;
-        agents.speed[a] = self.citizens.walk_speed[i];
+        agents.speed[a] = speed;
         agents.node[a] = from;
         agents.dest[a] = to;
         agents.stuck_ticks[a] = 0;
@@ -174,7 +182,7 @@ impl World {
                     continue;
                 }
                 self.totals.trips_completed += 1;
-                self.totals.walks_completed += 1;
+                self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);
                 self.citizen_arrived(c);
             }
         }
@@ -187,8 +195,14 @@ impl World {
     /// a red signal waits at the stop line and calls for a green.
     fn step_walker(&mut self, agent: AgentId) -> bool {
         let a = agent as usize;
-        let c = self.agents.citizen[a].expect("walkers are citizens") as usize;
-        let speed = self.citizens.walk_speed[c];
+        let c = self.agents.citizen[a].expect("walkers are citizens");
+        // Riders draw up behind each other at a red light.
+        let back = if self.citizens.bike_out[c as usize] {
+            (agent % 6) as f32 * BIKE_GAP
+        } else {
+            0.0
+        };
+        let speed = self.own_speed(c, self.agents.lane[a]);
         let mut before = self.agents.pos[a];
         let mut pos = before + speed * self.cfg.dt;
         let mut moving = true;
@@ -201,7 +215,7 @@ impl World {
                 }
                 break;
             }
-            let stop = self.junctions.stop[lane as usize];
+            let stop = (self.junctions.stop[lane as usize] - back).max(0.0);
             if before <= stop && pos > stop && !self.junctions.walk_allowed(&self.roads, lane) {
                 self.junctions.call_walk(&self.roads, lane);
                 pos = stop;

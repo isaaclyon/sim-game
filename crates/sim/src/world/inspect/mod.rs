@@ -41,6 +41,8 @@ pub struct CitizenInfo {
     pub driving: bool,
     /// The current trip is on foot (ADR 0026); the walker is drawn once it sets off.
     pub on_foot: bool,
+    /// It is by bike (ADR 0070); drawn as `on_foot` is.
+    pub cycling: bool,
     /// Age in years; childhood lasts `ADULT_YEARS` (ADR 0054).
     pub age: u32,
     /// A child, who lives at home with their household.
@@ -172,7 +174,11 @@ impl World {
             driving: agent.is_some_and(|a| self.agents.state[a as usize] == AgentState::Driving),
             on_foot: resident
                 && self.citizens.destination[i].is_some()
-                && !self.citizens.car_out[i],
+                && !self.citizens.car_out[i]
+                && !self.citizens.bike_out[i],
+            cycling: resident
+                && self.citizens.destination[i].is_some()
+                && self.citizens.bike_out[i],
             age: self.age_years(c),
             child: self.citizens.child[i],
             // Growing up starts the wait for a home; moving out founds a new household.

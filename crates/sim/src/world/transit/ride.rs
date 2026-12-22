@@ -113,6 +113,7 @@ impl World {
         let drives = self.citizens.car_out[i];
         if self.citizens.child[i]
             || shunned
+            || self.citizens.bike_out[i]
             || self.citizens.activity[i] == Activity::SchoolRun
             || (drives && from != self.home_building(c))
         {

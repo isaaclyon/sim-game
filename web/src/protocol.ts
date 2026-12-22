@@ -199,6 +199,8 @@ export const RoadClass = {
   OneWayBack: 5,
   /** No cars, for people on foot (ADR 0068). */
   Pedestrian: 6,
+  /** A bike lane along each side (ADR 0070). */
+  BikeLanes: 7,
 } as const;
 export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
 
@@ -234,9 +236,9 @@ export type Era = (typeof Era)[keyof typeof Era];
 
 /** Floats per agent in the `frame` agents snapshot. */
 export const AGENT_STRIDE = 5;
-/** The `kind` field of an agent snapshot entry (ADR 0026, 0053, 0069); a child walker is drawn
+/** The `kind` field of an agent snapshot entry (ADR 0026, 0053, 0069, 0070); a child walker is drawn
  * smaller (ADR 0055). */
-export const AgentKind = { Car: 0, Walker: 1, FireTruck: 2, Child: 3, Bus: 4 } as const;
+export const AgentKind = { Car: 0, Walker: 1, FireTruck: 2, Child: 3, Bus: 4, Cyclist: 5 } as const;
 export type AgentKind = (typeof AgentKind)[keyof typeof AgentKind];
 
 export interface Demand {

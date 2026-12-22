@@ -33,12 +33,14 @@ impl Era {
     }
 
     /// The era that unlocks building roads of `class`: main roads, one-way and pedestrian
-    /// streets wait for the town.
+    /// streets and bike lanes wait for the town.
     pub fn of_road(class: RoadClass) -> Era {
         match class {
-            RoadClass::Main | RoadClass::OneWay | RoadClass::OneWayBack | RoadClass::Pedestrian => {
-                Era::Town
-            }
+            RoadClass::Main
+            | RoadClass::OneWay
+            | RoadClass::OneWayBack
+            | RoadClass::Pedestrian
+            | RoadClass::BikeLanes => Era::Town,
             RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => Era::Village,
         }
     }

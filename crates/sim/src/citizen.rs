@@ -63,6 +63,9 @@ pub struct Citizens {
     /// The car is out with its owner on this round trip; otherwise it is parked at home.
     /// Trips drive while it is out and walk otherwise.
     pub car_out: Vec<bool>,
+    /// Out by bike on this round trip (ADR 0070), like `car_out`. Saved after the world.
+    #[serde(skip)]
+    pub bike_out: Vec<bool>,
     /// Straight-line walking limit, metres.
     pub walk_limit: Vec<f32>,
     /// Metres per second on foot.
@@ -114,6 +117,7 @@ impl Citizens {
             .push((6 * 3600 + rng.below(3 * 3600)) / CLOCK_SECONDS_PER_SIM_SECOND as u32);
         self.owns_car.push(false);
         self.car_out.push(false);
+        self.bike_out.push(false);
         self.walk_limit.push(0.0);
         self.walk_speed.push(rng.range(WALK_SPEED.0, WALK_SPEED.1));
         self.born.push(born);

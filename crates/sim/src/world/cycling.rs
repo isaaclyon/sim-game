@@ -1,0 +1,120 @@
+//! People on bikes (ADR 0070): who rides, how far, and how fast. A rider is a walker who goes
+//! faster and keeps to the edge of the asphalt: outside the car queues, over any road.
+
+use super::World;
+use crate::building::BuildingId;
+use crate::check::{Check, ensure};
+use crate::citizen::{Activity, CitizenId};
+use crate::rng::mix;
+use crate::road::{LaneId, RoadClass};
+
+/// Percent of adults who would ever ride a bike.
+const RIDERS_PERCENT: u64 = 60;
+/// How far they are willing to ride, in felt metres (`RoadClass::felt`), drawn per person: people who
+/// could drive instead, then people who could not.
+const OWNER_RIDE_M: (f32, f32) = (500.0, 3_000.0);
+const CARLESS_RIDE_M: (f32, f32) = (1_500.0, 7_500.0);
+/// A bike goes this many times its rider's walking speed: 4 to 5.3 m/s.
+const PEDAL: f32 = 3.3;
+/// Among people on foot, this share of that.
+const AMONG_WALKERS: f32 = 0.4;
+/// Felt metres per metre in a straight line to somewhere over ordinary streets.
+const ORDINARY: f32 = 2.5;
+const RIDER_SALT: u64 = 0x6269_6b65;
+
+impl World {
+    /// The longest ride citizen `c` takes, in felt metres; 0 for people who do not ride.
+    pub(super) fn ride_limit(&self, c: CitizenId) -> f32 {
+        #[cfg(test)]
+        if self.bikeless {
+            return 0.0;
+        }
+        let i = c as usize;
+        let draw = mix(self.cfg.seed ^ RIDER_SALT, u64::from(c));
+        if self.citizens.child[i] || draw % 100 >= RIDERS_PERCENT {
+            return 0.0;
+        }
+        let (lo, hi) = if self.citizens.owns_car[i] {
+            OWNER_RIDE_M
+        } else {
+            CARLESS_RIDE_M
+        };
+        lo + (hi - lo) * ((draw >> 32) % 1_000) as f32 / 1_000.0
+    }
+
+    /// Whether `c`, without a car at hand, would ride from `a` to `b`, judged without looking
+    /// for a way. Away from home that takes having come by bike.
+    pub(super) fn rideable(&self, c: CitizenId, a: BuildingId, b: BuildingId) -> bool {
+        (a == self.home_building(c) || self.citizens.bike_out[c as usize])
+            && self.front_distance(a, b) * ORDINARY <= self.ride_limit(c)
+    }
+
+    /// Whether `c`, leaving home for `to`, takes the bike: it is too far to walk, and the way
+    /// there does not feel too long.
+    pub(super) fn choose_bike(&mut self, c: CitizenId, to: BuildingId) {
+        let i = c as usize;
+        let from = self.citizens.location[i];
+        self.citizens.bike_out[i] = false;
+        let limit = self.ride_limit(c);
+        // Even bike lanes all the way feel no shorter than they are.
+        if limit < self.front_distance(from, to)
+            || self.citizens.activity[i] == Activity::SchoolRun
+            || self.walkable(from, to, self.citizens.walk_limit[i])
+        {
+            return;
+        }
+        let (Some(a), Some(b)) = (self.building_node(from), self.building_node(to)) else {
+            return;
+        };
+        let rides = (self.pathfinder).find_ride(&self.roads, a, b, limit, &mut self.detour);
+        self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
+        if rides {
+            self.citizens.bike_out[i] = true;
+            self.citizens.car_out[i] = false;
+        }
+    }
+
+    /// Someone with neither car nor bus rides somewhere too far to walk, however it feels.
+    pub(super) fn ride_anyway(&mut self, c: CitizenId, to: BuildingId) {
+        let i = c as usize;
+        if !self.citizens.car_out[i]
+            && self.transit.ride(c).is_none()
+            && self.ride_limit(c) > 0.0
+            && !self.walkable(self.citizens.location[i], to, self.citizens.walk_limit[i])
+        {
+            self.citizens.bike_out[i] = true;
+        }
+    }
+
+    /// How fast `c`, not in a car, goes along `lane`, m/s.
+    pub(super) fn own_speed(&self, c: CitizenId, lane: LaneId) -> f32 {
+        let i = c as usize;
+        let walk = self.citizens.walk_speed[i];
+        if !self.citizens.bike_out[i] {
+            walk
+        } else if self.roads.lane_class(lane) == RoadClass::Pedestrian {
+            walk * PEDAL * AMONG_WALKERS
+        } else {
+            walk * PEDAL
+        }
+    }
+
+    /// Who is out by bike, for a save.
+    pub(super) fn out_by_bike(&self) -> Vec<CitizenId> {
+        let out = self.citizens.bike_out.iter().enumerate();
+        out.filter(|(_, b)| **b)
+            .map(|(i, _)| i as CitizenId)
+            .collect()
+    }
+
+    /// Puts back what `out_by_bike` listed.
+    pub(super) fn restore_bikes(&mut self, riders: &[CitizenId]) -> Check {
+        self.citizens.bike_out = vec![false; self.citizens.active.len()];
+        for &c in riders {
+            let drives = self.citizens.car_out.get(c as usize).copied();
+            ensure(drives == Some(false), "citizens on bikes")?;
+            self.citizens.bike_out[c as usize] = true;
+        }
+        Ok(())
+    }
+}

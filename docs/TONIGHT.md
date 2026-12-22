@@ -13,7 +13,7 @@ whatever is unfinished in the morning is at the bottom and not half in the game.
 - [x] **5. Walking.** Pedestrian streets. Cycling moved to the end
 - [x] **6. Buses.** Stops and lines, people who ride them instead of driving
 - [x] **7. Speed.** Win back the time four-lane roads cost in huge cities
-- [ ] **8. Cycling.** Bikes for trips too far to walk
+- [x] **8. Cycling.** Bikes for trips too far to walk
 
 ## Log
 
@@ -109,3 +109,14 @@ planned them.
   next. My earlier guess (the sums for braking) was wrong; timing each part showed it.
 - Also smoothed the kerbs of curved roads. Round patches at every joint stuck out past the edge.
 - Left: highways still need their own time budget.
+
+**8. Cycling.** Built, [ADR 0070](adrs/0070-bikes-and-bike-lanes.md).
+- About six adults in ten would ride a bike where it is too far to walk, each up to their own
+  limit. They ride farther on calm streets and avoid main roads. Bikes come home with their riders.
+- "Bike lane street" in the roads board, $14 a metre, town era. Upgrade an ordinary street to get
+  more people out of their cars.
+- People without a car now also take jobs and shops within a ride.
+- Checked in the game: riders up close, on bike lanes and on a main road, a rider's card, the board.
+- Saved sessions play out differently now, because some people ride instead of driving.
+- Left: children do not ride, main roads have no bike lanes, and bikes and cars pass through each
+  other at junctions, as walkers and cars do.

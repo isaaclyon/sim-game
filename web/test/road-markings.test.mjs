@@ -50,6 +50,11 @@ test('streets get one dashed centre line and alleys get no paint', () => {
   assert.equal(quads([[0, 0, 100, 0, ALLEY]]).length, 0);
 });
 
+test('bike lanes run unbroken along both sides, inside the kerb', () => {
+  const q = quads([[0, 0, 100, 0, 7]]);
+  assert.deepEqual(lanesAt(q), [-3.4, -2.7, 0, 2.8, 3.4]);
+});
+
 test('dashes keep their rhythm across the samples of one curve', () => {
   const whole = quads([[0, 0, 100, 0, STREET]]);
   const split = quads([

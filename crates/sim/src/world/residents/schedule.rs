@@ -157,8 +157,12 @@ impl World {
             self.citizens.car_out[i] = self.citizens.owns_car[i]
                 && (self.citizens.activity[i] == Activity::SchoolRun
                     || !self.walkable(home, destination, self.citizens.walk_limit[i]));
+            self.choose_bike(c, destination);
         }
         self.choose_ride(c, destination);
+        if self.citizens.location[i] == home {
+            self.ride_anyway(c, destination);
+        }
         let (Some(from), Some(to)) = (
             self.building_node(self.citizens.location[i]),
             self.building_node(destination),
@@ -211,6 +215,7 @@ impl World {
         match self.citizens.activity[i] {
             Activity::Home => {
                 self.citizens.car_out[i] = false;
+                self.citizens.bike_out[i] = false;
                 self.schedule_day(c);
                 self.lift_arrived_home(c);
             }
