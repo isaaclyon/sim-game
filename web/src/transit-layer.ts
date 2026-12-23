@@ -41,16 +41,20 @@ export class TransitLayer {
   private routes: Float32Array = new Float32Array();
   /** Over roads and their paint, like the traffic view. */
   private readonly ways = mesh(flat(0.9), 6, 0.06);
+  private vias: Float32Array = new Float32Array();
+  private readonly draft = mesh(flat(0.92), 6, 0.07);
+  private bulldoze = false;
   private view = false;
   private drawing: number | null = null;
   private picked: number | null = null;
 
   constructor() {
-    this.group.add(this.stops, this.ways);
+    this.group.add(this.stops, this.draft, this.ways);
   }
 
   /** See `transit` in protocol-transit.ts. */
-  set(stops: Float32Array, routes: Float32Array) {
+  set(stops: Float32Array, routes: Float32Array, vias: Float32Array) {
+    this.vias = vias;
     this.stops.children.forEach(disposeBusStop);
     this.stops.clear();
     this.places = stops;
@@ -63,6 +67,37 @@ export class TransitLayer {
       stop.rotation.y = Math.atan2(fx, fy);
       this.stops.add(stop);
     }
+    this.draw();
+  }
+
+  /** The sim sends the round as it would be, including the leg back. */
+  preview(way?: Float32Array, start = 0, end = 0) {
+    const was = this.draft.visible;
+    const line = this.drawing;
+    this.draft.visible = line !== null && !!way?.length;
+    if (was !== this.draft.visible) this.draw();
+    if (!this.draft.visible || line === null || !way) return clearMesh(this.draft);
+    const t = new Triangles();
+    const points = sideways(way, ((line % 3) - 1) * APART);
+    const color = lineColor(line);
+    const next = color.clone().lerp(new THREE.Color(0xffffff), 0.52);
+    for (let k = 0; k + 3 < points.length; k += 2) {
+      const active = k >= start && k < end;
+      t.segment(
+        points[k],
+        points[k + 1],
+        points[k + 2],
+        points[k + 3],
+        active ? 1.9 : k < start ? 1.4 : 0.7,
+        active ? next : color,
+      );
+    }
+    t.upload(this.draft);
+  }
+
+  showVias(on: boolean) {
+    if (this.bulldoze === on) return;
+    this.bulldoze = on;
     this.draw();
   }
 
@@ -86,6 +121,7 @@ export class TransitLayer {
   /** The line being drawn stands out from the others. */
   setDrawing(line: number | null) {
     if (this.drawing === line) return;
+    this.preview();
     this.drawing = line;
     this.draw();
   }
@@ -99,7 +135,7 @@ export class TransitLayer {
 
   private draw() {
     const one = this.drawing ?? this.picked;
-    this.ways.visible = this.view || one !== null;
+    this.ways.visible = this.view || one !== null || this.bulldoze;
     if (!this.ways.visible) return clearMesh(this.ways);
     const shown = (line: number) => this.view || line === one;
     const half = (line: number) => (line === one ? 1.6 * HALF : HALF);
@@ -107,7 +143,7 @@ export class TransitLayer {
     const { routes, places } = this;
     for (let i = 0; i < routes.length; i += 2 + 2 * routes[i + 1]) {
       const [line, n] = [routes[i], routes[i + 1]];
-      if (!shown(line)) continue;
+      if (!shown(line) || (this.draft.visible && line === this.drawing)) continue;
       const way = sideways(routes.subarray(i + 2, i + 2 + 2 * n), ((line % 3) - 1) * APART);
       const color = lineColor(line);
       for (let k = 0; k + 1 < n; k++)
@@ -116,6 +152,14 @@ export class TransitLayer {
     for (let i = 0; i < places.length; i += BUS_STOP_STRIDE) {
       const [x, y, fx, fy, line] = places.subarray(i, i + BUS_STOP_STRIDE);
       if (shown(line)) disc(t, x - fx * 1.2, y - fy * 1.2, lineColor(line));
+    }
+    for (let i = 0; i < this.vias.length; i += 3) {
+      const [line, x, y] = this.vias.subarray(i, i + 3);
+      if (!shown(line) && !this.bulldoze) continue;
+      const diamond = (r: number, c: THREE.Color) =>
+        t.ring([x - r, y, x, y - r, x + r, y, x, y + r], 0, 4, c);
+      diamond(3.6, new THREE.Color(0xffffff));
+      diamond(2.3, lineColor(line));
     }
     t.upload(this.ways);
   }

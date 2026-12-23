@@ -117,6 +117,11 @@ impl<'a> Line<'a> {
                     class,
                 }
             }
+            "via" => {
+                let [x, y] = self.coords()?;
+                let line = self.number("line")?;
+                Command::PlaceVia { line, x, y }
+            }
             "stop" => {
                 let [x, y] = self.coords()?;
                 let line = self.number("line")?;

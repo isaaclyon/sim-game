@@ -88,7 +88,7 @@ async function drawing() {
   return { t, over, hint };
 }
 
-test('the tool adds stop after stop to one line until a right click ends it', async () => {
+test('the tool adds stop after stop to one line until Esc ends it', async () => {
   const { t, over, hint } = await drawing();
   assert.equal(t.previews.findLast((p) => p.type === 'busView').on, true, 'lines show');
   over(10, 20);
@@ -99,7 +99,7 @@ test('the tool adds stop after stop to one line until a right click ends it', as
   t.click(90, 20);
   assert.equal(last(t, 'placeStop').x, 10, 'one at a time, or two lines would start');
   t.reply({ type: 'stopPlaced', line: 2 });
-  assert.match(hint(), /^Line 3\. Click beside a road for its next stop/);
+  assert.match(hint(), /^Line 3\. Left: stop. Right: pass through. Esc: finish./);
   t.click(90, 20);
   assert.equal(last(t, 'placeStop').line, 2);
   t.reply({ type: 'stopPlaced', line: null });
@@ -109,12 +109,15 @@ test('the tool adds stop after stop to one line until a right click ends it', as
   over(60, 20, { ok: false, affordable: false });
   assert.match(hint(), /^Not enough money: a bus stop costs \$500\./);
   t.click(60, 20, 2);
+  assert.equal(last(t, 'placeStop').via, true);
+  t.reply({ type: 'stopPlaced', line: 2 });
+  t.key('Escape');
   t.click(60, 20);
   assert.equal(last(t, 'placeStop').line, null, 'a new line');
   t.reply({ type: 'stopPlaced', line: 3 });
-  t.click(60, 20, 2);
-  t.click(60, 20, 2);
-  assert.equal(hint(), '', 'a second right click puts the tool away');
+  t.key('Escape');
+  t.key('Escape');
+  assert.equal(hint(), '', 'a second Esc puts the tool away');
   assert.equal(t.previews.findLast((p) => p.type === 'busView').on, false);
 });
 

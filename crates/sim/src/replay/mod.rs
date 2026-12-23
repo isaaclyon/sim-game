@@ -351,6 +351,10 @@ fn command_text(cmd: &Command) -> String {
             nums("station", &[x, y]);
             s
         }
+        Command::PlaceVia { line, x, y } => {
+            nums("via", &[x, y]);
+            s + &format!(" {line}")
+        }
         Command::PlaceStop { line, x, y } => {
             nums("stop", &[x, y]);
             s + &format!(" {line}")

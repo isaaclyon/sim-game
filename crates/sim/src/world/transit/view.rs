@@ -67,7 +67,7 @@ impl World {
     pub fn write_bus_stops(&self, out: &mut Vec<f32>) {
         let t = &self.transit;
         out.clear();
-        for &s in t.lines.iter().flatten() {
+        for &s in t.lines.iter().flatten().filter(|&&s| !t.via[s as usize]) {
             let i = s as usize;
             let (x, y) = t.kerb(&self.roads, s);
             out.extend([x, y, t.fx[i], t.fy[i], t.line_of[i] as f32]);
@@ -79,41 +79,106 @@ impl World {
     pub fn write_bus_routes(&self, out: &mut Vec<f32>) {
         out.clear();
         for (l, trip) in self.transit.loops.iter().enumerate() {
-            let Some(trip) = trip else {
+            // Show the route so far even before the second stop begins service.
+            let t = &self.transit;
+            let draft = if trip.is_none() && t.lines[l].len() > 1 {
+                t.plan(&self.roads, &t.lines[l], None)
+            } else {
+                None
+            };
+            let Some(trip) = trip.as_ref().or(draft.as_ref()) else {
                 continue;
             };
             let start = out.len();
             out.extend([l as f32, 0.0]);
-            for (k, leg) in trip.legs.iter().enumerate() {
-                let next = trip.visits[(k + 1) % trip.visits.len()];
-                for (i, &lane) in leg.iter().enumerate() {
-                    let from = if i == 0 { trip.visits[k].halt } else { 0.0 };
-                    let to = if i + 1 == leg.len() {
-                        next.halt
-                    } else {
-                        self.roads.lane_len[lane as usize]
-                    };
-                    let steps = ((to - from) / SAMPLE_M).ceil().max(1.0) as u32;
-                    for s in 0..=steps {
-                        let d = from + (to - from) * s as f32 / steps as f32;
-                        let (x, y) = self.roads.lane_point(lane, d, DRAW_SIDE);
-                        out.extend([x, y]);
-                    }
-                }
-            }
+            self.write_trip(trip, out);
             out[start + 1] = ((out.len() - start - 2) / 2) as f32;
         }
     }
 
-    /// Writes `[ok, affordable]`, then, if a stop of `line` asked for at the point has a place,
-    /// `[x, y]` per point of its closed outline.
-    pub fn write_stop_preview(&self, line: LineId, x: f32, y: f32, out: &mut Vec<f32>) {
+    /// Append samples of the whole trip. For a draft, report float counts up to the new
+    /// leg and up to its end, so the page can distinguish the return journey.
+    fn write_trip(&self, trip: &super::route::Loop, out: &mut Vec<f32>) -> (usize, usize) {
+        let start = out.len();
+        let mut before = 0;
+        let mut end = 0;
+        for (k, leg) in trip.legs.iter().enumerate() {
+            let next = trip.visits[(k + 1) % trip.visits.len()];
+            let leg_start = out.len();
+            for (i, &lane) in leg.iter().enumerate() {
+                let from = if i == 0 { trip.visits[k].halt } else { 0.0 };
+                let to = if i + 1 == leg.len() {
+                    next.halt
+                } else {
+                    self.roads.lane_len[lane as usize]
+                };
+                let steps = ((to - from) / SAMPLE_M).ceil().max(1.0) as u32;
+                for s in 0..=steps {
+                    let d = from + (to - from) * s as f32 / steps as f32;
+                    let (x, y) = self.roads.lane_point(lane, d, DRAW_SIDE);
+                    out.extend([x, y]);
+                }
+            }
+            if next.stop == u32::MAX {
+                before = leg_start - start;
+                end = out.len() - start;
+            }
+        }
+        (before, end)
+    }
+
+    /// `[line,x,y]` per pass-through point, on the road centreline.
+    pub fn write_bus_vias(&self, out: &mut Vec<f32>) {
         out.clear();
-        let spot = self.stop_spot(line, x, y);
-        let open = self.era >= crate::Era::Town;
-        self.push_placement(spot.is_some() && open, STOP_COST, out);
-        if let Some(f) = spot {
-            push_ring(f.on, f.front, kerb_m(&self.roads, Some(f.road)), out);
+        let t = &self.transit;
+        for &s in t.lines.iter().flatten().filter(|&&s| t.via[s as usize]) {
+            let (x, y) = t.point(s);
+            out.extend([t.line_of(s) as f32, x, y]);
+        }
+    }
+
+    pub fn first_stop_at(&self, line: LineId, x: f32, y: f32) -> bool {
+        let t = &self.transit;
+        self.stop_at(x, y).is_some_and(|s| {
+            t.lines
+                .get(line as usize)
+                .and_then(|l| t.stations(l).next())
+                == Some(s)
+        })
+    }
+
+    /// `[ok, affordable, unreachable, outline floats, start and end floats of new leg]`,
+    /// closed outline, then the draft round trip. Both geometries are sampled `[x,y]`.
+    pub fn write_stop_preview(&self, line: LineId, x: f32, y: f32, via: bool, out: &mut Vec<f32>) {
+        out.clear();
+        out.resize(6, 0.);
+        let on = if via {
+            self.via_spot(line, x, y).inspect(|&p| write_via(p, out))
+        } else {
+            self.stop_spot(line, x, y).map(|f| {
+                push_ring(f.on, f.front, kerb_m(&self.roads, Some(f.road)), out);
+                f.on
+            })
+        };
+        let plan = on.and_then(|p| self.extension(line, p, via));
+        let unreachable = on.is_some()
+            && plan.is_none()
+            && self
+                .transit
+                .lines
+                .get(line as usize)
+                .is_some_and(|l| !l.is_empty());
+        let affordable = via || self.can_afford(STOP_COST);
+        out[0] =
+            u8::from(on.is_some() && !unreachable && affordable && self.era >= crate::Era::Town)
+                as f32;
+        out[1] = u8::from(affordable) as f32;
+        out[2] = u8::from(unreachable) as f32;
+        out[3] = (out.len() - 6) as f32;
+        if let Some(trip) = plan {
+            let (before, end) = self.write_trip(&trip, out);
+            out[4] = before as f32;
+            out[5] = end as f32;
         }
     }
 
@@ -132,7 +197,10 @@ impl World {
     pub fn line_info(&self, line: LineId) -> Option<LineInfo> {
         let t = &self.transit;
         let l = line as usize;
-        let stops = t.lines.get(l).filter(|s| !s.is_empty())?;
+        let stops: Vec<_> = t.stations(t.lines.get(l)?).collect();
+        if stops.is_empty() {
+            return None;
+        }
         let units = t.units[l];
         let trip = t.loops.get(l).and_then(Option::as_ref);
         let minutes = |s: f32| s * CLOCK_SECONDS_PER_SIM_SECOND as f32 / 60.0;
@@ -183,10 +251,14 @@ impl World {
     }
 
     pub(in crate::world) fn write_stop_bulldoze(&self, x: f32, y: f32, out: &mut Vec<f32>) -> bool {
-        let Some(s) = self.stop_at(x, y) else {
+        let Some(s) = self.point_at(x, y) else {
             return false;
         };
         let (t, i) = (&self.transit, s as usize);
+        if t.via[i] {
+            write_via(t.point(s), out);
+            return true;
+        }
         let road = t.at[i].map(|(road, _)| road);
         push_ring(
             t.point(s),
@@ -213,4 +285,8 @@ impl World {
         let (x, y) = t.kerb(&self.roads, ride.from);
         [x - fy * u - fx * back, y + fx * u - fy * back, fy.atan2(fx)]
     }
+}
+
+pub(in crate::world) fn write_via((x, y): Point, out: &mut Vec<f32>) {
+    out.extend([x - 3., y, x, y - 3., x + 3., y, x, y + 3., x - 3., y]);
 }

@@ -13,6 +13,7 @@ mod spacing;
 mod stops;
 #[cfg(test)]
 mod tests;
+mod via;
 mod view;
 
 use serde::{Deserialize, Serialize};
@@ -22,8 +23,9 @@ use crate::check::{Check, below, ensure, finite, lens};
 use crate::citizen::CitizenId;
 use crate::road::RoadId;
 
-pub(in crate::world) use view::write_stop_record;
+pub(in crate::world) use via::via_at;
 pub use view::{BUS_STOP_STRIDE, BusLeg, LineInfo};
+pub(in crate::world) use view::{write_stop_record, write_via};
 
 pub type StopId = u32;
 pub type LineId = u32;
@@ -94,6 +96,9 @@ pub struct Transit {
     fy: Vec<f32>,
     line_of: Vec<LineId>,
     pub(super) active: Vec<bool>,
+    /// Pass-through points share stop IDs, never queues or calls. Saved after the world.
+    #[serde(skip)]
+    pub(super) via: Vec<bool>,
     /// People waiting at each stop, first come first.
     waiting: Vec<Vec<CitizenId>>,
     buses: Vec<Bus>,
@@ -164,6 +169,13 @@ impl Transit {
 
     /// Stop `s`, at `index` of `line`, for the edit history (ADR 0051).
     pub(super) fn record(&self, line: LineId, index: u32, s: StopId) -> super::Record {
+        if self.via[s as usize] {
+            return super::Record::Via {
+                line,
+                index,
+                on: self.point(s),
+            };
+        }
         super::Record::Stop {
             line,
             index,
@@ -204,6 +216,9 @@ impl Transit {
         mix(u64::from(self.day));
         for s in 0..self.active.len() {
             mix(u64::from(self.active[s]) << 32 | u64::from(self.line_of[s]));
+            if self.via[s] {
+                mix(u64::MAX);
+            }
             mix(pair(self.x[s], self.y[s]));
             mix(pair(self.fx[s], self.fy[s]));
             mix(self.waiting[s].len() as u64);
@@ -243,6 +258,7 @@ impl Transit {
             self.fy.len(),
             self.line_of.len(),
             self.waiting.len(),
+            self.via.len(),
         ];
         lens(&fields, stops, "stop fields")?;
         let places = self.x.iter().chain(&self.y).chain(&self.fx).chain(&self.fy);
@@ -251,6 +267,10 @@ impl Transit {
         below(self.lines.iter().flatten(), stops, "line stops")?;
         let mut listed = vec![false; stops];
         for (l, line) in self.lines.iter().enumerate() {
+            ensure(
+                line.is_empty() || self.stations(line).next().is_some(),
+                "line needs a stop",
+            )?;
             for &s in line {
                 let i = s as usize;
                 let twice = std::mem::replace(&mut listed[i], true);

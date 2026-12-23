@@ -85,6 +85,11 @@ pub enum Record {
         on: Point,
         front: Point,
     },
+    Via {
+        line: u32,
+        index: u32,
+        on: Point,
+    },
 }
 
 impl Record {
@@ -92,6 +97,7 @@ impl Record {
         match *self {
             Self::Road(r) => [r.a, r.b].into_iter().chain(r.control).collect(),
             Self::Line { a, b } => vec![a, b],
+            Self::Via { on, .. } => vec![on],
             Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
@@ -131,7 +137,7 @@ impl StepKind {
             Command::PlaceWater { kind, .. } => Self::Water(kind),
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
-            Command::PlaceStop { .. } => Self::Stop,
+            Command::PlaceStop { .. } | Command::PlaceVia { .. } => Self::Stop,
             _ => return None,
         })
     }

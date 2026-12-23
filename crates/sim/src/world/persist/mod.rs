@@ -29,7 +29,9 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// station's trucks after those (ADR 0056); version 18 adds bus lines and riders at the end (ADR
 /// 0069); version 19 adds who is out by bike (ADR 0070); version 20 adds the land (ADR 0074);
 /// version 21 ends with what batteries hold (ADR 0073).
-pub const SAVE_VERSION: u32 = 21;
+/// Version 22 appends bus via flags in stop ID order (ADR 0078).
+pub const SAVE_VERSION: u32 = 22;
+const NO_VIAS: u32 = 21;
 /// Ends with the land; no batteries.
 const STORELESS: u32 = 20;
 /// Ends with who is out by bike; a flat map.
@@ -111,6 +113,7 @@ impl World {
             self.out_by_bike(),
             self.land.saved(),
             &self.power.plant_level,
+            &self.transit.via,
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
@@ -181,6 +184,11 @@ impl World {
         world.power.plant_level = vec![0; world.power.plant_active.len()];
         if version > STORELESS {
             (world.power.plant_level, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
+        if version > NO_VIAS {
+            (world.transit.via, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        } else {
+            world.transit.via = vec![false; world.transit.active.len()];
         }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));

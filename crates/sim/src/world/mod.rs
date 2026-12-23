@@ -401,6 +401,7 @@ impl World {
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
+            Command::PlaceVia { line, x, y } => self.place_via(line, x, y),
             Command::PlaceStop { line, x, y } => self.place_stop(line, x, y),
             Command::PlaceSchool { kind, x, y } => self.place_school(kind, x, y),
             Command::SetUnits { x, y, units } => self.set_units(x, y, units),

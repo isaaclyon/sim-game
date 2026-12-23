@@ -8,7 +8,7 @@ use crate::road::{RoadId, RoadNetwork};
 use crate::world::World;
 
 /// A stop is set beside a road this close to the cursor, metres.
-const STOP_REACH: f32 = 20.0;
+pub(super) const STOP_REACH: f32 = 20.0;
 /// Stops of one line stand at least this far apart, and of different lines this far, metres.
 const LINE_GAP: f32 = 40.0;
 const STOP_GAP: f32 = 12.0;
@@ -39,7 +39,9 @@ impl World {
         let t = &self.transit;
         self.stop_stands(&self.roads, line, on, &[])
             && self.active_stops().all(|s| {
-                let gap = if t.line_of[s as usize] == line {
+                let gap = if t.via[s as usize] {
+                    6.0
+                } else if t.line_of[s as usize] == line {
                     LINE_GAP
                 } else {
                     STOP_GAP
@@ -60,7 +62,7 @@ impl World {
         let t = &self.transit;
         let stays = |s: &StopId| !going.contains(s);
         let full = (t.lines.get(line as usize))
-            .is_some_and(|l| l.iter().copied().filter(stays).count() >= MAX_STOPS);
+            .is_some_and(|l| t.stations(l).filter(stays).count() >= MAX_STOPS);
         !full
             && !self.land.needs_bridge(on)
             && line as usize <= t.lines.len()
@@ -78,7 +80,7 @@ impl World {
         let Some(f) = self.stop_spot(line, x, y) else {
             return false;
         };
-        if !self.can_afford(STOP_COST) {
+        if !self.can_afford(STOP_COST) || !self.can_extend(line, f.on, false) {
             return false;
         }
         self.treasury.balance -= STOP_COST;
@@ -92,7 +94,7 @@ impl World {
                 *timed = [0.0; 2];
             }
         }
-        self.add_stop(line, end, f.on, f.front);
+        self.add_stop(line, end, f.on, f.front, false);
         true
     }
 
@@ -103,6 +105,7 @@ impl World {
         index: usize,
         on: Point,
         front: Point,
+        via: bool,
     ) {
         let t = &mut self.transit;
         if line as usize == t.lines.len() {
@@ -117,6 +120,7 @@ impl World {
         t.fy.push(front.1);
         t.line_of.push(line);
         t.active.push(true);
+        t.via.push(via);
         t.waiting.push(Vec::new());
         t.headed.push(0);
         let stops = &mut t.lines[line as usize];
@@ -141,6 +145,12 @@ impl World {
         for s in stops {
             let t = &self.transit;
             let (was, line) = (t.point(s), t.line_of(s));
+            if t.via[s as usize] {
+                if super::via_at(&self.roads, was).is_none() {
+                    self.remove_stop(s);
+                }
+                continue;
+            }
             let to = route::stand(&self.roads, was, ON_ROAD).map(|(f, offset)| {
                 let front = (t.fx[s as usize], t.fy[s as usize]);
                 route::place(&self.roads, f.road, offset, front)
@@ -151,7 +161,7 @@ impl World {
             let index = (t.lines[line as usize].iter().position(|&o| o == s)).unwrap_or(0);
             self.remove_stop(s);
             if let Some((on, front)) = to {
-                self.add_stop(line, index, on, front);
+                self.add_stop(line, index, on, front, false);
             }
         }
     }
@@ -159,13 +169,14 @@ impl World {
     /// The stop of `line` at the point on the road, as an edit left it.
     pub(in crate::world) fn stop_like(&self, line: LineId, on: Point) -> Option<StopId> {
         (self.active_stops()).find(|&s| {
-            self.transit.line_of(s) == line
+            !self.transit.via[s as usize]
+                && self.transit.line_of(s) == line
                 && dist(self.transit.point(s), on) < crate::snap::EXACT_EPS
         })
     }
 
     pub(in crate::world) fn bulldoze_stop(&mut self, x: f32, y: f32) -> bool {
-        let Some(s) = self.stop_at(x, y) else {
+        let Some(s) = self.point_at(x, y) else {
             return false;
         };
         self.remove_stop(s);
@@ -175,6 +186,7 @@ impl World {
     /// The stop nearest the point, if the point is on it.
     pub(in crate::world) fn stop_at(&self, x: f32, y: f32) -> Option<StopId> {
         self.active_stops()
+            .filter(|&s| !self.transit.via[s as usize])
             .map(|s| (dist(self.transit.kerb(&self.roads, s), (x, y)), s))
             .filter(|&(d, _)| d <= PICK)
             .min_by(|a, b| a.0.total_cmp(&b.0))
@@ -194,7 +206,7 @@ impl World {
     pub(in crate::world) fn bus_upkeep(&self) -> i64 {
         let t = &self.transit;
         let paid: u32 = (t.lines.iter().zip(&t.units))
-            .filter(|(stops, _)| stops.len() > 1)
+            .filter(|(stops, _)| t.stations(stops).nth(1).is_some())
             .map(|(_, &units)| units)
             .sum();
         i64::from(paid) * super::BUS_UPKEEP
@@ -214,6 +226,7 @@ impl World {
         }
         self.roads.rebuild_adjacency();
         self.drop_lost_stops();
+        self.drop_orphan_vias();
         self.transit.key = Some((self.roads.version, self.transit.version));
         self.transit.derive(&self.roads);
         for b in 0..self.transit.buses.len() {

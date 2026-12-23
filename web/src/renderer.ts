@@ -436,6 +436,7 @@ export class Renderer {
   setFireView = (on: boolean) => this.fire.setView(on);
 
   /** The bus view draws the way every line's buses drive (ADR 0069). */
+  showVias = (on: boolean) => this.transit.showVias(on);
   setBusView = (on: boolean) => this.transit.setView(on);
 
   /** See `ToolPreview.setHistory`; empty lists hide it (ADR 0051). */

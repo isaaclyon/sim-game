@@ -138,6 +138,7 @@ export class Toolbox {
     this.fire.set(false);
     this.schools.set(null);
     this.stops.set(false);
+    this.renderer.showVias(tool?.kind === 'bulldoze');
     this.zoning.set(null);
     this.roads.setMode(null);
     this.hint.clear();
@@ -177,6 +178,7 @@ export class Toolbox {
 
   /** Esc: puts the tool in use away; false if none was. */
   cancel(): boolean {
+    if (this.stops.finish()) return true;
     if (!this.active) {
       if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.

@@ -49,7 +49,7 @@ impl World {
                 self.allows_zone(zone)
             }
             Command::PlacePlant { kind, .. } => self.allows_plant(kind),
-            Command::PlaceStop { .. } => self.era >= Era::Town,
+            Command::PlaceStop { .. } | Command::PlaceVia { .. } => self.era >= Era::Town,
             _ => true,
         }
     }

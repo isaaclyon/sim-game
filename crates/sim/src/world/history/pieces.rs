@@ -38,7 +38,9 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             centre,
             front,
         } => (centre, front, kind.half_size()),
-        Record::Road(_) | Record::Line { .. } | Record::Stop { .. } => return None,
+        Record::Road(_) | Record::Line { .. } | Record::Via { .. } | Record::Stop { .. } => {
+            return None;
+        }
     };
     Some(Footprint {
         centre,
@@ -92,6 +94,7 @@ impl World {
                         })
                         .map(Piece::School)
                 }
+                Record::Via { line, index, on } => self.via_like(line, index, on).map(Piece::Stop),
                 Record::Stop { line, on, .. } => self.stop_like(line, on).map(Piece::Stop),
             };
             found.push(piece?);
@@ -116,6 +119,9 @@ impl World {
             Record::Road(_) => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
             // Roads come back without a stop that no longer stands, not the other way round.
+            Record::Via { on, .. } => {
+                with_roads || crate::world::transit::via_at(net, on).is_some()
+            }
             Record::Stop { line, on, .. } => with_roads || self.stop_stands(net, line, on, &stops),
             Record::Plant { .. }
             | Record::Water { .. }
@@ -142,6 +148,11 @@ impl World {
         let at = footprint(record);
         match record {
             Record::Road(_) => {}
+            Record::Via { line, index, on } => {
+                if crate::world::transit::via_at(&self.roads, on).is_some() {
+                    self.add_stop(line, index as usize, on, (0., 0.), true);
+                }
+            }
             Record::Stop {
                 line,
                 index,
@@ -149,7 +160,7 @@ impl World {
                 front,
             } => {
                 if self.stop_stands(&self.roads, line, on, &[]) {
-                    self.add_stop(line, index as usize, on, front);
+                    self.add_stop(line, index as usize, on, front, false);
                 }
             }
             Record::Line { a, b } => {

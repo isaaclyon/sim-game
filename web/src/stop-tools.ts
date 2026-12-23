@@ -1,8 +1,7 @@
-// The bus line tool (ADR 0069): each click sets the line's next stop. A click on a stop that
-// stands there takes up its line, and a right click ends the line being drawn. Like the fire
-// station tool, it asks the sim where a stop would stand; it never decides that itself.
+// Bus lines (ADR 0078). The sim plans a closed route after each click.
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, ToWorker } from './protocol';
+import { VIA_BUTTON } from './ui/bus-buttons';
 import type { HintLine } from './ui/hint-line';
 import { lineName, stopHelp } from './ui/hints';
 
@@ -10,7 +9,8 @@ import { lineName, stopHelp } from './ui/hints';
 export interface StopView {
   setPlantPreview(outline: Float32Array, ok: boolean): void;
   transit: {
-    set(stops: Float32Array, routes: Float32Array): void;
+    set(stops: Float32Array, routes: Float32Array, vias: Float32Array): void;
+    preview(way?: Float32Array, start?: number, end?: number): void;
     /** Shows one line's way brighter than the rest; null for none. */
     setDrawing(line: number | null): void;
   };
@@ -26,6 +26,7 @@ export class StopTools {
   private inFlight = false;
   private placing = false;
   private revision = 0;
+  private held = false;
   private short = false;
   private joins: number | null = null;
   /** The sim's prices, for the hint; null until the first city starts. */
@@ -46,25 +47,40 @@ export class StopTools {
   set(on: boolean) {
     const was = this.active;
     this.active = on;
-    this.inFlight = this.placing = this.short = false;
+    this.held = this.inFlight = this.placing = this.short = false;
     this.joins = null;
     this.setLine(null);
     this.clearPreview();
     if (!on && was) this.help.clear();
   }
 
-  /** A pointer release on the canvas while the tool is on. */
-  release(button: number, still: boolean, p: Spot | null) {
-    if (button === 2) {
-      if (this.line === null) return this.stop();
-      this.setLine(null);
+  finish() {
+    if (this.line === null) return false;
+    this.set(true);
+    this.hover(this.at);
+    return true;
+  }
+
+  press(button: number, p: Spot | null) {
+    if (this.line !== null && button === VIA_BUTTON) {
+      this.held = true;
       this.revision++;
-      this.inFlight = false;
       this.hover(p);
-    } else if (button === 0 && still && p && this.active && !this.placing) {
-      this.placing = true;
-      this.send({ type: 'placeStop', line: this.line, x: p.x, y: p.z });
     }
+  }
+
+  release(button: number, still: boolean, p: Spot | null) {
+    if (this.held) {
+      this.held = false;
+      this.revision++;
+      this.hover(p);
+    }
+    if (!still || !this.active || this.placing || (button !== 0 && button !== 2)) return;
+    if (this.line === null && button === 2) return this.stop();
+    if (!p) return;
+    this.placing = true;
+    const via = this.line !== null && button === VIA_BUTTON;
+    this.send({ type: 'placeStop', line: this.line, x: p.x, y: p.z, ...(via ? { via } : {}) });
   }
 
   /** The cursor is over `p`, or off the ground. */
@@ -79,13 +95,21 @@ export class StopTools {
     msg: FromWorker,
   ): msg is Extract<FromWorker, { type: 'transit' | 'stopPreview' | 'stopPlaced' }> {
     if (msg.type === 'transit') {
-      this.draw.transit.set(msg.stops, msg.routes);
+      this.draw.transit.set(msg.stops, msg.routes, msg.vias);
+      if (this.active) {
+        this.revision++;
+        this.hover(this.at);
+      }
       return true;
     }
     if (msg.type === 'stopPlaced') {
       // Put away or started again meanwhile: the line drawn then is over.
       if (!this.placing) return true;
       this.placing = false;
+      if (msg.finished) {
+        this.finish();
+        return true;
+      }
       if (msg.line !== null) this.setLine(msg.line);
       this.revision++;
       this.inFlight = false;
@@ -96,9 +120,18 @@ export class StopTools {
     this.inFlight = false;
     if (msg.revision === this.revision && this.at && this.active) {
       this.draw.setPlantPreview(msg.outline, msg.ok);
+      this.draw.transit.preview(msg.way, msg.start, msg.end);
       this.short = !msg.affordable;
       this.joins = msg.joins;
-      this.showHelp();
+      if (msg.closes) this.help.say('Click to finish the line.');
+      else if (msg.unreachable) this.help.say('No bus route there and back.');
+      else if (!msg.ok && msg.affordable && this.line !== null)
+        this.help.say(
+          this.held
+            ? 'Choose a road away from other points.'
+            : 'Choose a road with room for a stop.',
+        );
+      else this.showHelp();
     }
     this.ask();
     return true;
@@ -116,7 +149,14 @@ export class StopTools {
     if (!p) return this.clearPreview();
     this.wanted = false;
     this.inFlight = true;
-    this.send({ type: 'previewStop', line: this.line, x: p.x, y: p.z, revision: this.revision });
+    this.send({
+      type: 'previewStop',
+      via: this.held,
+      line: this.line,
+      x: p.x,
+      y: p.z,
+      revision: this.revision,
+    });
   }
 
   private showHelp() {
@@ -128,6 +168,7 @@ export class StopTools {
   private clearPreview() {
     this.revision++;
     this.wanted = false;
+    this.draw.transit.preview();
     this.draw.setPlantPreview(new Float32Array(), true);
   }
 }

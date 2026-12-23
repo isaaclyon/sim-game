@@ -214,13 +214,17 @@ pub(super) fn place(net: &RoadNetwork, road: u32, offset: f32, front: Point) -> 
 
 /// The round trip over `stops`, each with its road and the distance along it. `None` for fewer
 /// than two, or if buses cannot get round.
-pub(super) fn round_trip(net: &RoadNetwork, stops: &[(StopId, (u32, f32))]) -> Option<Loop> {
+pub(super) fn round_trip(
+    net: &RoadNetwork,
+    stops: &[(StopId, (u32, f32))],
+    direct: bool,
+) -> Option<Loop> {
     if stops.len() < 2 {
         return None;
     }
     let out = stops.iter().map(|&s| (s, false));
     let back = stops[1..stops.len() - 1].iter().rev().map(|&s| (s, true));
-    let calls: Vec<_> = out.chain(back).collect();
+    let calls: Vec<_> = out.chain(back.filter(|_| !direct)).collect();
     let (road, _) = calls[0].0.1;
     // Which side it starts on decides the rest: take the shorter round.
     [road * 2, road * 2 + 1]
@@ -270,12 +274,15 @@ impl Transit {
     pub(super) fn derive(&mut self, net: &RoadNetwork) {
         self.at = (0..self.active.len())
             .map(|s| {
+                if self.via[s] {
+                    return super::via_at(net, self.point(s as u32));
+                }
                 let at = stand(net, (self.x[s], self.y[s]), ON_ROAD).filter(|_| self.active[s])?;
                 Some((at.0.road, at.1))
             })
             .collect();
         self.loops = (self.lines.iter())
-            .map(|line| round_trip(net, &self.standing(line)))
+            .map(|line| self.service(net, line))
             .collect();
     }
 

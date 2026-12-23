@@ -41,7 +41,7 @@ impl World {
     fn nearest_stop(&self, line: LineId, from: Point) -> Option<Near> {
         let t = &self.transit;
         (t.lines[line as usize].iter())
-            .filter(|&&s| t.at[s as usize].is_some())
+            .filter(|&&s| !t.via[s as usize] && t.at[s as usize].is_some())
             .map(|&stop| Near {
                 line,
                 stop,

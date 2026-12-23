@@ -31,9 +31,21 @@ impl Sim {
         self.apply(Command::PlaceStop { line, x, y })
     }
 
-    /// `[ok, affordable, x0, y0, …]`; see `World::write_stop_preview`.
-    pub fn stop_preview(&mut self, line: u32, x: f32, y: f32) -> Vec<f32> {
-        self.world.write_stop_preview(line, x, y, &mut self.buf);
+    pub fn place_via(&mut self, line: u32, x: f32, y: f32) -> bool {
+        self.apply(Command::PlaceVia { line, x, y })
+    }
+    pub fn first_stop_at(&self, line: u32, x: f32, y: f32) -> bool {
+        self.world.first_stop_at(line, x, y)
+    }
+    pub fn bus_vias(&mut self) -> Vec<f32> {
+        self.world.write_bus_vias(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// See `World::write_stop_preview`.
+    pub fn stop_preview(&mut self, line: u32, x: f32, y: f32, via: bool) -> Vec<f32> {
+        self.world
+            .write_stop_preview(line, x, y, via, &mut self.buf);
         self.buf.clone()
     }
 
