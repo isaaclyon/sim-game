@@ -101,9 +101,9 @@ impl World {
         let zone = self.buildings.zone[job as usize];
         match zone {
             Zone::IndustrialLow | Zone::IndustrialHigh => match pick {
-                0..35 => until_done(between(18 * quarter, 27 * quarter)),
-                35..65 => until_done(between(27 * quarter, 35 * quarter)),
-                65..88 => until_done(between(50 * quarter, 58 * quarter)),
+                0..32 => until_done(between(18 * quarter, 27 * quarter)),
+                32..60 => until_done(between(27 * quarter, 35 * quarter)),
+                60..80 => until_done(between(50 * quarter, 58 * quarter)),
                 _ => until_done(between(80 * quarter, 92 * quarter)),
             },
             // Teachers are in before the children and stay after them.
@@ -113,11 +113,12 @@ impl World {
             },
             _ => {
                 let Some(shop) = self.venue(job) else {
-                    // Offices: most in the morning, some late in it, and a few who clean them
-                    // and mind them in the evening.
+                    // Offices: most in the morning, some late in it, a few who clean them
+                    // in the evening, and those who mind them at night.
                     return match pick {
-                        0..82 => until_done(between(25 * quarter, 37 * quarter)),
-                        82..94 => until_done(between(37 * quarter, 45 * quarter)),
+                        0..80 => until_done(between(25 * quarter, 37 * quarter)),
+                        80..94 => until_done(between(37 * quarter, 45 * quarter)),
+                        94..97 => until_done(between(82 * quarter, 90 * quarter)),
                         _ => {
                             let leaves = between(64 * quarter, 72 * quarter);
                             Shift {

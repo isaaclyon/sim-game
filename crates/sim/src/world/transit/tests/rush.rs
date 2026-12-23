@@ -64,7 +64,7 @@ fn first_out(w: &mut World) -> [Vec<Trip>; 2] {
                 };
                 let reckoned = if way == 0 {
                     let route = w.agents.path[a as usize].clone();
-                    w.car_s(&route)
+                    w.car_s(&route, crate::world::modes::WORKDAY_S)
                 } else if let Some((time, _)) = w.transit.ride(c).and(w.best_ride(c, to)) {
                     time
                 } else {
@@ -154,13 +154,30 @@ fn people_ask_those_who_leave_when_they_do_how_long_it_took() {
 }
 
 #[test]
+fn the_list_of_who_leaves_when_follows_hiring_and_firing() {
+    let mut w = commuters();
+    until(&mut w, 2, 6);
+    w.rush();
+    let before = w.rush.leaving.clone().unwrap();
+    for c in 0..20 {
+        w.release_job(c);
+    }
+    until(&mut w, 2, 12);
+    let kept = w.rush.leaving.clone().unwrap();
+    assert_ne!(before, kept);
+    assert_eq!(kept, w.put_in_order());
+}
+
+#[test]
 fn a_loaded_town_looks_as_far_ahead() {
     let mut w = commuters();
     until(&mut w, 2, 7);
     // Whoever leaves later has it worse.
     commuted(&mut w, 1.5);
     for i in 0..w.citizens.active.len() {
-        if w.citizens.departure[i] > 8 * 3600 {
+        if w.shift(i as u32)
+            .is_some_and(|s| s.leaves > 7 * 3600 + 1200)
+        {
             w.citizens.commute[i] *= 3;
         }
     }

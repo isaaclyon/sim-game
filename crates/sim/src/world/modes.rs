@@ -22,6 +22,8 @@ const FREE_CAR: f32 = 0.5;
 const TURNS: f32 = 2.0;
 /// A choice that saves less than this gives no reason, seconds: one minute on the clock.
 const NOTED_S: f32 = 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
+/// Whoever drives to work reckons with the rushes this far ahead: six hours of the clock.
+pub(super) const WORKDAY_S: f32 = 6.0 * 3600.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
 const TASTE_SALT: u64 = 0x6275_7365;
 
 /// A way of getting about.
@@ -93,7 +95,14 @@ impl World {
         {
             return false;
         }
-        let drive = route.map_or(f32::INFINITY, |r| self.car_s(r));
+        // A car taken to work has to come home as well, when others do: whoever leaves at a quiet
+        // hour reckons with the worst of the rush all the same.
+        let ahead = if self.citizens.activity[i] == Activity::Work {
+            WORKDAY_S
+        } else {
+            0.0
+        };
+        let drive = route.map_or(f32::INFINITY, |r| self.car_s(r, ahead));
         let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
         let taste = mix(self.cfg.seed ^ TASTE_SALT, u64::from(c)) % u64::from(MOST_TASTE_S);
@@ -147,12 +156,12 @@ impl World {
     }
 
     /// Seconds to drive `route`, once out of the cars waiting to join it: in the traffic there is,
-    /// or in the rush that is coming if that is worse.
-    pub(super) fn car_s(&mut self, route: &[LaneId]) -> f32 {
+    /// or in the worst rush of the next `ahead` seconds if that is worse.
+    pub(super) fn car_s(&mut self, route: &[LaneId], ahead: f32) -> f32 {
         let (Some(&first), Some(&last)) = (route.first(), route.last()) else {
             return 0.0;
         };
-        let rush = self.rush();
+        let rush = self.rush_within(ahead);
         let crawl = |lane| crawl(&self.roads, &self.traffic, &self.agents, lane, false);
         let (len, speed) = (&self.roads.lane_len, &self.roads.lane_speed);
         let waiting = (self.entering.iter())

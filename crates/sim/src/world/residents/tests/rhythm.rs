@@ -78,14 +78,15 @@ fn work_starts_at_all_hours_and_only_some_of_industry_works_nights() {
         all.iter().filter(|h| hours.contains(h)).count() as f32 / all.len() as f32
     };
     assert!(leaves.values().all(|v| v.len() > 40), "{leaves:?}");
-    assert!(share("office", 6..10) > 0.85);
+    assert!(share("office", 6..10) > 0.75);
     assert!((0.03..0.25).contains(&share("industry", 19..24)));
     assert!(share("industry", 4..7) > 0.2 && share("industry", 12..15) > 0.1);
     assert!(
         share("shop", 10..16) > 0.4 && late > 0,
         "shops close staffed"
     );
-    assert_eq!(share("shop", 19..24) + share("office", 19..24), 0.0);
+    assert_eq!(share("shop", 19..24), 0.0);
+    assert!((0.0..0.08).contains(&share("office", 19..24)));
 }
 
 #[test]

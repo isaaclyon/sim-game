@@ -32,6 +32,10 @@ const GO_OUT_WORKING_PERCENT: u64 = 60;
 /// When they do.
 const OUT_FROM: u32 = 9 * HOUR;
 const OUT_UNTIL: u32 = 22 * HOUR;
+/// One in this many goes out late instead, where a place is still open.
+const NIGHT_OWLS: u64 = 10;
+const LATE_FROM: u32 = 21 * HOUR;
+const LATE_UNTIL: u32 = 24 * HOUR;
 /// Whoever works nights gets up about now.
 const NIGHT_WORKERS_RISE: u32 = 13 * HOUR;
 /// Out, and there and back.
@@ -141,7 +145,12 @@ impl World {
     /// When adult `c` goes out from home on `day`, if they do, and what for.
     pub(in crate::world) fn outing_on(&self, c: CitizenId, day: u32) -> Option<(u32, Purpose)> {
         let draw = self.day_draw(c, day);
-        let at = OUT_FROM + (draw >> 8) as u32 % (OUT_UNTIL - OUT_FROM);
+        let (from, until) = if (draw >> 48).is_multiple_of(NIGHT_OWLS) {
+            (LATE_FROM, LATE_UNTIL)
+        } else {
+            (OUT_FROM, OUT_UNTIL)
+        };
+        let at = from + (draw >> 8) as u32 % (until - from);
         let shift = self.shift(c);
         let percent = match shift {
             None => GO_OUT_PERCENT,

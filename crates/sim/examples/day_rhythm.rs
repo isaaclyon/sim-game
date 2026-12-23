@@ -3,7 +3,7 @@
 //!     cargo run --release -p sim --example day_rhythm -- --seed 2 --day 4
 //!     cargo run --release -p sim --example day_rhythm -- --city old.city
 //!
-//! Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
+//! `--rows` leaves all but that many rows of blocks empty. Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
 //! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--save FILE`
 //! writes the city as it is at 05:00, or at `--hour`, and stops.
 
@@ -23,7 +23,7 @@ use sim::{Command, Config, World, Zone};
 const WHY: [&str; 6] = ["home", "work", "out", "school", "lift", "break"];
 const HOW: [&str; 4] = ["foot", "bike", "bus", "car"];
 
-fn town(seed: u64) -> World {
+fn town(seed: u64, blocks: usize) -> World {
     let mut w = World::new(
         Config {
             seed,
@@ -46,7 +46,7 @@ fn town(seed: u64) -> World {
         "hhhhtttsooii",
         "hhhhhtttsoii",
     ];
-    for (r, row) in plan.iter().enumerate() {
+    for (r, row) in plan.iter().take(blocks).enumerate() {
         for (c, k) in row.chars().enumerate() {
             let zone = match k {
                 'a' => Zone::ResidentialHigh,
@@ -83,7 +83,7 @@ fn main() {
     let number = |name: &str, or: u32| value(name).map_or(or, |v| v.parse().expect(name));
     let mut w = match value("--city") {
         Some(path) => World::load(&std::fs::read(path).expect("readable")).expect("a city"),
-        None => town(u64::from(number("--seed", 1))),
+        None => town(u64::from(number("--seed", 1)), number("--rows", 8) as usize),
     };
     let clock = |w: &World| clock_at(w.tick_count(), w.cfg.dt);
     let day = number("--day", clock(&w).day.max(3) + 1);
@@ -104,8 +104,11 @@ fn main() {
     let start = w.stats();
     let (mut starts, mut ways) = ([[0u32; 6]; 24], [[0u32; 4]; 24]);
     let mut under_way = [[0u64; 4]; 24];
+    // Trips and time under way by car, per reason.
+    let (mut drives, mut driving) = ([0u32; 6], [0u64; 6]);
     let (mut at_work, mut at_school, mut out) = ([0u64; 24], [0u64; 24], [0u64; 24]);
     let mut samples = [0u64; 24];
+    let mut taxed = [0i64; 2];
     let mut mood = [start.happiness; 24];
     let mut bound = vec![None; w.citizens.active.len()];
     let mut set_out = bound.iter().map(|_| false).collect::<Vec<bool>>();
@@ -115,7 +118,10 @@ fn main() {
         let sample = tick % 40 == 0;
         samples[h] += u64::from(sample);
         if sample {
-            mood[h] = w.stats().happiness;
+            let s = w.stats();
+            mood[h] = s.happiness;
+            taxed[0] += s.money.home_tax_cents;
+            taxed[1] += s.money.job_tax_cents;
         }
         let c = &w.citizens;
         bound.resize(c.active.len(), None);
@@ -147,8 +153,10 @@ fn main() {
             };
             if !std::mem::replace(&mut set_out[i], true) {
                 ways[h][how] += 1;
+                drives[c.activity[i] as usize] += u32::from(how == 3);
             }
             under_way[h][how] += u64::from(sample);
+            driving[c.activity[i] as usize] += u64::from(sample && how == 3);
         }
     }
     let s = w.stats();
@@ -174,6 +182,20 @@ fn main() {
         let m = mood[h];
         println!("     mood {}, complaints {:?}", m.average, m.complaints);
     }
+    let hours = driving.map(|v| v / samples[12].max(1));
+    println!("by car, {WHY:?}: trips {drives:?}, hours {hours:?}");
+    let days: [usize; 3] = [3, 4, 6].map(|k| (0..24).map(|h| mood[h].complaints[k] as usize).sum());
+    let moods: u32 = mood.iter().map(|m| u32::from(m.average)).sum();
+    println!(
+        "over the day: mood {:.1}, dirty air, noise, long commute {:?}",
+        f64::from(moods) / 24.0,
+        days.map(|n| n / 24)
+    );
+    let taxed = taxed.map(|v| v / 100 / samples.iter().sum::<u64>() as i64);
+    println!(
+        "taxes an hour, over the day: homes {}, jobs {}",
+        taxed[0], taxed[1]
+    );
     let commutes: Vec<u16> = {
         let c = &w.citizens;
         let mut v: Vec<u16> = (0..c.active.len())

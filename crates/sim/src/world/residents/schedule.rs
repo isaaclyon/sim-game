@@ -51,6 +51,7 @@ impl World {
             }
             if let Some(b) = self.choose_destination(c, Want::Job) {
                 self.citizens.job[i] = Some(b);
+                self.note_job(c, true);
                 self.citizens.any_job_at[i] = u64::MAX;
                 self.residents.workers[b as usize] += 1;
                 self.residents.employed += 1;
