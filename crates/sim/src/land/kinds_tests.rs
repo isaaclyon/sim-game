@@ -1,53 +1,155 @@
 //! Every kind of map over many seeds (ADR 0080).
+use std::collections::BTreeSet;
+
 use super::kind::{TRIES, attempt};
 use super::*;
+use crate::geometry::dist;
 
 const MAP: Rect = [-480.0, -480.0, 7560.0, 7560.0];
-const MADE: [MapKind; 3] = [MapKind::Delta, MapKind::Confluence, MapKind::RiverBend];
+/// The kinds that are drawn, checked and tried again.
+const DRAWN: [MapKind; 3] = [MapKind::Delta, MapKind::Confluence, MapKind::RiverBend];
 
-/// `cargo test -p sim --release land::kinds_tests::pictures -- --ignored` writes /tmp/maps/*.pgm.
+fn passes(kind: MapKind, seed: u64, k: u32) -> Result<(), &'static str> {
+    let [cols, rows] = grid_size(MAP);
+    let (heights, pieces) = attempt(kind, seed, k, MAP, cols, rows);
+    check::playable(&heights, cols, rows, pieces)
+}
+
+/// What a player is promised of every map: `check::playable` says what.
 #[test]
-#[ignore = "draws pictures to look at"]
-fn pictures() {
-    std::fs::create_dir_all("/tmp/maps").unwrap();
+fn every_seed_makes_land_worth_playing_on() {
+    for kind in DRAWN {
+        for seed in 0..60 {
+            let last = (0..TRIES).find(|&k| passes(kind, seed, k).is_ok());
+            assert!(last.is_some_and(|k| k <= 3), "{kind:?} {seed}: {last:?}");
+        }
+    }
+    let [cols, rows] = grid_size(MAP);
+    for seed in 0..60 {
+        let land = Land::new(MapKind::WideRiver, seed, MAP);
+        let found = check::playable(&land.heights, cols, rows, 2);
+        assert_eq!(found, Ok(()), "wide river {seed}");
+    }
+}
+
+/// Seeds that fail end at the plain shape of their kind, which always passes.
+#[test]
+fn the_last_try_never_fails() {
+    for kind in DRAWN {
+        for seed in 0..40 {
+            assert_eq!(passes(kind, seed, TRIES - 1), Ok(()), "{kind:?} {seed}");
+        }
+    }
+}
+
+/// `cargo test -p sim --release --lib many_seeds -- --ignored`, after changing a generator.
+#[test]
+#[ignore = "minutes in a debug build"]
+fn many_seeds() {
+    for kind in DRAWN {
+        let tries: Vec<u32> = (0..3000)
+            .map(|seed| (0..TRIES).find(|&k| passes(kind, seed, k).is_ok()).unwrap())
+            .collect();
+        let again = tries.iter().filter(|&&k| k > 0).count();
+        println!(
+            "{kind:?}: {again} of 3000 tried again, at most {:?}",
+            tries.iter().max()
+        );
+        assert!(again < 150);
+    }
+}
+
+/// Banks neither cross nor pinch: two places on them close together are close along them too.
+#[test]
+fn shores_are_whole_and_smooth() {
     for kind in MapKind::ALL.into_iter().skip(1) {
-        let (mut most, mut all) = (0, 0);
-        let start = 0;
-        for seed in start..start + 300u64 {
-            let [cols, rows] = grid_size(MAP);
-            if MADE.contains(&kind) {
-                let k = (0..TRIES)
-                    .find(|&k| {
-                        let (h, n) = attempt(kind, seed, k, MAP, cols, rows);
-                        let why = check::playable(&h, cols, rows, n);
-                        if let Err(why) = why {
-                            println!("{kind:?} {seed} try {k}: {why}");
-                        }
-                        why.is_ok()
-                    })
-                    .unwrap();
-                most = most.max(k);
-                all += k;
-            }
-            if seed < 12 {
-                let land = Land::new(kind, seed, MAP);
-                let mut out = format!("P5 {cols} {rows} 255\n").into_bytes();
-                for j in (0..rows).rev() {
-                    for i in 0..cols {
-                        let h = land.heights[(j * cols + i) as usize];
-                        let mid = i.abs_diff(cols / 2) < 3 && j.abs_diff(rows / 2) < 3;
-                        out.push(if mid {
-                            0
-                        } else if h < EDGE {
-                            90
-                        } else {
-                            220
-                        });
+        for seed in 0..4 {
+            let land = Land::new(kind, seed, MAP);
+            // Every few points of each ring, with how far along it they are.
+            let mut places: Vec<(usize, f32, f32, Point)> = Vec::new();
+            for (r, ring) in land.rings.iter().enumerate() {
+                let round: f32 = (0..ring.len())
+                    .map(|i| dist(ring[i], ring[(i + 1) % ring.len()]))
+                    .sum();
+                let (mut along, mut last) = (0.0, f32::MIN);
+                for (i, &p) in ring.iter().enumerate() {
+                    if along - last > 12.0 {
+                        places.push((r, along, round, p));
+                        last = along;
                     }
+                    along += dist(p, ring[(i + 1) % ring.len()]);
                 }
-                std::fs::write(format!("/tmp/maps/{kind:?}-{seed:02}.pgm"), out).unwrap();
+            }
+            places.sort_by(|a, b| a.3.0.total_cmp(&b.3.0));
+            for (i, a) in places.iter().enumerate() {
+                for b in places[i + 1..].iter().take_while(|b| b.3.0 - a.3.0 < 40.0) {
+                    let gap = (a.1 - b.1).abs();
+                    let near = a.0 == b.0 && gap.min(a.2 - gap) < 160.0;
+                    assert!(
+                        near || dist(a.3, b.3) > 40.0,
+                        "{kind:?} {seed}: a pinch at {:?}",
+                        a.3
+                    );
+                }
             }
         }
-        println!("{kind:?}: most {most}, total {all}");
+    }
+}
+
+#[test]
+fn each_kind_looks_like_itself() {
+    let middle = ((MAP[0] + MAP[2]) / 2.0, (MAP[1] + MAP[3]) / 2.0);
+    for seed in 0..8 {
+        let islands = |kind| Land::new(kind, seed, MAP).rings.len() - 1;
+        assert_eq!(islands(MapKind::WideRiver), 0);
+        assert_eq!(islands(MapKind::Confluence), 0);
+        assert!((1..=2).contains(&islands(MapKind::RiverBend)), "{seed}");
+        // The start is an island; the pieces past it reach the edge of the map.
+        assert_eq!(islands(MapKind::Delta), 1, "{seed}");
+        // From the middle, the river is this many of the four ways within `reach` metres.
+        let ways = |kind, reach: f32| {
+            let land = Land::new(kind, seed, MAP);
+            [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)]
+                .into_iter()
+                .filter(|(x, y)| {
+                    let far = (middle.0 + x * reach, middle.1 + y * reach);
+                    !land.bridges(middle, far).is_empty()
+                })
+                .count()
+        };
+        assert_eq!(ways(MapKind::RiverBend, 1000.0), 3, "{seed}: a peninsula");
+        assert_eq!(ways(MapKind::Confluence, 1000.0), 3, "{seed}: a point");
+        assert!(ways(MapKind::Delta, 1000.0) >= 2, "{seed}");
+        assert_eq!(ways(MapKind::WideRiver, 600.0), 1, "{seed}");
+    }
+}
+
+#[test]
+fn seeds_and_kinds_make_their_own_land_every_time() {
+    let mut seen = BTreeSet::new();
+    for kind in MapKind::ALL {
+        for seed in 0..3 {
+            let hash = |land: &Land| {
+                let mut h = 0u64;
+                land.hash_into(&mut |v| h = (h ^ v).wrapping_mul(0x0000_0100_0000_01b3));
+                h
+            };
+            let land = Land::new(kind, seed, MAP);
+            assert_eq!(hash(&land), hash(&Land::new(kind, seed, MAP)));
+            assert_eq!(land.is_flat(), kind == MapKind::Flat);
+            assert_eq!(seen.insert(hash(&land)), kind != MapKind::Flat || seed == 0);
+        }
+    }
+    for kind in MapKind::ALL {
+        assert_eq!(MapKind::from_u8(kind as u8), Some(kind));
+    }
+    assert_eq!(MapKind::from_u8(6), None);
+}
+
+/// A map smaller than the game's still gets land, whatever the promises are worth there.
+#[test]
+fn small_maps_do_not_fail() {
+    for kind in DRAWN {
+        assert!(!Land::new(kind, 1, [0.0, 0.0, 700.0, 500.0]).is_flat());
     }
 }

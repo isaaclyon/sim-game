@@ -35,7 +35,7 @@ pub(super) const PLAIN: Size = Size {
     reach: 90.0,
 };
 pub(super) const WIDE: Size = Size {
-    away: (360.0, 410.0),
+    away: (390.0, 440.0),
     half: (98.0, 12.0),
     reach: 140.0,
 };

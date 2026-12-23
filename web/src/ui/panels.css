@@ -195,7 +195,7 @@
   padding: 0;
   border: 0;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 9px;
   margin-bottom: 9px;
 }

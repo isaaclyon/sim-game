@@ -1,0 +1,18 @@
+# Scripted (ADR 0080): a village on this kind of map builds its first bridge and homes across the river.
+sim-game command log 1
+seed 5
+confluence 60 60
+0 roadgrid 4930 5770 -1 0 100 2 2 street
+0 fill 4880 5720 industrial-low
+0 fill 4880 5620 commercial-low
+0 fill 4780 5720 commercial-low
+0 fill 4780 5620 residential-low
+0 plant 4970 5620 coal
+600 road 4730 5670 4570 5670 street
+600 road 4570 5740 4570 5600 street
+600 road 4570 5600 4470 5600 street
+600 road 4470 5600 4470 5740 street
+600 road 4470 5740 4570 5740 street
+600 fill 4520 5670 residential-low
+end 24000
+expect hash cb179fcfcebf8b7f population 67 buildings 33 trips 99
