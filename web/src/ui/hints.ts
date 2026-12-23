@@ -13,6 +13,8 @@ export type Quote = {
   changes?: number;
   cutOff?: number;
   clearance?: number;
+  /** What a grid leaves roads out for (ADR 0085). */
+  around?: string;
   /** Dollars of `cost` that go into bridges (ADR 0074). */
   bridge?: number;
 } | null;
@@ -58,8 +60,8 @@ export function quoteText(quote: Quote) {
 export const bridgeText = (quote: Quote) =>
   quote?.bridge ? `${dollars(quote.bridge)} of it for the bridge` : '';
 
-/** A service site stays where the player put it (ADR 0079). */
-export function blocked(quote: Quote) {
+/** Why a road is refused, if a placed piece is in its way: they stay put (ADR 0079, 0085). */
+export function blocked(quote: { clearance?: number } | null) {
   const piece = [
     '',
     'power plant or battery',
@@ -69,6 +71,21 @@ export function blocked(quote: Quote) {
     'public space',
   ][-(quote?.clearance ?? 0)];
   return piece ? `A ${piece} is in the way` : '';
+}
+
+/** What a grid leaves roads out for: the pieces' packed `clearance`, one or several. */
+export function aroundText(clearance: Float32Array) {
+  const n = roadCount(clearance.subarray(1));
+  const one = blocked({ clearance: clearance[0] });
+  const why = n === 1 ? one[0].toLowerCase() + one.slice(1) : `${n} placed sites are in the way`;
+  return `Leaves out roads: ${why}.`;
+}
+
+/** How many shapes `[n, x0, y0, …]` per shape lists. */
+export function roadCount(shapes: Float32Array) {
+  let count = 0;
+  for (let i = 0; i < shapes.length; i += 1 + 2 * shapes[i]) count++;
+  return count;
 }
 
 export const demolitionText = (gone: number) =>
@@ -120,9 +137,10 @@ export function roadHelp(
       : tool === 'grid'
         ? 'Nothing to build here. Move the grid off the roads in its way.'
         : 'Cannot build here. Move the end away from overlaps or short joins.';
-  const news = { shape: problem, money: `${quoteText(quote)}.` };
+  const reason = blocked(quote);
+  const news = { shape: reason ? `${reason}.` : problem, money: `${quoteText(quote)}.` };
   return [
-    refused ? news[refused] : changeText(quote, road),
+    refused ? news[refused] : (quote?.around ?? changeText(quote, road)),
     `${STAGES[stage]} Shift places freely.`,
   ];
 }

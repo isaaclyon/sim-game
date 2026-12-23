@@ -6,6 +6,7 @@ use crate::geometry::Shape;
 use crate::land::Land;
 use crate::road::{RoadClass, RoadId, RoadNetwork};
 use crate::snap;
+use crate::world::sites::{Ground, Sites};
 use crate::zone::{Zone, ZoneGrid};
 
 /// Rounds of alley cuts one zoning command may make; each round can halve a deep block.
@@ -28,16 +29,17 @@ pub(super) fn dry_cells(blocks: &Blocks, b: usize, zones: &ZoneGrid, land: &Land
 
 /// Cuts blocks near `rect` that have enough zoned cells out of a road's reach, some of them
 /// just `changed`, with alleys or connector streets; then the pieces, for a few rounds. `split`
-/// hears of each road split. `blocks` must be current and may be out of date afterwards.
+/// hears of each road split. A cut over any of `kept`'s river or placed pieces is left out (ADR 0085). `blocks` must be current and may be out of date afterwards.
 pub(super) fn cut(
     roads: &mut RoadNetwork,
     blocks: &mut Blocks,
     zones: &ZoneGrid,
-    land: &Land,
+    kept: (&Land, &Sites),
     rect: Rect,
     changed: &[u32],
     mut split: impl FnMut(RoadId, RoadId),
 ) -> Cuts {
+    let (land, sites) = kept;
     let mut out = Cuts::default();
     let mut cut: Vec<Rect> = Vec::new();
     for round in 0..ALLEY_ROUNDS {
@@ -82,6 +84,9 @@ pub(super) fn cut(
                 };
                 // Nobody asked for the roads zoning adds, so they never cost a bridge.
                 if land.refuses(roads, &plan).is_some() || land.bridged(roads, &plan) {
+                    continue;
+                }
+                if !sites.under(&Ground::of(roads, &plan, class)).is_empty() {
                     continue;
                 }
                 snap::apply(roads, &plan, class, &mut split);

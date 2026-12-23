@@ -23,7 +23,8 @@ owner wanted drags that snap to blocks, and blocks that are half shops, half hom
   strips of their own (ADR 0018); their corner lots belong to the long sides.
 - **Side picks also take cells near a street that no strip holds**, such as inside a tight curve, so nothing
   is left over. The middle of a deep block, beyond a lot's reach, is zoned by a block pick only, which may cut
-  alleys.
+  alleys. An alley that would cross a placed piece (ADR 0085) is left out and the block still zoned; the
+  preview shows only the alleys that are cut.
 - **A drag passes over roads**, out to the kerb of each at its own width: following one does not pick both its sides. A click on one picks what is
   beside it.
 - **`area` stays, as a rectangle of cells.** It is the only way to zone land that no streets enclose yet.

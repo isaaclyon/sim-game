@@ -113,10 +113,9 @@ export type ToWorker =
   /**
    * Asks how a road of `class` being drawn would be guided, built and charged (ADR 0036,
    * ADR 0038). `points` is `[x, y, snap]` per clicked point in drawing order, then the cursor:
-   * one point asks where a road would start, two a straight road, three a curve (start,
-   * control, end). For a continuation, the first point has `Snap.Continue`, followed by the
-   * end and the previous curve's sim-guided control; the sim derives the new control. `snap`
-   * otherwise selects drawing guides. `reach` is the snap reach in metres, about ten screen
+   * one point asks where a road would start, two a straight road, three a curve (start, control,
+   * end). To continue one, the first point has `Snap.Continue`, then come the end and the last
+   * curve's guided control; the sim derives the new one. `snap` otherwise selects guides. `reach` is the snap reach in metres, about ten screen
    * pixels at the current zoom: guide lines, junctions and angle steps capture points within it,
    * never less than the sim's own reaches, which also apply when it is absent. `plan` false only
    * guides the points (a curve's control point). Roads the draft follows take `class` when built (ADR 0048), so a draft over roads
@@ -372,18 +371,18 @@ export type FromWorker =
       /** What building it would cut off by car (ADR 0066): how many buildings, then
        * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
       cutOff?: Float32Array;
-      /** Demolition count then [n,x,y,…] per footprint; -1 power, -2 water, -3 fire, -4 school, -5 public space. */
+      /** Demolition count, or -1 power, -2 water, -3 fire, -4 school, -5 public space in the way; then [n,x,y,…] each. */
       clearance?: Float32Array;
       /** What the river makes of it; for one point, of a road that starts there. */
       land: BridgeDraft;
     }
   /**
    * What a grid would build (ADR 0049). `points`, `guides`, `length`, `angle` and `angles`
-   * describe the guided first edge as in `roadPreview`. `cols` and `rows` are the signed block
-   * counts (0 when nothing is planned); `roads` is `[ax, ay, aJoin, bx, by, bJoin]` per new
-   * leg, joins as in `roadPreview`'s stops; `dropped` is `[ax, ay, bx, by]` per lattice edge
-   * left out. `cost` is dollars, null when nothing would be built; `affordable` false means the
-   * build would be refused for money.
+   * describe the first edge as in `roadPreview`. `cols` and `rows` are signed block counts (0 =
+   * nothing planned); `roads` is `[ax, ay, aJoin, bx, by, bJoin]` per new leg, joins as in
+   * `roadPreview`'s stops; `dropped` is `[ax, ay, bx, by]` per lattice edge left out, `clearance`
+   * the pieces in their way, coded as for a refused road (ADR 0085). `cost` is dollars, null for
+   * nothing to build; `affordable` false means it would be refused for money.
    */
   | {
       type: 'gridPreview';
@@ -399,6 +398,7 @@ export type FromWorker =
       dropped: Float32Array;
       cost: number | null;
       affordable: boolean;
+      clearance?: Float32Array;
     }
   /**
    * The whole zone grid: one `Zone` byte per cell, row-major from the origin. `layout` is

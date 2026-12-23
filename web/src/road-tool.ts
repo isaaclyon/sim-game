@@ -6,7 +6,15 @@
 
 import { type FromWorker, LandRefusal, RoadClass, Snap, type ToWorker } from './protocol';
 import type { HintLine } from './ui/hint-line';
-import { LAND_REFUSALS, type Quote, quoteText, roadHelp } from './ui/hints';
+import {
+  aroundText,
+  blocked,
+  LAND_REFUSALS,
+  type Quote,
+  quoteText,
+  roadCount,
+  roadHelp,
+} from './ui/hints';
 import { Readout } from './ui/readout';
 
 export type RoadMode = 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null;
@@ -31,7 +39,7 @@ interface Drawing {
   setAngles(marks: Float32Array | null): void;
   setBulldozePreview(segment: Float32Array): void;
   setUpgradePreview(segment: Float32Array, ok: boolean, cls: number): void;
-  setCutOff(cutOff?: Float32Array, clearance?: Float32Array): void;
+  setCutOff(cutOff?: Float32Array, clearance?: Float32Array, refused?: boolean): void;
   setGridPreview(
     roads: Float32Array,
     dropped: Float32Array,
@@ -242,23 +250,21 @@ export class RoadTool {
       }
       // A road the city could not pay for was refused for money, not for its shape.
       const q = this.pendingQuote;
-      const unpaid = !msg.success && q?.affordable === false ? q : null;
+      const barred = !msg.success && blocked(q) ? q : null;
+      const unpaid = !msg.success && !barred && q?.affordable === false ? q : null;
       this.pendingBuild = null;
       this.refused = !msg.success && !unpaid;
       this.invalidate();
-      this.quote = unpaid;
+      this.quote = unpaid ?? barred;
       this.updateHelp();
     }
   }
 
   /** The road a click would change, at its new class's width, and its price. */
   private showUpgrade(msg: Extract<FromWorker, { type: 'roadClassPreview' }>) {
-    this.draw.setUpgradePreview(
-      msg.segment,
-      msg.affordable && (msg.clearance?.[0] ?? 0) >= 0,
-      this.roadClass,
-    );
-    this.draw.setCutOff(msg.cutOff, msg.clearance);
+    const barred = (msg.clearance?.[0] ?? 0) < 0;
+    this.draw.setUpgradePreview(msg.segment, msg.affordable && !barred, this.roadClass);
+    this.draw.setCutOff(msg.cutOff, msg.clearance, barred);
     this.quote =
       msg.segment.length > 0
         ? {
@@ -305,7 +311,7 @@ export class RoadTool {
         msg.reclass,
         msg.land.bridges,
       );
-    this.draw.setCutOff(msg.cutOff, msg.clearance);
+    this.draw.setCutOff(msg.cutOff, msg.clearance, (msg.clearance?.[0] ?? 0) < 0);
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
     this.land = msg.land.refusal;
@@ -330,11 +336,20 @@ export class RoadTool {
     const edge = msg.points;
     const planned = msg.roads.length > 0;
     this.draw.setGridPreview(msg.roads, msg.dropped, edge, msg.affordable, this.roadClass);
+    this.draw.setCutOff(undefined, msg.clearance);
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
     this.refused = !planned;
     this.land = LandRefusal.None;
-    this.quote = planned ? { cost: msg.cost, affordable: msg.affordable } : null;
+    const { clearance } = msg;
+    if (planned)
+      this.quote = {
+        cost: msg.cost,
+        affordable: msg.affordable,
+        ...(clearance ? { around: aroundText(clearance) } : {}),
+      };
+    // Pieces are in the way of every road the grid would add.
+    else this.quote = clearance ? { cost: null, affordable: true, clearance: clearance[0] } : null;
     const blocks = `${Math.abs(msg.cols)} × ${Math.abs(msg.rows)} blocks`;
     this.showReadout(edge.length === 4 ? (msg.cols ? blocks : '') : null, msg.length, msg.angle);
     this.updateHelp();
@@ -457,11 +472,4 @@ export class RoadTool {
     const refused = this.refused ? 'shape' : unpaid ? 'money' : null;
     this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote, this.land));
   }
-}
-
-/** How many roads `[n, x0, y0, …]` per road lists (the sim's `reclass`, ADR 0048). */
-function roadCount(roads: Float32Array) {
-  let count = 0;
-  for (let i = 0; i < roads.length; i += 1 + 2 * roads[i]) count++;
-  return count;
 }

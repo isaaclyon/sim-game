@@ -383,8 +383,7 @@ export class Renderer {
   }
 
   /** Mark roads cut off by car and buildings to demolish. Call last. */
-  setCutOff = (cutOff?: Float32Array, clearance?: Float32Array) =>
-    this.tools.setCutOff(cutOff, clearance);
+  setCutOff = (...args: Parameters<ToolPreview['setCutOff']>) => this.tools.setCutOff(...args);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview(

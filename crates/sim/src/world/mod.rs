@@ -33,6 +33,7 @@ mod roads;
 mod rows;
 mod rush;
 mod school;
+mod sites;
 mod snapshot;
 mod stats;
 mod taxes;
@@ -88,17 +89,13 @@ pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
+pub use snapshot::{SIGNAL_STRIDE, SNAPSHOT_STRIDE};
 pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PARK, SITE_PRIMARY,
     SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
-
-/// Floats per agent in `write_agent_snapshot`.
-pub const SNAPSHOT_STRIDE: usize = 5;
-/// Floats per signalised approach in `write_signal_snapshot`.
-pub const SIGNAL_STRIDE: usize = 4;
 
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
 pub struct Stats {

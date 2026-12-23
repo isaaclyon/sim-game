@@ -189,12 +189,11 @@ export class ToolPreview {
     this.reclass.geometry = buildRoadGeometry(new Float32Array(pieces));
   }
 
-  /** Call last: other road setters hide the warnings. */
-  setCutOff(cutOff?: Float32Array, clearance?: Float32Array) {
+  /** Call last: other road setters hide the warnings. A `refused` draft turns red. */
+  setCutOff(cutOff?: Float32Array, clearance?: Float32Array, refused = false) {
     this.demolition.show(clearance);
-    this.reclass.material.color.copy(
-      (clearance?.[0] ?? 0) < 0 ? PREVIEW_REFUSED_COLOR : RECLASS_COLOR,
-    );
+    this.reclass.material.color.copy(refused ? PREVIEW_REFUSED_COLOR : RECLASS_COLOR);
+    if (refused) this.ribbon.material.color.copy(PREVIEW_REFUSED_COLOR);
     const pieces: number[] = [];
     for (let i = 1; cutOff && i < cutOff.length; i += 1 + 2 * cutOff[i])
       for (let j = i + 3; j < i + 1 + 2 * cutOff[i]; j += 2)

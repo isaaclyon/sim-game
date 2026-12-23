@@ -38,45 +38,6 @@ impl Clearance {
         })
     }
 
-    /// Stops follow their kerb. Service sites stay put. Negative values name the blocker.
-    pub(super) fn blocked(&self, w: &World) -> Option<i8> {
-        if self.0.is_empty() {
-            return None;
-        }
-        if w.power
-            .active_plants()
-            .any(|p| self.hits(&w.power.footprint(p).ring()))
-        {
-            Some(-1)
-        } else if w
-            .water
-            .active_pieces()
-            .any(|p| self.hits(&w.water.footprint(p).ring()))
-        {
-            Some(-2)
-        } else if w
-            .fire
-            .active_stations()
-            .any(|p| self.hits(&w.fire.footprint(p).ring()))
-        {
-            Some(-3)
-        } else if w
-            .schools
-            .active_schools()
-            .any(|p| self.hits(&w.schools.footprint(p).ring()))
-        {
-            Some(-4)
-        } else if w
-            .parks
-            .ids()
-            .any(|p| self.hits(&w.parks.footprint(p).ring()))
-        {
-            Some(-5)
-        } else {
-            None
-        }
-    }
-
     pub(super) fn clear(&self, w: &mut World) {
         if !self.0.is_empty() {
             w.clear_buildings(|ring| self.hits(ring));
@@ -128,8 +89,9 @@ impl World {
         width
     }
 
-    /// Two coordinates for a click; otherwise a guided draft request. Negative refusal, or
-    /// building count and `[n,x,y,...]` per footprint. Empty for no change on the ground.
+    /// Two coordinates for a click; otherwise a guided draft request. The code of
+    /// a placed piece in the way (negative; `sites`), or the count of buildings lost to a
+    /// widening; then `[n,x,y,...]` per footprint. Empty for no change on the ground.
     pub fn write_clearance(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
         if !self.allows_road(class) {
@@ -148,14 +110,11 @@ impl World {
         let Some(plan) = plan else {
             return;
         };
-        if plan.reclass.is_empty() {
+        self.in_the_way(&plan, class).write(out);
+        if plan.reclass.is_empty() || !out.is_empty() {
             return;
         }
         let width = self.widening(&plan);
-        if let Some(reason) = width.blocked(self) {
-            out.push(reason as f32);
-            return;
-        }
         let recut = self.preview_recut(&plan, class);
         if !width.0.is_empty() || recut.is_some() {
             self.write_losses(|ring| width.hits(ring), recut.as_ref(), out);

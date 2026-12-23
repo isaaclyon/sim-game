@@ -78,13 +78,14 @@ impl World {
     /// divided and the roads it split.
     fn add_alleys(&mut self, rect: Rect, changed: &[u32]) -> (Vec<Rect>, Vec<RoadId>) {
         self.refresh_blocks();
+        let sites = self.sites();
         let mut split = Vec::new();
         let junctions = &mut self.junctions;
         let cuts = alleys::cut(
             &mut self.roads,
             &mut self.blocks,
             &self.zones,
-            &self.land,
+            (&self.land, &sites),
             rect,
             changed,
             |road, rest| {

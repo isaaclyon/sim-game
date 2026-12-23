@@ -7,6 +7,7 @@ use crate::land::Land;
 use crate::road::{NodeId, RoadId, RoadNetwork};
 use crate::snap::{self, EXACT_EPS};
 use crate::world::clearance::Clearance;
+use crate::world::sites::{Ground, Sites};
 
 /// The road records in `list`.
 fn roads(list: &[Record]) -> Vec<RoadRecord> {
@@ -57,6 +58,19 @@ pub(super) fn widths(remove: &[Record], restore: &[Record]) -> (Clearance, bool)
     }
     only_class &= covered.into_iter().all(|n| (n - 1.).abs() < 0.001);
     (width, only_class)
+}
+
+/// The pieces among `sites` the roads in `restore` would cover (ADR 0085). One the roads in
+/// `remove` cover already, in a city from before that rule, does not stop an edit beside it.
+pub(super) fn sites_covered(sites: Sites, remove: &[Record], restore: &[Record]) -> Sites {
+    let ground = |list| {
+        let mut out = Ground::default();
+        for road in roads(list) {
+            out.road(road.shape(), road.class);
+        }
+        out
+    };
+    sites.under(&ground(restore)).clear_of(&ground(remove))
 }
 
 /// The area the road records in both lists cover, if any.
