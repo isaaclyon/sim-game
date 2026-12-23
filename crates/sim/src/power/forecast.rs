@@ -68,7 +68,9 @@ impl Mix {
             let pool = Pool {
                 run: self.always + self.solar * sun + self.wind * wind,
                 stored,
+                capacity: self.capacity,
                 gas: self.gas,
+                least: self.always + self.wind * PlantKind::Wind.least(),
             };
             let flow = pool.meet(used);
             stored = (stored - flow.from_batteries + flow.spare).min(self.capacity);
@@ -151,6 +153,7 @@ mod tests {
             (vec![Wind, Battery], 12),
             (vec![Wind, Wind, Wind, Wind, Wind, Battery, Battery], 12),
             (vec![Solar, Wind, Battery, Battery], 12),
+            (vec![Solar, Solar, Gas, Battery, Battery], 2),
         ] {
             let limit = steady_use(kinds.iter().copied()).most;
             for (seed, hour) in (0..seeds).flat_map(|s| [3, 9, 12, 15, 17, 21].map(|h| (s, h))) {
@@ -166,13 +169,15 @@ mod tests {
                     let run = mix.solar * weather.solar[0] + mix.wind * weather.wind[0];
                     let stored = mix.stored;
                     assert!(
-                        run + stored >= used,
+                        run + stored + mix.gas >= used,
                         "{kinds:?}, seed {seed}, from {hour}:00, step {step}"
                     );
                     let flow = Pool {
                         run,
                         stored,
-                        gas: 0,
+                        capacity: mix.capacity,
+                        gas: mix.gas,
+                        least: mix.wind * Wind.least(),
                     }
                     .meet(used);
                     mix.stored = (stored - flow.from_batteries + flow.spare).min(mix.capacity);

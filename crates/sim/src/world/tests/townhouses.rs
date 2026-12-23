@@ -95,14 +95,16 @@ fn a_block_holds_five_times_the_people_of_houses_on_wells() {
     let (few, more) = (capacity(&houses), capacity(&rows));
     assert!((4 * few..=6 * few).contains(&more), "{few} and {more}");
     assert_eq!(rows.stats().water.demand, 0);
-    assert_eq!(rows.stats().power.demand, more);
+    let mut power = 0;
     for b in standing(&rows) {
         let i = b as usize;
         let info = rows.building_info(b).unwrap();
+        power += info.capacity.div_ceil(2);
         let floors = crate::building::townhouse_floors(rows.buildings.height[i]);
         assert!((3..=4).contains(&floors), "{floors} floors");
         assert!((2..=20).contains(&info.capacity), "{}", info.capacity);
     }
+    assert_eq!(rows.stats().power.demand, power);
 }
 
 #[test]

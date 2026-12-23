@@ -1,5 +1,9 @@
 //! How one grid's use is met for one output step (ADR 0073): first by what plants give unasked,
 //! then from batteries, then by burning gas. What plants give beyond the use charges batteries.
+//!
+//! A grid that uses more than its gas and steady plants give needs its batteries every night.
+//! There batteries keep a night of the difference back, and gas not needed now fills them up to
+//! that, so gas, sun and batteries add up instead of running out one after the other.
 
 use super::PlantKind;
 
@@ -17,8 +21,12 @@ pub struct Pool {
     pub run: u32,
     /// What its batteries hold.
     pub stored: u32,
+    /// What its batteries can hold.
+    pub capacity: u32,
     /// What its gas plants could make.
     pub gas: u32,
+    /// The part of `run` its plants never fall below.
+    pub least: u32,
 }
 
 /// Where the units a grid used came from, and what was left to charge batteries with.
@@ -39,11 +47,26 @@ impl Pool {
     /// Meets `used` units, at most `total`.
     pub fn meet(self, used: u32) -> Flow {
         let short = used.saturating_sub(self.run);
-        let from_batteries = short.min(self.stored);
+        let nightly = used.saturating_sub(self.least).saturating_sub(self.gas);
+        let keep = nightly
+            .saturating_mul(NIGHT_HOURS * STEPS_PER_HOUR)
+            .min(self.capacity);
+        let beyond_gas = short.saturating_sub(self.gas);
+        let from_batteries = short
+            .min(self.stored.saturating_sub(keep))
+            .max(beyond_gas)
+            .min(self.stored);
+        let from_gas = (short - from_batteries).min(self.gas);
+        let spare = self.run.saturating_sub(used);
+        // Batteries give nothing while they are below what they keep, unless gas is all in use.
+        let fill = keep
+            .saturating_sub(self.stored)
+            .saturating_sub(spare)
+            .min(self.gas - from_gas);
         Flow {
             from_batteries,
-            from_gas: (short - from_batteries).min(self.gas),
-            spare: self.run.saturating_sub(used),
+            from_gas: from_gas + fill,
+            spare: spare + fill,
         }
     }
 }
@@ -98,7 +121,9 @@ mod tests {
         let pool = Pool {
             run: 100,
             stored: 50,
+            capacity: 50,
             gas: 200,
+            least: 100,
         };
         let flow = |from_batteries, from_gas, spare| Flow {
             from_batteries,
@@ -109,6 +134,43 @@ mod tests {
         assert_eq!(pool.meet(60), flow(0, 0, 40));
         assert_eq!(pool.meet(130), flow(30, 0, 0));
         assert_eq!(pool.meet(250), flow(50, 100, 0));
+    }
+
+    #[test]
+    fn a_grid_beyond_its_gas_keeps_a_night_in_its_batteries_and_gas_fills_them() {
+        let pool = |run, stored| Pool {
+            run,
+            stored,
+            capacity: 20_000,
+            gas: 1_000,
+            least: 100,
+        };
+        // 1,200 is 100 more than gas and the steady plants give: a night of it is 8,400.
+        let flow = |run, stored| {
+            let f = pool(run, stored).meet(1_200);
+            (f.from_batteries, f.from_gas, f.spare)
+        };
+        assert_eq!(
+            flow(100, 20_000),
+            (1_100, 0, 0),
+            "full batteries spare the gas"
+        );
+        assert_eq!(flow(100, 8_500), (100, 1_000, 0), "they keep a night back");
+        assert_eq!(
+            flow(100, 5_000),
+            (100, 1_000, 0),
+            "and give it when gas is not enough"
+        );
+        assert_eq!(flow(900, 5_000), (0, 1_000, 700), "gas fills them by day");
+        assert_eq!(flow(900, 8_300), (0, 400, 100), "no further than they keep");
+        assert_eq!(flow(1_300, 5_000), (0, 1_000, 1_100));
+        assert_eq!(flow(1_300, 9_000), (0, 0, 100), "the sun does the rest");
+        let small = pool(100, 5_000).meet(1_000);
+        assert_eq!(
+            (small.from_batteries, small.from_gas),
+            (900, 0),
+            "gas alone would do"
+        );
     }
 
     #[test]
@@ -152,7 +214,9 @@ mod tests {
             let pool = Pool {
                 run: sum(&|k| k.output(seed, step * crate::power::OUTPUT_STEP_S)),
                 stored,
-                gas: 0,
+                capacity,
+                gas: sum(&|k| if k == PlantKind::Gas { k.peak() } else { 0 }),
+                least: sum(&|k| if k == PlantKind::Gas { 0 } else { k.least() }),
             };
             let flow = pool.meet(used.min(pool.total()));
             stored = (stored - flow.from_batteries + flow.spare).min(capacity);
@@ -164,7 +228,7 @@ mod tests {
     /// in weeks, however many there are.
     #[test]
     fn what_new_buildings_may_fill_lasts_for_months_in_any_wind() {
-        use PlantKind::{Battery, Solar, Wind};
+        use PlantKind::{Battery, Coal, Gas, Solar, Wind};
         let mix = |n: &[(PlantKind, usize)]| -> Vec<PlantKind> {
             (n.iter().flat_map(|&(k, n)| std::iter::repeat_n(k, n))).collect()
         };
@@ -176,6 +240,11 @@ mod tests {
             mix(&[(Solar, 5), (Battery, 7)]),
             mix(&[(Solar, 2), (Wind, 4), (Battery, 5)]),
             mix(&[(Solar, 1), (Wind, 1), (Battery, 2)]),
+            mix(&[(Solar, 2), (Battery, 4), (Gas, 1)]),
+            mix(&[(Solar, 6), (Battery, 9), (Gas, 1)]),
+            mix(&[(Wind, 5), (Battery, 6), (Gas, 1)]),
+            mix(&[(Wind, 8), (Battery, 2), (Gas, 2)]),
+            mix(&[(Solar, 3), (Battery, 4), (Gas, 1), (Coal, 1)]),
         ] {
             let dry: Vec<u64> = (0..30).filter(|&s| runs_dry(&grid, s, 120)).collect();
             assert!(dry.is_empty(), "{grid:?} goes dark for seeds {dry:?}");

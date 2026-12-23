@@ -30,11 +30,12 @@ use crate::lot::LotId;
 use crate::power::{
     COAL_SETBACK, COAL_SNAP, Footprint, LINE_REACH, PLANT_REACH, PlantKind, segment_hits_ring,
 };
+use crate::road::{RoadClass, RoadId, RoadNetwork};
 use crate::snap::SNAP_RADIUS;
 use crate::zone::Zone;
 
 pub use alloc::PowerStats;
-pub(super) use alloc::{PowerCache, power_demand};
+pub(super) use alloc::{PowerCache, places, power_demand};
 pub use info::{PlantFacts, PlantInfo, plant_facts};
 pub use snapshot::PLANT_STRIDE;
 
@@ -103,23 +104,20 @@ impl World {
     /// Whether a plant, pump, tower or fire station at `at` is clear of roads, plants, pumps,
     /// towers and stations, and, when it must stand `beside_road`, within reach of one.
     pub(in crate::world) fn spot_fits(&self, at: Footprint, beside_road: bool) -> bool {
-        self.spot_fits_on(&self.roads, at, beside_road)
+        let near = |margin| near_road(&self.roads, at, margin, |_| true);
+        self.spot_free(at) && !near(ROAD_CLEARANCE) && (!beside_road || near(PLANT_REACH))
     }
 
-    /// `spot_fits` against the roads `net`, as they will be after an undo or redo (ADR 0051).
-    pub(in crate::world) fn spot_fits_on(
-        &self,
-        net: &crate::road::RoadNetwork,
-        at: Footprint,
-        beside_road: bool,
-    ) -> bool {
-        let near_road = |margin| {
-            net.active_roads().any(|road| {
-                net.shape(road)
-                    .segments()
-                    .any(|(_, a, _, b)| at.hits_segment(a, b, margin))
-            })
-        };
+    /// Whether a footprint that stood here fits again once the roads are `net` (ADR 0051). It
+    /// stood beside the player's roads as they are, widened or gone since it was placed, so
+    /// only alleys zoning cut since can be in its way.
+    pub(in crate::world) fn spot_refits(&self, net: &RoadNetwork, at: Footprint) -> bool {
+        let alley = |r| net.road_class(r) == RoadClass::Alley;
+        self.spot_free(at) && !near_road(net, at, ROAD_CLEARANCE, alley)
+    }
+
+    /// Whether `at` is dry, on the map and clear of every other piece.
+    fn spot_free(&self, at: Footprint) -> bool {
         let overlaps = self
             .power
             .active_plants()
@@ -132,8 +130,6 @@ impl World {
             && !ring.iter().any(|&p| self.land.off_map(p))
             && !self.station_overlaps(at)
             && !self.school_overlaps(at)
-            && !near_road(ROAD_CLEARANCE)
-            && (!beside_road || near_road(PLANT_REACH))
     }
 
     /// Places a plant at its `plant_spot`, unzoning the land under it and removing the
@@ -308,4 +304,18 @@ impl World {
                 segment_hits_ring(a, b, ring)
             })
     }
+}
+
+/// Whether a road of `net` that `counts` passes within `margin` of `at`.
+fn near_road(
+    net: &RoadNetwork,
+    at: Footprint,
+    margin: f32,
+    counts: impl Fn(RoadId) -> bool,
+) -> bool {
+    net.active_roads().filter(|&r| counts(r)).any(|road| {
+        net.shape(road)
+            .segments()
+            .any(|(_, a, _, b)| at.hits_segment(a, b, margin))
+    })
 }

@@ -127,3 +127,24 @@ fn lines_pumps_towers_and_stations_undo_and_redo() {
     assert!(undo(&mut w));
     assert_eq!(w.fire_stats().stations, 1);
 }
+
+/// Its road went first, so placing one there by hand would be refused. Undo said so too, and
+/// nothing before it could be undone any more.
+#[test]
+fn a_bulldozed_pump_comes_back_though_its_road_is_gone() {
+    let mut w = town();
+    assert!(w.apply(Command::PlaceWater {
+        kind: WaterKind::Pump,
+        x: 300.0,
+        y: 20.0,
+    }));
+    let at = w.water.footprint(0).centre;
+    assert!(w.apply(Command::DeleteRoad { x: 100.0, y: 0.0 }));
+    assert_eq!(w.roads.road_count(), 0);
+    assert!(w.apply(Command::DeleteRoad { x: at.0, y: at.1 }));
+    assert_eq!(w.water.active_pieces().count(), 0);
+    assert!(undo(&mut w));
+    assert_eq!(w.water.active_pieces().count(), 1);
+    assert!(undo(&mut w) && undo(&mut w) && undo(&mut w));
+    assert_eq!((w.roads.road_count(), w.history().len()), (0, (0, 4)));
+}

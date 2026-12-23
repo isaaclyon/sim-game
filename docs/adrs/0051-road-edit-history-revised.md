@@ -247,3 +247,23 @@ Where this section and the text above disagree, this section wins.
   bump the save version must coordinate.
 - Ctrl+Z after demolishing a building or painting zones undoes the last placeable edit, not
   that action; the button label names the step it undoes.
+
+## Amended 2026-12-22: what stood together goes back together
+
+Undo and redo checked what they restored as if it were new. Three things that had stood on the map were
+refused, and since a refused step stays on top of its list, everything under it was stuck too:
+
+- streets leaving a junction at a narrow angle, which pass the overlap check whole and fail it once a third
+  road has cut them into pieces, and roads that crossed close to an end without a junction;
+- a plant, pump, tower, station or school whose road had been bulldozed since;
+- a bus stop closer to another than a new one may be.
+
+Steps are undone in order, so the player's own roads and pieces are as they were when the step was made. A
+restored road is now checked only against alleys, which zoning may have cut since, and gets a junction only at
+its recorded ends, at existing nodes along it and at alleys it crosses. A restored piece must be dry, on the map, and
+clear of other pieces and of alleys. A stop that can no longer stand is left out, and does not keep its road
+from coming back.
+
+Measured with 60 random edits, each undone and made again, in 1,000 towns on flat land: refused in 132 cases in the
+first 400 towns before, in none of 1,000 after, nor in 1,000 with a river. In about 1 town in 100 a road comes
+back in two pieces at an unused node it passes. In 2 of the 2,000 a bus line lost a stop.

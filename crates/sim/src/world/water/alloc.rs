@@ -6,7 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::super::World;
-use super::super::power::power_demand;
+use super::super::power::places;
 use crate::building::BuildingId;
 use crate::geometry::Point;
 use crate::lot::LotId;
@@ -58,10 +58,10 @@ pub(in crate::world) struct WaterCache {
     pub(super) version: u32,
 }
 
-/// A building's water use: its power demand (people and jobs) when dense, else 0 (on a well).
+/// A building's water use: its people and jobs when dense, else 0 (on a well).
 pub(in crate::world) fn water_demand(zone: Zone, ring: &[Point], height: f32) -> u32 {
     if zone.is_dense() {
-        power_demand(zone, ring, height)
+        places(zone, ring, height)
     } else {
         0
     }
