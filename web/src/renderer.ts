@@ -97,7 +97,7 @@ export class Renderer {
   private readonly water = new WaterLayer();
   private readonly badges = new ProblemBadges();
   private readonly highlight = new Highlight();
-  private readonly fire = new FireLayer();
+  private readonly fire = new FireLayer(this.lighting.night);
   readonly parks = new ParkLayer(nightMaterial(this.lighting.streetlights));
   private readonly schools = new SchoolLayer();
   /** Bus stops and the way each line's buses drive; the tool and inspector steer it. */
