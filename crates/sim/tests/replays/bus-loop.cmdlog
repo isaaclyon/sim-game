@@ -9,4 +9,4 @@ grid 6 4
 100 delete 60 116
 120 undo
 end 2000
-expect hash 4b4339ee20a1858e population 0 buildings 0 trips 0
+expect hash 977695c1a0a1bf9b population 0 buildings 0 trips 0

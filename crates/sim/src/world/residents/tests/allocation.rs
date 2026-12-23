@@ -79,7 +79,7 @@ fn reachable_vacancy_is_not_starved_by_many_nearby_disconnected_employers() {
     w.lots.road[l] = far_road;
     w.lots.front_x[l] = 10000.0;
     w.lots.front_y[l] = 0.0;
-    assert_eq!(w.choose_destination(0, true), Some(far));
+    assert_eq!(w.choose_destination(0, Want::Job), Some(far));
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn unreachable_jobs_and_shops_are_not_assigned_even_if_nearby() {
             w.residents.jobs[b] = w.residents.workers[b];
         }
     }
-    assert!(w.choose_destination(0, true).is_none());
+    assert!(w.choose_destination(0, Want::Job).is_none());
     let target = w
         .buildings
         .active_buildings()
@@ -137,7 +137,7 @@ fn unreachable_jobs_and_shops_are_not_assigned_even_if_nearby() {
         w.roads.add_road(a, b, crate::road::RoadClass::Street);
     }
     w.sync_roads();
-    assert!(w.choose_destination(0, true).is_some());
+    assert!(w.choose_destination(0, Want::Job).is_some());
     advance(&mut w, 300);
     assert_eq!(
         w.citizens.location[0], target,

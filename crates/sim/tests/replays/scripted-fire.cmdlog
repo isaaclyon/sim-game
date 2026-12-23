@@ -94,4 +94,4 @@ grid 10 10
 3400 station 540 420
 8800 fires off
 end 9000
-expect hash fe3ea52bd982c395 population 4223 buildings 188 trips 3023
+expect hash dc1aecf419b2f3e5 population 4255 buildings 178 trips 1599

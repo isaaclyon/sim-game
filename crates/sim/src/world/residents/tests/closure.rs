@@ -16,7 +16,7 @@ fn in_block(w: &World, zone: Zone) -> Vec<u32> {
 
 /// Every count the stats report agrees with citizen state, and nobody refers to a removed
 /// building or holds a job at one.
-fn consistent(w: &World) {
+pub(super) fn consistent(w: &World) {
     let active = (0..w.citizens.active.len()).filter(|&i| w.citizens.active[i]);
     let employed = active
         .clone()

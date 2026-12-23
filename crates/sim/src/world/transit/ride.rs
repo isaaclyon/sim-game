@@ -4,7 +4,7 @@
 use super::{BUS_SEATS, LineId, Ride, StopId};
 use crate::agents::AgentState;
 use crate::building::BuildingId;
-use crate::citizen::CitizenId;
+use crate::citizen::{Activity, CitizenId};
 use crate::geometry::{Point, dist};
 use crate::world::World;
 
@@ -75,12 +75,13 @@ impl World {
         }
         let goal = self.building_front(to);
         let speed = self.citizens.walk_speed[i];
+        let to_work = self.citizens.activity[i] == Activity::Work;
         let mut best: Option<(f32, Ride)> = None;
         for n in self.stops_near(self.citizens.location[i]) {
             let Some(t) = self.nearest_stop(n.line, goal).filter(|t| t.stop != n.stop) else {
                 continue;
             };
-            self.time_line(n.line);
+            self.time_line(n.line, to_work);
             let Some((wait, ride_s)) = self.wait_and_ride_s(n.line, n.stop, t.stop) else {
                 continue;
             };

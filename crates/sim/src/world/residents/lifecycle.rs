@@ -118,6 +118,7 @@ impl World {
     }
 
     pub(in crate::world) fn release_job(&mut self, c: CitizenId) {
+        self.note_job(c, false);
         if let Some(job) = self.citizens.job[c as usize].take() {
             self.residents.workers[job as usize] -= 1;
             self.residents.employed -= 1;

@@ -20,4 +20,4 @@ grid 6 6
 2600 school 420 185 primary
 2700 undo
 end 6000
-expect hash 928fbe11bdd2e7e7 population 71 buildings 35 trips 43
+expect hash 6b440bd87a339563 population 79 buildings 35 trips 43

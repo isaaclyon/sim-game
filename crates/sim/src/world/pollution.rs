@@ -13,8 +13,8 @@ const FLOW_TAU_S: f32 = 600.0;
 /// Roads emit from a sample every this many metres along their length.
 const ROAD_SAMPLE_M: f32 = 16.0;
 /// Emission per car of traffic flow.
-const CAR_AIR: f32 = 0.1;
-const CAR_NOISE: f32 = 0.5;
+const CAR_AIR: f32 = 0.075;
+const CAR_NOISE: f32 = 0.375;
 /// Share of its traffic's noise that gets past the trees of a tree-lined street (ADR 0062).
 const TREE_NOISE: f32 = 0.5;
 /// Land value a tree-lined street adds to the lots on it, as a share of full value.

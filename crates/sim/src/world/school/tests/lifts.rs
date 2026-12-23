@@ -86,7 +86,7 @@ fn adults_drive_children_to_school_and_bring_them_home() {
     assert!(seen.home_again, "and ride home");
     // Late on, nobody is left in a car or at the school gate.
     let now = crate::clock::clock_at(w.totals.tick, w.cfg.dt).second_of_day;
-    let school_hours = (7 * 3600..20 * 3600).contains(&now);
+    let school_hours = (6 * 3600..20 * 3600).contains(&now);
     for c in children(&w) {
         let i = c as usize;
         let home = w.home_building(c);

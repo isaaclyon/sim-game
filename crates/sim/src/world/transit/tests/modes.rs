@@ -32,8 +32,13 @@ fn far_work(w: &World) -> u32 {
         .unwrap()
 }
 
-/// Sends `c` from home to `to`, and plans the way.
+/// Sends `c` from home to work at `to`, and plans the way.
 fn send(w: &mut World, c: CitizenId, to: u32) {
+    w.citizens.trip_start[c as usize] = w.totals.tick;
+    set_out(w, c, to);
+}
+
+fn set_out(w: &mut World, c: CitizenId, to: u32) {
     w.citizens.destination[c as usize] = Some(to);
     w.citizens.activity[c as usize] = Activity::Work;
     w.start_citizen_trip(c);
@@ -190,7 +195,7 @@ fn a_school_run_goes_by_car_however_slow() {
 /// The wait for the bus from the first stop to the last, seconds.
 fn wait(w: &mut World) -> f32 {
     w.transit.live.clear();
-    w.time_line(0);
+    w.time_line(0, true);
     let line = &w.transit.lines[0];
     let (from, to) = (line[0], line[3]);
     w.wait_and_ride_s(0, from, to).unwrap().0
@@ -273,7 +278,7 @@ fn a_ride_through_a_jam_takes_longer() {
     let (a, b) = (w.transit.lines[0][1], w.transit.lines[0][2]);
     let ride = |w: &mut World| {
         w.transit.live.clear();
-        w.time_line(0);
+        w.time_line(0, true);
         w.wait_and_ride_s(0, a, b).unwrap().1
     };
     let quiet = ride(&mut w);
@@ -295,7 +300,7 @@ fn the_reckoned_drive_and_ride_are_what_quiet_streets_take() {
     let a = w.citizens.agent[c as usize].unwrap() as usize;
     let route = w.agents.path[a].clone();
     w.entering.clear();
-    let reckoned = w.car_s(&route);
+    let reckoned = w.car_s(&route, 0.0);
     w.entering.push(a as u32);
     let start = w.totals.tick;
     while w.citizens.destination[c as usize].is_some() {
@@ -323,13 +328,13 @@ fn owners_differ_in_how_much_slower_a_bus_they_take() {
         // A route repeated until it takes a little less than the bus, or a lot less.
         let route = |w: &mut World, short: f32| {
             let mut route = vec![0];
-            while w.car_s(&route) < bus - short {
+            while w.car_s(&route, 0.0) < bus - short {
                 route.push(0);
             }
             route
         };
         let close = route(&mut w, 45.0);
-        assert!(w.car_s(&close) < bus, "the car is quicker");
+        assert!(w.car_s(&close, 0.0) < bus, "the car is quicker");
         nearly += usize::from(w.leaves_car(c, Some(&close)));
         w.leave_transit(c);
         w.citizens.car_out[i] = true;
@@ -352,4 +357,57 @@ fn a_loaded_town_makes_the_same_choices() {
         loaded.tick();
     }
     assert_eq!(w.state_hash(), loaded.state_hash());
+}
+
+/// Back from their break by bus when the line goes: they still get to work, untimed.
+#[test]
+fn a_line_removed_under_someone_coming_back_from_a_break_leaves_nobody_stuck() {
+    let mut w = settled(5);
+    w.bikeless = true;
+    let to = far_work(&w);
+    let job = w.citizens.job.clone();
+    let c = (adults(&w).into_iter())
+        .find(|&c| job[c as usize] == Some(to))
+        .unwrap_or_else(|| {
+            let c = adults(&w)[0];
+            w.release_job(c);
+            w.citizens.job[c as usize] = Some(to);
+            w.residents.workers[to as usize] += 1;
+            w.residents.employed += 1;
+            c
+        });
+    let i = c as usize;
+    w.citizens.owns_car[i] = false;
+    w.citizens.walk_speed[i] = 0.5;
+    w.citizens.commute[i] = 7;
+    // Not the day's trip to work, so nobody times it.
+    w.citizens.trip_start[i] = u64::MAX;
+    set_out(&mut w, c, to);
+    assert!(w.on_break(c) && w.transit.ride(c).is_some());
+    let aboard = |w: &World| w.transit.buses.iter().any(|b| b.aboard.contains(&c));
+    for _ in 0..30_000 {
+        w.tick();
+        if aboard(&w) {
+            break;
+        }
+    }
+    assert!(aboard(&w), "they got on");
+    let stops: Vec<Point> = (w.transit.lines[0].iter())
+        .map(|&s| w.transit.point(s))
+        .collect();
+    for (x, y) in stops {
+        assert!(w.apply(Command::DeleteRoad { x, y }));
+    }
+    assert!(w.transit.buses.iter().all(|b| b.aboard.is_empty()) || aboard(&w));
+    for _ in 0..30_000 {
+        w.tick();
+        if w.citizens.destination[i].is_none() {
+            break;
+        }
+    }
+    assert_eq!(w.citizens.location[i], to);
+    assert_eq!(w.citizens.commute[i], 7);
+    assert!(w.transit.ride(c).is_none() && w.citizens.due[i] != u64::MAX);
+    let counted = |b: u32| w.citizens.job.iter().filter(|&&j| j == Some(b)).count() as u32;
+    assert_eq!(w.residents.workers[to as usize], counted(to));
 }

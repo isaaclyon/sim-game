@@ -5,7 +5,8 @@ use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
-/// When people leave for work, clock seconds since midnight.
+/// What `Citizens::departure` is drawn from. When people really leave follows from their shift
+/// (ADR 0081).
 pub(crate) const LEAVES: std::ops::Range<u32> = 7 * 3600..9 * 3600;
 
 pub type CitizenId = u32;
@@ -25,11 +26,14 @@ const WALK_SPEED: (f32, f32) = (1.2, 1.6);
 pub enum Activity {
     Home,
     Work,
+    /// Out to a shop, or wherever else people go (ADR 0081).
     Shop,
     /// A child's day at school (ADR 0055).
     School,
     /// An adult driving household children to or from school (ADR 0055).
     SchoolRun,
+    /// Out of work for a break, and back to it afterwards (ADR 0081).
+    Break,
 }
 
 /// How far a citizen got in school (ADR 0055). Ordered: a higher level meets every lower
@@ -57,9 +61,10 @@ pub struct Citizens {
     pub agent: Vec<Option<AgentId>>,
     pub(crate) due: Vec<u64>,
     pub(crate) job_due: Vec<u64>,
-    /// Clock seconds since midnight, stable per-person morning departure.
+    /// How early a person is, as clock seconds within `LEAVES`: places their shift's start
+    /// among those who share it (ADR 0081), and a child's way to school.
     pub departure: Vec<u32>,
-    /// Sim seconds, counted from arrival.
+    /// Sim seconds of a full shift, `World::shift` (ADR 0081).
     pub work_duration: Vec<u32>,
     /// Owns one car, used by nobody else (ADR 0026).
     pub owns_car: Vec<bool>,

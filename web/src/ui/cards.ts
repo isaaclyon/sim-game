@@ -87,8 +87,14 @@ const homeWords = (p: Place) =>
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const surname = (name: string) => name.split(' ').slice(1).join(' ');
 
-/** What each `Activity` is travelling to do: home, work, shop, school, school run. */
-const GOING = ['home', 'to work', 'to the shops', 'to school', 'the children'];
+/** What each `Activity` is travelling to do: home, work, shop, school, school run, a break. */
+const GOING = ['home', 'to work', 'to the shops', 'to school', 'the children', 'out for a break'];
+
+/** A park, plaza or playground: placed, so not among the zones people paint (ADR 0082). */
+const PUBLIC_SPACE = 12;
+const inPark = (p: Place | null) => p?.zone === PUBLIC_SPACE;
+const going = (c: Citizen) =>
+  c.activity === 2 && inPark(c.destination) ? 'to a public space' : GOING[c.activity];
 
 /** `Driving home`, `At work`, `No school seat, home all day`. */
 export function doing(c: Citizen): string {
@@ -97,7 +103,7 @@ export function doing(c: Citizen): string {
   if (c.bus) {
     const leg =
       c.bus === BusLeg.Aboard ? 'On' : c.bus === BusLeg.Waiting ? 'Waiting for' : 'Walking to';
-    return `${leg} the bus ${GOING[c.activity]}`;
+    return `${leg} the bus ${going(c)}`;
   }
   if (c.destination) {
     const how = c.onFoot
@@ -107,7 +113,7 @@ export function doing(c: Citizen): string {
         : c.driving
           ? 'Driving'
           : 'About to drive';
-    return `${how} ${GOING[c.activity]}`;
+    return `${how} ${going(c)}`;
   }
   if (c.child && !c.school && c.activity === 0) return 'No school seat, home all day';
   const at = c.location ? place(c.location) : null;
@@ -115,9 +121,10 @@ export function doing(c: Citizen): string {
   return [
     'At home',
     at ? `At work, ${at}` : 'At work',
-    'Out shopping',
+    inPark(c.location) ? 'Out in a public space' : 'Out shopping',
     'At school',
     'Waiting at the school door',
+    'On a break from work',
   ][c.activity];
 }
 

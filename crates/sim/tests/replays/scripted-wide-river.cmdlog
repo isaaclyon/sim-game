@@ -15,4 +15,4 @@ wide-river 60 60
 600 road -260 4450 -260 4350 street
 600 fill -330 4400 residential-low
 end 24000
-expect hash 02de63b613a5620c population 57 buildings 30 trips 94
+expect hash 8f3d5eec67b6029b population 51 buildings 30 trips 80

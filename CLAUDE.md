@@ -205,8 +205,8 @@ report a small bug than wait for a polished one.
   and hashed (save version 12), and surfaced through the Schools data view, the school
   inspector card, citizen schooling lines and the population panel's education rows. An enrolled
   child walks to school between 7:30 and 8:00 (or gets a lift from a household adult with a car
-  when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
-  home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
+  when past walking reach: `Activity::SchoolRun`), stays until about 14:30 and goes home, some by
+  way of a shop or a park: citizen `activity` 3 = school, 5 = out of work for a break (ADR 0081). `Sim.prices` lists `[cost, upkeep]`
   for pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses), then
   every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order.
   `Sim.utility_facts` adds `[inland pump output, river pump output, tower capacity, battery night hours]`
