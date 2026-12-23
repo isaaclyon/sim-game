@@ -7,13 +7,14 @@ use std::fmt::Write;
 use crate::road::{Layout, Strip, StripKind};
 
 pub(super) const WORD: &str = "design";
-const KINDS: [(StripKind, &str); 6] = [
+const KINDS: [(StripKind, &str); 7] = [
     (StripKind::Car, "car"),
     (StripKind::Bus, "bus"),
     (StripKind::Bike, "bike"),
     (StripKind::Trees, "trees"),
     (StripKind::Median, "median"),
     (StripKind::Barrier, "barrier"),
+    (StripKind::Sidewalk, "sidewalk"),
 ];
 
 pub(super) fn text(layout: &Layout) -> String {

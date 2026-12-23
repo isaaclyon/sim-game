@@ -22,6 +22,7 @@ import {
 } from '../road-designs';
 import {
   barer,
+  between,
   faultText,
   flip,
   freeName,
@@ -32,8 +33,10 @@ import {
   plainName,
   STRIP_NAMES,
   sameLayout,
+  withoutWalks,
+  withWalks,
 } from './design-edits';
-import { ADD_TIPS, stripButton } from './design-strip';
+import { ADD_TIPS, pickedStrip, stripButton, usualWalk } from './design-strip';
 import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
@@ -222,7 +225,7 @@ export class RoadDesigner {
     const at = this.selected;
     const add = Number(e.key) - 1;
     if (e.key === 'Enter' && !(e.target as HTMLElement | null)?.closest?.('button')) this.keep();
-    else if (add >= 0 && add < STRIP_NAMES.length) this.add(add as StripKind);
+    else if (add >= 0 && add < StripKind.Sidewalk) this.add(add as StripKind);
     else if (at === null) return false;
     else if (e.key === 'ArrowLeft') this.put(move(this.layout.strips, at, at - 1));
     else if (e.key === 'ArrowRight') this.put(move(this.layout.strips, at, at + 1));
@@ -295,7 +298,9 @@ export class RoadDesigner {
   }
 
   private remove(at: number) {
-    const strips = this.layout.strips.filter((_, i) => i !== at);
+    const { strips: all } = this.layout;
+    if (all[at].kind === StripKind.Sidewalk) return this.put([withoutWalks(all), 0]);
+    const strips = all.filter((_, i) => i !== at);
     this.put([strips, Math.min(at, strips.length - 1)]);
   }
 
@@ -363,11 +368,13 @@ export class RoadDesigner {
         },
       ),
     );
-    const walk = { class: 'walk', 'aria-hidden': 'true' };
-    const kerbs = [0, 1].map(() => h('div', walk, h('span', {}, 'Pavement')));
     const focused = this.road.contains(document.activeElement);
     const buttons = strips.map((_, i) => this.strip(i));
-    this.road.replaceChildren(kerbs[0], ...buttons, kerbs[1]);
+    const usual = strips.length === withoutWalks(strips).length;
+    const kerbs = usual
+      ? [false, true].map((right) => usualWalk(right, () => this.ownWalks(right)))
+      : [];
+    this.road.replaceChildren(...kerbs.slice(0, 1), ...buttons, ...kerbs.slice(1));
     this.pave();
     if (focused && this.selected !== null) buttons[this.selected]?.focus();
     for (const [i, b] of [...this.ranks.children].entries())
@@ -375,6 +382,14 @@ export class RoadDesigner {
     this.showPicked();
     this.forget.hidden = !this.mine;
     this.back.hidden = !this.replaced;
+  }
+
+  /** Gives both sidewalks the width they have now, for the player to change this one. */
+  private ownWalks(right: boolean) {
+    const [least, , most] = this.widths.subarray(3 * StripKind.Sidewalk);
+    const now = Math.floor((10 * (this.quote?.pavement ?? 2)) / STEP + 0.01) * STEP;
+    const strips = withWalks(this.layout.strips, Math.min(Math.max(now, least), most));
+    this.put([strips, right ? strips.length - 1 : 0]);
   }
 
   private strip(i: number) {
@@ -396,6 +411,8 @@ export class RoadDesigner {
 
   /** Moves a strip along with the pointer, trading places as it passes its neighbours. */
   private drag(down: PointerEvent, from: number) {
+    const [lo, hi] = between(this.layout.strips);
+    if (this.layout.strips[from].kind === StripKind.Sidewalk) return;
     let at = from;
     let dragging = false;
     const moved = (e: PointerEvent) => {
@@ -404,9 +421,8 @@ export class RoadDesigner {
       const boxes = [...this.road.querySelectorAll('.strip')].map((b) => b.getBoundingClientRect());
       const own = boxes[at].width;
       // Past the middle of where a neighbour would stand after the trade, so it never flickers.
-      while (at > 0 && e.clientX < boxes[at - 1].left + own) at = this.shift(at, at - 1, boxes);
-      while (at < boxes.length - 1 && e.clientX > boxes[at + 1].right - own)
-        at = this.shift(at, at + 1, boxes);
+      while (at > lo && e.clientX < boxes[at - 1].left + own) at = this.shift(at, at - 1, boxes);
+      while (at < hi && e.clientX > boxes[at + 1].right - own) at = this.shift(at, at + 1, boxes);
     };
     const up = () => {
       removeEventListener('pointermove', moved);
@@ -430,43 +446,21 @@ export class RoadDesigner {
     const at = this.selected;
     const s = at === null ? undefined : this.layout.strips[at];
     if (at === null || !s) {
-      this.picked.replaceChildren(h('span', {}, 'Click a lane to change it, or drag it aside.'));
+      this.picked.replaceChildren(
+        h('span', {}, 'Click a lane or sidewalk to change it. Drag a lane to move it.'),
+      );
       return;
     }
-    const button = (label: string, tip: string, key: string, on: boolean, act: () => void) => {
-      const b = h('button', { type: 'button', 'data-tip': tooltip(label, tip, key) }, label);
-      b.disabled = !on;
-      b.onclick = act;
-      return b;
-    };
     const { strips } = this.layout;
     const [least, , most] = this.widths.subarray(3 * s.kind, 3 * s.kind + 3);
+    const [lo, hi] = between(strips);
     this.picked.replaceChildren(
-      h('strong', {}, `${STRIP_NAMES[s.kind]}, ${s.width / 10} m`),
-      button('◄ Move', 'One place to the left.', '←', at > 0, () =>
-        this.put(move(strips, at, at - 1)),
-      ),
-      button('Move ►', 'One place to the right.', '→', at < strips.length - 1, () =>
-        this.put(move(strips, at, at + 1)),
-      ),
-      button('Flip', 'Traffic goes the other way, on that side.', 'F', !divides(s.kind), () =>
-        this.flip(at),
-      ),
-      button(
-        'Narrower',
-        'Changes only how the road looks and the room it takes.',
-        '-',
-        s.width > least,
-        () => this.resize(at, -STEP),
-      ),
-      button(
-        'Wider',
-        'Changes only how the road looks and the room it takes.',
-        '+',
-        s.width < most,
-        () => this.resize(at, STEP),
-      ),
-      button('Remove', 'Takes it off this road.', 'Delete', true, () => this.remove(at)),
+      ...pickedStrip(s, [at > lo, at < hi], [s.width > least, s.width < most], {
+        move: (by) => this.put(move(strips, at, at + by)),
+        flip: () => this.flip(at),
+        resize: (by) => this.resize(at, by * STEP),
+        remove: () => this.remove(at),
+      }),
     );
   }
 
@@ -482,6 +476,8 @@ export class RoadDesigner {
     if (!q) return;
     this.pave();
     const metres = (m: number) => `${Math.round(m * 10) / 10}`;
+    for (const el of this.road.querySelectorAll('.walk small'))
+      el.textContent = `${metres(q.pavement)} m`;
     this.width.textContent = `${metres(q.width)} of ${metres(q.room)} m between the pavements. ↑ is the way you draw it.`;
     const refused = faultText(q);
     this.fault.hidden = !refused;

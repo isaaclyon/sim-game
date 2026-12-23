@@ -6,6 +6,11 @@ use crate::zone::Zone;
 
 /// Homes along one side of a town of `class` roads and work along the other, 720 m away.
 pub(super) fn town(class: RoadClass, seed: u64) -> World {
+    town_of(seed, |_| class)
+}
+
+/// The same of a class `pick` may have to make first.
+pub(super) fn town_of(seed: u64, pick: impl FnOnce(&mut World) -> RoadClass) -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -17,6 +22,7 @@ pub(super) fn town(class: RoadClass, seed: u64) -> World {
     );
     w.treasury.balance = 10_000_000;
     w.sync_roads();
+    let class = pick(&mut w);
     if class != RoadClass::Street {
         for k in 0..32 {
             for (x, y) in [

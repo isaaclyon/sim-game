@@ -1,8 +1,8 @@
 // One strip of the road on the design screen, and what each kind of strip is for (ADR 0084).
-import type { Strip } from '../protocol-designs.ts';
+import { type Strip, StripKind } from '../protocol-designs.ts';
 import { divides } from '../road-designs.ts';
 import { STRIP_NAMES } from './design-edits.ts';
-import { h } from './dom.ts';
+import { h, tooltip } from './dom.ts';
 
 /** Tooltips of the buttons that add a strip, by `StripKind`. */
 export const ADD_TIPS = [
@@ -35,4 +35,60 @@ export function stripButton(strips: Strip[], i: number): HTMLElement {
     h('span', { 'aria-hidden': 'true' }, name),
     h('small', { 'aria-hidden': 'true' }, `${s.width / 10} m`),
   );
+}
+
+/** A pavement that fills what the lanes leave; `set` gives it a width of its own. */
+export function usualWalk(right: boolean, set: () => void): HTMLElement {
+  const name = `${right ? 'Right' : 'Left'} sidewalk`;
+  const tip = tooltip(name, 'Click to set its width. The other side can differ.');
+  const b = h(
+    'button',
+    { type: 'button', class: 'walk', 'aria-label': name, 'data-tip': tip },
+    h('span', { 'aria-hidden': 'true' }, 'Sidewalk'),
+    h('small', { 'aria-hidden': 'true' }),
+  );
+  b.onclick = set;
+  return b;
+}
+
+/** What can be done to the strip picked. */
+export interface StripActs {
+  move(by: number): void;
+  flip(): void;
+  resize(by: number): void;
+  remove(): void;
+}
+
+/** The picked strip's name and buttons. `moves` left and right, `sizes` down and up. */
+export function pickedStrip(
+  { kind, width }: Strip,
+  moves: [boolean, boolean],
+  sizes: [boolean, boolean],
+  act: StripActs,
+): HTMLElement[] {
+  const button = (label: string, tip: string, key: string, on: boolean, run: () => void) => {
+    const b = h('button', { type: 'button', 'data-tip': tooltip(label, tip, key) }, label);
+    b.disabled = !on;
+    b.onclick = run;
+    return b;
+  };
+  const walk = kind === StripKind.Sidewalk;
+  const look = walk
+    ? 'People spread over its width. The ground beside the road goes by the wider side.'
+    : 'Changes only how the road looks and the room it takes.';
+  const lane = [
+    button('◄ Move', 'One place to the left.', '←', moves[0], () => act.move(-1)),
+    button('Move ►', 'One place to the right.', '→', moves[1], () => act.move(1)),
+    button('Flip', 'Traffic goes the other way, on that side.', 'F', !divides(kind), act.flip),
+  ];
+  const [label, tip] = walk
+    ? ['Usual width', 'Both sidewalks fill what the lanes leave again.']
+    : ['Remove', 'Takes it off this road.'];
+  return [
+    h('strong', {}, `${STRIP_NAMES[kind]}, ${width / 10} m`),
+    ...(walk ? [] : lane),
+    button('Narrower', look, '-', sizes[0], () => act.resize(-1)),
+    button('Wider', look, '+', sizes[1], () => act.resize(1)),
+    button(label, tip, 'Delete', true, act.remove),
+  ];
 }

@@ -128,7 +128,10 @@ impl Junctions {
             return Verdict::Red;
         }
 
-        if let Some(verdict) = self.yield_to_walkers(net, lane, next) {
+        if let Some(verdict) = self
+            .yield_to_walkers(net, lane, next)
+            .or_else(|| self.yield_to_riders(net, from, to))
+        {
             return verdict;
         }
 

@@ -3,11 +3,11 @@
 //!
 //! An arm is named by the lane that leaves the junction along it.
 
-use std::f32::consts::PI;
+use std::f32::consts::{PI, TAU};
 
 use super::reserve::under_way;
-use super::{Control, Junctions, Turn, Verdict, reverse, ticks, wrap};
-use crate::agents::Agents;
+use super::{ANGLE_PER_M, Control, Junctions, Turn, Verdict, reverse, ticks, wrap};
+use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
 
@@ -35,14 +35,48 @@ pub enum StepOff {
 }
 
 /// Which roads someone crosses: all of them, or for a left turn those before or after the corner.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Leg {
     pub from: LaneId,
     pub to: LaneId,
     pub second: bool,
+    /// Where the way over starts and ends on the junction circle, for a rider whose bike lane
+    /// has tracks outside it on either road. Others stay outside the cars beside them, and the
+    /// arms say all.
+    pub path: Option<[f32; 2]>,
 }
 
 impl Junctions {
+    /// The way a rider goes on this part of a turn, if a bike lane inside the road is on it.
+    pub fn ride(&self, net: &RoadNetwork, from: LaneId, to: LaneId, second: bool) -> Leg {
+        let (a, b) = (net.side(from), net.side(to));
+        let path = (a.bike_inside || b.bike_inside).then(|| {
+            let start = wrap(self.arrive[from as usize] + ANGLE_PER_M * a.rider_m());
+            let end = wrap(self.departure[to as usize] - ANGLE_PER_M * b.rider_m() + TAU);
+            let left = to != reverse(from) && self.turn(from, to) == Turn::Left;
+            // Left turns go by the corner across the road, between the two kerbs.
+            let corner = wrap(start + wrap(end - start) / 2.0);
+            match (left, second) {
+                (false, _) => [start, end],
+                (true, false) => [start, corner],
+                (true, true) => [corner, end],
+            }
+        });
+        Leg {
+            from,
+            to,
+            second,
+            path,
+        }
+    }
+
+    /// Whether a car from `from` to `to` drives over a rider's way through the junction.
+    fn cuts([start, end]: [f32; 2], from: f32, to: f32) -> bool {
+        let arc = wrap(end - start);
+        let inside = |x: f32| wrap(x - start) < arc;
+        inside(from) != inside(to)
+    }
+
     /// The arms of the junction that `leg` goes across.
     fn arms<'a>(&'a self, net: &'a RoadNetwork, leg: Leg) -> impl Iterator<Item = LaneId> + 'a {
         let node = net.lane_to[leg.from as usize];
@@ -69,9 +103,10 @@ impl Junctions {
         })
     }
 
-    /// Whether `leg` goes across any road at all.
+    /// Whether cars may drive across `leg`.
+    #[cfg(test)]
     pub fn crosses(&self, net: &RoadNetwork, leg: Leg) -> bool {
-        self.arms(net, leg).next().is_some()
+        leg.path.is_some() || self.arms(net, leg).next().is_some()
     }
 
     /// Forgets who is in the way of cars, before walkers move.
@@ -79,6 +114,7 @@ impl Junctions {
         for lane in self.walked.drain(..) {
             self.on_foot[lane as usize] = false;
         }
+        self.ridden.clear();
         self.on_foot.resize(self.stop.len(), false);
     }
 
@@ -91,6 +127,9 @@ impl Junctions {
             self.on_foot[lane as usize] = true;
         }
         self.walked = walked;
+        if let Some(path) = leg.path {
+            self.ridden.push((net.lane_to[leg.from as usize], path));
+        }
     }
 
     /// Whether someone who has `waited` at the kerb may start on `leg` now. Without a light
@@ -108,9 +147,31 @@ impl Junctions {
     ) -> StepOff {
         let node = net.lane_to[leg.from as usize];
         let mut answer = StepOff::Go;
+        if let Some(path) = leg.path
+            && self.control[node as usize] != Control::None
+        {
+            let over = |from: Track, b: AgentId| {
+                let to = self.next_track(net, traffic, agents, b, dt);
+                to.is_some_and(|to| Self::cuts(path, self.chord_start(from), self.chord_end(to)))
+            };
+            if self.car_first(net, traffic, agents, node, over, waited, dt) {
+                return StepOff::Wait;
+            }
+            let taken = self.crossings[node as usize].iter().any(|c| {
+                let [from, to] = c.ends();
+                Self::cuts(path, self.chord_start(from), self.chord_end(to))
+                    && (c.until > tick || under_way(net, traffic, agents, [from, to]))
+            });
+            if taken {
+                answer = StepOff::Next;
+            }
+        }
         for arm in self.arms(net, leg) {
             let over = |from: LaneId, to: LaneId| to == arm || from == reverse(arm);
-            if self.car_first(net, traffic, agents, node, over, waited, dt) {
+            let car_over = |from: Track, b: AgentId| {
+                agents.next_lanes(b)[0].is_some_and(|to| over(from.lane, to))
+            };
+            if self.car_first(net, traffic, agents, node, car_over, waited, dt) {
                 return StepOff::Wait;
             }
             let taken = self.crossings[node as usize].iter().any(|c| {
@@ -131,7 +192,7 @@ impl Junctions {
         traffic: &Traffic,
         agents: &Agents,
         node: NodeId,
-        over: impl Fn(LaneId, LaneId) -> bool,
+        over: impl Fn(Track, AgentId) -> bool,
         waited: u16,
         dt: f32,
     ) -> bool {
@@ -150,12 +211,10 @@ impl Junctions {
             let Some(b) = traffic.waiting(track, agents) else {
                 return false;
             };
-            let Some(next) = agents.next_lanes(b)[0] else {
-                return false;
-            };
+            let id = b;
             let (b, speed) = (b as usize, agents.speed[b as usize]);
             let left = self.stop[lane] - agents.pos[b];
-            over(track.lane, next)
+            over(track, id)
                 && if light {
                     left < AT_LINE
                 } else if speed > ROLLING {
@@ -164,6 +223,20 @@ impl Junctions {
                     agents.stuck_ticks[b] > waited
                 }
         })
+    }
+
+    /// The same about riders on a bike lane inside the road, whose way crosses the car's.
+    pub(super) fn yield_to_riders(
+        &self,
+        net: &RoadNetwork,
+        from: Track,
+        to: Track,
+    ) -> Option<Verdict> {
+        let node = net.lane_to[from.lane as usize];
+        let (start, end) = (self.chord_start(from), self.chord_end(to));
+        let crossed =
+            (self.ridden.iter()).any(|&(n, path)| n == node && Self::cuts(path, start, end));
+        crossed.then(|| self.give_way(node, from.lane, to.lane))
     }
 
     /// What a car going `from` → `to` does about people crossing in its way, if there are any.
@@ -177,9 +250,14 @@ impl Junctions {
         if !on(reverse(from)) && !on(to) {
             return None;
         }
-        let node = net.lane_to[from as usize] as usize;
-        // At a light they are soon gone, and turning left has a light of its own to wait for.
-        let light = self.control[node] == Control::Signal && self.turn(from, to) != Turn::Left;
-        Some(if light { Verdict::Red } else { Verdict::Wait })
+        let node = net.lane_to[from as usize];
+        Some(self.give_way(node, from, to))
+    }
+
+    /// At a light they are soon gone, and turning left has a light of its own to wait for.
+    fn give_way(&self, node: NodeId, from: LaneId, to: LaneId) -> Verdict {
+        let light =
+            self.control[node as usize] == Control::Signal && self.turn(from, to) != Turn::Left;
+        if light { Verdict::Red } else { Verdict::Wait }
     }
 }

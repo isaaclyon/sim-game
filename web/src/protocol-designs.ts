@@ -24,7 +24,16 @@ export type Preset = (typeof RoadClass)[keyof typeof RoadClass];
 export type RoadClass = number;
 
 /** What lies side by side on a road, matching the sim's `StripKind`. */
-export const StripKind = { Car: 0, Bus: 1, Bike: 2, Trees: 3, Median: 4, Barrier: 5 } as const;
+export const StripKind = {
+  Car: 0,
+  Bus: 1,
+  Bike: 2,
+  Trees: 3,
+  Median: 4,
+  Barrier: 5,
+  /** The pavement of one side: both ends of a layout, or neither. */
+  Sidewalk: 6,
+} as const;
 export type StripKind = (typeof StripKind)[keyof typeof StripKind];
 
 /** `back` strips carry traffic towards the start of the road; dividers ignore it. */
@@ -35,7 +44,7 @@ export interface Strip {
   width: number;
 }
 
-/** What lies between the pavements, left to right along the road, and its rank. */
+/** What lies side by side, left to right along the road, and its rank. */
 export interface Layout {
   main: boolean;
   strips: Strip[];
@@ -50,11 +59,12 @@ export const Fault = {
   Crossed: 4,
   BusAlone: 5,
   BusInside: 6,
-  BikeInside: 7,
   TwoBikeLanes: 8,
   StripWidth: 9,
   TooManyStrips: 10,
   TooManyDesigns: 11,
+  WalkTooWide: 13,
+  WalkPlace: 14,
 } as const;
 export type Fault = (typeof Fault)[keyof typeof Fault];
 
@@ -68,6 +78,7 @@ export const Note = {
   BikesOneSide: 32,
   SingleFile: 64,
   Uneven: 128,
+  BikesInside: 256,
 } as const;
 
 export interface DesignQuote {
@@ -82,7 +93,7 @@ export interface DesignQuote {
   upkeep: number;
   /** `Note` bits. */
   notes: number;
-  /** Metres of pavement on each side. */
+  /** Metres of pavement on each side of a layout without sidewalk strips. */
   pavement: number;
 }
 
@@ -99,9 +110,9 @@ export type DesignMessage =
    * Every design by number, sent after each `cityReset`, before `roads`, and when one is added,
    * renamed or hidden. `layouts` is `[main, hidden, n, then kind, back, width per strip]` each.
    * A road's class in every message is 16 plus twice its design's number, plus 1 if it runs
-   * against the way it was designed. `sections` is `[half, kerb, n, then left per strip]` each:
-   * centimetres from the middle to the edges of the asphalt and of the pavement, and each
-   * strip's left edge right of the middle, looking along the layout (ADR 0089).
+   * against the way it was designed. `sections` is `[half, left, right, n, then left per
+   * strip]` each: centimetres from the middle to the edge of the asphalt and to the outer edges
+   * of the left and right pavements, and each strip's left edge right of the middle, looking along the layout (ADR 0089).
    */
   | { type: 'designs'; layouts: Uint8Array; names: string[]; sections: Int16Array }
   /** Presets to start from, packed like `designs`, by `RoadClass`; empty for one without.

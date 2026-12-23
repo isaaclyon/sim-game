@@ -250,8 +250,7 @@ fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() 
 }
 
 /// Times a moving car runs over someone crossing a road, by where both are drawn.
-fn run_over(class: RoadClass) -> (u32, u32, u64, u64) {
-    let mut w = cycling::town(class, 3);
+pub(super) fn run_over(mut w: World) -> (u32, u32, u64, u64) {
     w.spawn_agents(500);
     let (mut hits, mut crossed) = (0, 0);
     for _ in 0..40_000 {
@@ -290,7 +289,7 @@ fn run_over(class: RoadClass) -> (u32, u32, u64, u64) {
 #[test]
 fn cars_do_not_drive_over_people_crossing() {
     for class in [RoadClass::Main, RoadClass::Street] {
-        let (hits, crossed, stuck, trips) = run_over(class);
+        let (hits, crossed, stuck, trips) = run_over(cycling::town(class, 3));
         // Without either giving way it was 143 with main roads and 236 with streets.
         assert!(hits <= 5, "{class:?}: {hits}");
         assert_eq!(stuck, 0, "{class:?}");

@@ -11,11 +11,17 @@ export const isMain = (cls: number): boolean =>
 /** From the middle to the edge of the asphalt, metres. */
 export const roadHalfWidth = (cls: number): number => (sectionOf(cls) ?? sectionOf(0))?.half ?? 0;
 
-/** From the middle to the outer edge of the pavement. */
-export const roadKerb = (cls: number): number => (sectionOf(cls) ?? sectionOf(0))?.kerb ?? 0;
+/** From the middle to the outer edge of the pavement on the left, looking along the road, or on
+ * the right. */
+const edge = (cls: number, left: boolean): number =>
+  (sectionOf(cls) ?? sectionOf(0))?.[left ? 'leftEdge' : 'rightEdge'] ?? 0;
 
-/** `extra` metres outside the asphalt of a preset, and as far across a design's pavement. */
-export const beyond = (cls: number, extra: number): number => {
+/** The same on the side where it lies farther out. */
+export const roadKerb = (cls: number): number => Math.max(edge(cls, true), edge(cls, false));
+
+/** `extra` metres outside the asphalt of a preset, and as far across a design's pavement on the
+ * left or right side of the road. */
+export const beyond = (cls: number, extra: number, left: boolean): number => {
   const half = roadHalfWidth(cls);
-  return extra ? half + (extra * (roadKerb(cls) - half)) / SIDEWALK : half;
+  return extra ? half + (extra * (edge(cls, left) - half)) / SIDEWALK : half;
 };

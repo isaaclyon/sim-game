@@ -148,6 +148,10 @@ pub struct Junctions {
     on_foot: Vec<bool>,
     #[serde(skip)]
     walked: Vec<LaneId>,
+    /// The ways of riders from or onto a bike lane inside the road, by junction (`Leg::path`).
+    /// Worked out with `walked`, not saved.
+    #[serde(skip)]
+    ridden: Vec<(NodeId, [f32; 2])>,
     /// Signalised nodes in id order.
     signals: Vec<NodeId>,
 }

@@ -5,7 +5,7 @@
 //! What driving, drawing and money need to know of a layout is worked out once (`Facts`) and
 //! travels inside `RoadClass::Custom`, so nothing reads strips while cars move.
 
-use super::section::{Place, Section, Side};
+use super::section::{Place, Section, Side, WIDE_KERB};
 use super::{MAX_TRACKS, RoadClass};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
@@ -25,6 +25,8 @@ pub const NOTE_BUSES: u16 = 16;
 pub const NOTE_BIKES_ONE_SIDE: u16 = 32;
 /// One lane for cars some way, where all wait behind one that turns.
 pub const NOTE_SINGLE_FILE: u16 = 64;
+/// A bike lane has lanes for cars or buses outside it, which cross it at junctions.
+pub const NOTE_BIKES_INSIDE: u16 = 256;
 /// The sides differ, so the way it is drawn matters.
 pub const NOTE_UNEVEN: u16 = 128;
 
@@ -39,25 +41,29 @@ pub enum StripKind {
     Trees = 3,
     Median = 4,
     Barrier = 5,
+    /// The pavement of one side, at the end of the list. Without any, pavements fill what the
+    /// lanes leave of a street's or a main road's ground.
+    Sidewalk = 6,
 }
 
 impl StripKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Car,
         Self::Bus,
         Self::Bike,
         Self::Trees,
         Self::Median,
         Self::Barrier,
+        Self::Sidewalk,
     ];
 
     pub fn from_u8(v: u8) -> Option<Self> {
         Self::ALL.get(v as usize).copied()
     }
 
-    /// Nobody travels on it.
+    /// Nothing drives or rides on it.
     pub fn divides(self) -> bool {
-        matches!(self, Self::Trees | Self::Median | Self::Barrier)
+        !matches!(self, Self::Car | Self::Bus | Self::Bike)
     }
 
     /// Narrowest, usual and widest, decimetres.
@@ -69,6 +75,7 @@ impl StripKind {
             Self::Trees => [10, 14, 30],
             Self::Median => [6, 10, 30],
             Self::Barrier => [4, 4, 8],
+            Self::Sidewalk => [20, 20, 60],
         }
     }
 }
@@ -105,8 +112,7 @@ pub enum Fault {
     BusAlone = 5,
     /// A bus lane that is not the outermost lane of its direction.
     BusInside = 6,
-    /// A bike lane with lanes for cars or buses outside it.
-    BikeInside = 7,
+    // 7 was a bike lane inside the road.
     TwoBikeLanes = 8,
     /// A strip too narrow or too wide for its kind, or not in steps of 20 centimetres.
     StripWidth = 9,
@@ -115,6 +121,10 @@ pub enum Fault {
     Full = 11,
     /// Designs wait for the town (ADR 0059).
     Village = 12,
+    /// The edge of a sidewalk would lie farther from the middle than a main road's.
+    WalkTooWide = 13,
+    /// Sidewalks belong at both edges of a road, or neither is given.
+    WalkPlace = 14,
 }
 
 /// What a layout means, from its strips alone.
@@ -209,6 +219,7 @@ impl Layout {
             ),
             (sides.iter().any(|s| cars(s) == 1), NOTE_SINGLE_FILE),
             (!f.even, NOTE_UNEVEN),
+            (sides.iter().any(|s| s.bike_inside), NOTE_BIKES_INSIDE),
         ]
         .into_iter()
         .fold(0, |bits, (on, bit)| if on { bits | bit } else { bits })
@@ -244,6 +255,14 @@ impl Layout {
                 return at(Fault::StripWidth, i);
             }
         }
+        let walks = |s: &Strip| s.kind == StripKind::Sidewalk;
+        let last = self.strips.len().saturating_sub(1);
+        if self.strips.iter().any(walks)
+            && let Some(i) =
+                (0..=last).find(|&i| walks(&self.strips[i]) != (last > 0 && (i == 0 || i == last)))
+        {
+            return at(Fault::WalkPlace, i);
+        }
         let travel = |i: &usize| !self.strips[*i].kind.divides();
         let order: Vec<usize> = (0..self.strips.len()).filter(travel).collect();
         let strip = |i: usize| self.strips[i];
@@ -261,12 +280,11 @@ impl Layout {
             if back {
                 way.reverse();
             }
-            let (mut lanes, mut bus, mut bike) = (0, None, None);
+            let (mut lanes, mut bus, mut bike) = (0, None, false);
             for i in way {
                 match strip(i).kind {
-                    StripKind::Bike if bike.is_some() => return at(Fault::TwoBikeLanes, i),
-                    StripKind::Bike => bike = Some(i),
-                    _ if let Some(b) = bike => return at(Fault::BikeInside, b),
+                    StripKind::Bike if bike => return at(Fault::TwoBikeLanes, i),
+                    StripKind::Bike => bike = true,
                     _ if lanes == MAX_TRACKS => return at(Fault::TooManyLanes, i),
                     kind => {
                         if let Some(b) = bus {
@@ -286,6 +304,13 @@ impl Layout {
         if self.width_dm() > WIDE_DM {
             return Err((Fault::TooWide, None));
         }
+        let room = (WIDE_KERB / 10) as u32 - self.width_dm() / 2;
+        if let Some(i) = (0..=last).find(|&i| {
+            let s = self.strips[i];
+            walks(&s) && u32::from(s.width) > room
+        }) {
+            return at(Fault::WalkTooWide, i);
+        }
         Ok(())
     }
 
@@ -299,6 +324,8 @@ impl Layout {
                 StripKind::Bike => 4,
                 StripKind::Trees => 6,
                 StripKind::Median | StripKind::Barrier => 2,
+                // $2.50 for each metre beyond the usual two.
+                StripKind::Sidewalk => (u16::from(s.width) - 20) / 2,
             })
             .sum();
         if section.is_one_way() {

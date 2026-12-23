@@ -44,6 +44,8 @@ pub struct Along {
     pub side: f32,
     /// The tightest it can turn, metres; walkers turn on the spot.
     radius: f32,
+    /// How far right of the middle they wait half way round a left turn. Cars do not.
+    corner: f32,
 }
 
 impl Along {
@@ -52,6 +54,7 @@ impl Along {
             lane: track.lane,
             side: net.side(track.lane).track_m(track.index),
             radius: TIGHTEST,
+            corner: 0.0,
         }
     }
 
@@ -61,20 +64,22 @@ impl Along {
             lane,
             side: net.side(lane).rider_m(),
             radius: 0.0,
+            corner: net.side(lane).corner_m(),
         }
     }
 
     /// `who` is any number that stays with the walker: on a pedestrian street it spreads them
-    /// over their half (ADR 0068).
+    /// over their half (ADR 0068), and over a sidewalk wider than usual.
     pub fn walking(net: &RoadNetwork, lane: LaneId, who: u32) -> Self {
         let side = match net.lane_class(lane) {
             RoadClass::Pedestrian => 1.4 + (who % 7) as f32 * 0.6,
-            class => class.section().walker_m(),
+            _ => net.side(lane).walker_m(who),
         };
         Self {
             lane,
             side,
             radius: 0.0,
+            corner: side,
         }
     }
 }
@@ -144,6 +149,8 @@ impl Curve {
         );
         let angle = (h1 - h0 + PI).rem_euclid(TAU) - PI;
         let corner = (a.radius == 0.0 && (CORNER_FROM..CORNER_TO).contains(&angle)).then(|| {
+            let p0 = net.lane_point(a.lane, from, a.corner);
+            let p3 = net.lane_point(b.lane, after, b.corner);
             let across = (p3.0 - p0.0) * h1.sin() - (p3.1 - p0.1) * h1.cos();
             // Off the first kerb, where they wait for the other light, and not off down the
             // road where the two meet at a sharp angle.

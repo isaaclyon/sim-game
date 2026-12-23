@@ -175,6 +175,10 @@ function meet(a: Arm, oa: number, b: Arm, ob: number): [number, number] | null {
   return [sa, sb];
 }
 
+/** How far out an arm's left or right edge lies, `extra` metres outside its asphalt. */
+export const armEdge = (a: Arm, extra: number, left: boolean) =>
+  beyond(a.cls, extra, left === a.pieces[0].outward);
+
 /** The corners between arms whose edges lie `extra` metres outside their asphalt. */
 export function cornersOf(arms: Arm[], extra: number): Corner[] {
   return arms.map((a, i) => {
@@ -191,7 +195,7 @@ export function cornersOf(arms: Arm[], extra: number): Corner[] {
       }
       return open;
     }
-    const at = meet(a, beyond(a.cls, extra), b, beyond(b.cls, extra));
+    const at = meet(a, armEdge(a, extra, true), b, armEdge(b, extra, false));
     // At a very sharp angle, or with the next junction close by, they part farther out than
     // this junction goes.
     if (!at || at[0] > a.length || at[1] > b.length)
@@ -215,7 +219,7 @@ export function outline({ x, z, arms, corners }: Junction, extra: number): Pt[] 
   arms.forEach((a, i) => {
     const b = arms[(i + 1) % arms.length];
     const { open, at, round } = around[i];
-    const [ha, hb] = [beyond(a.cls, extra), beyond(b.cls, extra)];
+    const [ha, hb] = [armEdge(a, extra, true), armEdge(b, extra, false)];
     const n = arms.length;
     if (!open) {
       const p = along(a, at[0] + round, ha);

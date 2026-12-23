@@ -35,9 +35,9 @@ const LANES: Record<Preset, Strip[]> = {
 const KINDS = ['car', 'own-bus', 'own-bike', 'bed', 'median', 'barrier'];
 
 /** A design's strips, as wide as they are on the ground, each lane with its arrow. */
-function designLanes({ strips, half, kerb }: Look): HTMLElement {
+function designLanes({ strips, half, leftEdge, rightEdge }: Look): HTMLElement {
   const wide = (metres: number) => `flex: ${metres} 1 0`;
-  const walk = () => h('i', { class: 'own-kerb', style: wide(kerb - half) });
+  const walk = (edge: number) => h('i', { class: 'own-kerb', style: wide(edge - half) });
   const cells = strips.map((s, i) => {
     const before = strips[i - 1];
     const lane = s.kind <= StripKind.Bike;
@@ -50,7 +50,13 @@ function designLanes({ strips, half, kerb }: Look): HTMLElement {
       style: wide(s.left - s.right),
     });
   });
-  return h('span', { class: 'lanes own', 'aria-hidden': 'true' }, walk(), ...cells, walk());
+  return h(
+    'span',
+    { class: 'lanes own', 'aria-hidden': 'true' },
+    walk(leftEdge),
+    ...cells,
+    walk(rightEdge),
+  );
 }
 
 export function roadLanes(roadClass: RoadClass, dirt = false): HTMLElement {

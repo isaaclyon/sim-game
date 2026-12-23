@@ -6,10 +6,12 @@ use wasm_bindgen::prelude::*;
 
 use crate::Sim;
 
-/// `[half, kerb, n, then left per strip]` in centimetres: from the middle to the edges of the
-/// asphalt and of the pavement, and each strip's left edge, right of the middle.
+/// `[half, left, right, n, then left per strip]` in centimetres: from the middle to the edge of the
+/// asphalt and to the outer edges of the left and right pavements, and each strip's left edge,
+/// right of the middle.
 fn lay(out: &mut Vec<i16>, class: RoadClass, strips: &[(Strip, i16)]) {
-    out.extend(class.section().edges_cm());
+    out.push(class.section().half_cm());
+    out.extend([true, false].map(|back| class.side(back).edge_cm()));
     out.push(strips.len() as i16);
     out.extend(strips.iter().map(|&(_, left)| 10 * left));
 }

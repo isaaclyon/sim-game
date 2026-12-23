@@ -10,13 +10,14 @@ import { arriving, lookOf } from './road-designs.ts';
 import {
   type Arm,
   along,
+  armEdge,
   gap,
   type Junction,
   junctions,
   type Pt,
   WALK_OFFSET,
 } from './road-junctions.ts';
-import { beyond, isMain } from './road-widths.ts';
+import { isMain } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
@@ -80,8 +81,8 @@ function stopLine(j: Junction, a: Arm, o: number): number {
 
 /** How far out a crosswalk is, `o` metres left of the middle of its road. */
 const walkLine = (a: Arm, [right, left]: [number, number], o: number) => {
-  const side = beyond(a.cls, WALK_OFFSET);
-  return mix(right, left, (o + side) / (2 * side));
+  const [l, r] = [armEdge(a, WALK_OFFSET, true), armEdge(a, WALK_OFFSET, false)];
+  return mix(right, left, (o + r) / (l + r));
 };
 
 /** How far from the junction the line `o` metres left of arm `a` stops. */

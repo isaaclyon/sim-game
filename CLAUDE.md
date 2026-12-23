@@ -46,13 +46,14 @@ report a small bug than wait for a polished one.
   `lookOf` (`web/src/road-designs.ts`); never compare a class to a preset to learn its width or lanes.
   `designs` carries `layouts`, `[main, hidden, n, then kind, back, width per strip]` per design from left to
   right along the road (width in decimetres), and `names`; sent after `cityReset`, before `roads`, and on change.
-  `sections` is how each lies on the ground, `[half, kerb, n, then left per strip]` in centimetres: from the
-  middle to the edges of the asphalt and of the pavement, and each strip's left edge right of the middle.
+  `sections` is how each lies on the ground, `[half, left, right, n, then left per strip]` in centimetres: from the
+  middle to the edge of the asphalt and to the outer edges of both pavements, and each strip's left edge right of the
+  middle. Sidewalk strips, one at each end or none, give the pavements widths of their own.
   The sim's `Section` (ADR 0089) is the one place that works widths and offsets out; never add them up on the page.
   `presetDesigns` carries the presets' lanes, `sections` (without strips) and the strip widths. `quoteDesign` answers `designQuote`
   (`fault`, `strip`, price, `Note` bits, `pavement`), `saveDesign` answers `designSaved` with the class to draw with,
   `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
-  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, then `design0` as a road's class.
+  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `sidewalk30`, then `design0` as a road's class.
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn

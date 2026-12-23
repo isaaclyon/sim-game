@@ -10,7 +10,7 @@ import {
 } from '../protocol-designs.ts';
 import { divides } from '../road-designs.ts';
 
-export const STRIP_NAMES = ['Car', 'Bus', 'Bike', 'Trees', 'Median', 'Barrier'];
+export const STRIP_NAMES = ['Car', 'Bus', 'Bike', 'Trees', 'Median', 'Barrier', 'Sidewalk'];
 const LANES: StripKind[] = [StripKind.Car, StripKind.Bus, StripKind.Bike];
 
 const lastIndex = (strips: Strip[], test: (s: Strip) => boolean) =>
@@ -39,26 +39,48 @@ export function placeFor(strips: Strip[], strip: Strip, at: number | null): numb
   return firstOn >= 0 ? firstOn : strips.length;
 }
 
+const walks = (strips: Strip[]) => strips[0]?.kind === StripKind.Sidewalk;
+
+/** The first and last place for a strip that is no sidewalk. */
+export const between = (strips: Strip[]): [number, number] =>
+  walks(strips) ? [1, strips.length - 2] : [0, strips.length - 1];
+
+/** The strips with a sidewalk of this many decimetres at either end. */
+export const withWalks = (strips: Strip[], width: number): Strip[] => {
+  const walk = { kind: StripKind.Sidewalk, back: false, width };
+  return walks(strips) ? strips : [{ ...walk }, ...strips, { ...walk }];
+};
+
+export const withoutWalks = (strips: Strip[]) =>
+  strips.filter((s) => s.kind !== StripKind.Sidewalk);
+
 /** Adds a strip where it belongs; the new list and the strip's place in it. */
 export function insert(strips: Strip[], strip: Strip, at: number | null): [Strip[], number] {
-  const place = placeFor(strips, strip, at);
+  const [lo, hi] = between(strips);
+  const place = Math.min(Math.max(placeFor(strips, strip, at), lo), hi + 1);
   return [[...strips.slice(0, place), strip, ...strips.slice(place)], place];
 }
 
 /** Decimetres between the pavements of the widest road, as the sim has it. */
 const ROOM = 120;
+/** And between the outer edges of its pavements. */
+const GROUND = 160;
 
 /** Takes what does not fit out of the widest strips, none below its `usual` width, so one more
- * strip needs no narrowing by hand. */
+ * strip needs no narrowing by hand. Sidewalks wider than the ground then left give way too. */
 export function makeRoom(strips: Strip[], usual: (kind: StripKind) => number, step: number) {
   const out = strips.map((s) => ({ ...s }));
-  let over = out.reduce((sum, s) => sum + s.width, 0) - ROOM;
+  const taken = () => withoutWalks(out).reduce((sum, s) => sum + s.width, 0);
+  let over = taken() - ROOM;
   while (over > 0) {
-    const roomy = out.filter((s) => s.width - step >= usual(s.kind));
+    const roomy = withoutWalks(out).filter((s) => s.width - step >= usual(s.kind));
     if (!roomy.length) break;
     roomy.reduce((a, b) => (b.width > a.width ? b : a)).width -= step;
     over -= step;
   }
+  const left = Math.floor((GROUND - taken()) / 2 / step) * step;
+  for (const s of out)
+    if (s.kind === StripKind.Sidewalk) s.width = Math.max(Math.min(s.width, left), usual(s.kind));
   return out;
 }
 
@@ -70,8 +92,10 @@ export function barer(strips: Strip[], kind: StripKind): boolean {
 
 /** Moves the strip at `from` to `to`, both kept on the road. */
 export function move(strips: Strip[], from: number, to: number): [Strip[], number] {
+  if (strips[from].kind === StripKind.Sidewalk) return [strips, from];
   const out = [...strips];
-  const place = Math.min(Math.max(to, 0), strips.length - 1);
+  const [lo, hi] = between(strips);
+  const place = Math.min(Math.max(to, lo), hi);
   const [strip] = out.splice(from, 1);
   out.splice(place, 0, strip);
   return [out, place];
@@ -135,8 +159,6 @@ export function faultText({ fault, width, room }: DesignQuote): string {
       return 'A bus lane needs a lane for cars going the same way';
     case Fault.BusInside:
       return 'The bus lane must be outside the lane for cars';
-    case Fault.BikeInside:
-      return 'The bike lane must be outside the other lanes';
     case Fault.TwoBikeLanes:
       return 'One bike lane each way at most';
     case Fault.StripWidth:
@@ -145,6 +167,10 @@ export function faultText({ fault, width, room }: DesignQuote): string {
       return 'Too many strips: 16 at most';
     case Fault.TooManyDesigns:
       return 'This town has as many road designs as it can keep';
+    case Fault.WalkTooWide:
+      return 'This sidewalk is too wide: 16 m from edge to edge at most. Narrow it or a lane';
+    case Fault.WalkPlace:
+      return 'Sidewalks belong along both edges';
   }
 }
 
@@ -156,6 +182,7 @@ export function noteLines({ notes }: DesignQuote): string[] {
     [Note.OneWay, '− Cars go one way only'],
     [Note.SingleFile, '− Where there is one lane for cars, all wait behind one that turns'],
     [Note.BikesOneSide, '− Riders have a lane one way only'],
+    [Note.BikesInside, '− Cars from the lanes outside a bike lane cross it when they turn'],
     [Note.Wide, '− As wide as a main road: replacing a street can demolish buildings beside it'],
     [
       Note.Uneven,

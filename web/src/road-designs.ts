@@ -8,11 +8,12 @@ import { type DesignMessage, type Layout, type Strip, StripKind } from './protoc
 /** Classes from here on are designs: this, plus twice the number, plus 1 when turned round. */
 export const DESIGNS = 16;
 
-/** How a road lies on the ground: metres from its middle to the edges of the asphalt and of the
- * pavement, and to the left edge of each strip. */
+/** How a road lies on the ground: metres from its middle to the edge of the asphalt, to the outer
+ * edge of the pavement on either side, and to the left edge of each strip. */
 export interface Section {
   half: number;
-  kerb: number;
+  leftEdge: number;
+  rightEdge: number;
   lefts: number[];
 }
 
@@ -33,13 +34,15 @@ export interface Laid {
 /** A design as one road shows it, turned round or not. */
 export interface Look {
   main: boolean;
-  /** From the middle to the edge of the asphalt, and of the pavement. */
+  /** From the middle to the edge of the asphalt, and to those of the pavements. */
   half: number;
-  kerb: number;
+  leftEdge: number;
+  rightEdge: number;
   /** 1 or -1 when cars go only along the road, or only against it; else 0. */
   way: number;
   /** The two sides differ, so which way it is drawn matters. */
   uneven: boolean;
+  /** Between the pavements. */
   strips: Laid[];
 }
 
@@ -62,12 +65,13 @@ export function unpackLayouts(data: Uint8Array): (Layout & { hidden: boolean })[
   return out;
 }
 
-/** Reads `[half, kerb, n, then left per strip]` per road, centimetres right of its middle. */
+/** Reads `[half, left edge, right edge, n, then left per strip]` per road, centimetres right of its middle. */
 function unpackSections(data: Int16Array): Section[] {
   const out: Section[] = [];
-  for (let i = 0; i < data.length; i += 3 + data[i + 2]) {
-    const lefts = [...data.subarray(i + 3, i + 3 + data[i + 2])].map((cm) => (0 - cm) / 100);
-    out.push({ half: data[i] / 100, kerb: data[i + 1] / 100, lefts });
+  for (let i = 0; i < data.length; i += 4 + data[i + 3]) {
+    const lefts = [...data.subarray(i + 4, i + 4 + data[i + 3])].map((cm) => (0 - cm) / 100);
+    const [half, leftEdge, rightEdge] = [...data.subarray(i, i + 3)].map((cm) => cm / 100);
+    out.push({ half, leftEdge, rightEdge, lefts });
   }
   return out;
 }
@@ -98,20 +102,26 @@ const turnedRound = (strips: Strip[]): Strip[] =>
 
 /** How a design lies on the ground along a road, or along one that runs against it. */
 export function layOut({ main, strips, section }: Design, turned = false): Look {
-  const { half, kerb, lefts } = section;
-  let laid = strips.map(({ kind, back, width }, i): Laid => {
-    return { kind, back, left: lefts[i], right: lefts[i] - width / 10 };
-  });
-  if (turned)
+  const { half, lefts } = section;
+  let edges = [section.leftEdge, section.rightEdge];
+  let laid = strips
+    .map(({ kind, back, width }, i): Laid => {
+      return { kind, back, left: lefts[i], right: lefts[i] - width / 10 };
+    })
+    .filter((s) => s.kind !== StripKind.Sidewalk);
+  if (turned) {
+    edges = edges.reverse();
     laid = laid.reverse().map(({ kind, back, left, right }) => {
       return { kind, back: !divides(kind) && !back, left: 0 - right, right: 0 - left };
     });
+  }
   const driven = laid.filter((s) => s.kind === StripKind.Car || s.kind === StripKind.Bus);
   const [back, on] = [driven.some((s) => s.back), driven.some((s) => !s.back)];
   const way = back === on ? 0 : on ? 1 : -1;
   const key = (list: Strip[]) => list.map((s) => `${s.kind}${s.back}${s.width}`).join();
   const uneven = key(strips) !== key(turnedRound(strips));
-  return { main, half, kerb, way, uneven, strips: laid };
+  const [leftEdge, rightEdge] = edges;
+  return { main, half, leftEdge, rightEdge, way, uneven, strips: laid };
 }
 
 /** How roads of a class lie on the ground; undefined for a preset. */

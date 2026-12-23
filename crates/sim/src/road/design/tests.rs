@@ -145,7 +145,6 @@ fn roads_nobody_could_drive_are_refused_with_the_strip_at_fault() {
         ("C30 b30 c30", Fault::BusAlone, Some(1)),
         ("C30 c30 b30 c30", Fault::TooManyLanes, Some(3)),
         ("C30 c30 k14 k14", Fault::TwoBikeLanes, Some(3)),
-        ("C30 K14 c30", Fault::BikeInside, Some(1)),
         ("C22 c30", Fault::StripWidth, Some(0)),
         ("C31 c30", Fault::StripWidth, Some(0)),
     ] {

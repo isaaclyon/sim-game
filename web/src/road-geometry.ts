@@ -51,14 +51,14 @@ export function buildRoadGeometry(
     const [dx, dz] = [bx - ax, bz - az];
     const length = Math.hypot(dx, dz);
     if (length === 0) continue;
-    const half = beyond(cls, extra);
-    const [nx, nz] = [(-dz / length) * half, (dx / length) * half];
+    const [left, right] = [beyond(cls, extra, true), beyond(cls, extra, false)];
+    const [nx, nz] = [-dz / length, dx / length];
     // Counterclockwise from above: front faces point toward world +y.
     const ribbon: Pt[] = [
-      [ax + nx, az + nz],
-      [bx + nx, bz + nz],
-      [ax - nx, az - nz],
-      [bx - nx, bz - nz],
+      [ax + nx * left, az + nz * left],
+      [bx + nx * left, bz + nz * left],
+      [ax - nx * right, az - nz * right],
+      [bx - nx * right, bz - nz * right],
     ];
     const j = add(ribbon, cls);
     layers[layer(cls)].push(j, j + 1, j + 2, j + 2, j + 1, j + 3);
@@ -68,14 +68,16 @@ export function buildRoadGeometry(
     if (at.length !== 2 || at[0].cls !== at[1].cls) continue;
     const comma = key.indexOf(',');
     const [x, z] = [Number(key.slice(0, comma)), Number(key.slice(comma + 1))];
-    const half = beyond(at[0].cls, extra);
+    const [left, right] = [true, false].map((side) => beyond(at[0].cls, extra, side));
     if (!isCorner(at)) {
-      const j = add(wedge(x, z, half, at), at[0].cls);
+      // Looking out along the second piece, the way the first comes in.
+      const onward = leaves(segments, at[1]);
+      const j = add(wedge(x, z, onward ? [left, right] : [right, left], at), at[0].cls);
       joins.push(j, j + 1, j + 2, j, j + 2, j + 3);
       continue;
     }
     // Circumscribed, so the bend has no wedge-shaped gaps.
-    const radius = half / Math.cos(Math.PI / CORNER_SIDES);
+    const radius = Math.max(left, right) / Math.cos(Math.PI / CORNER_SIDES);
     const round = Array.from({ length: CORNER_SIDES }, (_, i): Pt => {
       const a = (i / CORNER_SIDES) * Math.PI * 2;
       return [x + Math.cos(a) * radius, z + Math.sin(a) * radius];
@@ -91,10 +93,17 @@ export function buildRoadGeometry(
   return geometry;
 }
 
+/** Whether the segment an end belongs to starts there. */
+function leaves(segments: Float32Array, end: RoadEnd): boolean {
+  const [ax, az, bx, bz] = segments.subarray(end.segment * 5, end.segment * 5 + 4);
+  return end.x * (bx - ax) + end.z * (bz - az) > 0;
+}
+
 /** The gap two segments of a curve leave on its outside, facing up. A round pad here would
  * poke past the kerb and make it ragged; this reaches the point where the kerbs, and the
  * lines painted beside them, meet. */
-function wedge(x: number, z: number, half: number, [a, b]: RoadEnd[]): Pt[] {
+function wedge(x: number, z: number, [left, right]: number[], [a, b]: RoadEnd[]): Pt[] {
+  const half = turn(-a.x, -a.z, b.x, b.z) > 0 ? right : left;
   const side = turn(-a.x, -a.z, b.x, b.z) > 0 ? -half : half;
   const first: Pt = [x + a.z * side, z - a.x * side];
   const second: Pt = [x - b.z * side, z + b.x * side];

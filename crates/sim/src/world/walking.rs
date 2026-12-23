@@ -236,22 +236,33 @@ impl World {
             && pos > self.junctions.kerb(&self.roads, lane)
         {
             let end = self.agents.way[a].end;
-            return Some(Leg {
-                from: lane,
-                to,
-                second: pos >= end.min(self.roads.lane_len[lane as usize]),
-            });
+            let second = pos >= end.min(self.roads.lane_len[lane as usize]);
+            return Some(self.leg(agent, lane, to, second));
         }
         let last = *path.get(idx.checked_sub(1)?)?;
         // An edit may have taken the road it came from.
         (pos < self.junctions.clear_of(&self.roads, lane)
             && self.roads.is_road_active(last / 2)
             && self.roads.lane_to[last as usize] == self.roads.lane_from[lane as usize])
-            .then(|| Leg {
-                from: last,
-                to: lane,
-                second: self.junctions.turn(last, lane) == Turn::Left && last ^ 1 != lane,
+            .then(|| {
+                let second = self.junctions.turn(last, lane) == Turn::Left && last ^ 1 != lane;
+                self.leg(agent, last, lane, second)
             })
+    }
+
+    /// The part of a crossing `agent` is on or about to start.
+    fn leg(&self, agent: AgentId, from: LaneId, to: LaneId, second: bool) -> Leg {
+        let rides =
+            self.agents.citizen[agent as usize].is_some_and(|c| self.citizens.bike_out[c as usize]);
+        if rides {
+            return self.junctions.ride(&self.roads, from, to, second);
+        }
+        Leg {
+            from,
+            to,
+            second,
+            path: None,
+        }
     }
 
     /// Keeps cars off the road `agent` is crossing.
@@ -346,11 +357,7 @@ impl World {
                         held = Some(at);
                         break;
                     }
-                    let leg = Leg {
-                        from: lane,
-                        to: onto,
-                        second,
-                    };
+                    let leg = self.leg(agent, lane, onto, second);
                     let waited = self.agents.stuck_ticks[a];
                     let answer = self.junctions.step_off(
                         &self.roads,

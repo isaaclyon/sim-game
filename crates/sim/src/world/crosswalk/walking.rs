@@ -1,6 +1,7 @@
 use super::*;
 use crate::agents::AgentState;
 use crate::junction::Along;
+use crate::road::{LaneId, RoadNetwork};
 use crate::world::transit::StopId;
 
 /// Extra metres for the entire walk compared with implicit door access, including
@@ -23,6 +24,14 @@ struct Leg {
     across: f32,
     done: bool,
 }
+/// From where `id` walks on one side of a lane's road to where they do on the other.
+fn across(roads: &RoadNetwork, lane: LaneId, id: u32) -> f32 {
+    [lane, lane ^ 1]
+        .map(|l| Along::walking(roads, l, id).side)
+        .iter()
+        .sum()
+}
+
 impl World {
     pub(in crate::world) fn plan_sides(
         &mut self,
@@ -78,7 +87,7 @@ impl World {
                 let door = if i == 0 { lo } else { hi };
                 hi - lo + 2. * door.min(len - door)
             };
-            let width = 2. * Along::walking(&self.roads, lane, id).side;
+            let width = across(&self.roads, lane, id);
             let mut best = via_end.min(hi - lo + budget - width);
             let mut choice = None;
             for site in &self.crosswalks.sites {
@@ -210,7 +219,7 @@ impl World {
             l.across = 0.;
         }
         l.across += step;
-        l.done = l.across >= 2. * Along::walking(&self.roads, lane, id).side;
+        l.done = l.across >= across(&self.roads, lane, id);
         true
     }
     pub(in crate::world) fn sidewalk_pose(&self, id: u32) -> Option<[f32; 3]> {
@@ -222,8 +231,10 @@ impl World {
             .legs
             .iter()
             .find(|l| l.index == self.agents.path_idx[a] && l.lane == lane)?;
-        let side = Along::walking(&self.roads, lane, id).side;
         let right = l.index != 0 || w.right[0];
+        // Where they walk on this side of the road and on the other.
+        let [near, far] = [lane, lane ^ 1].map(|l| Along::walking(&self.roads, l, id).side);
+        let [near, far] = if right { [near, far] } else { [far, near] };
         // Either side of the stripes the normal right sidewalk uses junction curves.
         if right && !l.done && at < l.at - 6. || !right && l.done && at > l.at + 6. {
             return None;
@@ -237,9 +248,9 @@ impl World {
             at > l.at
         };
         let offset = if l.done {
-            -side * sign
+            -far * sign
         } else {
-            (side - l.across.max(0.)) * sign
+            (near - l.across.max(0.)) * sign
         };
         // Keep groups visible at the button and on the stripes.
         let spread = ((id % 7) as f32 - 3.) * 0.35 * (1. - (at - l.at).abs() / 5.).max(0.);

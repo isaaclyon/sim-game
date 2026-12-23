@@ -10,9 +10,11 @@ const NARROW_DM: u32 = 80;
 /// From a road's middle to the outer edge of its pavement, centimetres: a street's, and that of
 /// any wider road.
 const NARROW_KERB: i16 = 600;
-const WIDE_KERB: i16 = 800;
+pub(super) const WIDE_KERB: i16 = 800;
 /// How far riders without a lane of their own keep from the edge of the outermost lane.
 const RIDER_ROOM: i16 = 50;
+/// How far people keep from the edges of a sidewalk given its own width: half the usual one.
+const WALKER_ROOM: i16 = 100;
 
 fn metres(cm: i16) -> f32 {
     f32::from(cm) / 100.0
@@ -37,12 +39,21 @@ pub struct Side {
     /// Where riders keep to, like `Place::at`.
     rider: i16,
     pub bike_lane: bool,
+    /// Whether tracks lie outside the bike lane.
+    pub bike_inside: bool,
+    /// Where riders wait at a corner: beside the outermost lane, wherever their own is.
+    corner: i16,
+    /// Middle of the sidewalk, and how far to each side of it people walk.
+    walk: i16,
+    spread: i16,
+    /// Outer edge of the sidewalk.
+    edge: i16,
 }
 
 impl Side {
     /// `tracks` lie at these places, all of one group, the first for `kerb`. Without any, `closed`
     /// is where junctions take the lane to be.
-    const fn preset(tracks: &[i16], closed: i16, kerb: StripKind, rider: i16) -> Self {
+    const fn preset(tracks: &[i16], closed: i16, kerb: StripKind, rider: i16, walk: i16) -> Self {
         let mut places = [Place {
             at: closed,
             kind: kerb,
@@ -66,6 +77,11 @@ impl Side {
             count: tracks.len() as u8,
             rider,
             bike_lane: false,
+            bike_inside: false,
+            corner: rider,
+            walk,
+            spread: 0,
+            edge: walk + WALKER_ROOM,
         }
     }
 
@@ -82,12 +98,28 @@ impl Side {
     pub fn rider_m(&self) -> f32 {
         metres(self.rider)
     }
+
+    pub fn corner_m(&self) -> f32 {
+        metres(self.corner)
+    }
+
+    /// Where on the sidewalk someone walks. `who` is any number that stays with them: it spreads
+    /// people over a wide one.
+    pub fn walker_m(&self, who: u32) -> f32 {
+        let over = (who % 7) as f32 / 3.0 - 1.0;
+        metres(self.walk) + over * metres(self.spread)
+    }
+
+    /// From the road's middle to the outer edge of this side's pavement, centimetres.
+    pub fn edge_cm(&self) -> i16 {
+        self.edge
+    }
 }
 
 /// A design's before its strips are laid out: with no tracks, the place left over is the middle.
 impl Default for Side {
     fn default() -> Self {
-        Self::preset(&[], 0, StripKind::Car, 0)
+        Self::preset(&[], 0, StripKind::Car, 0, 500)
     }
 }
 
@@ -113,9 +145,8 @@ impl Section {
         Self { half, kerb, sides }
     }
 
-    /// Edges of the asphalt and of the pavement, centimetres from the middle.
-    pub fn edges_cm(&self) -> [i16; 2] {
-        [self.half, self.kerb]
+    pub fn half_cm(&self) -> i16 {
+        self.half
     }
 
     pub fn half_m(&self) -> f32 {
@@ -135,25 +166,20 @@ impl Section {
     pub fn is_wide(&self) -> bool {
         self.kerb > NARROW_KERB
     }
-
-    /// Where walkers keep to: the middle of the pavement, which fills what the lanes leave.
-    pub fn walker_m(&self) -> f32 {
-        (self.half_m() + self.kerb_m()) / 2.0
-    }
 }
 
 const CAR: StripKind = StripKind::Car;
 /// The presets' sides. A lane closed to cars meets a junction where a street's would.
-const LANE: Side = Side::preset(&[200], 200, CAR, 345);
-const PAIR: Side = Side::preset(&[200, -200], 200, CAR, 345);
-const CLOSED: Side = Side::preset(&[], 200, CAR, 345);
-const WALKED: Side = Side::preset(&[], 200, CAR, 100);
-const MAIN_SIDE: Side = Side::preset(&[450, 150], 200, CAR, 550);
-const BUS_SIDE: Side = Side::preset(&[450, 150], 200, StripKind::Bus, 550);
+const LANE: Side = Side::preset(&[200], 200, CAR, 345, 500);
+const PAIR: Side = Side::preset(&[200, -200], 200, CAR, 345, 500);
+const CLOSED: Side = Side::preset(&[], 200, CAR, 345, 500);
+const WALKED: Side = Side::preset(&[], 200, CAR, 100, 500);
+const MAIN_SIDE: Side = Side::preset(&[450, 150], 200, CAR, 550, 700);
+const BUS_SIDE: Side = Side::preset(&[450, 150], 200, StripKind::Bus, 550, 700);
 const BIKE_SIDE: Side = Side {
     bike_lane: true,
     // The lanes for cars are narrower (ADR 0070).
-    ..Side::preset(&[140], 200, CAR, 345)
+    ..Side::preset(&[140], 200, CAR, 345, 500)
 };
 
 static STREET: Section = Section::new(400, NARROW_KERB, [LANE; 2]);
@@ -189,13 +215,26 @@ impl RoadClass {
 
 impl Layout {
     pub(super) fn width_dm(&self) -> u32 {
-        self.strips.iter().map(|s| u32::from(s.width)).sum()
+        let lanes = self.strips.iter().filter(|s| s.kind != StripKind::Sidewalk);
+        lanes.map(|s| u32::from(s.width)).sum()
+    }
+
+    /// The sidewalk on the right, or on the left if `back`, if it has a width of its own.
+    fn sidewalk(&self, back: bool) -> Option<i16> {
+        let strip = if back {
+            self.strips.first()
+        } else {
+            self.strips.last()
+        };
+        strip
+            .filter(|s| s.kind == StripKind::Sidewalk)
+            .map(|s| 10 * i16::from(s.width))
     }
 
     /// Each strip and where its left edge lies, decimetres right of the road's middle. Of a layout
     /// that `check` passes.
     pub fn lying(&self) -> Vec<(Strip, i16)> {
-        let mut right = -(self.width_dm() as i16 / 2);
+        let mut right = -(self.width_dm() as i16 / 2) - self.sidewalk(true).unwrap_or(0) / 10;
         let lie = |&s: &Strip| {
             let left = right;
             right += i16::from(s.width);
@@ -204,21 +243,23 @@ impl Layout {
         self.strips.iter().map(lie).collect()
     }
 
-    /// Metres of pavement on each side; below zero if the lanes are wider than any road.
+    /// Metres of pavement where no sidewalk has a width of its own; below zero if the lanes are
+    /// wider than any road.
     pub(crate) fn pavement_m(&self) -> f32 {
         let (half, kerb) = self.widths();
         metres(kerb - half)
     }
 
-    /// `Section::half` and `kerb`.
+    /// `Section::half` and `kerb`. The ground is as wide on both sides, and never less than a
+    /// street's, whatever the sidewalks.
     fn widths(&self) -> (i16, i16) {
         let width = self.width_dm();
-        let kerb = if width > NARROW_DM {
-            WIDE_KERB
-        } else {
-            NARROW_KERB
-        };
         let half = i16::try_from(width * 5).unwrap_or(i16::MAX);
+        let kerb = match self.sidewalk(false).max(self.sidewalk(true)) {
+            Some(walk) => half.saturating_add(walk).max(NARROW_KERB),
+            None if width > NARROW_DM => WIDE_KERB,
+            None => NARROW_KERB,
+        };
         (half, kerb)
     }
 
@@ -230,6 +271,12 @@ impl Layout {
 
     fn side(&self, back: bool) -> Side {
         let mut side = Side::default();
+        let (half, kerb) = self.widths();
+        // Without a width of its own the pavement is walked along its middle.
+        (side.walk, side.spread, side.edge) = match self.sidewalk(back) {
+            Some(width) => (half + width / 2, width / 2 - WALKER_ROOM, half + width),
+            None => ((half + kerb) / 2, 0, kerb),
+        };
         let mut strips = self.lying();
         // From this way's kerb inward, with offsets to its right.
         if back {
@@ -253,6 +300,7 @@ impl Layout {
             }
             if s.kind == StripKind::Bike {
                 side.bike_lane = true;
+                side.bike_inside = side.count > 0;
                 side.rider = at;
                 continue;
             }
@@ -265,9 +313,15 @@ impl Layout {
             });
             side.count += 1;
         }
+        let kerbside = 10 * edge.unwrap_or(0) - RIDER_ROOM;
         if !side.bike_lane {
-            side.rider = 10 * edge.unwrap_or(0) - RIDER_ROOM;
+            side.rider = kerbside;
         }
+        side.corner = if side.bike_inside {
+            kerbside
+        } else {
+            side.rider
+        };
         side
     }
 }

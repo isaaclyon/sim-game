@@ -11,6 +11,7 @@ mod offices;
 mod one_way;
 mod pedestrian;
 mod placed;
+mod strips;
 mod towers;
 mod townhouses;
 mod traffic;
