@@ -684,6 +684,8 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
   `closing` list, rather than keep cells across the road (ADR 0086).
 - Undoing a placed piece leaves the ground it stood on unzoned (ADR 0051). A lot that lost half its zone stays empty
   until it is zoned again, and nothing says so. Decided: undo should put the zoning back, as its own change.
+- A main road built outwards from a block's obtuse corner can lay its sidewalk over a standing building. Neither the preview
+  nor the build removes it, though making that road a street and previewing a main road again does list it (ADR 0079, 0086).
 - Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
