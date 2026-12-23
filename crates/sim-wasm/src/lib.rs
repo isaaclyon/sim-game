@@ -235,12 +235,15 @@ impl Sim {
     }
 
     pub fn zones_version(&self) -> u32 {
-        self.world.zones.version
+        self.world
+            .zones
+            .version
+            .wrapping_add(self.world.roads.version)
     }
 
     /// One byte per zone cell, row-major from the grid origin; see `zone_layout`.
     pub fn zone_cells(&self) -> Vec<u8> {
-        self.world.zones.cells.clone()
+        self.world.visible_zones()
     }
 
     /// `[origin_x, origin_y, cell_size, cols, rows]` of the zone grid.

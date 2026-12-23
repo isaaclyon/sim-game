@@ -4,6 +4,8 @@
 //! Ids are append-only; a retired lot keeps its slot and record, like a deleted road
 //! (ADR 0013).
 
+pub(crate) mod clearance;
+
 use crate::block::{LotPlan, Rect};
 use crate::geometry::Point;
 use crate::road::RoadId;
@@ -20,7 +22,7 @@ const NO_LOT: LotId = LotId::MAX;
 /// Consecutive cells in one lazily allocated page of the reverse index.
 const PAGE: usize = 128;
 
-#[derive(Default)]
+#[derive(Default, Clone)]
 struct Owners {
     pages: Vec<Option<Box<[LotId; PAGE]>>>,
     /// Nonzero only between decoding a pre-v15 save and rebuilding the index.
@@ -79,7 +81,7 @@ impl<'de> Deserialize<'de> for Owners {
     }
 }
 
-#[derive(Default, Serialize, Deserialize)]
+#[derive(Default, Clone, Serialize, Deserialize)]
 pub struct Lots {
     /// The road the lot faces.
     pub road: Vec<RoadId>,
@@ -102,11 +104,22 @@ pub struct Lots {
     cells: Vec<u32>,
     /// Reverse of active lots' cell lists (ADR 0063).
     owner: Owners,
+    /// The usable part, derived from the saved parcel and today's road widths (ADR 0079).
+    #[serde(skip)]
+    usable: Vec<clearance::Site>,
     /// Bumped on every change so the frontend knows when to redraw.
     pub version: u32,
 }
 
 impl Lots {
+    pub(crate) fn remap(&mut self, removed: RoadId, kept: RoadId) {
+        for road in &mut self.road {
+            if *road == removed {
+                *road = kept;
+            }
+        }
+    }
+
     /// Allocated lot slots, including retired ones.
     pub fn len(&self) -> usize {
         self.active.len()
@@ -125,12 +138,24 @@ impl Lots {
 
     /// Row-major zone cell indices of `lot`, ascending.
     pub fn cells(&self, lot: LotId) -> &[u32] {
+        self.usable
+            .get(lot as usize)
+            .map_or_else(|| self.parcel_cells(lot), |s| &s.cells)
+    }
+
+    pub(crate) fn parcel_cells(&self, lot: LotId) -> &[u32] {
         let l = lot as usize;
         &self.cells[self.cell_start[l] as usize..self.cell_start[l + 1] as usize]
     }
 
     /// `lot`'s outline, counter-clockwise, without repeating the first point.
     pub fn outline(&self, lot: LotId) -> &[Point] {
+        self.usable
+            .get(lot as usize)
+            .map_or_else(|| self.parcel(lot), |s| &s.outline)
+    }
+
+    fn parcel(&self, lot: LotId) -> &[Point] {
         let l = lot as usize;
         &self.outline[self.outline_start[l] as usize..self.outline_start[l + 1] as usize]
     }
@@ -167,14 +192,14 @@ impl Lots {
     pub(crate) fn matching(&self, plan: &LotPlan) -> Option<LotId> {
         let lot = self.owner(*plan.cells.first()?)?;
         let l = lot as usize;
-        let old = self.outline(lot);
+        let old = self.parcel(lot);
         let same = |a: Point, b: Point| {
             (a.0 - b.0).abs() <= SAME_OUTLINE && (a.1 - b.1).abs() <= SAME_OUTLINE
         };
         // The front is measured along the road, so a joined road (ADR 0040) moves it by rounding.
         (self.road[l] == plan.road
             && same((self.front_x[l], self.front_y[l]), plan.front)
-            && self.cells(lot) == plan.cells
+            && self.parcel_cells(lot) == plan.cells
             && old.len() == plan.outline.len()
             && old.iter().zip(&plan.outline).all(|(&a, &b)| same(a, b)))
         .then_some(lot)
@@ -266,7 +291,7 @@ impl Lots {
         ensure(dense == (legacy && !self.is_empty()), "cell owners")?;
         let mut owners = Owners::default();
         for lot in self.active_lots() {
-            for &cell in self.cells(lot) {
+            for &cell in self.parcel_cells(lot) {
                 let c = cell as usize;
                 ensure(owners.get(c) == NO_LOT, "overlapping lots")?;
                 owners.set(c, lot);

@@ -53,9 +53,9 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0045](0045-bulldozer-demolishes-buildings.md) | The bulldozer demolishes buildings | Accepted |
 | [0046](0046-continuous-curves.md) | Continuous curves use sim-guided continuation drafts | Accepted |
 | [0047](0047-move-ins-follow-daily-schedules.md) | Move-ins follow daily schedules | Accepted |
-| [0048](0048-drawing-over-roads-changes-their-class.md) | Drawing a road over existing roads changes their class | Accepted; implemented |
+| [0048](0048-drawing-over-roads-changes-their-class.md) | Drawing a road over existing roads changes their class | Widening superseded by 0079; otherwise accepted |
 | [0049](0049-grid-tool.md) | The grid tool is one sim command planned edge by edge | Accepted; implemented |
-| [0050](0050-click-to-change-road-class.md) | Clicking a road changes its class | Accepted; implemented |
+| [0050](0050-click-to-change-road-class.md) | Clicking a road changes its class | Widening superseded by 0079; otherwise accepted |
 | [0051](0051-road-edit-history-revised.md) | Edit history records before-and-after shapes and replays them as new edits | Accepted; amended; implemented; supersedes 0039 |
 | [0052](0052-water-follows-roads-and-supplies-dense-buildings.md) | Water follows roads and supplies dense buildings | Accepted; implemented |
 | [0053](0053-fire-stations-send-trucks-through-traffic.md) | Fire stations send real trucks through traffic | Accepted; implemented |
@@ -83,6 +83,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0075](0075-offices-and-stores.md) | Offices are a zone of their own, and stores are shops again | Accepted; implemented |
 | [0076](0076-townhouses.md) | Townhouses are a zone of narrow lots, one house to each | Accepted; implemented |
 | [0077](0077-bus-lanes-are-a-main-road.md) | A road with bus lanes is a main road whose kerb lanes cars keep out of | Accepted; implemented |
+| [0079](0079-wider-roads.md) | A wider road takes land up to the outside of its sidewalks | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

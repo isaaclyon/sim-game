@@ -3,7 +3,7 @@
 import { RoadClass } from '../protocol';
 import { h } from './dom';
 import { dollars } from './figures';
-import { bridgeText, cutOffText, type Quote, quoteText, ROAD_NAMES } from './hints';
+import { blocked, bridgeText, cutOffText, type Quote, quoteText, ROAD_NAMES } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
@@ -32,6 +32,7 @@ export class Readout {
   }
 
   show(at: Screen, title: string, about: string, quote: Quote) {
+    if (blocked(quote)) return this.refuse(at, blocked(quote));
     const warning = cutOffText(quote);
     const bridge = bridgeText(quote);
     this.set(`${title}|${about}|${bridge}|${warning}`, () => [
@@ -55,6 +56,7 @@ export class Readout {
     const free = turned ? 'Turn it round' : 'Free to change';
     const change = quote?.cost ? `${dollars(quote.cost)} to change` : free;
     const price = quote?.affordable === false ? quoteText(quote) : change;
+    if (blocked(quote)) return this.refuse(at, blocked(quote));
     const warning = cutOffText(quote);
     this.set(`${from}|${to}|${price}|${warning}`, () => {
       const arrow = h('span', { 'aria-hidden': 'true' });

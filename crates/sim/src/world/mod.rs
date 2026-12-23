@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 mod advice;
 mod budget;
+mod clearance;
 mod closure;
 mod command;
 mod config;

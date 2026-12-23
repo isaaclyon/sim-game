@@ -66,6 +66,7 @@ impl World {
         };
         let mut net = self.roads.clone();
         roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {}).is_some()
+            && roads::widths(remove, restore).0.blocked(self).is_none()
             && self.pieces_fit(&net, &going, restore)
     }
 
@@ -77,6 +78,8 @@ impl World {
         }
         let pieces = self.find_pieces(remove).expect("checked by step_fits");
         if let Some(rect) = roads::area(remove, restore) {
+            let (width, only_class) = roads::widths(remove, restore);
+            width.clear(self);
             let mut changed = Vec::new();
             let junctions = &mut self.junctions;
             let removed = roads::replay(
@@ -94,7 +97,25 @@ impl World {
             changed.extend(self.join_straight_roads());
             self.sync_roads();
             self.remove_cars_using(&changed);
-            self.update_lots(Scope::Near(rect), true);
+            if only_class {
+                // Undoing a straight join restores two roads with fresh IDs.
+                if !changed.is_empty() {
+                    self.refresh_blocks();
+                    for l in 0..self.lots.len() {
+                        if self.lots.active[l]
+                            && !self.roads.is_road_active(self.lots.road[l])
+                            && let Some(r) = self
+                                .blocks
+                                .road_at((self.lots.front_x[l], self.lots.front_y[l]))
+                        {
+                            self.lots.road[l] = r;
+                        }
+                    }
+                }
+                self.refit_lots();
+            } else {
+                self.update_lots(Scope::Near(rect), true);
+            }
         }
         for piece in pieces {
             self.remove_piece(piece);

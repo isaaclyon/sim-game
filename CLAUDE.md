@@ -71,6 +71,10 @@ report a small bug than wait for a polished one.
   `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`, `buslanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
+- Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
+  count then `[n, x0, y0, …]` per building footprint, or one refusal code (-1 power, -2 water,
+  -3 fire station, -4 school). Lots exclude sidewalks; zone snapshots mask cells under roads
+  and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
   without a way in or out by car: how many, then `[n, x0, y0, …]` per road they stand on. The

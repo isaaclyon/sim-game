@@ -31,7 +31,7 @@ interface Drawing {
   setAngles(marks: Float32Array | null): void;
   setBulldozePreview(segment: Float32Array): void;
   setUpgradePreview(segment: Float32Array, ok: boolean, cls: number): void;
-  setCutOff(cutOff?: Float32Array): void;
+  setCutOff(cutOff?: Float32Array, clearance?: Float32Array): void;
   setGridPreview(
     roads: Float32Array,
     dropped: Float32Array,
@@ -248,11 +248,20 @@ export class RoadTool {
 
   /** The road a click would change, at its new class's width, and its price. */
   private showUpgrade(msg: Extract<FromWorker, { type: 'roadClassPreview' }>) {
-    this.draw.setUpgradePreview(msg.segment, msg.affordable, this.roadClass);
-    this.draw.setCutOff(msg.cutOff);
+    this.draw.setUpgradePreview(
+      msg.segment,
+      msg.affordable && (msg.clearance?.[0] ?? 0) >= 0,
+      this.roadClass,
+    );
+    this.draw.setCutOff(msg.cutOff, msg.clearance);
     this.quote =
       msg.segment.length > 0
-        ? { cost: msg.cost, affordable: msg.affordable, cutOff: msg.cutOff?.[0] }
+        ? {
+            cost: msg.cost,
+            affordable: msg.affordable,
+            clearance: msg.clearance?.[0],
+            cutOff: msg.cutOff?.[0],
+          }
         : null;
     if (msg.from === null || !this.screen) this.readout.hide();
     else this.readout.upgrade(this.screen, msg.from, this.roadClass, this.quote);
@@ -291,7 +300,7 @@ export class RoadTool {
         msg.reclass,
         msg.land.bridges,
       );
-    this.draw.setCutOff(msg.cutOff);
+    this.draw.setCutOff(msg.cutOff, msg.clearance);
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
     this.land = msg.land.refusal;
@@ -302,6 +311,7 @@ export class RoadTool {
             cost: msg.cost,
             affordable: msg.affordable,
             changes: roadCount(msg.reclass),
+            clearance: msg.clearance?.[0],
             cutOff: msg.cutOff?.[0],
             bridge: msg.land.cost,
           }

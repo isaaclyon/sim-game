@@ -19,6 +19,7 @@ export type Quote = {
   affordable: boolean;
   changes?: number;
   cutOff?: number;
+  clearance?: number;
   /** Dollars of `cost` that go into bridges (ADR 0074). */
   bridge?: number;
 } | null;
@@ -64,8 +65,18 @@ export function quoteText(quote: Quote) {
 export const bridgeText = (quote: Quote) =>
   quote?.bridge ? `${dollars(quote.bridge)} of it for the bridge` : '';
 
+/** A service site stays where the player put it (ADR 0079). */
+export function blocked(quote: Quote) {
+  const piece = ['', 'power plant or battery', 'pump or tower', 'fire station', 'school'][
+    -(quote?.clearance ?? 0)
+  ];
+  return piece ? `A ${piece} is in the way` : '';
+}
+
 /** Warns that a one-way street would strand buildings; it can be built all the same. */
 export function cutOffText(quote: Quote) {
+  const gone = quote?.clearance ?? 0;
+  if (gone > 0) return `Demolishes ${gone} building${gone === 1 ? '' : 's'}`;
   const n = quote?.cutOff ?? 0;
   if (!n) return '';
   return `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car`;

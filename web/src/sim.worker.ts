@@ -413,8 +413,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const cost = segment.length > 0 ? (sim?.class_cost(msg.x, msg.y, msg.class) ?? null) : null;
       const affordable = cost !== null && !!sim?.can_afford(cost);
       const from = (sim?.class_from(msg.x, msg.y, msg.class) ?? null) as RoadClass | null;
+      const clearance = sim?.road_clearance([msg.x, msg.y], msg.class);
       const cutOff = found(sim?.class_cut_off(msg.x, msg.y, msg.class));
       const { revision } = msg;
+      if (clearance?.length) Object.assign(cutOff, { clearance });
       post({ type: 'roadClassPreview', segment, from, cost, affordable, revision, ...cutOff }, [
         segment.buffer,
       ]);

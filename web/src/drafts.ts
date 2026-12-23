@@ -34,12 +34,20 @@ export function roadPreview(
   const cost = msg.plan && stops.length > 0 ? (sim?.draft_cost(raw, msg.class) ?? null) : null;
   const affordable = cost !== null && !!sim?.can_afford(cost);
   const cutOff = cost === null ? {} : found(sim?.draft_cut_off(raw, msg.class));
+  const clearance = reclass.length ? sim?.road_clearance(raw, msg.class) : undefined;
   const land = bridgeDraft(msg.plan ? sim : undefined, raw, msg.class);
   return {
     msg: {
       type: 'roadPreview',
       ...{ revision: msg.revision, stops, points, guides, angles, length, angle },
-      ...{ cost, affordable, reclass, land, ...cutOff },
+      ...{
+        cost,
+        affordable,
+        reclass,
+        land,
+        ...cutOff,
+        ...(clearance?.length ? { clearance } : {}),
+      },
     },
     transfer: [
       stops.buffer,

@@ -106,6 +106,15 @@ pub(crate) fn contains(r: &[Point], p: Point) -> bool {
     inside
 }
 
+/// Strictly inside a convex counter-clockwise ring. Points on the kerb stay on land.
+pub(crate) fn inside_grid(r: &Ring, p: Point) -> bool {
+    let p = to_grid(p);
+    (0..r.len()).all(|i| {
+        let (a, b) = (r[i], r[(i + 1) % r.len()]);
+        (b.x - a.x) as i64 * (p.y - a.y) as i64 > (b.y - a.y) as i64 * (p.x - a.x) as i64
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -121,6 +121,15 @@ impl World {
         if plans.is_empty() || !self.can_afford(cost) {
             return false;
         }
+        // Grids never reclass. A class-only edit moves kerbs, not parcel boundaries.
+        let only_class = plans.len() == 1 && plans[0].new_legs(&self.roads).next().is_none();
+        if plans.len() == 1 {
+            let width = self.widening(&plans[0]);
+            if width.blocked(self).is_some() {
+                return false;
+            }
+            width.clear(self);
+        }
         self.treasury.balance -= cost;
         let mut split = Vec::new();
         let mut rect: Option<Rect> = None;
@@ -132,8 +141,52 @@ impl World {
         split.extend(self.join_straight_roads());
         self.sync_roads();
         self.remove_cars_using(&split);
-        self.update_lots(Scope::Near(rect), true);
+        if only_class {
+            self.refit_lots();
+        } else {
+            self.update_lots(Scope::Near(rect), true);
+        }
         true
+    }
+
+    pub(super) fn refit_lots(&mut self) {
+        if self.lots.fit(&self.roads, &self.zones) {
+            self.lots.version = self.lots.version.wrapping_add(1);
+        }
+    }
+
+    /// Only a mixed draw-over can lose additional buildings to the normal parcel recut.
+    pub(super) fn preview_recut(
+        &self,
+        plan: &snap::Plan,
+        class: RoadClass,
+    ) -> Option<crate::lot::Lots> {
+        if self.lots.is_empty() || plan.new_legs(&self.roads).next().is_none() {
+            return None;
+        }
+        let mut roads = self.roads.clone();
+        let mut lots = self.lots.clone();
+        snap::apply(&mut roads, plan, class, |_, _| {});
+        for &(r, to) in &plan.reclass {
+            roads.set_class(r, to);
+        }
+        for n in roads.two_road_nodes() {
+            if let Some(j) = roads.join_straight(n) {
+                lots.remap(j.removed, j.kept);
+            }
+        }
+        roads.rebuild_adjacency();
+        let blocks = block::Blocks::find(&roads);
+        super::zoning::recut(
+            &mut lots,
+            &blocks,
+            &self.zones,
+            &self.land,
+            self.cfg.seed,
+            Scope::Near(area(plan)),
+            true,
+        );
+        Some(lots)
     }
 
     /// Adds the roads `snap::plan` makes of `shape`, pushing the roads it splits onto `split`.
@@ -160,10 +213,7 @@ impl World {
             junctions.remap_split(road, rest);
             split.push(road);
         });
-        let mut rect = block::shape_rect(plan.legs[0]);
-        for &shape in &plan.legs {
-            rect = block::union(rect, block::shape_rect(shape));
-        }
+        let rect = area(&plan);
         // Lanes and shapes stay, so cars on these roads keep their routes, unless a one-way
         // street closes one to them (`leave_closed_lanes`).
         for (road, class) in plan.reclass {
@@ -207,13 +257,18 @@ impl World {
                 continue;
             };
             self.junctions.remap_lanes(&j.lanes);
-            for road in &mut self.lots.road {
-                if *road == j.removed {
-                    *road = j.kept;
-                }
-            }
+            self.lots.remap(j.removed, j.kept);
             changed.extend([j.kept, j.removed]);
         }
         changed
     }
+}
+
+fn area(plan: &snap::Plan) -> Rect {
+    plan.legs
+        .iter()
+        .copied()
+        .map(block::shape_rect)
+        .reduce(block::union)
+        .expect("road plan has legs")
 }

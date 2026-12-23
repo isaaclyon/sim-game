@@ -2,6 +2,7 @@
 // line, snap markers, and the zone brush outline. The sim decides every shape; this module only
 // draws its answers, and lets snap markers glide between answers instead of jumping.
 import * as THREE from 'three';
+import { Demolition } from './demolition.ts';
 import type { Spot } from './power-tools.ts';
 import { Zone } from './protocol.ts';
 import { DRAFTED, eachArrow } from './road-arrows.ts';
@@ -55,6 +56,7 @@ const DROPPED_OPACITY = 0.45;
 export type Ground = { x: number; z: number };
 
 export class ToolPreview {
+  readonly demolition = new Demolition();
   readonly group = new THREE.Group();
   readonly line: THREE.Line;
   readonly ribbon: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -143,6 +145,7 @@ export class ToolPreview {
       this.ribbon,
       this.reclass,
       this.cutOff,
+      this.demolition,
       this.arrows,
       this.historyRemove,
       this.historyRestore,
@@ -202,9 +205,12 @@ export class ToolPreview {
     this.reclass.geometry = buildRoadGeometry(new Float32Array(pieces));
   }
 
-  /** See `roadPreview`'s `cutOff` in protocol.ts; every other setter that draws a road hides
-   * it, so call this last. */
-  setCutOff(cutOff?: Float32Array) {
+  /** Call last: other road setters hide the warnings. */
+  setCutOff(cutOff?: Float32Array, clearance?: Float32Array) {
+    this.demolition.show(clearance);
+    this.reclass.material.color.copy(
+      (clearance?.[0] ?? 0) < 0 ? PREVIEW_REFUSED_COLOR : RECLASS_COLOR,
+    );
     const pieces: number[] = [];
     for (let i = 1; cutOff && i < cutOff.length; i += 1 + 2 * cutOff[i])
       for (let j = i + 3; j < i + 1 + 2 * cutOff[i]; j += 2)
@@ -414,6 +420,7 @@ export class ToolPreview {
     this.dropped.visible = false;
     this.reclass.visible = false;
     this.cutOff.visible = false;
+    this.demolition.visible = false;
   }
 
   /** `[ax, ay, bx, by, class]` per road-wide piece. */

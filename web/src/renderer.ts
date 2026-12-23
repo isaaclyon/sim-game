@@ -396,7 +396,8 @@ export class Renderer {
   }
 
   /** Marks roads the preview would cut off by car (`roadPreview`'s `cutOff`); call it last. */
-  setCutOff = (cutOff?: Float32Array) => this.tools.setCutOff(cutOff);
+  setCutOff = (cutOff?: Float32Array, clearance?: Float32Array) =>
+    this.tools.setCutOff(cutOff, clearance);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview(
