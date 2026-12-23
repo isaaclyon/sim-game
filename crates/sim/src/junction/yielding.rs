@@ -3,12 +3,12 @@
 //!
 //! An arm is named by the lane that leaves the junction along it.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::PI;
 
 use super::reserve::under_way;
 use super::{ANGLE_PER_M, Control, Junctions, Turn, Verdict, reverse, ticks, wrap};
 use crate::agents::{AgentId, Agents};
-use crate::road::{LaneId, NodeId, RoadNetwork};
+use crate::road::{LaneId, NodeId, RoadNetwork, Side};
 use crate::traffic::{Track, Traffic};
 
 /// Without a light, nobody steps off if a car will be there within this, seconds.
@@ -47,26 +47,53 @@ pub struct Leg {
 }
 
 impl Junctions {
+    /// Whether some car's way through the joint `node` crosses that of riders on a bike lane
+    /// inside the road: the lane lies elsewhere on the next road, or cars may change track over it.
+    pub(super) fn bikes_cross(&self, net: &RoadNetwork, node: NodeId) -> bool {
+        let out = net.out_lanes(node);
+        // Only a dead end is for turning round.
+        let ways = || {
+            let onto = move |from| out.iter().map(move |&to| (from, to));
+            (out.iter().flat_map(move |&l| onto(reverse(l))))
+                .filter(move |&(from, to)| out.len() == 1 || to != reverse(from))
+        };
+        let mut paths = ways().filter_map(|(from, to)| self.ride(net, from, to, false).path);
+        paths.any(|path| {
+            ways().any(|(from, to)| {
+                Track::of(net, from).any(|a| {
+                    let start = self.chord_start(a);
+                    Track::of(net, to).any(|b| Self::cuts(path, start, self.chord_end(b)))
+                })
+            })
+        })
+    }
+
     /// The way a rider goes on this part of a turn, if a bike lane inside the road is on it.
     pub fn ride(&self, net: &RoadNetwork, from: LaneId, to: LaneId, second: bool) -> Leg {
         let (a, b) = (net.side(from), net.side(to));
         let path = (a.bike_inside || b.bike_inside).then(|| {
-            let start = wrap(self.arrive[from as usize] + ANGLE_PER_M * a.rider_m());
-            let end = wrap(self.departure[to as usize] - ANGLE_PER_M * b.rider_m() + TAU);
-            let left = to != reverse(from) && self.turn(from, to) == Turn::Left;
+            // From where cars on the kerb track start and end, so that riders keep their place
+            // among the tracks on every class, however far round the circle it puts those.
+            let beyond = |side: &Side| ANGLE_PER_M * (side.rider_m() - side.track_m(0));
+            let start = wrap(self.chord_in[from as usize] + beyond(a));
+            let end = wrap(self.chord_out[to as usize] - beyond(b));
+            let left = to != reverse(from)
+                && !net.is_joint(net.lane_to[from as usize])
+                && self.turn(from, to) == Turn::Left;
             // Left turns go by the corner across the road, between the two kerbs.
             let corner = wrap(start + wrap(end - start) / 2.0);
             match (left, second) {
-                (false, _) => [start, end],
-                (true, false) => [start, corner],
-                (true, true) => [corner, end],
+                (false, false) => Some([start, end]),
+                (false, true) => None, // Over it already.
+                (true, false) => Some([start, corner]),
+                (true, true) => Some([corner, end]),
             }
         });
         Leg {
             from,
             to,
             second,
-            path,
+            path: path.flatten(),
         }
     }
 

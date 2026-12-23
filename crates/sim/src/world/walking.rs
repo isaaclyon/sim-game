@@ -147,6 +147,14 @@ impl World {
             );
         } else {
             self.bike_entry(agent);
+            // From a door past the stop line they too wait their turn to cross the cars' way.
+            let lane = self.agents.lane[a];
+            if let Some(&to) = self.agents.path[a].get(1)
+                && self.leg(agent, lane, to, false).path.is_some()
+            {
+                let line = self.junctions.kerb(&self.roads, lane);
+                self.agents.pos[a] = self.agents.pos[a].min(line);
+            }
         }
         self.settle_turn(agent);
         true

@@ -6,7 +6,7 @@
 //! where half the curve is done (`Way::end`) and starts the next one just as far along the
 //! rest (`Way::entry`): a metre driven is a metre moved on screen.
 
-use std::f32::consts::{PI, TAU};
+use std::f32::consts::{FRAC_PI_4, PI, TAU};
 
 use super::radius;
 use crate::road::{LaneId, RoadClass, RoadNetwork};
@@ -46,6 +46,8 @@ pub struct Along {
     radius: f32,
     /// How far right of the middle they wait half way round a left turn. Cars do not.
     corner: f32,
+    /// On a bike.
+    rides: bool,
 }
 
 impl Along {
@@ -55,6 +57,7 @@ impl Along {
             side: net.side(track.lane).track_m(track.index),
             radius: TIGHTEST,
             corner: 0.0,
+            rides: false,
         }
     }
 
@@ -65,6 +68,7 @@ impl Along {
             side: net.side(lane).rider_m(),
             radius: 0.0,
             corner: net.side(lane).corner_m(),
+            rides: true,
         }
     }
 
@@ -80,6 +84,7 @@ impl Along {
             side,
             radius: 0.0,
             corner: side,
+            rides: false,
         }
     }
 }
@@ -148,9 +153,24 @@ impl Curve {
             net.lane_heading(b.lane, after),
         );
         let angle = (h1 - h0 + PI).rem_euclid(TAU) - PI;
-        let corner = (a.radius == 0.0 && (CORNER_FROM..CORNER_TO).contains(&angle)).then(|| {
-            let p0 = net.lane_point(a.lane, from, a.corner);
-            let p3 = net.lane_point(b.lane, after, b.corner);
+        // Off a bike lane inside the road, riders go by the corner only where they turn left at a
+        // junction (`Junctions::ride`). Along a bend they keep between the cars, turning as those do.
+        let node = net.lane_to[a.lane as usize];
+        let inside = |l: LaneId| net.side(l).bike_inside;
+        let own = a.rides && (inside(a.lane) || inside(b.lane));
+        let along = own && net.is_joint(node);
+        let least = if own { FRAC_PI_4 } else { CORNER_FROM };
+        let corner = a.radius == 0.0 && !along && (least..CORNER_TO).contains(&angle);
+        let corner = corner.then(|| {
+            // Clear of the cars on every road that meets there, where one has such a lane.
+            let sides = || net.out_lanes(node).iter().flat_map(|&l| [l, l ^ 1]);
+            let clear = if a.rides && sides().any(inside) {
+                sides().map(|l| net.side(l).corner_m()).fold(0.0, f32::max)
+            } else {
+                0.0
+            };
+            let p0 = net.lane_point(a.lane, from, a.corner.max(clear));
+            let p3 = net.lane_point(b.lane, after, b.corner.max(clear));
             let across = (p3.0 - p0.0) * h1.sin() - (p3.1 - p0.1) * h1.cos();
             // Off the first kerb, where they wait for the other light, and not off down the
             // road where the two meet at a sharp angle.
@@ -161,7 +181,8 @@ impl Curve {
         let reach = (p3.0 - p0.0).hypot(p3.1 - p0.1) / (3.0 * (angle / 4.0).cos().powi(2));
         // Round a hairpin the two lanes all but touch: a car swings out into the junction.
         let reach = if angle.abs() > HAIRPIN {
-            reach.max(a.radius * angle.abs() * SWING)
+            let radius = if along { TIGHTEST } else { a.radius };
+            reach.max(radius * angle.abs() * SWING)
         } else {
             reach
         };

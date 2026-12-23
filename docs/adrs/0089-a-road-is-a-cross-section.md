@@ -41,6 +41,9 @@ junction to junction, and walkers have no side of the road.
   waits for a car that is already turning or due first. A right turn never meets a bike lane on its left. Cars from the
   side street follow the same rule. At a light riders go with the traffic beside them, and turn left in two steps by the
   far corner, as before. Roads with their bike lanes at the kerb keep the rules they had.
+- **Riders keep such a lane all the way round a bend.** Where two roads simply meet and some car's way crosses the riders', because
+  the bike lane lies elsewhere on the next road or cars can change track over it, the joint gets a junction's right of way: cars
+  and riders wait for each other there. Every other joint stays open.
 - **A sidewalk is a strip**, 2 to 6 m, one at each end or none at all. Without them the road has the usual 2 m
   on both sides. People spread over a wider one. It does not make them faster yet.
 - **The limits stay**: 12 m between the sidewalks, two lanes each way. The road's ground is the same on both sides and set by

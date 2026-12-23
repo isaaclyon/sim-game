@@ -225,6 +225,8 @@ impl Junctions {
                 let out = net.out_lanes(n);
                 let avenue = out.iter().any(|&l| net.lane_class(l).is_main());
                 match out.len() {
+                    // Where cars and riders change places, as at a junction, one waits.
+                    0..=2 if self.bikes_cross(net, n) => Control::Priority,
                     0..=2 => Control::None,
                     3 => Control::Priority,
                     _ if avenue => Control::Signal,
@@ -308,6 +310,12 @@ impl Junctions {
             Control::None => len,
             _ => len - radius(len),
         }
+    }
+
+    /// Where on `lane` the way round its end begins.
+    pub(crate) fn bend_from(&self, net: &RoadNetwork, lane: LaneId) -> f32 {
+        let len = net.lane_len[lane as usize];
+        len - radius(len)
     }
 
     /// Who goes first at `node`.

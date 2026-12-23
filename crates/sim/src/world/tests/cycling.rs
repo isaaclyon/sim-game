@@ -11,13 +11,22 @@ pub(super) fn town(class: RoadClass, seed: u64) -> World {
 
 /// The same of a class `pick` may have to make first.
 pub(super) fn town_of(seed: u64, pick: impl FnOnce(&mut World) -> RoadClass) -> World {
+    town_on(RoadNetwork::generate_lattice(8, 4, 120.0), seed, pick)
+}
+
+/// The same on other roads round the same blocks.
+pub(super) fn town_on(
+    net: RoadNetwork,
+    seed: u64,
+    pick: impl FnOnce(&mut World) -> RoadClass,
+) -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
             seed,
             ..Config::default()
         },
-        RoadNetwork::generate_lattice(8, 4, 120.0),
+        net,
         Rng::new(seed),
     );
     w.treasury.balance = 10_000_000;

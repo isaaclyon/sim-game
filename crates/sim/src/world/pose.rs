@@ -202,6 +202,10 @@ impl World {
     fn changing_track(&self, a: Along, b: Along, pos: f32, arrived: bool) -> Option<[f32; 3]> {
         let roads = &self.roads;
         let len = roads.lane_len[a.lane as usize];
+        // Across a bike lane it is over before the junction ends, as riders there wait for it.
+        if roads.side(a.lane).bike_inside || roads.side(b.lane).bike_inside {
+            return None;
+        }
         if roads.tracks(a.lane) < 2 || roads.tracks(b.lane) < 2 || (a.side - b.side).abs() < 0.1 {
             return None;
         }

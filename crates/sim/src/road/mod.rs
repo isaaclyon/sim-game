@@ -301,6 +301,11 @@ impl RoadNetwork {
         self.adjacency_dirty = false;
     }
 
+    /// Whether `node` only joins two roads, or ends one.
+    pub(crate) fn is_joint(&self, node: NodeId) -> bool {
+        self.out_lanes(node).len() <= 2
+    }
+
     pub fn out_lanes(&self, node: NodeId) -> &[LaneId] {
         debug_assert!(
             !self.adjacency_dirty,

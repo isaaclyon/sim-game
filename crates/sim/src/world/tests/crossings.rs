@@ -122,7 +122,7 @@ fn a_main_road_seldom_stops_for_its_side_streets() {
 
 /// Someone on foot or on a bike who walks along `path` and never arrives, from `pos` along its
 /// first lane. Riders whose agent ID is 5 more than a multiple of 6 wait farthest from the line.
-fn send(w: &mut World, path: Vec<LaneId>, pos: f32, bike: bool) -> usize {
+pub(super) fn send(w: &mut World, path: Vec<LaneId>, pos: f32, bike: bool) -> usize {
     while w.agents.len() % 6 != 5 {
         w.agents.push(0);
     }
@@ -249,34 +249,42 @@ fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() 
     }
 }
 
+/// Moving cars on top of someone crossing a road, by where both are drawn, and how many cross.
+pub(super) fn overlaps(w: &World) -> (u32, u32) {
+    let people: Vec<_> = (w.walking.iter())
+        .filter(|&&a| w.agents.speed[a as usize] > 0.0 && w.on_the_road(a))
+        .map(|&a| w.pose(a))
+        .collect();
+    let mut hits = 0;
+    if people.is_empty() {
+        return (0, 0);
+    }
+    for a in 0..w.agents.len() {
+        if w.agents.state[a] != AgentState::Driving || w.agents.speed[a] < 1.0 {
+            continue;
+        }
+        let [x, y, heading] = w.pose(a as AgentId);
+        let (sin, cos) = heading.sin_cos();
+        hits += people
+            .iter()
+            .filter(|p| {
+                let (dx, dy) = (p[0] - x, p[1] - y);
+                (dx * cos + dy * sin).abs() < 2.2 && (dy * cos - dx * sin).abs() < 0.9
+            })
+            .count() as u32;
+    }
+    (hits, people.len() as u32)
+}
+
 /// Times a moving car runs over someone crossing a road, by where both are drawn.
 pub(super) fn run_over(mut w: World) -> (u32, u32, u64, u64) {
     w.spawn_agents(500);
     let (mut hits, mut crossed) = (0, 0);
     for _ in 0..40_000 {
         w.tick();
-        let people: Vec<_> = (w.walking.iter())
-            .filter(|&&a| w.agents.speed[a as usize] > 0.0 && w.on_the_road(a))
-            .map(|&a| w.pose(a))
-            .collect();
-        crossed += people.len() as u32;
-        if people.is_empty() {
-            continue;
-        }
-        for a in 0..w.agents.len() {
-            if w.agents.state[a] != AgentState::Driving || w.agents.speed[a] < 1.0 {
-                continue;
-            }
-            let [x, y, heading] = w.pose(a as AgentId);
-            let (sin, cos) = heading.sin_cos();
-            hits += people
-                .iter()
-                .filter(|p| {
-                    let (dx, dy) = (p[0] - x, p[1] - y);
-                    (dx * cos + dy * sin).abs() < 2.2 && (dy * cos - dx * sin).abs() < 0.9
-                })
-                .count() as u32;
-        }
+        let (now, people) = overlaps(&w);
+        hits += now;
+        crossed += people;
     }
     (
         hits,

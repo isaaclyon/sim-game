@@ -237,3 +237,21 @@ fn cars_give_way_across_a_bike_lane_inside_the_road() {
     j.clear_arms();
     assert_eq!(verdict(&j, IN_S, OUT_W), None, "they are gone");
 }
+
+/// Riders are right of the cars on a street, whatever angle its lanes meet the junction at.
+#[test]
+fn cars_from_a_street_give_way_to_riders_onto_a_bike_lane_inside_the_road() {
+    let strips = [[0, 1, 30], [2, 1, 14], [4, 0, 10], [2, 0, 14], [0, 0, 30]];
+    let layout = crate::road::Layout::from_flat(false, strips.as_flattened()).unwrap();
+    let own = Some(RoadClass::Custom(layout.design(0)));
+    let street = Some(RoadClass::Street);
+    let (net, mut j) = junction([street, street, own, own]);
+    for (from, to) in [(IN_S, OUT_N), (IN_N, OUT_S), (IN_E, OUT_W), (IN_W, OUT_E)] {
+        let leg = j.ride(&net, from, to, false);
+        j.clear_arms();
+        j.take_arms(&net, leg);
+        let same = j.yield_to_riders(&net, Track::kerb(from), Track::kerb(to));
+        // They change sides with the cars going the same way.
+        assert!(same.is_some(), "{from} {to}");
+    }
+}

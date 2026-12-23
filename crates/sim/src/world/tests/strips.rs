@@ -19,17 +19,146 @@ fn town(main: bool, strips: &[[u8; 3]]) -> World {
     })
 }
 
+const BY_MEDIAN: &[[u8; 3]] = &[
+    [CAR, 1, 30],
+    [BIKE, 1, 14],
+    [MEDIAN, 0, 10],
+    [BIKE, 0, 14],
+    [CAR, 0, 30],
+];
+const BETWEEN: &[[u8; 3]] = &[[CAR, 1, 28], [CAR, 0, 28], [BIKE, 0, 14], [CAR, 0, 28]];
+const KERBED: &[[u8; 3]] = &[[BIKE, 1, 14], [CAR, 1, 30], [CAR, 0, 30], [BIKE, 0, 14]];
+
+/// The same blocks with every road between two junctions turning out and back halfway.
+fn bent() -> RoadNetwork {
+    let mut net = RoadNetwork::default();
+    for k in 0..32 {
+        net.add_node((k % 8) as f32 * 120.0, (k / 8) as f32 * 120.0);
+    }
+    for id in 0..32 {
+        let (x, y) = (net.node_x[id as usize], net.node_y[id as usize]);
+        for (there, end, across) in [(id % 8 < 7, id + 1, true), (id < 24, id + 8, false)] {
+            if !there {
+                continue;
+            }
+            let mut last = id;
+            for (on, out) in [(30.0, 0.0), (60.0, 30.0), (90.0, 0.0)] {
+                let (dx, dy) = if across { (on, out) } else { (out, on) };
+                let next = net.add_node(x + dx, y + dy);
+                assert!(net.add_road(last, next, RoadClass::Street));
+                last = next;
+            }
+            assert!(net.add_road(last, end, RoadClass::Street));
+        }
+    }
+    net.rebuild_adjacency();
+    net
+}
+
+fn define(w: &mut World, main: bool, strips: &[[u8; 3]]) -> RoadClass {
+    let layout = Layout::from_flat(main, strips.as_flattened()).unwrap();
+    w.apply(Command::DefineRoad {
+        layout: layout.clone(),
+    });
+    let at = w.designs().position(|(l, _)| *l == layout).unwrap();
+    w.class_of(crate::road::CUSTOM_CODE + 2 * at as u32)
+        .unwrap()
+}
+
+/// Gives the roads these classes in turn.
+fn mix(w: &mut World, classes: &[RoadClass]) {
+    for road in 0..w.roads.road_count() as u32 {
+        let class = classes[road as usize % classes.len()];
+        let mid = w.roads.lane_len[2 * road as usize] / 2.0;
+        let (x, y) = w.roads.lane_point(2 * road, mid, 0.0);
+        if w.roads.road_class(road) != class {
+            assert!(w.apply(Command::SetRoadClass { x, y, class }));
+        }
+        assert_eq!(w.roads.road_class(road), class);
+    }
+}
+
+/// Whichever road a bike lane inside the road meets, at a junction, on a bend or half way along.
+#[test]
+fn cars_do_not_drive_over_riders_where_roads_differ() {
+    let street = |_: &mut World| RoadClass::Street;
+    let own = |main, strips| move |w: &mut World| define(w, main, strips);
+    type Pick<'a> = &'a dyn Fn(&mut World) -> RoadClass;
+    let [by_median, between] = [own(false, BY_MEDIAN), own(true, BETWEEN)];
+    let mixes: [(&str, bool, [Pick; 2]); 3] = [
+        ("with streets", false, [&by_median, &street]),
+        ("bends with streets", true, [&by_median, &street]),
+        (
+            "bends with a kerb lane",
+            true,
+            [&between, &own(false, KERBED)],
+        ),
+    ];
+    let mut bad = Vec::new();
+    for (name, bends, picks) in mixes {
+        let net = if bends {
+            bent()
+        } else {
+            RoadNetwork::generate_lattice(8, 4, 120.0)
+        };
+        let mut w = cycling::town_on(net, 3, |_| RoadClass::Street);
+        let classes = picks.map(|p| p(&mut w));
+        mix(&mut w, &classes);
+        let (hits, crossed, stuck, trips) = run_over(w);
+        // Hundreds when riders took the wrong side of cars or nobody gave way at bends. Those left
+        // are cars grazing a rider beside them.
+        if hits > 10 || stuck > 0 || trips < 7_000 || crossed < 30_000 {
+            bad.push((name, hits, crossed, stuck, trips));
+        }
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// Along right-angled bends, both ways, cars and riders side by side.
+#[test]
+fn riders_keep_their_lane_round_a_bend() {
+    let mut net = RoadNetwork::default();
+    let nodes: Vec<_> = (0..13)
+        .map(|k| net.add_node((k / 2 + k % 2) as f32 * 80.0, (k / 2) as f32 * 80.0))
+        .collect();
+    for pair in nodes.windows(2) {
+        assert!(net.add_road(pair[0], pair[1], RoadClass::Street));
+    }
+    net.rebuild_adjacency();
+    for (main, strips, open) in [(false, BY_MEDIAN, true), (true, BETWEEN, false)] {
+        let mut w = World::new(Config::default(), net.clone(), Rng::new(4));
+        w.treasury.balance = 10_000_000;
+        w.sync_roads();
+        let class = define(&mut w, main, strips);
+        mix(&mut w, &[class]);
+        let none = crate::junction::Control::None;
+        assert!(
+            (1..12).all(|n| (w.junctions.control_at(n) == none) == open),
+            "{strips:?}"
+        );
+        w.spawn_agents(60);
+        let (mut hits, mut near) = (0, 0);
+        for tick in 0..12_000 {
+            if tick % 100 == 0 {
+                let (there, back) = ((0..12).map(|r| 2 * r), (0..12).rev().map(|r| 2 * r + 1));
+                crossings::send(&mut w, there.collect(), 5.0, true);
+                crossings::send(&mut w, back.collect(), 5.0, true);
+            }
+            w.tick();
+            let (now, people) = crossings::overlaps(&w);
+            hits += now;
+            near += people;
+        }
+        if near > 0 {
+            continue;
+        }
+        assert!(hits <= 5 && near > 10_000, "{strips:?}: {hits} of {near}");
+    }
+}
+
 #[test]
 fn cars_do_not_drive_over_riders_on_bike_lanes_inside_the_road() {
-    let by_median: &[_] = &[
-        [CAR, 1, 30],
-        [BIKE, 1, 14],
-        [MEDIAN, 0, 10],
-        [BIKE, 0, 14],
-        [CAR, 0, 30],
-    ];
-    let between: &[_] = &[[CAR, 1, 28], [CAR, 0, 28], [BIKE, 0, 14], [CAR, 0, 28]];
-    for (main, strips) in [(true, by_median), (false, by_median), (true, between)] {
+    for (main, strips) in [(true, BY_MEDIAN), (false, BY_MEDIAN), (true, BETWEEN)] {
         let (hits, crossed, stuck, trips) = run_over(town(main, strips));
         // Going by the roads crossed alone, as from the kerb, it was 57 to 79.
         assert!(hits <= 5, "{main} {strips:?}: {hits}");
