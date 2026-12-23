@@ -25,17 +25,32 @@ export function historyCommand(
   ready: boolean,
   post: Post,
 ): boolean {
-  if (msg.type === 'previewHistory') {
-    const data = s?.history_preview(msg.redo) ?? new Float32Array(2);
-    const split = 2 + (data[1] ?? 0);
-    const remove = data.slice(2, split);
-    const restore = data.slice(split);
-    const { redo, revision } = msg;
-    post({ type: 'historyPreview', redo, ok: data[0] === 1, remove, restore, revision }, [
-      remove.buffer,
-      restore.buffer,
-    ]);
-    return false;
+  if (msg.type === 'previewHistory' || msg.confirmed !== undefined) {
+    const hover = msg.type === 'previewHistory';
+    const redo = hover ? msg.redo : msg.type === 'redo';
+    const data = s?.history_preview(redo) ?? new Float32Array(3);
+    const split = 3 + data[1];
+    const end = split + data[2];
+    const count = data[end] ?? 0;
+    // Check and execute in one worker turn. A tick between two presses can change the loss.
+    if (hover || (count > 0 && count !== msg.confirmed)) {
+      const remove = data.slice(3, split),
+        restore = data.slice(split, end),
+        clearance = data.slice(end);
+      post(
+        {
+          type: 'historyPreview',
+          redo,
+          ok: data[0] === 1,
+          remove,
+          restore,
+          clearance,
+          ...(hover ? { revision: msg.revision } : { revision: 0, keyId: msg.id }),
+        },
+        [remove.buffer, restore.buffer, clearance.buffer],
+      );
+      return false;
+    }
   }
   const ok = !!s && ready && (msg.type === 'undo' ? s.undo() : s.redo());
   post({ type: 'historyResult', id: msg.id, ok });

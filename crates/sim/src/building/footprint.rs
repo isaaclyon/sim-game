@@ -5,11 +5,12 @@ use i_overlay::mesh::int::outline::offset::IntOutlineOffset;
 use i_overlay::mesh::int::style::IntOutlineStyle;
 
 use crate::block::ROAD_HALF_WIDTH;
+use crate::frontage::kerb;
 use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly::{self, Area, Ring};
 use crate::rng::Rng;
-use crate::road::{RoadId, RoadNetwork};
+use crate::road::RoadNetwork;
 use crate::zone::Zone;
 
 const MIN_FOOTPRINT: f32 = 25.0;
@@ -24,11 +25,13 @@ pub(super) fn make(
     rng: &mut Rng,
 ) -> Option<Vec<Point>> {
     let l = lot as usize;
-    let land = poly::ring(lots.outline(lot).iter().copied());
+    // Every lot already excludes all nearby roads, including sidewalks (ADR 0079).
+    let clear = poly::ring(lots.outline(lot).iter().copied());
+    if poly::area(&clear) < MIN_FOOTPRINT {
+        return None;
+    }
     let facing = (lots.facing_x[l], lots.facing_y[l]);
     let front = (lots.front_x[l], lots.front_y[l]);
-    // Every footprint type must clear frontage and corner roads. Lots themselves use a
-    // fixed 4 m kerb, while main roads render 6 m wide on either side.
     let road = lots.road[l];
     let (a, b) = roads.road_ends(road);
     let nearby: BTreeSet<_> = [a, b]
@@ -37,15 +40,6 @@ pub(super) fn make(
         .map(|&lane| lane / 2)
         .chain([road])
         .collect();
-    let mut streets = Vec::new();
-    for &r in &nearby {
-        let half_width = half_width(roads, r);
-        for (_, a, _, b) in roads.shape(r).segments() {
-            streets.push(street_band(a, b, half_width + 0.8));
-        }
-    }
-    // Party walls stay on lot boundaries; only edges near streets recede.
-    let clear = largest(poly::subtract(std::slice::from_ref(&land), &streets))?;
     let ring = match zone {
         Zone::ResidentialLow => road_box(
             &clear,
@@ -71,13 +65,13 @@ pub(super) fn make(
                 lots.frontage[l] - 3.0
             };
             let depth = 10.0 + rng.below(7) as f32;
-            let half_width = half_width(roads, road);
+            let width_at_road = kerb(roads.road_class(road));
             road_box(
                 &clear,
                 front,
                 facing,
                 (width.clamp(5.0, 18.0), depth),
-                half_width + 2.0,
+                width_at_road,
             )
         }
         Zone::IndustrialLow | Zone::IndustrialHigh => {
@@ -114,15 +108,6 @@ pub(super) fn make(
     Some(ring.into_iter().map(poly::to_point).collect())
 }
 
-/// Half the asphalt of road `r`, metres.
-pub(super) fn half_width(roads: &RoadNetwork, r: RoadId) -> f32 {
-    if roads.road_class(r).is_main() {
-        6.0
-    } else {
-        ROAD_HALF_WIDTH
-    }
-}
-
 /// The largest piece of `land` within `depth` metres of the road's centre line.
 fn front_part(land: &Ring, front: Point, facing: Point, depth: f32) -> Option<Ring> {
     const FAR: f32 = 1_000.0;
@@ -149,20 +134,6 @@ pub(super) fn largest(areas: Vec<Area>) -> Option<Ring> {
         .map(|mut a| a.remove(0))
         .filter(|r| poly::area(r) >= MIN_FOOTPRINT)
         .max_by(|a, b| poly::area(a).total_cmp(&poly::area(b)))
-}
-
-pub(super) fn street_band(a: Point, b: Point, width: f32) -> Ring {
-    let len = (b.0 - a.0).hypot(b.1 - a.1);
-    let (dx, dy) = ((b.0 - a.0) / len, (b.1 - a.1) / len);
-    // Square caps cover the joins between curve samples.
-    let a = (a.0 - dx * width, a.1 - dy * width);
-    let b = (b.0 + dx * width, b.1 + dy * width);
-    poly::ring([
-        (a.0 + dy * width, a.1 - dx * width),
-        (b.0 + dy * width, b.1 - dx * width),
-        (b.0 - dy * width, b.1 + dx * width),
-        (a.0 - dy * width, a.1 + dx * width),
-    ])
 }
 
 /// Fit a road-aligned box, shrinking it on irregular lots. Exact polygon subtraction
@@ -233,6 +204,7 @@ mod tests {
             },
             [0.0, 0.0, 100.0, 100.0],
         );
+        lots.fit(&roads);
         (lots, roads)
     }
 
@@ -267,7 +239,7 @@ mod tests {
                 }
                 _ => {
                     assert_eq!((bounds[0], bounds[2]), (10.0, 26.0));
-                    assert!((bounds[1] - 4.8).abs() < 0.01);
+                    assert!((bounds[1] - 6.0).abs() < 0.01);
                 }
             }
         }
@@ -364,22 +336,23 @@ mod tests {
 
     #[test]
     fn dense_buildings_clear_the_wider_main_road_surface() {
-        let (lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
+        let (mut lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
         let mut roads = RoadNetwork::default();
         let a = roads.add_node(0.0, 0.0);
         let b = roads.add_node(100.0, 0.0);
         roads.add_road(a, b, RoadClass::Main);
         roads.rebuild_adjacency();
+        lots.fit(&roads);
         let ring = make(&lots, 0, &roads, Zone::CommercialHigh, &mut Rng::new(1)).unwrap();
         assert!(
-            ring.iter().all(|p| p.1 >= 6.79),
-            "main-road asphalt is 12 m wide"
+            ring.iter().all(|p| p.1 >= 8.0),
+            "main road including sidewalks is 16 m wide"
         );
     }
 
     #[test]
     fn corner_houses_clear_a_main_road_beside_the_lot() {
-        let (lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
+        let (mut lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
         let mut roads = RoadNetwork::default();
         let a = roads.add_node(6.0, 0.0);
         let b = roads.add_node(100.0, 0.0);
@@ -387,10 +360,11 @@ mod tests {
         roads.add_road(a, b, RoadClass::Street);
         roads.add_road(a, c, RoadClass::Main);
         roads.rebuild_adjacency();
+        lots.fit(&roads);
         let ring = make(&lots, 0, &roads, Zone::ResidentialLow, &mut Rng::new(1)).unwrap();
         assert!(
-            ring.iter().all(|p| p.0 >= 12.79),
-            "the house must not extend into side-road asphalt"
+            ring.iter().all(|p| p.0 >= 14.0),
+            "the house must not extend into side-road sidewalk"
         );
         assert_eq!(ring.len(), 4, "shrinking a house must keep it a box");
     }

@@ -83,3 +83,26 @@ test('clicking a road previews its centreline and price, then changes its class 
   await w.send({ type: 'commandLog' });
   assert.match(w.messages.at(-1).text, /\n\d+ class -900 -995 main\n/);
 });
+
+test('a pump blocks a wider road in both previews and on both clicks (ADR 0079)', async () => {
+  const w = await worker(0);
+  w.ready();
+  await w.init;
+  await w.send({ type: 'setSpeed', speed: 0 });
+  const points = [-1000, -1000, 0, -800, -1000, 0];
+  await w.send({ type: 'buildRoad', id: 1, points, class: 0 });
+  await w.send({ type: 'placeWater', kind: 0, x: -900, y: -995 });
+  const road = { x: -900, y: -1000, class: 1 };
+  await w.send({ type: 'previewRoadClass', ...road, revision: 1 });
+  assert.deepEqual([...w.messages.at(-1).clearance], [-2]);
+  await w.send({ type: 'previewRoad', points, plan: true, class: 1, revision: 2 });
+  assert.deepEqual([...w.messages.at(-1).clearance], [-2]);
+  const frames = w.messages.length;
+  await w.send({ type: 'setRoadClass', ...road });
+  await w.send({ type: 'buildRoad', points, id: 2, class: 1 });
+  assert.equal(w.messages.at(-1).success, false);
+  assert.equal(
+    w.messages.slice(frames).some((m) => m.type === 'roads'),
+    false,
+  );
+});

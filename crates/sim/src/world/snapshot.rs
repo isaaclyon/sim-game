@@ -357,7 +357,8 @@ impl World {
         mix(self.lots.len() as u64);
         for lot in self.lots.active_lots() {
             mix(lot as u64);
-            for p in self.lots.outline(lot) {
+            // Hash the saved parcel, not its derived clearance mask (ADR 0079).
+            for p in self.lots.parcel(lot) {
                 mix(((p.0.to_bits() as u64) << 32) | p.1.to_bits() as u64);
             }
         }

@@ -247,7 +247,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setBulldozePreview(segment) {
       previews.push({ type: 'bulldoze', segment });
     }
-    setCutOff(cutOff) {
+    setCutOff(cutOff, clearance) {
+      if (clearance) previews.push({ type: 'clearance', clearance });
       if (cutOff) previews.push({ type: 'cutOff', cutOff });
     }
     setUpgradePreview(segment, ok, roadClass) {
@@ -296,7 +297,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     showPoint(x, y) {
       previews.push({ type: 'showPoint', x, y });
     }
-    setHistoryPreview(remove, restore, ok) {
+    setHistoryPreview(remove, restore, ok, clearance) {
+      if (clearance) previews.push({ type: 'clearance', clearance });
       previews.push({ type: 'history', remove, restore, ok });
     }
     setPlantPreview(outline, ok) {

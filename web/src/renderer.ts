@@ -396,8 +396,9 @@ export class Renderer {
     this.tools.setUpgrade(segment, ok, roadClass);
   }
 
-  /** Marks roads the preview would cut off by car (`roadPreview`'s `cutOff`); call it last. */
-  setCutOff = (cutOff?: Float32Array) => this.tools.setCutOff(cutOff);
+  /** Mark roads cut off by car and buildings to demolish. Call last. */
+  setCutOff = (cutOff?: Float32Array, clearance?: Float32Array) =>
+    this.tools.setCutOff(cutOff, clearance);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview(
@@ -440,10 +441,8 @@ export class Renderer {
   showVias = (on: boolean) => this.transit.showVias(on);
   setBusView = (on: boolean) => this.transit.setView(on);
 
-  /** See `ToolPreview.setHistory`; empty lists hide it (ADR 0051). */
-  setHistoryPreview(remove: Float32Array, restore: Float32Array, ok: boolean) {
-    this.tools.setHistory(remove, restore, ok);
-  }
+  setHistoryPreview = (...args: Parameters<ToolPreview['setHistory']>) =>
+    this.tools.setHistory(...args);
 
   /** See `ToolPreview.setPlant`. */
   setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);

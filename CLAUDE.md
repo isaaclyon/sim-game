@@ -71,6 +71,10 @@ report a small bug than wait for a polished one.
   `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`, `buslanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
+- Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
+  count then `[n, x0, y0, …]` per building footprint, or one refusal code (-1 power, -2 water,
+  -3 fire station, -4 school). Lots exclude sidewalks; zone snapshots mask cells under roads
+  and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
   without a way in or out by car: how many, then `[n, x0, y0, …]` per road they stand on. The
@@ -219,7 +223,9 @@ report a small bug than wait for a polished one.
   step kinds undo and redo would take (null = none), `undoRefund`, `redoCost` and
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
   `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station outline or line's two
-  ends, plus `ok`; read-only, echoing the revision.
+  ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
+  Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
+  with `keyId` instead of applying a different positive demolition count (ADR 0079).
 - Citizen inspection: `inspect` names a car or walker by its agent snapshot index; the worker maps it once
   to a citizen and answers `citizen` for that one citizen only, at once and after every frame
   and edit while selected (ADR 0022). Read-only, not hashed; names are derived from the seed and

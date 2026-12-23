@@ -67,7 +67,8 @@ fn batteries_that_only_have_to_charge_ask_for_nothing() {
     assert_eq!(needs(&w), [Need::ChargingToGrow]);
 
     // Charged, and grown as far as they carry, it needs a second.
-    for hour in [12, 11] {
+    // By the next afternoon the smaller homes have filled the spare capacity.
+    for hour in [12, 11, 17] {
         until_hour(&mut w, hour);
     }
     let s = w.power_stats();

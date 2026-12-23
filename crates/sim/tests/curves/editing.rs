@@ -137,7 +137,9 @@ fn painted_zones_survive_curve_builds_splits_and_deletion() {
     assert!(w.apply(Command::DeleteRoad { x: 50.0, y: 37.5 }));
     assert_eq!(w.zones.cells, cells);
     assert_eq!(w.zones.layout(), layout);
-    assert_eq!(w.zones.version, version);
+    // The snapshot changes because roads mask the paint (ADR 0079).
+    assert_ne!(w.zones.version, version);
+    assert_ne!(w.visible_zones(), cells);
 }
 
 #[test]
