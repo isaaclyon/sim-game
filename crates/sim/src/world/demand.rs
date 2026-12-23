@@ -173,14 +173,7 @@ impl World {
         let tick = self.totals.tick;
         let (dt, seed) = (self.cfg.dt, self.cfg.seed);
         while let Some((lot, zone)) = self.buildings.next_due(tick) {
-            if self.lot_blocked(lot)
-                || self.station_blocks(lot)
-                || self.school_blocks(lot)
-                || self
-                    .parks
-                    .ids()
-                    .any(|i| self.parks.footprint(i).hits_ring(self.lots.outline(lot)))
-            {
+            if self.lot_blocked(lot) || self.station_blocks(lot) || self.school_blocks(lot) {
                 continue;
             }
             // Ruins hold the lot for a day (ADR 0053).

@@ -133,3 +133,30 @@ fn a_save_with_a_dangling_park_building_is_refused() {
     w.parks.building[0] = u32::MAX;
     assert!(World::load(&w.save().unwrap()).is_err());
 }
+
+#[test]
+fn a_shelter_on_the_sidewalk_and_a_park_behind_it_fit_in_either_order() {
+    for stop_first in [true, false] {
+        let mut w = street();
+        assert!(w.apply(Command::UnlockAll));
+        let mut commands = [
+            Command::PlaceStop {
+                x: 80.,
+                y: 4.,
+                line: 0,
+            },
+            park(ParkKind::Park, 80.),
+        ];
+        if !stop_first {
+            commands.reverse();
+        }
+        for command in commands {
+            assert!(w.apply(command));
+        }
+        let mut stops = vec![];
+        w.write_bus_stops(&mut stops);
+        assert_eq!(&stops[..2], &[80., 4.]);
+        let site = w.parks.footprint(0);
+        assert!(site.centre.1 - site.half > stops[1] + 2.);
+    }
+}

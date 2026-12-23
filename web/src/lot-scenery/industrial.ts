@@ -42,7 +42,7 @@ export function industrialGeometry(
   if (surface.far) return;
 
   const front = edge(b.ring, b.front);
-  const occupied = [b.ring];
+  const occupied = [b.ring, ...roads.parksNear(lot)];
   const doors = doorCount(front);
   // A truck court across every loading door, or one drive to the middle door.
   let apron: Pt[] | null = null;

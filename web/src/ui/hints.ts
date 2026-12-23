@@ -67,9 +67,14 @@ export const bridgeText = (quote: Quote) =>
 
 /** A service site stays where the player put it (ADR 0079). */
 export function blocked(quote: Quote) {
-  const piece = ['', 'power plant or battery', 'pump or tower', 'fire station', 'school'][
-    -(quote?.clearance ?? 0)
-  ];
+  const piece = [
+    '',
+    'power plant or battery',
+    'pump or tower',
+    'fire station',
+    'school',
+    'public space',
+  ][-(quote?.clearance ?? 0)];
   return piece ? `A ${piece} is in the way` : '';
 }
 

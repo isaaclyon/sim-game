@@ -12,7 +12,7 @@ const TILE = 256;
 interface Tile {
   level: Level;
   extent: THREE.Box3;
-  roadRevision: number;
+  obstacleRevision: number;
   /** Packed pairs of building and lot, in draw order. */
   records: Float32Array;
   group: THREE.Group;
@@ -42,7 +42,7 @@ export class LotLayer {
     this.drawnRevision = -1;
   }
 
-  /** Coalesce roads, lots and buildings from one worker edit before rebuilding. */
+  /** Coalesce roads, parks, lots and buildings from one worker edit before rebuilding. */
   update(view?: SceneDetail) {
     this.reindex(view);
     if (!view) return;
@@ -61,7 +61,7 @@ export class LotLayer {
   }
 
   private reindex(view?: SceneDetail) {
-    const { revision, roadRevision, rings } = this.clearance;
+    const { revision, obstacleRevision, rings } = this.clearance;
     if (this.drawnRevision === revision) return;
     this.drawnRevision = revision;
     const sites = new Map<string, number[]>();
@@ -94,7 +94,7 @@ export class LotLayer {
       // Compare the original floats. Only expand polygons for a tile that changed.
       const old = this.tiles.get(key);
       if (
-        old?.roadRevision === roadRevision &&
+        old?.obstacleRevision === obstacleRevision &&
         old.records.length === list.length &&
         list.every((v, i) => old.records[i] === v)
       )
@@ -111,7 +111,7 @@ export class LotLayer {
       extent.expandByScalar(24);
       const tile: Tile = {
         extent,
-        roadRevision,
+        obstacleRevision,
         records: new Float32Array(list),
         level: 'out',
         group: new THREE.Group(),

@@ -354,6 +354,25 @@ fn outline(at: Footprint, out: &mut Vec<f32>) {
 mod tests {
     use super::*;
     #[test]
+    fn cached_lot_clearance_tracks_park_placement_and_removal() {
+        let mut w = World::load(include_bytes!("../../tests/save/v22.city")).unwrap();
+        let site = w.park_site(ParkKind::Park, 60., 10.).unwrap();
+        let lot = (0..w.lots.len() as u32)
+            .find(|&l| {
+                w.lots.active[l as usize] && site.hits_ring(w.lots.outline(l)) && !w.lot_blocked(l)
+            })
+            .unwrap();
+        assert!(w.apply(crate::Command::PlacePark {
+            kind: ParkKind::Park,
+            x: 60.,
+            y: 10.
+        }));
+        assert!(w.lot_blocked(lot));
+        assert!(w.apply(crate::Command::Undo));
+        assert!(!w.lot_blocked(lot));
+    }
+
+    #[test]
     fn trees_filter_nearby_noise_sources_only() {
         let mut w = World::load(include_bytes!("../../tests/save/v22.city")).unwrap();
         assert!(w.apply(crate::Command::PlacePark {

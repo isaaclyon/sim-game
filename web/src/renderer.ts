@@ -1,7 +1,16 @@
-// Three.js scene: sim (x,y) maps to scene-local (x,z), world (x,-z) with y up.
-// Sky then hills, opaque buildings and agents, then transparent ground layers (ground,
-// zones, pollution or services, lots, sidewalks, roads, lane paint, traffic), then smoke.
-// Scenery, lighting and reduced-motion effects are display only. Curves are sampled in sim.
+// Three.js scene: roads as flat ribbons and pads (`RoadSurface`), agents drawn by `AgentLayer`. Sim (x, y) maps
+// to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
+//
+// - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
+//   streetlights (`streetlights.ts`), placed along the roads snapshot and lit at night.
+// - The sky (`sky.ts`) and hills (`scenery/hills.ts`) draw before everything, in that order.
+// - Flat layers share y = 0 without depth writes. Ground draws first; the zone overlay, pollution
+//   or services, lots, sidewalks, roads, lane paint and the traffic view draw in the transparent
+//   pass, after buildings and cars, in that order.
+//   Chimney smoke draws after them (`SMOKE_ORDER`), so roads never show through it.
+// - Curve sampling belongs to the sim. Tool previews (`tool-preview.ts`) draw the sim's answers.
+// - Rising buildings, zone paint flashes and gliding markers are display-only motion, skipped
+//   when the system asks for reduced motion.
 
 import CameraControls from 'camera-controls';
 import * as THREE from 'three';
@@ -10,7 +19,7 @@ import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BridgeLayer } from './bridge-layer.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
-import { bearing, followPoint, frameMap, KeyCamera, limitTilt, STREET_TILT } from './camera';
+import { bearing, configureCamera, followPoint, frameMap, KeyCamera, limitTilt } from './camera';
 import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
 import { FireLayer } from './fire-layer.ts';
@@ -132,25 +141,8 @@ export class Renderer {
 
     this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 50000);
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
-    // City-builder mapping: left pans, right orbits, wheel zooms toward the cursor.
-    this.controls.mouseButtons.left = CameraControls.ACTION.TRUCK;
-    this.controls.mouseButtons.right = CameraControls.ACTION.ROTATE;
-    this.controls.dollyToCursor = true;
-    this.controls.verticalDragToForward = true;
-    this.controls.minPolarAngle = 0;
-    this.controls.maxPolarAngle = STREET_TILT;
-    this.controls.minDistance = 30;
+    configureCamera(this.controls, () => this.onUserPan?.());
     this.keyCamera = new KeyCamera(this.controls);
-    const pans =
-      CameraControls.ACTION.TRUCK |
-      CameraControls.ACTION.SCREEN_PAN |
-      CameraControls.ACTION.TOUCH_TRUCK |
-      CameraControls.ACTION.TOUCH_SCREEN_PAN |
-      CameraControls.ACTION.TOUCH_DOLLY_TRUCK |
-      CameraControls.ACTION.TOUCH_ZOOM_TRUCK;
-    this.controls.addEventListener('control', () => {
-      if (this.controls.currentAction & pans) this.onUserPan?.();
-    });
 
     addEventListener('resize', () => {
       this.camera.aspect = innerWidth / innerHeight;

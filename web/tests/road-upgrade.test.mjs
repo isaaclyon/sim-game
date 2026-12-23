@@ -194,6 +194,10 @@ test('both tools warn about lost buildings; a placed site refuses the widening (
   t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance: new Float32Array([-4]) });
   assert.match(sign.textContent, /school is in the way/);
   assert.equal(lastUpgrade(t).ok, false);
+  t.move(65, 1);
+  t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance: new Float32Array([-5]) });
+  assert.match(sign.textContent, /public space is in the way/);
+  assert.equal(lastUpgrade(t).ok, false);
   t.pressId('straight');
   t.click(0, 0);
   t.move(100, 0);

@@ -11,15 +11,28 @@ const key = (x: number, y: number) => x * 0x100000 + y;
 export class Clearance {
   private readonly roads = new Map<number, number[]>();
   // Both scenery layers read the same immutable snapshots and spatial index.
-  private parkBuckets = new Map<number, number[]>();
+  private readonly parkRings: Pt[][] = [];
+  private readonly parkBuckets = new Map<number, number[]>();
   private parks: Float32Array = new Float32Array();
   setParks(data: Float32Array) {
     this.parks = data;
     this.parkBuckets.clear();
+    this.parkRings.length = 0;
     for (let i = 0; i < data.length; i += 6) {
       const cx = data[i + 1],
         cy = data[i + 2],
         r = Math.SQRT2 * (data[i + 3] + 1);
+      const half = data[i + 3] + 0.1,
+        fx = data[i + 4] * half,
+        fy = data[i + 5] * half;
+      this.parkRings.push(
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([a, b]) => [cx + a * fx - b * fy, cy + a * fy + b * fx]),
+      );
       for (let x = Math.floor((cx - r) / BUCKET); x <= Math.floor((cx + r) / BUCKET); x++)
         for (let y = Math.floor((cy - r) / BUCKET); y <= Math.floor((cy + r) / BUCKET); y++) {
           const k = key(x, y),
@@ -29,8 +42,35 @@ export class Clearance {
         }
     }
     this.version++;
+    this.obstaclesVersion++;
   }
-  private roadsVersion = 0;
+
+  /** Nearby public spaces, padded slightly so a fence never touches their edging. */
+  parksNear(lot: Pt[]): Pt[][] {
+    const rings: Pt[][] = [];
+    if (!this.parkRings.length) return rings;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const [x, y] of lot) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    for (let x = Math.floor(x0 / BUCKET); x <= Math.floor(x1 / BUCKET); x++)
+      for (let y = Math.floor(y0 / BUCKET); y <= Math.floor(y1 / BUCKET); y++) {
+        const group = this.parkBuckets.get(key(x, y));
+        if (group)
+          for (const i of group) {
+            const ring = this.parkRings[i / 6];
+            if (!rings.includes(ring)) rings.push(ring);
+          }
+      }
+    return rings;
+  }
+  private obstaclesVersion = 0;
   private version = 0;
   private roadData: Float32Array = new Float32Array();
   private lotData: Float32Array = new Float32Array();
@@ -47,14 +87,14 @@ export class Clearance {
   get revision() {
     return this.version;
   }
-  get roadRevision() {
-    return this.roadsVersion;
+  get obstacleRevision() {
+    return this.obstaclesVersion;
   }
 
   /** `[ax, ay, bx, by, class]` per rendered road segment. */
   setRoads(segments: Float32Array) {
     this.roadData = segments;
-    this.roadsVersion++;
+    this.obstaclesVersion++;
     this.version++;
     this.roads.clear();
     for (let i = 0; i < segments.length; i += 5) {

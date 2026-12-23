@@ -5,13 +5,13 @@ import * as THREE from 'three';
 import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { depthBehind } from '../building-kit/parts.ts';
-import { along, clip, edge, obb, type Pt } from '../building-kit/polygon.ts';
+import { along, clip, edge, inside, obb, type Pt } from '../building-kit/polygon.ts';
 import { roofed, roofPlanes } from '../building-kit/roof.ts';
 import { STOOP, STOOP_WIDTH, stoopAt } from '../building-kit/townhouses.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { behindPavement } from './boundary.ts';
 import { YardBuilder } from './fences.ts';
-import { fits, rectangle } from './placement.ts';
+import { fits, meetsAny, rectangle, sides } from './placement.ts';
 import { tree } from './props.ts';
 
 const paving = new THREE.Color(0xc3b8a6);
@@ -47,7 +47,8 @@ export function townhouseGeometry(
   const area = clip(line, (p) => -depth(p));
   if (area.length >= 3) surface.poly(area, 0, paving);
   if (surface.far) return;
-  const occupied: Pt[][] = [b.ring];
+  const parks = roads.parksNear(lot);
+  const occupied: Pt[][] = [b.ring, ...parks];
   occupied.push(rectangle(front, door, STOOP, STOOP_WIDTH + 0.2, STOOP * 2));
 
   /** Runs `draw` on the stretch of `pq` that is `lo` to `hi` metres behind the front wall. */
@@ -61,7 +62,10 @@ export function townhouseGeometry(
       t0 = Math.max(0, Math.min(a, c));
       t1 = Math.min(1, Math.max(a, c));
     }
-    if (t1 - t0 > 1e-3) draw(mix(p, q, t0), mix(p, q, t1));
+    if (t1 - t0 <= 1e-3) return;
+    const a = mix(p, q, t0),
+      b = mix(p, q, t1);
+    if (!parks.some((ring) => inside(a, ring) || meetsAny(a, b, sides(ring)))) draw(a, b);
   };
   for (let i = 0; i < line.length; i++) {
     const [p, q] = [line[i], line[(i + 1) % line.length]];

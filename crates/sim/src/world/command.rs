@@ -62,7 +62,7 @@ pub enum Command {
         y: f32,
         class: RoadClass,
     },
-    /// Removes the bus stop, fire station, school or plant under the point, else the nearest line in reach,
+    /// Removes the bus stop, fire station, school, public space or plant under the point, else the nearest line in reach,
     /// else the pump or tower under the point, else the building under the point (ADR 0045),
     /// else ruins (ADR 0053), else the nearest road.
     DeleteRoad {

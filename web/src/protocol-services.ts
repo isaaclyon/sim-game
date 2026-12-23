@@ -115,6 +115,8 @@ export type PlantCommand =
   /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
   | { type: 'inspectPlant'; x: number; y: number; selection: number };
 
+export type ServiceCommand = ParkCommand | PlantCommand | SchoolCommand;
+
 /** Public spaces snap beside a road. Like schools they clear ordinary buildings. */
 export type ParkCommand =
   | { type: 'placePark'; kind: ParkKind; x: number; y: number }

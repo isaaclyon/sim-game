@@ -14,7 +14,8 @@ split or close a paid-for park.
 - A pocket park, park, plaza or playground is a square roadside piece (ADR 0042). Like a
   school (ADR 0055), it clears buildings and zoning underneath and owns a lot-less service
   building, here `Zone::PublicSpace` (12). Its entrance is the middle of the edge facing the
-  road. No homes, jobs, power or water demand. Costs and hourly upkeep belong to the city.
+  road. Like a school, it blocks a road widening (ADR 0079).
+  No homes, jobs, power or water demand. Costs and hourly upkeep belong to the city.
 - Each kind specifies hours, nominal capacity and relative appeal for lunch, errands, adult
   leisure and after-school trips. `World::park_kind` takes a building ID. These facts don't
   schedule visits or enforce an attendance limit.

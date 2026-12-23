@@ -334,11 +334,8 @@ impl World {
         self.totals.tick
     }
 
-    pub fn apply(&mut self, cmd: Command) -> bool {
-        if !self.allows(&cmd) {
-            return false;
-        }
-        let versions = (
+    fn site_versions(&self) -> [u32; 7] {
+        [
             self.lots.version,
             self.zones.version,
             self.power.version,
@@ -346,7 +343,14 @@ impl World {
             self.buildings.version,
             self.fire.version,
             self.schools.version,
-        );
+        ]
+    }
+
+    pub fn apply(&mut self, cmd: Command) -> bool {
+        if !self.allows(&cmd) {
+            return false;
+        }
+        let versions = self.site_versions();
         let roads = self.roads.version;
         let captured = self.before_command(&cmd);
         let chain = matches!(cmd, Command::BuildCurve { chain: true, .. });
@@ -419,15 +423,7 @@ impl World {
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),
         };
-        let now = (
-            self.lots.version,
-            self.zones.version,
-            self.power.version,
-            self.water.version,
-            self.buildings.version,
-            self.fire.version,
-            self.schools.version,
-        );
+        let now = self.site_versions();
         self.ensure_parks();
         if versions != now {
             self.buildings.reconcile(
@@ -446,7 +442,7 @@ impl World {
             // A different road surface may hide or reveal painted cells (ADR 0079).
             self.zones.version = self.zones.version.wrapping_add(1);
         }
-        if roads != self.roads.version || versions.2 != now.2 || versions.3 != now.3 {
+        if roads != self.roads.version || versions[2..4] != now[2..4] {
             self.refresh_upkeep();
         }
         self.ensure_fire();

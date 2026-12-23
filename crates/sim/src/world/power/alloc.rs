@@ -90,7 +90,7 @@ pub(in crate::world) struct PowerCache {
     pub(super) output: Vec<u32>,
     /// Bumped whenever the allocation may have changed, so the frontend knows to redraw.
     pub(super) version: u32,
-    pub(super) blocked_key: Option<(u32, u32, u32)>,
+    pub(super) blocked_key: Option<(u32, u32, u32, u32)>,
     pub(super) blocked: Vec<bool>,
 }
 
