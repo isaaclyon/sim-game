@@ -78,6 +78,7 @@ pub struct BuildingView {
     pub watered: bool,
     /// A school's seats and seats taken (ADR 0055); `None` for anything else.
     pub seats: Option<u32>,
+    pub park: Option<u8>,
     pub pupils: Option<u32>,
     /// Taxes in cents per clock hour, and how many adults or filled jobs pay them (ADR 0060).
     pub tax_cents: u32,
@@ -105,6 +106,7 @@ impl Sim {
             powered: self.world.building_powered(id),
             watered: self.world.building_watered(id),
             seats: school.map(|s| s.seats),
+            park: self.world.park_kind(id).map(|k| k as u8),
             pupils: school.map(|s| s.pupils),
             tax_cents: b.tax_cents,
             payers: b.payers,

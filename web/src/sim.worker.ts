@@ -5,6 +5,7 @@ import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
 import { gridPreview, rawDraft, roadPreview, warnings } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
+import type { Inspected } from './inspect-worker';
 import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
 import { LandSender } from './land-worker';
 import { OverlaySender } from './overlay-worker';
@@ -29,10 +30,6 @@ let buildingsVersion = -1;
 let buildingsSentAt = -Infinity;
 let pollutionVersion = -1;
 let pollutionSentAt = -Infinity;
-/** One inspector subject. Citizens persist even while their travel slot is hidden. */
-type Inspected =
-  | { selection: number; kind: 'citizen' | 'building' | 'line'; id: number }
-  | { selection: number; kind: 'station' | 'plant'; x: number; y: number };
 let inspected: Inspected | null = null;
 /** Full meshes are expensive; faster simulation must not flood the main thread. */
 const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
@@ -365,6 +362,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'previewStop':
     case 'placeStation':
     case 'previewStation':
+    case 'placePark':
+    case 'previewPark':
     case 'placeSchool':
     case 'previewSchool':
     case 'setFires':

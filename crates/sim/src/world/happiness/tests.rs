@@ -209,3 +209,38 @@ fn inspection_reports_mood_complaints_and_commute() {
     assert!(info.complaints.contains(&Complaint::NoJob));
     assert_eq!(info.commute, 0);
 }
+
+#[test]
+fn a_playground_helps_children_and_their_household_without_stacking() {
+    use crate::world::{ParkKind, SITE_PARK};
+    let mut w = town(120);
+    let child = residents(&w)
+        .find(|&c| w.citizens.child[c as usize])
+        .unwrap();
+    let hh = w.citizens.household[child as usize];
+    let adult = *w.households.members[hh as usize]
+        .iter()
+        .find(|&&c| !w.citizens.child[c as usize])
+        .unwrap();
+    let mood = |w: &World| [child, adult].map(|c| w.citizen_mood(c).0);
+    let [kid, parent] = mood(&w);
+    let home = w.home_building(child);
+    for x in [45., 75.] {
+        assert!(w.apply(Command::PlacePark {
+            kind: ParkKind::Playground,
+            x,
+            y: -10.
+        }));
+        assert_eq!(mood(&w), [kid + 6, parent + 4]);
+    }
+    assert_ne!(
+        w.building_info(home).unwrap().land.unwrap().1 & SITE_PARK,
+        0
+    );
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(mood(&w), mood(&loaded));
+    for _ in 0..2 {
+        assert!(loaded.apply(Command::Undo));
+    }
+    assert_eq!(mood(&loaded), [kid, parent]);
+}

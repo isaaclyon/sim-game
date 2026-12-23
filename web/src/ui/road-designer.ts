@@ -333,11 +333,11 @@ export class RoadDesigner {
     const focused = this.road.contains(document.activeElement);
     const buttons = strips.map((s, i) => this.strip(s, i));
     const total = strips.reduce((sum, s) => sum + s.width, 0);
-    this.road.replaceChildren(kerb(), ...buttons, kerb());
+    const kerbs = [kerb(), kerb()];
+    this.road.replaceChildren(kerbs[0], ...buttons, kerbs[1]);
     // Pavement fills what the lanes leave of a street's or a main road's width.
     const walk = Math.max((total > 80 ? 160 : 120) - total, 40) / 2;
-    for (const el of [this.road.firstElementChild, this.road.lastElementChild])
-      (el as HTMLElement).style.flexGrow = String(walk);
+    for (const el of kerbs) el.setAttribute('style', `flex-grow: ${walk}`);
     if (focused && this.selected !== null) buttons[this.selected]?.focus();
     for (const [i, b] of [...this.ranks.children].entries())
       press(b as HTMLElement, main === (i === 1));

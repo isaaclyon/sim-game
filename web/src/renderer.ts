@@ -19,7 +19,7 @@ import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BridgeLayer } from './bridge-layer.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
-import { bearing, followPoint, frameMap, KeyCamera, limitTilt, STREET_TILT } from './camera';
+import { bearing, configureCamera, followPoint, frameMap, KeyCamera, limitTilt } from './camera';
 import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
 import { FireLayer } from './fire-layer.ts';
@@ -27,6 +27,7 @@ import { Highlight } from './highlight.ts';
 import { compactMaterial, Lighting, nightMaterial } from './lighting.ts';
 import { LotLayer } from './lot-scenery/layer.ts';
 import { SKY } from './palette';
+import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
@@ -92,6 +93,7 @@ export class Renderer {
   private readonly badges = new ProblemBadges();
   private readonly highlight = new Highlight();
   private readonly fire = new FireLayer();
+  readonly parks = new ParkLayer(nightMaterial(this.lighting.streetlights));
   private readonly schools = new SchoolLayer();
   /** Bus stops and the way each line's buses drive; the tool and inspector steer it. */
   readonly transit = new TransitLayer();
@@ -127,6 +129,7 @@ export class Renderer {
       this.power.group,
       this.water.group,
       this.fire.group,
+      this.parks.group,
       this.schools.group,
       this.transit.group,
       this.smoke.group,
@@ -138,25 +141,8 @@ export class Renderer {
 
     this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 50000);
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
-    // City-builder mapping: left pans, right orbits, wheel zooms toward the cursor.
-    this.controls.mouseButtons.left = CameraControls.ACTION.TRUCK;
-    this.controls.mouseButtons.right = CameraControls.ACTION.ROTATE;
-    this.controls.dollyToCursor = true;
-    this.controls.verticalDragToForward = true;
-    this.controls.minPolarAngle = 0;
-    this.controls.maxPolarAngle = STREET_TILT;
-    this.controls.minDistance = 30;
+    configureCamera(this.controls, () => this.onUserPan?.());
     this.keyCamera = new KeyCamera(this.controls);
-    const pans =
-      CameraControls.ACTION.TRUCK |
-      CameraControls.ACTION.SCREEN_PAN |
-      CameraControls.ACTION.TOUCH_TRUCK |
-      CameraControls.ACTION.TOUCH_SCREEN_PAN |
-      CameraControls.ACTION.TOUCH_DOLLY_TRUCK |
-      CameraControls.ACTION.TOUCH_ZOOM_TRUCK;
-    this.controls.addEventListener('control', () => {
-      if (this.controls.currentAction & pans) this.onUserPan?.();
-    });
 
     addEventListener('resize', () => {
       this.camera.aspect = innerWidth / innerHeight;
@@ -268,6 +254,7 @@ export class Renderer {
   /** What `Thing` stands under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
     return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
+      parks: this.parks,
       buildings: this.buildings,
       schools: this.schools.group,
       stations: this.fire.stations,
@@ -430,7 +417,10 @@ export class Renderer {
   /** Draws stations, fires, ruins and coverage; see `fire` in protocol.ts. */
   setFire = (fire: Extract<FromWorker, { type: 'fire' }>) => this.fire.set(fire);
 
-  /** Draws the schools; see `schools` in protocol-services.ts. */
+  setParks(data: Float32Array, ids: Uint32Array) {
+    this.parks.set(data, ids);
+    this.clearance.setParks(data);
+  }
   setSchools = (schools: Float32Array) => this.schools.set(schools);
 
   /** The fire view shows the roads and buildings stations reach (ADR 0053). */

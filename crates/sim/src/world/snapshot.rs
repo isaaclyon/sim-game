@@ -82,6 +82,7 @@ impl World {
         if self.write_stop_bulldoze(x, y, out)
             || self.write_station_bulldoze(x, y, out)
             || self.write_school_bulldoze(x, y, out)
+            || self.write_park_bulldoze(x, y, out)
             || self.write_power_bulldoze(x, y, out)
             || self.write_water_bulldoze(x, y, out)
         {
@@ -346,6 +347,7 @@ impl World {
         self.pollution.hash_into(&mut mix);
         self.fire.hash_into(self.cfg.seed, &mut mix);
         self.schools.hash_into(&mut mix);
+        self.parks.hash_into(&mut mix);
         self.happiness.hash_into(&mut mix);
         self.hash_designs(&mut mix);
         self.transit.hash_into(&mut mix);

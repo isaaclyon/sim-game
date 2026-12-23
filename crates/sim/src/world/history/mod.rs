@@ -10,7 +10,7 @@ mod view;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Command, SchoolKind, World};
+use super::{Command, ParkKind, SchoolKind, World};
 use crate::check::{Check, ensure};
 use crate::geometry::{Point, Shape};
 use crate::power::PlantKind;
@@ -97,6 +97,11 @@ pub enum Record {
         on: Point,
         front: Point,
     },
+    Park {
+        kind: ParkKind,
+        centre: Point,
+        front: Point,
+    },
 }
 
 impl Record {
@@ -108,6 +113,7 @@ impl Record {
             Self::LoopStop { on, front, .. } | Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
+            | Self::Park { centre, front, .. }
             | Self::School { centre, front, .. }
             | Self::Station { centre, front } => vec![centre, front],
         }
@@ -129,6 +135,7 @@ pub enum StepKind {
     School(SchoolKind),
     Stop,
     Via,
+    Park(ParkKind),
 }
 
 impl StepKind {
@@ -143,6 +150,7 @@ impl StepKind {
             Command::PlacePlant { kind, .. } => Self::Plant(kind),
             Command::BuildLine { .. } => Self::Line,
             Command::PlaceWater { kind, .. } => Self::Water(kind),
+            Command::PlacePark { kind, .. } => Self::Park(kind),
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
             Command::StartLoop { .. } | Command::PlaceStop { .. } => Self::Stop,

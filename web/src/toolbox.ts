@@ -12,9 +12,10 @@ import { RoadTool } from './road-tool';
 import { SchoolTools } from './school-tools';
 import { StopTools } from './stop-tools';
 import { type Selection, sameTool } from './ui/build-menu';
-import { CATEGORIES, type OptionAction, type RoadMode, type Tool, unlockEra } from './ui/catalog';
+import { CATEGORIES, type OptionAction, type RoadMode, type Tool } from './ui/catalog';
 import type { HintLine } from './ui/hint-line';
 import { lockedText, zoneHelp } from './ui/hints';
+import { unlockEra } from './ui/unlocks';
 import type { Views } from './ui/views';
 import { ZoneTool } from './zone-tool';
 
@@ -85,8 +86,8 @@ export class Toolbox {
                 ? { kind: 'plant', plant: p }
                 : this.fire.active
                   ? { kind: 'station' }
-                  : this.schools.kind !== null
-                    ? { kind: 'school', school: this.schools.kind }
+                  : this.schools.tool !== null
+                    ? this.schools.tool
                     : this.stops.active
                       ? { kind: 'stop' }
                       : null;
@@ -154,7 +155,7 @@ export class Toolbox {
     else if (tool?.kind === 'line') this.power.set('line');
     else if (tool?.kind === 'water') this.power.set(WATER_TOOLS[tool.water]);
     else if (tool?.kind === 'station') this.fire.set(true);
-    else if (tool?.kind === 'school') this.schools.set(tool.school);
+    else if (tool?.kind === 'school' || tool?.kind === 'park') this.schools.set(tool);
     else if (tool?.kind === 'stop') this.stops.set(true);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';

@@ -28,6 +28,8 @@ pub enum Zone {
     Office = 10,
     /// Rows of narrow houses, wall to wall (ADR 0076): denser than houses, still on wells.
     Townhouse = 11,
+    /// A public space (ADR 0082), never painted.
+    PublicSpace = 12,
 }
 
 impl Zone {
@@ -71,6 +73,9 @@ impl Zone {
         matches!(self, Zone::PrimarySchool | Zone::HighSchool)
     }
 
+    pub fn is_service(self) -> bool {
+        self.is_school() || self == Self::PublicSpace
+    }
     /// High density: the uses that need water and wait for the town era (ADR 0052, 0059).
     pub fn is_dense(self) -> bool {
         matches!(

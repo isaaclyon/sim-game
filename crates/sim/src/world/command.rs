@@ -11,6 +11,11 @@ use crate::zone::Zone;
 /// Main roads and dense zones are refused until the town era unlocks them (ADR 0059).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
+    PlacePark {
+        kind: super::ParkKind,
+        x: f32,
+        y: f32,
+    },
     SpawnAgents {
         count: u32,
     },
@@ -62,7 +67,7 @@ pub enum Command {
     DefineRoad {
         layout: Layout,
     },
-    /// Removes the bus stop, fire station, school or plant under the point, else the nearest line in reach,
+    /// Removes the bus stop, fire station, school, public space or plant under the point, else the nearest line in reach,
     /// else the pump or tower under the point, else the building under the point (ADR 0045),
     /// else ruins (ADR 0053), else the nearest road.
     DeleteRoad {
@@ -162,4 +167,19 @@ pub enum Command {
         y: f32,
         zone: Zone,
     },
+}
+
+impl super::World {
+    /// What stands on the ground, to tell whether a command changed it.
+    pub(super) fn site_versions(&self) -> [u32; 7] {
+        [
+            self.lots.version,
+            self.zones.version,
+            self.power.version,
+            self.water.version,
+            self.buildings.version,
+            self.fire.version,
+            self.schools.version,
+        ]
+    }
 }

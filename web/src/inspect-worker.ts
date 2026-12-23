@@ -3,6 +3,11 @@
 import type { BudgetView, Sim } from './pkg/sim_wasm';
 import type { Budget, Building, BusLine, Citizen, Place, Plant, Station } from './protocol';
 
+/** One inspector subject. Citizens persist even while their travel slot is hidden. */
+export type Inspected =
+  | { selection: number; kind: 'citizen' | 'building' | 'line'; id: number }
+  | { selection: number; kind: 'station' | 'plant'; x: number; y: number };
+
 function place(building: number | undefined, zone: number | undefined): Place | null {
   return building === undefined ? null : { building, zone: zone as Place['zone'] };
 }
@@ -101,6 +106,7 @@ export function readBuilding(s: Sim, id: number): Building | null {
     closing: v.closing,
     powered: v.powered,
     watered: v.watered,
+    ...(v.park === undefined ? {} : { park: v.park as Building['park'] }),
     seats: v.seats ?? null,
     pupils: v.pupils ?? null,
     taxCents: v.tax_cents,

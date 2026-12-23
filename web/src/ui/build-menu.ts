@@ -8,22 +8,21 @@ import {
   type Category,
   type Item,
   type Option,
-  OWN_ROADS,
-  ownRoads,
   type Picture,
   pictureKey,
   type RoadMode,
   type Tool,
-  unlockEra,
 } from './catalog';
 import { h, press, setTip, tooltip } from './dom';
 import { Find, type Findable } from './find';
 import type { HintLine } from './hint-line';
 import { factsText, givesText, itemPrice, lockedText, priceText, tagText } from './hints';
 import { OptionStrip } from './option-strip';
+import { OWN_ROADS, ownRoads } from './own-roads';
 import type { Popovers } from './popover';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
+import { unlockEra } from './unlocks';
 
 /** What is in use, for marking the selected buttons. */
 export interface Selection {

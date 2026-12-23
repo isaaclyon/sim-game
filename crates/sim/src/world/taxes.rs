@@ -30,6 +30,7 @@ pub const SITE_TREES: u16 = 128;
 pub const SITE_ON_FOOT: u16 = 256;
 /// The river is close by (ADR 0074).
 pub const SITE_RIVER: u16 = 512;
+pub const SITE_PARK: u16 = 1024;
 /// … and what lowers it.
 pub const SITE_AIR: u16 = 16;
 pub const SITE_NOISE: u16 = 32;
@@ -122,6 +123,9 @@ impl World {
         let land = self.home_land(b)?;
         let cells = self.lot_cells(self.buildings.lot[b as usize]);
         let mut site = 0;
+        if self.park_nearby(&cells) {
+            site |= SITE_PARK;
+        }
         if self.shop_in_reach(&cells) {
             site |= SITE_SHOPS;
         }

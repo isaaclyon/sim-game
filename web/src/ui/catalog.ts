@@ -3,10 +3,12 @@
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
 
 import { ZONE_OVERLAY } from '../palette';
-import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
-import { isDesign, listedDesigns } from '../road-designs';
+import { type PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
+import { DESIGN_ROAD } from './own-roads';
+import { PARK_ITEMS } from './park-items';
 import { PLANT_ITEMS } from './plant-items';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
@@ -20,6 +22,7 @@ export type Tool =
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
+  | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
   /** Draws a bus line stop by stop (ADR 0069). */
@@ -41,6 +44,7 @@ export type Picture =
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
+  | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
   | { kind: 'stop' }
@@ -49,33 +53,6 @@ export type Picture =
       kind: 'icon';
       name: 'roads' | 'design' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
     };
-
-/** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets, bike and bus lanes, buses, townhouses and dense zones. The
- * sim refuses locked tools too; this only lets the menu and tools say so first. */
-export function unlockEra(tool: Tool | null): Era {
-  if (tool?.kind === 'stop' || tool?.kind === 'design') return Era.Town;
-  if (tool?.kind === 'road' && isDesign(tool.roadClass)) return Era.Town;
-  if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
-  const big: RoadClass[] = [
-    RoadClass.Main,
-    RoadClass.OneWay,
-    RoadClass.Pedestrian,
-    RoadClass.BikeLanes,
-    RoadClass.BusLanes,
-  ];
-  if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
-  const later: Zone[] = [
-    Zone.ResidentialHigh,
-    Zone.CommercialHigh,
-    Zone.IndustrialHigh,
-    Zone.Mixed,
-    Zone.Office,
-    Zone.Townhouse,
-  ];
-  if (tool?.kind === 'zone' && later.includes(tool.zone)) return Era.Town;
-  return Era.Village;
-}
 
 /** A stable name for a picture model, so each is drawn once. */
 export function pictureKey(p: Picture): string {
@@ -166,31 +143,6 @@ const school = (id: string, label: string, kind: SchoolKind, tip: string): Item 
   picture: { kind: 'school', school: kind },
   tool: { kind: 'school', school: kind },
 });
-
-/** The group on the road board for the player's own designs (ADR 0084). */
-export const OWN_ROADS = 'My roads';
-const DESIGN_ROAD: Item = {
-  id: 'design-road',
-  group: OWN_ROADS,
-  label: 'Design a road',
-  tip: 'Put lanes, bus and bike lanes, trees and medians side by side as you like.',
-  picture: { kind: 'icon', name: 'design' },
-  tool: { kind: 'design' },
-};
-/** What that group holds: the city's designs, then the way to make one. */
-export const ownRoads = (): Item[] => [
-  ...listedDesigns().map(
-    ([roadClass, { name }]): Item => ({
-      id: `own-road-${roadClass}`,
-      group: OWN_ROADS,
-      label: name,
-      tip: 'Your design. Change it with “Design a road”.',
-      picture: { kind: 'road', roadClass },
-      tool: { kind: 'road', roadClass },
-    }),
-  ),
-  DESIGN_ROAD,
-];
 
 export const CATEGORIES: Category[] = [
   {
@@ -453,7 +405,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'services',
     label: 'Services',
-    tip: 'Fire stations and schools; police and health later',
+    tip: 'Fire stations, schools, parks and plazas',
     icon: { kind: 'station' },
     figure: 'fire',
     items: [
@@ -478,6 +430,7 @@ export const CATEGORIES: Category[] = [
         SchoolKind.High,
         'Teaches children from 9 to 18 who live within walking reach; stands beside a road.',
       ),
+      ...PARK_ITEMS,
     ],
   },
   {
@@ -511,7 +464,7 @@ export const BULLDOZE: Item = {
   id: 'bulldoze',
   group: 'Clear',
   label: 'Clear',
-  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, bus stop or ruins.',
+  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, park, bus stop or ruins.',
   key: 'B',
   picture: { kind: 'icon', name: 'bulldoze' },
   tool: { kind: 'bulldoze' },
