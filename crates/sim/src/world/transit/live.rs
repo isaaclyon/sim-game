@@ -23,6 +23,13 @@ pub(super) struct Live {
     wait: f32,
 }
 
+#[cfg(test)]
+impl Live {
+    pub(super) fn forget_tick(&mut self) {
+        self.tick = None;
+    }
+}
+
 impl World {
     /// Brings what is known about `line`'s round up to this tick.
     pub(super) fn time_line(&mut self, line: LineId) {
@@ -34,9 +41,10 @@ impl World {
         if self.transit.live[l].tick == now {
             return;
         }
-        let trip = self.transit.loops[l].as_ref().expect("the line runs");
-        // They have yet to walk to the stop, wait and ride, while the jam grows around them.
-        let ahead = self.transit.live[l].round.max(trip.seconds) / 2.0;
+        // They have yet to walk to the stop, wait and ride, while the jam grows around them. Only
+        // from what is so now: the last round worked out is forgotten on a load.
+        let clear = self.transit.loops[l].as_ref().map_or(0.0, |t| t.seconds);
+        let ahead = clear * self.rush() / 2.0;
         let rush = self.rush_within(ahead);
         let trip = self.transit.loops[l].as_ref().expect("the line runs");
         let mut live = Live {

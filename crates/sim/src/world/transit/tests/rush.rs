@@ -154,6 +154,28 @@ fn people_ask_those_who_leave_when_they_do_how_long_it_took() {
 }
 
 #[test]
+fn a_loaded_town_looks_as_far_ahead() {
+    let mut w = commuters();
+    until(&mut w, 2, 7);
+    // Whoever leaves later has it worse.
+    commuted(&mut w, 1.5);
+    for i in 0..w.citizens.active.len() {
+        if w.citizens.departure[i] > 8 * 3600 {
+            w.citizens.commute[i] *= 3;
+        }
+    }
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    // How long the round was when it was last worked out is not saved.
+    w.transit.live.clear();
+    w.time_line(0);
+    w.transit.live[0].forget_tick();
+    w.time_line(0);
+    loaded.time_line(0);
+    assert!(w.rush_within(500.0) > w.rush() * 1.5);
+    assert_eq!(loaded.transit.live[0].round, w.transit.live[0].round);
+}
+
+#[test]
 fn the_reason_for_the_bus_is_gone_once_they_get_off() {
     let mut w = busy();
     let (mut aboard, mut after) = (0, 0);
