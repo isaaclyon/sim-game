@@ -68,6 +68,8 @@ junction to junction, and walkers have no side of the road.
   second track as ADR 0064 laid it out; the layout changes with the first stage that saves more.
 - More tracks and wider roads cost time at junctions. Each stage compares instruction counts on `traffic_bench`
   at the default size and at LA scale, and only towns that build such roads should pay.
+  Stages 1 to 4 together cost 1.4% more instructions at the default size and 0.3% at LA scale than main before
+  them, on roads without the new strips. That was accepted for bike lanes anywhere and wider sidewalks.
 
 ## Rejected
 
