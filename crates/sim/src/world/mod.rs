@@ -34,6 +34,7 @@ mod roads;
 mod rows;
 mod rush;
 mod school;
+mod sites;
 mod snapshot;
 mod stats;
 mod taxes;

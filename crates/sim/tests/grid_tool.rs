@@ -434,11 +434,11 @@ fn the_draft_packs_the_edge_and_the_grid() {
     let raw = [0.0, 0.0, 0.0, 80.0, 0.0, 0.0];
     let mut out = Vec::new();
     w.write_grid_draft(&raw, Some((170.0, 90.0)), 80.0, RoadClass::Street, &mut out);
-    let [n, m, length, _angle, k, cols, rows, cost, r] = out[..9] else {
+    let [n, m, length, _angle, k, cols, rows, cost, r, l] = out[..10] else {
         panic!("{out:?}");
     };
     assert_eq!(
-        [n, m, length, k, cols, rows, cost, r],
+        [n, m, length, k, cols, rows, cost, r, l],
         [
             2.0,
             0.0,
@@ -447,10 +447,11 @@ fn the_draft_packs_the_edge_and_the_grid() {
             2.0,
             1.0,
             5.0 * 800.0 + 2.0 * 800.0,
-            7.0
+            7.0,
+            0.0
         ]
     );
-    assert_eq!(out.len(), 9 + 4 + 6 * 7);
+    assert_eq!(out.len(), 10 + 4 + 6 * 7);
     let mut alley = Vec::new();
     w.write_grid_draft(
         &raw,

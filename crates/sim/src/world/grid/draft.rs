@@ -13,6 +13,9 @@ pub struct GridPreview {
     pub roads: Vec<[f32; 6]>,
     /// `[ax, ay, bx, by]` per lattice edge left out.
     pub dropped: Vec<[f32; 4]>,
+    /// The first placed piece edges were left out for and every such footprint, as
+    /// `World::write_clearance`; empty without one (ADR 0085).
+    pub clearance: Vec<f32>,
     /// Dollars, None when nothing would be built.
     pub cost: Option<i64>,
 }
@@ -94,22 +97,31 @@ impl World {
         })
     }
 
+    fn plan_grid(&self, lattice: &Lattice, class: RoadClass) -> GridPlan {
+        let sites = self.sites();
+        plan(&self.roads, &self.land, lattice, class, self.era, &sites)
+    }
+
     /// What `cmd`, a `BuildGrid`, would build (ADR 0049); None if it would be refused for its
     /// numbers or class (not for money). Changes nothing.
     pub fn grid_preview(&self, cmd: &Command) -> Option<GridPreview> {
         let (lattice, class) = lattice_of(cmd)?;
-        let p = plan(&self.roads, &self.land, &lattice, class, self.era);
+        let p = self.plan_grid(&lattice, class);
+        let mut clearance = Vec::new();
+        p.in_the_way.write(&mut clearance);
         Some(GridPreview {
+            clearance,
             cost: (!p.plans.is_empty()).then_some(p.cost),
             roads: p.roads,
             dropped: p.dropped,
         })
     }
 
-    /// Guides the first edge and writes `[n, m, length, angle, k, cols, rows, cost, r]`, then
+    /// Guides the first edge and writes `[n, m, length, angle, k, cols, rows, cost, r, l]`, then
     /// `[x, y]` per guided point, `[x0, y0, x1, y1]` per guide line, `[x, y, rx, ry, dx, dy]`
     /// per angle mark (the edge's start, then its end), `[ax, ay, a_join, bx, by, b_join]` per
-    /// new leg and `[ax, ay, bx, by]` per left-out lattice edge to the end. Cols and rows are 0
+    /// new leg, `[ax, ay, bx, by]` per left-out lattice edge (`l` of them), and the preview's
+    /// `clearance` to the end. Cols and rows are 0
     /// and cost NaN when nothing is planned. Changes nothing.
     pub fn write_grid_draft(
         &self,
@@ -128,9 +140,9 @@ impl World {
             _ => (0, 0),
         };
         let preview = cmd.and_then(|c| self.grid_preview(&c));
-        let (roads, dropped, cost) = match preview {
-            Some(p) => (p.roads, p.dropped, p.cost),
-            None => (Vec::new(), Vec::new(), None),
+        let (roads, dropped, clearance, cost) = match preview {
+            Some(p) => (p.roads, p.dropped, p.clearance, p.cost),
+            None => (Vec::new(), Vec::new(), Vec::new(), None),
         };
         out.extend([
             d.points.len() as f32,
@@ -142,12 +154,14 @@ impl World {
             rows as f32,
             cost.map_or(f32::NAN, |c| c as f32),
             roads.len() as f32,
+            dropped.len() as f32,
         ]);
         out.extend(d.points.iter().flat_map(|p| [p.0, p.1]));
         out.extend(d.lines.iter().flatten());
         out.extend(marks.iter().flatten());
         out.extend(roads.iter().flatten());
         out.extend(dropped.iter().flatten());
+        out.extend(clearance);
     }
 
     /// Builds `cmd`, a `BuildGrid`, all or nothing: refused for its numbers or class, when
@@ -156,7 +170,7 @@ impl World {
         let Some((lattice, class)) = lattice_of(cmd) else {
             return false;
         };
-        let GridPlan { plans, cost, .. } = plan(&self.roads, &self.land, &lattice, class, self.era);
+        let GridPlan { plans, cost, .. } = self.plan_grid(&lattice, class);
         self.build_plans(plans, cost, class)
     }
 }

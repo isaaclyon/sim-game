@@ -13,6 +13,7 @@ pub use draft::GridPreview;
 use std::collections::BTreeSet;
 
 use super::money;
+use super::sites::{Ground, Sites};
 use crate::era::Era;
 use crate::geometry::{Point, Shape};
 use crate::land::Land;
@@ -47,6 +48,8 @@ pub(crate) struct GridPlan {
     pub roads: Vec<[f32; 6]>,
     /// `[ax, ay, bx, by]` per lattice edge left out.
     pub dropped: Vec<[f32; 4]>,
+    /// The placed pieces some of those edges were left out for (ADR 0085).
+    pub in_the_way: Sites,
 }
 
 /// One lattice edge: its ends, where they sit in the lattice, and its direction.
@@ -125,13 +128,15 @@ impl Lattice {
 }
 
 /// Plans `lattice` as `class` against `net` (ADR 0049). Changes nothing.
-/// Edges that would need a bridge are left out (ADR 0074).
+/// Edges that would need a bridge are left out (ADR 0074), and those that would cross one of
+/// `sites` (ADR 0085).
 pub(crate) fn plan(
     net: &RoadNetwork,
     land: &Land,
     lattice: &Lattice,
     class: RoadClass,
     era: Era,
+    sites: &Sites,
 ) -> GridPlan {
     let edges = lattice.edges();
     // 1. Edges with existing roads alongside give way to them.
@@ -148,6 +153,7 @@ pub(crate) fn plan(
         cost: 0,
         roads: Vec::new(),
         dropped: Vec::new(),
+        in_the_way: Sites::default(),
     };
     let mut scratch = net.clone();
     let old_nodes = net.node_count() as NodeId;
@@ -210,6 +216,13 @@ pub(crate) fn plan(
             .iter()
             .any(|(leg, _)| sliver::makes_sliver(&scratch, leg.a, leg.b))
         {
+            out.dropped.push([e.a.0, e.a.1, e.b.0, e.b.1]);
+            continue;
+        }
+        // 5. Left out if it would cross a placed piece.
+        let blockers = sites.under(&Ground::of(&scratch, &plan, class));
+        if !blockers.is_empty() {
+            out.in_the_way.merge(blockers);
             out.dropped.push([e.a.0, e.a.1, e.b.0, e.b.1]);
             continue;
         }

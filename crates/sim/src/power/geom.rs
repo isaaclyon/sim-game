@@ -57,6 +57,13 @@ impl Footprint {
         u.abs() <= r && v.abs() <= r
     }
 
+    /// Whether the footprint comes closer to `p` than `reach`.
+    pub fn within(self, p: Point, reach: f32) -> bool {
+        let (u, v) = self.local(p);
+        let gap = |along: f32| (along.abs() - self.half).max(0.0);
+        gap(u) * gap(u) + gap(v) * gap(v) < reach * reach
+    }
+
     /// Whether segment `a`–`b` meets the footprint grown by `margin`.
     pub fn hits_segment(self, a: Point, b: Point, margin: f32) -> bool {
         segment_hits_rect(self.local(a), self.local(b), self.square(), margin)

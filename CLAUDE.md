@@ -81,8 +81,9 @@ report a small bug than wait for a polished one.
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
-  count then `[n, x0, y0, …]` per building footprint, or one refusal code (-1 power, -2 water,
-  -3 fire station, -4 school, -5 public space). Lots exclude sidewalks; zone snapshots mask cells under roads
+  count then `[n, x0, y0, …]` per building footprint, or the refusal code of a placed piece in the
+  way (-1 power, -2 water, -3 fire station, -4 school, -5 public space) then the same per piece. New roads are
+  refused the same way, and `World::sites` is the one list of pieces (ADR 0085). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
@@ -119,7 +120,8 @@ report a small bug than wait for a polished one.
   the edge and rounds the area to whole blocks. `gridPreview` carries the road draft's
   `points`, `guides`, `length`, `angle`, `angles`, plus signed `cols`/`rows`, `roads`
   (`[ax, ay, a_join, bx, by, b_join]` per new leg, joins as `stops`), `dropped`
-  (`[ax, ay, bx, by]` per left-out lattice edge), `cost` and `affordable`. One `buildGrid` is
+  (`[ax, ay, bx, by]` per left-out lattice edge), `clearance` (absent, or the placed pieces some
+  were left out for, coded as a road's; ADR 0085), `cost` and `affordable`. One `buildGrid` is
   one all-or-nothing `BuildGrid` command (`roadgrid` in command logs); it answers `buildResult`
   with `end` null.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,

@@ -124,11 +124,10 @@ impl World {
         // Grids never reclass. A class-only edit moves kerbs, not parcel boundaries.
         let only_class = plans.len() == 1 && plans[0].new_legs(&self.roads).next().is_none();
         if plans.len() == 1 {
-            let width = self.widening(&plans[0]);
-            if width.blocked(self).is_some() {
+            if !self.in_the_way(&plans[0], class).is_empty() {
                 return false;
             }
-            width.clear(self);
+            self.widening(&plans[0]).clear(self);
         }
         self.treasury.balance -= cost;
         let existing = self.roads.two_road_nodes();
@@ -204,6 +203,9 @@ impl World {
         split: &mut Vec<RoadId>,
     ) -> Option<Rect> {
         let plan = snap::plan(&self.roads, shape, None)?;
+        if !self.in_the_way(&plan, class).is_empty() {
+            return None;
+        }
         // Nobody asked for the roads zoning adds, so they never cost a bridge.
         if self.land.refuses(&self.roads, &plan).is_some() || self.land.bridged(&self.roads, &plan)
         {

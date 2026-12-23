@@ -2,6 +2,7 @@
 mod bridges;
 mod keeps_off;
 mod kinds;
+mod pieces;
 mod riverside;
 mod saves;
 
