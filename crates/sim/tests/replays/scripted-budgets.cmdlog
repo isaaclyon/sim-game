@@ -22,4 +22,4 @@ grid 6 6
 2650 undo
 2650 undo
 end 6000
-expect hash b2d021eab11c736f population 498 buildings 26 trips 77
+expect hash 1071994bec103c1a population 400 buildings 30 trips 67

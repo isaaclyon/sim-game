@@ -3,7 +3,7 @@
 //! corners, so a block is always cut the same way, whatever is built elsewhere.
 
 use super::lots::STRAIGHT_COS;
-use super::{Blocks, ROAD_HALF_WIDTH, contains_rect, cross, sub, unit};
+use super::{Blocks, ROAD_HALF_WIDTH, contains_rect, cross, sub, unit, west_first};
 use crate::geometry::{Point, lerp};
 use crate::rng::{Rng, mix};
 use crate::road::LaneId;
@@ -81,10 +81,6 @@ fn place(seed: u64, points: &[Point]) -> u64 {
     })
 }
 
-fn before(a: Point, b: Point) -> bool {
-    a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).is_lt()
-}
-
 /// Splits `len` metres of kerb into strips: the metres where each but the last ends.
 fn divide(len: f32, rng: &mut Rng) -> Vec<f32> {
     let mut widths: Vec<f32> = Vec::new();
@@ -122,7 +118,7 @@ impl Blocks {
         Side { lanes, at }
     }
 
-    fn lane_start(&self, lane: LaneId) -> Point {
+    pub(super) fn lane_start(&self, lane: LaneId) -> Point {
         let pts = self.road_points(lane / 2);
         pts[if lane.is_multiple_of(2) {
             0
@@ -170,7 +166,13 @@ impl Blocks {
         let sides: Vec<Side> = frame.sides.iter().map(|s| self.side(s)).collect();
         let corner = |k: usize| self.lane_start(sides[k % 4].lanes[0]);
         // Named from the first corner, so it does not matter where the block's outline starts.
-        let first = (1..4).fold(0, |a, b| if before(corner(b), corner(a)) { b } else { a });
+        let first = (1..4).fold(0, |a, b| {
+            if west_first(corner(b), corner(a)) {
+                b
+            } else {
+                a
+            }
+        });
         let corners: Vec<Point> = (first..first + 4).map(corner).collect();
         let mut rng = Rng::new(place(seed, &corners));
         let ends = self.ends(&sides, frame.flank, first, &mut rng);
@@ -373,7 +375,8 @@ impl Blocks {
                 land: None,
                 part: part((s0 + s1) / 2.0),
                 // By place, so a strip added or lost elsewhere on the street changes nothing.
-                roll: mix(key, u64::from(((s0 + s1) * 0.5).round() as u32) | 1 << 40),
+                // Not quite to the nearest metre, or rounding would settle halves.
+                roll: mix(key, u64::from(((s0 + s1) * 0.5 + 0.513) as u32) | 1 << 40),
             });
         }
     }
@@ -389,7 +392,7 @@ impl Blocks {
         };
         let first = (0..n).find(|&j| corner(j)).unwrap_or_else(|| {
             let start = |j: usize| self.lane_start(face[j]);
-            (1..n).fold(0, |a, b| if before(start(b), start(a)) { b } else { a })
+            (1..n).fold(0, |a, b| if west_first(start(b), start(a)) { b } else { a })
         });
         let mut out: Vec<Vec<LaneId>> = Vec::new();
         for k in 0..n {
@@ -437,16 +440,33 @@ impl Blocks {
             let len: f32 = lanes.iter().map(|&l| self.road_len(l / 2)).sum();
             measured.push((len, sub(self.lane_start(last ^ 1), self.lane_start(first))));
         }
-        let (a, b) = (measured[0].0 + measured[2].0, measured[1].0 + measured[3].0);
-        let chord = measured[0].1;
-        let flank = if a > b * 1.05 {
-            1
-        } else if b > a * 1.05 || chord.1.abs() > chord.0.abs() {
-            0
-        } else {
-            1
+        // Which side comes first follows road IDs, so only what holds for a pair of sides may
+        // decide, and the corner a dead heat is settled by (ADR 0090). `LEVEL` keeps rounding
+        // from deciding either.
+        const LEVEL: f32 = 0.1;
+        let pair = |k: usize| measured[k].0 + measured[k + 2].0;
+        let slant = |k: usize| {
+            let steep = |k: usize| measured[k].1.1.abs() - measured[k].1.0.abs();
+            steep(k) + steep(k + 2)
         };
-        let reach = 2.0 * (super::LOT_REACH + ROAD_HALF_WIDTH);
+        let (a, b, lean) = (pair(0), pair(1), slant(0) - slant(1));
+        let flank = if a > b * 1.05 + LEVEL {
+            1
+        } else if b > a * 1.05 + LEVEL {
+            0
+        } else if lean.abs() > LEVEL {
+            usize::from(lean < 0.0)
+        } else {
+            let corner = |k: usize| self.lane_start(sides[k][0]);
+            (1..4).fold(0, |a, b| {
+                if west_first(corner(b), corner(a)) {
+                    b
+                } else {
+                    a
+                }
+            }) % 2
+        };
+        let reach = 2.0 * (super::LOT_REACH + ROAD_HALF_WIDTH) + LEVEL;
         if measured[flank].0 > reach || measured[flank + 2].0 > reach {
             return None;
         }

@@ -6,6 +6,7 @@ mod fill;
 mod industrial;
 mod layouts;
 mod lots;
+mod order;
 mod residential;
 mod sweep;
 

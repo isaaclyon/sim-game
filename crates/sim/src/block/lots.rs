@@ -6,7 +6,7 @@ use super::grouping;
 use super::layout::MIN_STRIP;
 use super::{
     Blocks, LOT_REACH, LotPlan, MAX_GAP_AREA, MIN_LOT_AREA, ROAD_HALF_WIDTH, Rect, contains_rect,
-    cross, intersects, left_of, sub, unit,
+    cross, intersects, left_of, sub, unit, west_first,
 };
 use crate::geometry::Point;
 use crate::land::Land;
@@ -37,6 +37,9 @@ pub(super) struct Piece {
     pub(super) part: usize,
     /// Its own random number (`Stretch::roll`).
     pub(super) roll: u64,
+    /// Its row of houses is measured from the span's end. Only for even strips, whose rows were
+    /// measured from where the road was drawn from.
+    pub(super) from_end: bool,
 }
 
 /// What decides how a block is cut, besides its streets.
@@ -76,8 +79,9 @@ fn join(lots: &mut [Piece], piece: &Ring) -> bool {
     true
 }
 
-/// `ring` without spikes and repeated points.
-fn despike(mut ring: Vec<Point>) -> Vec<Point> {
+/// `ring` without repeated points and corners sharper than `cos` that cut off less than `most`
+/// square metres.
+fn despike(mut ring: Vec<Point>, cos: f32, most: f32) -> Vec<Point> {
     let mut i = 0;
     let mut since = 0;
     while ring.len() > 3 && since < ring.len() {
@@ -86,8 +90,7 @@ fn despike(mut ring: Vec<Point>) -> Vec<Point> {
         let (a, b) = (sub(p, c), sub(q, c));
         let (la, lb) = (a.0.hypot(a.1), b.0.hypot(b.1));
         let sharp = la * lb < 1e-9
-            || ((a.0 * b.0 + a.1 * b.1) > SPIKE_COS * la * lb
-                && cross(a, b).abs() / 2.0 < SPIKE_AREA);
+            || ((a.0 * b.0 + a.1 * b.1) > cos * la * lb && cross(a, b).abs() / 2.0 < most);
         if sharp {
             ring.remove(i % n);
             i = (i + n - 2) % (n - 1);
@@ -100,7 +103,7 @@ fn despike(mut ring: Vec<Point>) -> Vec<Point> {
     ring
 }
 
-/// The dry end of a strip of road `span` whose middle is over the river, to the metre.
+/// The longer dry end of a strip of road `span` whose middle is over the river, to the metre.
 fn dry_part(span: (f32, f32), dry: impl Fn(f32) -> bool) -> Option<(f32, f32)> {
     let steps = (span.1 - span.0) as u32;
     let run = |from: f32, way: f32| {
@@ -131,18 +134,28 @@ pub(super) fn tidy(ring: &Ring) -> Ring {
         })
     };
     let parts = |o: &[Point]| poly::union(&[poly::ring(o.iter().copied())], &[]);
-    let mut outline = despike(ring.iter().map(|&q| poly::to_point(q)).collect());
+    /// Square metres a needle that is left at the end may take with it.
+    const NEEDLE_AREA: f32 = 20.0;
+    let outline = ring.iter().map(|&q| poly::to_point(q)).collect();
+    let mut outline = despike(outline, SPIKE_COS, SPIKE_AREA);
     for speck in SPECKS {
         if !needle(&outline) && parts(&outline).len() == 1 {
             return poly::ring(outline);
         }
         let mut less = outline.clone();
-        less.dedup_by(|b, a| (b.0 - a.0).hypot(b.1 - a.1) < speck);
-        less = despike(less);
+        let near = |a: Point, b: Point| (b.0 - a.0).hypot(b.1 - a.1) < speck;
+        less.dedup_by(|b, a| near(*a, *b));
+        while less.len() > 3 && near(less[less.len() - 1], less[0]) {
+            less.pop();
+        }
+        less = despike(less, SPIKE_COS, SPIKE_AREA);
         if less.len() < 3 {
             break;
         }
         outline = less;
+    }
+    if needle(&outline) {
+        outline = despike(outline, NEEDLE_COS, NEEDLE_AREA);
     }
     (parts(&outline).into_iter().map(|mut a| a.swap_remove(0)))
         .max_by(|a, b| poly::area(a).total_cmp(&poly::area(b)))
@@ -318,6 +331,7 @@ impl Blocks {
                         cells: Vec::new(),
                         part: s.part,
                         roll: s.roll,
+                        from_end: even && self.turned[road as usize],
                     };
                     if !fronts {
                         bank.push(piece.ring);
@@ -375,7 +389,25 @@ impl Blocks {
     /// Block `i`'s land off the roads: its outline without road strips, the blocks inside
     /// it and the river.
     pub(super) fn land(&self, i: usize, roads: &[RoadId], ground: &Land) -> Vec<Ring> {
-        let outline = poly::ring(self.outline(i).iter().copied());
+        // From its western corner, and the roads below in order of place: where the clipping's
+        // rounding falls can depend on either.
+        let mut outline = self.outline(i).to_vec();
+        let first = (1..outline.len()).fold(0, |a, b| {
+            if west_first(outline[b], outline[a]) {
+                b
+            } else {
+                a
+            }
+        });
+        outline.rotate_left(first);
+        let outline = poly::ring(outline);
+        let mut roads = roads.to_vec();
+        let ends = |r: RoadId| (self.lane_start(2 * r), self.lane_start(2 * r + 1));
+        roads.sort_by(|&a, &b| {
+            let ((a0, a1), (b0, b1)) = (ends(a), ends(b));
+            (a0.0.total_cmp(&b0.0).then(a0.1.total_cmp(&b0.1)))
+                .then(a1.0.total_cmp(&b1.0).then(a1.1.total_cmp(&b1.1)))
+        });
         let mut clip: Vec<Ring> = self
             .nested(i)
             .into_iter()
@@ -384,7 +416,7 @@ impl Blocks {
         clip.extend_from_slice(ground.river_in(self.rect[i]));
         // Just under half a road, so cells exactly `ROAD_HALF_WIDTH` away stay on the land.
         let h = ROAD_HALF_WIDTH - 0.01;
-        for &r in roads {
+        for r in roads {
             for w in self.road_points(r).windows(2) {
                 let d = unit(sub(w[1], w[0]));
                 let n = left_of(d);

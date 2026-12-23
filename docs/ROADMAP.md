@@ -682,6 +682,8 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
 - A road trimming a partly unzoned lot can leave too little of its zone for a building the preview
   says will stay. It empties and closes without warning. Show these closures as zoning does with its
   `closing` list, rather than keep cells across the road (ADR 0086).
+- Undoing a placed piece leaves the ground it stood on unzoned (ADR 0051). A lot that lost half its zone stays empty
+  until it is zoned again, and nothing says so. Decided: undo should put the zoning back, as its own change.
 - Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.

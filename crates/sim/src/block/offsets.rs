@@ -113,7 +113,12 @@ impl Blocks {
                 let m_len = m.0.hypot(m.1);
                 let u = (m.0 / m_len, m.1 / m_len);
                 let reach = most * m_len;
-                (s, p, u, self.nearer(roads, p, u, 1.0 / m_len).min(reach))
+                (
+                    s,
+                    p,
+                    u,
+                    self.nearer(road, roads, p, u, 1.0 / m_len).min(reach),
+                )
             })
             .collect();
         let full: Vec<f32> = out.iter().map(|o| o.3).collect();
@@ -261,11 +266,12 @@ impl Blocks {
 
     /// How far a ray from `p` along unit `u` goes before a point on it is as near one of
     /// `roads` as it is to the road through `p`, whose distance grows `k` metres per metre
-    /// along the ray. `f32::MAX` if never.
-    fn nearer(&self, roads: &[RoadId], p: Point, u: Point, k: f32) -> f32 {
+    /// along the ray. `f32::MAX` if never. `own` is the road through `p`: a curve can come round to
+    /// face itself, but within a metre it only meets the pieces `p` is on, by rounding.
+    fn nearer(&self, own: RoadId, roads: &[RoadId], p: Point, u: Point, k: f32) -> f32 {
         let mut best = f32::MAX;
-        let mut try_t = |t: f32, a: Point, b: Point| {
-            if t > 1e-3 && t < best {
+        let mut try_t = |t: f32, least: f32, a: Point, b: Point| {
+            if t > least && t < best {
                 let q = (p.0 + u.0 * t, p.1 + u.1 * t);
                 let d = dist(q, lerp(a, b, project(a, b, q)));
                 if (d - k * t).abs() <= 1e-3 * t.max(1.0) {
@@ -274,6 +280,7 @@ impl Blocks {
             }
         };
         for &r in roads {
+            let least = if r == own { 1.0 } else { 1e-3 };
             for w in self.road_points(r).windows(2) {
                 let (a, b) = (w[0], w[1]);
                 let len = dist(a, b);
@@ -287,7 +294,7 @@ impl Blocks {
                     let den = sign * k - nu;
                     // Near zero, the ray runs along the line's bisector: no crossing.
                     if den.abs() > 1e-4 {
-                        try_t(c / den, a, b);
+                        try_t(c / den, least, a, b);
                     }
                 }
                 // Its ends: |p + u t - e|² = k² t².
@@ -296,14 +303,14 @@ impl Blocks {
                     let (qa, qb, qc) = (1.0 - k * k, u.0 * g.0 + u.1 * g.1, g.0 * g.0 + g.1 * g.1);
                     if qa.abs() < 1e-6 {
                         if qb < 0.0 {
-                            try_t(-qc / (2.0 * qb), a, b);
+                            try_t(-qc / (2.0 * qb), least, a, b);
                         }
                     } else {
                         let disc = qb * qb - qa * qc;
                         if disc >= 0.0 {
                             let r = disc.sqrt();
-                            try_t((-qb - r) / qa, a, b);
-                            try_t((-qb + r) / qa, a, b);
+                            try_t((-qb - r) / qa, least, a, b);
+                            try_t((-qb + r) / qa, least, a, b);
                         }
                     }
                 }

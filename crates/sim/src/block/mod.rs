@@ -80,6 +80,11 @@ fn sub(a: Point, b: Point) -> Point {
     (a.0 - b.0, a.1 - b.1)
 }
 
+/// Whether `a` lies west of `b`, or straight south of it.
+fn west_first(a: Point, b: Point) -> bool {
+    a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).is_lt()
+}
+
 fn unit(p: Point) -> Point {
     let len = p.0.hypot(p.1).max(1e-9);
     (p.0 / len, p.1 / len)
@@ -121,6 +126,10 @@ pub struct Blocks {
     road_start: Vec<u32>,
     pts: Vec<Point>,
     arc: Vec<f32>,
+    /// Per road slot, whether its points here run against the way it was drawn. Every road runs
+    /// from its western end (`west_first`), so lots do not depend on how it was drawn (ADR 0090).
+    /// Lane `2k` here is the one along the points, whichever that is in the network.
+    turned: Vec<bool>,
     road_rect: Vec<Rect>,
     // Per block, CSR into `outline`.
     start: Vec<u32>,

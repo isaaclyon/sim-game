@@ -269,9 +269,12 @@ fn odd_blocks_split_by_side_into_whole_lots_with_nothing_left_over() {
             "round" => 1,
             "triangle" | "curved" => 3,
             "dead end inside" => 7,
-            // Two long sides, and each short end that has lots of its own.
+            // Two long sides, and each short end that has lots of its own; twice where an alley
+            // makes two blocks of it.
             "square" | "mixed widths, slanted" | "very deep" | "with an alley" => {
-                assert!((2..=8).contains(&sides), "{name}: {sides}");
+                let divided = name.contains("deep") || name.contains("alley");
+                let most = if divided { 8 } else { 4 };
+                assert!((2..=most).contains(&sides), "{name}: {sides}");
                 continue;
             }
             _ => 4,

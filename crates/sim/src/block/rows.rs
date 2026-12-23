@@ -102,6 +102,7 @@ impl Blocks {
                 cells: p.cells.clone(),
                 part: p.part,
                 roll: p.roll,
+                from_end: p.from_end,
             }]
         };
         let ground = self.house_ground(piece, roads);
@@ -161,6 +162,7 @@ impl Blocks {
                 cells: cells.next().unwrap_or_default(),
                 part: piece.part,
                 roll: piece.roll,
+                from_end: piece.from_end,
             });
         }
         out
@@ -179,14 +181,16 @@ impl Blocks {
         let (mid, along) = self.smooth_at(piece.road, (piece.span.0 + piece.span.1) / 2.0);
         let place = |c: u32| {
             let d = sub(grid.centre(c), mid);
-            d.0 * along.0 + d.1 * along.1
+            // To 5 cm, so rounding does not order cells level with each other.
+            let s = ((d.0 * along.0 + d.1 * along.1) * 20.0).round() as i32;
+            if piece.from_end { -s } else { s }
         };
         let mut cells = cells.to_vec();
-        cells.sort_by(|&a, &b| place(a).total_cmp(&place(b)).then(a.cmp(&b)));
+        cells.sort_by_key(|&c| (place(c), c));
         let (zoned, open): (Vec<u32>, Vec<u32>) =
             (cells.into_iter()).partition(|&c| grid.zone(c) != Zone::None);
         let part = |n: usize, k: usize| k * n / count..(k + 1) * n / count;
-        (0..count)
+        let mut shares: Vec<Vec<u32>> = (0..count)
             .map(|k| {
                 let mut own = zoned[part(zoned.len(), k)].to_vec();
                 let room = own.len().saturating_sub(1);
@@ -194,7 +198,11 @@ impl Blocks {
                 own.sort_unstable();
                 own
             })
-            .collect()
+            .collect();
+        if piece.from_end {
+            shares.reverse();
+        }
+        shares
     }
 
     /// Gives houses that already have a lot its cells back, whatever has been painted since, and
@@ -243,12 +251,17 @@ impl Blocks {
                     .all(|w| dist(lerp(w[0], w[1], project(w[0], w[1], p)), p) >= SIDE_CLEAR)
             })
         };
-        // Counted from the stretch's own start, so a road split elsewhere cuts the same lots.
-        let first = ((from - piece.span.0) / STEP).ceil() as i32;
-        let last = ((to - piece.span.0) / STEP).floor() as i32;
+        // Counted from the stretch's own start or end, so a road split elsewhere cuts the same lots.
+        let base = if piece.from_end {
+            piece.span.1
+        } else {
+            piece.span.0
+        };
+        let first = ((from - base) / STEP).ceil() as i32;
+        let last = ((to - base) / STEP).floor() as i32;
         let mut out: Vec<(f32, f32)> = (first..last)
             .map(|k| {
-                let s = piece.span.0 + k as f32 * STEP;
+                let s = base + k as f32 * STEP;
                 let (p, back) = self.back_from(piece, s + STEP / 2.0);
                 let deep = (0..ROW_DEPTH as u32)
                     .filter(|&d| {

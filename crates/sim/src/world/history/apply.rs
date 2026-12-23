@@ -191,6 +191,10 @@ impl World {
                 self.refit_lots();
             } else {
                 let rect = zoning.map_or(rect, |r| union(r, rect));
+                // An empty block gets back the lots it had, whatever the undone edit left.
+                if self.renew_lots(Scope::Near(rect), false) {
+                    self.lots.version = self.lots.version.wrapping_add(1);
+                }
                 self.update_lots(Scope::Near(rect), true);
             }
         } else if let Some(rect) = zoning {

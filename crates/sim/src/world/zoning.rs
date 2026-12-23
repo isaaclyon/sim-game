@@ -14,6 +14,7 @@ mod alleys;
 mod sweep;
 
 /// Which blocks a lot update looks at, by bounding box.
+#[derive(Clone, Copy)]
 pub(super) enum Scope<'a> {
     /// Blocks meeting this area: after a player's edit.
     Near(Rect),
@@ -111,15 +112,7 @@ impl World {
         }
         self.refresh_blocks();
         // Empty blocks cut before blocks varied (ADR 0090) are cut afresh.
-        let mut renewed = false;
-        if retire {
-            let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
-            let site = (&self.zones, &self.land, self.cfg.seed);
-            for b in (0..self.blocks.len()).filter(|&b| scope.has(self.blocks.rect(b))) {
-                renewed |= renew_vacant(&mut self.lots, &self.blocks, b, site, true, taken)
-                    .unwrap_or(false);
-            }
-        }
+        let renewed = retire && self.renew_lots(scope, true);
         let built = self.buildings.clear_of(&self.roads);
         let changed = recut(
             &mut self.lots,
@@ -133,6 +126,21 @@ impl World {
         if self.lots.fit(&self.roads) || changed || renewed {
             self.lots.version = self.lots.version.wrapping_add(1);
         }
+    }
+
+    /// Retires the lots of empty blocks in `scope` that a fresh cut would not make, for
+    /// `update_lots` to replace: with `only_even`, just in blocks cut before blocks varied. True if
+    /// any went.
+    pub(super) fn renew_lots(&mut self, scope: Scope, only_even: bool) -> bool {
+        self.refresh_blocks();
+        let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
+        let site = (&self.zones, &self.land, self.cfg.seed);
+        let mut renewed = false;
+        for b in (0..self.blocks.len()).filter(|&b| scope.has(self.blocks.rect(b))) {
+            let lots = &mut self.lots;
+            renewed |= renew_vacant(lots, &self.blocks, b, site, only_even, taken).unwrap_or(false);
+        }
+        renewed
     }
 
     /// What decides how blocks are cut into lots now.

@@ -5,10 +5,10 @@ use sim::{Command, World, Zone};
 
 use super::{area, check_lots, empty, fill, rect, road, unlotted};
 
-type Outline = Vec<(f32, f32)>;
+pub type Outline = Vec<(f32, f32)>;
 
 /// The lots within `inside`, each from its lowest point on.
-fn outlines(w: &World, inside: [f32; 4]) -> Vec<Outline> {
+pub fn outlines(w: &World, inside: [f32; 4]) -> Vec<Outline> {
     let within = |p: &(f32, f32)| {
         (inside[0]..=inside[2]).contains(&p.0) && (inside[1]..=inside[3]).contains(&p.1)
     };
@@ -186,7 +186,7 @@ fn odd_blocks_are_cut_whole_into_sound_lots() {
             let o = w.lots.outline(l);
             super::assert_simple(l, o);
             assert!(area(o) >= 80.0, "{what}: lot {l}, {} m²", area(o));
-            assert!(super::sharpest(o) > 2.0, "{what}: lot {l}");
+            assert!(super::sharpest(w.lots.parcel(l)) > 2.0, "{what}: lot {l}");
         }
         let all = std::panic::AssertUnwindSafe(|| check_lots(&w));
         if std::panic::catch_unwind(all).is_err() {

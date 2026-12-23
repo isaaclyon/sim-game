@@ -2,8 +2,9 @@
 
 use std::cmp::Ordering;
 
-use super::{Blocks, Rect, cross, left_of, sub, union, unit};
+use super::{Blocks, Rect, cross, left_of, sub, union, unit, west_first};
 use crate::geometry::{Point, dist, lerp};
+use crate::poly;
 use crate::road::{LaneId, RoadId, RoadNetwork};
 
 /// Faces with less area, square metres, are slivers or tree-shaped pieces with no inside.
@@ -47,7 +48,14 @@ impl Blocks {
         };
         for (r, &on) in active.iter().enumerate() {
             if on {
-                let shape = net.shape(r as RoadId);
+                let mut shape = net.shape(r as RoadId);
+                let turned = west_first(shape.b, shape.a);
+                if turned {
+                    std::mem::swap(&mut shape.a, &mut shape.b);
+                }
+                // The control point of a curve drawn the other way differs by rounding.
+                shape.control = shape.control.map(|c| poly::to_point(poly::to_grid(c)));
+                b.turned.push(turned);
                 let mut len = 0.0;
                 b.pts.push(shape.a);
                 b.arc.push(0.0);
@@ -59,6 +67,7 @@ impl Blocks {
                 let s = *b.road_start.last().unwrap() as usize;
                 b.road_rect.push(rect_of(&b.pts[s..]));
             } else {
+                b.turned.push(false);
                 b.road_rect.push([f32::MAX, f32::MAX, f32::MIN, f32::MIN]);
             }
             b.road_start.push(b.pts.len() as u32);
@@ -70,7 +79,9 @@ impl Blocks {
         let mut out: Vec<(Point, LaneId)> = Vec::new();
         for n in 0..net.node_count() {
             out.clear();
-            out.extend(net.out_lanes(n as u32).iter().map(|&l| (b.leaving(l), l)));
+            let own = |l: LaneId| l ^ LaneId::from(b.turned[l as usize / 2]);
+            let lanes = net.out_lanes(n as u32).iter().map(|&l| own(l));
+            out.extend(lanes.map(|l| (b.leaving(l), l)));
             out.sort_by(|x, y| ccw(x.0, y.0).then(x.1.cmp(&y.1)));
             let k = out.len();
             for i in 0..k {
