@@ -229,7 +229,7 @@ fn a_city_saved_before_batteries_keeps_its_power() {
     let mut w = World::load(include_bytes!("v19-plants.city")).unwrap();
     let s = w.stats();
     assert_eq!((s.population, s.trips_completed), (1342, 2261));
-    assert_eq!((s.power.demand, s.power.unpowered), (3162, 0));
+    assert_eq!((s.power.demand, s.power.unpowered), (1609, 0));
     assert_eq!(w.power.active_plants().count(), 17);
     for _ in 0..24 {
         advance(&mut w, 200);

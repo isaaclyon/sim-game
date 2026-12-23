@@ -34,7 +34,7 @@ use crate::snap::SNAP_RADIUS;
 use crate::zone::Zone;
 
 pub use alloc::PowerStats;
-pub(super) use alloc::{PowerCache, power_demand};
+pub(super) use alloc::{PowerCache, places, power_demand};
 pub use info::{PlantFacts, PlantInfo, plant_facts};
 pub use snapshot::PLANT_STRIDE;
 

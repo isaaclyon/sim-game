@@ -79,7 +79,9 @@ fn burned(plants: &[(PlantKind, u32)], demand: u32) -> Option<f64> {
             let pool = Pool {
                 run: sum(&|k| k.output(seed, step * 600)),
                 stored,
+                capacity,
                 gas,
+                least: sum(&|k| if k == Gas { 0 } else { k.least() }),
             };
             if pool.total() < demand {
                 return None;

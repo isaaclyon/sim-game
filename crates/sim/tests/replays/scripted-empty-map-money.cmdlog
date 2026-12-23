@@ -15,4 +15,4 @@ map 20 20
 100 road 0 400 9000 400 main
 3000 delete 240 60
 end 9000
-expect hash 7d671c998124f4d1 population 10 buildings 7 trips 3
+expect hash 9344b7d8073a0e68 population 72 buildings 28 trips 28

@@ -13,6 +13,7 @@ use super::super::World;
 use super::super::residents::{capacity, ring_area};
 use crate::building::BuildingId;
 use crate::clock::{clock_at, clock_seconds};
+use crate::geometry::Point;
 use crate::lot::LotId;
 use crate::power::flow::{Flow, Pool, STEPS_PER_HOUR, Steady, steady_use, until_morning};
 use crate::power::forecast::{Mix, Weather};
@@ -100,12 +101,15 @@ pub(in crate::world) enum Source {
     Grid(u32),
 }
 
-/// A building's power demand: one per resident place and per job, two per industrial job.
-pub(in crate::world) fn power_demand(
-    zone: Zone,
-    ring: &[crate::geometry::Point],
-    height: f32,
-) -> u32 {
+/// A building's power demand: half a unit per resident place and per job, one per industrial
+/// job. Homes stand half empty, so this is about one and a half units for each resident of a
+/// small town and one in a dense city, the places they work included (ADR 0073).
+pub(in crate::world) fn power_demand(zone: Zone, ring: &[Point], height: f32) -> u32 {
+    places(zone, ring, height).div_ceil(2)
+}
+
+/// Resident places and jobs, an industrial job as two: what power and water are counted from.
+pub(in crate::world) fn places(zone: Zone, ring: &[Point], height: f32) -> u32 {
     let c = capacity(zone, ring_area(ring), height);
     let heavy = matches!(zone, Zone::IndustrialLow | Zone::IndustrialHigh);
     c.homes * u32::from(c.home_size) + c.jobs * if heavy { 2 } else { 1 }
@@ -188,8 +192,11 @@ impl World {
             let pool = &mut cache.pool[g];
             pool.run += out;
             pool.stored += self.power.plant_level[i];
+            pool.capacity += kind.capacity();
             if kind == PlantKind::Gas {
                 pool.gas += kind.peak();
+            } else {
+                pool.least += kind.least();
             }
             kinds[g].push(kind);
             mixes[g].add(kind, self.power.plant_level[i]);
