@@ -4,7 +4,9 @@ mod alleys;
 mod designs;
 mod fill;
 mod industrial;
+mod layouts;
 mod lots;
+mod order;
 mod residential;
 mod sweep;
 
@@ -219,7 +221,10 @@ fn assert_simple(lot: LotId, o: &[(f32, f32)]) {
             let (a, b, c, d) = (o[i], o[(i + 1) % n], o[j], o[(j + 1) % n]);
             let proper =
                 cross(a, b, c) * cross(a, b, d) < 0.0 && cross(c, d, a) * cross(c, d, b) < 0.0;
-            assert!(!proper, "lot {lot} crosses itself");
+            assert!(
+                !proper,
+                "lot {lot} crosses itself at {a:?}-{b:?} and {c:?}-{d:?}: {o:?}"
+            );
         }
     }
 }

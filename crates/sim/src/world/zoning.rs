@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::World;
-use crate::block::{self, Blocks, Rect};
+use crate::block::{self, Blocks, CutSite, Rect};
 use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly;
@@ -110,6 +110,20 @@ impl World {
             return;
         }
         self.refresh_blocks();
+        // Empty blocks cut before blocks varied (ADR 0090) are cut afresh once their streets change.
+        let mut renewed = false;
+        if retire {
+            let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
+            let site = (&self.zones, &self.land, self.cfg.seed);
+            let sites = self.sites();
+            for b in (0..self.blocks.len()).filter(|&b| scope.has(self.blocks.rect(b))) {
+                if self.blocks.is_settled(b) || sites.any_in(&self.blocks, b) {
+                    continue;
+                }
+                renewed |= renew_vacant(&mut self.lots, &self.blocks, b, site, true, taken)
+                    .unwrap_or(false);
+            }
+        }
         let built = self.buildings.clear_of(&self.roads);
         let changed = recut(
             &mut self.lots,
@@ -120,8 +134,47 @@ impl World {
             scope,
             retire.then_some(&built),
         );
-        if self.lots.fit(&self.roads) || changed {
+        if self.lots.fit(&self.roads) || changed || renewed {
             self.lots.version = self.lots.version.wrapping_add(1);
+        }
+    }
+
+    /// The blocks before a road edit, for `recut_edited`. Called just before the roads change.
+    pub(super) fn take_blocks(&mut self) -> Blocks {
+        self.refresh_blocks();
+        self.blocks_version = None;
+        std::mem::take(&mut self.blocks)
+    }
+
+    /// Recuts lots near `rect` after a road edit, but only in blocks whose streets it changed: a
+    /// street that meets a block's corner from outside leaves its lots alone (ADR 0090).
+    pub(super) fn recut_edited(&mut self, before: &Blocks, rect: Rect) {
+        self.refresh_blocks();
+        self.blocks.settle(before, rect);
+        self.update_lots(Scope::Near(rect), true);
+        self.blocks.unsettle();
+    }
+
+    /// The blocks of `net`, an edit of today's roads near `rect`, marked as `recut_edited` does.
+    pub(super) fn edited_blocks(&self, net: &crate::road::RoadNetwork, rect: Rect) -> Blocks {
+        let mut blocks = Blocks::find(net);
+        if self.blocks_version == Some(self.roads.version) {
+            blocks.settle(&self.blocks, rect);
+        } else {
+            let mut roads = self.roads.clone();
+            roads.rebuild_adjacency();
+            blocks.settle(&Blocks::find(&roads), rect);
+        }
+        blocks
+    }
+
+    /// What decides how blocks are cut into lots now.
+    pub(super) fn cut_site(&self) -> CutSite<'_> {
+        CutSite {
+            zones: &self.zones,
+            land: &self.land,
+            lots: &self.lots,
+            seed: self.cfg.seed,
         }
     }
 
@@ -134,6 +187,45 @@ impl World {
         self.blocks = Blocks::find(&self.roads);
         self.blocks_version = Some(self.roads.version);
     }
+}
+
+/// If nothing stands in block `b`, retires its lots that a fresh cut would not make, for `recut`
+/// to replace. The others stay, with what they remember. None if something stands, or
+/// `only_even` is set and the block was not cut before blocks varied (ADR 0090).
+pub(super) fn renew_vacant(
+    lots: &mut Lots,
+    blocks: &Blocks,
+    b: usize,
+    site: (&crate::zone::ZoneGrid, &crate::land::Land, u64),
+    only_even: bool,
+    taken: impl Fn(LotId) -> bool,
+) -> Option<bool> {
+    let (zones, land, seed) = site;
+    let own: BTreeSet<LotId> = (blocks.cells(b, zones).iter())
+        .filter_map(|c| lots.owner(c.index))
+        .collect();
+    if own.is_empty() || own.iter().any(|&l| taken(l)) {
+        return None;
+    }
+    let cut_site = |lots| CutSite {
+        zones,
+        land,
+        lots,
+        seed,
+    };
+    if only_even && !blocks.is_even(b, cut_site(&*lots)) {
+        return None;
+    }
+    let mut bare = lots.clone();
+    own.iter().for_each(|&l| bare.retire(l));
+    let fresh = blocks.cut(b, cut_site(&bare));
+    let stay: BTreeSet<LotId> = fresh.iter().filter_map(|p| lots.matching(p)).collect();
+    let mut changed = false;
+    for &l in own.difference(&stay) {
+        lots.retire(l);
+        changed = true;
+    }
+    Some(changed)
 }
 
 /// Lots facing a road that was `split`, or joined again, move to the piece in front of them.
@@ -166,25 +258,26 @@ fn plans(
     zones: &crate::zone::ZoneGrid,
     land: &crate::land::Land,
     seed: u64,
-    include: impl Fn(Rect) -> bool,
+    include: impl Fn(usize) -> bool,
 ) -> Vec<(block::LotPlan, Rect)> {
+    let site = CutSite {
+        zones,
+        land,
+        lots,
+        seed,
+    };
     let mut plans = Vec::new();
     for b in 0..blocks.len() {
-        let br = blocks.rect(b);
-        if !include(br) {
+        if !include(b) {
             continue;
         }
+        let br = blocks.rect(b);
         let cells = blocks.cells(b, zones);
         let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
         if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
             continue;
         }
-        plans.extend(
-            blocks
-                .cut(b, zones, land, lots, seed)
-                .into_iter()
-                .map(|plan| (plan, br)),
-        );
+        plans.extend(blocks.cut(b, site).into_iter().map(|plan| (plan, br)));
     }
     plans
 }
@@ -195,8 +288,9 @@ impl World {
         &self,
         lots: &Lots,
         roads: &crate::road::RoadNetwork,
-        scope: Scope,
+        rect: Rect,
     ) -> BTreeSet<LotId> {
+        let scope = Scope::Near(rect);
         let mut lost: BTreeSet<_> = lots
             .active_in(|r| scope.has(r))
             .into_iter()
@@ -205,8 +299,9 @@ impl World {
         if lost.is_empty() {
             return lost;
         }
-        let blocks = Blocks::find(roads);
+        let blocks = self.edited_blocks(roads, rect);
         let built = self.buildings.clear_of(roads);
+        lost.retain(|&lot| !settled(lots, lot, &blocks, &self.zones));
         lost.retain(|&lot| standing(lots, lot, &blocks, &built).is_none());
         if lost.is_empty() {
             return lost;
@@ -218,20 +313,22 @@ impl World {
             .map(|&l| poly::bounds(&poly::ring(lots.parcel(l).iter().copied())))
             .collect();
         let possible = |r| scope.has(r) && bounds.iter().any(|&b| block::contains_rect(r, b, 0.5));
-        for (plan, _) in plans(
-            lots,
-            &blocks,
-            &self.zones,
-            &self.land,
-            self.cfg.seed,
-            possible,
-        ) {
+        for (plan, _) in plans(lots, &blocks, &self.zones, &self.land, self.cfg.seed, |b| {
+            possible(blocks.rect(b))
+        }) {
             if let Some(lot) = lots.matching(&plan) {
                 lost.remove(&lot);
             }
         }
         lost
     }
+}
+
+/// Whether `lot` is in a block the road edit left alone (`Blocks::settle`).
+fn settled(lots: &Lots, lot: LotId, blocks: &Blocks, zones: &crate::zone::ZoneGrid) -> bool {
+    let at = lots.cells(lot).first().map(|&c| zones.centre(c));
+    at.and_then(|p| blocks.at(p))
+        .is_some_and(|b| blocks.is_settled(b))
 }
 
 /// Also used on scratch roads and lots for a draft that widens a road and adds new legs.
@@ -244,8 +341,15 @@ pub(super) fn recut(
     scope: Scope,
     retire: Option<&dyn Fn(LotId) -> Option<Point>>,
 ) -> bool {
-    let old = lots.active_in(|r| scope.has(r));
-    let cut = |lots: &Lots| plans(lots, blocks, zones, land, seed, |r| scope.has(r));
+    let mut old = lots.active_in(|r| scope.has(r));
+    let edit = retire.is_some();
+    if edit {
+        old.retain(|&l| !settled(lots, l, blocks, zones));
+    }
+    let cut = |lots: &Lots| {
+        let open = |b| scope.has(blocks.rect(b)) && !(edit && blocks.is_settled(b));
+        plans(lots, blocks, zones, land, seed, open)
+    };
     let mut plans = cut(lots);
     let mut kept = BTreeSet::new();
     for (plan, br) in &plans {

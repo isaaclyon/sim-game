@@ -9,17 +9,13 @@ import type { Clearance } from '../scenery/clearance.ts';
 import { boundary } from './boundary.ts';
 import { commercialGeometry } from './commercial.ts';
 import { industrialGeometry } from './industrial.ts';
+import { Lawns } from './lawn.ts';
 import { fits, rectangle } from './placement.ts';
 import { planting } from './planting.ts';
 import { tree } from './props.ts';
 import { residentialGeometry } from './residential.ts';
 import { townhouseGeometry } from './townhouse.ts';
 
-const grass = (b: Building, r: number) =>
-  new THREE.Color(
-    b.care === -1 ? 0xb29e70 : b.care === 1 ? 0x69ae66 : lawn[Math.floor(r * lawn.length)],
-  );
-const lawn = [0x8fa66c, 0x98ad75, 0x849c64, 0x9aab79];
 const paving = new THREE.Color(0xc8bda8);
 const concrete = new THREE.Color(0xaaa99e);
 const soil = new THREE.Color(0x76644c);
@@ -33,18 +29,21 @@ export function lotGeometry(
   b: Building,
   roads: Clearance,
   surface = mb,
+  lawns = new Lawns(),
+  id = 0,
 ) {
   if (b.zone === Zone.Mixed || b.zone === Zone.Office)
     return commercialGeometry(mb, surface, lot, b, roads);
   if (b.zone === Zone.Townhouse) {
-    surface.poly(lot, 0, grass(b, seeded(b.ring)()));
+    lawns.add(surface, lot, id, b.care === -1);
     return townhouseGeometry(mb, surface, lot, b, roads);
   }
   if (b.zone >= 5) return industrialGeometry(mb, surface, lot, b, roads);
   if (b.zone >= 3) return commercialGeometry(mb, surface, lot, b, roads);
   const rand = seeded(b.ring);
   // Flat surfaces share the terrain plane without depth writes. Zones and roads draw later.
-  surface.poly(lot, 0, grass(b, rand()));
+  lawns.add(surface, lot, id, b.care === -1);
+  rand(); // Keep existing garden layouts: the first draw used to choose the grass.
   if (surface.far) return;
   if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads);
 

@@ -73,7 +73,7 @@ fn zones_lots_alleys_and_buildings_stop_at_the_bank() {
                 .in_river((s.w.lots.front_x[l], s.w.lots.front_y[l]))
         );
     }
-    assert!(fronts > 20, "{fronts}");
+    assert!(fronts >= 16, "{fronts}");
     assert!(nearest < 3.0, "lots reach the bank, {nearest} m off it");
     let mut bridges = Vec::new();
     s.w.write_bridges(&mut bridges);

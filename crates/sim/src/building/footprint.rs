@@ -14,6 +14,10 @@ use crate::road::RoadNetwork;
 use crate::zone::Zone;
 
 const MIN_FOOTPRINT: f32 = 25.0;
+/// A house off the middle of its lot leaves this much beside it, metres, and is never more than
+/// `MOST_ASIDE` from the middle (ADR 0090).
+const SIDE_YARD: f32 = 2.0;
+const MOST_ASIDE: f32 = 7.0;
 /// Shallowest store, metres back from the pavement; the deepest are 6 m more (ADR 0075).
 const STORE_DEPTH: f32 = 24.0;
 
@@ -41,14 +45,17 @@ pub(super) fn make(
         .chain([road])
         .collect();
     let ring = match zone {
-        Zone::ResidentialLow => road_box(
-            &clear,
-            front,
-            facing,
-            ((lots.frontage[l] - 4.0).clamp(5.0, 14.0), 14.0),
+        Zone::ResidentialLow => {
+            let width = (lots.frontage[l] - 4.0).clamp(5.0, 14.0);
             // Vary front yards even when every house fits at the minimum setback.
-            8.0 + rng.below(7) as f32,
-        ),
+            let setback = 8.0 + rng.below(7) as f32;
+            // A house on a wide lot stands to one side of it, more often than not.
+            let spare = ((lots.frontage[l] - width) / 2.0 - SIDE_YARD).clamp(0.0, MOST_ASIDE);
+            let aside = spare * rng.range(-1.0, 1.0);
+            let right = (-facing.1, facing.0);
+            let front = (front.0 + right.0 * aside, front.1 + right.1 * aside);
+            road_box(&clear, front, facing, (width, 14.0), setback)
+        }
         Zone::CommercialLow => {
             // Keep the trading floor small even when the lot reaches deep into a block.
             // Two frontage slots in each eight-slot run may share walls; the other six

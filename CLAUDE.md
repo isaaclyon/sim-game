@@ -335,6 +335,17 @@ report a small bug than wait for a polished one.
   round `sin` and `cos` differently, so a hash only holds within one kind of build.
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
 
+## Shared build queue (Mac)
+- At most two helpers building at once. No hand-set core limits. With `COORD_TEAM`, Cargo compiler
+  and native runner calls and npm builds/tests share six low-priority cores across copies.
+  `scripts/check.sh` takes all six in FIFO order. `scripts/queue status` shows jobs and waits.
+  Owner shells bypass it. Force either way with `SIM_QUEUE=on` or `SIM_QUEUE=off`.
+- Prefer `scripts/queue run timeout 600 cargo test …` for long jobs (also raw binaries, wasm-pack
+  or npx), `scripts/queue check timeout 1800 scripts/check.sh` for a check. Put timeout inside:
+  an outer timeout counts the wait. Don't wrap dev servers; only their wasm build queues.
+  Bare Cargo queues individual compilers and runners, not Cargo itself; avoid concurrent commands
+  in one worktree (they can bypass a wait there to release Cargo's target lock).
+
 ## Leave nothing running
 - A session stops what it started before it reports: dev servers, browsers, tests, benchmarks and the
   scratch worktrees they ran in. Put a `timeout` on anything that could hang.

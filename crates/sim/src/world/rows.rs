@@ -27,7 +27,7 @@ impl World {
         else {
             return false;
         };
-        let mut strips = self.blocks.strips(block, &self.zones, &self.land);
+        let mut strips = self.blocks.strips(block, self.cut_site());
         strips.retain(|s| s.cells.iter().any(|&c| self.lots.owner(c) == Some(lot)));
         let gone = if narrow {
             // One of several houses in its strip: the strip is cut whole once all are gone.
@@ -101,10 +101,18 @@ impl World {
                 .map(|l| lots.cells(l).len())
                 .sum::<usize>()
         };
+        let sites = self.sites();
         let mut healed: Option<Lots> = None;
         for b in blocks {
             let now = healed.as_ref().unwrap_or(&self.lots);
             let mut lots = now.clone();
+            // The last vacancy: nothing of how the block was cut around its buildings stays.
+            let site = (&self.zones, &self.land, self.cfg.seed);
+            let empty = !sites.any_in(&self.blocks, b)
+                && super::zoning::renew_vacant(&mut lots, &self.blocks, b, site, false, |l| {
+                    taken(l).is_some()
+                })
+                .is_some();
             let changed = super::zoning::recut(
                 &mut lots,
                 &self.blocks,
@@ -115,14 +123,7 @@ impl World {
                 Some(&taken),
             );
             let same = |&l: &LotId| lots.active[l as usize] && lots.parcel(l) == now.parcel(l);
-            // Last vacancy: even equal coverage can leave a clipped house lot in place
-            // of several shops. Check only the affected block, not the whole city.
-            let empty = || {
-                now.active_in(|r| crate::block::contains_rect(self.blocks.rect(b), r, 0.5))
-                    .into_iter()
-                    .all(|l| taken(l).is_none())
-            };
-            if changed && (held(&lots) > held(now) || empty()) && stand.iter().all(same) {
+            if (empty || changed && held(&lots) > held(now)) && stand.iter().all(same) {
                 healed = Some(lots);
             }
         }

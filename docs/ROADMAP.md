@@ -59,7 +59,8 @@ despawns, and the road tool feels good with snapping, curves and bulldozing.
   its edges, the sim adds alleys and small connector streets to reach interior lots. These
   are ordinary roads in the road graph, so cars use them and the player can bulldoze them.
   ([ADR 0016](adrs/0016-blocks-lots-and-alleys.md)). Lots are shapes cut along the roads,
-  wedges on curves ([ADR 0018](adrs/0018-lots-cut-along-roads.md)).
+  wedges on curves ([ADR 0018](adrs/0018-lots-cut-along-roads.md)). Many blocks have lots facing their
+  short ends too, and widths vary ([ADR 0090](adrs/0090-blocks-are-cut-in-many-ways.md)).
 - Buildings appear on zoned lots over time, as procedural low-poly boxes by zone and density.
 - Repainting or unzoning occupied land doesn't bulldoze it: the old buildings empty out over
   time and the new zone replaces them. Implemented ([ADR 0023](adrs/0023-gradual-closure-of-rezoned-buildings.md)).
@@ -705,6 +706,10 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
 - A road trimming a partly unzoned lot can leave too little of its zone for a building the preview
   says will stay. It empties and closes without warning. Show these closures as zoning does with its
   `closing` list, rather than keep cells across the road (ADR 0086).
+- Undoing a placed piece leaves the ground it stood on unzoned (ADR 0051). A lot that lost half its zone stays empty
+  until it is zoned again, and nothing says so. Decided: undo should put the zoning back, as its own change.
+- A main road built outwards from a block's obtuse corner can lay its sidewalk over a standing building. Neither the preview
+  nor the build removes it, though making that road a street and previewing a main road again does list it (ADR 0079, 0086).
 - Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders set out and arrive in the middle of a block straight in their lane. Where a bike lane has a car lane outside it,

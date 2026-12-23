@@ -125,7 +125,7 @@ fn stores_are_one_or_two_floors_in_rows_with_a_few_times_the_jobs_of_small_shops
         }
     }
     let times = f64::from(jobs(&w)) / f64::from(jobs(&shops(Zone::CommercialLow)));
-    assert!((3.0..=5.0).contains(&times), "{times:.1} times the jobs");
+    assert!((2.5..=5.0).contains(&times), "{times:.1} times the jobs");
 }
 
 #[test]

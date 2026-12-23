@@ -7,23 +7,26 @@ mod alleys;
 mod faces;
 mod frontage;
 mod grouping;
+mod layout;
 mod lots;
 mod offsets;
 mod query;
 mod rows;
+mod settled;
 
 use std::collections::BTreeMap;
 
 use crate::geometry::{Point, Shape, dist, lerp};
 use crate::road::{LaneId, RoadId};
 pub(crate) use frontage::Front;
+pub(crate) use lots::CutSite;
 pub(crate) use rows::{ROW_DEPTH, ROW_SETBACK, Strip};
 
 /// Half a road's width: cells whose centre is closer to a centreline are under the road.
 pub const ROAD_HALF_WIDTH: f32 = 4.0;
 /// Cells farther than this from every road centreline are a block's interior and get no lot.
 pub const LOT_REACH: f32 = 64.0;
-/// Target frontage of one lot along its road, metres.
+/// Usual frontage of one lot along its road, metres: strips vary around it (ADR 0090).
 pub const LOT_WIDTH: f32 = 16.0;
 /// Smaller pieces of land, square metres, such as the corner triangles left where two roads'
 /// lots meet, join a neighbouring lot. About 40% of a typical 16 m by 30 m lot.
@@ -78,6 +81,11 @@ fn sub(a: Point, b: Point) -> Point {
     (a.0 - b.0, a.1 - b.1)
 }
 
+/// Whether `a` lies west of `b`, or straight south of it.
+fn west_first(a: Point, b: Point) -> bool {
+    a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).is_lt()
+}
+
 fn unit(p: Point) -> Point {
     let len = p.0.hypot(p.1).max(1e-9);
     (p.0 / len, p.1 / len)
@@ -119,6 +127,10 @@ pub struct Blocks {
     road_start: Vec<u32>,
     pts: Vec<Point>,
     arc: Vec<f32>,
+    /// Per road slot, whether its points here run against the way it was drawn. Every road runs
+    /// from its western end (`west_first`), so lots do not depend on how it was drawn (ADR 0090).
+    /// Lane `2k` here is the one along the points, whichever that is in the network.
+    turned: Vec<bool>,
     road_rect: Vec<Rect>,
     // Per block, CSR into `outline`.
     start: Vec<u32>,
@@ -136,6 +148,8 @@ pub struct Blocks {
     prev: Vec<LaneId>,
     /// What can be zoned, for the blocks `survey` has looked at (ADR 0083).
     ground: BTreeMap<usize, frontage::Ground>,
+    /// Per block, whether the road edit being applied left it alone (`settle`); empty otherwise.
+    settled: Vec<bool>,
 }
 
 impl Blocks {

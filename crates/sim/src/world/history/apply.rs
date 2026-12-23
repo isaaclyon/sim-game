@@ -1,7 +1,7 @@
 //! Undo and redo (ADR 0051): apply a step backwards or forwards as a new edit, all or nothing.
 
 use super::{Capture, Record, Step, roads, zones};
-use crate::block::{Blocks, union};
+use crate::block::union;
 use crate::lot::Lots;
 use crate::world::World;
 use crate::world::zoning::{self, Scope};
@@ -123,7 +123,8 @@ impl World {
         if only_class || self.lots.is_empty() {
             return None;
         }
-        let rect = zones::area(&self.zones, restore).map_or(rect, |r| union(r, rect));
+        let zoning = zones::area(&self.zones, restore);
+        let rect = zoning.map_or(rect, |r| union(r, rect));
         let mut net = self.roads.clone();
         roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {})?;
         net.rebuild_adjacency();
@@ -132,7 +133,7 @@ impl World {
         let mut lots = self.lots.clone();
         zoning::recut(
             &mut lots,
-            &Blocks::find(&net),
+            &self.edited_blocks(&net, rect),
             &grid,
             &self.land,
             self.cfg.seed,
@@ -155,6 +156,7 @@ impl World {
         if let Some(rect) = roads::area(remove, restore) {
             let (width, only_class) = roads::widths(&self.roads, remove, restore);
             width.clear(self, only_class);
+            let before = self.take_blocks();
             let mut changed = Vec::new();
             let junctions = &mut self.junctions;
             let removed = roads::replay(
@@ -190,8 +192,10 @@ impl World {
                 }
                 self.refit_lots();
             } else {
-                let rect = zoning.map_or(rect, |r| union(r, rect));
-                self.update_lots(Scope::Near(rect), true);
+                self.recut_edited(&before, zoning.map_or(rect, |r| union(r, rect)));
+                if let Some(rect) = zoning {
+                    self.update_lots(Scope::Near(rect), false);
+                }
             }
         } else if let Some(rect) = zoning {
             self.update_lots(Scope::Near(rect), false);

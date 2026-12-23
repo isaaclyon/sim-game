@@ -1,0 +1,6 @@
+# Unlike rustc-workspace-wrapper this doesn't change Cargo's artifact hashes.
+[build]
+rustc-wrapper = "scripts/queue"
+
+[target.'cfg(target_os = "macos")']
+runner = ["scripts/queue", "test"]

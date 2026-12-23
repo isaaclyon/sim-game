@@ -1,8 +1,10 @@
 //! How far back from each road side its lots reach, and where they divide along it.
 
-use super::{Blocks, LOT_REACH, LOT_WIDTH, ROAD_HALF_WIDTH, cross, left_of, sub, unit};
+use super::layout::Stretch;
+use super::{Blocks, LOT_WIDTH, ROAD_HALF_WIDTH, cross, left_of, sub, unit};
 use crate::geometry::{Point, dist, lerp, project};
 use crate::poly::{self, Ring};
+use crate::rng::mix;
 use crate::road::{LaneId, RoadId};
 
 /// Spacing, metres, of the points along a road side that trace the back of its lots.
@@ -43,17 +45,18 @@ fn mitre(n1: Point, n2: Point) -> Point {
 
 impl Blocks {
     /// Offsets back from `lane`'s side of its road: `(arc, point, unit direction, depth)` at
-    /// the road's ends, its samples, its stretch ends and every `BACK_STEP` between, in order
+    /// the road's ends, its samples, `marks` and every `BACK_STEP` between, in order
     /// along the road. Each goes back as far as its land is nearer this road than any other
-    /// (so lots from facing roads meet on one line), at most `LOT_REACH` from its road, and
+    /// (so lots from facing roads meet on one line), at most `most` metres from its road, and
     /// stops where it first crosses another offset of the same side, so lots on curves come
     /// to a point instead of folding over each other.
     pub(super) fn offsets(
         &self,
         lane: LaneId,
         roads: &[RoadId],
-        edges: &[f32],
+        marks: &[f32],
         flanks: &[LaneId],
+        most: f32,
     ) -> Vec<(f32, Point, Point, f32)> {
         let road = lane / 2;
         let left = lane.is_multiple_of(2);
@@ -74,9 +77,9 @@ impl Blocks {
                 j => unit(mitre(normal(j - 1), normal(j))),
             })
             .collect();
-        // Where offsets start: the road's points, its stretch ends and every `BACK_STEP`.
+        // Where offsets start: the road's points, `marks` and every `BACK_STEP`.
         let mut at: Vec<f32> = arc.to_vec();
-        at.extend_from_slice(&edges[1..edges.len() - 1]);
+        at.extend_from_slice(marks);
         at.sort_by(f32::total_cmp);
         at.dedup_by(|b, a| *b - *a <= 1e-3);
         let mut dense = Vec::with_capacity(at.len() * 4);
@@ -109,8 +112,13 @@ impl Blocks {
             .map(|(s, p, m)| {
                 let m_len = m.0.hypot(m.1);
                 let u = (m.0 / m_len, m.1 / m_len);
-                let reach = LOT_REACH * m_len;
-                (s, p, u, self.nearer(roads, p, u, 1.0 / m_len).min(reach))
+                let reach = most * m_len;
+                (
+                    s,
+                    p,
+                    u,
+                    self.nearer(road, roads, p, u, 1.0 / m_len).min(reach),
+                )
             })
             .collect();
         let full: Vec<f32> = out.iter().map(|o| o.3).collect();
@@ -132,26 +140,18 @@ impl Blocks {
         out
     }
 
-    /// The land stretch `k` (between `edges[k]` and `edges[k + 1]`) of `lane`'s side of its
-    /// road could cover, from `offsets`: from the centreline back along each offset, within
+    /// The land the stretch from `s0` to `s1` of `lane`'s side of its road could
+    /// cover, from `offsets`: from the centreline back along each offset, within
     /// the bisectors of the corners at the road's ends, or along the flank roads there.
     pub(super) fn ribbon(
         &self,
         lane: LaneId,
-        edges: &[f32],
-        k: usize,
+        (s0, s1): (f32, f32),
         offsets: &[(f32, Point, Point, f32)],
         flanks: &[LaneId],
     ) -> Ring {
         let road = lane / 2;
         let len = self.road_len(road);
-        // The end stretches run to the road's ends, past any margin along a flank.
-        let s0 = if k == 0 { 0.0 } else { edges[k] };
-        let s1 = if k + 2 == edges.len() {
-            len
-        } else {
-            edges[k + 1]
-        };
         let span: Vec<_> = offsets
             .iter()
             .filter(|o| o.0 >= s0 - 1e-3 && o.0 <= s1 + 1e-3)
@@ -218,10 +218,30 @@ impl Blocks {
         }
     }
 
+    /// The strips every block had before they varied (ADR 0090), still used around the lots cut
+    /// from them.
+    pub(super) fn even_stretches(&self, lanes: &[LaneId], flanks: &[LaneId]) -> Vec<Stretch> {
+        let mut out = Vec::new();
+        for &lane in lanes.iter().filter(|l| !flanks.contains(l)) {
+            for w in self.even_edges(lane, flanks).windows(2) {
+                let span = (w[0], w[1]);
+                out.push(Stretch {
+                    lane,
+                    span,
+                    reach: span,
+                    land: None,
+                    part: 0,
+                    roll: mix(u64::from(lane), u64::from(span.0.to_bits())),
+                });
+            }
+        }
+        out
+    }
+
     /// Where `lane`'s stretches start and end, metres along its road from the road's start:
     /// about `LOT_WIDTH` apart along the road, or along the kerb where the road meets one of
     /// `flanks`, so lots there are as wide as the rest.
-    pub(super) fn edges(&self, lane: LaneId, flanks: &[LaneId]) -> Vec<f32> {
+    fn even_edges(&self, lane: LaneId, flanks: &[LaneId]) -> Vec<f32> {
         let len = self.road_len(lane / 2);
         let margin = |at_start: bool| {
             let s = if at_start { 0.0 } else { len };
@@ -246,11 +266,12 @@ impl Blocks {
 
     /// How far a ray from `p` along unit `u` goes before a point on it is as near one of
     /// `roads` as it is to the road through `p`, whose distance grows `k` metres per metre
-    /// along the ray. `f32::MAX` if never.
-    fn nearer(&self, roads: &[RoadId], p: Point, u: Point, k: f32) -> f32 {
+    /// along the ray. `f32::MAX` if never. `own` is the road through `p`: a curve can come round to
+    /// face itself, but within a metre it only meets the pieces `p` is on, by rounding.
+    fn nearer(&self, own: RoadId, roads: &[RoadId], p: Point, u: Point, k: f32) -> f32 {
         let mut best = f32::MAX;
-        let mut try_t = |t: f32, a: Point, b: Point| {
-            if t > 1e-3 && t < best {
+        let mut try_t = |t: f32, least: f32, a: Point, b: Point| {
+            if t > least && t < best {
                 let q = (p.0 + u.0 * t, p.1 + u.1 * t);
                 let d = dist(q, lerp(a, b, project(a, b, q)));
                 if (d - k * t).abs() <= 1e-3 * t.max(1.0) {
@@ -259,6 +280,7 @@ impl Blocks {
             }
         };
         for &r in roads {
+            let least = if r == own { 1.0 } else { 1e-3 };
             for w in self.road_points(r).windows(2) {
                 let (a, b) = (w[0], w[1]);
                 let len = dist(a, b);
@@ -272,7 +294,7 @@ impl Blocks {
                     let den = sign * k - nu;
                     // Near zero, the ray runs along the line's bisector: no crossing.
                     if den.abs() > 1e-4 {
-                        try_t(c / den, a, b);
+                        try_t(c / den, least, a, b);
                     }
                 }
                 // Its ends: |p + u t - e|² = k² t².
@@ -281,14 +303,14 @@ impl Blocks {
                     let (qa, qb, qc) = (1.0 - k * k, u.0 * g.0 + u.1 * g.1, g.0 * g.0 + g.1 * g.1);
                     if qa.abs() < 1e-6 {
                         if qb < 0.0 {
-                            try_t(-qc / (2.0 * qb), a, b);
+                            try_t(-qc / (2.0 * qb), least, a, b);
                         }
                     } else {
                         let disc = qb * qb - qa * qc;
                         if disc >= 0.0 {
                             let r = disc.sqrt();
-                            try_t((-qb - r) / qa, a, b);
-                            try_t((-qb + r) / qa, a, b);
+                            try_t((-qb - r) / qa, least, a, b);
+                            try_t((-qb + r) / qa, least, a, b);
                         }
                     }
                 }

@@ -31,6 +31,14 @@ hour. A timer in the renderer would forget progress on reload and disagree with 
   an accompanying byte array gives the look of each standing building. A separate version
   lets the worker send a change without telling utility networks that a building changed.
 
+## Amendment: lawns follow land value
+
+The page shades grass continuously from straw to meadow green, with a small tint per building
+ID. It samples the land-value grid at zone-cell centres inside the lot, or the nearest cell on
+thin slivers. This approximates the card on recut lots; only the sim knows exact cell ownership.
+The renderer eases colour bytes without rebuilding gardens. Well-kept homes show their care in
+flowers, hedges and paint, not a different lawn palette. Run-down lawns dry out on the same scale.
+
 ## Consequences
 
 The inspector names the condition and cause. The renderer eases paint and garden changes;
