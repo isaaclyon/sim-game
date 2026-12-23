@@ -186,6 +186,8 @@ test('a redo a placed piece stops says so on hover and on the shortcut (ADR 0085
     const asked = last(t, 'redo');
     assert.equal(asked.confirmed, 0, 'pressing again asks again');
     t.reply({ ...answer, revision: 0, keyId: asked.id });
-    assert.deepEqual(t.previews.at(-1).clearance ?? clearance, clearance);
+    const notice = t.document.querySelector('.history-confirm');
+    assert.equal(notice.textContent, 'Cannot redo. A school is in the way.');
+    assert.equal(notice.hidden, false);
   }
 });
