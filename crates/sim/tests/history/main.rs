@@ -56,7 +56,7 @@ fn roads(w: &World) -> Vec<Road> {
             (a, b, w.roads.road_class(r))
         })
         .collect();
-    out.sort_by_key(|&(a, b, c)| (a, b, c as u8));
+    out.sort_by_key(|&(a, b, c)| (a, b, c.code()));
     out
 }
 

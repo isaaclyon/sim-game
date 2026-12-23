@@ -8,7 +8,7 @@ import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, TRAFFIC_STRIDE } from './protocol.ts';
-import { isMain } from './road-widths.ts';
+import { roadHalfWidth } from './road-widths.ts';
 import { SchoolView } from './school-view.ts';
 import type { PollutionView } from './ui/views.ts';
 
@@ -21,8 +21,8 @@ const STUCK_AT = 0.6;
 /** Each message moves a road's colour this far toward its new jam, so lights cycling do not
  * flash whole roads between green and red. */
 const EASE = 0.5;
-/** Half widths of the tint: the asphalt (see `road-geometry.ts`) plus a little. */
-const HALF = { street: 4.5, main: 6.5 };
+/** The tint reaches this far past the asphalt, metres. */
+const PAST_KERB = 0.5;
 
 /** Colour for a road's `jam` (0 flowing to 1 stopped): green, then yellow, then red. */
 export function jamColor(jam: number): THREE.Color {
@@ -139,7 +139,7 @@ export class DataOverlays {
     const quads = new Triangles();
     for (let i = 0; i < segments.length; i += TRAFFIC_STRIDE) {
       const [ax, ay, bx, by, cls, road] = segments.subarray(i, i + 6);
-      const half = isMain(cls) ? HALF.main : HALF.street;
+      const half = roadHalfWidth(cls) + PAST_KERB;
       quads.segment(ax, ay, bx, by, half, jamColor(this.jams.get(road) ?? 0));
     }
     quads.upload(this.traffic);

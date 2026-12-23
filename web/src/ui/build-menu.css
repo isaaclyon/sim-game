@@ -104,6 +104,11 @@
   display: flex;
   gap: 4px;
 }
+/* The player's own designs can be many: they wrap on this board. */
+.items.own-roads {
+  flex-wrap: wrap;
+  max-width: 672px;
+}
 .item {
   position: relative;
   display: flex;

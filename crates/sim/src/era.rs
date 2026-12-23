@@ -42,7 +42,8 @@ impl Era {
             | RoadClass::OneWayBack
             | RoadClass::Pedestrian
             | RoadClass::BikeLanes
-            | RoadClass::BusLanes => Era::Town,
+            | RoadClass::BusLanes
+            | RoadClass::Custom(_) => Era::Town,
             RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => Era::Village,
         }
     }

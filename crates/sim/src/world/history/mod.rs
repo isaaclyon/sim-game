@@ -181,6 +181,16 @@ pub struct History {
 }
 
 impl History {
+    /// Looks up the design of every recorded road after a load; false if one names none.
+    pub(super) fn resolve_designs(&mut self, layouts: &[crate::road::Layout]) -> bool {
+        let steps = self.undo.iter_mut().chain(&mut self.redo);
+        let mut records = steps.flat_map(|s| s.before.iter_mut().chain(&mut s.after));
+        records.all(|r| match r {
+            Record::Road(road) => road.class.resolve(layouts),
+            _ => true,
+        })
+    }
+
     /// The step `Undo` would take back.
     pub fn undo_step(&self) -> Option<&Step> {
         self.undo.last()

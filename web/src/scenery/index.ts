@@ -9,7 +9,14 @@ import { type Field, Land } from './land.ts';
 import { River } from './river.ts';
 import { riverMeshes } from './river-bed.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
-import { avenueTrees, Forest, promenadeTrees, streetTrees, wildTrees } from './trees.ts';
+import {
+  avenueTrees,
+  Forest,
+  plantedTrees,
+  promenadeTrees,
+  streetTrees,
+  wildTrees,
+} from './trees.ts';
 
 /** Wild trees and fields keep this far from asphalt: a sidewalk plus a verge. */
 const WILD_MARGIN = 5;
@@ -120,6 +127,7 @@ export class Scenery {
     this.trees.index(
       [
         ...avenueTrees(c.segments, c),
+        ...plantedTrees(c.segments),
         ...promenadeTrees(c.segments),
         ...streetTrees(c.segments, c),
       ].filter(({ x, y }) => !this.river || this.river.distance(x, y) > BANK_MARGIN),

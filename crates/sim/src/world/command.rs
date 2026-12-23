@@ -1,7 +1,7 @@
 //! Player actions: the only way the outside changes the world.
 
 use crate::power::PlantKind;
-use crate::road::RoadClass;
+use crate::road::{Layout, RoadClass};
 use crate::water::WaterKind;
 use crate::world::SchoolKind;
 use crate::zone::{Pick, Zone};
@@ -61,6 +61,11 @@ pub enum Command {
         x: f32,
         y: f32,
         class: RoadClass,
+    },
+    /// Keeps a road design (ADR 0084) under the next free number, for roads to be built to.
+    /// Refused for a layout that is no road, one the city has already, and before the town era.
+    DefineRoad {
+        layout: Layout,
     },
     /// Removes the bus stop, fire station, school, public space or plant under the point, else the nearest line in reach,
     /// else the pump or tower under the point, else the building under the point (ADR 0045),
@@ -169,4 +174,19 @@ pub enum Command {
         path: Vec<(f32, f32)>,
         zone: Zone,
     },
+}
+
+impl super::World {
+    /// What stands on the ground, to tell whether a command changed it.
+    pub(super) fn site_versions(&self) -> [u32; 7] {
+        [
+            self.lots.version,
+            self.zones.version,
+            self.power.version,
+            self.water.version,
+            self.buildings.version,
+            self.fire.version,
+            self.schools.version,
+        ]
+    }
 }

@@ -76,3 +76,35 @@
 .lanes.dirt i::before {
   display: none;
 }
+/* The player's own designs, to scale. */
+.lanes.own .own-kerb {
+  background: #d9d3c5;
+}
+.lanes.own .own-bus {
+  background: #a8685a;
+}
+.lanes.own .own-bike {
+  background: #5f9e86;
+}
+.lanes.own .bed {
+  background: #7f9a5b;
+}
+.lanes.own .median,
+.lanes.own .barrier {
+  background: #c9c5ba;
+}
+.lanes.own .go::after {
+  inset: 50% auto auto 32px;
+  width: 14px;
+  height: 7px;
+  margin-top: -3.5px;
+}
+.lanes.own .go.back::after {
+  transform: scaleX(-1);
+}
+.lanes.own .bed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, #4c7a3d 0 3px, transparent 3.5px) center / 13px 100%;
+}

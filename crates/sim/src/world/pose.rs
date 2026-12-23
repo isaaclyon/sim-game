@@ -9,7 +9,7 @@ use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::junction::{Along, Curve, JUNCTION_RADIUS};
 use crate::rng::mix;
-use crate::road::LaneId;
+use crate::road::{LaneId, RoadClass};
 use crate::traffic::Track;
 
 /// A car changing track goes on easing over this far past the junction, metres.
@@ -53,9 +53,10 @@ impl World {
         let trail = if rides { TRAIL / 2.0 } else { TRAIL } * behind * self.trailing(agent);
         let [x, y, heading] = self.on_route(agent, at - trail);
         if rides {
-            let main = self.roads.lane_class(self.agents.lane[a]).is_main();
-            // Beside a main road's lanes there is only room towards the kerb.
-            let side = if main { u } else { u * 2.0 - 1.0 } * RIDER_BESIDE;
+            let class = self.roads.lane_class(self.agents.lane[a]);
+            let tight = class.is_main() || matches!(class, RoadClass::Custom(_));
+            // Beside a main road's lanes and in a narrow bike lane there is only room towards the kerb.
+            let side = if tight { u } else { u * 2.0 - 1.0 } * RIDER_BESIDE;
             let (x, y) = (x + heading.sin() * side, y - heading.cos() * side);
             let Some((node, share)) = self.at_corner(agent) else {
                 return [x, y, heading];

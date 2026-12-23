@@ -71,7 +71,7 @@ impl World {
         out.clear();
         out.reserve(r.road_count() * 5);
         for road in r.active_roads() {
-            let class = r.road_class(road) as u8 as f32;
+            let class = r.road_class(road).code() as f32;
             for (_, a, _, b) in r.shape(road).segments() {
                 out.extend([a.0, a.1, b.0, b.1, class]);
             }
@@ -117,11 +117,11 @@ impl World {
     }
 
     /// The centreline of a road about to change class; for a one-way street, the way cars will
-    /// go.
+    /// go, and for a design with two different sides the way it lies.
     fn write_reclassed(&self, (road, class): (RoadId, RoadClass), out: &mut Vec<f32>) {
         let at = out.len();
         self.write_centreline(road, out);
-        if class == RoadClass::OneWayBack {
+        if class.runs_back() {
             out[at..].reverse();
             for p in out[at..].chunks_exact_mut(2) {
                 p.swap(0, 1);
@@ -354,6 +354,7 @@ impl World {
         self.schools.hash_into(&mut mix);
         self.parks.hash_into(&mut mix);
         self.happiness.hash_into(&mut mix);
+        self.hash_designs(&mut mix);
         self.transit.hash_into(&mut mix);
         self.land.hash_into(&mut mix);
         for chunk in self.zones.cells.chunks(8) {

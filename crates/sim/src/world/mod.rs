@@ -10,6 +10,7 @@ mod config;
 mod cycling;
 mod demand;
 mod demolish;
+mod designs;
 mod driving;
 mod era;
 mod fire;
@@ -125,7 +126,7 @@ pub struct Stats {
     pub fire: FireStats,
     /// Average mood and complaints (ADR 0058).
     pub happiness: HappinessStats,
-    /// Adults by schooling and children without a seat (ADR 0055).
+    /// Adults by schooling, children without a seat (ADR 0055).
     pub education: EducationStats,
     /// Synthetic vehicles waiting between random trips; dormant citizen slots are excluded.
     pub parked: u32,
@@ -202,7 +203,6 @@ pub struct World {
     wake: BinaryHeap<Reverse<(u64, AgentId)>>,
     rng: Rng,
     totals: Stats,
-    /// Air, ground, noise, traffic flow and land value (ADR 0037).
     pub pollution: Pollution,
     /// Fire stations, trucks, fires and ruins (ADR 0053).
     fire: fire::Fire,
@@ -222,8 +222,7 @@ pub struct World {
     /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
     #[serde(skip)]
     pub transit: Transit,
-    /// Per citizen: which way they reckon to be quicker than on this trip, for their card.
-    /// Forgotten on a load, as nothing else reads it.
+    /// Per citizen: which way they reckon to be quicker than on this trip, for their card only.
     #[serde(skip)]
     quicker: Vec<Option<Way>>,
     /// What the drive to work is like at this hour, worked out when someone asks.
@@ -235,6 +234,9 @@ pub struct World {
     /// What the river adds to each pollution cell's land value; derived, empty on a flat map.
     #[serde(skip)]
     shore: Vec<f32>,
+    /// The player's own road designs (ADR 0084). Saved after the rest.
+    #[serde(skip)]
+    designs: designs::Designs,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -255,6 +257,7 @@ impl World {
             rush: rush::Rush::default(),
             land: Land::default(),
             shore: Vec::new(),
+            designs: Default::default(),
             #[cfg(test)]
             bikeless: false,
             closures: Default::default(),
@@ -332,19 +335,8 @@ impl World {
         self.totals.tick
     }
 
-    fn site_versions(&self) -> [u32; 7] {
-        [
-            self.lots.version,
-            self.zones.version,
-            self.power.version,
-            self.water.version,
-            self.buildings.version,
-            self.fire.version,
-            self.schools.version,
-        ]
-    }
-
     pub fn apply(&mut self, cmd: Command) -> bool {
+        let cmd = self.with_known_class(cmd);
         if !self.allows(&cmd) {
             return false;
         }
@@ -386,6 +378,7 @@ impl World {
                 class,
             ),
             Command::BuildGrid { .. } => self.build_grid(&cmd),
+            Command::DefineRoad { layout } => self.define_road(layout),
             Command::SetRoadClass { x, y, class } => self.set_road_class(x, y, class),
             Command::DeleteRoad { x, y } => {
                 self.bulldoze_stop(x, y)

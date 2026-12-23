@@ -1,0 +1,233 @@
+/* The screen for composing a road (ADR 0084): the road from above, to scale. */
+.panel.designer {
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  box-sizing: border-box;
+  width: min(780px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100vh - 190px);
+  padding: 18px 22px 18px;
+}
+.panel.designer:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+/* Only what is between the name and the buttons scrolls, on a low window. The margin keeps the
+ * white ring round the lanes from being cut off. */
+.designer .body {
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+}
+.designer header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 11px;
+}
+.designer h2 {
+  flex: none;
+  margin: 0;
+}
+.designer header .icon-button {
+  flex: none;
+  min-height: 0;
+  padding: 0;
+  box-shadow: none;
+}
+.designer header svg,
+.designer .icon-button svg {
+  width: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+.designer input {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 12px 5px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font: 700 17px var(--font);
+}
+.designer .row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px 10px;
+  margin-top: 11px;
+}
+.designer .row > span {
+  color: var(--soft);
+}
+.designer .starts {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 3px;
+}
+.panel.designer .starts .tile {
+  flex: none;
+  min-height: 0;
+  padding: 6px;
+  box-shadow: none;
+}
+.panel.designer button {
+  min-height: 34px;
+  padding-inline: 11px;
+}
+.designer .adds,
+.designer .segmented {
+  display: flex;
+  gap: 6px;
+}
+.designer .adds + span {
+  margin-left: 8px;
+}
+.cross {
+  display: flex;
+  height: 132px;
+  margin-top: 12px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #6f747a;
+  box-shadow: 0 0 0 2px var(--white);
+}
+.cross > * {
+  flex: 0 1 0;
+  min-width: 0;
+}
+.cross .walk {
+  display: grid;
+  place-items: end center;
+  padding-bottom: 8px;
+  background: #d9d3c5;
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.panel.designer .cross .strip {
+  position: relative;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0;
+  min-height: 0;
+  padding: 0 0 7px;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--white);
+  font-size: 13px;
+  line-height: 1.25;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+}
+.cross .strip b {
+  margin-bottom: auto;
+  padding-top: 8px;
+  font-size: 40px;
+  line-height: 1.1;
+}
+.cross .strip small {
+  font-weight: 600;
+}
+.panel.designer .cross .kind-bus {
+  background: #a8685a;
+}
+.panel.designer .cross .kind-bike {
+  background: #5f9e86;
+}
+.panel.designer .cross .kind-trees {
+  background:
+    radial-gradient(circle, #4c7a3d 0 14px, transparent 15px) center top / 100% 42px #7f9a5b;
+}
+.panel.designer .cross .kind-median,
+.panel.designer .cross .kind-barrier {
+  background: #c9c5ba;
+  color: var(--ink);
+}
+.panel.designer .cross .kind-barrier {
+  background: repeating-linear-gradient(#f0ede5 0 22px, #8f8b82 22px 24px);
+  font-size: 0;
+}
+.cross .kind-barrier small {
+  display: none;
+}
+/* The line between two lanes: yellow where traffic meets, white where it goes the same way. */
+.cross .strip.meets::before,
+.cross .strip.beside::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-left: 3px dashed var(--white);
+}
+.cross .strip.meets::before {
+  border-left: 4px double #f0bd3b;
+}
+.panel.designer .cross .kind-car:hover {
+  background: none;
+}
+.panel.designer .cross .strip:hover {
+  filter: brightness(1.12);
+}
+.panel.designer .cross .strip[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 4px var(--yellow);
+  color: var(--white);
+}
+.panel.designer .cross .strip.at-fault {
+  box-shadow: inset 0 0 0 4px var(--red);
+}
+.panel.designer .width {
+  margin-top: 6px;
+  color: var(--soft);
+  font-size: 14px;
+}
+.designer .picked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  margin-top: 8px;
+  font-weight: 600;
+}
+.designer .picked strong {
+  min-width: 118px;
+}
+.designer .picked button {
+  font-size: 14px;
+}
+.panel.designer .price {
+  margin: 0 0 0 auto;
+  font-weight: 800;
+}
+.designer .notes {
+  margin: 9px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.designer .actions {
+  display: flex;
+  flex: none;
+  gap: 9px;
+  margin-top: 13px;
+}
+/* A low window: the road gets less room, so more of what it does stays on screen. */
+@media (max-height: 780px) {
+  .cross {
+    height: 104px;
+  }
+}
+.panel.designer .actions .primary {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}

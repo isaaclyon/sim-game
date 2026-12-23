@@ -190,8 +190,13 @@ impl Junctions {
                 && b_waited > waited
                 && self.light(node, other, self.turn(other, b_next)) != Light::Red;
             // Side by side on one approach, the car that keeps its track goes first.
-            let yields = if other == lane && to == b_to && net.keeps_kerb(next) {
-                b_waited > waited // Into the one lane beside a bus lane they take turns.
+            // Into the one lane beside a bus lane they take turns, and where a design has fewer
+            // lanes than the road before it, or the other way round (ADR 0084).
+            let zips = net.keeps_kerb(next)
+                || net.lane_design(next).is_some()
+                || net.lane_design(lane).is_some();
+            let yields = if other == lane && to == b_to && zips {
+                b_waited > waited
             } else if other == lane {
                 from.inner != to.inner && beside.inner == b_to.inner
             } else {

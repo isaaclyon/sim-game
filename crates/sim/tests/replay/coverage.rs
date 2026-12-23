@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 23] = [
+const KINDS: [&str; 24] = [
     "spawn",
     "road",
     "curve",
@@ -37,6 +37,7 @@ const KINDS: [&str; 23] = [
     "stop",
     "via",
     "stop loop",
+    "design",
     "park",
     "zone",
 ];
@@ -45,7 +46,7 @@ const KINDS: [&str; 23] = [
 fn words(c: &Command) -> (usize, Option<String>) {
     let option = |o: &dyn std::fmt::Debug| Some(format!("{o:?}"));
     match c {
-        Command::PlacePark { kind, .. } => (21, option(kind)),
+        Command::PlacePark { kind, .. } => (22, option(kind)),
         Command::SpawnAgents { .. } => (0, None),
         Command::BuildRoad { class, .. } => (1, option(class)),
         Command::BuildCurve { class, .. } => (2, option(class)),
@@ -67,7 +68,8 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceStop { .. } => (18, None),
         Command::PlaceVia { .. } => (19, None),
         Command::StartLoop { .. } => (20, None),
-        Command::ZoneSweep { pick, .. } => (22, Some(format!("pick {pick:?}"))),
+        Command::DefineRoad { layout } => (21, option(&layout.main)),
+        Command::ZoneSweep { pick, .. } => (23, Some(format!("pick {pick:?}"))),
     }
 }
 

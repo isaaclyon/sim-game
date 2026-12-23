@@ -137,7 +137,7 @@ impl World {
             site |= SITE_FIRE;
         }
         site |= match self.lot_street(self.buildings.lot[b as usize]) {
-            RoadClass::TreeLined => SITE_TREES,
+            street if street.tree_rows() > 0 => SITE_TREES,
             RoadClass::Pedestrian => SITE_ON_FOOT,
             _ => 0,
         };

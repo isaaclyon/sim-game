@@ -3,7 +3,6 @@
 use crate::Sim;
 use sim::CommandLog;
 use sim::land::MapKind;
-use sim::road::RoadClass;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -45,8 +44,8 @@ impl Sim {
 
     /// `[refusal, dollars]`, then as `bridges` for those the road through these points would
     /// build; see `World::write_draft_bridges`. Unknown classes build nothing.
-    pub fn draft_bridges(&mut self, points: &[f32], class: u8) -> Vec<f32> {
-        match RoadClass::from_u8(class) {
+    pub fn draft_bridges(&mut self, points: &[f32], class: u32) -> Vec<f32> {
+        match self.world.class_of(class) {
             Some(class) => self.world.write_draft_bridges(points, class, &mut self.buf),
             None => self.buf.clear(),
         }

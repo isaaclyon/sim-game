@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { isCorner, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { junctions, outline, type Pt } from './road-junctions.ts';
-import { roadHalfWidth } from './road-widths.ts';
+import { beyond, roadHalfWidth } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
@@ -51,7 +51,7 @@ export function buildRoadGeometry(
     const [dx, dz] = [bx - ax, bz - az];
     const length = Math.hypot(dx, dz);
     if (length === 0) continue;
-    const half = roadHalfWidth(cls) + extra;
+    const half = beyond(cls, extra);
     const [nx, nz] = [(-dz / length) * half, (dx / length) * half];
     // Counterclockwise from above: front faces point toward world +y.
     const ribbon: Pt[] = [
@@ -68,7 +68,7 @@ export function buildRoadGeometry(
     if (at.length !== 2 || at[0].cls !== at[1].cls) continue;
     const comma = key.indexOf(',');
     const [x, z] = [Number(key.slice(0, comma)), Number(key.slice(comma + 1))];
-    const half = roadHalfWidth(at[0].cls) + extra;
+    const half = beyond(at[0].cls, extra);
     if (!isCorner(at)) {
       const j = add(wedge(x, z, half, at), at[0].cls);
       joins.push(j, j + 1, j + 2, j, j + 2, j + 3);

@@ -54,6 +54,14 @@ pub fn suggested_name(roll: u32) -> &'static str {
     NAMES[roll as usize % NAMES.len()]
 }
 
+/// `name` without control characters and runs of spaces, at most `most` characters long.
+pub(super) fn tidy(name: &str, most: usize) -> String {
+    let printable: String = name.chars().filter(|c| !c.is_control()).collect();
+    let words: Vec<&str> = printable.split_whitespace().collect();
+    let cut: String = words.join(" ").chars().take(most).collect();
+    cut.trim_end().to_owned()
+}
+
 impl World {
     /// The town's name; a city that was never named has one from its seed.
     pub fn town_name(&self) -> &str {
@@ -67,14 +75,11 @@ impl World {
     /// Renames the town: control characters go, runs of spaces close up, and it is cut to
     /// `NAME_MAX`. False, changing nothing, when nothing is left or it is the name already.
     pub fn set_town_name(&mut self, name: &str) -> bool {
-        let printable: String = name.chars().filter(|c| !c.is_control()).collect();
-        let words: Vec<&str> = printable.split_whitespace().collect();
-        let cut: String = words.join(" ").chars().take(NAME_MAX).collect();
-        let name = cut.trim_end();
+        let name = tidy(name, NAME_MAX);
         if name.is_empty() || name == self.name {
             return false;
         }
-        self.name = name.to_owned();
+        self.name = name;
         true
     }
 }

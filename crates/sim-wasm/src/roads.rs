@@ -9,8 +9,8 @@ use crate::Sim;
 #[wasm_bindgen]
 impl Sim {
     /// A click `[x,y]` or a raw draft: which buildings would go, or why it cannot widen.
-    pub fn road_clearance(&mut self, points: &[f32], class: u8) -> Vec<f32> {
-        if let Some(class) = RoadClass::from_u8(class) {
+    pub fn road_clearance(&mut self, points: &[f32], class: u32) -> Vec<f32> {
+        if let Some(class) = self.world.class_of(class) {
             self.world.write_clearance(points, class, &mut self.buf);
             self.buf.clone()
         } else {
@@ -21,8 +21,8 @@ impl Sim {
     /// Guides raw `[x, y, snap]` points (then optionally one float, the snap reach in metres;
     /// `guide::draft_within`) and, if `plan`, previews the road of `class` through
     /// them; see `World::write_road_draft` (ADR 0038, 0048). Unknown classes plan nothing.
-    pub fn road_draft(&mut self, points: &[f32], plan: bool, class: u8) -> Vec<f32> {
-        let (plan, class) = match RoadClass::from_u8(class) {
+    pub fn road_draft(&mut self, points: &[f32], plan: bool, class: u32) -> Vec<f32> {
+        let (plan, class) = match self.world.class_of(class) {
             Some(class) => (plan, class),
             None => (false, RoadClass::Street),
         };
@@ -35,8 +35,8 @@ impl Sim {
     /// optionally followed by the snap reach, as in `road_draft`.
     /// Returns the guided end `[x, y]`, or nothing if refused. `class` is 0 = street,
     /// 1 = main road, 2 = alley; unknown values build nothing.
-    pub fn build_draft(&mut self, points: &[f32], class: u8) -> Vec<f32> {
-        let Some(class) = RoadClass::from_u8(class) else {
+    pub fn build_draft(&mut self, points: &[f32], class: u32) -> Vec<f32> {
+        let Some(class) = self.world.class_of(class) else {
             return Vec::new();
         };
         let Some(cmd) = self.world.draft_command(points, class) else {
@@ -51,15 +51,15 @@ impl Sim {
 
     /// What `build_draft` would charge in dollars (ADR 0036), or undefined if it would be
     /// refused for its shape. Unknown classes cost nothing to quote and build nothing.
-    pub fn draft_cost(&self, points: &[f32], class: u8) -> Option<f64> {
-        let class = RoadClass::from_u8(class)?;
+    pub fn draft_cost(&self, points: &[f32], class: u32) -> Option<f64> {
+        let class = self.world.class_of(class)?;
         Some(self.world.draft_cost(points, class)? as f64)
     }
 
     /// Buildings a one-way road through these points would cut off by car: how many, then
     /// `[n, x0, y0, …]` per road they stand on; empty = nobody.
-    pub fn draft_cut_off(&mut self, points: &[f32], class: u8) -> Vec<f32> {
-        match RoadClass::from_u8(class) {
+    pub fn draft_cut_off(&mut self, points: &[f32], class: u32) -> Vec<f32> {
+        match self.world.class_of(class) {
             Some(class) => self.world.write_draft_cut_off(points, class, &mut self.buf),
             None => self.buf.clear(),
         }
@@ -67,8 +67,8 @@ impl Sim {
     }
 
     /// The same for `set_road_class`.
-    pub fn class_cut_off(&mut self, x: f32, y: f32, class: u8) -> Vec<f32> {
-        match RoadClass::from_u8(class) {
+    pub fn class_cut_off(&mut self, x: f32, y: f32, class: u32) -> Vec<f32> {
+        match self.world.class_of(class) {
             Some(class) => self.world.write_class_cut_off(x, y, class, &mut self.buf),
             None => self.buf.clear(),
         }
@@ -82,16 +82,16 @@ impl Sim {
 
     /// Gives the road nearest the point `class` in place (ADR 0050). Unknown classes change
     /// nothing.
-    pub fn set_road_class(&mut self, x: f32, y: f32, class: u8) -> bool {
-        let Some(class) = RoadClass::from_u8(class) else {
+    pub fn set_road_class(&mut self, x: f32, y: f32, class: u32) -> bool {
+        let Some(class) = self.world.class_of(class) else {
             return false;
         };
         self.apply(Command::SetRoadClass { x, y, class })
     }
 
     /// `[x, y]` per centreline sample of the road `set_road_class` would change, or empty.
-    pub fn class_preview(&mut self, x: f32, y: f32, class: u8) -> Vec<f32> {
-        match RoadClass::from_u8(class) {
+    pub fn class_preview(&mut self, x: f32, y: f32, class: u32) -> Vec<f32> {
+        match self.world.class_of(class) {
             Some(class) => self.world.write_class_preview(x, y, class, &mut self.buf),
             None => self.buf.clear(),
         }
@@ -99,14 +99,14 @@ impl Sim {
     }
 
     /// The class that road has now, or undefined if nothing would change.
-    pub fn class_from(&self, x: f32, y: f32, class: u8) -> Option<u8> {
-        let class = RoadClass::from_u8(class)?;
-        Some(self.world.class_from(x, y, class)? as u8)
+    pub fn class_from(&self, x: f32, y: f32, class: u32) -> Option<u32> {
+        let class = self.world.class_of(class)?;
+        Some(self.world.class_from(x, y, class)?.code())
     }
 
     /// What `set_road_class` would charge in dollars, or undefined if it would change nothing.
-    pub fn class_cost(&self, x: f32, y: f32, class: u8) -> Option<f64> {
-        let class = RoadClass::from_u8(class)?;
+    pub fn class_cost(&self, x: f32, y: f32, class: u32) -> Option<f64> {
+        let class = self.world.class_of(class)?;
         Some(self.world.class_cost(x, y, class)? as f64)
     }
 
@@ -114,8 +114,14 @@ impl Sim {
     /// in `road_draft`, and previews the grid of
     /// `cell`-metre blocks reaching `cursor` (`[x, y]`, or empty while the edge is drawn); see
     /// `World::write_grid_draft` (ADR 0049). Unknown classes plan nothing.
-    pub fn grid_draft(&mut self, points: &[f32], cursor: &[f32], cell: f32, class: u8) -> Vec<f32> {
-        let class = RoadClass::from_u8(class).unwrap_or(RoadClass::Alley);
+    pub fn grid_draft(
+        &mut self,
+        points: &[f32],
+        cursor: &[f32],
+        cell: f32,
+        class: u32,
+    ) -> Vec<f32> {
+        let class = self.world.class_of(class).unwrap_or(RoadClass::Alley);
         self.world
             .write_grid_draft(points, cursor_of(cursor), cell, class, &mut self.buf);
         self.buf.clone()
@@ -127,9 +133,9 @@ impl Sim {
         points: &[f32],
         cursor: &[f32],
         cell: f32,
-        class: u8,
+        class: u32,
     ) -> bool {
-        let Some(class) = RoadClass::from_u8(class) else {
+        let Some(class) = self.world.class_of(class) else {
             return false;
         };
         let cmd = self

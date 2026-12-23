@@ -3,11 +3,12 @@
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
 
 import { ZONE_OVERLAY } from '../palette';
-import type { ZonePick } from '../protocol';
-import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import type { PlantKind, ZonePick } from '../protocol';
+import { RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
+import { DESIGN_ROAD } from './own-roads';
 import { PARK_ITEMS } from './park-items';
 import { PLANT_ITEMS } from './plant-items';
 import { ZONE_PICKS } from './zone-words';
@@ -28,6 +29,8 @@ export type Tool =
   | { kind: 'school'; school: SchoolKind }
   /** Draws a bus line stop by stop (ADR 0069). */
   | { kind: 'stop' }
+  /** Opens the screen for composing a road (`road-designer.ts`). */
+  | { kind: 'design' }
   | { kind: 'bulldoze' };
 
 /** What an option changes on the tool in use. */
@@ -51,34 +54,8 @@ export type Picture =
   | { kind: 'bus' }
   | {
       kind: 'icon';
-      name: 'roads' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
+      name: 'roads' | 'design' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
     };
-
-/** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets, bike and bus lanes, buses, townhouses and dense zones. The
- * sim refuses locked tools too; this only lets the menu and tools say so first. */
-export function unlockEra(tool: Tool | null): Era {
-  if (tool?.kind === 'stop') return Era.Town;
-  if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
-  const big: RoadClass[] = [
-    RoadClass.Main,
-    RoadClass.OneWay,
-    RoadClass.Pedestrian,
-    RoadClass.BikeLanes,
-    RoadClass.BusLanes,
-  ];
-  if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
-  const later: Zone[] = [
-    Zone.ResidentialHigh,
-    Zone.CommercialHigh,
-    Zone.IndustrialHigh,
-    Zone.Mixed,
-    Zone.Office,
-    Zone.Townhouse,
-  ];
-  if (tool?.kind === 'zone' && later.includes(tool.zone)) return Era.Town;
-  return Era.Village;
-}
 
 /** A stable name for a picture model, so each is drawn once. */
 export function pictureKey(p: Picture): string {
@@ -234,6 +211,7 @@ export const CATEGORIES: Category[] = [
         picture: { kind: 'road', roadClass: RoadClass.BusLanes },
         tool: { kind: 'road', roadClass: RoadClass.BusLanes },
       },
+      DESIGN_ROAD,
     ],
     options: [
       {

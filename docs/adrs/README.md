@@ -89,6 +89,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0081](0081-shifts-and-outings.md) | A shift belongs to the job, and outings go to venues | Accepted; implemented |
 | [0082](0082-public-spaces.md) | Public spaces are roadside destinations and neighbourhood amenities | Accepted; implemented |
 | [0083](0083-zoning-follows-lots.md) | Zoning picks blocks, street sides and lots, never free-hand shapes | Accepted; implemented |
+| [0084](0084-roads-of-your-own-design.md) | A player's road is a list of lanes the city keeps, and the road names it by number | Accepted; implemented |
 | [0085](0085-roads-keep-off-placed-pieces.md) | Roads keep off placed pieces | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to

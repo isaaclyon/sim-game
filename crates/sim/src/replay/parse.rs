@@ -2,9 +2,10 @@
 
 use super::{
     CLASSES, CommandLog, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS, SCHOOLS, Start,
-    TITLE, WATER, ZONES,
+    TITLE, WATER, ZONES, design,
 };
 use crate::Command;
+use crate::road::{Design, Layout, RoadClass};
 
 struct Line<'a> {
     number: usize,
@@ -59,6 +60,32 @@ impl<'a> Line<'a> {
         }
     }
 
+    fn class(&mut self) -> Result<RoadClass, LogError> {
+        let number = self
+            .words
+            .clone()
+            .next()
+            .and_then(|w| w.strip_prefix(design::WORD));
+        if let Some(number) = number.and_then(|n| n.parse().ok()) {
+            self.words.next();
+            // `World::apply` looks it up.
+            return Ok(RoadClass::Custom(Design::unknown(number, false)));
+        }
+        self.named(&CLASSES, "road class")
+    }
+
+    fn layout(&mut self) -> Result<Layout, LogError> {
+        let main = self.named(&[(false, "street"), (true, "main")], "kind of road")?;
+        let mut strips = Vec::new();
+        for w in self.words.by_ref() {
+            match design::strip(w) {
+                Some(s) => strips.push(s),
+                None => return self.fail(format!("unknown strip `{w}`")),
+            }
+        }
+        Ok(Layout { main, strips })
+    }
+
     fn done(mut self) -> Result<(), LogError> {
         match self.words.next() {
             Some(w) => self.fail(format!("unexpected `{w}`")),
@@ -72,9 +99,12 @@ impl<'a> Line<'a> {
             "spawn" => Command::SpawnAgents {
                 count: self.number("count")?,
             },
+            design::WORD => Command::DefineRoad {
+                layout: self.layout()?,
+            },
             "road" => {
                 let [ax, ay, bx, by] = self.coords()?;
-                let class = self.named(&CLASSES, "road class")?;
+                let class = self.class()?;
                 Command::BuildRoad {
                     ax,
                     ay,
@@ -85,7 +115,7 @@ impl<'a> Line<'a> {
             }
             "curve" => {
                 let [ax, ay, cx, cy, bx, by] = self.coords()?;
-                let class = self.named(&CLASSES, "road class")?;
+                let class = self.class()?;
                 let chain = self.words.clone().next() == Some("chain");
                 if chain {
                     self.words.next();
@@ -105,7 +135,7 @@ impl<'a> Line<'a> {
                 let [ox, oy, ux, uy, cell] = self.coords()?;
                 let cols = self.number("column count")?;
                 let rows = self.number("row count")?;
-                let class = self.named(&CLASSES, "road class")?;
+                let class = self.class()?;
                 Command::BuildGrid {
                     ox,
                     oy,
@@ -134,7 +164,7 @@ impl<'a> Line<'a> {
             }
             "class" => {
                 let [x, y] = self.coords()?;
-                let class = self.named(&CLASSES, "road class")?;
+                let class = self.class()?;
                 Command::SetRoadClass { x, y, class }
             }
             "delete" => {

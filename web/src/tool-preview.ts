@@ -1,9 +1,9 @@
-// What a tool would do, drawn over the city: a road-wide translucent ribbon along its centre
-// line and snap markers. The sim decides every shape; this module only
-// draws its answers, and lets snap markers glide between answers instead of jumping.
+// What a tool would do, drawn over the city: a road-wide ribbon and snap markers. The sim
+// decides every shape; this only draws its answers, gliding snap markers.
 import * as THREE from 'three';
 import { Demolition } from './demolition.ts';
 import type { Spot } from './power-tools.ts';
+import { PreviewLanes } from './preview-lanes.ts';
 import { DRAFTED, eachArrow } from './road-arrows.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 
@@ -11,10 +11,9 @@ export const PREVIEW_COLOR = new THREE.Color(0x1c8a66);
 export const PREVIEW_REFUSED_COLOR = new THREE.Color(0xe5484d);
 /** Snap markers, indexed by join: new end (not drawn), existing node, split road. */
 const JOIN_COLORS = [null, new THREE.Color(0xffffff), new THREE.Color(0xf5c542)];
-/** Existing roads a draft would change to its class (ADR 0048): the split marker's yellow, as
- * both change a road that is already there. */
+/** Existing roads a draft would change to its class (ADR 0048), as splitting one also does. */
 const RECLASS_COLOR = JOIN_COLORS[2] as THREE.Color;
-/** The hover marker before a road has a start: new ends get one too, so the start is visible. */
+/** The hover marker before a road has a start: new ends get one too. */
 const JOIN_MARKER = [PREVIEW_COLOR, JOIN_COLORS[1], JOIN_COLORS[2]];
 const MARKER_PX = 10;
 /** Markers close this share of the remaining distance in 1/`GLIDE_RATE` seconds (about 63 %). */
@@ -24,7 +23,7 @@ const GUIDE_COLOR = 0xc9d4df;
 const ARC_M = 14;
 const SQUARE_M = 9;
 const ARC_STEPS = 24;
-/** Within this sine of square, a mark shows the right-angle square instead of an arc. */
+/** Within this sine of square, a square mark. */
 const RIGHT_SIN = 0.0087;
 const MARK_COLOR = new THREE.Color(0xc9d4df);
 const RIGHT_COLOR = new THREE.Color(0x7bd88f);
@@ -38,12 +37,13 @@ const RIBBON_OPACITY = 0.35;
 /** Grid edges left out (ADR 0049): faint dashes, so what is built stands out. */
 const DROPPED_OPACITY = 0.45;
 
-/** A ground position: x and z in world space, sim x and y. */
+/** World x and z, sim x and y. */
 export type Ground = { x: number; z: number };
 
 export class ToolPreview {
   readonly demolition = new Demolition();
   private readonly historyLoss = new Demolition();
+  private readonly lanes = new PreviewLanes();
   readonly group = new THREE.Group();
   readonly line: THREE.Line;
   readonly ribbon: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -131,6 +131,7 @@ export class ToolPreview {
       this.cutOff,
       this.demolition,
       this.historyLoss,
+      this.lanes,
       this.arrows,
       this.historyRemove,
       this.historyRestore,
@@ -371,7 +372,7 @@ export class ToolPreview {
   }
 
   /** `xy` is `[x, y]` per centreline point; `roadClass` null draws no ribbon. Hides a grid's
-   * left-out edges and a draft's changing roads, which only `setGrid` and `setRoad` draw. */
+   * left-out edges and a draft's changing roads. */
   private setPath(xy: number[], color: THREE.Color, roadClass: number | null) {
     const points: THREE.Vector3[] = [];
     const segments: number[] = [];
@@ -398,6 +399,7 @@ export class ToolPreview {
     this.ribbon.geometry.dispose();
     const pieces = new Float32Array(segments);
     this.ribbon.geometry = buildRoadGeometry(pieces);
+    this.lanes.show(pieces);
     const arrows: number[] = [];
     eachArrow(pieces, DRAFTED, (corners) => {
       for (const [x, z] of corners) arrows.push(x, 0, z);
@@ -408,7 +410,7 @@ export class ToolPreview {
     this.arrows.geometry.setAttribute('position', new THREE.Float32BufferAttribute(arrows, 3));
   }
 
-  /** Same marker count as now: keep drawn positions and glide. Otherwise jump. */
+  /** With as many markers as now, they glide; else they jump. */
   private setMarkers(markers: number[], colors: number[]) {
     const target = new Float32Array(markers);
     const old = this.markers.geometry.getAttribute('position');
@@ -442,7 +444,7 @@ function ribbonMesh() {
   return mesh;
 }
 
-/** Dashed lines, `[x0, y0, x1, y1]` each; null or empty hides them. */
+/** Dashed `[x0, y0, x1, y1]` lines; null or empty hides them. */
 function setDashes(
   lines: THREE.LineSegments<THREE.BufferGeometry, THREE.LineDashedMaterial>,
   xy: Float32Array | null,

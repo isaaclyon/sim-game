@@ -5,7 +5,7 @@
 // Distances run along a road from the meeting point outward, offsets to its left looking out,
 // so cars driving up to the junction are on the positive side.
 import { endKey, isCorner, type RoadEnd, roadEnds } from './road-bends.ts';
-import { isMain, roadHalfWidth } from './road-widths.ts';
+import { beyond, isMain, roadHalfWidth } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
@@ -191,7 +191,7 @@ export function cornersOf(arms: Arm[], extra: number): Corner[] {
       }
       return open;
     }
-    const at = meet(a, a.half + extra, b, b.half + extra);
+    const at = meet(a, beyond(a.cls, extra), b, beyond(b.cls, extra));
     // At a very sharp angle, or with the next junction close by, they part farther out than
     // this junction goes.
     if (!at || at[0] > a.length || at[1] > b.length)
@@ -215,7 +215,7 @@ export function outline({ x, z, arms, corners }: Junction, extra: number): Pt[] 
   arms.forEach((a, i) => {
     const b = arms[(i + 1) % arms.length];
     const { open, at, round } = around[i];
-    const [ha, hb] = [a.half + extra, b.half + extra];
+    const [ha, hb] = [beyond(a.cls, extra), beyond(b.cls, extra)];
     const n = arms.length;
     if (!open) {
       const p = along(a, at[0] + round, ha);

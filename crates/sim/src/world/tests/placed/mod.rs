@@ -1,4 +1,5 @@
 //! No road may cross a placed piece (ADR 0085), and everything beside one still builds.
+mod designs;
 mod history;
 mod random;
 mod zoning;
