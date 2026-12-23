@@ -31,12 +31,26 @@ impl World {
         }
         let (mut f, offset) = route::stand(&self.roads, (x, y), STOP_REACH)?;
         (f.on, f.front) = route::place(&self.roads, f.road, offset, f.front);
-        self.stop_fits(&self.roads, line, f.on, &[]).then_some(f)
+        self.stop_fits(line, f.on).then_some(f)
     }
 
-    /// Whether `line` can have a stop at the point on one of the roads `net`: not full, and
-    /// clear of others. The stops `going` are about to be removed.
-    pub(in crate::world) fn stop_fits(
+    /// Whether `line` can have a new stop at the point: one could stand there, clear of others.
+    fn stop_fits(&self, line: LineId, on: Point) -> bool {
+        let t = &self.transit;
+        self.stop_stands(&self.roads, line, on, &[])
+            && self.active_stops().all(|s| {
+                let gap = if t.line_of[s as usize] == line {
+                    LINE_GAP
+                } else {
+                    STOP_GAP
+                };
+                dist(t.point(s), on) >= gap
+            })
+    }
+
+    /// Whether a stop of `line` can stand at the point on one of the roads `net`, with the line
+    /// not full once the stops `going` are removed.
+    pub(in crate::world) fn stop_stands(
         &self,
         net: &RoadNetwork,
         line: LineId,
@@ -51,14 +65,6 @@ impl World {
             && !self.land.needs_bridge(on)
             && line as usize <= t.lines.len()
             && route::stand(net, on, ON_ROAD).is_some()
-            && self.active_stops().filter(stays).all(|s| {
-                let gap = if t.line_of[s as usize] == line {
-                    LINE_GAP
-                } else {
-                    STOP_GAP
-                };
-                dist(t.point(s), on) >= gap
-            })
     }
 
     pub(super) fn active_stops(&self) -> impl Iterator<Item = StopId> + '_ {
