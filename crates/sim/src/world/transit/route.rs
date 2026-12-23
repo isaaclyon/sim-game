@@ -222,9 +222,12 @@ pub(super) fn round_trip(
     if stops.len() < 2 {
         return None;
     }
+    if direct {
+        return guided_round(net, stops);
+    }
     let out = stops.iter().map(|&s| (s, false));
     let back = stops[1..stops.len() - 1].iter().rev().map(|&s| (s, true));
-    let calls: Vec<_> = out.chain(back.filter(|_| !direct)).collect();
+    let calls: Vec<_> = out.chain(back).collect();
     let (road, _) = calls[0].0.1;
     // Which side it starts on decides the rest: take the shorter round.
     [road * 2, road * 2 + 1]
@@ -250,21 +253,109 @@ fn round_from(net: &RoadNetwork, calls: &[Call], first: LaneId) -> Option<Loop> 
         let sides = [road * 2, road * 2 + 1];
         let last = k + 1 == calls.len();
         let to: &[LaneId] = if last { &[first] } else { &sides };
-        let ahead = halt(net, lane, next) - here;
-        let speed = |l| pace(net, l);
-        if to.contains(&lane) && ahead > 1.0 {
-            trip.legs.push(vec![lane]);
-            trip.seconds += ahead / speed(lane) + STOP_S;
-            continue;
-        }
-        let (path, time) = route(net, lane, to)?;
-        let end = path[path.len() - 1];
-        let len = |l: LaneId| net.lane_len[l as usize];
-        trip.seconds += time + (len(lane) - here) / speed(lane)
-            - (len(end) - halt(net, end, next)) / speed(end)
-            + STOP_S;
+        let (path, time) = leg(net, lane, here, to, next)?;
+        trip.seconds += time;
+        lane = path[path.len() - 1];
         trip.legs.push(path);
-        lane = end;
+    }
+    Some(trip)
+}
+
+/// Lane sequence and elapsed seconds, including dwell, from `here` to the next point.
+/// As in 0069, a stop-only line takes the first legal side. A guided loop asks about
+/// each direction separately so it can choose based on the cost of the whole round.
+fn leg(
+    net: &RoadNetwork,
+    lane: LaneId,
+    here: f32,
+    to: &[LaneId],
+    next: f32,
+) -> Option<(Vec<LaneId>, f32)> {
+    let ahead = halt(net, lane, next) - here;
+    let speed = |l| pace(net, l);
+    if to.contains(&lane) && ahead > 1.0 {
+        return Some((vec![lane], ahead / speed(lane) + STOP_S));
+    }
+    let (path, time) = route(net, lane, to)?;
+    let end = path[path.len() - 1];
+    let len = |l: LaneId| net.lane_len[l as usize];
+    let elapsed = time + (len(lane) - here) / speed(lane)
+        - (len(end) - halt(net, end, next)) / speed(end)
+        + STOP_S;
+    Some((path, elapsed))
+}
+
+/// Per leg, the four possible direction pairs. A via's dwell is constant across
+/// choices and removed after routing, when joining the legs either side of it.
+type Choices = [[Option<(Vec<LaneId>, f32)>; 2]; 2];
+type PointOnRoad = (StopId, (u32, f32));
+
+fn guided_round(net: &RoadNetwork, points: &[PointOnRoad]) -> Option<Loop> {
+    // Both starting directions use the same searches. Never search a forbidden lane.
+    let mut legs: Vec<Choices> = Vec::with_capacity(points.len());
+    for (k, &(_, (road, offset))) in points.iter().enumerate() {
+        let (_, (next, d)) = points[(k + 1) % points.len()];
+        legs.push(std::array::from_fn(|from| {
+            std::array::from_fn(|to| {
+                let lane = 2 * road + from as u32;
+                let dest = 2 * next + to as u32;
+                if !net.drives(lane) || !net.drives(dest) {
+                    return None;
+                }
+                leg(net, lane, halt(net, lane, offset), &[dest], d)
+            })
+        }));
+    }
+    // For a fixed starting direction, only arrival direction affects what can come
+    // next. Keep the cheaper prefix per direction; ties favour the lower lane ID.
+    let best = |first: usize| {
+        let mut costs = [f32::INFINITY; 2];
+        costs[first] = 0.;
+        let mut parents = Vec::with_capacity(legs.len());
+        for choices in &legs {
+            let mut previous = [0; 2];
+            let mut next = [f32::INFINITY; 2];
+            for (from, row) in choices.iter().enumerate() {
+                for (to, edge) in row.iter().enumerate() {
+                    let Some((_, elapsed)) = edge else {
+                        continue;
+                    };
+                    let cost = costs[from] + elapsed;
+                    if cost < next[to] {
+                        next[to] = cost;
+                        previous[to] = from;
+                    }
+                }
+            }
+            parents.push(previous);
+            costs = next;
+        }
+        (costs[first], first, parents)
+    };
+    let (seconds, mut to, parents) = [best(0), best(1)]
+        .into_iter()
+        .min_by(|a, b| a.0.total_cmp(&b.0))?;
+    if !seconds.is_finite() {
+        return None;
+    }
+    let mut chosen = Vec::with_capacity(legs.len());
+    for (choices, previous) in legs.iter_mut().zip(parents).rev() {
+        let from = previous[to];
+        chosen.push(choices[from][to].take()?);
+        to = from;
+    }
+    let mut trip = Loop::default();
+    for (&(stop, (_, offset)), (path, elapsed)) in points.iter().zip(chosen.into_iter().rev()) {
+        let lane = path[0];
+        trip.visits.push(Visit {
+            stop,
+            back: false,
+            lane,
+            halt: halt(net, lane, offset),
+            at: trip.seconds,
+        });
+        trip.legs.push(path);
+        trip.seconds += elapsed;
     }
     Some(trip)
 }
@@ -274,10 +365,13 @@ impl Transit {
     pub(super) fn derive(&mut self, net: &RoadNetwork) {
         self.at = (0..self.active.len())
             .map(|s| {
+                if !self.active[s] {
+                    return None;
+                }
                 if self.via[s] {
                     return super::via_at(net, self.point(s as u32));
                 }
-                let at = stand(net, (self.x[s], self.y[s]), ON_ROAD).filter(|_| self.active[s])?;
+                let at = stand(net, (self.x[s], self.y[s]), ON_ROAD)?;
                 Some((at.0.road, at.1))
             })
             .collect();

@@ -74,7 +74,7 @@ impl Sim {
         self.buf.clone()
     }
 
-    /// `[line, n, x0, y0, …]` per running line; see `World::write_bus_routes`.
+    /// `[line, n, x0, y0, …]` per round trip, including drafts; see `World::write_bus_routes`.
     pub fn bus_routes(&mut self) -> Vec<f32> {
         self.world.write_bus_routes(&mut self.buf);
         self.buf.clone()

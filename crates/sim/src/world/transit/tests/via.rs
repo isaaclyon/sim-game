@@ -164,3 +164,79 @@ fn refused_extensions_never_charge_or_mutate() {
     assert!(!stop(&mut w, 0, 60., 400.));
     assert_eq!(w.state_hash(), hash);
 }
+
+/// The via road bridges two one-way branches. Driving east reaches it sooner but
+/// adding a one-way exit at its far end makes that arrival a dead end for this loop.
+fn branch() -> World {
+    let mut w = World::empty(Config::default(), 10, 10);
+    w.apply(Command::UnlockAll);
+    let cycle = [(0., 0.), (120., 0.), (120., -120.), (0., -120.), (0., 0.)];
+    let bypass = [(120., 0.), (120., 120.), (240., 120.), (240., 0.)];
+    for road in [cycle.as_slice(), bypass.as_slice()] {
+        for pair in road.windows(2) {
+            let ((ax, ay), (bx, by)) = (pair[0], pair[1]);
+            assert!(w.apply(Command::BuildRoad {
+                ax,
+                ay,
+                bx,
+                by,
+                class: RoadClass::OneWay
+            }));
+        }
+    }
+    assert!(w.apply(Command::BuildRoad {
+        ax: 120.,
+        ay: 0.,
+        bx: 240.,
+        by: 0.,
+        class: RoadClass::Street
+    }));
+    assert!(stop(&mut w, 0, 60., 1.));
+    assert!(stop(&mut w, 0, 60., -120.));
+    w
+}
+
+const EXIT: Command = Command::BuildRoad {
+    ax: 240.,
+    ay: 0.,
+    bx: 360.,
+    by: 0.,
+    class: RoadClass::OneWay,
+};
+fn assert_branch(w: &World) {
+    let mut out = Vec::new();
+    w.write_bus_routes(&mut out);
+    assert!(
+        out[2..].chunks_exact(2).any(|p| p[0] > 235. && p[1] > 115.),
+        "the route goes round the branch"
+    );
+    assert!(
+        out[2..]
+            .chunks_exact(2)
+            .any(|p| p[0] > 175. && p[0] < 185. && p[1] > 0. && p[1] < 3.),
+        "west along the via road"
+    );
+}
+
+#[test]
+fn a_via_can_be_approached_from_the_far_side_to_close_the_loop() {
+    let mut w = branch();
+    assert!(w.apply(EXIT));
+    let mut draft = Vec::new();
+    w.write_stop_preview(0, 180., 0., true, &mut draft);
+    assert_eq!(&draft[..3], &[1., 1., 0.]);
+    assert!(via(&mut w, 180., 0.));
+    assert_branch(&w);
+}
+
+#[test]
+fn a_new_one_way_exit_replans_the_via_instead_of_skipping_it() {
+    let mut w = branch();
+    assert!(via(&mut w, 180., 0.));
+    assert!(w.apply(EXIT));
+    assert_branch(&w);
+    assert!(w.apply(Command::Undo));
+    assert_eq!(points(&w), [0., 180., 0.]);
+    assert!(w.apply(Command::Redo));
+    assert_branch(&w);
+}

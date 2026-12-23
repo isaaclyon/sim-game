@@ -74,8 +74,8 @@ impl World {
         }
     }
 
-    /// Writes `[line, n, x0, y0, …]` per line that runs: the way its buses drive, round to the
-    /// first stop again.
+    /// Writes `[line, n, x0, y0, …]` per round trip back to the first stop, including
+    /// one-stop drafts with pass-through points.
     pub fn write_bus_routes(&self, out: &mut Vec<f32>) {
         out.clear();
         for (l, trip) in self.transit.loops.iter().enumerate() {
