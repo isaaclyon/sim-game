@@ -1,6 +1,7 @@
 # 0016. Blocks, lots and alleys
 
-- Status: Accepted; lot shape, lot zone and lot snapshot superseded by [0018](0018-lots-cut-along-roads.md)
+- Status: Accepted; lot shape, lot zone and lot snapshot superseded by [0018](0018-lots-cut-along-roads.md);
+  retiring every lot a recut does not match superseded by [0086](0086-a-building-keeps-a-lot-that-still-fits.md)
 - Date: 2026-11-02
 
 ## Context

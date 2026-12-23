@@ -19,10 +19,11 @@ test('normal worker frames report residents separately from cars', async () => {
   assert.ok(frame().stats.demand.residential < residential, 'residents fill housing demand');
 });
 
-// Snap flags 0 keep the drawn points exactly where they are (ADR 0038).
+// Through the homes themselves: a road behind them takes none (ADR 0086). Snap flags 0 keep the
+// drawn points exactly where they are (ADR 0038).
 const BUILDS = {
-  buildRoad: [-100, 50, 0, 350, 50, 0],
-  buildCurve: [-100, 50, 0, 125, 80, 0, 350, 50, 0],
+  buildRoad: [60, -100, 0, 60, 350, 0],
+  buildCurve: [60, -100, 0, 80, 125, 0, 60, 350, 0],
 };
 for (const type of ['buildRoad', 'buildCurve', 'deleteRoad']) {
   test(`${type} publishes reduced population and unemployment immediately when occupied homes are cut while paused`, async () => {

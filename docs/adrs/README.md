@@ -21,7 +21,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0013](0013-road-deletion-tombstones.md) | Road deletion uses tombstones | Bulldoze preview shape superseded by 0015; citizen recovery by 0021; otherwise accepted |
 | [0014](0014-zone-grid.md) | Zones live on a fixed grid, independent of blocks | Accepted |
 | [0015](0015-curved-road-snapshots.md) | Curved roads use simulation-sampled segment snapshots | Accepted; road speed field superseded by 0017 |
-| [0016](0016-blocks-lots-and-alleys.md) | Blocks are derived road faces; lots are zone-cell sets; the sim adds alleys | Accepted; lots superseded by 0018 |
+| [0016](0016-blocks-lots-and-alleys.md) | Blocks are derived road faces; lots are zone-cell sets; the sim adds alleys | Accepted; lots superseded by 0018, retiring lots by 0086 |
 | [0017](0017-road-classes-and-main-road-routing.md) | Road classes and main-road routing | Accepted; class kept by followed roads superseded by 0048; main-road reach by 0071 |
 | [0018](0018-lots-cut-along-roads.md) | Lots are shapes cut along roads; buildings take their shape from lots | Industrial frontage and buildings superseded by 0019; low-density commercial footprints by 0031; residential frontage by 0043; otherwise accepted |
 | [0019](0019-industrial-lot-variety.md) | Industrial lots combine neighbouring frontage strips | Industrial footprint fallback superseded by 0020; snapshot extended with `front` by 0027; otherwise accepted |
@@ -90,6 +90,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0083](0083-zoning-follows-lots.md) | Zoning picks blocks, street sides and lots, never free-hand shapes | Accepted; implemented |
 | [0084](0084-roads-of-your-own-design.md) | A player's road is a list of lanes the city keeps, and the road names it by number | Accepted; implemented |
 | [0085](0085-roads-keep-off-placed-pieces.md) | Roads keep off placed pieces | Accepted; implemented |
+| [0086](0086-a-building-keeps-a-lot-that-still-fits.md) | A building keeps its lot while the lot still fits between the roads | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

@@ -1,5 +1,6 @@
 //! Zoning in the history (ADR 0051, 0083): a release is one step, with the alleys it cut.
 use super::*;
+use sim::road::Layout;
 use sim::world::StepKind;
 use sim::{Pick, Zone};
 use std::collections::BTreeSet;
@@ -321,6 +322,17 @@ fn town(sides_first: bool) -> World {
     w
 }
 
+/// A road of the player's own, wider than a street (ADR 0084).
+fn own_design(w: &mut World) -> RoadClass {
+    let strips = [0, 1, 30, 4, 0, 10, 0, 0, 30, 1, 0, 30];
+    let layout = Layout::from_flat(true, &strips).unwrap();
+    assert!(w.apply(Command::DefineRoad {
+        layout: layout.clone()
+    }));
+    let number = u32::from(w.design_number(&layout).unwrap());
+    w.class_of(16 + 2 * number).unwrap()
+}
+
 fn widen(w: &mut World, (x, y): (f32, f32), class: RoadClass) {
     let (stood, mut lost) = (standing(w).len(), Vec::new());
     w.write_clearance(&[x, y], class, &mut lost);
@@ -401,6 +413,7 @@ fn no_edit_takes_a_building_its_preview_did_not_show() {
             x as usize % n
         };
         let mut w = town(seed % 2 == 0);
+        let classes = [RoadClass::Main, RoadClass::Street, own_design(&mut w)];
         for _ in 0..14 {
             let a: (f32, f32) = corners[below(9)];
             match below(8) {
@@ -415,7 +428,14 @@ fn no_edit_takes_a_building_its_preview_did_not_show() {
                         _ => v,
                     };
                     let stood = standing(&w);
-                    street(&mut w, a, (out(a.0, 420.), out(a.1, 240.)));
+                    let b = (out(a.0, 420.), out(a.1, 240.));
+                    w.apply(Command::BuildRoad {
+                        ax: a.0,
+                        ay: a.1,
+                        bx: b.0,
+                        by: b.1,
+                        class: classes[1 + below(2)],
+                    });
                     assert_eq!(standing(&w), stood, "seed {seed}, street from {a:?}");
                 }
                 5 | 6 => {
@@ -425,8 +445,7 @@ fn no_edit_takes_a_building_its_preview_did_not_show() {
                     } else {
                         (a.0, a.1 + 20.)
                     };
-                    let class = [RoadClass::Main, RoadClass::Street][below(2)];
-                    widen(&mut w, at, class);
+                    widen(&mut w, at, classes[below(3)]);
                 }
                 _ => {
                     let at = (below(420) as f32, below(240) as f32);

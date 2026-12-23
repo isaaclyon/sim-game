@@ -2,7 +2,7 @@
 
 - Status: Accepted; implemented
 - Date: 2026-12-23
-- Supersedes: retiring every lot that a recut no longer matches, in [0016](0016-zones-blocks-and-lots.md)
+- Supersedes: retiring every lot that a recut no longer matches, in [0016](0016-blocks-lots-and-alleys.md)
 - Extends: [0018](0018-lots-cut-along-roads.md), [0051](0051-road-edit-history-revised.md), [0079](0079-wider-roads.md)
 
 ## Context
@@ -11,7 +11,7 @@ A road edit cuts the blocks near it into lots again, and retired every old lot t
 with its building. Lots can differ from a fresh cut without anything being wrong with them. Alleys that zoning cut split
 the streets around a block, so a fresh cut on the far side spaces its lots differently; undoing that zoning makes the block's
 lots deeper. The next road built anywhere near then demolished them, and no preview said so: in a test town a street
-leading away from the block took 19 of 25 homes after an undo, and 4 of 42 with no undo at all.
+leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42 with no undo at all.
 
 ## Decision
 
@@ -30,4 +30,5 @@ leading away from the block took 19 of 25 homes after an undo, and 4 of 42 with 
   ground or the road it faces is gone.
 - A kept lot can be shallower than a fresh one, with bare ground behind it, or beside it where no new lot fits, until its
   building goes and a road nearby changes.
+- A block recut around kept lots has fewer lots: 36 instead of 43 after one road through a replayed town.
 - Saves are unchanged. Replays change where a road edit used to retire such lots.
