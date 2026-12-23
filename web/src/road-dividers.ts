@@ -86,11 +86,13 @@ export class DividerLayer {
   readonly group = new THREE.Group();
   private readonly mesh = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    new THREE.MeshLambertMaterial({ vertexColors: true }),
+    // Drawn like the road's own layers, after its paint: lamplight then falls on it as well.
+    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
   );
 
   constructor() {
     this.mesh.castShadow = this.mesh.receiveShadow = true;
+    this.mesh.renderOrder = 5.5;
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
     this.group.add(this.mesh);
