@@ -267,6 +267,7 @@ impl RoadNetwork {
         if !self.adjacency_dirty {
             return;
         }
+        debug_assert!(self.lane_uses_fresh(), "a road's class changed unseen");
         let n = self.node_count();
         let mut start = vec![0u32; n + 1];
         for (lane, &from) in self.lane_from.iter().enumerate() {

@@ -10,7 +10,7 @@ fn back(lane: LaneId) -> bool {
 
 /// What the tick loop asks of a lane for every car, packed in a byte: derived from the road's
 /// class whenever that is set, and never saved.
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Uses(u8);
 
 impl Uses {
@@ -47,6 +47,12 @@ impl Uses {
 impl RoadNetwork {
     fn uses(&self, lane: LaneId, bit: u8) -> bool {
         self.lane_uses[lane as usize].0 & bit != 0
+    }
+
+    /// Whether what is kept per lane is what its road's class says now.
+    pub(crate) fn lane_uses_fresh(&self) -> bool {
+        let fresh = self.class.iter().flat_map(|&c| Uses::of(c));
+        self.lane_uses.iter().copied().eq(fresh)
     }
 
     /// Whether the player made the design of `lane`'s road.
