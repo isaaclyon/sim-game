@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "wasm": "wasm-pack build ../crates/sim-wasm --target web --out-dir ../../web/src/pkg --out-name sim_wasm",
+    "wasm": "../scripts/queue run wasm-pack build ../crates/sim-wasm --target web --out-dir ../../web/src/pkg --out-name sim_wasm",
     "dev": "npm run wasm && vite",
-    "build": "npm run wasm && tsc --noEmit && vite build",
-    "typecheck": "tsc --noEmit",
-    "test": "node --experimental-vm-modules --test test/*.test.mjs tests/*.test.mjs",
-    "lint": "biome check .",
-    "fix": "biome check --write ."
+    "build": "../scripts/queue run sh -c 'npm run wasm && tsc --noEmit && vite build \"$@\"' --",
+    "typecheck": "../scripts/queue run tsc --noEmit",
+    "test": "../scripts/queue run sh -c 'node --experimental-vm-modules --test ${SIM_QUEUE_THREADS:+--test-concurrency=$SIM_QUEUE_THREADS} test/*.test.mjs tests/*.test.mjs \"$@\"' --",
+    "lint": "../scripts/queue run biome check .",
+    "fix": "../scripts/queue run biome check --write ."
   },
   "dependencies": {
     "camera-controls": "^3.1.2",

@@ -8,15 +8,17 @@ import type { Clearance } from '../scenery/clearance.ts';
 import { Dissolve, gardenMaterial, release } from './dissolve.ts';
 import { fenceMaterial, YardBuilder } from './fences.ts';
 import { lotGeometry } from './geometry.ts';
+import { type LandGrid, Lawns } from './lawn.ts';
 
 const TILE = 256;
 interface Tile {
   level: Level;
   extent: THREE.Box3;
   obstacleRevision: number;
-  /** Packed pairs of building and lot, in draw order. */
+  /** Care, building ID, building and lot records in draw order. */
   records: Float32Array;
   group: THREE.Group;
+  lawns?: Lawns;
   pending?: boolean;
   dissolve?: Dissolve;
 }
@@ -37,6 +39,7 @@ export class LotLayer {
   );
   private buildings: Float32Array = new Float32Array();
   private looks: Int8Array = new Int8Array();
+  private ids: Uint32Array = new Uint32Array();
   private animate = false;
   private drawnRevision = -1;
 
@@ -44,7 +47,13 @@ export class LotLayer {
     this.clearance = clearance;
   }
 
-  setBuildings(data: Float32Array, looks: Int8Array = new Int8Array(), animate = false) {
+  setBuildings(
+    data: Float32Array,
+    looks: Int8Array = new Int8Array(),
+    animate = false,
+    ids: Uint32Array = new Uint32Array(),
+  ) {
+    this.ids = ids;
     this.animate = animate;
     this.looks = looks;
     this.buildings = data;
@@ -52,9 +61,13 @@ export class LotLayer {
   }
 
   /** Coalesce roads, parks, lots and buildings from one worker edit before rebuilding. */
-  update(view?: SceneDetail, now = performance.now() / 1000) {
+  update(view?: SceneDetail, now = performance.now() / 1000, land?: LandGrid, motion = true) {
     this.reindex(view);
-    if (!view) return;
+    if (view) this.select(view, now);
+    for (const tile of this.tiles.values()) tile.lawns?.update(land, now, motion);
+  }
+
+  private select(view: SceneDetail, now: number) {
     let planted = false;
     for (const tile of this.tiles.values()) {
       if (tile.dissolve?.update(now)) this.finish(tile);
@@ -101,7 +114,7 @@ export class LotLayer {
       if (lot < 0) continue;
       const key = `${Math.floor(rings[lot + 1] / TILE)},${Math.floor(rings[lot + 2] / TILE)}`;
       const list = sites.get(key) ?? [];
-      list.push(this.looks[b] ?? 0);
+      list.push(this.looks[b] ?? 0, this.ids[b] ?? b);
       for (let i = o; i < o + 6 + 2 * data[o + 5]; i++) list.push(data[i]);
       for (let i = lot; i < lot + 1 + 2 * rings[lot]; i++) list.push(rings[i]);
       sites.set(key, list);
@@ -137,7 +150,7 @@ export class LotLayer {
       const p = new THREE.Vector3();
       let at = 0;
       while (at < list.length) {
-        at++;
+        at += 2;
         at += 6 + 2 * list[at + 5];
         const end = at + 1 + 2 * list[at];
         for (at++; at < end; at += 2) extent.expandByPoint(p.set(list[at], 0, list[at + 1]));
@@ -161,6 +174,8 @@ export class LotLayer {
     if (level === 'out') return;
     const list = tile.records;
     const props = new YardBuilder();
+    const lawns = new Lawns();
+    tile.lawns = lawns;
     const ground = new MeshBuilder({ compact: true, far: level === 'far' });
     let o = 0;
     const outline = () => {
@@ -171,15 +186,16 @@ export class LotLayer {
     };
     while (o < list.length) {
       const care = list[o++];
+      const id = list[o++];
       const [zone, height, roof, front, era] = list.subarray(o, o + 5);
       o += 5;
       const building = { care, zone, height, roof, front, era, ring: outline() };
-      lotGeometry(props, ccw(outline()), building, this.clearance, ground);
+      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id);
     }
     const group = tile.group;
     const below = ground.geometry();
-    // Nothing reads lot scenery back, and restore() rebuilds it.
     dropArraysOnUpload(below);
+    lawns.attach(below);
     const surface = new THREE.Mesh(below, this.groundMaterial);
     surface.renderOrder = -5; // Above terrain, below zones, sidewalks and roads.
     group.add(surface);
@@ -207,6 +223,7 @@ export class LotLayer {
 
   private dispose(tile: Tile) {
     this.finish(tile);
+    tile.lawns = undefined;
     release(tile.group);
   }
 }
@@ -217,7 +234,7 @@ function onlyGardens(before: Float32Array, after: number[]) {
   if (before.length !== after.length) return false;
   for (let o = 0; o < after.length; ) {
     o++;
-    const lot = o + 6 + 2 * after[o + 5];
+    const lot = o + 7 + 2 * after[o + 6];
     const end = lot + 1 + 2 * after[lot];
     for (; o < end; o++) if (before[o] !== after[o]) return false;
   }

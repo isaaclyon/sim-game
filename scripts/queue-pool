@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""FIFO tickets. Only the short scan/registration uses a common mutex.
+The command inherits its ticket's flock across exec; no monitor or PID cleanup.
+"""
+import fcntl
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+CAPACITY = 6
+POOL = Path.home() / 'Library/Caches/sim-game/queue'
+ROOT = str(Path(__file__).resolve().parent.parent)
+MODE, *COMMAND = sys.argv[1:]
+SLOTS = {'check': CAPACITY, 'run': 3, 'test': 2, 'rustc': 1}.get(MODE)
+
+
+def tickets():
+    for path in sorted(POOL.glob('*.job')):
+        with path.open() as file:
+            try:
+                fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                yield path, json.load(file)
+            else:
+                path.unlink()  # exited, even if killed while writing the ticket
+
+
+def describe(job):
+    return (f"pid {job['pid']} {Path(job['root']).name} {job['mode']} "
+            f"({job['slots']} cores) {job['label']}")
+
+
+def notice(message):
+    if MODE == 'rustc':
+        # Cargo caches rustc stderr and replays it even in future owner builds.
+        # Keep stdout valid for cargo --message-format=json callers.
+        print(json.dumps(dict(reason='build-queue', message=message)), flush=True)
+    else:
+        print('queue:', message, file=sys.stderr, flush=True)
+
+
+def acquire():
+    POOL.mkdir(mode=0o700, parents=True, exist_ok=True)
+    start = report = time.monotonic()
+    mine = None
+    while True:
+        with (POOL / 'mutex').open('a') as mutex:
+            fcntl.flock(mutex, fcntl.LOCK_EX)
+            jobs = list(tickets())
+            if not mine and MODE != 'status':
+                number = int(jobs[-1][0].stem) + 1 if jobs else 1
+                path = POOL / f'{number:012d}.job'
+                mine = path.open('x')
+                fcntl.flock(mine, fcntl.LOCK_EX)
+                os.set_inheritable(mine.fileno(), True)
+                label = ' '.join([Path(COMMAND[0]).name, *COMMAND[1:4]])
+                job = dict(pid=os.getpid(), root=ROOT, mode=MODE, slots=SLOTS,
+                           start=start, label=' '.join(label.split())[:90])
+                json.dump(job, mine)
+                mine.flush()
+                jobs.append((path, job))
+
+        # Admit the longest prefix that fits. Never skip over a waiting check.
+        used = 0
+        same_tree = None
+        now = time.monotonic()
+        for index, (path, job) in enumerate(jobs):
+            used += job['slots']
+            fits = used <= CAPACITY
+            if MODE == 'status':
+                print('running' if fits else 'waiting', f"{now-job['start']:.0f}s", describe(job))
+            elif path == Path(mine.name):
+                if fits:
+                    return mine
+                # A bare Cargo may already hold target/ when a queued check
+                # starts Cargo. Let its compiler finish rather than deadlock.
+                if same_tree and MODE in ('rustc', 'test'):
+                    notice(f'bypassing wait to release Cargo target lock for {describe(same_tree)}')
+                    mine.close()
+                    return None
+                if now >= report:
+                    notice(f'waited {now-start:.0f}s, {index} ahead; first: {describe(jobs[0][1])}')
+                    report = now + 15
+                break
+            elif fits and job['root'] == ROOT and job['mode'] in ('check', 'run'):
+                same_tree = job
+        if MODE == 'status':
+            if not jobs:
+                print('queue: idle')
+            return
+        time.sleep(0.25)
+
+
+if MODE == 'status':
+    acquire()
+    sys.exit()
+
+try:
+    ticket = acquire()  # keep open through exec
+    os.setpriority(os.PRIO_PROCESS, 0, 19)
+    for key in ('SIM_QUEUE_THREADS', 'CARGO_BUILD_JOBS', 'RUST_TEST_THREADS',
+                'RAYON_NUM_THREADS', 'GOMAXPROCS', 'BINARYEN_CORES'):
+        os.environ[key] = str(SLOTS)
+    if MODE == 'rustc':
+        # Don't borrow more LLVM workers from the unqueued parent Cargo.
+        os.environ.pop('CARGO_MAKEFLAGS', None)
+    if sys.platform == 'darwin':
+        os.execv('/usr/sbin/taskpolicy', ['taskpolicy', '-c', 'utility', *COMMAND])
+except Exception as error:
+    notice(f'{error}; running without queue policy')
+os.execvp(COMMAND[0], COMMAND)

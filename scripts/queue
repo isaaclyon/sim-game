@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fast path for the owner's commands, Cargo probes and children of queued jobs.
+# Cargo uses us directly as rustc-wrapper, and with 'test' as the native runner.
+mode=$1
+case $mode in
+    status|check|run|test) shift ;;
+    *) mode=rustc ;;
+esac
+helper=${0%/*}/queue-pool
+if [ "$mode" = status ]; then exec python3 "$helper" status; fi
+if [ "$#" = 0 ]; then echo 'usage: scripts/queue status | run COMMAND… | check COMMAND…' >&2; exit 2; fi
+if [ "$mode" = check ]; then export SIM_QUEUE_CHECK=1; fi
+if [ -z "$SIM_QUEUE_THREADS" ] && [ "${SIM_QUEUE:-${COORD_TEAM:+on}}" = on ] &&
+   [ -r "$helper" ] && command -v python3 >/dev/null; then
+    # Never write queue notices into Cargo's cached --print probe output.
+    case "$mode $* " in
+        rustc*' --emit='*) ;;
+        rustc*) exec "$@" ;;
+    esac
+    exec python3 "$helper" "$mode" "$@"
+fi
+exec "$@"

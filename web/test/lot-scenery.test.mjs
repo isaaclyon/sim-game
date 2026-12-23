@@ -6,6 +6,7 @@ import { inside } from '../src/building-kit/polygon.ts';
 import { boundary } from '../src/lot-scenery/boundary.ts';
 import { fenceMaterial, YardBuilder } from '../src/lot-scenery/fences.ts';
 import { lotGeometry } from '../src/lot-scenery/geometry.ts';
+import { lawnColor, samples } from '../src/lot-scenery/lawn.ts';
 import { LotLayer } from '../src/lot-scenery/layer.ts';
 import { fits } from '../src/lot-scenery/placement.ts';
 import { Clearance } from '../src/scenery/clearance.ts';
@@ -322,7 +323,9 @@ test('lot tiles drop their vertices once drawn and rebuild them when the GPU los
   // What the renderer does when it first draws a mesh: hands each vertex array to the GPU.
   for (const m of meshes())
     for (const a of Object.values(m.geometry.attributes)) (a.data ?? a).onUploadCallback();
-  assert.ok(arrays().every((a) => a === null));
+  const live = meshes()[0].geometry.getAttribute('color').array;
+  assert.ok(live instanceof Uint8Array);
+  assert.deepEqual(arrays().filter(Boolean), [live], 'only the lawn colour buffer stays');
   const before = meshes();
   layer.restore();
   assert.equal(meshes().length, before.length);
@@ -382,4 +385,65 @@ test('a garden change waits for frame budget and releases the old tile and blend
   assert.equal(layer.group.children.length, 1);
   assert.equal(old.children.length, 0);
   assert.equal(layer.group.children[0].children[0].material, settled);
+});
+
+test('a lawn follows land smoothly without replacing geometry, and keeps its shade on reload', () => {
+  const clearance = new Clearance();
+  clearance.setLots(packedLots(lot));
+  const layer = new LotLayer(clearance);
+  const home = packedBuildings(building());
+  const plant = (care, id) =>
+    layer.setBuildings(home, new Int8Array([care]), false, new Uint32Array([id]));
+  const low = { layout: [0, 0, 64, 1, 1], cells: new Uint8Array([0, 0, 0, 0]) };
+  const high = { ...low, cells: new Uint8Array([0, 0, 0, 255]) };
+  const grass = () => layer.group.children[0].children[0].geometry.getAttribute('color');
+  const rgb = () => Array.from(grass().array.slice(0, 3));
+  plant(0, 208);
+  layer.update(undefined, 0, low);
+  const old = grass();
+  const start = rgb();
+  layer.update(undefined, 1, high);
+  assert.deepEqual(rgb(), start);
+  layer.update(undefined, 1.75, high);
+  const middle = rgb();
+  layer.update(undefined, 3, high);
+  const end = rgb();
+  assert.ok(start[0] > middle[0] && middle[0] > end[0]);
+  assert.equal(old, grass());
+  const version = grass().data.version;
+  layer.update(undefined, 4, { ...high });
+  assert.equal(grass().data.version, version, 'same land, no colour upload');
+  plant(1, 208);
+  layer.update(undefined, 5, high);
+  assert.deepEqual(rgb(), end, 'no step into well kept');
+  plant(1, 209);
+  layer.update(undefined, 6, high);
+  assert.notDeepEqual(rgb(), end, 'different ID on the same ground');
+  plant(1, 208);
+  layer.update(undefined, 7, high);
+  assert.deepEqual(rgb(), end);
+  layer.update(undefined, 8, low, false);
+  assert.deepEqual(rgb(), start, 'reduced motion');
+});
+
+test('land samples follow lot and grid edits and find a cell even for a sliver', () => {
+  const layout = [0, 0, 32, 2, 1];
+  assert.deepEqual(samples(rect(16, 0, 24, 8), layout), [3, 3, 7]);
+  assert.deepEqual(samples(rect(40, 3, 0.5, 0.5), layout), [7]);
+  const clearance = new Clearance();
+  clearance.setLots(packedLots(lot));
+  const layer = new LotLayer(clearance);
+  layer.setBuildings(packedBuildings(building()));
+  const cells = new Uint8Array([0, 0, 0, 0, 0, 0, 0, 255]);
+  const rgb = () =>
+    Array.from(
+      layer.group.children[0].children[0].geometry.getAttribute('color').array.slice(0, 3),
+    );
+  layer.update(undefined, 0, { layout, cells });
+  assert.deepEqual(rgb(), lawnColor(0, 0, false));
+  layer.update(undefined, 1, { layout: [-32, 0, 32, 2, 1], cells });
+  assert.deepEqual(rgb(), lawnColor(0, 100, false));
+  clearance.setLots(packedLots(rect(0, 0, 64, 32)));
+  layer.update(undefined, 2, { layout, cells });
+  assert.deepEqual(rgb(), lawnColor(0, 50, false));
 });
