@@ -4,6 +4,7 @@
 // them by the Views list's ground overlay.
 
 import * as THREE from 'three';
+import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
@@ -71,6 +72,7 @@ function fillLots(m: THREE.Mesh, lots: Float32Array, color: (value: number) => T
 
 export class DataOverlays {
   readonly group = new THREE.Group();
+  land?: LandGrid;
   private readonly pollution = new PollutionOverlay();
   /** Over roads and their paint, like the fire view's covered roads. */
   private readonly traffic = mesh(flat(0.85), 6, 0.05);
@@ -101,6 +103,7 @@ export class DataOverlays {
     layout: [number, number, number, number, number],
     mood: Uint8Array,
   ) {
+    this.land = { cells, layout };
     this.pollution.setCells(cells, layout, mood);
   }
 

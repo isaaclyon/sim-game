@@ -190,7 +190,7 @@ export class Renderer {
     const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
     this.buildings.update(data, ids, from, shown);
     if (!paintOnly) this.smoke.update(data, ids, from);
-    this.lotScenery.setBuildings(data, shown, from !== null);
+    this.lotScenery.setBuildings(data, shown, from !== null, ids);
   }
 
   drawSignals(signals: Float32Array, crosswalks: Float32Array) {
@@ -492,7 +492,7 @@ export class Renderer {
     this.detail.update(this.scene, this.camera, this.lighting.sun, innerHeight);
     this.scenery.update(this.detail);
     this.buildings.select();
-    this.lotScenery.update(this.detail, now);
+    this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);
     this.renderer.render(this.scene, this.camera);
     return moved;
