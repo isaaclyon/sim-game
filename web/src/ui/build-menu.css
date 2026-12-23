@@ -328,7 +328,7 @@ kbd {
   gap: 9px;
   pointer-events: none;
 }
-.over-board > * {
+.over-board .sign {
   pointer-events: auto;
 }
 .figure {
