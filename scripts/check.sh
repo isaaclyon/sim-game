@@ -5,6 +5,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ -z ${SIM_QUEUE_CHECK:-} && -x scripts/queue ]]; then
+  exec scripts/queue check scripts/check.sh "$@"
+fi
+
 if [[ "${1:-}" == "--fix" ]]; then
   cargo fmt --all
   (cd web && npx biome check --write .)
@@ -14,7 +18,7 @@ echo "==> secrets: gitleaks (full history)"
 command -v gitleaks >/dev/null || { echo "gitleaks not installed: brew install gitleaks" >&2; exit 1; }
 gitleaks git --redact --no-banner --log-level warn .
 echo "==> files: line limit"
-node --test scripts/*.test.mjs
+node --test ${SIM_QUEUE_THREADS:+--test-concurrency=$SIM_QUEUE_THREADS} scripts/*.test.mjs
 node scripts/line-limit.mjs
 echo "==> rust: fmt";      cargo fmt --all --check
 echo "==> rust: clippy";   cargo clippy --workspace --all-targets --locked -- -D warnings
