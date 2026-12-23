@@ -81,7 +81,8 @@ export function commercialGeometry(
   // Small shops have a door 30% along; dense blocks are glazed across their whole front.
   const door = small ? front.L * 0.3 : front.L / 2;
   const walk = rectangle(front, door, 30, small ? 2.4 : front.L * 0.5, 60);
-  const occupied: Pt[][] = [b.ring, walk];
+  const parks = roads.parksNear(lot);
+  const occupied: Pt[][] = [b.ring, walk, ...parks];
   const flats = b.zone === Zone.Mixed ? flatsDoorAt(front.L) : null;
   if (flats !== null) occupied.push(rectangle(front, flats, 30, 1.4, 60));
   // Everything between a small shop and the street is paved or parked on, never left as
@@ -133,7 +134,8 @@ export function commercialGeometry(
       const n = Math.floor((to - from) / BAY);
       for (let k = 0; k < n; k++) {
         const c = from + (to - from - n * BAY) / 2 + (k + 0.5) * BAY;
-        if (on(rectangle(front, c, SIDEWALK + 2.5, BAY + 0.12, 4.8))) bays.push(c);
+        const bay = rectangle(front, c, SIDEWALK + 2.5, BAY + 0.12, 4.8);
+        if (on(bay) && (!parks.length || fits(bay, lot, parks, roads))) bays.push(c);
       }
     }
     if (!bays.length) return 0;

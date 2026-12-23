@@ -3,6 +3,7 @@
 import type { Building, BusLine, Citizen, Plant, Prices, Station, ToWorker } from './protocol';
 import { CardView } from './ui/card-view';
 import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
+import { parkCard } from './ui/park-items';
 import { plantCard } from './ui/plant-words';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
@@ -158,7 +159,11 @@ export class Inspector {
       // It lands in the middle of the view: the card goes beside it.
       this.picked = { x: innerWidth / 2 + BESIDE_PX, y: innerHeight / 2 };
     }
-    this.draw(buildingCard(building));
+    this.draw(
+      building.park !== undefined && this.prices
+        ? parkCard(building.park, this.prices)
+        : buildingCard(building),
+    );
   }
 
   /** Selects the fire station whose site holds a ground point. */

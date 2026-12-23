@@ -14,7 +14,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 21] = [
+const KINDS: [&str; 22] = [
     "spawn",
     "road",
     "curve",
@@ -36,12 +36,14 @@ const KINDS: [&str; 21] = [
     "stop",
     "via",
     "stop loop",
+    "park",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
 fn words(c: &Command) -> (usize, Option<String>) {
     let option = |o: &dyn std::fmt::Debug| Some(format!("{o:?}"));
     match c {
+        Command::PlacePark { kind, .. } => (21, option(kind)),
         Command::SpawnAgents { .. } => (0, None),
         Command::BuildRoad { class, .. } => (1, option(class)),
         Command::BuildCurve { class, .. } => (2, option(class)),
@@ -72,6 +74,9 @@ fn every_option() -> BTreeSet<String> {
     let mut out: BTreeSet<String> = ["fires true", "fires false"].map(String::from).into();
     out.extend(all(&|v| PlantKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));
+    out.extend(all(&|v| {
+        sim::world::ParkKind::from_u8(v).map(|k| format!("{k:?}"))
+    }));
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Zone::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| RoadClass::from_u8(v).map(|k| format!("{k:?}"))));

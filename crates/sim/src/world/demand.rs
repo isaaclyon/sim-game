@@ -114,7 +114,7 @@ impl World {
             Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
             Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
             Zone::Office => d.offices,
-            Zone::None | Zone::PrimarySchool | Zone::HighSchool => 0,
+            Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
         }
     }
 
@@ -140,6 +140,7 @@ impl World {
             | Zone::CommercialHigh
             | Zone::Mixed
             | Zone::PrimarySchool
+            | Zone::PublicSpace
             | Zone::HighSchool => &mut self.supply.commercial_jobs,
             Zone::IndustrialLow | Zone::IndustrialHigh => &mut self.supply.industrial_jobs,
             Zone::Office => &mut self.supply.office_jobs,

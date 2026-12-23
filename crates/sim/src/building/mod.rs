@@ -295,7 +295,7 @@ impl Buildings {
                         0.0
                     }
             }
-            Zone::None | Zone::PrimarySchool | Zone::HighSchool => {
+            Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => {
                 unreachable!("only zoned lots are scheduled")
             }
         };

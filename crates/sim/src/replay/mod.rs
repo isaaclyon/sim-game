@@ -49,7 +49,7 @@ use crate::land::MapKind;
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::SchoolKind;
+use crate::world::{ParkKind, SchoolKind};
 use crate::{Command, Config, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -75,6 +75,12 @@ const PLANTS: [(PlantKind, &str); 7] = [
     (PlantKind::Geothermal, "geothermal"),
     (PlantKind::Nuclear, "nuclear"),
     (PlantKind::Battery, "battery"),
+];
+const PARKS: [(ParkKind, &str); 4] = [
+    (ParkKind::Pocket, "pocket"),
+    (ParkKind::Park, "park"),
+    (ParkKind::Plaza, "plaza"),
+    (ParkKind::Playground, "playground"),
 ];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
@@ -368,6 +374,10 @@ fn command_text(cmd: &Command) -> String {
         Command::PlaceStop { line, x, y } => {
             nums("stop", &[x, y]);
             s + &format!(" {line}")
+        }
+        Command::PlacePark { kind, x, y } => {
+            nums("park", &[x, y]);
+            s + " " + name(&PARKS, kind)
         }
         Command::PlaceSchool { kind, x, y } => {
             nums("school", &[x, y]);

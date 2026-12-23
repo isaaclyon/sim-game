@@ -1,5 +1,26 @@
-import type CameraControls from 'camera-controls';
+import CameraControls from 'camera-controls';
 import * as THREE from 'three';
+
+export function configureCamera(controls: CameraControls, onUserPan: () => void) {
+  // City-builder mapping: left pans, right orbits, wheel zooms toward the cursor.
+  controls.mouseButtons.left = CameraControls.ACTION.TRUCK;
+  controls.mouseButtons.right = CameraControls.ACTION.ROTATE;
+  controls.dollyToCursor = true;
+  controls.verticalDragToForward = true;
+  controls.minPolarAngle = 0;
+  controls.maxPolarAngle = STREET_TILT;
+  controls.minDistance = 30;
+  const pans =
+    CameraControls.ACTION.TRUCK |
+    CameraControls.ACTION.SCREEN_PAN |
+    CameraControls.ACTION.TOUCH_TRUCK |
+    CameraControls.ACTION.TOUCH_SCREEN_PAN |
+    CameraControls.ACTION.TOUCH_DOLLY_TRUCK |
+    CameraControls.ACTION.TOUCH_ZOOM_TRUCK;
+  controls.addEventListener('control', () => {
+    if (controls.currentAction & pans) onUserPan();
+  });
+}
 
 const offset = new THREE.Vector3();
 const now = new THREE.Vector3();

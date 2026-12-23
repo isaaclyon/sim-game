@@ -1,5 +1,5 @@
 // Boundaries enclose a property before loose props are placed. Only real obstructions
-// (buildings, roads and the entrance) cut openings; random choice never removes a side.
+// (buildings, public spaces, roads and the entrance) cut openings; random choice never removes a side.
 import * as THREE from 'three';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { inside, offset, type Pt } from '../building-kit/polygon.ts';

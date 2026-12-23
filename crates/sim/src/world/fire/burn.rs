@@ -13,7 +13,7 @@ pub(super) fn risk(zone: Zone) -> u32 {
         Zone::IndustrialLow => 450,
         Zone::IndustrialHigh => 750,
         // Schools do not burn (ADR 0055).
-        Zone::None | Zone::PrimarySchool | Zone::HighSchool => 0,
+        Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
     }
 }
 

@@ -86,6 +86,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0078](0078-bus-route-points.md) | New bus lines loop and can pass through a road without stopping | Accepted; implemented |
 | [0079](0079-wider-roads.md) | A wider road takes land up to the outside of its sidewalks | Accepted; implemented |
 | [0080](0080-kinds-of-map.md) | A new town starts on one of six kinds of map, drawn from a seed and checked | Accepted; implemented |
+| [0082](0082-public-spaces.md) | Public spaces are roadside destinations and neighbourhood amenities | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

@@ -65,6 +65,12 @@ impl Clearance {
             .any(|p| self.hits(&w.schools.footprint(p).ring()))
         {
             Some(-4)
+        } else if w
+            .parks
+            .ids()
+            .any(|p| self.hits(&w.parks.footprint(p).ring()))
+        {
+            Some(-5)
         } else {
             None
         }
