@@ -419,17 +419,17 @@ roads move here from M7; highways and interchanges stay there.
 Done when: a jammed main road clears after an upgrade, and a player picks a street type for
 what will stand beside it.
 
-### Road builder – planned after `road-widening-clearance` merges
+### Road builder – first version built, awaiting the browser playtest
 
 Design roads in the town era. Every road has pavements on both sides. Turn lanes are
 assigned automatically. Designs are saved with the city.
 
-1. **Builder screen.** Put a layout table behind the existing presets, then let the player
-   arrange lanes within today's widths, at most two each way. Barriers and medians are
-   for looks only at first.
+1. **Builder screen** ([ADR 0084](adrs/0084-roads-of-your-own-design.md)). “Design a road” on the road
+   board arranges lanes within today's widths, at most two each way. Barriers and medians are
+   for looks only. Built.
 2. **A third lane in one direction**, so a road can carry three lanes into town and one out.
-3. **Saved design tools.** Editing a design leaves built roads alone. Offer a separate,
-   paid update for roads using the old design.
+3. **Updating built roads.** Editing a design makes a new one and leaves built roads alone. Offer a
+   separate, paid update for roads using the old design.
 4. **Wider roads** than today's main road.
 5. **Traffic effects**, such as medians that block turns.
 

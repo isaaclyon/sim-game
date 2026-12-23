@@ -9,6 +9,18 @@
   max-height: calc(100vh - 190px);
   padding: 18px 22px 18px;
 }
+.panel.designer:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+/* Only what is between the name and the buttons scrolls, on a low window. The margin keeps the
+ * white ring round the lanes from being cut off. */
+.designer .body {
+  min-height: 0;
+  margin: 0 -4px;
+  padding: 0 4px;
+  overflow-y: auto;
+}
 .designer header {
   display: flex;
   align-items: center;
@@ -203,14 +215,10 @@
   font-weight: 600;
 }
 .designer .actions {
-  position: sticky;
-  bottom: -18px;
-  z-index: 1;
   display: flex;
+  flex: none;
   gap: 9px;
-  margin: 13px -22px -18px;
-  padding: 0 22px 16px;
-  background: var(--green);
+  margin-top: 13px;
 }
 /* A low window: the road gets less room, so more of what it does stays on screen. */
 @media (max-height: 780px) {

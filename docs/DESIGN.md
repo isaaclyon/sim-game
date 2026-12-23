@@ -43,6 +43,14 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
 - **Everything can be found by name** with /.
 - One entry in `web/src/ui/catalog.ts` adds a working item.
 
+### Designing a road
+
+“Design a road” opens a green panel over the map, as it changes nothing in town until it is saved. The road is
+shown from above and to scale, with ↑ for the way it will be drawn. Lanes keep the colours they have on the map:
+red-brown for buses, green for bikes. The strip in hand has a yellow edge, the one at fault a red one. One line
+says why a design is no road; `+` and `−` lines say what a good one brings and costs, including that medians
+and barriers are only for looks. A draft of an uneven road shows its lanes, with an arrow on each.
+
 ## Saying things
 
 - A sign states what is wrong and where, in the sim's numbers. It never promises a result.
