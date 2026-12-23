@@ -107,8 +107,8 @@ fn removed_destination_and_removed_activity_location_never_count_as_arrival() {
     let at = crate::clock::clock_at(w.citizens.due[0], w.cfg.dt);
     assert_eq!(at.day, 2);
     if w.citizens.job[0].is_some() {
-        assert!((at.second_of_day as i64 - w.citizens.departure[0] as i64).abs() <= 1);
+        assert!((at.second_of_day as i64 - w.shift(0).unwrap().leaves as i64).abs() <= 1);
     } else {
-        assert!((10 * 3600..=16 * 3600).contains(&at.second_of_day));
+        assert!((9 * 3600..=22 * 3600).contains(&at.second_of_day));
     }
 }

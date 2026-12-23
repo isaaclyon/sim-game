@@ -266,13 +266,13 @@ fn someone_out_by_bike_shops_within_a_ride_even_beside_a_bus() {
     w.citizens.bike_out[far] = true;
     for _ in 0..20 {
         assert_eq!(
-            w.choose_destination(far as u32, crate::world::outings::Want::SHOPPING),
+            w.choose_destination(far as u32, outings::Want::SHOPPING),
             None
         );
     }
     w.citizens.bike_out[far] = false;
     assert!(
-        w.choose_destination(far as u32, crate::world::outings::Want::SHOPPING)
+        w.choose_destination(far as u32, outings::Want::SHOPPING)
             .is_some(),
         "by bus"
     );

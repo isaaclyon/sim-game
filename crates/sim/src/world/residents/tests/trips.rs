@@ -136,6 +136,7 @@ fn arrival_starts_duration_and_only_then_changes_location() {
     driver(&mut w, 0);
     let home = w.home_building(0);
     let target = distant(&w, 0);
+    assign_job(&mut w, 0, target);
     journey(&mut w, 0, target, Activity::Work);
     assert_eq!(w.citizens.location[0], home);
     assert_eq!(w.citizens.due[0], u64::MAX);
@@ -144,9 +145,14 @@ fn arrival_starts_duration_and_only_then_changes_location() {
         w.tick();
         if w.citizens.destination[0].is_none() {
             assert_eq!(w.citizens.location[0], target);
-            assert_eq!(
-                w.citizens.due[0],
-                w.totals.tick - 1 + w.secs_to_ticks(w.citizens.work_duration[0] as f32)
+            // Until their break or the end of the shift, by the clock.
+            let due = crate::clock::clock_at(w.citizens.due[0], w.cfg.dt);
+            let shift = w.shift(0).unwrap();
+            let pause = w.break_at(0, shift, due.day);
+            let ends = [pause.unwrap_or(shift.ends), shift.ends];
+            assert!(
+                ends.iter()
+                    .any(|&at| (at % 86_400).abs_diff(due.second_of_day) <= 2)
             );
             arrived = true;
             break;

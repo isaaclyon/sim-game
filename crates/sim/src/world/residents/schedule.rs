@@ -8,7 +8,7 @@ use crate::world::outings::{Purpose, Want};
 use std::cmp::Reverse;
 
 /// Workers in a hundred who go by a shop on the way home.
-const SHOP_AFTER_WORK_PERCENT: u32 = 30;
+const SHOP_AFTER_WORK_PERCENT: u32 = 20;
 /// An outing starts this close to its time, clock seconds, or not at all.
 const LATEST_START: u32 = 60;
 

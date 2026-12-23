@@ -407,6 +407,10 @@ const NO_STORES: usize = 3;
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
     let mut w = zoned_town();
+    for c in 0..w.citizens.active.len() as u32 {
+        w.cancel_citizen_trip(c); // Nobody is out by bike.
+    }
+    w.citizens.bike_out.fill(false);
     w.name = "Old Town".to_owned();
     w.treasury.carry = 0; // Valid in both dollar-minutes (v12) and cents (v13+).
     let compact = w.save().unwrap();

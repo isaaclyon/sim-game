@@ -2,11 +2,17 @@
 use super::*;
 use crate::clock::clock_at;
 use std::collections::BTreeMap;
+use std::sync::OnceLock;
 
 const HOUR: u32 = 3600;
 
-/// A town with every kind of work, grown until 05:00 of day 3.
+/// A town with every kind of work, at 05:00 of day 2. Grown once, for it takes a while.
 fn working_town() -> World {
+    static GROWN: OnceLock<Vec<u8>> = OnceLock::new();
+    World::load(GROWN.get_or_init(|| grow().save().unwrap())).unwrap()
+}
+
+fn grow() -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -29,7 +35,7 @@ fn working_town() -> World {
             assert!(w.apply(Command::FillBlock { x, y, zone }));
         }
     }
-    run_to(&mut w, 3, 5);
+    run_to(&mut w, 2, 5);
     w
 }
 
@@ -85,25 +91,34 @@ fn work_starts_at_all_hours_and_only_some_of_industry_works_nights() {
 #[test]
 fn some_go_out_at_noon_and_come_back_to_work_without_moving_their_car() {
     let mut w = working_town();
-    run_to(&mut w, 3, 11);
+    run_to(&mut w, 2, 11);
     let (mut out, mut back, mut on_foot) = (Vec::new(), 0, 0);
     let mut commute = Vec::new();
-    for _ in 0..12_000 {
-        w.tick();
+    for _ in 0..2_000 {
+        for _ in 0..5 {
+            w.tick();
+        }
         for i in 0..w.citizens.active.len() {
-            let known = out.iter().position(|&c| c == i);
             let c = &w.citizens;
+            if !matches!(c.activity[i], Activity::Break | Activity::Work) {
+                continue;
+            }
+            let known = out.iter().position(|&c| c == i);
             match (known, c.activity[i], c.destination[i]) {
                 (None, Activity::Break, Some(to)) => {
                     out.push(i);
-                    commute.push(c.commute[i]);
+                    commute.push((c.commute[i], c.job[i]));
                     assert!(w.venue(to).is_some());
                     on_foot += u32::from(!w.takes_car(i as u32) && !c.bike_out[i]);
                 }
-                (Some(k), Activity::Work, None) if commute[k] != u16::MAX => {
-                    assert_eq!(Some(c.location[i]), c.job[i]);
-                    assert_eq!(c.commute[i], commute[k], "a walk back is no commute");
-                    commute[k] = u16::MAX;
+                (Some(k), Activity::Work, None) if commute[k].1.is_some() => {
+                    let (minutes, job) = std::mem::take(&mut commute[k]);
+                    // Some lose their job meanwhile, and a few find another.
+                    if c.job[i] != job {
+                        continue;
+                    }
+                    assert_eq!(Some(c.location[i]), job);
+                    assert_eq!(c.commute[i], minutes, "a walk back is no commute");
                     back += 1;
                 }
                 _ => {}
@@ -152,7 +167,7 @@ fn midday_is_alive_and_the_night_is_quiet_but_staffed() {
 #[test]
 fn a_city_from_before_shifts_settles_without_a_rush_of_its_own() {
     let mut w = working_town();
-    run_to(&mut w, 3, 6);
+    run_to(&mut w, 2, 6);
     for c in 0..w.citizens.active.len() as u32 {
         if w.citizens.active[c as usize] && w.idle_at_home(c) && !w.citizens.child[c as usize] {
             let at = w.citizens.departure[c as usize] - w.second_of_day();
@@ -161,7 +176,7 @@ fn a_city_from_before_shifts_settles_without_a_rush_of_its_own() {
     }
     let mut w = World::load(&w.save().unwrap()).unwrap();
     let mut most = 0;
-    while clock_at(w.totals.tick, w.cfg.dt).day < 4 {
+    while clock_at(w.totals.tick, w.cfg.dt).day < 3 {
         let before = w.citizens.destination.clone();
         w.tick();
         let left = (w.citizens.destination.iter().zip(before))
@@ -190,11 +205,11 @@ fn a_day_of_shifts_is_the_same_twice_and_across_a_save() {
     let mut a = working_town();
     let mut b = working_town();
     assert_eq!(a.state_hash(), b.state_hash());
-    run_to(&mut a, 3, 12);
+    run_to(&mut a, 2, 12);
     let mut loaded = World::load(&a.save().unwrap()).unwrap();
-    run_to(&mut b, 3, 15);
-    run_to(&mut a, 3, 15);
-    run_to(&mut loaded, 3, 15);
+    run_to(&mut b, 2, 15);
+    run_to(&mut a, 2, 15);
+    run_to(&mut loaded, 2, 15);
     assert_eq!(a.state_hash(), b.state_hash());
     assert_eq!(a.state_hash(), loaded.state_hash());
 }

@@ -5,7 +5,7 @@
 //!
 //! Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
 //! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--save FILE`
-//! writes the city as it is at 05:00.
+//! writes the city as it is at 05:00, or at `--hour`, and stops.
 
 // Reports to stdout; nothing here feeds sim state.
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
@@ -87,15 +87,17 @@ fn main() {
     };
     let clock = |w: &World| clock_at(w.tick_count(), w.cfg.dt);
     let day = number("--day", clock(&w).day.max(3) + 1);
+    let hour = number("--hour", 5);
     let before = |w: &World| {
         let t = clock(w);
-        t.day < day || t.day == day && t.second_of_day < 5 * 3600
+        t.day < day || t.day == day && t.second_of_day < hour * 3600
     };
     while before(&w) {
         w.tick();
     }
     if let Some(path) = value("--save") {
         std::fs::write(path, w.save().expect("saves")).expect("written");
+        return;
     }
 
     let started = Instant::now();

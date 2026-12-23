@@ -207,7 +207,7 @@ fn painting_back_before_they_leave_keeps_the_row() {
     run(&mut w, 1_500);
     let (row, lots) = (standing(&w), w.lots.version);
     fill(&mut w, Zone::ResidentialHigh);
-    run(&mut w, 100);
+    run(&mut w, 40);
     fill(&mut w, Zone::Townhouse);
     run(&mut w, 6_000);
     assert_eq!(standing(&w), row);

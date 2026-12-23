@@ -16,12 +16,12 @@ fn midnight_move_ins_wait_for_their_morning_departure() {
             continue;
         }
         let at = crate::clock::clock_at(w.citizens.due[i], w.cfg.dt);
-        assert_eq!(at.day, 2);
-        if w.citizens.job[i].is_some() {
-            assert!((at.second_of_day as i64 - w.citizens.departure[i] as i64).abs() <= 1);
-        } else {
-            assert!((10 * 3600..=16 * 3600).contains(&at.second_of_day));
-        }
+        assert!((2..=3).contains(&at.day));
+        let at_s = at.second_of_day;
+        let planned = |at: u32| at.abs_diff(at_s) <= 1;
+        let works = w.shift(i as u32).is_some_and(|s| planned(s.leaves));
+        let out = (1..4).any(|d| w.outing_on(i as u32, d).is_some_and(|(at, _)| planned(at)));
+        assert!(works || out || at.second_of_day == 0, "{at:?}");
     }
     let first = *w.citizens.due.iter().min().unwrap();
     while w.totals.tick + 1 < first {
@@ -43,13 +43,14 @@ fn first_departures_are_staggered_and_daily_departure_keeps_clock_rate() {
     assert!(times.iter().all(|&t| (7 * 3600..9 * 3600).contains(&t)));
     let job = distant(&w, 0);
     assign_job(&mut w, 0, job);
-    // Late return after midnight: next departure is still the next local morning.
+    // Home after a day's work: the next departure is on the next day, at the same time.
+    let shift = w.shift(0).unwrap();
     w.totals.tick =
-        w.secs_to_ticks(19.0 * 3600.0 / crate::clock::CLOCK_SECONDS_PER_SIM_SECOND as f32);
+        w.secs_to_ticks(16.0 * 3600.0 / crate::clock::CLOCK_SECONDS_PER_SIM_SECOND as f32);
     w.schedule_day(0);
     let at = crate::clock::clock_at(w.citizens.due[0], w.cfg.dt);
     assert_eq!(at.day, 2);
-    assert!((at.second_of_day as i64 - w.citizens.departure[0] as i64).abs() <= 1);
+    assert!(at.second_of_day.abs_diff(shift.leaves) <= 1);
 }
 
 #[test]

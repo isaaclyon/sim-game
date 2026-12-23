@@ -113,14 +113,17 @@ impl World {
             },
             _ => {
                 let Some(shop) = self.venue(job) else {
-                    // Offices, and a few who clean them and mind them in the evening.
-                    return if pick < 94 {
-                        until_done(between(25 * quarter, 37 * quarter))
-                    } else {
-                        let leaves = between(64 * quarter, 72 * quarter);
-                        Shift {
-                            leaves,
-                            ends: leaves + 6 * HOUR,
+                    // Offices: most in the morning, some late in it, and a few who clean them
+                    // and mind them in the evening.
+                    return match pick {
+                        0..82 => until_done(between(25 * quarter, 37 * quarter)),
+                        82..94 => until_done(between(37 * quarter, 45 * quarter)),
+                        _ => {
+                            let leaves = between(64 * quarter, 72 * quarter);
+                            Shift {
+                                leaves,
+                                ends: leaves + 6 * HOUR,
+                            }
                         }
                     };
                 };
