@@ -8,7 +8,7 @@ use crate::budget::BudgetView;
 /// One citizen's details for the inspector (ADR 0022); see `World::citizen_info`. Places are
 /// building IDs with their original use as a zone byte; `None` when absent or removed.
 /// `activity` is 0 = home, 1 = work, 2 = shop, 3 = school (a child's school day), 4 = school run (an
-/// adult driving children to or from school; ADR 0055).
+/// adult driving children to or from school; ADR 0055), 5 = a worker's break (ADR 0081).
 #[wasm_bindgen(getter_with_clone)]
 pub struct CitizenView {
     pub name: String,

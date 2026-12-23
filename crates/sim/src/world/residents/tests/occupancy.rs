@@ -35,7 +35,7 @@ fn jobs_are_limited_and_industry_is_not_a_shop() {
         assert_eq!(actual, w.residents.workers[b] as usize);
     }
     for _ in 0..100 {
-        let b = w.choose_destination(0, false).unwrap();
+        let b = w.choose_destination(0, Want::SHOPPING).unwrap();
         assert_eq!(w.buildings.zone[b as usize], Zone::CommercialLow);
     }
 }

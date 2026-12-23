@@ -1,5 +1,6 @@
 use super::super::super::World;
 use crate::citizen::Activity;
+use crate::world::outings::Want;
 use crate::{Command, Config, Zone};
 
 mod allocation;
@@ -8,6 +9,7 @@ mod education;
 mod employment;
 mod family;
 mod occupancy;
+mod rhythm;
 mod schedules;
 mod trips;
 mod walking;

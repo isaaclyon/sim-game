@@ -5,8 +5,16 @@ import type { Complaint, PlantKind } from './protocol-services.ts';
 import type { BusLeg } from './protocol-transit.ts';
 
 /** What a citizen is doing or travelling to do, matching the sim's `Activity`. `SchoolRun` is
- * an adult driving their household's children to or from school (ADR 0055). */
-export const Activity = { Home: 0, Work: 1, Shop: 2, School: 3, SchoolRun: 4 } as const;
+ * an adult driving their household's children to or from school (ADR 0055), `Break` a worker out
+ * for lunch who goes back to work afterwards (ADR 0081). */
+export const Activity = {
+  Home: 0,
+  Work: 1,
+  Shop: 2,
+  School: 3,
+  SchoolRun: 4,
+  Break: 5,
+} as const;
 export type Activity = (typeof Activity)[keyof typeof Activity];
 
 /** How far a citizen got in school, matching the sim's `Education` (ADR 0055). */

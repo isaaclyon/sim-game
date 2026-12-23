@@ -149,7 +149,7 @@ impl World {
             // rather than routing from stale junctions retained in the vehicle slot.
             if let Some(c) = self.agents.citizen[a] {
                 let i = c as usize;
-                if !self.citizens.car_out[i] {
+                if !self.takes_car(c) {
                     self.set_out_on_foot(agent, c);
                     continue;
                 }

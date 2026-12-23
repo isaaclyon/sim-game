@@ -4,8 +4,9 @@
 //! nothing to saves.
 
 use super::World;
-use crate::citizen::{CitizenId, LEAVES};
-use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, clock_at};
+use crate::building::BuildingId;
+use crate::citizen::CitizenId;
+use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, SECONDS_PER_DAY};
 
 /// People who leave within this of now are asked, clock seconds.
 const SAME_TIME_S: u32 = 10 * 60;
@@ -23,7 +24,7 @@ const GAP_S: f32 = 4.0;
 const AHEAD: usize = 18;
 
 /// What was found, and the tick that was in.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Rush {
     tick: Option<u64>,
     /// For those who leave now, and at each later step of the clock.
@@ -31,6 +32,8 @@ pub(super) struct Rush {
     /// Junctions per metre of road, and the roads they were counted on.
     corners: f32,
     roads: Option<u32>,
+    /// Per citizen, a job and when they leave for it: worked out once, asked every tick.
+    leaves: Vec<Option<(BuildingId, u32)>>,
 }
 
 impl World {
@@ -44,6 +47,7 @@ impl World {
     pub(super) fn rush_within(&mut self, seconds: f32) -> f32 {
         let tick = Some(self.totals.tick);
         if self.rush.tick != tick {
+            self.note_shifts();
             (self.rush.slower, self.rush.tick) = (self.ask_around(), tick);
         }
         let step = (2 * SAME_TIME_S) as f32 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
@@ -68,23 +72,30 @@ impl World {
         self.rush.corners * (JUNCTION_S + GAP_S * (self.rush() - 1.0))
     }
 
-    fn ask_around(&self) -> [f32; AHEAD] {
-        let now = clock_at(self.totals.tick, self.cfg.dt).second_of_day;
-        // Most of the day nobody leaves for work soon enough to be asked.
-        let ahead = AHEAD as u32 * 2 * SAME_TIME_S;
-        if now >= LEAVES.end + SAME_TIME_S || now + ahead <= LEAVES.start + SAME_TIME_S {
-            return [1.0; AHEAD];
+    /// Brings `leaves` up to date with who works where.
+    fn note_shifts(&mut self) {
+        self.rush.leaves.resize(self.citizens.job.len(), None);
+        for i in 0..self.citizens.job.len() {
+            let job = self.citizens.job[i];
+            if self.rush.leaves[i].map(|(at, _)| at) != job {
+                self.rush.leaves[i] = job.map(|b| (b, self.shift_at(i as CitizenId, b).leaves));
+            }
         }
+    }
+
+    fn ask_around(&self) -> [f32; AHEAD] {
+        let (now, day) = (self.second_of_day(), SECONDS_PER_DAY as u32);
         let c = &self.citizens;
         let mut asked = [(0, 0.0, 0.0); AHEAD];
-        for (i, &leaves) in c.departure.iter().enumerate() {
-            let step = ((leaves + SAME_TIME_S).wrapping_sub(now) / (2 * SAME_TIME_S)) as usize;
-            if step >= AHEAD || !c.owns_car[i] || !c.active[i] {
-                continue;
-            }
-            let (Some(job), minutes @ 1..) = (c.job[i], c.commute[i]) else {
+        for (i, &minutes) in c.commute.iter().enumerate() {
+            let Some(job) = c.job[i].filter(|_| minutes > 0 && c.owns_car[i] && c.active[i]) else {
                 continue;
             };
+            let leaves = self.rush.leaves[i].map_or(0, |(_, leaves)| leaves);
+            let step = ((leaves + SAME_TIME_S + day - now) % day / (2 * SAME_TIME_S)) as usize;
+            if step >= AHEAD {
+                continue;
+            }
             // Nobody notes how they went. Those who never ride and live too far off to walk
             // drove, unless it took them as long as walking does.
             let home = self.home_building(i as CitizenId);

@@ -2,6 +2,7 @@ use super::super::World;
 use crate::building::{BuildingId, townhouse_floors};
 use crate::citizen::{CitizenId, household_size};
 use crate::road::NodeId;
+use crate::world::outings::Want;
 use crate::zone::Zone;
 use std::cmp::Reverse;
 
@@ -224,8 +225,9 @@ impl World {
     pub(in crate::world) fn choose_destination(
         &mut self,
         c: CitizenId,
-        job: bool,
+        want: Want,
     ) -> Option<BuildingId> {
+        let job = matches!(want, Want::Job);
         let origin = if job {
             self.home_building(c)
         } else {
@@ -246,15 +248,27 @@ impl World {
         };
         let mut best: Option<(f32, BuildingId)> = None;
         for b in 0..self.residents.registered {
-            let eligible = if job {
-                self.residents.workers[b] < self.residents.jobs[b]
-                    && self.qualifies(c, self.buildings.zone[b])
-                    && self.building_powered(b as u32)
-                    && self.building_watered(b as u32)
-            } else {
-                self.buildings.zone[b].is_shop()
+            let appeal = match want {
+                Want::Job => f32::from(
+                    self.residents.workers[b] < self.residents.jobs[b]
+                        && self.qualifies(c, self.buildings.zone[b])
+                        && self.building_powered(b as u32)
+                        && self.building_watered(b as u32),
+                ),
+                Want::Outing {
+                    purpose,
+                    at,
+                    within,
+                } => {
+                    let b = b as u32;
+                    if within.is_finite() && self.front_distance(origin, b) > within {
+                        0.0
+                    } else {
+                        self.appeal(b, purpose, at)
+                    }
+                }
             };
-            if !eligible
+            if appeal <= 0.0
                 || !self.building_accepts_assignments(b as u32)
                 || reach.is_some_and(|r| {
                     !self.walkable(origin, b as u32, r)
@@ -280,7 +294,7 @@ impl World {
             }
             let distance = (self.roads.node_x[from as usize] - self.roads.node_x[to as usize])
                 .hypot(self.roads.node_y[from as usize] - self.roads.node_y[to as usize]);
-            let score = (distance + 120.0) / self.residents.rng.range(0.25, 1.0);
+            let score = (distance + 120.0) / (appeal * self.residents.rng.range(0.25, 1.0));
             if best.is_none_or(|(old, _)| score < old) {
                 best = Some((score, b as u32));
             }

@@ -86,8 +86,8 @@ const homeWords = (p: Place) =>
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const surname = (name: string) => name.split(' ').slice(1).join(' ');
 
-/** What each `Activity` is travelling to do: home, work, shop, school, school run. */
-const GOING = ['home', 'to work', 'to the shops', 'to school', 'the children'];
+/** What each `Activity` is travelling to do: home, work, shop, school, school run, a break. */
+const GOING = ['home', 'to work', 'to the shops', 'to school', 'the children', 'out for a break'];
 
 /** `Driving home`, `At work`, `No school seat, home all day`. */
 export function doing(c: Citizen): string {
@@ -117,6 +117,7 @@ export function doing(c: Citizen): string {
     'Out shopping',
     'At school',
     'Waiting at the school door',
+    'On a break from work',
   ][c.activity];
 }
 

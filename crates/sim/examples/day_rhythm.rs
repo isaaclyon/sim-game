@@ -1,0 +1,199 @@
+//! What a town does over a day (ADR 0081): trips started and people under way per clock hour.
+//!
+//!     cargo run --release -p sim --example day_rhythm -- --seed 2 --day 4
+//!     cargo run --release -p sim --example day_rhythm -- --city old.city
+//!
+//! Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
+//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--save FILE`
+//! writes the city as it is at 05:00.
+
+// Reports to stdout; nothing here feeds sim state.
+#![allow(clippy::disallowed_methods, clippy::print_stdout)]
+
+use std::time::Instant;
+
+use sim::agents::AgentState;
+use sim::citizen::Activity;
+use sim::clock::clock_at;
+use sim::rng::Rng;
+use sim::road::RoadNetwork;
+use sim::world::SchoolKind;
+use sim::{Command, Config, World, Zone};
+
+const WHY: [&str; 6] = ["home", "work", "out", "school", "lift", "break"];
+const HOW: [&str; 4] = ["foot", "bike", "bus", "car"];
+
+fn town(seed: u64) -> World {
+    let mut w = World::new(
+        Config {
+            seed,
+            ignore_demand: true,
+            ..Config::default()
+        },
+        RoadNetwork::generate_lattice(13, 9, 120.0),
+        Rng::new(seed),
+    );
+    assert!(w.apply(Command::UnlockAll));
+    // One letter per block: a, h, t = homes (towers, houses, townhouses), s, m = shops, o =
+    // offices, i = industry.
+    let plan = [
+        "hhhhtttsoooi",
+        "hhshttmsoosi",
+        "htttaammsooi",
+        "hhstaamsoosi",
+        "hhttaammsoii",
+        "hhshttmsoosi",
+        "hhhhtttsooii",
+        "hhhhhtttsoii",
+    ];
+    for (r, row) in plan.iter().enumerate() {
+        for (c, k) in row.chars().enumerate() {
+            let zone = match k {
+                'a' => Zone::ResidentialHigh,
+                't' => Zone::Townhouse,
+                's' => Zone::CommercialLow,
+                'm' => Zone::Mixed,
+                'o' => Zone::Office,
+                'i' => Zone::IndustrialLow,
+                _ => Zone::ResidentialLow,
+            };
+            let (x, y) = (c as f32 * 120.0 + 60.0, r as f32 * 120.0 + 60.0);
+            assert!(w.apply(Command::FillBlock { x, y, zone }));
+        }
+    }
+    for (kind, x, y) in [
+        (SchoolKind::Primary, 420.0, 490.0),
+        (SchoolKind::High, 540.0, 730.0),
+    ] {
+        assert!(w.apply(Command::PlaceSchool { kind, x, y }));
+    }
+    for x in [60.0, 300.0, 540.0, 780.0, 1020.0, 1300.0] {
+        let y = 485.0;
+        w.apply(Command::PlaceStop { line: 0, x, y });
+    }
+    w
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let value = |name: &str| {
+        let at = args.iter().position(|a| a == name)?;
+        args.get(at + 1).cloned()
+    };
+    let number = |name: &str, or: u32| value(name).map_or(or, |v| v.parse().expect(name));
+    let mut w = match value("--city") {
+        Some(path) => World::load(&std::fs::read(path).expect("readable")).expect("a city"),
+        None => town(u64::from(number("--seed", 1))),
+    };
+    let clock = |w: &World| clock_at(w.tick_count(), w.cfg.dt);
+    let day = number("--day", clock(&w).day.max(3) + 1);
+    let before = |w: &World| {
+        let t = clock(w);
+        t.day < day || t.day == day && t.second_of_day < 5 * 3600
+    };
+    while before(&w) {
+        w.tick();
+    }
+    if let Some(path) = value("--save") {
+        std::fs::write(path, w.save().expect("saves")).expect("written");
+    }
+
+    let started = Instant::now();
+    let start = w.stats();
+    let (mut starts, mut ways) = ([[0u32; 6]; 24], [[0u32; 4]; 24]);
+    let mut under_way = [[0u64; 4]; 24];
+    let (mut at_work, mut at_school, mut out) = ([0u64; 24], [0u64; 24], [0u64; 24]);
+    let mut samples = [0u64; 24];
+    let mut mood = [start.happiness; 24];
+    let mut bound = vec![None; w.citizens.active.len()];
+    let mut set_out = bound.iter().map(|_| false).collect::<Vec<bool>>();
+    for tick in 0..48_000 {
+        w.tick();
+        let h = clock(&w).second_of_day as usize / 3600;
+        let sample = tick % 40 == 0;
+        samples[h] += u64::from(sample);
+        if sample {
+            mood[h] = w.stats().happiness;
+        }
+        let c = &w.citizens;
+        bound.resize(c.active.len(), None);
+        set_out.resize(c.active.len(), false);
+        for i in 0..c.active.len() {
+            if bound[i] != c.destination[i] {
+                bound[i] = c.destination[i];
+                set_out[i] = false;
+                if bound[i].is_some() {
+                    starts[h][c.activity[i] as usize] += 1;
+                }
+            }
+            if bound[i].is_none() {
+                if sample && c.active[i] {
+                    at_work[h] += u64::from(c.activity[i] == Activity::Work);
+                    at_school[h] += u64::from(c.activity[i] == Activity::School);
+                    out[h] += u64::from(matches!(c.activity[i], Activity::Shop | Activity::Break));
+                }
+                continue;
+            }
+            let Some(a) = c.agent[i] else { continue };
+            let how = match w.agents.state[a as usize] {
+                AgentState::Driving | AgentState::Entering => 3,
+                AgentState::AtStop | AgentState::Riding => 2,
+                AgentState::Walking if w.bus_trip(i as u32).is_some() => 2,
+                AgentState::Walking if c.bike_out[i] => 1,
+                AgentState::Walking => 0,
+                _ => continue,
+            };
+            if !std::mem::replace(&mut set_out[i], true) {
+                ways[h][how] += 1;
+            }
+            under_way[h][how] += u64::from(sample);
+        }
+    }
+    let s = w.stats();
+    println!(
+        "day {day}: {} people, {} children, {} adults without a job",
+        s.population, s.children, s.unemployed
+    );
+    println!("hour | started: {WHY:?} | {HOW:?} | under way: all, {HOW:?} | at work, school, out");
+    let clock_hours: Vec<usize> = (5..29).map(|h| h % 24).collect();
+    for h in clock_hours {
+        let n = samples[h].max(1);
+        let going = under_way[h].map(|v| v / n);
+        println!(
+            "{h:02} | {} {:?} | {:?} | {} {going:?} | {} {} {}",
+            starts[h].iter().sum::<u32>(),
+            starts[h],
+            ways[h],
+            going.iter().sum::<u64>(),
+            at_work[h] / n,
+            at_school[h] / n,
+            out[h] / n,
+        );
+        let m = mood[h];
+        println!("     mood {}, complaints {:?}", m.average, m.complaints);
+    }
+    let commutes: Vec<u16> = {
+        let c = &w.citizens;
+        let mut v: Vec<u16> = (0..c.active.len())
+            .filter(|&i| c.active[i] && c.job[i].is_some() && c.commute[i] > 0)
+            .map(|i| c.commute[i])
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let at = |p: usize| commutes.get(commutes.len() * p / 100).copied();
+    println!(
+        "commute minutes: median {:?}, 90th {:?}; mood {:?}; money {:?}",
+        at(50),
+        at(90),
+        s.happiness,
+        s.money
+    );
+    println!(
+        "trips done {}, given up stuck {}, no way {}; {:.3} ms a tick",
+        s.trips_completed - start.trips_completed,
+        s.despawned_stuck - start.despawned_stuck,
+        s.paths_failed - start.paths_failed,
+        started.elapsed().as_secs_f64() * 1000.0 / 48_000.0
+    );
+}

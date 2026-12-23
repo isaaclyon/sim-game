@@ -20,6 +20,7 @@ mod modes;
 mod money;
 mod name;
 mod one_way;
+mod outings;
 mod overlays;
 mod persist;
 mod pollution;

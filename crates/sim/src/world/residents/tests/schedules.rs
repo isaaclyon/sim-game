@@ -98,7 +98,7 @@ fn shop_choices_vary_but_prefer_shorter_distances() {
     isolate(&mut w);
     let mut choices = BTreeSet::new();
     for _ in 0..100 {
-        choices.insert(w.choose_destination(0, false).unwrap());
+        choices.insert(w.choose_destination(0, Want::SHOPPING).unwrap());
     }
     assert!(choices.len() > 1, "not always the closest shop");
 }
@@ -107,7 +107,7 @@ fn shop_choices_vary_but_prefer_shorter_distances() {
 fn repaint_blocks_jobs_and_shops_and_restoring_exact_zone_reopens_them() {
     let mut w = town();
     isolate(&mut w);
-    let b = w.choose_destination(0, false).unwrap();
+    let b = w.choose_destination(0, Want::SHOPPING).unwrap();
     assert!(w.building_accepts_assignments(b));
     w.apply(Command::FillBlock {
         x: 170.0,
@@ -115,7 +115,7 @@ fn repaint_blocks_jobs_and_shops_and_restoring_exact_zone_reopens_them() {
         zone: Zone::CommercialHigh,
     });
     assert!(!w.building_accepts_assignments(b));
-    assert!(w.choose_destination(0, false).is_none());
+    assert!(w.choose_destination(0, Want::SHOPPING).is_none());
     assert!(w.buildings.active[b as usize]);
     w.apply(Command::FillBlock {
         x: 170.0,
