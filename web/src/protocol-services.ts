@@ -169,8 +169,9 @@ export type ServiceMessage =
   | { type: 'water'; pieces: Float32Array; buildings: Float32Array }
   /** `outline` is the closed `[x, y]` footprint the pump or tower asked about would take,
    * snapped beside a road; `ok` if a click would place it (it fits and the city can pay),
-   * `affordable` false when the city cannot pay. */
-  | PlacementPreview<'waterPreview'>
+   * `affordable` false when the city cannot pay. `output` is what a pump there would give: more by
+   * the river (ADR 0074), less on dirty ground; 0 for a tower or away from roads. */
+  | WaterPreview
   /** `outline` is the closed `[x, y]` footprint the plant asked about would take, snapped
    * beside a road for coal (ADR 0042); `ok` and `affordable` as for `waterPreview`. */
   | PlacementPreview<'plantPreview'>
@@ -207,6 +208,12 @@ export type ServiceMessage =
   /** `[ax, ay, aJoin, bx, by, bJoin]`, join 1 where an end meets a line, plant or road and 0
    * where it stands free; empty means refused. */
   | { type: 'linePreview'; ends: Float32Array; revision: number };
+
+/** What a pump gives away from the river, on clean ground: the sim's `PUMP_OUTPUT`. */
+export const PUMP_OUTPUT = 2000;
+export interface WaterPreview extends PlacementPreview<'waterPreview'> {
+  output: number;
+}
 
 /** Where a plant, pump, tower, station or school asked about would stand, and whether it would. */
 export interface PlacementPreview<T> {

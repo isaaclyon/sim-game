@@ -118,7 +118,7 @@ for (const bad of ['corrupt', 'unreadable']) {
     assert.equal(store.record, old);
     assert.equal(latest(t, 'frame'), undefined);
     store.failRead = false;
-    await t.send({ type: 'newCity' });
+    await t.send({ type: 'newCity', river: false, seed: 1 });
     assert.equal(latest(t, 'cityStatus').ready, true);
     assert.equal(latest(t, 'frame').stats.tick, 0);
     assert.equal(store.writes, 1);
@@ -141,7 +141,7 @@ test('new city waits for old writes and resets snapshots, selections and the clo
   const saving = t.send({ type: 'saveCity' });
   await Promise.resolve();
   await Promise.resolve();
-  const replacing = t.send({ type: 'newCity' });
+  const replacing = t.send({ type: 'newCity', river: false, seed: 1 });
   store.write = write;
   await finish();
   await saving;
@@ -154,7 +154,7 @@ test('new city waits for old writes and resets snapshots, selections and the clo
   assert.equal(latest(restored, 'frame').stats.tick, 0);
   t.advance(101);
   assert.equal(latest(t, 'frame').stats.tick, 1);
-  await t.send({ type: 'newCity' });
+  await t.send({ type: 'newCity', river: false, seed: 1 });
   t.advance(101);
   assert.equal(latest(t, 'frame').stats.tick, 1);
 });
@@ -166,7 +166,7 @@ test('a failed new-city write keeps the old save, reports unsaved progress and a
   await t.send({ type: 'saveCity' });
   const old = store.record;
   store.failWrite = true;
-  await t.send({ type: 'newCity' });
+  await t.send({ type: 'newCity', river: false, seed: 1 });
   assert.equal(store.record, old);
   assert.equal(latest(t, 'frame').stats.tick, 0);
   const status = latest(t, 'cityStatus');

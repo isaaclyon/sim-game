@@ -107,7 +107,7 @@ impl World {
         };
         if class.closes_lanes()
             && self.allows_road(class)
-            && let Some(plan) = snap::plan(&self.roads, Shape { a, b, control }, Some(class))
+            && let Ok(plan) = self.plan_road(Shape { a, b, control }, class)
         {
             self.write_cut_off(plan, class, out);
         }

@@ -518,9 +518,9 @@ Goals and consequences, kept light so they don't crowd out building.
 - **Schools and education** ([ADR 0055](adrs/0055-schools-and-education-levels.md)), after
   children. Primary and high schools beside roads, with seats and an area along roads.
   Children walk or are driven to school; schooled children grow up more educated. Dense
-  industry prefers primary-educated workers and dense commerce high school; less-educated
-  workers fill those jobs more slowly. Arrivals bring a mix. University comes with offices
-  in M6.
+  industry prefers primary-educated workers and offices high school (stores did until
+  [ADR 0075](adrs/0075-offices-and-stores.md)); less-educated
+  workers fill those jobs more slowly. Arrivals bring a mix. University is still to come.
   Done when: school runs fill the sidewalks at 8am, and a town that built schools early sees
   its dense shops fill faster a childhood later.
   - Slice 1, education levels — implemented. Arriving adults bring 60% primary, 30% high
@@ -593,7 +593,8 @@ The village becomes a town, with councilors as an optional helper for players wh
   a village; 1,500 residents unlock the town era, which brings main roads and dense zones.
   Roads follow the city's era; each building keeps the era it was built in.
 - **Era zones.** Farms are a village-era zone: fields and barns around the edge of town that
-  supply early jobs. The town era unlocks offices (clean jobs, no pollution).
+  supply early jobs. Offices (clean jobs, no shops) are in
+  ([ADR 0075](adrs/0075-offices-and-stores.md)), from the town era.
   Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.
 - **Gradual redevelopment.** Village buildings stay until demand replaces them with town-era
   ones. Mark buildings or areas as heritage to protect them.
@@ -601,6 +602,11 @@ The village becomes a town, with councilors as an optional helper for players wh
   Buses are in ([ADR 0069](adrs/0069-bus-lines-of-roadside-stops.md)): lines of roadside stops,
   1 to 6 buses each, driving in ordinary traffic. People take one when it is the quickest way
   ([ADR 0072](adrs/0072-people-go-the-quickest-way.md)). Trams, transfers and bus lanes are not.
+- **Land that shapes the town.** A river to build beside, dear bridges and a riverside worth
+  having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
+  [exploration](explorations/terrain.md)). Later slices, in order: hills, with slope that costs money
+  and speed and views worth paying for; a river that carries dirt downstream; more maps, with lakes
+  and coast. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
   roads and zones inside it over time. Their plans show as ghosts as they build; you can
@@ -629,7 +635,6 @@ Ideas worth keeping that aren't scheduled:
 - A third era (city: towers, metro, highways) and more councilor slots, once village → town works.
 - Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans
   for approval.
-- Procedurally generated terrain from a seed (hills, rivers, coast), then terrain editing.
 - Shared-seed scenarios with scores to compare with friends.
 - A feed of citizen life events (moving in, changing jobs, complaints).
 - Districts and policies, disasters, multiplayer (determinism keeps lockstep open), a photo mode.

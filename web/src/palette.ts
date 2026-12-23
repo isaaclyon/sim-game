@@ -42,6 +42,12 @@ export const WATER = {
   bank: 0xb8ae8c,
 };
 
+/** Bridges: timber in a village, stone and steel in a town (ADR 0059, 0074). */
+export const BRIDGES = {
+  village: { deck: 0x8a7050, beam: 0x6f573c, pier: 0x7d6446, rail: 0x9a7d58, pillar: 0x7d6446 },
+  town: { deck: 0xa8a69f, beam: 0x7f868c, pier: 0xb9b2a3, rail: 0x5f7f86, pillar: 0xc9c1b0 },
+};
+
 export const TREES = {
   canopy: [0x6f9b58, 0x81a862, 0x5c8752],
   conifer: 0x4e7a58,
@@ -85,6 +91,9 @@ export const ZONE_OVERLAY = [
   null,
   // Flats over shops: between homes' green and shops' blue.
   0x22b8b0,
+  // Offices: a dark purple, the hue farthest from the others for colour-blind players too. The
+  // middle greens between houses and apartments stay free for a middle density of homes.
+  0x8e44ad,
 ];
 export const ZONE_OVERLAY_ALPHA = 0.38;
 

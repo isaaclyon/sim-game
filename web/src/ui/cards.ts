@@ -76,6 +76,7 @@ const PLACES = [
   'primary school',
   'high school',
   'shop with flats above',
+  'office',
 ];
 const place = (p: Place) => PLACES[p.zone] ?? 'building';
 /** Where someone lives, as their card says it. */
@@ -174,7 +175,11 @@ export function citizenCard(c: Citizen): Card {
       ]);
     facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
-    else facts.push(['Works at', c.job ? `A ${place(c.job)}` : 'No job']);
+    else
+      facts.push([
+        'Works at',
+        c.job ? `${c.job.zone === Zone.Office ? 'An' : 'A'} ${place(c.job)}` : 'No job',
+      ]);
     if (c.commute > 0 && c.job) facts.push(['Usual commute', `${c.commute} min`]);
     facts.push(['Mood', moodText(c.mood)]);
     if (c.complaints.length)
@@ -207,6 +212,7 @@ const REACH: [number, Omit<Reach, 'has'>][] = [
 /** Shown only where it holds: a street without trees is nothing to fix. */
 const TREES: Reach = { name: 'Street trees', none: 'street trees', icon: 'tree', has: true };
 const ON_FOOT: Reach = { name: 'No cars', none: 'car-free street', icon: 'walk', has: true };
+const RIVER: Reach = { name: 'By the river', none: 'river', icon: 'river', has: true };
 const SPOILERS: [number, string][] = [
   [Site.Air, 'dirty air'],
   [Site.Noise, 'noise'],
@@ -232,6 +238,7 @@ function land(b: Building): Card['land'] {
       ...REACH.map(([bit, r]) => ({ ...r, has: (b.site & bit) !== 0 })),
       ...(b.site & Site.Trees ? [TREES] : []),
       ...(b.site & Site.OnFoot ? [ON_FOOT] : []),
+      ...(b.site & Site.River ? [RIVER] : []),
     ],
     spoiled: harm.length ? `Spoiled by ${harm.join(' and ')}` : '',
   };

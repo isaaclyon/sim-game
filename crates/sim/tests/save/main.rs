@@ -221,3 +221,46 @@ fn a_city_saved_by_an_older_build_still_opens() {
     advance(&mut w, 3_000);
     assert!(w.stats().trips_completed > 86);
 }
+
+/// The same from the build before the land (ADR 0074): it opens as a flat map and plays on.
+#[test]
+fn a_city_saved_before_the_land_is_flat() {
+    let mut w = World::load(include_bytes!("v19.city")).unwrap();
+    assert!(w.land.is_flat());
+    let s = w.stats();
+    assert_eq!((s.population, s.trips_completed, s.cycling), (41, 6, 2));
+    assert_eq!(w.state_hash(), 0xc9c3_09b0_cece_bd89);
+    advance(&mut w, 3_000);
+    assert!(w.stats().trips_completed > 6);
+}
+
+/// Stores were towers until offices got a zone of their own (ADR 0075). The file is from the
+/// build before that: its towers stay stores with every job, and nobody is dismissed.
+#[test]
+fn store_towers_of_an_older_build_stay_open() {
+    let mut w = World::load(include_bytes!("v19-store-towers.city")).unwrap();
+    let towers = |w: &World| -> Vec<(u32, u32, u32)> {
+        (w.buildings.active_buildings())
+            .filter(|&b| w.buildings.zone[b as usize] == Zone::CommercialHigh)
+            .map(|b| (b, w.building_info(b).unwrap()))
+            .inspect(|&(b, _)| assert!(!w.building_closing(b)))
+            .map(|(b, i)| (b, i.jobs, i.workers))
+            .collect()
+    };
+    let before = towers(&w);
+    assert!(before.iter().map(|t| t.1).sum::<u32>() > 1_500);
+    let staff: u32 = before.iter().map(|t| t.2).sum();
+    assert_eq!(staff, 5, "everyone with a job works in one");
+    // A zoning edit elsewhere checks every building against its lot.
+    assert!(w.apply(Command::PaintZone {
+        ax: 0.0,
+        ay: 0.0,
+        bx: 8.0,
+        by: 8.0,
+        zone: Zone::None
+    }));
+    let after = towers(&w);
+    assert_eq!(after, before);
+    advance(&mut w, 600);
+    assert!(towers(&w).iter().map(|t| t.2).sum::<u32>() >= staff);
+}

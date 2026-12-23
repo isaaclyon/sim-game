@@ -18,18 +18,20 @@ const active = ([on, off], hour) => {
 };
 
 test('whole-building evening shares follow zoning, with varied stable schedules', () => {
-  for (let zone = 1; zone <= 6; zone++) {
+  const uses = [1, 2, 3, 4, 5, 6, 10];
+  for (const zone of uses) {
+    const use = zone === 10 ? 3 : Math.floor((zone - 1) / 2);
     const schedules = Array.from({ length: 10000 }, (_, i) =>
       lightSchedule(zone, seeded(ring(i), LIGHT_SEED)),
     );
     const share = schedules.filter((s) => active(s, 20)).length / schedules.length;
-    assert.ok(Math.abs(share - [0.7, 0.45, 0.15][Math.floor((zone - 1) / 2)]) < 0.025);
+    assert.ok(Math.abs(share - [0.7, 0.45, 0.15, 0.6][use]) < 0.025);
     assert.ok(schedules.filter((s) => active(s, 3)).length < (share * schedules.length) / 2);
     assert.ok(new Set(schedules.map((s) => s[0])).size > 100);
     const ordinary = schedules.filter(([on, off]) => on > 0 && off < 29);
     for (const [on, off] of ordinary) {
       assert.ok(on >= 17 && on < 19);
-      const earliest = [23, 21, 20.5][Math.floor((zone - 1) / 2)];
+      const earliest = [23, 21, 20.5, 20.5][use];
       assert.ok(off >= earliest && off < earliest + 2);
     }
     assert.deepEqual(

@@ -17,7 +17,7 @@ const stats = {
   unemploymentPercent: 0,
   era: 0,
   townPopulation: 1500,
-  demand: { residential: 0, commercial: 0, industrial: 0 },
+  demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
   power: { supply: 0, starter: 150, used: 0, demand: 0, unpowered: 0, waiting: 0 },
   water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
   fire: {

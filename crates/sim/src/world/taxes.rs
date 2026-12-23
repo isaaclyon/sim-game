@@ -4,6 +4,7 @@
 
 use super::World;
 use crate::building::{BuildingId, NO_LOT};
+use crate::land::SHORE_NOTABLE;
 use crate::pollution::{POLLUTION_CELL, Sources};
 use crate::road::RoadClass;
 
@@ -27,6 +28,8 @@ pub const SITE_HIGH: u16 = 8;
 pub const SITE_TREES: u16 = 128;
 /// It stands on a pedestrian street (ADR 0068).
 pub const SITE_ON_FOOT: u16 = 256;
+/// The river is close by (ADR 0074).
+pub const SITE_RIVER: u16 = 512;
 /// … and what lowers it.
 pub const SITE_AIR: u16 = 16;
 pub const SITE_NOISE: u16 = 32;
@@ -121,6 +124,10 @@ impl World {
         let mut site = 0;
         if self.shop_in_reach(&cells) {
             site |= SITE_SHOPS;
+        }
+        let by_river = |&c: &usize| self.shore.get(c).is_some_and(|&v| v >= SHORE_NOTABLE);
+        if cells.iter().any(by_river) {
+            site |= SITE_RIVER;
         }
         if self.building_covered(b) {
             site |= SITE_FIRE;

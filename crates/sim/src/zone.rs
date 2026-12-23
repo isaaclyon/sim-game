@@ -24,9 +24,14 @@ pub enum Zone {
     HighSchool = 8,
     /// Flats over shops (ADR 0067): people live there, work there and shop there.
     Mixed = 9,
+    /// Offices (ADR 0075): only work, and sells nothing.
+    Office = 10,
 }
 
 impl Zone {
+    /// One past the highest cell byte, for counts per zone.
+    pub(crate) const BYTES: usize = Zone::Office as usize + 1;
+
     pub fn from_u8(v: u8) -> Option<Zone> {
         Some(match v {
             0 => Zone::None,
@@ -37,6 +42,7 @@ impl Zone {
             5 => Zone::IndustrialLow,
             6 => Zone::IndustrialHigh,
             9 => Zone::Mixed,
+            10 => Zone::Office,
             _ => return None,
         })
     }
@@ -62,11 +68,15 @@ impl Zone {
         matches!(self, Zone::PrimarySchool | Zone::HighSchool)
     }
 
-    /// High density: the uses that need water (ADR 0052).
+    /// High density: the uses that wait for the town era and need water (ADR 0052, 0059).
     pub fn is_dense(self) -> bool {
         matches!(
             self,
-            Zone::ResidentialHigh | Zone::CommercialHigh | Zone::IndustrialHigh | Zone::Mixed
+            Zone::ResidentialHigh
+                | Zone::CommercialHigh
+                | Zone::IndustrialHigh
+                | Zone::Mixed
+                | Zone::Office
         )
     }
 }
@@ -123,11 +133,27 @@ impl ZoneGrid {
     /// Sets every cell whose centre lies inside the rectangle with corners `(ax, ay)` and
     /// `(bx, by)`, clipped to the grid. Returns the cells that changed, ascending.
     pub fn paint(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: Zone) -> Vec<u32> {
+        self.paint_where(ax, ay, bx, by, zone, |_| true)
+    }
+
+    /// `paint`, leaving cells alone whose centre is not `free`.
+    pub(crate) fn paint_where(
+        &mut self,
+        ax: f32,
+        ay: f32,
+        bx: f32,
+        by: f32,
+        zone: Zone,
+        free: impl Fn((f32, f32)) -> bool,
+    ) -> Vec<u32> {
         if ![ax, ay, bx, by].iter().all(|v| v.is_finite()) {
             return Vec::new();
         }
         let rect = [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)];
-        let cells: Vec<u32> = self.cells_in(rect).collect();
+        let cells: Vec<u32> = self
+            .cells_in(rect)
+            .filter(|&c| free(self.centre(c)))
+            .collect();
         self.set(&cells, zone)
     }
 

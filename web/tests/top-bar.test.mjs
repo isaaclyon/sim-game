@@ -11,7 +11,7 @@ const STATS = {
   children: 234,
   unemployed: 56,
   unemploymentPercent: 4.538087,
-  demand: { residential: 60, commercial: 0, industrial: -60 },
+  demand: { residential: 60, commercial: 0, offices: 0, industrial: -60 },
   power: { supply: 0, starter: 150, used: 0, demand: 120, unpowered: 0, waiting: 0 },
   water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
   fire: {
@@ -82,7 +82,7 @@ test('while playing, only the top bar and the category bar show', async () => {
   assert.equal(t.elements['population-value'].textContent, 'Fernhill, 1,234 people');
   assert.equal(t.elements['wants-label'].textContent, 'Fernhill wants');
   assert.equal(t.elements['wants-value'].textContent, 'Homes');
-  show(t, { demand: { residential: 12, commercial: 40, industrial: 9 } });
+  show(t, { demand: { residential: 12, commercial: 40, offices: 0, industrial: 9 } });
   assert.equal(t.elements['wants-value'].textContent, 'Shops and homes', 'the most wanted first');
 });
 
@@ -240,8 +240,20 @@ test('R/C/I demand bars grow for demand and shrink back for a surplus', async ()
   assert.equal(t.elements['demand-industrial'].classList.contains('surplus'), true);
   assert.equal(
     t.elements.demand.attributes['aria-label'],
-    'demand: residential +60, commercial 0, industrial -60',
+    'demand: residential +60, commercial 0, offices 0, industrial -60',
   );
+});
+
+test('offices have a bar and a place on the sign once the village is a town', async () => {
+  const t = await tools();
+  const demand = { residential: 12, commercial: 0, offices: 60, industrial: 0 };
+  show(t, { demand, era: 1 });
+  assert.equal(t.elements['wants-value'].textContent, 'Offices and homes');
+  assert.equal(t.elements['demand-offices-row'].hidden, false);
+  assert.equal(t.elements['demand-offices'].style.width, '25.0%');
+  show(t, { demand: { ...demand, offices: 0 }, era: 0 });
+  assert.equal(t.elements['demand-offices-row'].hidden, true);
+  assert.doesNotMatch(t.elements.demand.attributes['aria-label'], /offices/);
 });
 
 test('speed buttons set the speed and show the one in use', async () => {

@@ -26,6 +26,7 @@ mod pollution;
 mod pose;
 mod power;
 mod residents;
+mod river;
 mod roads;
 mod school;
 mod snapshot;
@@ -46,6 +47,7 @@ use crate::building::Buildings;
 use crate::era::Era;
 use crate::geometry::Shape;
 use crate::junction::Junctions;
+use crate::land::Land;
 use crate::lot::Lots;
 use crate::path::Pathfinder;
 use crate::pollution::Pollution;
@@ -76,13 +78,14 @@ pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PowerStats};
+pub use river::BRIDGE_STRIDE;
 pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
 pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PRIMARY,
-    SITE_SHOPS, SITE_TREES,
+    SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
@@ -218,6 +221,12 @@ pub struct World {
     /// on a load, as nothing else reads it.
     #[serde(skip)]
     savings: Vec<Option<(Way, u32)>>,
+    /// The river and the ground beside it (ADR 0074). Saved after the rest.
+    #[serde(skip)]
+    pub land: Land,
+    /// What the river adds to each pollution cell's land value; derived, empty on a flat map.
+    #[serde(skip)]
+    shore: Vec<f32>,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -234,6 +243,8 @@ impl World {
             name: String::new(),
             transit: Transit::default(),
             savings: Vec::new(),
+            land: Land::default(),
+            shore: Vec::new(),
             #[cfg(test)]
             bikeless: false,
             closures: Default::default(),
@@ -381,14 +392,7 @@ impl World {
                 bx,
                 by,
                 zone,
-            } => {
-                let changed = self.zones.paint(ax, ay, bx, by, zone);
-                if !changed.is_empty() {
-                    let rect = [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)];
-                    self.after_zoning(rect, &changed);
-                }
-                !changed.is_empty()
-            }
+            } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceStop { line, x, y } => self.place_stop(line, x, y),

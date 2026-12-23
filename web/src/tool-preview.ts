@@ -27,6 +27,7 @@ const ZONE_OUTLINE: Record<number, number> = {
   [Zone.IndustrialLow]: 0xf2c94c,
   [Zone.IndustrialHigh]: 0xd9822b,
   [Zone.Mixed]: 0x3fd6cd,
+  [Zone.Office]: 0xb768e6,
 };
 /** Markers close this share of the remaining distance in 1/`GLIDE_RATE` seconds (about 63 %). */
 const GLIDE_RATE = 30;

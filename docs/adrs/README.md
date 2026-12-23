@@ -78,6 +78,8 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0070](0070-bikes-and-bike-lanes.md) | People ride bikes, farther where the streets are calm | Accepted |
 | [0071](0071-routes-cost-what-trips-take.md) | Routes cost what trips really take: turns, junctions and standing cars | Accepted; implemented |
 | [0072](0072-people-go-the-quickest-way.md) | People go whichever way gets them there soonest | Accepted; implemented |
+| [0074](0074-the-land-is-a-height-field-with-a-river.md) | The land is a saved height field, and the first thing in it is a river | Accepted |
+| [0075](0075-offices-and-stores.md) | Offices are a zone of their own, and stores are shops again | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

@@ -1,7 +1,7 @@
 // The signs across the top: clock, speed, population and money on the green one, what the town
 // wants on the blue one, and the panels behind them. Power, water and fire keep their figures
 // at the head of their boards in the build menu; a figure turns red when something is wrong.
-import { type CityStatus, FIRE_STRIDE, type Stats } from '../protocol';
+import { type CityStatus, Era, FIRE_STRIDE, type Stats } from '../protocol';
 import {
   anHour,
   clockText,
@@ -36,7 +36,7 @@ export interface TopBarActions {
   showPoint(x: number, y: number): void;
 }
 const SPEEDS = [0, 1, 3, 10];
-const USES = ['residential', 'commercial', 'industrial'] as const;
+const USES = ['residential', 'commercial', 'offices', 'industrial'] as const;
 
 function show(el: HTMLElement, on: boolean) {
   if (el.hidden === on) el.hidden = !on;
@@ -246,6 +246,8 @@ export class TopBar {
       s.population === 0 ? 'First it needs' : `${this.name || 'The town'} wants`,
     );
     put($('wants-value'), wantsText(s));
+    // A village has no offices to want (ADR 0075).
+    show($('demand-offices-row'), s.era !== Era.Village);
     for (const use of USES) {
       const f = demandFill(s.demand[use]);
       const style = $(`demand-${use}`).style;
@@ -253,7 +255,7 @@ export class TopBar {
       style.left = f >= 0 ? '50%' : `${(50 - Math.abs(f) * 50).toFixed(1)}%`;
       mark($(`demand-${use}`), 'surplus', f < 0);
     }
-    const label = demandLabel(s.demand);
+    const label = demandLabel(s);
     const root = $('demand');
     if (root.getAttribute('aria-label') !== label) {
       root.setAttribute('aria-label', label);

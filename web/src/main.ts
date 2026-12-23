@@ -10,6 +10,7 @@ import { BULLDOZE, CATEGORIES } from './ui/catalog';
 import { DebugPanel } from './ui/debug-panel';
 import { Guide } from './ui/guide';
 import { HistoryButtons } from './ui/history-buttons';
+import { NewTown, randomSeed } from './ui/new-town';
 import { Notices } from './ui/notices';
 import { Popovers } from './ui/popover';
 import { Tips } from './ui/tips';
@@ -30,6 +31,7 @@ const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: '
 const send = (msg: ToWorker) => worker.postMessage(msg);
 const cityControls = new CityControls(send, byId, import.meta.env.DEV);
 const popovers = new Popovers();
+const newTown = new NewTown(byId, send, () => popovers.close());
 new Tips();
 const debug = new DebugPanel(byId('debug'));
 // The build menu starts tools through the toolbox, which tells the menu what is in use.
@@ -155,9 +157,14 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     roadsSeen = zonesSeen = buildingsSeen = false;
     playback.reset();
     setSpeed(msg.speed);
+  } else if (msg.type === 'land') {
+    renderer.setLand(msg.river);
+  } else if (msg.type === 'riverPreview') {
+    newTown.receive(msg);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
+    renderer.setBridges(msg.bridges);
     roadsSeen = true;
     zoning.roadsChanged();
     // Retry a hover sent before WASM was ready, or after the topology changed.
@@ -226,7 +233,9 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
 
 // `?test` on the dev server: everything unlocked, in a city saved apart from the player's own.
 const test = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
-send({ type: 'init', seed: 1, cols: 60, rows: 60, agents: 0, grid: false, test });
+// A first visit starts by a river of its own (ADR 0074).
+const seed = test ? 1 : randomSeed();
+send({ type: 'init', seed, cols: 60, rows: 60, agents: 0, grid: false, river: true, test });
 
 let speed = 1;
 function setSpeed(s: number) {

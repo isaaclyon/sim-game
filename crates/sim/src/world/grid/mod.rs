@@ -15,6 +15,7 @@ use std::collections::BTreeSet;
 use super::money;
 use crate::era::Era;
 use crate::geometry::{Point, Shape};
+use crate::land::Land;
 use crate::road::{NodeId, RoadClass, RoadNetwork};
 use crate::snap::{self, Join, Plan};
 
@@ -124,7 +125,14 @@ impl Lattice {
 }
 
 /// Plans `lattice` as `class` against `net` (ADR 0049). Changes nothing.
-pub(crate) fn plan(net: &RoadNetwork, lattice: &Lattice, class: RoadClass, era: Era) -> GridPlan {
+/// Edges that would need a bridge are left out (ADR 0074).
+pub(crate) fn plan(
+    net: &RoadNetwork,
+    land: &Land,
+    lattice: &Lattice,
+    class: RoadClass,
+    era: Era,
+) -> GridPlan {
     let edges = lattice.edges();
     // 1. Edges with existing roads alongside give way to them.
     let fits: Vec<Fit> = edges.iter().map(|e| sliver::fit(net, e.a, e.b)).collect();
@@ -191,29 +199,21 @@ pub(crate) fn plan(net: &RoadNetwork, lattice: &Lattice, class: RoadClass, era: 
             b: ends[1],
             control: None,
         };
-        let Some(plan) = snap::plan(&scratch, shape, None) else {
+        let dry = |p: &Plan| !land.bridged(&scratch, p) && land.refuses(&scratch, p).is_none();
+        let Some(plan) = snap::plan(&scratch, shape, None).filter(dry) else {
             out.dropped.push([e.a.0, e.a.1, e.b.0, e.b.1]);
             continue;
         };
         // 4. Refused if any new leg would still run alongside a road: no slivers, ever.
-        let new_legs: Vec<_> = plan
-            .legs
-            .iter()
-            .zip(plan.stops.windows(2))
-            .filter(|(_, pair)| match (pair[0].join, pair[1].join) {
-                (Join::Node(m), Join::Node(n)) => !scratch.has_road(m, n),
-                _ => true,
-            })
-            .map(|(leg, pair)| (*leg, pair[0].join, pair[1].join))
-            .collect();
+        let new_legs: Vec<_> = plan.new_legs(&scratch).collect();
         if new_legs
             .iter()
-            .any(|(leg, _, _)| sliver::makes_sliver(&scratch, leg.a, leg.b))
+            .any(|(leg, _)| sliver::makes_sliver(&scratch, leg.a, leg.b))
         {
             out.dropped.push([e.a.0, e.a.1, e.b.0, e.b.1]);
             continue;
         }
-        out.cost += money::plan_cost(&scratch, &plan, class, era);
+        out.cost += money::plan_cost(&scratch, land, &plan, class, era);
         let code = |join: Join| match join {
             Join::New => 0.0,
             Join::Split(_) => 2.0,
@@ -221,7 +221,7 @@ pub(crate) fn plan(net: &RoadNetwork, lattice: &Lattice, class: RoadClass, era: 
             Join::Node(n) if n < old_nodes => 1.0,
             Join::Node(_) => 0.0,
         };
-        for (leg, a, b) in new_legs {
+        for (leg, [a, b]) in new_legs {
             out.roads
                 .push([leg.a.0, leg.a.1, code(a), leg.b.0, leg.b.1, code(b)]);
         }

@@ -56,6 +56,7 @@ export function unlockEra(tool: Tool | null): Era {
     Zone.CommercialHigh,
     Zone.IndustrialHigh,
     Zone.Mixed,
+    Zone.Office,
   ];
   if (tool?.kind === 'zone' && dense.includes(tool.zone)) return Era.Town;
   return Era.Village;
@@ -282,7 +283,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'zones',
     label: 'Zones',
-    tip: 'Paint where homes, shops and industry may grow',
+    tip: 'Paint where homes, shops, offices and industry may grow',
     icon: { kind: 'icon', name: 'zones' },
     items: [
       zone(
@@ -315,7 +316,7 @@ export const CATEGORIES: Category[] = [
         'Stores',
         Zone.CommercialHigh,
         'X twice',
-        `Work on three to seven floors.\n+ A block has over 20 times the jobs of small shops\n− Need piped water, and prefer staff who finished high school`,
+        `Shops side by side on one or two floors.\n+ A block has about four times the jobs of small shops\n− Need piped water, and prefer staff who finished primary school`,
       ),
       zone(
         'Shops',
@@ -324,6 +325,14 @@ export const CATEGORIES: Category[] = [
         Zone.Mixed,
         'X 3 times',
         `Homes with shops on the ground floor.\n+ Shops within a short walk, on the same land\n− Need piped water, and house fewer than apartments`,
+      ),
+      zone(
+        'Offices',
+        'offices',
+        'Offices',
+        Zone.Office,
+        'J',
+        `Towers of clean work, busiest at rush hour.\n+ A block has seven times the jobs of stores\n− Sell nothing, need piped water, and prefer staff who finished high school`,
       ),
       zone(
         'Industry',
@@ -384,7 +393,7 @@ export const CATEGORIES: Category[] = [
         'water-pump',
         'Pump',
         WaterKind.Pump,
-        'Water for apartments, stores and factories.',
+        'Water for apartments, stores, offices and factories.',
       ),
       water(
         'Storage',

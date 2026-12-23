@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { hillHeight, hillsGeometry } from '../src/scenery/hills.ts';
 import { Land } from '../src/scenery/land.ts';
+import { River } from '../src/scenery/river.ts';
 import { waterGeometry } from '../src/scenery/terrain.ts';
 
 const EXTENT = [-3000, -3000, 9000, 9000];
@@ -61,4 +62,35 @@ test('the river runs on past the countryside without moving inside it', () => {
   const water = waterGeometry(land, 10000);
   water.computeBoundingBox();
   assert.ok(water.boundingBox.min.z <= -13000 && water.boundingBox.max.z >= 19000);
+});
+
+test('beside a river the drawn river and lake give way to the sim\u2019s', () => {
+  // Crosses the map from west to east at y = 400 to 500, unlike the drawn one.
+  const river = new River(
+    new Float32Array([6, 0, 400, 3000, 420, 6000, 400, 6000, 500, 3000, 520, 0, 500]),
+  );
+  const beside = new Land(EXTENT, river);
+  assert.ok(beside.waterDistance(3000, 470) < -40);
+  assert.ok(Math.abs(beside.waterDistance(3000, 720) - 200) < 3);
+  assert.ok(beside.waterDistance(land.riverX(3000), 3000) > 1000, 'the drawn river is gone');
+  // It runs on past both ends of the map, starting where the map's river leaves it.
+  for (const [low, high] of river.beyond(REACH)) {
+    assert.ok(Math.abs(low[0][1] - 400) < 0.1 && Math.abs(high[0][1] - 500) < 0.1);
+    assert.ok(Math.abs(low.at(-1)[0]) > REACH * 0.9);
+    for (const [k, p] of low.entries()) {
+      const middle = [(p[0] + high[k][0]) / 2, (p[1] + high[k][1]) / 2];
+      assert.ok(beside.waterDistance(...middle) < -30);
+      assert.equal(hillHeight(beside, ...middle), 0);
+    }
+  }
+  // Every bank has the river on its left, and none runs along the map's edge.
+  const banks = river.outline(1000);
+  assert.equal(banks.length, 6);
+  for (const bank of banks) {
+    const [a, b] = bank;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const left = [a[0] - ((b[1] - a[1]) / l) * 10, a[1] + ((b[0] - a[0]) / l) * 10];
+    assert.ok(river.distance(...left) < 0, `${bank[0]}`);
+    assert.ok(l > 1);
+  }
 });

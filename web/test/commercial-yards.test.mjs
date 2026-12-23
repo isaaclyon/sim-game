@@ -91,6 +91,27 @@ test('nothing stands on the doorstep of the flats over shops', () => {
   assert.ok(props > 0, 'the rest of the front still has some');
 });
 
+test('stores have a yard for deliveries behind them, and towers and offices none', () => {
+  const sheds = (zone, height) => {
+    let n = 0;
+    for (let i = 0; i < 24; i++) {
+      const { lot, b } = fixture(i * 30);
+      if (has(draw({ lot, b: { ...b, zone, height } }).props, [0x8c9396])) n++;
+    }
+    return n;
+  };
+  assert.ok(sheds(4, 9) > 12);
+  assert.equal(sheds(4, 24), 0);
+  assert.equal(sheds(10, 24), 0);
+});
+
+test('offices put no cafe tables on the pavement', () => {
+  for (let i = 0; i < 48; i++) {
+    const { lot, b } = fixture(i * 30);
+    assert.notEqual(frontOf(draw({ lot, b: { ...b, zone: 10, height: 24 } })), 'cafe');
+  }
+});
+
 test('shop rear spaces choose one use: garden, terrace, service corner or open lawn', () => {
   const kinds = new Set();
   for (let i = 0; i < 48; i++) {
@@ -215,7 +236,7 @@ test('dense blocks stay paved and low, and choices survive rebuilds clear of roa
   roads.setRoads(new Float32Array([-20, -4, 2000, -4, 0]));
   for (let i = 0; i < 24; i++) {
     const site = fixture(i * 30);
-    for (const zone of [3, 4]) {
+    for (const zone of [3, 4, 10]) {
       const b = { ...site.b, zone };
       const first = draw({ ...site, b }, roads);
       const again = draw(structuredClone({ ...site, b }), roads);
@@ -229,7 +250,9 @@ test('dense blocks stay paved and low, and choices survive rebuilds clear of roa
         assert.ok(inside(point, site.lot), 'props stay on the property');
         assert.ok(!inside(point, b.ring), 'props stay outside the shop');
         assert.ok(roads.roadGap(...point) > 0, 'props stay off the road');
-        if (zone === 4) assert.ok(p.getY(k) < 2, 'no trees or parasols on dense lots');
+        // A store may have a delivery shed behind it (ADR 0075).
+        if (zone !== 3)
+          assert.ok(p.getY(k) < (zone === 4 ? 2.5 : 2), 'no trees or parasols on dense lots');
       }
     }
   }

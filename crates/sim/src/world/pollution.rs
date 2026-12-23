@@ -82,7 +82,16 @@ impl World {
         for (total, boost) in src.boost.iter_mut().zip(self.street_boosts()) {
             *total += boost;
         }
+        for (total, boost) in src.boost.iter_mut().zip(&self.shore) {
+            *total += boost;
+        }
         src
+    }
+
+    /// Land value as it stands, before the first update.
+    pub(super) fn value_land(&mut self) {
+        let src = self.pollution_sources();
+        self.pollution.derive(&src);
     }
 
     fn road_sources(&self, src: &mut Sources) {
@@ -196,7 +205,7 @@ impl World {
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
             Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => RESIDENTIAL_LAND_PEOPLE,
-            Zone::CommercialLow | Zone::CommercialHigh => COMMERCIAL_LAND_PEOPLE,
+            Zone::CommercialLow | Zone::CommercialHigh | Zone::Office => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };
         let base = i32::from(LAND_BASE_BYTE);

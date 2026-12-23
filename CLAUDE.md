@@ -35,6 +35,13 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068),
   7 = street with bike lanes (ADR 0070); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017).
+- The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
+  on the left, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
+  `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
+  carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map),
+  `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `river` and `seed`;
+  `previewRiver` answers `riverPreview` with the river a seed makes. Command logs start with
+  `river`, `map` or `grid`. In code, "water" is the supply of ADR 0052; say river, shore, land.
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
   0055); empty = no target. Stations, schools, plants, lines, pumps and towers, buildings,
@@ -87,7 +94,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   with `end` null.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
-  9 = flats over shops (ADR 0067); 7 and 8 are placed schools, never painted.
+  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075); 7 and 8 are placed schools, never painted.
   Sent whole when the zone grid's version changes.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
@@ -205,6 +212,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   lists what the city lacks, most pressing first: `{ need, count, here, at }` per sign (`Need`
   codes, `at` null without a place), sent when it changes, at most once a real second, at once on
   start, edits and pause. Read-only; the page only words it (`web/src/ui/signs.ts`).
+- Demand: frame stats carry `demand` in people for `residential`, `commercial`, `industrial` and
+  `offices` (0 in a village; ADR 0075).
 - Population: frame stats carry `population` (children included) and `children`;
   `unemployed` and its percentage count adults only (ADR 0054). `happiness` carries the
   residents' mean mood and a count per complaint code (ADR 0058).
@@ -221,6 +230,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   is false for a dry dense building (ADR 0052).
   `taxCents`, `payers` and, for homes, `land` with its `Site` bits explain its taxes (ADR 0060).
   Read-only, not hashed (ADR 0029).
+- Riverside (ADR 0074): `Site` bit 512 = the river is close by. `waterPreview` carries `output`, what a
+  pump there would give (0 for a tower or away from roads).
 - Shared cities: a `.city` file is the ADR 0033 save bytes unchanged; a link is `#city=` plus
   base64url(raw deflate(save bytes)) in the URL fragment, refused above 1,000,000 characters
   (`web/src/city-share.ts`, ADR 0035). Opening one replaces the local city as an independent copy.
@@ -228,13 +239,21 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   frames carry `balance`, `taxes` (`homeTaxes` plus `jobTaxes`, derived and never saved; ADR 0060), `grant`, `upkeep` (roads) and `utilities` (plants, pumps
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
-- Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `map` (empty
-  map, as the game starts) or `grid` (generated streets); fixtures live in
+- Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `river` (empty
+  map with a river, as the game starts), `map` (empty and flat) or `grid` (generated streets); fixtures live in
   `crates/sim/tests/replays/*.cmdlog`; together they must use every command kind and option
   (`tests/replay/coverage.rs`), so a new command needs a fixture line. Refresh `expect` lines only for intended gameplay changes
   with `BLESS_REPLAYS=1 cargo test -p sim --test replay`, never `--release`: optimised builds
   round `sin` and `cos` differently, so a hash only holds within one kind of build.
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
+
+## Leave nothing running
+- A session stops what it started before it reports: dev servers, browsers, tests, benchmarks and the
+  scratch worktrees they ran in. Put a `timeout` on anything that could hang.
+- `scripts/stop-leftovers.sh <dir>` stops every process working in a worktree or scratch copy (`--list`
+  only names them). Run it before `git worktree remove`; a deleted folder does not stop its processes.
+  Never run it on the repo root, where the owner's own dev server lives.
+- Whoever started a helper session closes it once its work is merged or its review is acted on.
 
 ## GitHub and merging
 - GitHub only stores pushes. Do not open pull requests or add GitHub Actions; review and merge

@@ -201,7 +201,7 @@ export class Toolbox {
     }
   }
 
-  /** The tool keys: R, V, B, M, Z, X, C, U, G, L and H. False for any other key. */
+  /** The tool keys: R, V, B, M, Z, X, J, C, U, G, L and H. False for any other key. */
   key(key: string): boolean {
     const k = key.toLowerCase();
     const toggle = (mode: RoadMode) =>
@@ -212,6 +212,7 @@ export class Toolbox {
     else if (k === 'm') this.toggleMainRoad();
     else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.ResidentialHigh);
     else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed);
+    else if (k === 'j') this.zoneKey(Zone.Office);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
     else if (k === 'g') {
@@ -241,10 +242,11 @@ export class Toolbox {
     this.use({ kind: 'road', roadClass });
   }
 
-  /** Z, X and C pick a zone; pressing again switches density. */
+  /** Z, X and C pick a zone; pressing again switches density. J has one zone, so pressing it
+   * again puts the brush away. */
   private zoneKey(...zones: Zone[]) {
     const at = (zones as (Zone | null)[]).indexOf(this.zoning.zone);
-    this.useZone(zones[(at + 1) % zones.length]);
+    this.useZone(zones.length === 1 && at === 0 ? null : zones[(at + 1) % zones.length]);
   }
 
   private useZone(zone: Zone | null) {

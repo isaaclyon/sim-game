@@ -8,6 +8,7 @@ mod fire;
 mod happiness;
 mod history;
 mod inspect;
+mod land;
 mod overlays;
 mod roads;
 mod schools;
@@ -45,6 +46,8 @@ pub struct SimStats {
     pub demand_residential: i32,
     pub demand_commercial: i32,
     pub demand_industrial: i32,
+    /// Offices (ADR 0075), 0 in a village.
+    pub demand_offices: i32,
     /// Power (ADR 0041): plant output now, starter power, demand of powered and of all
     /// buildings, unpowered buildings and lots waiting for power.
     pub power_supply: u32,
@@ -163,7 +166,7 @@ impl Sim {
     }
 
     /// `zone` is the cell byte (ADR 0014): 0 = none, 1/2 residential, 3/4 commercial,
-    /// 5/6 industrial, low/high, 9 = flats over shops (ADR 0067). Unknown values change nothing.
+    /// 5/6 industrial, low/high, 9 = flats over shops (ADR 0067), 10 = offices (ADR 0075). Unknown values change nothing.
     pub fn paint_zone(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: u8) -> bool {
         let Some(zone) = Zone::from_u8(zone) else {
             return false;
@@ -305,6 +308,7 @@ impl Sim {
             demand_residential: s.demand.residential,
             demand_commercial: s.demand.commercial,
             demand_industrial: s.demand.industrial,
+            demand_offices: s.demand.offices,
             power_supply: s.power.supply,
             power_starter: s.power.starter,
             power_used: s.power.used,
