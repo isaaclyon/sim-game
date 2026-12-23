@@ -22,8 +22,11 @@ hour. A timer in the renderer would forget progress on reload and disagree with 
   the entering and staying thresholds pause progress. Opposing hours undo it hour for hour. Always
   pass through ordinary. Both the sample time and the delay vary by building ID without
   drawing random numbers. Neither a lot recut nor a repaint resets a surviving building.
+- A run-down home keeps its reason while that problem lasts. If it clears and another problem
+  remains, the card names that one at the next sample, without repainting the home. During
+  recovery it remembers the last reason until the home becomes ordinary.
 - Save version 25 appends a vector indexed by building ID: one byte for condition including
-  the reason it took that look and a signed byte for progress. Both enter the state hash.
+  its last cause and a signed byte for progress. Both enter the state hash.
   Older saves start with ordinary homes and zero progress. No changes to the building records:
   an accompanying byte array gives the look of each standing building. A separate version
   lets the worker send a change without telling utility networks that a building changed.

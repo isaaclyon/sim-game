@@ -283,7 +283,7 @@ function homeTitle(b: Building): string {
     : 'House';
 }
 
-// The reason it took this look, not necessarily a problem still present (ADR 0087).
+// The last cause can still show during recovery (ADR 0087).
 const CONDITION = [
   'Ordinary: no lasting change',
   'Well kept: high land value',

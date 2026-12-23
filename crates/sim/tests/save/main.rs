@@ -244,7 +244,7 @@ fn a_city_saved_before_the_land_is_flat() {
     assert!(w.land.is_flat());
     let s = w.stats();
     assert_eq!((s.population, s.trips_completed, s.cycling), (41, 6, 2));
-    assert_eq!(w.state_hash(), 0xc9c3_09b0_cece_bd89);
+    assert_eq!(w.state_hash(), 0x34c3_84be_41cb_04e7);
     advance(&mut w, 3_000);
     assert!(w.stats().trips_completed > 6);
 }
@@ -255,7 +255,7 @@ fn a_city_saved_before_the_land_is_flat() {
 #[test]
 fn a_river_city_saved_when_lines_were_free_keeps_them() {
     let mut w = World::load(include_bytes!("v20.city")).unwrap();
-    assert_eq!(w.state_hash(), 0x0e02_04b5_f017_bc5a);
+    assert_eq!(w.state_hash(), 0xcf69_9c84_07bc_5e84);
     assert!(!w.land.is_flat());
     let mut bridges = Vec::new();
     w.write_bridges(&mut bridges);

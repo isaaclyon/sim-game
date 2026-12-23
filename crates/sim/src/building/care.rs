@@ -45,19 +45,26 @@ pub(crate) struct Surroundings {
 }
 
 impl Surroundings {
+    fn has_cause(&self, cause: Condition, worn: bool) -> bool {
+        let i = usize::from(worn);
+        match cause {
+            Condition::NoPower => !self.powered,
+            Condition::NoWater => !self.watered,
+            Condition::DirtyAir => self.air >= AIR[i],
+            Condition::Noise => self.noise >= NOISE[i],
+            Condition::Unhappy => self.mood.is_some_and(|m| m <= UNHAPPY[i]),
+            Condition::Ordinary | Condition::WellKept => false,
+        }
+    }
+
     fn target(&self, now: i8) -> Condition {
-        let worn = usize::from(now < 0);
+        use Condition::{DirtyAir, NoPower, NoWater, Noise, Unhappy};
         let kept = usize::from(now > 0);
-        if !self.powered {
-            Condition::NoPower
-        } else if !self.watered {
-            Condition::NoWater
-        } else if self.air >= AIR[worn] {
-            Condition::DirtyAir
-        } else if self.noise >= NOISE[worn] {
-            Condition::Noise
-        } else if self.mood.is_some_and(|m| m <= UNHAPPY[worn]) {
-            Condition::Unhappy
+        if let Some(cause) = [NoPower, NoWater, DirtyAir, Noise, Unhappy]
+            .into_iter()
+            .find(|&c| self.has_cause(c, now < 0))
+        {
+            cause
         } else if self.land >= LAND[kept] && self.mood.is_some_and(|m| m >= CONTENT[kept]) {
             Condition::WellKept
         } else {
@@ -82,6 +89,12 @@ impl Care {
     pub fn advance(&mut self, id: BuildingId, site: Surroundings) -> bool {
         let now = self.condition.look();
         let target = site.target(now);
+        // Keep a lasting cause over a passing one. If the old cause has gone, name what
+        // still keeps the home run-down. With nothing wrong, keep the reason as it recovers.
+        // The inspector reads this every frame; only a change of look needs new paint.
+        if now < 0 && target.look() < 0 && !site.has_cause(self.condition, true) {
+            self.condition = target;
+        }
         // On the way out of ordinary, a marginal hour (e.g. rush hour) neither earns
         // progress nor erases it. Test the pending look against its easier stay thresholds.
         let pending = self.hours.signum();
@@ -292,6 +305,81 @@ mod tests {
             assert!(home.advance(3, earn));
             assert_eq!(home.condition, end);
         }
+    }
+
+    #[test]
+    fn a_power_cut_on_the_last_noisy_hour_does_not_stick_on_the_card() {
+        let noisy = Surroundings {
+            noise: 200,
+            ..plain()
+        };
+        let mut home = Care::default();
+        for _ in 0..47 {
+            assert!(!home.advance(0, noisy));
+        }
+        assert!(home.advance(
+            0,
+            Surroundings {
+                powered: false,
+                ..noisy
+            }
+        ));
+        assert!(!home.advance(0, noisy));
+        assert_eq!(home.condition, Condition::Noise);
+    }
+
+    #[test]
+    fn a_lasting_cause_outlasts_the_daily_traffic_cycle() {
+        let noisy = Surroundings {
+            noise: 200,
+            ..plain()
+        };
+        let mut home = Care::default();
+        for _ in 0..48 {
+            home.advance(0, noisy);
+        }
+        for hour in 0..96 {
+            let day = hour % 24 < 16;
+            assert!(!home.advance(
+                0,
+                Surroundings {
+                    noise: if day { 200 } else { 0 },
+                    air: 175,
+                    ..plain()
+                }
+            ));
+            let cause = if hour < 16 {
+                Condition::Noise
+            } else {
+                Condition::DirtyAir
+            };
+            assert_eq!(home.condition, cause);
+        }
+    }
+
+    #[test]
+    fn noise_replaces_a_night_outage_in_the_morning() {
+        let noisy = Surroundings {
+            noise: 200,
+            ..plain()
+        };
+        let mut home = Care::default();
+        for _ in 0..48 {
+            home.advance(0, noisy);
+        }
+        home.advance(
+            0,
+            Surroundings {
+                powered: false,
+                ..plain()
+            },
+        );
+        for _ in 0..7 {
+            home.advance(0, plain());
+            assert_eq!(home.condition, Condition::NoPower);
+        }
+        assert!(!home.advance(0, noisy));
+        assert_eq!(home.condition, Condition::Noise);
     }
 
     #[test]
