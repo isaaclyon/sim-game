@@ -3,7 +3,7 @@
 import { RoadClass } from '../protocol';
 import { h } from './dom';
 import { dollars } from './figures';
-import { bridgeText, cutOffText, type Quote, quoteText, ROAD_NAMES } from './hints';
+import { blocked, bridgeText, type Quote, quoteText, ROAD_NAMES, roadWarning } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
@@ -32,7 +32,9 @@ export class Readout {
   }
 
   show(at: Screen, title: string, about: string, quote: Quote) {
-    const warning = cutOffText(quote);
+    const reason = blocked(quote);
+    if (reason) return this.refuse(at, reason);
+    const warning = roadWarning(quote);
     const bridge = bridgeText(quote);
     this.set(`${title}|${about}|${bridge}|${warning}`, () => [
       h('span', {}, h('b', {}, title), ...(about ? [h('small', {}, about)] : [])),
@@ -55,7 +57,9 @@ export class Readout {
     const free = turned ? 'Turn it round' : 'Free to change';
     const change = quote?.cost ? `${dollars(quote.cost)} to change` : free;
     const price = quote?.affordable === false ? quoteText(quote) : change;
-    const warning = cutOffText(quote);
+    const reason = blocked(quote);
+    if (reason) return this.refuse(at, reason);
+    const warning = roadWarning(quote);
     this.set(`${from}|${to}|${price}|${warning}`, () => {
       const arrow = h('span', { 'aria-hidden': 'true' });
       arrow.innerHTML = iconSvg('next');

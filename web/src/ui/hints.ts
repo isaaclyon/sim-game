@@ -4,7 +4,6 @@ import {
   type PlantPrice,
   type Price,
   type Prices,
-  PUMP_OUTPUT,
   RoadClass,
   Zone,
 } from '../protocol';
@@ -20,6 +19,7 @@ export type Quote = {
   affordable: boolean;
   changes?: number;
   cutOff?: number;
+  clearance?: number;
   /** Dollars of `cost` that go into bridges (ADR 0074). */
   bridge?: number;
 } | null;
@@ -65,11 +65,27 @@ export function quoteText(quote: Quote) {
 export const bridgeText = (quote: Quote) =>
   quote?.bridge ? `${dollars(quote.bridge)} of it for the bridge` : '';
 
-/** Warns that a one-way street would strand buildings; it can be built all the same. */
-export function cutOffText(quote: Quote) {
+/** A service site stays where the player put it (ADR 0079). */
+export function blocked(quote: Quote) {
+  const piece = ['', 'power plant or battery', 'pump or tower', 'fire station', 'school'][
+    -(quote?.clearance ?? 0)
+  ];
+  return piece ? `A ${piece} is in the way` : '';
+}
+
+export const demolitionText = (gone: number) =>
+  gone > 0 ? `Demolishes ${gone} building${gone === 1 ? '' : 's'}` : '';
+
+/** Changes worth a warning diamond even when the road can be built. */
+export function roadWarning(quote: Quote) {
+  const gone = quote?.clearance ?? 0;
   const n = quote?.cutOff ?? 0;
-  if (!n) return '';
-  return `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car`;
+  return [
+    demolitionText(gone),
+    n ? `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car` : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
 }
 
 const STAGES = {
@@ -135,8 +151,15 @@ export function priceText(price: Price | null, tool?: Tool) {
     return `Costs ${dollars(price.cost)} a stop, and ${dollars(price.upkeep)} an hour for a new line’s two buses.`;
   if (price.perMetre)
     return `Costs ${rate(price.cost)} a metre to build and ${rate(price.upkeep)} a metre an hour to keep.`;
-  const facts = 'capacity' in price ? ` ${plantWords(price as PlantPrice)}` : '';
+  const facts = supplyText(price);
   return `Costs ${dollars(price.cost)} to build and ${dollars(price.upkeep)} an hour to keep.${facts}`;
+}
+
+function supplyText(price: Price) {
+  if (price.pump)
+    return ` Gives ${fmt(price.pump.inland)} on clean ground, ${fmt(price.pump.river)} by the river.`;
+  if (price.towerCapacity) return ` Holds up to ${fmt(price.towerCapacity)} units of water.`;
+  return 'capacity' in price ? ` ${plantWords(price as PlantPrice)}` : '';
 }
 
 /** The price of what an item builds; see `priceText`. */
@@ -189,11 +212,11 @@ export function shortText(name: string, price: Price | undefined, affordable: bo
 }
 
 /** What makes a pump's spot better or worse than most; nothing to say about the rest. */
-export function pumpText(output: number): string {
-  if (!output || output === PUMP_OUTPUT) return '';
-  const gives = `gives ${output.toLocaleString('en-US')} water`;
-  return output > PUMP_OUTPUT
-    ? `By the river: ${gives}, not ${PUMP_OUTPUT.toLocaleString('en-US')}.`
+export function pumpText(output: number, inland: number | undefined): string {
+  if (!output || !inland || output === inland) return '';
+  const gives = `gives ${fmt(output)} water`;
+  return output > inland
+    ? `By the river: ${gives}, not ${fmt(inland)}.`
     : `Dirty ground: ${gives}.`;
 }
 

@@ -26,6 +26,16 @@ impl Sim {
             .collect()
     }
 
+    /// `[inland pump, riverside pump, tower capacity, battery night hours]` for the build menu.
+    pub fn utility_facts() -> Vec<u32> {
+        vec![
+            sim::water::PUMP_OUTPUT,
+            sim::water::RIVER_PUMP_OUTPUT,
+            sim::water::TOWER_CAPACITY,
+            sim::power::flow::NIGHT_HOURS,
+        ]
+    }
+
     pub fn build_line(&mut self, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
         self.apply(Command::BuildLine { ax, ay, bx, by })
     }

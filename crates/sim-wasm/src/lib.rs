@@ -241,7 +241,7 @@ impl Sim {
 
     /// One byte per zone cell, row-major from the grid origin; see `zone_layout`.
     pub fn zone_cells(&self) -> Vec<u8> {
-        self.world.zones.cells.clone()
+        self.world.visible_zones()
     }
 
     /// `[origin_x, origin_y, cell_size, cols, rows]` of the zone grid.

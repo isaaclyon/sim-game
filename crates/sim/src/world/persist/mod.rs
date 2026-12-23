@@ -218,6 +218,7 @@ impl World {
             .lots
             .restore_owners(version <= DENSE_OWNERS)
             .map_err(SaveError::Invalid)?;
+        world.lots.fit(&world.roads);
         world.ensure_power();
         world.ensure_water();
         world.refresh_upkeep();

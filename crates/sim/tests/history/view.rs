@@ -57,20 +57,20 @@ fn previews_show_what_would_go_and_come_back_and_change_nothing() {
     }));
     let (mut remove, mut restore) = (Vec::new(), Vec::new());
     let hash = w.state_hash();
-    assert!(w.write_history_preview(false, &mut remove, &mut restore));
+    assert!(w.write_history_preview(false, &mut remove, &mut restore, &mut Vec::new()));
     let outline = &shapes(&remove)[0];
     assert_eq!(outline.len(), 5, "a closed square");
     assert_eq!(outline[0], outline[4]);
     assert!(restore.is_empty());
     assert!(
-        !w.write_history_preview(true, &mut remove, &mut restore),
+        !w.write_history_preview(true, &mut remove, &mut restore, &mut Vec::new()),
         "nothing to redo"
     );
     assert!(remove.is_empty() && restore.is_empty());
     assert_eq!(w.state_hash(), hash);
 
     assert!(undo(&mut w) && undo(&mut w));
-    assert!(w.write_history_preview(true, &mut remove, &mut restore));
+    assert!(w.write_history_preview(true, &mut remove, &mut restore, &mut Vec::new()));
     assert!(remove.is_empty());
     assert_eq!(shapes(&restore), [vec![(0.0, 0.0), (200.0, 0.0)]]);
 }

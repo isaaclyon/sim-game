@@ -8,6 +8,16 @@ use crate::Sim;
 
 #[wasm_bindgen]
 impl Sim {
+    /// A click `[x,y]` or a raw draft: which buildings would go, or why it cannot widen.
+    pub fn road_clearance(&mut self, points: &[f32], class: u8) -> Vec<f32> {
+        if let Some(class) = RoadClass::from_u8(class) {
+            self.world.write_clearance(points, class, &mut self.buf);
+            self.buf.clone()
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Guides raw `[x, y, snap]` points (then optionally one float, the snap reach in metres;
     /// `guide::draft_within`) and, if `plan`, previews the road of `class` through
     /// them; see `World::write_road_draft` (ADR 0038, 0048). Unknown classes plan nothing.

@@ -306,3 +306,33 @@ fn water_state_is_saved_and_hashed() {
     twin.water.level[1] -= 1;
     assert_ne!(twin.state_hash(), w.state_hash(), "tower levels are hashed");
 }
+
+/// About 6,000 people: 2,500 flats and 500 houses with roughly two people per
+/// household, and one job per resident, split 40:60 as in `World::demand`.
+#[test]
+fn a_mixed_town_needs_three_inland_pumps_and_one_gas_plant() {
+    use crate::power::PlantKind::{Battery, Coal, Gas, Solar, Wind};
+    use crate::power::flow::steady_use;
+    use crate::world::power::power_demand;
+
+    let (mut water, mut power) = (0, 0);
+    for (count, zone, x, y, height) in [
+        (125, Zone::ResidentialHigh, 20., 20., 12.), // 20 flats, three places each
+        (500, Zone::ResidentialLow, 10., 10., 6.),   // seven places per house
+        (50, Zone::CommercialLow, 30., 20., 4.),     // 24 jobs
+        (30, Zone::CommercialHigh, 15., 20., 16.),   // 40 jobs
+        (90, Zone::IndustrialHigh, 20., 20., 8.),    // 40 double-weight jobs
+    ] {
+        let ring = [(0., 0.), (x, 0.), (x, y), (0., y)];
+        water += count * super::water_demand(zone, &ring, height);
+        power += count * power_demand(zone, &ring, height);
+    }
+    assert_eq!((water, power), (15_900, 10_550));
+    assert_eq!(water.div_ceil(PUMP_OUTPUT), 3);
+    assert_eq!(water.div_ceil(crate::water::RIVER_PUMP_OUTPUT), 2);
+    let renewables = [
+        Solar, Solar, Wind, Wind, Wind, Battery, Battery, Battery, Battery,
+    ];
+    assert!(power <= steady_use(renewables.into_iter()).most);
+    assert!(power <= Gas.peak() && power <= Coal.peak());
+}

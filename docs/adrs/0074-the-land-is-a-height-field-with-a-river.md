@@ -54,7 +54,7 @@ ends stand on land.
 over 128 m, beside the boosts of ADR 0060: more than schools or trees give, less than half of what a
 shop next door does. The boosts now add up to more than the ceiling, so a home with everything gains
 less from the last of them; none was cut, because that would change old cities. A home's card says
-"By the river". A pump within 60 m of the river gives 3,000 instead of 2,000 for the same money, less
+"By the river". A pump within 60 m of the river gives 9,000 instead of 6,000 (ADR 0052, amended) for the same money, less
 on dirty ground as anywhere, and the pump tool says what the spot under the cursor would give. So
 pumps, homes and bridges want the same bank.
 

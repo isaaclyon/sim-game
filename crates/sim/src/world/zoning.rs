@@ -156,64 +156,16 @@ impl World {
             return;
         }
         self.refresh_blocks();
-        let old = if retire {
-            self.lots.active_in(|r| scope.has(r))
-        } else {
-            Vec::new()
-        };
-        let cut = |lots: &Lots| {
-            let mut plans = Vec::new();
-            for b in 0..self.blocks.len() {
-                let br = self.blocks.rect(b);
-                if !scope.has(br) {
-                    continue;
-                }
-                let cells = self.blocks.cells(b, &self.zones);
-                let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
-                if !has_lots && cells.iter().all(|c| self.zones.zone(c.index) == Zone::None) {
-                    continue;
-                }
-                plans.extend(
-                    self.blocks
-                        .cut(b, &self.zones, &self.land, lots, self.cfg.seed)
-                        .into_iter()
-                        .map(|plan| (plan, br)),
-                );
-            }
-            plans
-        };
-        let mut plans = cut(&self.lots);
-        let mut kept = BTreeSet::new();
-        for (plan, br) in &plans {
-            if let Some(lot) = self.lots.matching(plan) {
-                // Its block may have grown or shrunk around it.
-                self.lots.set_block(lot, *br);
-                kept.insert(lot);
-            }
-        }
-        let mut changed = false;
-        for lot in old {
-            if !kept.contains(&lot) {
-                self.lots.retire(lot);
-                changed = true;
-            }
-        }
-        if changed {
-            // Reconstruction only preserves matching IDs. Once changed lots release their
-            // cells, cut replacements by the current zone, not the retired site's grouping.
-            plans = cut(&self.lots);
-        }
-        for (plan, br) in plans {
-            let zoned = plan
-                .cells
-                .iter()
-                .filter(|&&c| self.zones.zone(c) != Zone::None)
-                .count();
-            if zoned > 0 && 2 * zoned >= plan.cells.len() {
-                changed |= self.lots.push(plan, br);
-            }
-        }
-        if changed {
+        let changed = recut(
+            &mut self.lots,
+            &self.blocks,
+            &self.zones,
+            &self.land,
+            self.cfg.seed,
+            scope,
+            retire,
+        );
+        if self.lots.fit(&self.roads) || changed {
             self.lots.version = self.lots.version.wrapping_add(1);
         }
     }
@@ -227,4 +179,74 @@ impl World {
         self.blocks = Blocks::find(&self.roads);
         self.blocks_version = Some(self.roads.version);
     }
+}
+
+/// Also used on scratch roads and lots for a draft that widens a road and adds new legs.
+pub(super) fn recut(
+    lots: &mut Lots,
+    blocks: &Blocks,
+    zones: &crate::zone::ZoneGrid,
+    land: &crate::land::Land,
+    seed: u64,
+    scope: Scope,
+    retire: bool,
+) -> bool {
+    let old = if retire {
+        lots.active_in(|r| scope.has(r))
+    } else {
+        Vec::new()
+    };
+    let cut = |lots: &Lots| {
+        let mut plans = Vec::new();
+        for b in 0..blocks.len() {
+            let br = blocks.rect(b);
+            if !scope.has(br) {
+                continue;
+            }
+            let cells = blocks.cells(b, zones);
+            let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
+            if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
+                continue;
+            }
+            plans.extend(
+                blocks
+                    .cut(b, zones, land, lots, seed)
+                    .into_iter()
+                    .map(|plan| (plan, br)),
+            );
+        }
+        plans
+    };
+    let mut plans = cut(lots);
+    let mut kept = BTreeSet::new();
+    for (plan, br) in &plans {
+        if let Some(lot) = lots.matching(plan) {
+            // Its block may have grown or shrunk around it.
+            lots.set_block(lot, *br);
+            kept.insert(lot);
+        }
+    }
+    let mut changed = false;
+    for lot in old {
+        if !kept.contains(&lot) {
+            lots.retire(lot);
+            changed = true;
+        }
+    }
+    if changed {
+        // Reconstruction only preserves matching IDs. Once changed lots release their
+        // cells, cut replacements by the current zone, not the retired site's grouping.
+        plans = cut(lots);
+    }
+    for (plan, br) in plans {
+        let zoned = plan
+            .cells
+            .iter()
+            .filter(|&&c| zones.zone(c) != Zone::None)
+            .count();
+        if zoned > 0 && 2 * zoned >= plan.cells.len() {
+            changed |= lots.push(plan, br);
+        }
+    }
+    changed
 }

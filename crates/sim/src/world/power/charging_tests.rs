@@ -67,7 +67,8 @@ fn batteries_that_only_have_to_charge_ask_for_nothing() {
     assert_eq!(needs(&w), [Need::ChargingToGrow]);
 
     // Charged, and grown as far as they carry, it needs a second.
-    for hour in [12, 11] {
+    // By the next afternoon the smaller homes have filled the spare capacity.
+    for hour in [12, 11, 17] {
         until_hour(&mut w, hour);
     }
     let s = w.power_stats();
@@ -87,12 +88,15 @@ fn a_town_dark_for_batteries_that_come_back_empty_is_told_to_wait() {
     assert_eq!(needs(&w), [Need::Charging]);
 }
 
-/// One farm and one battery carry 571, and starter power 150 more. A second farm would add
+/// One farm and one battery carry 2,285, and starter power 150 more. A second farm would add
 /// nothing; a battery adds what the farm still has to spare.
 #[test]
 fn starter_power_does_not_hide_that_batteries_are_the_limit() {
-    let w = growing(1, 1);
+    let mut w = growing(1, 1);
+    // The real farm's 2,560 exceeds even 2,285 + 150, so forgetting to subtract starter
+    // power would go unnoticed. Put the ceiling between grid and whole-town demand.
+    w.power_cache.steady[0].with_batteries = 2_400;
     let s = w.power_stats();
-    assert!(s.demand > 640 && s.waiting > 0, "{s:?}");
+    assert!(s.demand > 2_400 && s.waiting > 0, "{s:?}");
     assert_eq!(needs(&w), [Need::BatteriesToGrow]);
 }

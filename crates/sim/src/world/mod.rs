@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 mod advice;
 mod budget;
+mod clearance;
 mod closure;
 mod command;
 mod config;
@@ -441,6 +442,10 @@ impl World {
         }
         self.ensure_power();
         self.ensure_water();
+        if roads != self.roads.version && self.zones.any_zoned() {
+            // A different road surface may hide or reveal painted cells (ADR 0079).
+            self.zones.version = self.zones.version.wrapping_add(1);
+        }
         if roads != self.roads.version || versions.2 != now.2 || versions.3 != now.3 {
             self.refresh_upkeep();
         }

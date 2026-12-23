@@ -300,8 +300,10 @@ export class PowerTools {
     const [name, how] = isWater(t)
       ? [WATER_NAMES[t], WATER_HELP[t]]
       : [PLANT_NAMES[t], `Click to place. ${PLANT_HELP[t] ?? 'It stands beside a road.'}`];
+    const price = this.price();
     const news =
-      shortText(name, this.price(), !this.short) || (t === 'pump' ? pumpText(this.output) : '');
+      shortText(name, price, !this.short) ||
+      (t === 'pump' ? pumpText(this.output, price?.pump?.inland) : '');
     this.help.say(news, how);
   }
 }
