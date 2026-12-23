@@ -7,6 +7,13 @@ import { tools } from './main-harness.mjs';
 const pressed = (t, id) => t.elements[id].attributes['aria-pressed'] === 'true';
 const last = (t, type) => t.messages.findLast((m) => m.type === type);
 
+/** What comes with every city: the preset roads, without lanes to start a design from. */
+const presets = (t) =>
+  t.reply({
+    ...{ type: 'presetDesigns', layouts: [], widths: new Uint8Array(18) },
+    sections: new Int16Array([400, 600, 0]),
+  });
+
 test('one entry in the list adds a keyboard-reachable item that starts its tool', async () => {
   const t = await tools({
     catalog({ CATEGORIES }) {
@@ -30,6 +37,8 @@ test('one entry in the list adds a keyboard-reachable item that starts its tool'
   assert.equal(el['items-councilors'].hidden, false);
   assert.equal(document.activeElement, el['test-turbine']);
   const item = el['test-turbine'];
+  assert.deepEqual(t.pictures.asked, [], 'pictures wait until the sim has said how wide roads are');
+  presets(t);
   assert.equal(item.localName, 'button');
   assert.equal(item.attributes['aria-label'], 'Test turbine');
   assert.match(item.getAttribute('data-tip'), /^Test turbine\nAn item added by one list entry\.$/);
@@ -205,6 +214,7 @@ test('Traffic and services messages reach the data overlays', async () => {
 
 test('every control has an accessible name, is a native control, and shows its picture', async () => {
   const t = await tools();
+  presets(t);
   const all = [...t.document.body.descendants()];
   const controls = all.filter((el) => el.matches('button, input'));
   assert.ok(controls.length > 60);

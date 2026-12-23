@@ -104,11 +104,6 @@ for (const [heading, button] of [
   ['town-name', 'town-rename'],
 ])
   renameable(byId(heading), byId(button), (name) => send({ type: 'renameTown', name }));
-// Each item's picture is drawn once from the game's own models (M4.6); the debug panel shows
-// how long that added to startup.
-const picturesStart = performance.now();
-menu.setPictures(renderer.drawPictures(menu.pictures));
-debug.picturesMs = performance.now() - picturesStart;
 // Pan keys held when follow starts are ignored until released, so they cannot fight it.
 const ignoredCameraKeys = new Set<string>();
 const inspector = new Inspector(
@@ -139,13 +134,26 @@ let roadsSeen = false;
 let zonesSeen = false;
 let buildingsSeen = false;
 
+// Each item's picture is drawn once from the game's own models (M4.6), as soon as the sim has
+// said how wide roads are; the debug panel shows how long that took.
+let menuDrawn = false;
+function drawMenu() {
+  const start = performance.now();
+  menu.setPictures(renderer.drawPictures(menu.pictures));
+  debug.picturesMs = performance.now() - start;
+  menuDrawn = true;
+}
+
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
   if (msg.type === 'fire') {
     topBar.setFires(msg.fires);
     notices.setFires(msg.fires);
   } else if (msg.type === 'power') guide.setPlants(msg.plants);
-  if (designer.receive(msg)) return;
+  if (designer.receive(msg)) {
+    if (msg.type === 'presetDesigns' && !menuDrawn) drawMenu();
+    return;
+  }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
   if (msg.type === 'cityStatus') {
     cityControls.receive(msg);
