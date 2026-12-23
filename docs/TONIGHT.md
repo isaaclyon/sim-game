@@ -154,4 +154,5 @@ planned them.
 - Merged: quiet build strip, zone board, our own tooltips, bigger schools, offices and smaller stores, townhouses, a river,
   more power options (lines cost money, power use halved, batteries work with gas), people going the quickest
   way, and undo and redo that no longer get stuck.
-- Left: bus lanes, hills, blocks beside the river between bridges 130 m apart, early bus riders in a jammed town.
+- Then main roads with bus lanes (ADR 0077): in a town of 9,000, 13% go to work by bus instead of 2%.
+- Left: hills, blocks beside the river between bridges 130 m apart, early bus riders in a jammed town.
