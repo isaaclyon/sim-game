@@ -11,6 +11,7 @@ import { industrialGeometry } from './industrial.ts';
 import { fits, rectangle } from './placement.ts';
 import { tree } from './props.ts';
 import { residentialGeometry } from './residential.ts';
+import { townhouseGeometry } from './townhouse.ts';
 
 const lawn = [0x8fa66c, 0x98ad75, 0x849c64, 0x9aab79];
 const paving = new THREE.Color(0xc8bda8);
@@ -29,6 +30,10 @@ export function lotGeometry(
 ) {
   if (b.zone === Zone.Mixed || b.zone === Zone.Office)
     return commercialGeometry(mb, surface, lot, b, roads);
+  if (b.zone === Zone.Townhouse) {
+    surface.poly(lot, 0, new THREE.Color(lawn[Math.floor(seeded(b.ring)() * lawn.length)]));
+    return townhouseGeometry(mb, surface, lot, b, roads);
+  }
   if (b.zone >= 5) return industrialGeometry(mb, surface, lot, b, roads);
   if (b.zone >= 3) return commercialGeometry(mb, surface, lot, b, roads);
   const rand = seeded(b.ring);

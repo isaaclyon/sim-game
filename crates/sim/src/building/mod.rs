@@ -5,6 +5,7 @@
 //! at once; a lot's replacement building gets a fresh design (ADR 0045).
 use serde::{Deserialize, Serialize};
 mod footprint;
+mod row;
 mod tower;
 
 use std::cmp::Reverse;
@@ -16,6 +17,7 @@ use crate::lot::{LotId, Lots};
 use crate::rng::Rng;
 use crate::road::RoadNetwork;
 use crate::zone::{Zone, ZoneGrid};
+pub(crate) use row::townhouse_floors;
 
 /// Height of a two-storey store, metres; one storey is 4 m less (ADR 0075).
 pub(crate) const STORE_MAX_HEIGHT: f32 = 9.0;
@@ -76,6 +78,12 @@ impl Buildings {
     pub fn footprint(&self, building: BuildingId) -> &[Point] {
         let b = building as usize;
         &self.outline[self.outline_start[b] as usize..self.outline_start[b + 1] as usize]
+    }
+
+    /// The building standing on `lot`.
+    pub(crate) fn on_lot(&self, lot: LotId) -> Option<BuildingId> {
+        let last = self.owner.get(lot as usize).copied().flatten();
+        last.filter(|&b| self.active[b as usize])
     }
 
     /// Called only after zoning or lot edits, never on the traffic tick's idle path.
@@ -255,6 +263,7 @@ impl Buildings {
         let tower = self.burnt_tower(lot, zone);
         let mut height = match zone {
             Zone::ResidentialLow => 3.0 * (1 + rng.below(2)) as f32,
+            Zone::Townhouse => row::height(lots, lot, roads, seed, &mut rng),
             Zone::ResidentialHigh => 3.0 * (4 + rng.below(5)) as f32,
             Zone::CommercialLow => {
                 if rng.below(5) == 0 {

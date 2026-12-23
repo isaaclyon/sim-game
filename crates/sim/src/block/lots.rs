@@ -98,9 +98,19 @@ impl Blocks {
         existing: &Lots,
         seed: u64,
     ) -> Vec<LotPlan> {
+        let roads = self.roads_near(self.rect[i]);
+        let pieces = self.pieces(i, &roads, grid);
+        let pieces = self.split_rows(pieces, &roads, grid, existing);
+        grouping::coalesce(pieces, grid, existing, seed)
+            .iter()
+            .map(|p| self.lot_plan(p))
+            .collect()
+    }
+
+    /// The strips `cut` starts from, each with its cells, before any join or split.
+    pub(super) fn pieces(&self, i: usize, roads: &[RoadId], grid: &ZoneGrid) -> Vec<Piece> {
         let rect = self.rect[i];
-        let roads = self.roads_near(rect);
-        let land = self.land(i, &roads);
+        let land = self.land(i, roads);
         if land.is_empty() {
             return Vec::new();
         }
@@ -118,7 +128,7 @@ impl Blocks {
         // Lots facing the fronts reach back to the facing front, past the flank roads and
         // roads beyond the block's corners.
         let rivals: Vec<RoadId> = if flanks.is_empty() {
-            roads.clone()
+            roads.to_vec()
         } else {
             let mut r: Vec<RoadId> = lanes
                 .iter()
@@ -204,28 +214,7 @@ impl Blocks {
             p.cells.sort_unstable();
             p.ring = poly::ring(outline);
         }
-        grouping::coalesce(lots, grid, existing, seed)
-            .into_iter()
-            .map(|p| {
-                let outline = p.ring.into_iter().map(poly::to_point).collect();
-                let (s0, s1) = p.span;
-                let (front, dir) = self.point_at(p.road, (s0 + s1) / 2.0);
-                // Facing the road: right of travel for lots on its left, and vice versa.
-                let facing = if p.left {
-                    (dir.1, -dir.0)
-                } else {
-                    (-dir.1, dir.0)
-                };
-                LotPlan {
-                    road: p.road,
-                    front,
-                    facing,
-                    frontage: s1 - s0,
-                    outline,
-                    cells: p.cells,
-                }
-            })
-            .collect()
+        lots
     }
 
     /// Block `i`'s land off the roads: its outline without road strips and the blocks inside it.

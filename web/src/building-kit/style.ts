@@ -22,6 +22,21 @@ export interface Style {
     /** Rooftop water tanks. */
     tank: number;
   };
+  /** Row houses: fronts by kind, plain brick on the backs and sides. */
+  townhouse: {
+    brown: number[];
+    brick: number[];
+    cream: number[];
+    rear: number[];
+    roofs: number[];
+    /** Hoods, sills and stoops on brick fronts. */
+    stone: number;
+    cornices: number[];
+    pale: number[];
+    doors: number[];
+    iron: number;
+    pot: number;
+  };
   comLow: { walls: number[]; roof: number; canopy: number; chrome: number };
   comHigh: { walls: number[]; roof: number; stone: number[]; copper: number };
   /** Industrial roofs are indexed by the sim's stable roof choice (0–3). */
@@ -67,6 +82,19 @@ export const PRESENT_DAY: Style = {
     brick: [0xa65f4a, 0x8f5444, 0xb7765a],
     garden: 0x7f9a62,
     tank: 0x9a7b5c,
+  },
+  townhouse: {
+    brown: [0x8a5f49, 0x7d5442, 0x966c54, 0x85604f],
+    brick: [0xa65f4a, 0x9a4f3f, 0xb7765a],
+    cream: [0xe0d0b2, 0xd6c4a4, 0xe8dcc4],
+    rear: [0xa9775f, 0x9c6b57, 0xb58a70],
+    roofs: [0x8f8a84, 0x9b958c, 0x837f7b],
+    stone: 0xd9c9ae,
+    cornices: [0x5a4236, 0x4a5148, 0x6b4a3a, 0x3f4448],
+    pale: [0xcdbd9f, 0xb9ab92, 0x8f8672],
+    doors: [0x3d2b22, 0x23453c, 0x6b2a26, 0x26344a, 0x1f1f21],
+    iron: 0x33373a,
+    pot: 0xb8684f,
   },
   comLow: {
     walls: [0xeee4d0, 0xd9bfa7, 0xe0d1b3, 0xc7d0b9],

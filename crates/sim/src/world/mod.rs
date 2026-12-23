@@ -26,6 +26,7 @@ mod pose;
 mod power;
 mod residents;
 mod roads;
+mod rows;
 mod school;
 mod snapshot;
 mod stats;

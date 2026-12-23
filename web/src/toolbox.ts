@@ -210,7 +210,7 @@ export class Toolbox {
     else if (k === 'v') toggle('curve');
     else if (k === 'b') this.use(this.roads.mode === 'bulldoze' ? null : { kind: 'bulldoze' });
     else if (k === 'm') this.toggleMainRoad();
-    else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.ResidentialHigh);
+    else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.Townhouse, Zone.ResidentialHigh);
     else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed);
     else if (k === 'j') this.zoneKey(Zone.Office);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);

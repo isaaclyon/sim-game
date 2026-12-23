@@ -1,5 +1,5 @@
 use super::super::World;
-use crate::building::BuildingId;
+use crate::building::{BuildingId, townhouse_floors};
 use crate::citizen::{CitizenId, household_size};
 use crate::road::NodeId;
 use crate::zone::Zone;
@@ -9,6 +9,10 @@ use std::cmp::Reverse;
 pub(crate) const SHOP_STOREY: f32 = 4.0;
 /// Ground floor per job under flats, square metres.
 const MIXED_JOB_M2: f32 = 40.0;
+/// Ground floor of one townhouse, and floor area per person there: stairs take part of each
+/// narrow floor (ADR 0076). Square metres.
+const HOUSE_FLOOR_M2: f32 = 80.0;
+const TOWNHOUSE_PERSON_M2: f32 = 30.0;
 
 /// Employment capacity, not physical attendance. Low shops staff their ground-floor trade;
 /// stores and offices use all floors, while industrial height never implies extra job floors.
@@ -39,7 +43,15 @@ pub(in crate::world) fn capacity(zone: Zone, area: f32, height: f32) -> Capacity
         home_size: 0,
         jobs: job_capacity(zone, area, height),
     };
-    if zone.is_home() {
+    if zone == Zone::Townhouse {
+        // Three floors are one family's house, four are two homes of two floors each. A building
+        // as wide as several houses has that many side by side.
+        let floors = townhouse_floors(height);
+        let across = (area / HOUSE_FLOOR_M2).round().max(1.0);
+        c.homes = across as u32 * (floors / 2).max(1);
+        let each = area * floors as f32 / c.homes as f32;
+        c.home_size = (each / TOWNHOUSE_PERSON_M2).floor().clamp(2.0, 7.0) as u8;
+    } else if zone.is_home() {
         let shop = if zone == Zone::Mixed {
             SHOP_STOREY
         } else {

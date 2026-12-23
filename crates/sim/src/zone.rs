@@ -26,11 +26,13 @@ pub enum Zone {
     Mixed = 9,
     /// Offices (ADR 0075): only work, and sells nothing.
     Office = 10,
+    /// Rows of narrow houses, wall to wall (ADR 0076): denser than houses, still on wells.
+    Townhouse = 11,
 }
 
 impl Zone {
     /// One past the highest cell byte, for counts per zone.
-    pub(crate) const BYTES: usize = Zone::Office as usize + 1;
+    pub(crate) const BYTES: usize = Zone::Townhouse as usize + 1;
 
     pub fn from_u8(v: u8) -> Option<Zone> {
         Some(match v {
@@ -43,6 +45,7 @@ impl Zone {
             6 => Zone::IndustrialHigh,
             9 => Zone::Mixed,
             10 => Zone::Office,
+            11 => Zone::Townhouse,
             _ => return None,
         })
     }
@@ -51,7 +54,7 @@ impl Zone {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed
+            Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed
         )
     }
 
@@ -68,7 +71,7 @@ impl Zone {
         matches!(self, Zone::PrimarySchool | Zone::HighSchool)
     }
 
-    /// High density: the uses that wait for the town era and need water (ADR 0052, 0059).
+    /// High density: the uses that need water and wait for the town era (ADR 0052, 0059).
     pub fn is_dense(self) -> bool {
         matches!(
             self,

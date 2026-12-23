@@ -33,6 +33,8 @@ const COAL_NOISE: f32 = 1.0;
 /// to 0 for clean land with nothing nearby, and for anything better. Industry ignores land value.
 const RESIDENTIAL_LAND_PEOPLE: i32 = 150;
 const COMMERCIAL_LAND_PEOPLE: i32 = 30;
+/// Land value, `0..=255`, from which townhouses need no more demand than anything else.
+const TOWNHOUSE_LAND: i32 = 166;
 
 impl World {
     /// Air, ground, noise and land value at `(x, y)`, or `None` off the grid. Read-only.
@@ -193,13 +195,21 @@ impl World {
 
     /// Demand a due lot's use needs before it builds: 0 on clean land, more as land value
     /// falls below that (ADR 0037, 0060). Mean land value over the lot's zone cells.
+    /// Townhouses ask for better land than clean and empty: shops, a school or trees nearby
+    /// (ADR 0076).
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
-            Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => RESIDENTIAL_LAND_PEOPLE,
+            Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed => {
+                RESIDENTIAL_LAND_PEOPLE
+            }
             Zone::CommercialLow | Zone::CommercialHigh | Zone::Office => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };
-        let base = i32::from(LAND_BASE_BYTE);
+        let base = if zone == Zone::Townhouse {
+            TOWNHOUSE_LAND
+        } else {
+            i32::from(LAND_BASE_BYTE)
+        };
         (base - i32::from(self.lot_land(lot))).max(0) * people / base
     }
 
