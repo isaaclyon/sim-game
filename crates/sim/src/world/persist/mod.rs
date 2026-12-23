@@ -32,7 +32,9 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 22 appends bus via flags and line modes in ID order (ADR 0078).
 /// Version 23 appends roadside public spaces (ADR 0082).
 /// Version 24 appends the road designs (ADR 0084).
-pub const SAVE_VERSION: u32 = 24;
+/// Version 25 appends two bytes of home condition per building ID (ADR 0087).
+pub const SAVE_VERSION: u32 = 25;
+const NO_CARE: u32 = 24;
 /// Ends with the public spaces; no road designs.
 const DESIGNLESS: u32 = 23;
 const NO_PARKS: u32 = 22;
@@ -122,6 +124,7 @@ impl World {
             &self.transit.looping,
             &self.parks,
             &self.designs,
+            &self.buildings.care,
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
@@ -205,6 +208,11 @@ impl World {
         }
         if version > DESIGNLESS {
             (world.designs, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
+        if version > NO_CARE {
+            (world.buildings.care, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        } else {
+            world.buildings.care = vec![Default::default(); world.buildings.active.len()];
         }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));

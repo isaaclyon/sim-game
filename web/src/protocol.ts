@@ -416,10 +416,18 @@ export type FromWorker =
    * Era is the `Era` the building went up in, kept for life; it picks the look (ADR 0059).
    * Closing buildings stay until they empty out (ADR 0023). `ids` contains the stable ID
    * for each packed record in this same message, never a snapshot index.
+   * `looks` is parallel: -1 run-down, 0 ordinary or not a home, 1 well kept (ADR 0087).
+   * `paintOnly` means only these bytes changed, not the geometry or IDs.
    * Growth and closure are coalesced to at most four snapshots per real second. Start, edits and pause
    * flush immediately, so paused road edits never leave displaced buildings visible.
    */
-  | { type: 'buildings'; data: Float32Array; ids: Uint32Array }
+  | {
+      type: 'buildings';
+      data: Float32Array;
+      ids: Uint32Array;
+      looks: Int8Array;
+      paintOnly: boolean;
+    }
   | ServiceMessage
   | DesignMessage
   | HistoryMessage

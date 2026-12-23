@@ -157,3 +157,20 @@ test('homes ease independently, keeping their mesh even across other snapshots',
   layer.animate(8);
   assert.ok(tint.every((x) => x === 0));
 });
+
+test('homes touching at corners do not share paint, even after a long time off screen', () => {
+  const { layer } = setup();
+  // Coincident geometry: every corner would normally be shared by the compact builder.
+  const data = new Float32Array([...house(1), ...house(1)]);
+  const ids = new Uint32Array([3, 7]);
+  layer.update(data, ids);
+  const geometry = layer.group.children[0].geometry;
+  layer.update(data, ids, 0, new Int8Array([-1, 1]));
+  for (let i = 1; i <= 180; i++) layer.animate(i / 60);
+  const paint = geometry.getAttribute('homeCare');
+  assert.equal(paint.updateRanges.length, 1);
+  const second = geometry.groups[1].start;
+  geometry.index.array.forEach((id, index) => {
+    assert.equal(paint.array[id], index < second ? -127 : 127);
+  });
+});

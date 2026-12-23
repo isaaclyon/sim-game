@@ -351,3 +351,25 @@ fn busy_town_before_public_spaces() {
     assert!(w.stats().population > 0);
     w.tick();
 }
+
+/// Version 24 was saved on main before homes had a condition. Its residents and places
+/// survive, with no instantaneous upgrading even on high-value land.
+#[test]
+fn existing_homes_start_ordinary() {
+    let w = World::load(include_bytes!("v24.city")).unwrap();
+    let mut homes = 0;
+    for id in w.buildings.active_buildings() {
+        let b = w.building_info(id).unwrap();
+        if b.zone.is_home() {
+            homes += 1;
+            assert_eq!(b.condition, Some(sim::building::Condition::Ordinary));
+        } else {
+            assert_eq!(b.condition, None);
+        }
+    }
+    assert!(homes > 10);
+    assert_eq!(
+        World::load(&w.save().unwrap()).unwrap().state_hash(),
+        w.state_hash()
+    );
+}

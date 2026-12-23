@@ -283,6 +283,17 @@ function homeTitle(b: Building): string {
     : 'House';
 }
 
+// The reason it took this look, not necessarily a problem still present (ADR 0087).
+const CONDITION = [
+  'Ordinary: no lasting change',
+  'Well kept: high land value',
+  'Run-down: power cuts',
+  'Run-down: water shortages',
+  'Run-down: dirty air',
+  'Run-down: noisy street',
+  'Run-down: unhappy residents',
+];
+
 /** The card for a building: who is there, then what its spot and its people bring in. */
 export function buildingCard(b: Building): Card {
   const home = b.zone === 1 || b.zone === 2 || b.zone === Zone.Townhouse || b.zone === Zone.Mixed;
@@ -291,7 +302,7 @@ export function buildingCard(b: Building): Card {
   let sub: string;
   if (home) {
     const people = b.occupied === 1 ? '1 person' : `${fmt(b.occupied)} people`;
-    sub = `${people}, ${free > 0 ? `room for ${fmt(free)} more` : 'full'}`;
+    sub = `${people}, ${free > 0 ? `room for ${fmt(free)} more` : 'full'}\n${CONDITION[b.condition ?? 0]}`;
   } else if (b.seats !== null && b.pupils !== null) {
     sub = `${fmt(b.pupils)} of ${fmt(b.seats)} seats taken`;
     facts.push(['Teachers', `${fmt(b.occupied)} of ${fmt(b.capacity)}`]);

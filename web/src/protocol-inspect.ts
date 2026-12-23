@@ -170,6 +170,9 @@ export interface Building extends Place {
   payers: number;
   /** A home's land value, 0 to 255; null for anything else. */
   land: number | null;
+  /** ADR 0087: ordinary, well kept, then run-down after no power, no water, dirty air,
+   * noise or unhappy residents; null for anything but a home. */
+  condition: number | null;
   /** `Site` bits behind a home's land value; 0 for anything else. */
   site: number;
   /** A school's budget in wings (ADR 0056); null for anything else. */

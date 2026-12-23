@@ -93,11 +93,19 @@ export class Paint {
         1,
         true,
       );
+      this.byte.setUsage(THREE.DynamicDrawUsage);
       geometry.setAttribute('homeCare', this.byte);
     }
     if (this.byte.array[start] === value) return;
     this.byte.array.fill(value, start, end);
-    this.byte.addUpdateRange(start, end - start);
+    // One upload per tile, even when fast-forwarding. Keep an undrawn tile's outstanding
+    // range bounded too, e.g. when only its shadow is visible for the entire change.
+    const pending = this.byte.updateRanges[0];
+    if (pending) {
+      const lo = Math.min(pending.start, start);
+      pending.count = Math.max(pending.start + pending.count, end) - lo;
+      pending.start = lo;
+    } else this.byte.addUpdateRange(start, end - start);
     this.byte.needsUpdate = true;
   }
 }

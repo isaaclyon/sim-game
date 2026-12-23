@@ -26,6 +26,7 @@ let speed = 1;
 let backlogMs = 0;
 let last = performance.now();
 let buildingsVersion = -1;
+let careVersion = -1;
 let buildingsSentAt = -Infinity;
 let pollutionVersion = -1;
 let pollutionSentAt = -Infinity;
@@ -48,14 +49,19 @@ function post(msg: FromWorker, transfer: Transferable[] = []) {
 
 function sendBuildingsIfChanged(s: Sim, force = false) {
   const version = s.buildings_version();
-  if (version === buildingsVersion) return;
+  const care = s.care_version();
+  const paintOnly = version === buildingsVersion;
+  if (paintOnly && care === careVersion) return;
+
   const now = performance.now();
   if (!force && now - buildingsSentAt < BUILDING_SNAPSHOT_INTERVAL_MS) return;
   buildingsVersion = version;
   buildingsSentAt = now;
   const data = s.building_snapshot();
   const ids = s.building_ids();
-  post({ type: 'buildings', data, ids }, [data.buffer, ids.buffer]);
+  careVersion = care;
+  const looks = s.home_looks();
+  post({ type: 'buildings', data, ids, looks, paintOnly }, [data.buffer, ids.buffer, looks.buffer]);
 }
 
 function sendPollutionIfChanged(s: Sim, force = false) {

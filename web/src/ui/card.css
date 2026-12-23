@@ -18,6 +18,7 @@
   letter-spacing: -0.015em;
 }
 #inspector-sub {
+  white-space: pre-line;
   margin: 4px 0 0;
   font-size: 15px;
   font-weight: 600;

@@ -41,6 +41,7 @@ const home = {
   pupils: null,
   taxCents: 14_310,
   payers: 53,
+  condition: 5,
   land: 158,
   site: 2 | 32,
   people: [ada, hugo],
@@ -70,6 +71,7 @@ test('homes show who lives there, their spot and their tax, and lead to each per
   assert.match(text(t), /^A good spot$/m);
   assert.match(text(t), /^Fire cover$/m);
   assert.match(text(t), /^No shops$/m);
+  assert.match(text(t), /^Run-down: noisy street$/m);
   assert.match(text(t), /^Spoiled by noise$/m);
   assert.match(text(t), /^Pays in tax: \$143\.10 an hour$/m);
   assert.match(text(t), /^Per adult: \$2\.70$/m);

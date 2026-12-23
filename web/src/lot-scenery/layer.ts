@@ -5,6 +5,7 @@ import { along, ccw, edge, type Pt } from '../building-kit/polygon.ts';
 import { compactMaterial } from '../lighting.ts';
 import type { Level, SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from '../scenery/clearance.ts';
+import { Dissolve, gardenMaterial, release } from './dissolve.ts';
 import { fenceMaterial, YardBuilder } from './fences.ts';
 import { lotGeometry } from './geometry.ts';
 
@@ -16,6 +17,8 @@ interface Tile {
   /** Packed pairs of building and lot, in draw order. */
   records: Float32Array;
   group: THREE.Group;
+  pending?: boolean;
+  dissolve?: Dissolve;
 }
 
 export class LotLayer {
@@ -23,34 +26,50 @@ export class LotLayer {
   private readonly tiles = new Map<string, Tile>();
   private readonly clearance: Clearance;
   // Tiles use MeshBuilder's compact format.
-  private readonly material = compactMaterial(
-    new THREE.MeshLambertMaterial({ vertexColors: true }),
+  private readonly material = gardenMaterial(
+    compactMaterial(new THREE.MeshLambertMaterial({ vertexColors: true })),
   );
-  private readonly fences = fenceMaterial();
-  private readonly groundMaterial = compactMaterial(
-    new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+  private readonly fences = gardenMaterial(fenceMaterial());
+  private readonly groundMaterial = gardenMaterial(
+    compactMaterial(
+      new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
+    ),
   );
   private buildings: Float32Array = new Float32Array();
   private looks: Int8Array = new Int8Array();
+  private animate = false;
   private drawnRevision = -1;
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
   }
 
-  setBuildings(data: Float32Array, looks: Int8Array = new Int8Array()) {
+  setBuildings(data: Float32Array, looks: Int8Array = new Int8Array(), animate = false) {
+    this.animate = animate;
     this.looks = looks;
     this.buildings = data;
     this.drawnRevision = -1;
   }
 
   /** Coalesce roads, parks, lots and buildings from one worker edit before rebuilding. */
-  update(view?: SceneDetail) {
+  update(view?: SceneDetail, now = performance.now() / 1000) {
     this.reindex(view);
     if (!view) return;
+    let planted = false;
     for (const tile of this.tiles.values()) {
+      if (tile.dissolve?.update(now)) this.finish(tile);
       let next = view.level(tile.extent, tile.level, false);
-      if (next === tile.level) continue;
+      if (next === tile.level) {
+        // A care-only change can wait behind a pan, or a different tile's planting.
+        if (!planted && tile.pending && !tile.dissolve && view.canRefine()) {
+          planted = true;
+          const before = tile.group;
+          tile.group = new THREE.Group();
+          this.draw(tile, next);
+          tile.dissolve = new Dissolve(before, tile.group, now);
+        }
+        continue;
+      }
       // On a fast pan, lay down the right grass or paving immediately. A new
       // tile can wait a frame for fences just like one we zoomed in on.
       if (next === 'near' && !view.canRefine()) {
@@ -102,6 +121,17 @@ export class LotLayer {
         list.every((v, i) => old.records[i] === v)
       )
         continue;
+      if (
+        view &&
+        this.animate &&
+        old?.obstacleRevision === obstacleRevision &&
+        old.level !== 'out' &&
+        onlyGardens(old.records, list)
+      ) {
+        old.records = new Float32Array(list);
+        old.pending = true;
+        continue;
+      }
       if (old) this.dispose(old);
       const extent = new THREE.Box3();
       const p = new THREE.Vector3();
@@ -126,6 +156,7 @@ export class LotLayer {
   }
 
   private draw(tile: Tile, level: Level) {
+    tile.pending = false;
     tile.level = level;
     if (level === 'out') return;
     const list = tile.records;
@@ -169,9 +200,26 @@ export class LotLayer {
     }
   }
 
-  private dispose(tile: Tile) {
-    this.group.remove(tile.group);
-    for (const mesh of tile.group.children) (mesh as THREE.Mesh).geometry.dispose();
-    tile.group.clear();
+  private finish(tile: Tile) {
+    tile.dissolve?.finish();
+    tile.dissolve = undefined;
   }
+
+  private dispose(tile: Tile) {
+    this.finish(tile);
+    release(tile.group);
+  }
+}
+
+/** Does the tile still have exactly the same buildings and lots? Skip just the care byte
+ * before each pair. Geometry changes must never leave a ghost beside a new road. */
+function onlyGardens(before: Float32Array, after: number[]) {
+  if (before.length !== after.length) return false;
+  for (let o = 0; o < after.length; ) {
+    o++;
+    const lot = o + 6 + 2 * after[o + 5];
+    const end = lot + 1 + 2 * after[lot];
+    for (; o < end; o++) if (before[o] !== after[o]) return false;
+  }
+  return true;
 }

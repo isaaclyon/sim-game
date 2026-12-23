@@ -91,6 +91,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0083](0083-zoning-follows-lots.md) | Zoning picks blocks, street sides and lots, never free-hand shapes | Accepted; implemented |
 | [0084](0084-roads-of-your-own-design.md) | A player's road is a list of lanes the city keeps, and the road names it by number | Accepted; implemented |
 | [0085](0085-roads-keep-off-placed-pieces.md) | Roads keep off placed pieces | Accepted; implemented |
+| [0087](0087-homes-show-their-condition.md) | Homes show their condition | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

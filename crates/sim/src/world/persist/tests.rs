@@ -415,3 +415,48 @@ fn land_that_does_not_cover_the_map_is_refused() {
     w.land = World::river(Config::default(), 11, 10).land;
     assert_eq!(refused(&w), SaveError::Invalid("land size"));
 }
+
+#[test]
+fn progress_is_saved_hashed_validated_and_does_not_change_the_town() {
+    use crate::building::{Condition, Surroundings};
+    let mut w = zoned_town();
+    let home = w
+        .buildings
+        .active_buildings()
+        .find(|&b| w.buildings.zone[b as usize].is_home())
+        .unwrap();
+    let site = Surroundings {
+        land: 0,
+        mood: None,
+        air: 0,
+        noise: 200,
+        powered: true,
+        watered: true,
+    };
+    let before = w.building_info(home).unwrap();
+    let hash = w.state_hash();
+    let b = home as usize;
+    w.buildings.care[b].advance(home, site);
+    assert_ne!(w.state_hash(), hash);
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(w.state_hash(), loaded.state_hash());
+    for _ in 0..100 {
+        assert_eq!(
+            w.buildings.care[b].advance(home, site),
+            loaded.buildings.care[b].advance(home, site)
+        );
+    }
+    assert_eq!(
+        loaded.building_info(home).unwrap(),
+        crate::world::BuildingInfo {
+            condition: Some(Condition::Noise),
+            ..before
+        }
+    );
+    assert_eq!(
+        w.state_hash(),
+        World::load(&w.save().unwrap()).unwrap().state_hash()
+    );
+    w.buildings.care.pop();
+    assert_eq!(refused(&w), SaveError::Invalid("home condition"));
+}

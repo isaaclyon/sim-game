@@ -185,13 +185,18 @@ export class Renderer {
    * Sim-owned footprints, heights and fronts; only changed tiles are rebuilt. With `rise`, new
    * building IDs rise from the ground; a city's first snapshot should appear at once.
    */
-  setBuildings(data: Float32Array, ids: Uint32Array, rise = false) {
+  setBuildings(
+    data: Float32Array,
+    ids: Uint32Array,
+    rise: boolean,
+    looks: Int8Array,
+    paintOnly: boolean,
+  ) {
     const from = rise && !reducedMotion() ? seconds() : null;
-    const looks = new Int8Array(ids.length);
     const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
     this.buildings.update(data, ids, from, shown);
-    this.smoke.update(data, ids, from);
-    this.lotScenery.setBuildings(data, shown);
+    if (!paintOnly) this.smoke.update(data, ids, from);
+    this.lotScenery.setBuildings(data, shown, from !== null);
   }
 
   /** `signals` is `[x, y, heading, state]` per signalised approach; see `SignalLayer`. */
@@ -482,7 +487,7 @@ export class Renderer {
     this.detail.update(this.scene, this.camera, this.lighting.sun, innerHeight);
     this.scenery.update(this.detail);
     this.buildings.select();
-    this.lotScenery.update(this.detail);
+    this.lotScenery.update(this.detail, now);
     this.streetlights.update(this.lighting.streetlights.value, this.detail);
     this.renderer.render(this.scene, this.camera);
     return moved;

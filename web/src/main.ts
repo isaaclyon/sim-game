@@ -220,7 +220,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else if (msg.type === 'zoneRefused') {
     zoning.refuse(msg.demolished);
   } else if (msg.type === 'buildings') {
-    renderer.setBuildings(msg.data, msg.ids, buildingsSeen);
+    renderer.setBuildings(msg.data, msg.ids, buildingsSeen, msg.looks, msg.paintOnly);
+    if (msg.paintOnly) return;
     buildingsSeen = true;
     sound.setBuildings(msg.data);
     zoning.cityChanged();

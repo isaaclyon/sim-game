@@ -20,7 +20,8 @@ async function town() {
   return w;
 }
 function records(w) {
-  const { data, ids } = w.messages.findLast((m) => m.type === 'buildings');
+  const { data, ids, looks } = w.messages.findLast((m) => m.type === 'buildings');
+  assert.deepEqual(looks, new Int8Array(ids.length));
   const out = [];
   for (let o = 0, i = 0; o < data.length; o += 6 + 2 * data[o + 5], i++)
     out.push({ id: ids[i], zone: data[o] });
@@ -40,6 +41,7 @@ test('building queries cross WASM and worker with live counts, and replace citiz
     assert.equal(selection, 1);
     assert.equal(building.building, b.id);
     assert.equal(building.zone, b.zone);
+    assert.equal(building.condition, b.zone === 2 ? 0 : null);
     assert.ok(building.capacity > 0);
     assert.ok(building.occupied >= 0 && building.occupied <= building.capacity);
     assert.equal(building.closing, false);

@@ -28,7 +28,10 @@ export function buildBuildingGeometry(
     // The sim sends counter-clockwise rings; reversing would move the front edge.
     if (ring.length >= 3 && ring === ccw(ring))
       building(mb, { zone, height, roof, front, era, ring }, era === Era.Village ? VILLAGE : style);
-    options?.ends?.push(mb.vertexCount);
+    if (options?.ends) {
+      options.ends.push(mb.vertexCount);
+      mb.separateCorners();
+    }
     groups.push({ start, count: mb.indexCount - start });
   }
   const geometry = mb.geometry();

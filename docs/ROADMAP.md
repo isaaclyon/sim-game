@@ -597,9 +597,10 @@ Goals and consequences, kept light so they don't crowd out building.
 - **Parks and daily life** are in ([ADR 0082](adrs/0082-public-spaces.md),
   [ADR 0081](adrs/0081-shifts-and-outings.md)). Still to draw: visitors inside parks.
 - **Homes show how their area is doing**, in progress. Two steps:
-  1. Looks only. Homes slowly shift between run-down, ordinary and well kept, neighbours at
-     different times. It takes dirty air, noise, unhappy residents or a power cut to run a home
-     down, not cheap land alone. Homes can always recover; no abandonment. Shops and offices later.
+  1. Looks only ([ADR 0087](adrs/0087-homes-show-their-condition.md)), implemented. Homes slowly
+     shift between run-down, ordinary and well kept, neighbours at different times. It takes
+     dirty air, noise, unhappy residents or a power or water cut to run a home down, not cheap
+     land alone. Homes can always recover; no abandonment. Shops and offices later.
   2. Real upgrades, such as an extra floor, with a balance pass.
 - **Data overlays** ([ADR 0057](adrs/0057-data-overlays-for-traffic-and-services.md)):
   implemented. Views gains Traffic (roads with cars, green flowing to red jammed, eased over
