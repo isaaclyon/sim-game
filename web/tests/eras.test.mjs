@@ -22,7 +22,7 @@ function frame(t, era, population) {
 test('a village marks main roads and dense zones locked, with the residents still needed', async () => {
   const t = await tools();
   frame(t, Era.Village, 300);
-  for (const id of ['main-road', 'apartments', 'stores', 'heavy-industry']) {
+  for (const id of ['main-road', 'townhouses', 'apartments', 'stores', 'heavy-industry']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), 'true', id);
     assert.match(
       t.elements[id].getAttribute('data-tip'),
@@ -41,7 +41,7 @@ test('a village marks main roads and dense zones locked, with the residents stil
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
 
   frame(t, Era.Town, 1500);
-  for (const id of ['main-road', 'apartments', 'stores', 'heavy-industry']) {
+  for (const id of ['main-road', 'townhouses', 'apartments', 'stores', 'heavy-industry']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
     assert.doesNotMatch(t.elements[id].getAttribute('data-tip'), /Unlocks/);
     assert.equal(price(t, id).textContent, '');
@@ -71,12 +71,12 @@ test('locked tools are refused with a hint, by key or by the menu', async () => 
   t.key('Escape');
   assert.equal(t.elements['build-options'].hidden, true, 'Esc dismisses it');
 
-  // The second Z would switch to apartments; the houses brush stays in use.
+  // The second Z would switch to townhouses; the houses brush stays in use.
   t.key('z');
   assert.ok(pressed(t, 'houses'));
   t.key('z');
-  assert.ok(pressed(t, 'houses') && !pressed(t, 'apartments'));
-  assert.match(hint(t), /^Apartments\. Unlocks in the town era/);
+  assert.ok(pressed(t, 'houses') && !pressed(t, 'townhouses'));
+  assert.match(hint(t), /^Townhouses\. Unlocks in the town era/);
 
   t.pressId('category-roads');
   t.build('street');
@@ -94,8 +94,7 @@ test('the town unlocks them, and roads repaint for the era', async () => {
   assert.equal(t.rendererEra(), Era.Town);
   t.key('m');
   assert.ok(pressed(t, 'main-road'));
-  t.key('z');
-  t.key('z');
+  for (let k = 0; k < 3; k++) t.key('z');
   assert.ok(pressed(t, 'apartments'));
 });
 
@@ -116,8 +115,7 @@ test('the town clears a refusal hint, and loading a village puts locked tools aw
   assert.ok(pressed(t, 'street'), 'the road tool starts again as a street');
 
   frame(t, Era.Town, 1500);
-  t.key('z');
-  t.key('z');
+  for (let k = 0; k < 3; k++) t.key('z');
   assert.ok(pressed(t, 'apartments'));
   frame(t, Era.Village, 10);
   assert.ok(!pressed(t, 'apartments'), 'the apartments brush is put away');

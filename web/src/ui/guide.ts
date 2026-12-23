@@ -1,7 +1,7 @@
 // The welcome sign: a new town's first jobs as stops along a route. Each stop ticks itself off
 // from what the sim says is there; the sign goes once all are done, the town has grown past
 // needing it, or the player says so.
-import type { Stats } from '../protocol';
+import { type Stats, Zone } from '../protocol';
 import { h } from './dom';
 import { fmt } from './figures';
 import { put } from './signs';
@@ -44,6 +44,14 @@ export interface GuideActions {
   /** Marks a sample street on the grass, or clears it. */
   sample(on: boolean): void;
 }
+
+/** Zones people live in; flats over shops are work as well. */
+const HOMES = new Set<number>([
+  Zone.ResidentialLow,
+  Zone.Townhouse,
+  Zone.ResidentialHigh,
+  Zone.Mixed,
+]);
 
 export class Guide {
   /** What stands so far, in the order of `STEPS`. */
@@ -91,8 +99,8 @@ export class Guide {
 
   /** `cells` as in the `zones` message. */
   setZones(cells: Uint8Array) {
-    this.done[1] = cells.some((z) => z === 1 || z === 2);
-    this.done[2] = cells.some((z) => z >= 3);
+    this.done[1] = cells.some((z) => HOMES.has(z));
+    this.done[2] = cells.some((z) => z >= 3 && z !== Zone.Townhouse);
   }
 
   /** `plants` as in the `power` message. */

@@ -24,9 +24,9 @@ pub enum Era {
 }
 
 impl Era {
-    /// The era that unlocks painting `zone`: dense zones wait for the town.
+    /// The era that unlocks painting `zone`: dense zones and townhouses wait for the town.
     pub fn of_zone(zone: Zone) -> Era {
-        if zone.is_dense() {
+        if zone.is_dense() || zone == Zone::Townhouse {
             Era::Town
         } else {
             Era::Village

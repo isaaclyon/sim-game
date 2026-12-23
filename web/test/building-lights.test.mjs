@@ -18,9 +18,9 @@ const active = ([on, off], hour) => {
 };
 
 test('whole-building evening shares follow zoning, with varied stable schedules', () => {
-  const uses = [1, 2, 3, 4, 5, 6, 10];
+  const uses = [1, 2, 3, 4, 5, 6, 10, 11];
   for (const zone of uses) {
-    const use = zone === 10 ? 3 : Math.floor((zone - 1) / 2);
+    const use = zone === 11 ? 0 : zone === 10 ? 3 : Math.floor((zone - 1) / 2);
     const schedules = Array.from({ length: 10000 }, (_, i) =>
       lightSchedule(zone, seeded(ring(i), LIGHT_SEED)),
     );

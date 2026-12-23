@@ -94,7 +94,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   with `end` null.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
-  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075); 7 and 8 are placed schools, never painted.
+  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075), 11 = townhouses (ADR 0076); 7 and 8 are placed schools, never painted.
   Sent whole when the zone grid's version changes.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are

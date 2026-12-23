@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { bearing } from '../src/camera.ts';
-import { Need } from '../src/protocol.ts';
+import { Need, Zone } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
@@ -262,4 +262,20 @@ test('a building lists its people, and one of them can be inspected by ID', asyn
   const reply = w.messages.findLast((m) => m.type === 'citizen');
   assert.deepEqual([reply.type, reply.selection], ['citizen', 2]);
   assert.equal(reply.citizen.name, first.name);
+});
+
+test('the welcome sign counts townhouses as homes, and flats over shops as homes and work', async () => {
+  const ticked = async (zone) => {
+    const t = await tools();
+    const segments = new Float32Array([0, 0, 100, 0, 0]);
+    t.reply({ type: 'roads', segments, bridges: new Float32Array(), bounds: [0, 0, 100, 0] });
+    t.reply({ type: 'zones', cells: new Uint8Array([zone]), layout: [0, 0, 8, 1, 1] });
+    frame(t);
+    return [...t.elements['guide-steps'].children]
+      .slice(1, 3)
+      .map((li) => li.classList.contains('done'));
+  };
+  assert.deepEqual(await ticked(Zone.Townhouse), [true, false]);
+  assert.deepEqual(await ticked(Zone.Mixed), [true, true]);
+  assert.deepEqual(await ticked(Zone.Office), [false, true]);
 });

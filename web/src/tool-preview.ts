@@ -21,6 +21,7 @@ const MARKER_PX = 10;
 const ZONE_OUTLINE: Record<number, number> = {
   [Zone.None]: 0xe5484d,
   [Zone.ResidentialLow]: 0x7bd88f,
+  [Zone.Townhouse]: 0x58b84a,
   [Zone.ResidentialHigh]: 0x2e9e4f,
   [Zone.CommercialLow]: 0x6fb3ff,
   [Zone.CommercialHigh]: 0x2f6fd0,

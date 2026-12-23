@@ -1,0 +1,20 @@
+# Scripted (ADR 0076): townhouses in rows beside shops, a block repainted from houses to
+# townhouses and part of a row to apartments while people live there, then
+# back, and a house bulldozed out of its row.
+sim-game command log 1
+seed 29
+grid 6 6
+1 unlock
+1 fill 60 60 townhouses
+1 fill 180 60 commercial-low
+1 fill 60 180 residential-low
+1 fill 300 180 industrial-low
+1 fill 180 180 offices
+2 plant 420 420 coal
+2 water 420 305 pump
+3000 fill 60 180 townhouses
+4000 paint 0 0 60 40 residential-high
+4600 paint 0 0 60 40 townhouses
+4800 delete 30 14
+end 9000
+expect hash 7901f2c5d2700d00 population 249 buildings 85 trips 132

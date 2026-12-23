@@ -46,21 +46,22 @@ export type Picture =
     };
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets, buses and dense zones. The
+ * streets, buses, townhouses and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
   if (tool?.kind === 'stop') return Era.Town;
   if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
   const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay, RoadClass.Pedestrian];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
-  const dense: Zone[] = [
+  const later: Zone[] = [
     Zone.ResidentialHigh,
     Zone.CommercialHigh,
     Zone.IndustrialHigh,
     Zone.Mixed,
     Zone.Office,
+    Zone.Townhouse,
   ];
-  if (tool?.kind === 'zone' && dense.includes(tool.zone)) return Era.Town;
+  if (tool?.kind === 'zone' && later.includes(tool.zone)) return Era.Town;
   return Era.Village;
 }
 
@@ -285,15 +286,23 @@ export const CATEGORIES: Category[] = [
         'Houses',
         Zone.ResidentialLow,
         'Z',
-        `One family in each.\n+ Need no piped water\n− Room for few people`,
+        `One family in each, with a garden all round.\n+ Need no piped water, and grow on any clean land\n− Room for few people`,
+      ),
+      zone(
+        'Homes',
+        'townhouses',
+        'Townhouses',
+        Zone.Townhouse,
+        'Z twice',
+        `Narrow houses side by side along the street.\n+ A block has room for five times as many people as houses, with no piped water\n− Fill in last on land with no shops, schools or trees nearby`,
       ),
       zone(
         'Homes',
         'apartments',
         'Apartments',
         Zone.ResidentialHigh,
-        'Z twice',
-        `Flats on four to eight floors.\n+ A block houses over 30 times as many people as houses\n− Need piped water and far more power`,
+        'Z 3 times',
+        `Flats on four to eight floors.\n+ A block has room for nine times as many people as townhouses\n− Need piped water and far more power`,
       ),
       zone(
         'Shops',

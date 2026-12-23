@@ -108,7 +108,9 @@ impl World {
         let d = self.demand();
         match zone {
             // Mixed use is mostly homes, so homes decide when it grows (ADR 0067).
-            Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => d.residential,
+            Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed => {
+                d.residential
+            }
             Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
             Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
             Zone::Office => d.offices,
@@ -177,6 +179,9 @@ impl World {
             if self.fire.ruined(lot) {
                 self.buildings
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
+                continue;
+            }
+            if self.lot_waits_for_shape(lot, zone) {
                 continue;
             }
             // The town already had the jobs of an old tower that burnt as offices (ADR 0075).

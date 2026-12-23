@@ -27,6 +27,7 @@ mod power;
 mod residents;
 mod river;
 mod roads;
+mod rows;
 mod school;
 mod snapshot;
 mod stats;

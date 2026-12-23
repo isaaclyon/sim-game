@@ -155,7 +155,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   t.move(200, 0);
   const old = t.messages.at(-1);
   for (const [key, zones] of [
-    ['z', [Zone.ResidentialLow, Zone.ResidentialHigh]],
+    ['z', [Zone.ResidentialLow, Zone.Townhouse, Zone.ResidentialHigh]],
     ['x', [Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed]],
     ['j', [Zone.Office]],
     ['c', [Zone.IndustrialLow, Zone.IndustrialHigh]],
@@ -200,7 +200,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   t.key('b');
   assert.equal(t.pans.at(-1), true);
   const zoneItems = t.elements['items-zones'].querySelectorAll('button');
-  assert.equal(zoneItems.length, 9);
+  assert.equal(zoneItems.length, 10);
   assert.ok(zoneItems.every((b) => b.attributes['aria-pressed'] === 'false'));
   t.click(100, 50);
   assert.equal(t.messages.at(-1).type, 'deleteRoad');

@@ -8,7 +8,7 @@ use crate::zone::Zone;
 /// Chance per fire check that a building catches fire, per million.
 pub(super) fn risk(zone: Zone) -> u32 {
     match zone {
-        Zone::ResidentialLow | Zone::CommercialLow => 150,
+        Zone::ResidentialLow | Zone::Townhouse | Zone::CommercialLow => 150,
         Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed | Zone::Office => 300,
         Zone::IndustrialLow => 450,
         Zone::IndustrialHigh => 750,

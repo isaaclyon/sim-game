@@ -85,9 +85,10 @@ test('a category opens its items without starting a tool; an item starts one', a
   assert.equal(el['build-options'].hidden, true, 'in place of the strip');
   t.key('Tab');
   assert.equal(el['items-zones'].hidden, true, 'and folds it');
-  const [houses, flats] = el['strip-siblings'].querySelectorAll('button');
-  const named = [houses, flats].map((b) => b.getAttribute('aria-label'));
-  assert.deepEqual(named, ['Houses', 'Apartments'], 'pictures with names');
+  const siblings = [...el['strip-siblings'].querySelectorAll('button')];
+  const [houses] = siblings;
+  const named = siblings.slice(0, 3).map((b) => b.getAttribute('aria-label'));
+  assert.deepEqual(named, ['Houses', 'Townhouses', 'Apartments'], 'pictures with names');
   houses.focus();
   t.press(houses);
   assert.equal(t.document.activeElement, houses, 'the keyboard keeps its place');
