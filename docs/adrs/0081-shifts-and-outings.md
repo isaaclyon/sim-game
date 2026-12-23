@@ -56,3 +56,29 @@ half full until 16:00 and it had no visible end.
 - Changing the shares, hours or salts moves people to other shifts in every existing city.
 - There are more trips in a day, spread wider. Replays change once.
 - Nobody has weekends or days off.
+
+## Cars are a quarter quieter and cleaner
+
+More trips means more cars in a day. With what a car emitted before, whole-day mood in towns of 20,000 fell
+by 3 to 4 points and taxes by 5 to 7%, as land value follows noise and air. A car now puts
+out 0.375 noise and 0.075 air per unit of flow, down from 0.5 and 0.1. That also makes existing towns
+cleaner. Averages over the whole of day 4, `main` to this ADR with the change:
+
+| | 8,500 people | 20,500, seed 1 | 20,700, seed 2 |
+|---|---|---|---|
+| Mood | 33.6 to 38.8 | 30.2 to 30.2 | 29.5 to 29.7 |
+| Bothered by noise | 4,357 to 3,745 | 11,942 to 14,070 | 12,364 to 14,066 |
+| Bothered by dirty air | 2,566 to 1,647 | 7,770 to 9,422 | 8,236 to 9,407 |
+| Commute too long | 3,554 to 2,667 | 9,158 to 7,980 | 9,441 to 8,371 |
+| Median commute, minutes | 73 to 52 | 77 to 62 | 78 to 64 |
+| Home and job taxes an hour | 24,752 to 25,087 | 56,295 to 54,793 | 55,637 to 55,027 |
+| Trips a day | 15,697 to 20,941 | 35,588 to 49,068 | 35,967 to 49,188 |
+
+## Buses
+
+Riders spread over the day instead of filling an evening rush. Boardings a day, `main` to now, seeds 1 and 2:
+
+| Line | Seed 1 | Seed 2 |
+|---|---|---|
+| Four buses on a one-way loop, homes 700 m from work | 132 to 188 | 125 to 171 |
+| One bus along a dense town of short walks | 234 to 158 | 121 to 124 |
