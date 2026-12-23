@@ -345,6 +345,7 @@ impl World {
         self.treasury.upkeep = road_upkeep(&self.roads, &self.land, self.era)
             + self.fire_upkeep()
             + self.school_upkeep()
+            + self.parks.upkeep()
             + self.bus_upkeep();
         self.treasury.utilities = utility_upkeep(&self.power, &self.water);
     }

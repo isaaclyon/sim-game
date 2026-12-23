@@ -103,7 +103,7 @@ pub(super) fn make(
         }
         Zone::Townhouse => super::row::house(clear, lots, lot, roads, &nearby, rng),
         Zone::ResidentialHigh | Zone::Mixed | Zone::Office => Some(clear),
-        Zone::None | Zone::PrimarySchool | Zone::HighSchool => None,
+        Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => None,
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())
 }

@@ -60,8 +60,8 @@ report a small bug than wait for a polished one.
   `previewRiver` answers `riverPreview` with the river a seed makes. Command logs start with
   `river`, `map` or `grid`. In code, "water" is the supply of ADR 0052; say river, shore, land.
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
-  for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
-  0055); empty = no target. Stations, schools, plants, lines, pumps and towers, buildings,
+  for a fire station, school, public space, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
+  0055, 0082); empty = no target. Stations, schools, public spaces, plants, lines, pumps and towers, buildings,
   then ruins win over roads.
   Bus stops win over all of these (ADR 0069).
   Read-only. Road/lane IDs are never reused after deletion (ADR 0013). Lane counts include
@@ -73,7 +73,7 @@ report a small bug than wait for a polished one.
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
   count then `[n, x0, y0, …]` per building footprint, or one refusal code (-1 power, -2 water,
-  -3 fire station, -4 school). Lots exclude sidewalks; zone snapshots mask cells under roads
+  -3 fire station, -4 school, -5 public space). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
@@ -158,8 +158,8 @@ report a small bug than wait for a polished one.
   footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `ends` `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
   plant or road; empty = refused for its place; plus `length`, `cost` and `affordable` (lines cost
   by the metre, ADR 0073; WASM appends the three to `ends`; `Sim.line_rates` prices them). `buildLine` carries an `id` and answers `lineBuilt` with
-  the `end` the next line starts from, null = refused, for its price if `affordable` is false. Bulldoze removes a fire station, else a school, else a
-  plant, else a line, else a pump or tower, else a building, else ruins, else a road. Placing
+  the `end` the next line starts from, null = refused, for its price if `affordable` is false. Bulldoze order is as
+  in the preview above. Placing
   a plant or line is refused when the city cannot pay (ADR 0052, 0073). Frames carry `power` stats;
   `reserve` is what batteries could give each hour until morning, `lasts` the minutes until the first
   run out, `batteriesShort` whether batteries, not plants, are missing,
@@ -200,6 +200,12 @@ report a small bug than wait for a polished one.
   to the worker’s `cityReset` prices (both pump outputs on clean ground). `inspectPlant` selects
   the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
+- Public spaces (ADR 0082): `placePark`/`previewPark` take `kind` (0 pocket park, 1 park, 2 plaza,
+  3 playground) and a point; command logs use `park x y pocket|park|plaza|playground`. `parks`
+  sends `[kind, x, y, half_size, front_x, front_y]` and parallel stable building `ids` on edits.
+  Like schools they have a service building (zone 12, never painted), drawn from `parks` instead;
+  `parkPreview` carries a closed site and refusal `reason`. `Sim.park_facts` gives cost, upkeep,
+  opening and closing hours and nominal capacity per kind. `Site` bit 1024 = nearby public space.
 - Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
   `via: true` adds a pass-through point instead (`stop x y line` or `via x y line` in logs).
   New lines start with `stop x y line loop` and serve each stop once per round. Older lines
@@ -230,7 +236,7 @@ report a small bug than wait for a polished one.
   `redo`, and continuous curves after the first as `curve … chain`. Frames carry `history`: the
   step kinds undo and redo would take (null = none), `undoRefund`, `redoCost` and
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
-  `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station outline or line's two
+  `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station/school/public space outline or line's two
   ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
   Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
   with `keyId` instead of applying a different positive demolition count (ADR 0079).

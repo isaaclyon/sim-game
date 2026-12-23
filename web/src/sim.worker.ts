@@ -340,6 +340,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'previewStop':
     case 'placeStation':
     case 'previewStation':
+    case 'placePark':
+    case 'previewPark':
     case 'placeSchool':
     case 'previewSchool':
     case 'setFires':

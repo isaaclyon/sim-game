@@ -60,7 +60,7 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
       words: ['Avoided', 'Plain', 'Sought after'],
     },
     about:
-      'Close shops, the river, fire cover and schools raise it; pollution and noise lower it. People pay more tax where it is high.',
+      'Parks, shops, the river, fire cover and schools raise it; pollution and noise lower it. People pay more tax where it is high.',
     needs: [Need.Shops, Need.FireStation, Need.PrimarySchool, Need.HighSchool],
   },
   air: {
@@ -100,7 +100,7 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
       words: ['Miserable', 'Getting by', 'Happy'],
     },
     about:
-      'Power, water, quiet, clean air, a job and a short commute. People who stay miserable leave.',
+      'Power, water, parks, quiet, clean air, a job and a short commute. People who stay miserable leave.',
     needs: [...DARK, Need.Water, Need.FireStation, Need.Jobs],
   },
   schools: {

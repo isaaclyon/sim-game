@@ -13,7 +13,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 22] = [
+const KINDS: [&str; 23] = [
     "spawn",
     "road",
     "curve",
@@ -35,6 +35,7 @@ const KINDS: [&str; 22] = [
     "stop",
     "via",
     "stop loop",
+    "park",
     "zone",
 ];
 
@@ -42,6 +43,7 @@ const KINDS: [&str; 22] = [
 fn words(c: &Command) -> (usize, Option<String>) {
     let option = |o: &dyn std::fmt::Debug| Some(format!("{o:?}"));
     match c {
+        Command::PlacePark { kind, .. } => (21, option(kind)),
         Command::SpawnAgents { .. } => (0, None),
         Command::BuildRoad { class, .. } => (1, option(class)),
         Command::BuildCurve { class, .. } => (2, option(class)),
@@ -63,7 +65,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceStop { .. } => (18, None),
         Command::PlaceVia { .. } => (19, None),
         Command::StartLoop { .. } => (20, None),
-        Command::ZoneSweep { pick, .. } => (21, Some(format!("pick {pick:?}"))),
+        Command::ZoneSweep { pick, .. } => (22, Some(format!("pick {pick:?}"))),
     }
 }
 
@@ -73,6 +75,9 @@ fn every_option() -> BTreeSet<String> {
     let mut out: BTreeSet<String> = ["fires true", "fires false"].map(String::from).into();
     out.extend(all(&|v| PlantKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));
+    out.extend(all(&|v| {
+        sim::world::ParkKind::from_u8(v).map(|k| format!("{k:?}"))
+    }));
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Zone::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Pick::from_u8(v).map(|k| format!("pick {k:?}"))));

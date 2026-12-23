@@ -59,6 +59,9 @@ impl World {
         if self.buildings.lot[i] != NO_LOT {
             return self.lots.outline(self.buildings.lot[i]).to_vec();
         }
+        if self.buildings.zone[i] == crate::Zone::PublicSpace {
+            return self.buildings.footprint(b).to_vec();
+        }
         self.schools
             .of_building(b)
             .map_or_else(Vec::new, |s| self.schools.footprint(s).ring().to_vec())

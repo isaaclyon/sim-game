@@ -9,10 +9,9 @@ import type {
   EducationStats,
   FireStats,
   HappinessStats,
-  PlantCommand,
   PowerStats,
   Prices,
-  SchoolCommand,
+  ServiceCommand,
   ServiceMessage,
   WaterKind,
   WaterStats,
@@ -33,8 +32,7 @@ export * from './protocol-zoning.ts';
 export type ToWorker =
   | HistoryCommand
   | LandCommand
-  | PlantCommand
-  | SchoolCommand
+  | ServiceCommand
   | TownCommand
   /** New bus lines loop; resumed lines keep their mode. See protocol-transit.ts (ADR 0078). */
   | TransitCommand
@@ -85,7 +83,7 @@ export type ToWorker =
   /** Asks which road `setRoadClass` would change and for what. Answered with
    * `roadClassPreview`. Changes nothing. */
   | { type: 'previewRoadClass'; x: number; y: number; class: RoadClass; revision: number }
-  /** Removes the bus stop (ADR 0069), fire station, school (ADR 0055) or plant under the point, else the nearest
+  /** Removes the bus stop (ADR 0069), fire station, school, public space or plant under the point, else the nearest
    * line, else the pump or tower under the point (ADR 0052), else the building under the point
    * (ADR 0045), else ruins (ADR 0053), else the nearest road. */
   | { type: 'deleteRoad'; x: number; y: number }
@@ -301,7 +299,7 @@ export interface Stats {
   jobTaxes: number;
   /** Flat grant every city receives, dollars per clock hour (ADR 0036). */
   grant: number;
-  /** Road and fire station upkeep, dollars per clock hour (ADR 0036, 0053). */
+  /** Roads, fire stations, schools, public spaces and buses, dollars per clock hour. */
   upkeep: number;
   /** Upkeep of plants, pumps and towers, dollars per clock hour (ADR 0052). */
   utilities: number;
@@ -374,7 +372,7 @@ export type FromWorker =
       /** What building it would cut off by car (ADR 0066): how many buildings, then
        * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
       cutOff?: Float32Array;
-      /** Demolition count then [n,x,y,…] per footprint; -1 power, -2 water, -3 fire, -4 school blocks it. */
+      /** Demolition count then [n,x,y,…] per footprint; -1 power, -2 water, -3 fire, -4 school, -5 public space. */
       clearance?: Float32Array;
       /** What the river makes of it; for one point, of a road that starts there. */
       land: BridgeDraft;
@@ -431,7 +429,7 @@ export type FromWorker =
    * `[zone, height, roof, front, era, n, x0, y0, …]` per active building, packed in building ID
    * order, not indexed by ID. Height is metres; n is the footprint point count,
    * counter-clockwise, without a repeated closing point. Zone is the original use, not the
-   * repainted zone. Roof is a stable palette index (0–3 for industry; 0 for other uses).
+   * repainted zone. Zone 12 is drawn from `parks` (ADR 0082). Roof is a stable palette index (0–3 for industry; 0 for other uses).
    * Front is the footprint edge, from point `front` to the next, facing the lot's road (ADR 0027).
    * Era is the `Era` the building went up in, kept for life; it picks the look (ADR 0059).
    * Closing buildings stay until they empty out (ADR 0023). `ids` contains the stable ID
@@ -456,8 +454,8 @@ export type FromWorker =
       control?: [number, number];
     }
   /** Selected road's `[x, y]` centreline samples, or empty on a miss. Sim-owned hit testing.
-   * A station's, plant's, pump's, tower's, building's or ruins' target is its closed outline
-   * and a line's its two ends. */
+   * Stops, stations, schools, public spaces, plants, water pieces, buildings and ruins use a
+   * closed outline; a line uses its two ends. */
   | { type: 'bulldozePreview'; segment: Float32Array; revision: number }
   /** `[x, y]` centreline samples of the road `setRoadClass` would change, as for
    * `bulldozePreview`; empty when it would change nothing (no road in reach, or already that

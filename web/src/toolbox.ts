@@ -95,8 +95,8 @@ export class Toolbox {
                 ? { kind: 'plant', plant: p }
                 : this.fire.active
                   ? { kind: 'station' }
-                  : this.schools.kind !== null
-                    ? { kind: 'school', school: this.schools.kind }
+                  : this.schools.tool !== null
+                    ? this.schools.tool
                     : this.stops.active
                       ? { kind: 'stop' }
                       : null;
@@ -164,7 +164,7 @@ export class Toolbox {
     else if (tool?.kind === 'line') this.power.set('line');
     else if (tool?.kind === 'water') this.power.set(WATER_TOOLS[tool.water]);
     else if (tool?.kind === 'station') this.fire.set(true);
-    else if (tool?.kind === 'school') this.schools.set(tool.school);
+    else if (tool?.kind === 'school' || tool?.kind === 'park') this.schools.set(tool);
     else if (tool?.kind === 'stop') this.stops.set(true);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';

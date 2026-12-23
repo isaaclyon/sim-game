@@ -11,7 +11,66 @@ const key = (x: number, y: number) => x * 0x100000 + y;
 export class Clearance {
   private readonly roads = new Map<number, number[]>();
   // Both scenery layers read the same immutable snapshots and spatial index.
-  private roadsVersion = 0;
+  private readonly parkRings: Pt[][] = [];
+  private readonly parkBuckets = new Map<number, number[]>();
+  private parks: Float32Array = new Float32Array();
+  setParks(data: Float32Array) {
+    this.parks = data;
+    this.parkBuckets.clear();
+    this.parkRings.length = 0;
+    for (let i = 0; i < data.length; i += 6) {
+      const cx = data[i + 1],
+        cy = data[i + 2],
+        r = Math.SQRT2 * (data[i + 3] + 1);
+      const half = data[i + 3] + 0.1,
+        fx = data[i + 4] * half,
+        fy = data[i + 5] * half;
+      this.parkRings.push(
+        [
+          [-1, -1],
+          [1, -1],
+          [1, 1],
+          [-1, 1],
+        ].map(([a, b]) => [cx + a * fx - b * fy, cy + a * fy + b * fx]),
+      );
+      for (let x = Math.floor((cx - r) / BUCKET); x <= Math.floor((cx + r) / BUCKET); x++)
+        for (let y = Math.floor((cy - r) / BUCKET); y <= Math.floor((cy + r) / BUCKET); y++) {
+          const k = key(x, y),
+            bucket = this.parkBuckets.get(k);
+          if (bucket) bucket.push(i);
+          else this.parkBuckets.set(k, [i]);
+        }
+    }
+    this.version++;
+    this.obstaclesVersion++;
+  }
+
+  /** Nearby public spaces, padded slightly so a fence never touches their edging. */
+  parksNear(lot: Pt[]): Pt[][] {
+    const rings: Pt[][] = [];
+    if (!this.parkRings.length) return rings;
+    let x0 = Infinity,
+      y0 = Infinity,
+      x1 = -Infinity,
+      y1 = -Infinity;
+    for (const [x, y] of lot) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    for (let x = Math.floor(x0 / BUCKET); x <= Math.floor(x1 / BUCKET); x++)
+      for (let y = Math.floor(y0 / BUCKET); y <= Math.floor(y1 / BUCKET); y++) {
+        const group = this.parkBuckets.get(key(x, y));
+        if (group)
+          for (const i of group) {
+            const ring = this.parkRings[i / 6];
+            if (!rings.includes(ring)) rings.push(ring);
+          }
+      }
+    return rings;
+  }
+  private obstaclesVersion = 0;
   private version = 0;
   private roadData: Float32Array = new Float32Array();
   private lotData: Float32Array = new Float32Array();
@@ -28,14 +87,14 @@ export class Clearance {
   get revision() {
     return this.version;
   }
-  get roadRevision() {
-    return this.roadsVersion;
+  get obstacleRevision() {
+    return this.obstaclesVersion;
   }
 
   /** `[ax, ay, bx, by, class]` per rendered road segment. */
   setRoads(segments: Float32Array) {
     this.roadData = segments;
-    this.roadsVersion++;
+    this.obstaclesVersion++;
     this.version++;
     this.roads.clear();
     for (let i = 0; i < segments.length; i += 5) {
@@ -113,19 +172,27 @@ export class Clearance {
   gapsNear(box: number[], margin: number): ((x: number, y: number) => number) | null {
     const s = this.segments;
     const near = new Set<number>();
-    for (let x = Math.floor(box[0] / BUCKET); x <= Math.floor(box[2] / BUCKET); x++)
-      for (let y = Math.floor(box[1] / BUCKET); y <= Math.floor(box[3] / BUCKET); y++)
-        for (const i of this.roads.get(key(x, y)) ?? []) {
-          // A millimetre more than rounding could need.
-          const pad = roadHalfWidth(s[i + 4]) + margin + 1e-3;
-          if (
-            Math.max(s[i], s[i + 2]) + pad >= box[0] &&
-            Math.min(s[i], s[i + 2]) - pad <= box[2] &&
-            Math.max(s[i + 1], s[i + 3]) + pad >= box[1] &&
-            Math.min(s[i + 1], s[i + 3]) - pad <= box[3]
-          )
-            near.add(i);
-        }
+    const add = (list: number[]) => {
+      for (const i of list) {
+        // A millimetre more than rounding could need.
+        const pad = roadHalfWidth(s[i + 4]) + margin + 1e-3;
+        if (
+          Math.max(s[i], s[i + 2]) + pad >= box[0] &&
+          Math.min(s[i], s[i + 2]) - pad <= box[2] &&
+          Math.max(s[i + 1], s[i + 3]) + pad >= box[1] &&
+          Math.min(s[i + 1], s[i + 3]) - pad <= box[3]
+        )
+          near.add(i);
+      }
+    };
+    const [x0, y0, x1, y1] = box.map((v) => Math.floor(v / BUCKET));
+    const [cols, rows] = [x1 - x0 + 1, y1 - y0 + 1];
+    // A box over more buckets than there are, endless or NaN included, tries every road:
+    // stepping through it could take forever. Counted steps end even where x + 1 === x.
+    if (cols * rows <= this.roads.size) {
+      for (let i = 0; i < cols; i++)
+        for (let j = 0; j < rows; j++) add(this.roads.get(key(x0 + i, y0 + j)) ?? []);
+    } else for (const list of this.roads.values()) add(list);
     if (near.size === 0) return null;
     const list = [...near];
     return (x, y) => {
@@ -188,6 +255,17 @@ export class Clearance {
   }
 
   inLot(x: number, y: number): boolean {
+    const p = this.parks;
+    const nearby = this.parkBuckets.get(key(Math.floor(x / BUCKET), Math.floor(y / BUCKET)));
+    if (nearby)
+      for (const i of nearby) {
+        const dx = x - p[i + 1],
+          dy = y - p[i + 2],
+          fx = p[i + 4],
+          fy = p[i + 5];
+        if (Math.max(Math.abs(dx * fx + dy * fy), Math.abs(dx * fy - dy * fx)) < p[i + 3] + 1)
+          return true;
+      }
     return this.lotAt(x, y) >= 0;
   }
 
