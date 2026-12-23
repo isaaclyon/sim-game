@@ -10,8 +10,8 @@ import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
 
 const OFFSET_PX = 18;
-/** Closer than this to the right or bottom edge, it flips to the cursor's other side. */
-const EDGE_PX = { x: 260, y: 200 };
+/** How far it stays from the menu and the sides of the window. */
+const EDGE_PX = 8;
 export type Screen = { clientX: number; clientY: number };
 
 /** A warning under the rest, beside its diamond. */
@@ -20,10 +20,15 @@ const caution = (text: string) =>
 
 export class Readout {
   private readonly el: HTMLElement;
+  private readonly menu = document.getElementById('build-menu');
   private key = '';
+  private at: Screen = { clientX: 0, clientY: 0 };
 
   constructor(el: HTMLElement) {
     this.el = el;
+    // A hint or board that opens under the sign moves it out of the way.
+    if (this.menu && typeof ResizeObserver !== 'undefined')
+      new ResizeObserver(() => this.key && this.fit()).observe(this.menu);
   }
 
   /** The element is shared by tools with their own `Readout`, so what it says is forgotten. */
@@ -85,13 +90,34 @@ export class Readout {
     this.el.replaceChildren(...build());
   }
 
-  private place({ clientX: x, clientY: y }: Screen, refused: boolean) {
+  private place(at: Screen, refused: boolean) {
+    this.at = at;
     this.el.classList.toggle('refused', refused);
-    const flipX = x > innerWidth - EDGE_PX.x;
-    const flipY = y > innerHeight - EDGE_PX.y;
-    const s = this.el.style;
-    s.left = `${x + (flipX ? -OFFSET_PX : OFFSET_PX)}px`;
-    s.top = `${y + (flipY ? -OFFSET_PX : OFFSET_PX)}px`;
-    s.transform = `translate(${flipX ? '-100%' : '0'}, ${flipY ? '-100%' : '0'})`;
+    this.fit();
+  }
+
+  /** Below and right of the cursor, or on its other side where that would leave the window or
+   * cover the menu. */
+  private fit() {
+    const { clientX: x, clientY: y } = this.at;
+    const { offsetWidth: w, offsetHeight: height, style } = this.el;
+    const within = (at: number, most: number) => Math.max(EDGE_PX, Math.min(at, most));
+    const right = innerWidth - EDGE_PX - w;
+    const left = within(x + OFFSET_PX > right ? x - OFFSET_PX - w : x + OFFSET_PX, right);
+    const lowest = this.floor(left, left + w) - EDGE_PX - height;
+    const top = within(y + OFFSET_PX > lowest ? y - OFFSET_PX - height : y + OFFSET_PX, lowest);
+    style.left = `${left}px`;
+    style.top = `${top}px`;
+  }
+
+  /** The top of whatever the menu shows between two x positions, or the window's bottom. */
+  private floor(left: number, right: number) {
+    let floor = innerHeight;
+    for (const part of this.menu?.children ?? []) {
+      const r = part.getBoundingClientRect();
+      const beside = r.right + EDGE_PX <= left || r.left - EDGE_PX >= right;
+      if (r.height > 0 && !beside) floor = Math.min(floor, r.top);
+    }
+    return floor;
   }
 }

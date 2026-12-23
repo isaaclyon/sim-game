@@ -361,10 +361,13 @@
   pointer-events: none;
 }
 
-/* Beside the cursor while drawing: how long, how much, and what an upgrade changes. */
+/* Beside the cursor while drawing: how long, how much, and what an upgrade changes. It keeps
+   clear of the menu (`readout.ts`), and goes under it where a small window has no room. */
 .readout {
   position: fixed;
-  z-index: 15;
+  z-index: 9;
+  width: max-content;
+  max-width: calc(100vw - 16px);
   display: flex;
   align-items: center;
   gap: 14px;
@@ -398,15 +401,17 @@
 /* What a one-way street would cut off: under the rest, however wide that is. */
 .readout:has(.caution) {
   flex-wrap: wrap;
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 16px));
+  /* Long road names and prices wrap too. */
+  overflow-wrap: anywhere;
+  text-align: left;
+  white-space: normal;
 }
 .readout .caution {
   display: flex;
   flex-basis: 100%;
   align-items: center;
   gap: 10px;
-  text-align: left;
-  white-space: normal;
 }
 .readout .change small {
   margin-top: 5px;

@@ -407,7 +407,7 @@ test('a curve control point is guided but not planned', async () => {
   assert.equal(t.elements['road-readout'].hidden, true);
 });
 
-test('the readout flips to the other side of the cursor near the right and bottom edges', async () => {
+test('the readout stays in the window and clear of the menu, whatever its size', async () => {
   const t = await tools();
   t.key('r');
   t.click(0, 0);
@@ -416,10 +416,26 @@ test('the readout flips to the other side of the cursor near the right and botto
     t.move(x, y);
     const ask = t.messages.at(-1);
     t.reply(answer(ask, [0, 0, x, y], [0, 0, 0, x, y, 0], { length: 10, angle: 0 }));
-    return [readout.style.left, readout.style.top, readout.style.transform];
+    return [readout.style.left, readout.style.top];
   };
-  assert.deepEqual(place(500, 300), ['518px', '318px', 'translate(0, 0)']);
-  assert.deepEqual(place(990, 690), ['972px', '672px', 'translate(-100%, -100%)']);
+  const size = (w, h) => {
+    Object.defineProperty(readout, 'offsetWidth', { configurable: true, value: w });
+    Object.defineProperty(readout, 'offsetHeight', { configurable: true, value: h });
+  };
+  size(200, 80);
+  assert.deepEqual(place(500, 300), ['518px', '318px']);
+  assert.deepEqual(place(990, 690), ['772px', '592px'], 'flipped at the corner of the window');
+  // The menu's bar spans 300 to 700 across and starts 100 px above the bottom.
+  const bar = { left: 300, right: 700, top: 600, bottom: 700, width: 400, height: 100 };
+  t.elements['build-menu'].children[0].getBoundingClientRect = () => bar;
+  assert.deepEqual(place(500, 480), ['518px', '498px'], 'room for it above the bar');
+  assert.deepEqual(place(500, 500), ['518px', '402px'], 'flipped off the bar');
+  size(200, 180);
+  assert.deepEqual(place(500, 420), ['518px', '222px'], 'a taller sign flips sooner');
+  assert.deepEqual(place(290, 660), ['308px', '412px'], 'lifted clear, from beside the bar');
+  assert.deepEqual(place(720, 480), ['738px', '498px'], 'beside the bar it can go lower');
+  size(900, 80);
+  assert.deepEqual(place(500, 300), ['8px', '318px'], 'no room on either side');
 });
 
 test('angle marks are drawn as the sim sent them and cleared with the tool', async () => {
