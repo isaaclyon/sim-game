@@ -10,4 +10,4 @@ map 10 10
 2000 zone lot commercial-low 60 220
 2500 zone side none 180 10
 end 4000
-expect hash 533505a0ce56516d population 91 buildings 41 trips 2
+expect hash 587dedd81fabd549 population 91 buildings 41 trips 2

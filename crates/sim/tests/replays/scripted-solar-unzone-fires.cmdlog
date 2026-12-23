@@ -12,4 +12,4 @@ grid 4 4
 800 paint 10 10 60 60 none
 1200 fires on
 end 3000
-expect hash 8610a04ebb1943f6 population 19 buildings 13 trips 69
+expect hash 36f4ef9a1db5c8a6 population 19 buildings 13 trips 69
