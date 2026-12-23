@@ -41,11 +41,20 @@ export class DesignSender {
       this.post({ type: 'designSaved', class: cls });
       return changed;
     }
-    const [fault, strip, width, room, price, upkeep, notes, pavement] = s.design_quote(
-      msg.layout.main,
-      strips,
-    );
-    const quote = { fault, strip, width, room, price, upkeep, notes, pavement } as DesignQuote;
+    const [fault, strip, width, room, price, upkeep, notes, pavement, reach, beyond] =
+      s.design_quote(msg.layout.main, strips);
+    const quote = {
+      fault,
+      strip,
+      width,
+      room,
+      price,
+      upkeep,
+      notes,
+      pavement,
+      reach,
+      beyond,
+    } as DesignQuote;
     this.post({ type: 'designQuote', quote, revision: msg.revision });
     return false;
   }

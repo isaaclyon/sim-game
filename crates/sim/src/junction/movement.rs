@@ -19,16 +19,23 @@ const SIDE_PATIENCE_S: f32 = 40.0;
 /// An exit lane whose last car moves at least this fast, m/s, is flowing.
 const MOVING: f32 = 3.0;
 
+impl Turn {
+    /// From a road arriving with one heading to one leaving with another, radians.
+    pub(super) fn between(arriving: f32, leaving: f32) -> Self {
+        let t = wrap(leaving - arriving + PI) - PI;
+        if t.abs() < FRAC_PI_4 {
+            Self::Straight
+        } else if t < 0.0 && t > -5.0 * PI / 6.0 {
+            Self::Right
+        } else {
+            Self::Left
+        }
+    }
+}
+
 impl Junctions {
     pub fn turn(&self, from: LaneId, to: LaneId) -> Turn {
-        let t = wrap(self.departure[to as usize] - self.heading[from as usize] + PI) - PI;
-        if t.abs() < FRAC_PI_4 {
-            Turn::Straight
-        } else if t < 0.0 && t > -5.0 * PI / 6.0 {
-            Turn::Right
-        } else {
-            Turn::Left
-        }
+        Turn::between(self.heading[from as usize], self.departure[to as usize])
     }
 
     /// True if movements `a1 → b1` and `a2 → b2` through the same node can collide.

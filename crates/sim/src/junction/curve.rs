@@ -6,9 +6,9 @@
 //! where half the curve is done (`Way::end`) and starts the next one just as far along the
 //! rest (`Way::entry`): a metre driven is a metre moved on screen.
 
-use std::f32::consts::{FRAC_PI_4, PI, TAU};
+use std::f32::consts::{PI, TAU};
 
-use super::radius;
+use super::{Turn, radius};
 use crate::road::{LaneId, RoadClass, RoadNetwork};
 use crate::traffic::Track;
 
@@ -144,6 +144,7 @@ impl Curve {
         if (h1 - h0).abs() < STRAIGHT && (a.side - b.side).abs() < LEVEL {
             return None;
         }
+        let turn = Turn::between(h0, h1);
         let (before, after) = (radius(lane_len), radius(net.lane_len[b.lane as usize]));
         let from = lane_len - before;
         let p0 = net.lane_point(a.lane, from, a.side);
@@ -153,14 +154,18 @@ impl Curve {
             net.lane_heading(b.lane, after),
         );
         let angle = (h1 - h0 + PI).rem_euclid(TAU) - PI;
-        // Off a bike lane inside the road, riders go by the corner only where they turn left at a
-        // junction (`Junctions::ride`). Along a bend they keep between the cars, turning as those do.
+        // Off a bike lane inside the road, riders go by the corner only for what cars, too, call a
+        // left turn (`Junctions::ride`). Along a bend they keep between the cars, turning as those do.
         let node = net.lane_to[a.lane as usize];
         let inside = |l: LaneId| net.side(l).bike_inside;
         let own = a.rides && (inside(a.lane) || inside(b.lane));
         let along = own && net.is_joint(node);
-        let least = if own { FRAC_PI_4 } else { CORNER_FROM };
-        let corner = a.radius == 0.0 && !along && (least..CORNER_TO).contains(&angle);
+        let left = if own {
+            !along && turn == Turn::Left && (0.0..CORNER_TO).contains(&angle)
+        } else {
+            (CORNER_FROM..CORNER_TO).contains(&angle)
+        };
+        let corner = a.radius == 0.0 && left;
         let corner = corner.then(|| {
             // Clear of the cars on every road that meets there, where one has such a lane.
             let sides = || net.out_lanes(node).iter().flat_map(|&l| [l, l ^ 1]);

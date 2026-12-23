@@ -253,7 +253,9 @@ impl World {
             && self.roads.is_road_active(last / 2)
             && self.roads.lane_to[last as usize] == self.roads.lane_from[lane as usize])
             .then(|| {
-                let second = self.junctions.turn(last, lane) == Turn::Left && last ^ 1 != lane;
+                let joint = self.roads.is_joint(self.roads.lane_from[lane as usize]);
+                let left = self.junctions.turn(last, lane) == Turn::Left;
+                let second = left && last ^ 1 != lane && !joint;
                 self.leg(agent, last, lane, second)
             })
     }

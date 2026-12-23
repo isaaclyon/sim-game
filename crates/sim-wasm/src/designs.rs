@@ -30,7 +30,8 @@ impl Sim {
     /// What the sim makes of a layout of `[kind, back, width]` per strip:
     /// `[fault, strip, width, room, price, upkeep, notes, pavement]`, where fault 0 = none, strip -1 =
     /// none, room is what fits between the pavements at most, price and upkeep are per metre
-    /// (0 with a fault) and notes are `Layout::notes`, then metres of pavement on each side. See `World::design_quote`.
+    /// (0 with a fault) and notes are `Layout::notes`, then metres of pavement on each side,
+    /// the most a road may reach from its middle and how much too far the sidewalk at fault does. See `World::design_quote`.
     pub fn design_quote(&self, main: bool, strips: &[u8]) -> Vec<f32> {
         Layout::from_flat(main, strips).map_or_else(Vec::new, |l| self.world.design_quote(&l))
     }

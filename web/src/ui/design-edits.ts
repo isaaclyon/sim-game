@@ -143,7 +143,7 @@ export function freeName(name: string, taken: string[]): string {
 const metres = (m: number) => `${Math.round(m * 10) / 10}`;
 
 /** Why a design is no road; empty when it is one. */
-export function faultText({ fault, width, room }: DesignQuote): string {
+export function faultText({ fault, strip, width, room, reach, beyond }: DesignQuote): string {
   switch (fault) {
     case Fault.None:
       return '';
@@ -168,7 +168,7 @@ export function faultText({ fault, width, room }: DesignQuote): string {
     case Fault.TooManyDesigns:
       return 'This town has as many road designs as it can keep';
     case Fault.WalkTooWide:
-      return 'This sidewalk is too wide: 16 m from edge to edge at most. Narrow it or a lane';
+      return `The ${strip === 0 ? 'left' : 'right'} sidewalk ends ${metres(beyond)} m too far out: a road reaches ${metres(reach)} m to either side of its middle. Narrow it or a lane`;
     case Fault.WalkPlace:
       return 'Sidewalks belong along both edges';
   }
@@ -184,6 +184,7 @@ export function noteLines({ notes }: DesignQuote): string[] {
     [Note.BikesOneSide, '− Riders have a lane one way only'],
     [Note.BikesInside, '− Cars from the lanes outside a bike lane cross it when they turn'],
     [Note.Wide, '− As wide as a main road: replacing a street can demolish buildings beside it'],
+    [Note.Wider, '− Wider than a street: replacing one can demolish buildings beside it'],
     [
       Note.Uneven,
       'Its sides differ: draw it the way ↑ points, or use Upgrade on it again to turn it round',

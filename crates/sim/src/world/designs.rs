@@ -117,6 +117,11 @@ impl World {
             price / 100.0,
             f32::from(notes),
             layout.pavement_m(),
+            Layout::reach_m(),
+            match fault {
+                Some((Fault::WalkTooWide, Some(i))) => layout.beyond_m(i),
+                _ => 0.0,
+            },
         ]
     }
 

@@ -60,10 +60,7 @@ impl Junctions {
         let mut paths = ways().filter_map(|(from, to)| self.ride(net, from, to, false).path);
         paths.any(|path| {
             ways().any(|(from, to)| {
-                Track::of(net, from).any(|a| {
-                    let start = self.chord_start(a);
-                    Track::of(net, to).any(|b| Self::cuts(path, start, self.chord_end(b)))
-                })
+                Track::of(net, from).any(|a| Track::of(net, to).any(|b| self.cuts(net, path, a, b)))
             })
         })
     }
@@ -98,10 +95,15 @@ impl Junctions {
     }
 
     /// Whether a car from `from` to `to` drives over a rider's way through the junction.
-    fn cuts([start, end]: [f32; 2], from: f32, to: f32) -> bool {
+    fn cuts(&self, net: &RoadNetwork, [start, end]: [f32; 2], from: Track, to: Track) -> bool {
+        let mut out = self.chord_end(to);
+        if to.lane == reverse(from.lane) {
+            // Turning round, it swings out over the whole of the road.
+            out -= ANGLE_PER_M * net.side(to.lane).corner_m();
+        }
         let arc = wrap(end - start);
         let inside = |x: f32| wrap(x - start) < arc;
-        inside(from) != inside(to)
+        inside(self.chord_start(from)) != inside(out)
     }
 
     /// The arms of the junction that `leg` goes across.
@@ -179,14 +181,14 @@ impl Junctions {
         {
             let over = |from: Track, b: AgentId| {
                 let to = self.next_track(net, traffic, agents, b, dt);
-                to.is_some_and(|to| Self::cuts(path, self.chord_start(from), self.chord_end(to)))
+                to.is_some_and(|to| self.cuts(net, path, from, to))
             };
             if self.car_first(net, traffic, agents, node, over, waited, dt) {
                 return StepOff::Wait;
             }
             let taken = self.crossings[node as usize].iter().any(|c| {
                 let [from, to] = c.ends();
-                Self::cuts(path, self.chord_start(from), self.chord_end(to))
+                self.cuts(net, path, from, to)
                     && (c.until > tick || under_way(net, traffic, agents, [from, to]))
             });
             if taken {
@@ -260,9 +262,8 @@ impl Junctions {
         to: Track,
     ) -> Option<Verdict> {
         let node = net.lane_to[from.lane as usize];
-        let (start, end) = (self.chord_start(from), self.chord_end(to));
         let crossed =
-            (self.ridden.iter()).any(|&(n, path)| n == node && Self::cuts(path, start, end));
+            (self.ridden.iter()).any(|&(n, path)| n == node && self.cuts(net, path, from, to));
         crossed.then(|| self.give_way(node, from.lane, to.lane))
     }
 

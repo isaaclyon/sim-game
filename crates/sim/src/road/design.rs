@@ -16,7 +16,7 @@ pub const MAX_STRIPS: usize = 16;
 
 /// Cars go one way only.
 pub const NOTE_ONE_WAY: u16 = 1;
-/// It needs the room of a main road: buildings beside a street it replaces may have to go.
+/// It needs as much ground as a main road: buildings beside a street it replaces may have to go.
 pub const NOTE_WIDE: u16 = 2;
 /// Has a median or barrier, which changes nothing but the look.
 pub const NOTE_LOOKS: u16 = 4;
@@ -27,6 +27,8 @@ pub const NOTE_BIKES_ONE_SIDE: u16 = 32;
 pub const NOTE_SINGLE_FILE: u16 = 64;
 /// A bike lane has lanes for cars or buses outside it, which cross it at junctions.
 pub const NOTE_BIKES_INSIDE: u16 = 256;
+/// It needs more ground than a street, but less than a main road.
+pub const NOTE_WIDER: u16 = 512;
 /// The sides differ, so the way it is drawn matters.
 pub const NOTE_UNEVEN: u16 = 128;
 
@@ -202,11 +204,13 @@ impl Layout {
         let f = self.facts();
         let has = |kind| self.strips.iter().any(|s| s.kind == kind);
         let sides = f.section.sides;
+        let full = f.section.kerb_m() >= Self::reach_m();
         let car = |p: &&Place| p.kind == StripKind::Car;
         let cars = |s: &Side| s.tracks().iter().filter(car).count();
         [
             (f.section.is_one_way(), NOTE_ONE_WAY),
-            (f.section.is_wide(), NOTE_WIDE),
+            (f.section.is_wide() && full, NOTE_WIDE),
+            (f.section.is_wide() && !full, NOTE_WIDER),
             (
                 has(StripKind::Median) || has(StripKind::Barrier),
                 NOTE_LOOKS,
@@ -304,14 +308,21 @@ impl Layout {
         if self.width_dm() > WIDE_DM {
             return Err((Fault::TooWide, None));
         }
-        let room = (WIDE_KERB / 10) as u32 - self.width_dm() / 2;
-        if let Some(i) = (0..=last).find(|&i| {
-            let s = self.strips[i];
-            walks(&s) && u32::from(s.width) > room
-        }) {
-            return at(Fault::WalkTooWide, i);
+        match (0..=last).find(|&i| walks(&self.strips[i]) && self.beyond_m(i) > 0.0) {
+            Some(i) => at(Fault::WalkTooWide, i),
+            None => Ok(()),
         }
-        Ok(())
+    }
+
+    /// How far from its middle a road may reach, metres.
+    pub(crate) fn reach_m() -> f32 {
+        f32::from(WIDE_KERB) / 100.0
+    }
+
+    /// How much too far out sidewalk `i` reaches, metres; 0 if it fits.
+    pub(crate) fn beyond_m(&self, i: usize) -> f32 {
+        let out = self.width_dm() * 5 + 10 * u32::from(self.strips[i].width);
+        out.saturating_sub(WIDE_KERB as u32) as f32 / 100.0
     }
 
     fn facts(&self) -> Facts {

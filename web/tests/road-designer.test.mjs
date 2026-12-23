@@ -89,7 +89,18 @@ test('names say what a road has and never repeat', () => {
 });
 
 const quote = (fault, more = {}) => ({
-  ...{ fault, strip: null, width: 8, room: 12, price: 18, upkeep: 0.18, notes: 0, pavement: 2 },
+  ...{
+    fault,
+    strip: null,
+    width: 8,
+    room: 12,
+    price: 18,
+    upkeep: 0.18,
+    notes: 0,
+    pavement: 2,
+    reach: 8,
+    beyond: 0,
+  },
   ...more,
 });
 const pack = (main, hidden, strips) =>
@@ -123,6 +134,8 @@ test('a design is composed, refused, saved and drawn, and stands on the road boa
   const save = t.elements['design-save'];
   assert.ok(save.disabled);
   assert.match(screen.textContent, /Too wide: 12\.4 of 12 m/);
+  answer(quote(13, { strip: 0, beyond: 2 }));
+  assert.match(screen.textContent, /left sidewalk ends 2 m too far out: a road reaches 8 m/);
   answer(quote(0));
   assert.ok(!save.disabled);
   assert.match(screen.textContent, /\$18\.00 a metre/);

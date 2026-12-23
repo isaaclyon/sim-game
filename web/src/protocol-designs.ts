@@ -79,6 +79,7 @@ export const Note = {
   SingleFile: 64,
   Uneven: 128,
   BikesInside: 256,
+  Wider: 512,
 } as const;
 
 export interface DesignQuote {
@@ -95,6 +96,9 @@ export interface DesignQuote {
   notes: number;
   /** Metres of pavement on each side of a layout without sidewalk strips. */
   pavement: number;
+  /** Metres a road may reach from its middle, and how much farther the sidewalk at fault does. */
+  reach: number;
+  beyond: number;
 }
 
 export type DesignCommand =

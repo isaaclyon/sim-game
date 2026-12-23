@@ -3,6 +3,7 @@ use super::crossings::run_over;
 use super::*;
 use crate::junction::Along;
 use crate::road::Layout;
+use std::f32::consts::FRAC_PI_2;
 
 const CAR: u8 = 0;
 const BIKE: u8 = 2;
@@ -112,6 +113,43 @@ fn cars_do_not_drive_over_riders_where_roads_differ() {
         }
     }
     assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// Through a junction, onto a road that bears left by anything from a slight bend to a turn.
+#[test]
+fn riders_bear_left_at_a_junction_without_crossing_cars_unseen() {
+    for (main, strips) in [(false, BY_MEDIAN), (true, BETWEEN), (false, KERBED)] {
+        for degrees in (20..=60).step_by(5) {
+            let mut net = RoadNetwork::default();
+            let centre = net.add_node(0.0, 0.0);
+            let ahead = (degrees as f32).to_radians();
+            let west = net.add_node(-120.0, 0.0);
+            assert!(net.add_road(west, centre, RoadClass::Street));
+            for angle in [ahead, -FRAC_PI_2] {
+                let end = net.add_node(120.0 * angle.cos(), 120.0 * angle.sin());
+                assert!(net.add_road(centre, end, RoadClass::Street));
+            }
+            net.rebuild_adjacency();
+            let mut w = World::new(Config::default(), net, Rng::new(4));
+            w.treasury.balance = 10_000_000;
+            w.sync_roads();
+            let class = define(&mut w, main, strips);
+            mix(&mut w, &[class]);
+            w.spawn_agents(80);
+            let (mut hits, mut near) = (0, 0);
+            for tick in 0..8_000 {
+                if tick % 40 == 0 {
+                    crossings::send(&mut w, vec![0, 2], 60.0, true);
+                }
+                w.tick();
+                let (now, people) = crossings::overlaps(&w);
+                hits += now;
+                near += people;
+            }
+            assert!(near > 1_000, "{degrees} degrees: {near} near");
+            assert!(hits <= 4, "{degrees} degrees, {strips:?}: {hits} hits");
+        }
+    }
 }
 
 /// Along right-angled bends, both ways, cars and riders side by side.

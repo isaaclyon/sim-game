@@ -187,3 +187,16 @@ fn sidewalks_have_widths_of_their_own() {
     assert_eq!(price("s20 C28 c30 s20"), price("C28 c30"));
     assert_eq!(price("s20 C28 c30 s44"), price("C28 c30") + 6.0);
 }
+
+/// Only a design with a main road's ground says so, and one too wide says by how much.
+#[test]
+fn a_design_says_how_much_ground_it_takes() {
+    let wide = |s: &str| layout(false, s).notes() & (NOTE_WIDE | NOTE_WIDER);
+    assert_eq!(wide("s20 C40 c40 s20"), 0);
+    assert_eq!(wide("s20 C40 c40 s28"), NOTE_WIDER);
+    assert_eq!(wide("s20 C40 c40 s40"), NOTE_WIDE);
+    assert_eq!(wide("C40 c42"), NOTE_WIDE);
+    let l = layout(false, "s20 C40 c40 s60");
+    assert_eq!(l.check(), Err((Fault::WalkTooWide, Some(3))));
+    assert_eq!((l.beyond_m(3), l.beyond_m(0)), (2.0, 0.0));
+}
