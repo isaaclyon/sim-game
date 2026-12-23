@@ -8,6 +8,7 @@ use super::{
     cross, intersects, left_of, sub, unit,
 };
 use crate::geometry::Point;
+use crate::land::Land;
 use crate::lot::Lots;
 use crate::poly::{self, Ring};
 use crate::road::{LaneId, RoadId};
@@ -95,11 +96,12 @@ impl Blocks {
         &self,
         i: usize,
         grid: &ZoneGrid,
+        ground: &Land,
         existing: &Lots,
         seed: u64,
     ) -> Vec<LotPlan> {
         let roads = self.roads_near(self.rect[i]);
-        let pieces = self.pieces(i, &roads, grid);
+        let pieces = self.pieces(i, &roads, grid, ground);
         let pieces = self.split_rows(pieces, &roads, grid, existing);
         grouping::coalesce(pieces, grid, existing, seed)
             .iter()
@@ -108,9 +110,15 @@ impl Blocks {
     }
 
     /// The strips `cut` starts from, each with its cells, before any join or split.
-    pub(super) fn pieces(&self, i: usize, roads: &[RoadId], grid: &ZoneGrid) -> Vec<Piece> {
+    pub(super) fn pieces(
+        &self,
+        i: usize,
+        roads: &[RoadId],
+        grid: &ZoneGrid,
+        ground: &Land,
+    ) -> Vec<Piece> {
         let rect = self.rect[i];
-        let land = self.land(i, roads);
+        let land = self.land(i, roads, ground);
         if land.is_empty() {
             return Vec::new();
         }
@@ -148,6 +156,11 @@ impl Blocks {
             let edges = self.edges(lane, &flanks);
             let offsets = self.offsets(lane, &rivals, &edges, &flanks);
             for k in 0..edges.len() - 1 {
+                // Nothing fronts a bridge (ADR 0074).
+                let (front, _) = self.point_at(road, (edges[k] + edges[k + 1]) / 2.0);
+                if ground.needs_bridge(front) {
+                    continue;
+                }
                 let ribbon = self.ribbon(lane, &edges, k, &offsets, &flanks);
                 let rr = poly::bounds(&ribbon);
                 let mut pieces = poly::intersect(&[ribbon], &land);
@@ -217,14 +230,16 @@ impl Blocks {
         lots
     }
 
-    /// Block `i`'s land off the roads: its outline without road strips and the blocks inside it.
-    fn land(&self, i: usize, roads: &[RoadId]) -> Vec<Ring> {
+    /// Block `i`'s land off the roads: its outline without road strips, the blocks inside
+    /// it and the river.
+    fn land(&self, i: usize, roads: &[RoadId], ground: &Land) -> Vec<Ring> {
         let outline = poly::ring(self.outline(i).iter().copied());
         let mut clip: Vec<Ring> = self
             .nested(i)
             .into_iter()
             .map(|j| poly::ring(self.outline(j).iter().copied()))
             .collect();
+        clip.extend_from_slice(ground.river_in(self.rect[i]));
         // Just under half a road, so cells exactly `ROAD_HALF_WIDTH` away stay on the land.
         let h = ROAD_HALF_WIDTH - 0.01;
         for &r in roads {

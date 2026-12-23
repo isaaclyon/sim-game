@@ -1,0 +1,53 @@
+// Sends the river once per city, and the roads and their bridges when they change (ADR 0074).
+// Worker side: only passes on the WASM answers.
+import { Sim } from './pkg/sim_wasm';
+import type { BridgeDraft, FromWorker, LandRefusal } from './protocol';
+
+type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
+type Bounds = [number, number, number, number];
+/** The game's maps, in blocks each way. */
+const MAP = 60;
+
+export class LandSender {
+  private readonly post: Post;
+  private landSent = false;
+  private roads = -1;
+
+  constructor(post: Post) {
+    this.post = post;
+  }
+
+  /** Another city: send everything again. */
+  reset() {
+    this.landSent = false;
+    this.roads = -1;
+  }
+
+  sendIfChanged(s: Sim) {
+    if (!this.landSent) {
+      this.landSent = true;
+      const river = s.river_outline();
+      this.post({ type: 'land', river }, [river.buffer]);
+    }
+    const version = s.roads_version();
+    if (version === this.roads) return;
+    this.roads = version;
+    const segments = s.road_segments();
+    const bridges = s.bridges();
+    const bounds = [...s.bounds()] as Bounds;
+    this.post({ type: 'roads', segments, bridges, bounds }, [segments.buffer, bridges.buffer]);
+  }
+
+  preview(seed: number) {
+    const d = Sim.river_preview(seed, MAP, MAP);
+    const river = d.slice(4);
+    const bounds = [...d.subarray(0, 4)] as Bounds;
+    this.post({ type: 'riverPreview', seed, river, bounds }, [river.buffer]);
+  }
+}
+
+/** What the land makes of the road through raw draft points. */
+export function bridgeDraft(sim: Sim | undefined, raw: Float32Array, cls: number): BridgeDraft {
+  const d = sim?.draft_bridges(raw, cls) ?? new Float32Array(2);
+  return { refusal: (d[0] ?? 0) as LandRefusal, cost: d[1] ?? 0, bridges: d.slice(2) };
+}

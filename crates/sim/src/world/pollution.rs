@@ -84,7 +84,16 @@ impl World {
         for (total, boost) in src.boost.iter_mut().zip(self.street_boosts()) {
             *total += boost;
         }
+        for (total, boost) in src.boost.iter_mut().zip(&self.shore) {
+            *total += boost;
+        }
         src
+    }
+
+    /// Land value as it stands, before the first update.
+    pub(super) fn value_land(&mut self) {
+        let src = self.pollution_sources();
+        self.pollution.derive(&src);
     }
 
     fn road_sources(&self, src: &mut Sources) {

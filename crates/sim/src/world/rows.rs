@@ -25,7 +25,7 @@ impl World {
         else {
             return false;
         };
-        let mut strips = self.blocks.strips(block, &self.zones);
+        let mut strips = self.blocks.strips(block, &self.zones, &self.land);
         strips.retain(|s| s.cells.iter().any(|&c| self.lots.owner(c) == Some(lot)));
         let gone = if narrow {
             // One of several houses in its strip: the strip is cut whole once all are gone.

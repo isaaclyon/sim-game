@@ -4,6 +4,8 @@ import { Sim } from './pkg/sim_wasm';
 import type { CityStatus, ToWorker } from './protocol';
 
 type Options = Extract<ToWorker, { type: 'init' }>;
+/** What a fresh city stands on (ADR 0074). */
+type Place = Pick<Options, 'seed' | 'river'>;
 const AUTOSAVE_MS = 60_000;
 
 export class CitySession {
@@ -65,7 +67,7 @@ export class CitySession {
     if (options.test) this.storage.useTestCity?.();
     const loading = this.run(async () => {
       const record = await this.storage.read();
-      const sim = record ? Sim.load(record.bytes) : this.create();
+      const sim = record ? Sim.load(record.bytes) : this.create(options);
       this.sim = sim;
       this.revision = record ? 0 : 1;
       this.savedRevision = 0;
@@ -79,12 +81,15 @@ export class CitySession {
     return loading;
   }
 
-  private create() {
+  private create({ seed, river }: Place) {
     const options = this.options;
     if (!options) throw new Error('The game is still starting.');
+    const { cols, rows } = options;
     const sim = options.grid
-      ? new Sim(options.seed, options.cols, options.rows)
-      : Sim.empty(options.seed, options.cols, options.rows);
+      ? new Sim(seed, cols, rows)
+      : river
+        ? Sim.river(seed, cols, rows)
+        : Sim.empty(seed, cols, rows);
     sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
     if (options.test) sim.unlock_all();
     if (options.agents > 0) sim.spawn_agents(options.agents);
@@ -159,11 +164,11 @@ export class CitySession {
   }
 
   /** The UI obtains confirmation before sending this request. */
-  newCity() {
+  newCity(place: Place) {
     if (!this.options) return this.queue;
     this.ready = false;
     return this.run(async () => {
-      const next = this.create();
+      const next = this.create(place);
       this.replace(next, 1);
       await this.persist(next, true);
     }, 'Could not save the new city. Your previous stored city is unchanged; try Save city again');

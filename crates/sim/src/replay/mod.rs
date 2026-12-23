@@ -92,6 +92,8 @@ pub enum Start {
     Grid,
     /// `World::empty`: no roads. The game.
     Map,
+    /// `World::river`: no roads, beside the river the seed makes (ADR 0074). The game.
+    River,
 }
 
 /// A session from a fresh world, as replayable commands.
@@ -167,6 +169,14 @@ impl CommandLog {
         }
     }
 
+    /// A log starting from an empty map with a river.
+    pub fn river(seed: u64, cols: u32, rows: u32) -> Self {
+        Self {
+            start: Start::River,
+            ..Self::new(seed, cols, rows)
+        }
+    }
+
     /// The fresh world this log starts from: the game's default configuration and this seed.
     pub fn world(&self) -> World {
         let cfg = Config {
@@ -176,6 +186,7 @@ impl CommandLog {
         match self.start {
             Start::Grid => World::generate(cfg, self.cols, self.rows),
             Start::Map => World::empty(cfg, self.cols, self.rows),
+            Start::River => World::river(cfg, self.cols, self.rows),
         }
     }
 
@@ -225,6 +236,7 @@ impl fmt::Display for CommandLog {
         let start = match self.start {
             Start::Grid => "grid",
             Start::Map => "map",
+            Start::River => "river",
         };
         writeln!(f, "{start} {} {}", self.cols, self.rows)?;
         for (tick, cmd) in &self.commands {

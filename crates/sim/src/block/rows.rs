@@ -2,6 +2,7 @@
 
 use super::{Blocks, LOT_WIDTH, LotPlan, dist, left_of, lerp, sub, unit};
 use crate::geometry::{Point, project};
+use crate::land::Land;
 use crate::lot::Lots;
 use crate::poly::{self, Ring};
 use crate::road::RoadId;
@@ -77,9 +78,9 @@ impl Blocks {
     }
 
     /// The strips of block `i`, for telling whether its lots still suit their zone.
-    pub(crate) fn strips(&self, i: usize, grid: &ZoneGrid) -> Vec<Strip> {
+    pub(crate) fn strips(&self, i: usize, grid: &ZoneGrid, ground: &Land) -> Vec<Strip> {
         let roads = self.roads_near(self.rect[i]);
-        self.pieces(i, &roads, grid)
+        self.pieces(i, &roads, grid, ground)
             .into_iter()
             .map(|p| Strip {
                 row: wants_row(&p, grid) && self.row(&p, &roads, grid).len() > 1,

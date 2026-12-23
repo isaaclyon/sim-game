@@ -6,17 +6,22 @@ import type { SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from './clearance.ts';
 import { hills } from './hills.ts';
 import { type Field, Land } from './land.ts';
+import { River } from './river.ts';
+import { riverMeshes } from './river-bed.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
 import { avenueTrees, Forest, promenadeTrees, streetTrees, wildTrees } from './trees.ts';
 
 /** Wild trees and fields keep this far from asphalt: a sidewalk plus a verge. */
 const WILD_MARGIN = 5;
+/** Street trees root in the ground, clear of the river and the ends of bridges. */
+const BANK_MARGIN = 12;
 const GROUND_CELL = 40;
 
 export class Scenery {
   readonly group = new THREE.Group();
   private readonly clearance: Clearance;
   private land?: Land;
+  private river: River | null = null;
   private reach = 0;
   private wild: Float64Array = new Float64Array();
   private fields?: THREE.Mesh;
@@ -29,10 +34,16 @@ export class Scenery {
 
   /**
    * Lays out the land once, over `[x0, y0, x1, y1]` in sim metres, with hills for `reach`
-   * metres beyond. The river and lake are placed from the extent alone.
+   * metres beyond. A flat map's river and lake are placed from the extent alone.
    */
   setExtent(extent: [number, number, number, number], reach: number) {
     this.rebuild(extent, reach);
+  }
+
+  /** The sim's river, as in the `land` message; empty for a flat map. Call before `setExtent`. */
+  setRiver(rings: Float32Array): River | null {
+    this.river = rings.length ? new River(rings) : null;
+    return this.river;
   }
 
   private rebuild(extent: [number, number, number, number], reach: number, forest?: Forest) {
@@ -49,14 +60,15 @@ export class Scenery {
     for (const material of materials) material.dispose();
     this.group.clear();
     this.reach = reach;
-    const land = new Land(extent);
+    const land = new Land(extent, this.river);
     this.land = land;
     this.group.add(hills(land, reach, -11));
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
     // Flat layers share the ground plane: no depth writes, drawn in this order before
     // anything else, so roads and the zone overlay cover them.
     this.group.add(flat(groundGeometry(land, GROUND_CELL), groundMaterial(), -10));
-    this.group.add(flat(waterGeometry(land, reach), material, -9));
+    if (land.river) this.group.add(...riverMeshes(land.river, reach, -9));
+    else this.group.add(flat(waterGeometry(land, reach), material, -9));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -106,7 +118,11 @@ export class Scenery {
     this.fields.geometry = fieldsGeometry(fields);
     dropArraysOnUpload(this.fields.geometry);
     this.trees.index(
-      [...avenueTrees(c.segments, c), ...promenadeTrees(c.segments), ...streetTrees(c.segments, c)],
+      [
+        ...avenueTrees(c.segments, c),
+        ...promenadeTrees(c.segments),
+        ...streetTrees(c.segments, c),
+      ].filter(({ x, y }) => !this.river || this.river.distance(x, y) > BANK_MARGIN),
       this.wild,
       open,
     );

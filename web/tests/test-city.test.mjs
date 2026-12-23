@@ -33,7 +33,7 @@ test('a test city starts unlocked and never opens the player’s save', async ()
     assert.equal(stats.era, flag ? Era.Town : Era.Village);
     if (!flag) continue;
     assert.ok(stats.balance > 90_000_000);
-    await w.send({ type: 'newCity' });
+    await w.send({ type: 'newCity', river: false, seed: 1 });
     await w.send({ type: 'buildRoad', id: 2, points, class: 1 });
     const again = w.messages.findLast((m) => m.type === 'buildResult');
     assert.equal(again.success, true, 'a new test city is unlocked too');
