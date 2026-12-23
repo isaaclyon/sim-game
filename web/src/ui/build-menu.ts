@@ -75,6 +75,7 @@ export class BuildMenu {
   private readonly categoryButtons = new Map<string, HTMLElement>();
   private readonly boards = new Map<string, HTMLElement>();
   /** Figures such as the power used, by category, on the row over the open board. */
+  private readonly overBoard = h('div', { class: 'over-board', hidden: true });
   private readonly figures = new Map<string, HTMLElement>();
   /** Yellow diamonds on a category or group, with the items they stand for. */
   private readonly needs: { mark: HTMLElement; items: string[] }[] = [];
@@ -121,8 +122,9 @@ export class BuildMenu {
       const figure = c.figure && document.getElementById(c.figure);
       if (figure) this.figures.set(c.id, figure);
     }
+    this.overBoard.append(this.find.button, ...this.figures.values());
     root.append(
-      h('div', { class: 'over-board' }, this.find.button, ...this.figures.values()),
+      this.overBoard,
       ...this.categories.map((c) => this.board(c)),
       this.strip.el,
       this.bar,
@@ -246,6 +248,7 @@ export class BuildMenu {
     }
     for (const [id, board] of this.boards) board.hidden = id !== this.open || !this.unfolded;
     this.find.button.hidden = this.open === null || !this.unfolded;
+    this.overBoard.hidden = this.find.button.hidden;
     for (const [id, el] of this.figures) el.hidden = id !== this.open || !this.unfolded;
     for (const { item, button } of this.items) press(button, sameTool(item.tool, s.tool));
     const using = this.categoryOf(s.tool);
