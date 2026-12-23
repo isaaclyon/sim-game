@@ -80,7 +80,7 @@ impl Along {
     /// On a bike (ADR 0070).
     pub fn riding(net: &RoadNetwork, lane: LaneId) -> Self {
         let side = match net.lane_class(lane) {
-            RoadClass::Main => MAIN_BIKE_OFFSET,
+            RoadClass::Main | RoadClass::BusLanes => MAIN_BIKE_OFFSET,
             RoadClass::Pedestrian => 1.0,
             _ => BIKE_OFFSET,
         };
@@ -95,7 +95,7 @@ impl Along {
     /// over their half (ADR 0068).
     pub fn walking(net: &RoadNetwork, lane: LaneId, who: u32) -> Self {
         let side = match net.lane_class(lane) {
-            RoadClass::Main => MAIN_SIDEWALK_OFFSET,
+            RoadClass::Main | RoadClass::BusLanes => MAIN_SIDEWALK_OFFSET,
             RoadClass::Pedestrian => 1.4 + (who % 7) as f32 * 0.6,
             _ => SIDEWALK_OFFSET,
         };

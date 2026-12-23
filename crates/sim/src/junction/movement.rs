@@ -190,7 +190,9 @@ impl Junctions {
                 && b_waited > waited
                 && self.light(node, other, self.turn(other, b_next)) != Light::Red;
             // Side by side on one approach, the car that keeps its track goes first.
-            let yields = if other == lane {
+            let yields = if other == lane && to == b_to && net.keeps_kerb(next) {
+                b_waited > waited // Into the one lane beside a bus lane they take turns.
+            } else if other == lane {
                 from.inner != to.inner && beside.inner == b_to.inner
             } else {
                 self.must_yield(net, node, (lane, turn, light), (other, b_next))

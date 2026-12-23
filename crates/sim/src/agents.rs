@@ -77,6 +77,9 @@ pub struct Agents {
     /// the road (ADR 0069), infinite for everyone else. Derived: `World::ensure_transit`.
     #[serde(skip)]
     pub halt: Vec<f32>,
+    /// A bus or fire truck: it drives in bus lanes, and cars do not (ADR 0077). Derived.
+    #[serde(skip)]
+    pub kerb: Vec<bool>,
 }
 
 impl Agents {
@@ -143,6 +146,7 @@ impl Agents {
         self.came_inner.push(false);
         self.walk_end.push(0.0);
         self.halt.push(f32::INFINITY);
+        self.kerb.push(false);
         (self.state.len() - 1) as AgentId
     }
 }

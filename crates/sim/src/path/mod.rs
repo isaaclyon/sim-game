@@ -6,7 +6,8 @@
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-use crate::road::{LaneId, MAIN_SPEED, NodeId, RoadClass, RoadNetwork};
+use crate::road::{LaneId, MAIN_SPEED, NodeId, RoadNetwork};
+use crate::traffic::Track;
 
 mod cost;
 mod rejoin;
@@ -63,7 +64,7 @@ impl Costs<'_> {
             let unit = (crate::rng::mix(driver, u64::from(lane)) >> 40) as f32 / (1 << 24) as f32;
             time *= 1.0 + ROUTE_NOISE * unit;
         }
-        let tracks = if self.net.has_inner(lane) { 2.0 } else { 1.0 };
+        let tracks = Track::open_to(self.net, lane, false).count() as f32;
         time + self.delay.get(l).unwrap_or(&0.0) / tracks * cost::still_there(g)
     }
 
@@ -305,7 +306,7 @@ impl Pathfinder {
                 if drive && !net.drives(lane) {
                     continue;
                 }
-                if main_only && net.lane_class(lane) != RoadClass::Main {
+                if main_only && !net.lane_class(lane).is_main() {
                     continue;
                 }
                 let l = lane as usize;

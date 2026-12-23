@@ -51,6 +51,17 @@ impl Track {
         let inner = net.has_inner(lane).then_some(Self::inner(lane));
         std::iter::once(Self::outer(lane)).chain(inner)
     }
+
+    /// The tracks of `lane` that a car may drive onto or, if `kerb`, a bus or fire truck: on a
+    /// road with bus lanes each has its own (ADR 0077).
+    pub fn open_to(
+        net: &RoadNetwork,
+        lane: LaneId,
+        kerb: bool,
+    ) -> impl Iterator<Item = Self> + use<> {
+        let split = net.keeps_kerb(lane);
+        Self::of(net, lane).filter(move |t| !split || t.inner != kerb)
+    }
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -141,6 +152,16 @@ impl Traffic {
             .filter_map(move |side| side.get(lane as usize))
             .flatten()
             .copied()
+    }
+
+    /// The cars on `lane` in the tracks open to a car or, if `kerb`, to a bus.
+    pub fn sharing<'a>(
+        &'a self,
+        net: &RoadNetwork,
+        lane: LaneId,
+        kerb: bool,
+    ) -> impl Iterator<Item = AgentId> + use<'a> {
+        Track::open_to(net, lane, kerb).flat_map(|t| self.queue(t).iter().copied())
     }
 
     /// Takes driving `agent` off its lane, wherever it is in the queue.

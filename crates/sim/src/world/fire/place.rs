@@ -148,5 +148,6 @@ impl World {
         f.truck_station.push(s);
         f.truck_task.push(Task::Home);
         f.mark_truck(agent);
+        self.agents.kerb[agent as usize] = true;
     }
 }

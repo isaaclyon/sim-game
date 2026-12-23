@@ -2,11 +2,13 @@
 // tinted by the services their building lacks; the schools view lives in `school-view.ts`. Display only: the sim owns every number. The
 // pollution views and plain haze stay in `pollution-overlay.ts`; `DataOverlays` picks between
 // them by the Views list's ground overlay.
+
 import * as THREE from 'three';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
-import { Gap, RoadClass, TRAFFIC_STRIDE } from './protocol.ts';
+import { Gap, TRAFFIC_STRIDE } from './protocol.ts';
+import { isMain } from './road-widths.ts';
 import { SchoolView } from './school-view.ts';
 import type { PollutionView } from './ui/views.ts';
 
@@ -137,7 +139,7 @@ export class DataOverlays {
     const quads = new Triangles();
     for (let i = 0; i < segments.length; i += TRAFFIC_STRIDE) {
       const [ax, ay, bx, by, cls, road] = segments.subarray(i, i + 6);
-      const half = cls === RoadClass.Main ? HALF.main : HALF.street;
+      const half = isMain(cls) ? HALF.main : HALF.street;
       quads.segment(ax, ay, bx, by, half, jamColor(this.jams.get(road) ?? 0));
     }
     quads.upload(this.traffic);

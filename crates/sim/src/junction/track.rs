@@ -47,7 +47,8 @@ impl Junctions {
 
     /// The track of `lane` that `agent` wants, given where it goes after it: inner to turn
     /// left, outer to turn right, and to go straight on or stop the emptier one, with a bias for
-    /// the `current` track of a car already on a main road.
+    /// the `current` track of a car already on a main road. `kerb` is for buses and fire trucks
+    /// (`Track::open_to`).
     pub(crate) fn wanted_track(
         &self,
         net: &RoadNetwork,
@@ -55,9 +56,11 @@ impl Junctions {
         lane: LaneId,
         after: Option<LaneId>,
         current: Option<bool>,
+        kerb: bool,
     ) -> Track {
-        if !net.has_inner(lane) {
-            return Track::outer(lane);
+        let mut open = Track::open_to(net, lane, kerb);
+        if let (Some(only), None) = (open.next(), open.next()) {
+            return only;
         }
         let inner = match after.map(|next| self.turn(lane, next)) {
             Some(Turn::Left) => true,
@@ -87,15 +90,17 @@ impl Junctions {
         let a = agent as usize;
         let [next, after] = agents.next_lanes(agent);
         let next = next?;
-        if !net.has_inner(next) {
-            return Some(Track::outer(next));
+        let kerb = agents.kerb[a];
+        let mut open = Track::open_to(net, next, kerb);
+        if let (Some(only), None) = (open.next(), open.next()) {
+            return Some(only);
         }
         // A bus stops at the kerb (ADR 0069).
         if after.is_none() && agents.halt[a].is_finite() {
             return Some(Track::outer(next));
         }
         let current = net.has_inner(agents.lane[a]).then_some(agents.inner[a]);
-        let want = self.wanted_track(net, traffic, next, after, current);
+        let want = self.wanted_track(net, traffic, next, after, current, kerb);
         let other = Track {
             inner: !want.inner,
             ..want
@@ -106,15 +111,17 @@ impl Junctions {
         Some(if give_up { other } else { want })
     }
 
-    /// Whether any track of `lane` is `exit_clear`.
+    /// Whether any track of `lane` that cars, or buses and fire trucks if `kerb`, may use is
+    /// `exit_clear`.
     pub fn lane_clear(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
         agents: &Agents,
         lane: LaneId,
+        kerb: bool,
     ) -> bool {
-        Track::of(net, lane).any(|t| self.exit_clear(net, traffic, agents, t))
+        Track::open_to(net, lane, kerb).any(|t| self.exit_clear(net, traffic, agents, t))
     }
 
     /// Reservations on an inner track, `(node, index, [from, to])`, for a save.

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::f32::consts::{PI, TAU};
 
 use crate::agents::{AgentId, Agents};
-use crate::road::{LaneId, NodeId, RoadClass, RoadNetwork};
+use crate::road::{LaneId, NodeId, RoadNetwork};
 use crate::traffic::Track;
 
 mod curve;
@@ -194,7 +194,7 @@ impl Junctions {
             .collect();
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
         let side = |l: usize| {
-            if net.lane_class(l as LaneId) == RoadClass::Main {
+            if net.lane_class(l as LaneId).is_main() {
                 OUTER_ANGLE
             } else {
                 LANE_ANGLE
@@ -215,7 +215,7 @@ impl Junctions {
         self.control = (0..nodes as NodeId)
             .map(|n| {
                 let out = net.out_lanes(n);
-                let avenue = out.iter().any(|&l| net.lane_class(l) == RoadClass::Main);
+                let avenue = out.iter().any(|&l| net.lane_class(l).is_main());
                 match out.len() {
                     0..=2 => Control::None,
                     3 => Control::Priority,

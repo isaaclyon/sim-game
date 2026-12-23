@@ -5,10 +5,9 @@
 // Distances run along a road from the meeting point outward, offsets to its left looking out,
 // so cars driving up to the junction are on the positive side.
 import { endKey, isCorner, type RoadEnd, roadEnds } from './road-bends.ts';
-import { roadHalfWidth } from './road-widths.ts';
+import { isMain, roadHalfWidth } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
-const MAIN = 1;
 const ALLEY = 2;
 const PEDESTRIAN = 6;
 
@@ -90,7 +89,7 @@ export function junctions(segments: Float32Array): Junction[] {
     const comma = key.indexOf(',');
     const [x, z] = [Number(key.slice(0, comma)), Number(key.slice(comma + 1))];
     const arms = at.map((e) => arm(segments, ends, e)).sort((a, b) => a.angle - b.angle);
-    const lit = arms.length >= 4 && arms.some((a) => a.cls === MAIN);
+    const lit = arms.length >= 4 && arms.some((a) => isMain(a.cls));
     const walks = lit ? cornersOf(arms, WALK_OFFSET) : null;
     out.push({ x, z, arms, corners: cornersOf(arms, 0), cls: surface(arms), walks });
   }

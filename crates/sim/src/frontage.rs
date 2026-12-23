@@ -9,7 +9,7 @@ use crate::road::{RoadClass, RoadId, RoadNetwork};
 /// frontend's road and sidewalk widths (`road-geometry.ts`, `renderer.ts`).
 pub fn kerb(class: RoadClass) -> f32 {
     match class {
-        RoadClass::Main => 8.0,
+        RoadClass::Main | RoadClass::BusLanes => 8.0,
         RoadClass::Street
         | RoadClass::Alley
         | RoadClass::TreeLined

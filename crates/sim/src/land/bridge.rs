@@ -23,7 +23,7 @@ pub enum Refusal {
 /// Dollars per metre of bridge, on top of the road on it. The same in every era.
 pub(crate) fn build_rate(class: RoadClass) -> f64 {
     match class {
-        RoadClass::Main => 1000.0,
+        RoadClass::Main | RoadClass::BusLanes => 1000.0,
         _ => 500.0,
     }
 }
@@ -31,7 +31,7 @@ pub(crate) fn build_rate(class: RoadClass) -> f64 {
 /// Dollars per metre of bridge per clock hour, on top of the road's own upkeep.
 pub(crate) fn upkeep_rate(class: RoadClass) -> f64 {
     match class {
-        RoadClass::Main => 2.0,
+        RoadClass::Main | RoadClass::BusLanes => 2.0,
         _ => 1.0,
     }
 }

@@ -9,7 +9,7 @@ use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly::{self, Area, Ring};
 use crate::rng::Rng;
-use crate::road::{RoadClass, RoadId, RoadNetwork};
+use crate::road::{RoadId, RoadNetwork};
 use crate::zone::Zone;
 
 const MIN_FOOTPRINT: f32 = 25.0;
@@ -116,7 +116,7 @@ pub(super) fn make(
 
 /// Half the asphalt of road `r`, metres.
 pub(super) fn half_width(roads: &RoadNetwork, r: RoadId) -> f32 {
-    if roads.road_class(r) == RoadClass::Main {
+    if roads.road_class(r).is_main() {
         6.0
     } else {
         ROAD_HALF_WIDTH
@@ -213,6 +213,7 @@ fn road_box(land: &Ring, front: Point, facing: Point, size: Point, setback: f32)
 mod tests {
     use super::*;
     use crate::block::LotPlan;
+    use crate::road::RoadClass;
 
     fn lot(outline: Vec<Point>) -> (Lots, RoadNetwork) {
         let mut roads = RoadNetwork::default();

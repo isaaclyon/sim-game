@@ -1,4 +1,5 @@
 use super::*;
+use crate::road::RoadClass;
 /// A junction at the origin with arms 100 m away, east, north, west, south in that order,
 /// skipping any arm whose class is `None`. Arm `k` owns lane `2k` (out of the junction)
 /// and `2k + 1` (into it).

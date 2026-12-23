@@ -26,11 +26,12 @@ impl World {
         let mut jam = 0.0f32;
         for lane in [2 * road as usize, 2 * road as usize + 1] {
             let limit = self.roads.lane_speed[lane];
-            let lost: f32 = (self.traffic.cars(lane as u32))
+            // Where buses have their own lanes, the cars' lane is what jams (ADR 0077).
+            let lost: f32 = (self.traffic.sharing(&self.roads, lane as u32, false))
                 .map(|a| 1.0 - (self.agents.speed[a as usize] / limit).clamp(0.0, 1.0))
                 .sum();
             cars |= self.traffic.cars(lane as u32).next().is_some();
-            let tracks = Track::of(&self.roads, lane as u32).count() as f32;
+            let tracks = Track::open_to(&self.roads, lane as u32, false).count() as f32;
             jam = jam.max(lost * SPACING / (self.roads.lane_len[lane] * tracks).max(SPACING));
         }
         cars.then_some(jam.min(1.0))

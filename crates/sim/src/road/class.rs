@@ -29,6 +29,8 @@ pub enum RoadClass {
     Pedestrian = 6,
     /// A street with a bike lane along each side (ADR 0070).
     BikeLanes = 7,
+    /// A main road whose lanes beside the kerb are for buses and fire trucks (ADR 0077).
+    BusLanes = 8,
 }
 
 impl RoadClass {
@@ -42,8 +44,15 @@ impl RoadClass {
             5 => Some(Self::OneWayBack),
             6 => Some(Self::Pedestrian),
             7 => Some(Self::BikeLanes),
+            8 => Some(Self::BusLanes),
             _ => None,
         }
+    }
+
+    /// Whether it is a main road, bus lanes or not: four lanes wide, fast, and with lights and
+    /// right of way at junctions.
+    pub fn is_main(self) -> bool {
+        matches!(self, Self::Main | Self::BusLanes)
     }
 
     pub fn is_one_way(self) -> bool {
@@ -71,7 +80,7 @@ impl RoadClass {
             Self::BikeLanes => 1.0,
             Self::Alley | Self::TreeLined | Self::Pedestrian => 1.5,
             Self::Street | Self::OneWay | Self::OneWayBack => 2.0,
-            Self::Main => 4.0,
+            Self::Main | Self::BusLanes => 4.0,
         }
     }
 
@@ -80,7 +89,7 @@ impl RoadClass {
             Self::Street | Self::TreeLined | Self::OneWay | Self::OneWayBack | Self::BikeLanes => {
                 STREET_SPEED
             }
-            Self::Main => MAIN_SPEED,
+            Self::Main | Self::BusLanes => MAIN_SPEED,
             Self::Alley | Self::Pedestrian => ALLEY_SPEED,
         }
     }

@@ -343,6 +343,7 @@ impl World {
         if f.is_truck.is_empty() {
             for t in 0..f.truck_agent.len() {
                 f.mark_truck(f.truck_agent[t]);
+                self.agents.kerb[f.truck_agent[t] as usize] = true;
             }
         }
         self.ensure_cover();

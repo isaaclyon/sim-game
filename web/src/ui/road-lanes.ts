@@ -6,8 +6,19 @@ import { h } from './dom';
 /** Strips from one side of the road to the other: `kerb` a sidewalk, `lane` plain asphalt,
  * `trees` a sidewalk with trees, `line` a lane under a dashed line, `middle` a lane under the
  * solid centre line, `go` a lane with an arrow, `walk` paving with
- * a row of trees, `bike` a bike lane. */
-type Strip = 'kerb' | 'trees' | 'lane' | 'line' | 'middle' | 'go' | 'go line' | 'walk' | 'bike';
+ * a row of trees, `bike` a bike lane,
+ * `bus` a lane for buses. */
+type Strip =
+  | 'kerb'
+  | 'trees'
+  | 'lane'
+  | 'line'
+  | 'middle'
+  | 'go'
+  | 'go line'
+  | 'walk'
+  | 'bike'
+  | 'bus';
 const LANES: Record<RoadClass, Strip[]> = {
   [RoadClass.Street]: ['kerb', 'lane', 'line', 'kerb'],
   [RoadClass.Main]: ['kerb', 'lane', 'line', 'middle', 'line', 'kerb'],
@@ -17,6 +28,7 @@ const LANES: Record<RoadClass, Strip[]> = {
   [RoadClass.OneWayBack]: ['kerb', 'go', 'go line', 'kerb'],
   [RoadClass.Pedestrian]: ['kerb', 'walk', 'kerb'],
   [RoadClass.BikeLanes]: ['kerb', 'bike', 'lane', 'line', 'bike', 'kerb'],
+  [RoadClass.BusLanes]: ['kerb', 'bus', 'lane', 'middle', 'bus', 'kerb'],
 };
 
 export function roadLanes(roadClass: RoadClass, dirt = false): HTMLElement {

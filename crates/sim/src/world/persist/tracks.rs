@@ -44,6 +44,7 @@ impl World {
         self.agents.next_inner = vec![false; n];
         self.agents.way = vec![Default::default(); n];
         self.agents.halt = vec![f32::INFINITY; n];
+        self.agents.kerb = vec![false; n];
         for (lane, cars) in tracks.queues {
             let queue = self.traffic.inner.get_mut(lane as usize);
             let queue = queue.filter(|q| q.is_empty()).ok_or("inner tracks")?;

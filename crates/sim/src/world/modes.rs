@@ -153,13 +153,14 @@ impl World {
             return 0.0;
         };
         let rush = self.rush();
-        let crawl = |lane| crawl(&self.roads, &self.traffic, &self.agents, lane);
+        let crawl = |lane| crawl(&self.roads, &self.traffic, &self.agents, lane, false);
         let (len, speed) = (&self.roads.lane_len, &self.roads.lane_speed);
         let waiting = (self.entering.iter())
             .filter(|&&a| self.agents.path[a as usize].first() == Some(&first))
             .count();
         let l = first as usize;
-        let each = len[l] / speed[l] * crawl(first) / (self.traffic.cars(first).count() + 1) as f32;
+        let each = len[l] / speed[l] * crawl(first)
+            / (self.traffic.sharing(&self.roads, first, false).count() + 1) as f32;
         let end = len[last as usize];
         let now = (self.pathfinder).drive_s(&self.roads, crawl, route, 0.0, end);
         let clear = (self.pathfinder).drive_s(&self.roads, |_| 1.0, route, 0.0, end);
@@ -167,13 +168,20 @@ impl World {
     }
 }
 
-/// How many times longer than on an empty road cars take along `lane` as they move now. As many
+/// How many times longer than on an empty road cars, or buses if `kerb`, take along `lane` as
+/// they move now. As many
 /// leave it as drive past any point of it, so on average each needs its length over the mean
 /// speed of all, standing ones included.
-pub(super) fn crawl(roads: &RoadNetwork, traffic: &Traffic, agents: &Agents, lane: LaneId) -> f32 {
+pub(super) fn crawl(
+    roads: &RoadNetwork,
+    traffic: &Traffic,
+    agents: &Agents,
+    lane: LaneId,
+    kerb: bool,
+) -> f32 {
     let limit = roads.lane_speed[lane as usize];
     let (mut cars, mut pace) = (FREE_CAR, FREE_CAR);
-    for a in traffic.cars(lane) {
+    for a in traffic.sharing(roads, lane, kerb) {
         cars += 1.0;
         pace += (agents.speed[a as usize] / limit).min(1.0);
     }

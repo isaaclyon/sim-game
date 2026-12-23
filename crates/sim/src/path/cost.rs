@@ -115,7 +115,7 @@ impl Turns {
 /// Which junctions have lights follows `Junctions::sync`.
 fn junction(net: &RoadNetwork, lane: LaneId) -> (f32, f32) {
     let out = net.out_lanes(net.lane_to[lane as usize]);
-    let is_main = |l: LaneId| net.lane_class(l) == RoadClass::Main;
+    let is_main = |l: LaneId| net.lane_class(l).is_main();
     let meets_main = out.iter().any(|&l| is_main(l));
     match (out.len(), meets_main, is_main(lane)) {
         (0..=2, ..) => (0.0, 0.0),

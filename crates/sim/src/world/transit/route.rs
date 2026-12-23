@@ -16,6 +16,8 @@ const END_CLEAR: f32 = JUNCTION_RADIUS + SETBACK + 0.2;
 /// A bus averages this share of the speed limit between stops, and spends this long at each
 /// junction and stop, seconds. Only for timetables.
 const PACE: f32 = 0.6;
+/// The same in a lane of its own (ADR 0077).
+const BUS_LANE_PACE: f32 = 0.8;
 const JUNCTION_S: f32 = 2.0;
 pub(super) const STOP_S: f32 = 7.0;
 
@@ -86,7 +88,7 @@ impl Loop {
     pub(super) fn left(&self, net: &RoadNetwork, v: usize, path: &[LaneId], pos: f32) -> f32 {
         let before = self.visits[(v + self.visits.len() - 1) % self.visits.len()].at;
         let leg = (self.visits[v].at - before).rem_euclid(self.seconds) - STOP_S;
-        let pace = |l: LaneId| net.lane_speed[l as usize] * PACE;
+        let pace = |l| pace(net, l);
         let mut left = 0.0;
         for (i, &l) in path.iter().enumerate() {
             left += if i + 1 == path.len() {
@@ -117,9 +119,18 @@ fn onward(net: &RoadNetwork, lane: LaneId) -> impl Iterator<Item = LaneId> + '_ 
     ways(false).chain(ways(true).filter(move |_| stuck))
 }
 
+/// How fast a bus gets along `lane`, m/s.
+fn pace(net: &RoadNetwork, lane: LaneId) -> f32 {
+    let share = if net.keeps_kerb(lane) {
+        BUS_LANE_PACE
+    } else {
+        PACE
+    };
+    net.lane_speed[lane as usize] * share
+}
+
 fn seconds(net: &RoadNetwork, lane: LaneId) -> f32 {
-    let l = lane as usize;
-    net.lane_len[l] / (net.lane_speed[l] * PACE) + JUNCTION_S
+    net.lane_len[lane as usize] / pace(net, lane) + JUNCTION_S
 }
 
 /// The quickest way from the end of `from` onto one of the lanes `to`, starting with `from`.
@@ -236,7 +247,7 @@ fn round_from(net: &RoadNetwork, calls: &[Call], first: LaneId) -> Option<Loop> 
         let last = k + 1 == calls.len();
         let to: &[LaneId] = if last { &[first] } else { &sides };
         let ahead = halt(net, lane, next) - here;
-        let speed = |l: LaneId| net.lane_speed[l as usize] * PACE;
+        let speed = |l| pace(net, l);
         if to.contains(&lane) && ahead > 1.0 {
             trip.legs.push(vec![lane]);
             trip.seconds += ahead / speed(lane) + STOP_S;
