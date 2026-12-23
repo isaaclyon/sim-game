@@ -85,6 +85,42 @@ fn zones_lots_alleys_and_buildings_stop_at_the_bank() {
 }
 
 #[test]
+fn townhouses_stand_in_rows_with_their_gardens_ending_at_the_bank() {
+    let mut s = Site::rich(3);
+    let far = s.width + 45.0;
+    for along in [-120.0, 120.0] {
+        assert!(s.road((-45.0, along), (far, along), Street));
+    }
+    // One street runs closer and closer to the water.
+    assert!(s.road((-22.0, -120.0), (-45.0, 120.0), Street));
+    assert!(s.road((far, -120.0), (far, 120.0), Street));
+    let (a, b) = (s.at(-60.0, -120.0), s.at(far, 120.0));
+    assert!(s.w.apply(Command::PaintZone {
+        ax: a.0,
+        ay: a.1,
+        bx: b.0,
+        by: b.1,
+        zone: Zone::Townhouse,
+    }));
+    for _ in 0..3000 {
+        s.w.tick();
+    }
+    let mut n = 0;
+    for b in s.w.buildings.active_buildings() {
+        n += 1;
+        let ring = s.w.buildings.footprint(b);
+        let k = ring.len() as f32;
+        let c = (ring.iter()).fold((0.0, 0.0), |c, p| (c.0 + p.0 / k, c.1 + p.1 / k));
+        for p in ring {
+            // A wall may stand on the edge itself, give or take rounding.
+            let inside = (p.0 + (c.0 - p.0) * 0.02, p.1 + (c.1 - p.1) * 0.02);
+            assert!(!s.w.land.in_river(inside), "house {b} at {p:?}");
+        }
+    }
+    assert!(n > 60, "{n} houses");
+}
+
+#[test]
 fn placed_pieces_keep_off_the_river_and_its_bridges() {
     let mut s = across();
     let over = s.at(s.width / 2.0, 90.0 + 15.0);

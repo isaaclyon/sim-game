@@ -225,10 +225,8 @@ export const Zone = {
   IndustrialHigh: 6,
   /** Flats over shops (ADR 0067). 7 and 8 are placed schools, never painted. */
   Mixed: 9,
-  /** Offices (ADR 0075): only work, and nothing to buy. */
-  Office: 10,
-  /** Townhouses (ADR 0076): rows of narrow houses. */
-  Townhouse: 11,
+  Office: 10, // Only work, and nothing to buy (ADR 0075).
+  Townhouse: 11, // Rows of narrow houses (ADR 0076).
 } as const;
 export type Zone = (typeof Zone)[keyof typeof Zone];
 

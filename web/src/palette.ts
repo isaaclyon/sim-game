@@ -94,7 +94,7 @@ export const ZONE_OVERLAY = [
   // Offices: a dark purple, the hue farthest from the others for colour-blind players too.
   0x8e44ad,
   // Townhouses: the middle green between houses and apartments.
-  0x55c76d,
+  0x58b84a,
 ];
 export const ZONE_OVERLAY_ALPHA = 0.38;
 
