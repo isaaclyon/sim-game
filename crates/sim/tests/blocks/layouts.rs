@@ -127,7 +127,7 @@ fn odd_block(seed: u64) -> (World, (f32, f32), String) {
     let push = lx.min(ly) * 0.22;
     let mut at = |x: f32, y: f32| (x + rng.range(-push, push), y + rng.range(-push, push));
     let c = [at(0.0, 0.0), at(lx, 0.0), at(lx, ly), at(0.0, ly)];
-    let curved = seed.is_multiple_of(2) && seed % 3 != 0;
+    let curved = seed.is_multiple_of(2) && !seed.is_multiple_of(3);
     road(&mut w, c[0].0, c[0].1, c[1].0, c[1].1);
     road(&mut w, c[1].0, c[1].1, c[2].0, c[2].1);
     if curved {
@@ -233,7 +233,7 @@ fn an_older_city_keeps_its_buildings_and_their_lots() {
     for (a, b) in after.iter().zip(&before) {
         assert_eq!((a.0, &a.1), (b.0, &b.1), "buildings stay");
         assert!(
-            same(&[a.2.clone()], &[b.2.clone()]),
+            same(std::slice::from_ref(&a.2), std::slice::from_ref(&b.2)),
             "lot of {}: {:?}\n{:?}",
             a.0,
             a.2,
