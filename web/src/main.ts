@@ -2,7 +2,7 @@ import { Playback } from './agent-playback';
 import { AmbientSound } from './ambient-sound';
 import { CityControls } from './city-controls';
 import { Inspector } from './inspector';
-import { Era, type FromWorker, type Stats, type ToWorker } from './protocol';
+import { Era, type FromWorker, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
 import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
@@ -176,8 +176,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     playback.reset();
     setSpeed(msg.speed);
   } else if (msg.type === 'land') {
-    renderer.setLand(msg.river);
-  } else if (msg.type === 'riverPreview') {
+    renderer.setLand(msg.river, msg.edges);
+  } else if (msg.type === 'mapPreview') {
     newTown.receive(msg);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
@@ -260,7 +260,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
 const test = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
 // A first visit starts by a river of its own (ADR 0074).
 const seed = test ? 1 : randomSeed();
-send({ type: 'init', seed, cols: 60, rows: 60, agents: 0, grid: false, river: true, test });
+send({ type: 'init', seed, cols: 60, rows: 60, agents: 0, grid: false, map: MapKind.River, test });
 
 let speed = 1;
 function setSpeed(s: number) {

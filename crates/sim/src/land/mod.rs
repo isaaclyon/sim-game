@@ -3,6 +3,12 @@
 //! reader gets the same answer. A flat map has no heights at all.
 
 mod bridge;
+mod canvas;
+mod check;
+mod courses;
+mod kind;
+#[cfg(test)]
+mod kinds_tests;
 mod outline;
 mod river;
 mod shore;
@@ -11,6 +17,7 @@ mod tests;
 
 pub use bridge::Refusal;
 pub(crate) use bridge::{build_rate, upkeep_rate};
+pub use kind::MapKind;
 pub(crate) use shore::SHORE_NOTABLE;
 
 use serde::{Deserialize, Serialize};
@@ -59,10 +66,13 @@ pub(crate) struct SavedLand {
 }
 
 impl Land {
-    /// A map with a river, over at least `bounds`.
-    pub(crate) fn river(seed: u64, bounds: Rect) -> Self {
+    /// The land of a kind of map, over at least `bounds`.
+    pub(crate) fn new(kind: MapKind, seed: u64, bounds: Rect) -> Self {
+        if kind == MapKind::Flat {
+            return Self::default();
+        }
         let [cols, rows] = grid_size(bounds);
-        let heights = river::heights(seed, bounds, cols, rows);
+        let heights = kind::heights(kind, seed, bounds, cols, rows);
         Self::of(bounds, cols, rows, heights)
     }
 
@@ -95,6 +105,15 @@ impl Land {
 
     pub fn is_flat(&self) -> bool {
         self.heights.is_empty()
+    }
+
+    /// `[min_x, min_y, max_x, max_y]` of the grid, where rivers leave the map; empty on a flat one.
+    pub fn edges(&self) -> Vec<f32> {
+        if self.is_flat() {
+            return Vec::new();
+        }
+        let far = self.at(self.cols as i32 - 1, self.rows as i32 - 1);
+        vec![self.x0, self.y0, far.0, far.1]
     }
 
     /// Where grid point `(i, j)` is.

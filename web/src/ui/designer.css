@@ -203,9 +203,20 @@
   font-weight: 600;
 }
 .designer .actions {
+  position: sticky;
+  bottom: -18px;
+  z-index: 1;
   display: flex;
   gap: 9px;
-  margin-top: 13px;
+  margin: 13px -22px -18px;
+  padding: 0 22px 16px;
+  background: var(--green);
+}
+/* A low window: the road gets less room, so more of what it does stays on screen. */
+@media (max-height: 780px) {
+  .cross {
+    height: 104px;
+  }
 }
 .panel.designer .actions .primary {
   flex: 1;

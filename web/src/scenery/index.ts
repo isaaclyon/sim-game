@@ -47,9 +47,9 @@ export class Scenery {
     this.rebuild(extent, reach);
   }
 
-  /** The sim's river, as in the `land` message; empty for a flat map. Call before `setExtent`. */
-  setRiver(rings: Float32Array): River | null {
-    this.river = rings.length ? new River(rings) : null;
+  /** The sim's rivers, as in the `land` message; empty for a flat map. Call before `setExtent`. */
+  setRiver(rings: Float32Array, edges: Float32Array): River | null {
+    this.river = rings.length ? new River(rings, edges) : null;
     return this.river;
   }
 

@@ -286,12 +286,12 @@ impl Layout {
             if back {
                 way.reverse();
             }
-            let (mut lanes, mut bus, mut bike) = (0, None, false);
+            let (mut lanes, mut bus, mut bike) = (0, None, None);
             for i in way {
                 match strip(i).kind {
-                    StripKind::Bike if bike => return at(Fault::TwoBikeLanes, i),
-                    StripKind::Bike => bike = true,
-                    _ if bike => return at(Fault::BikeInside, i),
+                    StripKind::Bike if bike.is_some() => return at(Fault::TwoBikeLanes, i),
+                    StripKind::Bike => bike = Some(i),
+                    _ if let Some(b) = bike => return at(Fault::BikeInside, b),
                     _ if lanes == MAX_LANES => return at(Fault::TooManyLanes, i),
                     kind => {
                         if let Some(b) = bus {

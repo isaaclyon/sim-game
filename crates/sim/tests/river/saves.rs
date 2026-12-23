@@ -1,4 +1,5 @@
 //! Land in saves, hashes and command logs.
+use sim::land::MapKind;
 use sim::replay::Start;
 use sim::road::RoadClass::Street;
 use sim::{Command, CommandLog, Config, World};
@@ -53,13 +54,13 @@ fn a_flat_map_has_no_edge_and_no_bridges() {
 
 #[test]
 fn a_command_log_starts_on_the_same_river() {
-    let mut log = CommandLog::river(4, 60, 60);
+    let mut log = CommandLog::on_map(MapKind::River, 4, 60, 60);
     let mut w = log.world();
     let s = Site::new(4);
     let road = s.line((-60.0, 0.0), (s.width + 60.0, 0.0), Street);
     assert!(log.apply(&mut w, road));
     let back = CommandLog::parse(&log.to_string()).unwrap();
-    assert_eq!((back.start, &back), (Start::River, &log));
+    assert_eq!((back.start, &back), (Start::Map(MapKind::River), &log));
     let mut again = back.world();
     back.advance(&mut again, 0, back.end);
     assert_eq!(again.state_hash(), w.state_hash());

@@ -19,7 +19,7 @@ fn every_seed_has_a_wide_flat_bank_around_the_middle_and_the_river_in_sight() {
     let c = middle(MAP);
     let mut ways = std::collections::BTreeSet::new();
     for seed in 0..100 {
-        let land = Land::river(seed, MAP);
+        let land = Land::new(MapKind::River, seed, MAP);
         // The river lies one way from the middle; the site is a square that reaches the other.
         let beside = [(1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)];
         let ways_to = beside.map(|(x, y): Point| {
@@ -46,7 +46,7 @@ fn every_seed_has_a_wide_flat_bank_around_the_middle_and_the_river_in_sight() {
 #[test]
 fn the_river_crosses_the_whole_map_and_keeps_its_width() {
     for seed in 0..20 {
-        let land = Land::river(seed, MAP);
+        let land = Land::new(MapKind::River, seed, MAP);
         assert_eq!(land.rings.len(), 1, "seed {seed}: one river");
         let ring = &land.rings[0];
         let on = |f: &dyn Fn(&Point) -> bool| ring.iter().any(f);
@@ -73,7 +73,7 @@ fn the_river_crosses_the_whole_map_and_keeps_its_width() {
 #[test]
 fn the_outline_is_smooth() {
     for seed in 0..20 {
-        let land = Land::river(seed, MAP);
+        let land = Land::new(MapKind::River, seed, MAP);
         let ring = &land.rings[0];
         let edge = |p: Point| {
             [p.0 - land.x0, p.1 - land.y0].contains(&0.0)
@@ -103,7 +103,7 @@ fn the_outline_is_smooth() {
 
 #[test]
 fn the_outline_and_the_lines_across_it_agree() {
-    let land = Land::river(3, MAP);
+    let land = Land::new(MapKind::River, 3, MAP);
     let c = middle(MAP);
     let mut crossed = 0;
     for k in -40..40 {
@@ -142,9 +142,9 @@ fn the_outline_and_the_lines_across_it_agree() {
 
 #[test]
 fn a_seed_always_makes_the_same_land() {
-    let a = Land::river(8, MAP);
-    assert!(a.heights == Land::river(8, MAP).heights);
-    assert!(a.heights != Land::river(9, MAP).heights);
+    let a = Land::new(MapKind::River, 8, MAP);
+    assert!(a.heights == Land::new(MapKind::River, 8, MAP).heights);
+    assert!(a.heights != Land::new(MapKind::River, 9, MAP).heights);
     // Changing this breaks replays of river maps: refresh those on purpose (ADR 0074).
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     a.hash_into(&mut |v| h = (h ^ v).wrapping_mul(0x0000_0100_0000_01b3));
@@ -161,7 +161,7 @@ fn a_flat_map_has_nothing_in_the_way() {
 
 #[test]
 fn saved_land_comes_back_as_it_was() {
-    let land = Land::river(5, MAP);
+    let land = Land::new(MapKind::River, 5, MAP);
     let back = Land::restore(land.saved(), MAP).unwrap();
     assert!(back.heights == land.heights && back.rings == land.rings);
     assert!(Land::restore(SavedLand::default(), MAP).unwrap().is_flat());

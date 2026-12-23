@@ -2,7 +2,7 @@
 
 use super::{Config, World};
 use crate::geometry::Shape;
-use crate::land::{self, Land, Refusal};
+use crate::land::{self, Land, MapKind, Refusal};
 use crate::pollution::POLLUTION_CELL;
 use crate::road::RoadClass;
 use crate::snap::{self, Join};
@@ -13,8 +13,13 @@ pub const BRIDGE_STRIDE: usize = 5;
 impl World {
     /// A fresh city beside a river the seed makes, on a map like `empty`'s.
     pub fn river(cfg: Config, cols: u32, rows: u32) -> Self {
+        Self::on_map(MapKind::River, cfg, cols, rows)
+    }
+
+    /// A fresh city on a kind of map (ADR 0080), whose rivers the seed makes. `Flat` is `empty`.
+    pub fn on_map(kind: MapKind, cfg: Config, cols: u32, rows: u32) -> Self {
         let mut world = Self::empty(cfg, cols, rows);
-        world.land = Land::river(world.cfg.seed, world.bounds());
+        world.land = Land::new(kind, world.cfg.seed, world.bounds());
         world.fit_shore();
         world.value_land();
         world

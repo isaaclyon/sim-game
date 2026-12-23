@@ -1,0 +1,77 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { River } from '../src/scenery/river.ts';
+import { riverMeshes } from '../src/scenery/river-bed.ts';
+
+/** Two arms 100 m wide leave a 2 km map by its top and one by its left side, round an island:
+ * outlines with the river on their left, as the sim sends them. */
+const EDGES = [0, 0, 2000, 2000];
+const OUTER = [
+  [0, 400],
+  [1600, 400],
+  [1600, 2000],
+  [1500, 2000],
+  [1500, 1200],
+  [700, 1200],
+  [700, 2000],
+  [600, 2000],
+  [600, 500],
+  [0, 500],
+];
+const ISLAND = [
+  [800, 600],
+  [800, 1100],
+  [1400, 1100],
+  [1400, 600],
+];
+const flat = (ring) => [ring.length, ...ring.flat()];
+const river = new River(new Float32Array([...flat(OUTER), ...flat(ISLAND)]), EDGES);
+
+test('distances hold round islands, forks and corners', () => {
+  assert.equal(river.distance(300, 450), -50);
+  assert.equal(river.distance(300, 300), 100);
+  assert.equal(river.distance(1100, 850), 250, 'the island is land');
+  assert.equal(river.distance(1450, 850), -50, 'and the water past it is not');
+  assert.ok(Math.abs(river.distance(1700, 300) - Math.hypot(100, 100)) < 1e-9);
+  assert.ok(Math.abs(river.distance(790, 590) + Math.hypot(10, 10)) < 1e-9);
+  assert.equal(river.distance(1100, 1900), 400, 'land between two arms');
+});
+
+test('each arm runs on past its own side of the map', () => {
+  const arms = river.beyond(20000);
+  assert.equal(arms.length, 3);
+  const starts = arms.map(([a, b]) => [(a[0][0] + b[0][0]) / 2, (a[0][1] + b[0][1]) / 2].join());
+  assert.deepEqual(starts.sort(), ['0,450', '1550,2000', '650,2000']);
+  for (const [low, high] of arms)
+    for (const [k, p] of low.entries()) {
+      const middle = [(p[0] + high[k][0]) / 2, (p[1] + high[k][1]) / 2];
+      if (k > 0) assert.ok(river.distance(...middle) < -45);
+    }
+  // Side by side, they stay apart.
+  assert.ok(river.distance(1100, 5000) > 0 && river.distance(1100, 2100) > 300);
+  for (const bank of river.outline(1000)) {
+    const [a, b] = bank;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const left = [a[0] - ((b[1] - a[1]) / l) * 10, a[1] + ((b[0] - a[0]) / l) * 10];
+    assert.ok(river.distance(...left) < 0, `${bank[0]}`);
+  }
+});
+
+test('islands are left out of the water', () => {
+  const [, opening] = riverMeshes(river, 500, -9);
+  const [position, index] = [opening.geometry.getAttribute('position'), opening.geometry.index];
+  const covers = (x, y) => {
+    for (let i = 0; i < index.count; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => {
+        const v = index.getX(i + k);
+        return [position.getX(v), position.getZ(v)];
+      });
+      const side = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+      const sides = [side(a, b), side(b, c), side(c, a)];
+      if (sides.every((s) => s > 0) || sides.every((s) => s < 0)) return true;
+    }
+    return false;
+  };
+  assert.ok(covers(307, 453) && covers(1451, 853) && covers(1551, 1703));
+  assert.ok(!covers(1101, 853) && !covers(1101, 1703));
+});

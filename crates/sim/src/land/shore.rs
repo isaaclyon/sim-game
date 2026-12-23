@@ -25,7 +25,7 @@ fn to_segment(p: Point, a: Point, b: Point) -> f32 {
 }
 
 impl Land {
-    fn edges(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
+    fn banks(&self) -> impl Iterator<Item = (Point, Point)> + '_ {
         self.rings
             .iter()
             .flat_map(|r| r.iter().zip(r.iter().cycle().skip(1)))
@@ -36,7 +36,7 @@ impl Land {
     pub(crate) fn feeds_pump(&self, p: Point) -> bool {
         self.in_river(p)
             || self
-                .edges()
+                .banks()
                 .any(|(a, b)| to_segment(p, a, b) <= PUMP_REACH_M)
     }
 
@@ -58,7 +58,7 @@ impl Land {
                 false => SHORE_REACH_M,
             })
             .collect();
-        for (a, b) in self.edges() {
+        for (a, b) in self.banks() {
             let range = |v: f32, w: f32, from: f32, n: u32| {
                 let first = ((v.min(w) - SHORE_REACH_M - from) / cell).floor().max(0.0);
                 let last = ((v.max(w) + SHORE_REACH_M - from) / cell).ceil().max(0.0);
