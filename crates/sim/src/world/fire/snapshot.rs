@@ -29,15 +29,11 @@ impl World {
     }
 
     /// `[x, y, height, truck]` per burning building, in the order the fires started: the
-    /// footprint's centre, its height in metres, and 1 if a truck is on the way, else 0. A fire
-    /// whose building a road edit took ends on the next tick, so it is left out until then.
+    /// footprint's centre, its height in metres, and 1 if a truck is on the way, else 0.
     pub fn write_fires(&self, out: &mut Vec<f32>) {
         out.clear();
         let f = &self.fire;
-        for (k, &b) in f.fire_building.iter().enumerate() {
-            if !self.buildings.active[b as usize] {
-                continue;
-            }
+        for (k, b) in self.shown_fires() {
             let ring = self.buildings.footprint(b);
             let n = ring.len() as f32;
             let (sx, sy) = ring.iter().fold((0.0, 0.0), |(x, y), p| (x + p.0, y + p.1));
