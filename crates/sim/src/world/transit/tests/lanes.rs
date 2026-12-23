@@ -59,9 +59,11 @@ fn a_main_road_can_get_bus_lanes_in_the_middle_of_the_rush() {
     let since = w.totals.tick;
     while on_bus_lanes(&w).1 > 0 {
         w.tick();
-        assert!(w.totals.tick < since + 3_000, "they drive on at the next junction");
+        assert!(
+            w.totals.tick < since + 3_000,
+            "they drive on at the next junction"
+        );
     }
-    println!("gone after {}", w.totals.tick - since);
     run(&mut w, 1_000);
     assert_eq!(on_bus_lanes(&w).1, 0, "and none come back");
 }
