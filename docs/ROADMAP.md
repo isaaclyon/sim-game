@@ -59,7 +59,8 @@ despawns, and the road tool feels good with snapping, curves and bulldozing.
   its edges, the sim adds alleys and small connector streets to reach interior lots. These
   are ordinary roads in the road graph, so cars use them and the player can bulldoze them.
   ([ADR 0016](adrs/0016-blocks-lots-and-alleys.md)). Lots are shapes cut along the roads,
-  wedges on curves ([ADR 0018](adrs/0018-lots-cut-along-roads.md)).
+  wedges on curves ([ADR 0018](adrs/0018-lots-cut-along-roads.md)). Many blocks have lots facing their
+  short ends too, and widths vary ([ADR 0090](adrs/0090-blocks-are-cut-in-many-ways.md)).
 - Buildings appear on zoned lots over time, as procedural low-poly boxes by zone and density.
 - Repainting or unzoning occupied land doesn't bulldoze it: the old buildings empty out over
   time and the new zone replaces them. Implemented ([ADR 0023](adrs/0023-gradual-closure-of-rezoned-buildings.md)).

@@ -2,8 +2,7 @@
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
 use sim::land::MapKind;
 use sim::power::PlantKind;
-use sim::rng::Rng;
-use sim::road::{RoadClass, RoadNetwork};
+use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 use sim::{Command, Config, World, Zone};
@@ -127,8 +126,6 @@ fn main() {
         assert!(w.apply(Command::UnlockAll));
         let b = w.bounds();
         if args.iter().any(|a| a == "--grid") {
-            let _ = RoadNetwork::default();
-            let _ = Rng::new(1);
             for c in 0..=8 {
                 for r in 0..8 {
                     let (x, y) = (c as f32 * 120., r as f32 * 120.);
