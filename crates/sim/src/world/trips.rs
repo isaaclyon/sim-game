@@ -328,7 +328,11 @@ impl World {
                 self.cfg.dt,
             );
             let Some(next) = next else {
-                if at_line && k == 0 {
+                if self.roads.is_joint(self.roads.lane_to[l]) {
+                    // Nothing to wait for: it ends its trip where the bend begins.
+                    self.agents.cleared[a] = true;
+                    self.settle_turn(agent);
+                } else if at_line && k == 0 {
                     self.arrive(lane, agent);
                 }
                 continue;

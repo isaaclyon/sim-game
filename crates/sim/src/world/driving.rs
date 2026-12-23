@@ -23,7 +23,7 @@ impl World {
         let open = self.open_end(lane);
         let Some(&next) = self.agents.path[a].get(self.agents.path_idx[a] as usize + 1) else {
             // Cars that stop here do so before the bend, not straight on over the riders' lane.
-            if open && self.roads.side(lane).bike_inside {
+            if self.agents.cleared[a] || open && self.roads.side(lane).bike_inside {
                 self.agents.way[a].end = self.junctions.bend_from(&self.roads, lane);
             }
             return;

@@ -709,9 +709,11 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders set out and arrive in the middle of a block straight in their lane. Where a bike lane has a car lane outside it,
   they hop across that lane without looking (ADR 0089). It needs a way over from the kerb that waits for a gap.
-- Now and then a car's side brushes a rider going the same way: riders without a bike lane keep 0.9 m from the middle of the car
-  lane, and some cars clip the rider beside them as they turn onto the next road. About 5 to 16 overlaps in 100,000 rider and
-  walker samples at junctions with the new layouts, 0 to 62 with older roads, in small towns full of bends.
+- Now and then a car's side brushes a rider going the same way. Riders without a bike lane keep 0.9 m from the middle of the
+  car lane, so on a bend, or where cars and riders close up from a road with a bike lane onto a side without one, the two
+  touch. Worst in towns full of bends and of designs with a bike lane one way only: two to three times the overlaps of a
+  bike lane at the kerb (ADR 0089). Buses, being wider, do it far more: 1,300 to 1,600 overlaps in 40,000 ticks where
+  such designs alternate with streets, and 662 to 815 on ordinary main roads.
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
 - In a city from before ADR 0085, undo cannot bring back a bulldozed road that lay under a placed piece.

@@ -122,6 +122,19 @@ impl Junctions {
         let (lane, next) = (from.lane, to.lane);
         let node = net.lane_to[lane as usize];
         let n = node as usize;
+        if net.is_joint(node) {
+            // Cars and riders change places here. Cars mind each other no more than at any other
+            // joint, which keeps them moving: only those that cross the bike lane wait, for riders.
+            if (self.yield_to_walkers(net, lane, next))
+                .or_else(|| self.yield_to_riders(net, from, to))
+                .is_some()
+            {
+                return Verdict::Wait;
+            }
+            self.drop_expired(net, traffic, agents, node, tick);
+            self.reserve(net, agents, agent, from, to, tick, dt);
+            return Verdict::Go;
+        }
         // Don't block the box: the exit must have room for the whole car past the junction, on
         // top of cars ahead in this lane already cleared into it.
         let ahead = cleared_ahead(traffic, agents, agent, from, to);

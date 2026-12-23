@@ -1,6 +1,7 @@
 //! Bike lanes inside the road and sidewalks with a width of their own (ADR 0089).
 use super::crossings::run_over;
 use super::*;
+use crate::agents::AgentState;
 use crate::junction::Along;
 use crate::road::Layout;
 use std::f32::consts::FRAC_PI_2;
@@ -113,6 +114,52 @@ fn cars_do_not_drive_over_riders_where_roads_differ() {
         }
     }
     assert!(bad.is_empty(), "{bad:?}");
+}
+
+/// A long road with a node every 120 m, and riders on it all the time: a bike lane between the
+/// lanes for cars costs drivers no more time than one at the kerb.
+#[test]
+fn a_bike_lane_between_car_lanes_does_not_slow_cars_at_joints() {
+    const AT_KERB: &[[u8; 3]] = &[[CAR, 1, 28], [CAR, 0, 28], [CAR, 0, 28], [BIKE, 0, 14]];
+    let speeds = |strips| {
+        let mut net = RoadNetwork::default();
+        let nodes: Vec<_> = (0..13)
+            .map(|k| net.add_node(k as f32 * 120.0, 0.0))
+            .collect();
+        for p in nodes.windows(2) {
+            assert!(net.add_road(p[0], p[1], RoadClass::Street));
+        }
+        net.rebuild_adjacency();
+        let mut w = World::new(Config::default(), net, Rng::new(4));
+        w.treasury.balance = 10_000_000;
+        w.sync_roads();
+        let class = define(&mut w, true, strips);
+        mix(&mut w, &[class]);
+        w.spawn_agents(250);
+        let (mut sum, mut cars) = ([0.0; 2], [0.0; 2]);
+        for tick in 0..6_000 {
+            if tick % 100 == 0 {
+                crossings::send(&mut w, (0..12).map(|r| 2 * r).collect(), 5.0, true);
+            }
+            w.tick();
+            for a in 0..w.agents.len() {
+                if tick > 1_000 && w.agents.state[a] == AgentState::Driving {
+                    let way = (w.agents.lane[a] % 2) as usize;
+                    sum[way] += w.agents.speed[a];
+                    cars[way] += 1.0;
+                }
+            }
+        }
+        [sum[0] / cars[0], sum[1] / cars[1]]
+    };
+    let (kerb, between) = (speeds(AT_KERB), speeds(BETWEEN));
+    for way in 0..2 {
+        // With the right of way of a junction it was 19 and 27% slower.
+        assert!(
+            between[way] > 0.95 * kerb[way],
+            "{between:?} m/s, {kerb:?} with the lane at the kerb"
+        );
+    }
 }
 
 /// Through a junction, onto a road that bears left by anything from a slight bend to a turn.
