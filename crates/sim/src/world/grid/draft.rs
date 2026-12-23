@@ -113,7 +113,7 @@ impl World {
         p.in_the_way.write(&mut clearance);
         let mut lost = Vec::new();
         if let Some(lots) = self.preview_recut(&p.plans, class) {
-            self.write_losses(|_| false, Some(&lots), &mut lost);
+            self.write_losses(|_| false, |l| lots.contains(&l), &mut lost);
         }
         Some(GridPreview {
             clearance,

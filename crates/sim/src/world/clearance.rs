@@ -153,14 +153,18 @@ impl World {
         let width = self.widening(&plan);
         let recut = self.preview_recut(std::slice::from_ref(&plan), class);
         if !width.0.is_empty() || recut.is_some() {
-            self.write_losses(|ring| width.hits(ring), recut.as_ref(), out);
+            self.write_losses(
+                |ring| width.hits(ring),
+                |l| recut.as_ref().is_some_and(|lost| lost.contains(&l)),
+                out,
+            );
         }
     }
 
     pub(super) fn write_losses(
         &self,
         hits: impl Fn(&[Point]) -> bool,
-        recut: Option<&crate::lot::Lots>,
+        lost: impl Fn(LotId) -> bool,
         out: &mut Vec<f32>,
     ) {
         for b in self.buildings.active_buildings() {
@@ -169,7 +173,7 @@ impl World {
                 continue;
             }
             let ring = self.buildings.footprint(b);
-            if hits(ring) || recut.is_some_and(|lots| !lots.active[lot as usize]) {
+            if hits(ring) || lost(lot) {
                 if out.is_empty() {
                     out.push(0.);
                 }

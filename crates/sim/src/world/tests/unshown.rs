@@ -1,9 +1,9 @@
 //! No edit of any kind may demolish a building its preview did not show (ADR 0086): seeded
 //! sessions of roads, grids, widening, bulldozing, zoning, undo and redo on a town that keeps
 //! growing and healing its lots, saved and loaded on the way.
-use sim::rng::Rng;
-use sim::road::{Layout, RoadClass};
-use sim::{Command, Config, Pick, World, Zone};
+use crate::rng::Rng;
+use crate::road::{Layout, RoadClass};
+use crate::{Command, Config, Pick, World, Zone};
 use std::collections::BTreeSet;
 
 type Point = (f32, f32);
@@ -70,6 +70,9 @@ fn outlined(w: &World, outline: &[f32]) -> Option<u32> {
 
 /// Check identities, not just how many would go.
 fn losses(w: &World, out: &[f32]) -> Losses {
+    if out.first().is_some_and(|&code| code < 0.) {
+        return Losses::new(); // a placed piece blocks the edit entirely
+    }
     let mut found = Losses::new();
     let mut i = 1;
     while i < out.len() {
@@ -163,11 +166,45 @@ fn checked(w: &mut World, shown: Losses, cmd: Command, what: &str) {
     assert!(done || lost.is_empty(), "{what}: refused but lost {lost:?}");
 }
 
+/// Half-paint a standing lot, leave ruins on a second and a pump beside a road. Start
+/// the fire directly, so this test needn't grow a thousand people before it can burn.
+fn mixed(w: &mut World) {
+    assert!(w.apply(Command::PlaceWater {
+        kind: crate::water::WaterKind::Pump,
+        x: 60.,
+        y: -12.
+    }));
+    let ids = standing(w);
+    let mut it = ids.iter();
+    let first = *it.next().unwrap();
+    let lot = w.buildings.lot[first as usize];
+    let cells = w.lots.cells(lot).to_vec();
+    assert!(cells.len() >= 2);
+    for &c in &cells[..cells.len() / 2] {
+        let (x, y) = w.zones.centre(c);
+        assert!(w.apply(Command::PaintZone {
+            ax: x - 1.,
+            ay: y - 1.,
+            bx: x + 1.,
+            by: y + 1.,
+            zone: Zone::None
+        }));
+    }
+    w.start_fire(*it.next().unwrap(), 0);
+    w.tick_fire();
+    let mut ruins = Vec::new();
+    w.write_ruins(&mut ruins);
+    assert!(!ruins.is_empty());
+}
+
 #[test]
 fn no_edit_demolishes_a_building_it_did_not_show() {
     let mut demolished = 0;
-    for seed in 0..3 {
+    for seed in [0, 1, 2, 9] {
         let mut w = town(seed);
+        if seed == 9 {
+            mixed(&mut w);
+        }
         let mut rng = Rng::new(seed ^ 0x51f1);
         for step in 0..24 {
             let (shown, cmd) = if rng.below(4) == 0 {

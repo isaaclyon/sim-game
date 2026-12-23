@@ -108,7 +108,7 @@ impl World {
                             .iter()
                             .any(|&(a, b)| crate::power::segment_hits_ring(a, b, ring))
                 },
-                recut.as_ref(),
+                |l| recut.as_ref().is_some_and(|lots| !lots.active[l as usize]),
                 out,
             );
         }

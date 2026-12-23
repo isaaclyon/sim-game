@@ -6,8 +6,11 @@ use crate::block::{self, Rect};
 use crate::geometry::Shape;
 use crate::guide;
 use crate::land::Refusal;
+use crate::lot::LotId;
 use crate::road::{NodeId, RoadClass, RoadId};
 use crate::snap;
+use std::borrow::Cow;
+use std::collections::BTreeSet;
 
 impl World {
     /// Guides raw `[x, y, snap]` points (ADR 0038). One trailing float is the snap reach in
@@ -155,18 +158,17 @@ impl World {
         }
     }
 
-    /// The lots after building `plans` in order; None if they add no road, which recuts nothing.
+    /// Occupied lots lost on building `plans` in order; None if they add no road, which recuts nothing.
     pub(super) fn preview_recut(
         &self,
         plans: &[snap::Plan],
         class: RoadClass,
-    ) -> Option<crate::lot::Lots> {
+    ) -> Option<BTreeSet<LotId>> {
         let adds = |p: &snap::Plan| p.new_legs(&self.roads).next().is_some();
         if self.lots.is_empty() || !plans.iter().any(adds) {
             return None;
         }
         let mut roads = self.roads.clone();
-        let mut lots = self.lots.clone();
         let mut rect = area(&plans[0]);
         for plan in plans {
             snap::apply(&mut roads, plan, class, |_, _| {});
@@ -175,46 +177,31 @@ impl World {
             }
             rect = block::union(rect, area(plan));
         }
-        self.recut_on(&mut roads, &mut lots, rect);
-        Some(lots)
+        Some(self.recut_on(&mut roads, rect))
     }
 
-    /// The lots after `delete_road` takes `road`.
-    pub(super) fn lots_without(&self, road: RoadId) -> crate::lot::Lots {
-        let (mut roads, mut lots) = (self.roads.clone(), self.lots.clone());
+    /// Occupied lots lost when `delete_road` takes `road`.
+    pub(super) fn losses_without(&self, road: RoadId) -> BTreeSet<LotId> {
+        let mut roads = self.roads.clone();
         roads.remove_road(road);
         let rect = block::shape_rect(self.roads.shape(road));
-        self.recut_on(&mut roads, &mut lots, rect);
-        lots
+        self.recut_on(&mut roads, rect)
     }
 
-    /// Joins and recuts on copies as an edit of the city's roads into `roads` would.
-    fn recut_on(
-        &self,
-        roads: &mut crate::road::RoadNetwork,
-        lots: &mut crate::lot::Lots,
-        rect: Rect,
-    ) {
+    /// As on build, join newly straight roads. Only a join needs a copy of the lots.
+    fn recut_on(&self, roads: &mut crate::road::RoadNetwork, rect: Rect) -> BTreeSet<LotId> {
+        let mut lots = Cow::Borrowed(&self.lots);
         let existing = self.roads.two_road_nodes();
         for n in roads.two_road_nodes() {
             if existing.binary_search(&n).is_ok() {
                 continue;
             }
             if let Some(j) = roads.join_straight(n) {
-                lots.remap(j.removed, j.kept);
+                lots.to_mut().remap(j.removed, j.kept);
             }
         }
         roads.rebuild_adjacency();
-        let blocks = block::Blocks::find(roads);
-        super::zoning::recut(
-            lots,
-            &blocks,
-            &self.zones,
-            &self.land,
-            self.cfg.seed,
-            Scope::Near(rect),
-            Some(&self.buildings.clear_of(roads)),
-        );
+        self.losses_in(&lots, roads, Scope::Near(rect))
     }
 
     /// Adds a plan's roads, pushing the ones it splits onto `split`. Returns the area it

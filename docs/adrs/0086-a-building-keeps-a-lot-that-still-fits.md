@@ -23,7 +23,9 @@ leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42
 - So cutting twice is the same as cutting once: a building an edit leaves standing is not lost to a later edit
   that does not reach its lot. Undo and redo of zoning need no rule of their own.
 - Every edit that can demolish shows what it would take at once: roads, grids, widening, bulldozing a road, zoning, undo and redo. The
-  preview runs the same recut on copies (`tests/unshown.rs`). The worker checks the footprints shown again
+  road preview uses both tests from the recut. It checks first which buildings still stand clear on a road,
+  then cuts only blocks that could still match the other occupied lots. It never constructs replacements
+  (`world/tests/unshown.rs` checks the result against the build). The worker checks the footprints shown again
   at the click and returns a fresh preview instead of carrying out a demolition the player has not seen.
 - Lots heal. Road and alley edits cut vacant lots afresh. When a building closes, is bulldozed or cleared for a wider
   road or a placed piece, or a ruin goes, its block is cut again round the lots still in use. Once empty, keep the fresh cut even if

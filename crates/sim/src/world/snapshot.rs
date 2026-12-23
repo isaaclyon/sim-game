@@ -100,7 +100,8 @@ impl World {
             return out.clear();
         }
         if let Some(road) = snap::bulldoze_target(&self.roads, x, y) {
-            self.write_losses(|_| false, Some(&self.lots_without(road)), out);
+            let lost = self.losses_without(road);
+            self.write_losses(|_| false, |l| lost.contains(&l), out);
         }
     }
 

@@ -148,6 +148,92 @@ pub(super) fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) 
     }
 }
 
+/// Both paths keep a matched lot or a building that still stands clear on a road.
+/// A preview asks the cheaper question first. Only a would-be loss needs the exact cut.
+fn standing(
+    lots: &Lots,
+    lot: LotId,
+    blocks: &Blocks,
+    built: &dyn Fn(LotId) -> Option<Point>,
+) -> Option<(Point, usize, RoadId)> {
+    let at = built(lot)?;
+    Some((at, blocks.at(at)?, blocks.fronting(lots.front(lot))?))
+}
+
+fn plans(
+    lots: &Lots,
+    blocks: &Blocks,
+    zones: &crate::zone::ZoneGrid,
+    land: &crate::land::Land,
+    seed: u64,
+    include: impl Fn(Rect) -> bool,
+) -> Vec<(block::LotPlan, Rect)> {
+    let mut plans = Vec::new();
+    for b in 0..blocks.len() {
+        let br = blocks.rect(b);
+        if !include(br) {
+            continue;
+        }
+        let cells = blocks.cells(b, zones);
+        let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
+        if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
+            continue;
+        }
+        plans.extend(
+            blocks
+                .cut(b, zones, land, lots, seed)
+                .into_iter()
+                .map(|plan| (plan, br)),
+        );
+    }
+    plans
+}
+
+impl World {
+    /// The occupied lots the recut would retire. No clipping, retiring or creating lots on hover.
+    pub(super) fn losses_in(
+        &self,
+        lots: &Lots,
+        roads: &crate::road::RoadNetwork,
+        scope: Scope,
+    ) -> BTreeSet<LotId> {
+        let mut lost: BTreeSet<_> = lots
+            .active_in(|r| scope.has(r))
+            .into_iter()
+            .filter(|&l| self.buildings.on_lot(l).is_some())
+            .collect();
+        if lost.is_empty() {
+            return lost;
+        }
+        let blocks = Blocks::find(roads);
+        let built = self.buildings.clear_of(roads);
+        lost.retain(|&lot| standing(lots, lot, &blocks, &built).is_none());
+        if lost.is_empty() {
+            return lost;
+        }
+        // A match has the very same outline (within a centimetre). Allow for rounding
+        // on the polygon grid too. A lot cut inside a block cannot extend beyond it.
+        let bounds: Vec<_> = lost
+            .iter()
+            .map(|&l| poly::bounds(&poly::ring(lots.parcel(l).iter().copied())))
+            .collect();
+        let possible = |r| scope.has(r) && bounds.iter().any(|&b| block::contains_rect(r, b, 0.5));
+        for (plan, _) in plans(
+            lots,
+            &blocks,
+            &self.zones,
+            &self.land,
+            self.cfg.seed,
+            possible,
+        ) {
+            if let Some(lot) = lots.matching(&plan) {
+                lost.remove(&lot);
+            }
+        }
+        lost
+    }
+}
+
 /// Also used on scratch roads and lots for a draft that widens a road and adds new legs.
 pub(super) fn recut(
     lots: &mut Lots,
@@ -159,27 +245,7 @@ pub(super) fn recut(
     retire: Option<&dyn Fn(LotId) -> Option<Point>>,
 ) -> bool {
     let old = lots.active_in(|r| scope.has(r));
-    let cut = |lots: &Lots| {
-        let mut plans = Vec::new();
-        for b in 0..blocks.len() {
-            let br = blocks.rect(b);
-            if !scope.has(br) {
-                continue;
-            }
-            let cells = blocks.cells(b, zones);
-            let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
-            if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
-                continue;
-            }
-            plans.extend(
-                blocks
-                    .cut(b, zones, land, lots, seed)
-                    .into_iter()
-                    .map(|plan| (plan, br)),
-            );
-        }
-        plans
-    };
+    let cut = |lots: &Lots| plans(lots, blocks, zones, land, seed, |r| scope.has(r));
     let mut plans = cut(lots);
     let mut kept = BTreeSet::new();
     for (plan, br) in &plans {
@@ -199,11 +265,7 @@ pub(super) fn recut(
         // A building with a road in front and none on it keeps its lot, or what is left of it.
         let keeps = match retire {
             None => true,
-            Some(built) => built(lot).is_some_and(|at| {
-                let Some(b) = blocks.at(at) else { return false };
-                let Some(road) = blocks.fronting(lots.front(lot)) else {
-                    return false;
-                };
+            Some(built) => standing(lots, lot, blocks, built).is_some_and(|(at, b, road)| {
                 let open = ground.entry(b).or_insert_with(|| blocks.open_land(b, land));
                 let usable = [poly::ring(lots.outline(lot).iter().copied())];
                 if poly::total(&poly::subtract(&usable, open)) >= 1.0 {

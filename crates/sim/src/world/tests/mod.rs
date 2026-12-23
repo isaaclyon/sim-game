@@ -14,6 +14,7 @@ mod placed;
 mod towers;
 mod townhouses;
 mod traffic;
+mod unshown;
 mod widen;
 
 use super::*;
