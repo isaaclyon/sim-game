@@ -90,7 +90,7 @@ pub(in crate::world) struct PowerCache {
     pub(super) output: Vec<u32>,
     /// Bumped whenever the allocation may have changed, so the frontend knows to redraw.
     pub(super) version: u32,
-    pub(super) blocked_key: Option<(u32, u32, u32)>,
+    pub(super) blocked_key: Option<(u32, u32, u32, u32)>,
     pub(super) blocked: Vec<bool>,
 }
 
@@ -217,8 +217,8 @@ impl World {
         cache.starter_open = true;
         cache.powered = vec![false; n];
         for b in 0..n {
-            if self.buildings.active[b] && self.buildings.zone[b].is_school() {
-                // Schools need no power and take from no pool.
+            if self.buildings.active[b] && self.buildings.zone[b].is_service() {
+                // Schools and parks need no power and take from no pool.
                 self.power_cache.powered[b] = true;
             } else if self.buildings.active[b] {
                 let c = &self.power_cache;

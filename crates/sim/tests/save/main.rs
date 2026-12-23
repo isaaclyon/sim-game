@@ -329,3 +329,10 @@ fn an_out_and_back_line_can_be_extended_after_migration() {
     advance(&mut loaded, 500);
     assert_eq!(w.state_hash(), loaded.state_hash());
 }
+#[test]
+fn busy_town_before_public_spaces() {
+    let mut w = World::load(include_bytes!("v22.city")).unwrap();
+    assert_eq!(w.parks.ids().count(), 0);
+    assert!(w.stats().population > 0);
+    w.tick();
+}

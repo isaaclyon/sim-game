@@ -137,7 +137,7 @@ test('a grid says which roads it leaves out for a placed piece (ADR 0085)', asyn
   say(legs, [-4, ...one]);
   assert.match(hint(t), /^Leaves out roads: a school is in the way\./);
   assert.match(sign(), /^2 × 1 blocks/, 'the rest is still for sale');
-  assert.equal(t.previews.at(-1).refused, false);
+  assert.equal(t.previews.findLast((p) => p.type === 'clearance').refused, false);
   t.move(161, 70);
   say(legs, [-4, ...one, ...one, ...one]);
   assert.match(hint(t), /^Leaves out roads: 3 placed sites are in the way\./);

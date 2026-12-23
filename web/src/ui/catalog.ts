@@ -4,8 +4,10 @@
 
 import { ZONE_OVERLAY } from '../palette';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
+import { PARK_ITEMS } from './park-items';
 import { PLANT_ITEMS } from './plant-items';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
@@ -19,6 +21,7 @@ export type Tool =
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
+  | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
   /** Draws a bus line stop by stop (ADR 0069). */
@@ -38,6 +41,7 @@ export type Picture =
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
+  | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
   | { kind: 'stop' }
@@ -423,7 +427,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'services',
     label: 'Services',
-    tip: 'Fire stations and schools; police and health later',
+    tip: 'Fire stations, schools, parks and plazas',
     icon: { kind: 'station' },
     figure: 'fire',
     items: [
@@ -448,6 +452,7 @@ export const CATEGORIES: Category[] = [
         SchoolKind.High,
         'Teaches children from 9 to 18 who live within walking reach; stands beside a road.',
       ),
+      ...PARK_ITEMS,
     ],
   },
   {
@@ -481,7 +486,7 @@ export const BULLDOZE: Item = {
   id: 'bulldoze',
   group: 'Clear',
   label: 'Clear',
-  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, bus stop or ruins.',
+  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, park, bus stop or ruins.',
   key: 'B',
   picture: { kind: 'icon', name: 'bulldoze' },
   tool: { kind: 'bulldoze' },

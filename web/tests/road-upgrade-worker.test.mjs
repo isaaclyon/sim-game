@@ -107,7 +107,7 @@ test('a pump blocks a wider road in both previews and on both clicks (ADR 0079)'
   );
 });
 
-test('a pump blocks a new road, a grid street and nothing beside it (ADR 0085)', async () => {
+test('a pump blocks a new road and a grid street, and nothing beside it (ADR 0085)', async () => {
   const w = await worker(0);
   w.ready();
   await w.init;
@@ -124,6 +124,12 @@ test('a pump blocks a new road, a grid street and nothing beside it (ADR 0085)',
   await w.send({ type: 'buildRoad', points: through, id: 2, class: 0 });
   assert.equal(w.messages.at(-1).success, false);
 
+  // A street is 6 m to the outside of its sidewalk.
+  const wall = Math.max(...said.clearance.filter((_, i) => i >= 2 && i % 2 === 0));
+  const beside = [wall + 6, -1000, 0, wall + 6, -940, 0];
+  await w.send({ type: 'previewRoad', points: beside, plan: true, class: 0, revision: 3 });
+  assert.equal(w.messages.at(-1).clearance, undefined);
+
   const edge = [-1060, -1080, 0, -980, -1080, 0];
   const grid = { class: 0, cell: 80, points: edge, cursor: [-820, -920] };
   await w.send({ type: 'previewGrid', revision: 2, ...grid });
@@ -132,8 +138,4 @@ test('a pump blocks a new road, a grid street and nothing beside it (ADR 0085)',
   assert.ok(plan.dropped.length > 0 && plan.dropped.length % 4 === 0);
   await w.send({ type: 'buildGrid', id: 3, ...grid });
   assert.equal(w.messages.at(-1).success, true, 'the rest builds');
-
-  const beside = [-886, -1000, 0, -886, -940, 0];
-  await w.send({ type: 'previewRoad', points: beside, plan: true, class: 0, revision: 3 });
-  assert.equal(w.messages.at(-1).clearance, undefined);
 });

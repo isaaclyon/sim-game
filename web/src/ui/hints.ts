@@ -69,9 +69,14 @@ export const bridgeText = (quote: Quote) =>
 
 /** Why a road is refused, if a placed piece is in its way: they stay put (ADR 0079, 0085). */
 export function blocked(quote: { clearance?: number } | null) {
-  const piece = ['', 'power plant or battery', 'pump or tower', 'fire station', 'school'][
-    -(quote?.clearance ?? 0)
-  ];
+  const piece = [
+    '',
+    'power plant or battery',
+    'pump or tower',
+    'fire station',
+    'school',
+    'public space',
+  ][-(quote?.clearance ?? 0)];
   return piece ? `A ${piece} is in the way` : '';
 }
 
@@ -189,6 +194,8 @@ export function itemPrice(prices: Prices, tool: Tool): Price | null {
       return prices.water[tool.water];
     case 'station':
       return prices.station;
+    case 'park':
+      return prices.parks?.[tool.park] ?? null;
     case 'school':
       return prices.schools[tool.school];
     case 'stop':

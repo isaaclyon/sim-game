@@ -64,7 +64,13 @@ test('the worker requires a fresh confirmation when more buildings grow', async 
   let edits = 0;
   const sim = {
     history_preview: () =>
-      new Float32Array([1, 0, 0, count, ...Array(count).fill([3, 1, 1, 3, 1, 3, 3]).flat()]),
+      new Float32Array([
+        1,
+        0,
+        0,
+        count,
+        ...Array(Math.max(count, 0)).fill([3, 1, 1, 3, 1, 3, 3]).flat(),
+      ]),
     redo: () => {
       edits++;
       return true;

@@ -29,7 +29,7 @@ export function residentialGeometry(
   const backKind = Math.floor(rand() * 4);
   const flower = new THREE.Color(flowers[Math.floor(rand() * flowers.length)]);
   const front = edge(b.ring, b.front);
-  const occupied = [b.ring];
+  const occupied = [b.ring, ...roads.parksNear(lot)];
   const path = access(lot, front, houseDoorAt(b), 1.6, 0.08, occupied, roads);
   if (path) {
     surface.poly(path, 0, paving);

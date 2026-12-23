@@ -14,7 +14,7 @@ would refuse ordinary building beside them.
 ## Decision
 
 - No road may newly cover any of a placed piece's site: plants and batteries, pumps and towers, fire stations,
-  schools. `World::sites` is the one list; a new kind of piece adds a line there and its name in `hints.ts`.
+  schools, public spaces (0082). `World::sites` is the one list; a new kind of piece adds a line there and its name in `hints.ts`.
 - What a road covers is its strip as drawn: `frontage::kerb` each side, cut off square at its ends, plus the
   round outside of a corner where it meets one other road. No margin. A road may touch a site, may join
   the street right in front of it, and may stop at its wall. 5 cm of overlap counts as touching, for rounding.

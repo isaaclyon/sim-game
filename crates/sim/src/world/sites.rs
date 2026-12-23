@@ -35,6 +35,7 @@ impl World {
         all.extend(water.active_pieces().map(|p| (-2, water.footprint(p))));
         all.extend(fire.active_stations().map(|s| (-3, fire.footprint(s))));
         all.extend(schools.active_schools().map(|s| (-4, schools.footprint(s))));
+        all.extend(self.parks.ids().map(|p| (-5, self.parks.footprint(p))));
         Sites(all)
     }
 

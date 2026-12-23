@@ -241,6 +241,14 @@ fn a_placed_site_refuses_both_tools_but_a_stop_moves_with_its_kerb() {
             },
             -4.,
         ),
+        (
+            Command::PlacePark {
+                x,
+                y,
+                kind: ParkKind::Park,
+            },
+            -5.,
+        ),
     ] {
         let mut w = town(RoadNetwork::generate_lattice(2, 2, 120.));
         assert!(w.apply(piece));

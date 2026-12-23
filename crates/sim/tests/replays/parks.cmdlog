@@ -1,0 +1,15 @@
+# Roadside public spaces and demolition across a save and load.
+sim-game command log 1
+seed 7
+map 20 20
+0 road 0 0 480 0 street
+1 park 36 10 pocket
+2 park 95 10 park
+3 park 180 10 plaza
+4 park 245 10 playground
+50 delete 95 22
+110 undo
+120 redo
+130 undo
+end 200
+expect hash ad19e53a9b526d9a population 0 buildings 4 trips 0

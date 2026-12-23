@@ -142,7 +142,8 @@ export function fits(shape: Pt[], lot: Pt[], occupied: Pt[][], roads: Clearance)
   return fitter(shape, lot, occupied, roads)(shape);
 }
 
-/** First property exit along an outward ray, including concave lot edges. */
+/** First property exit along an outward ray, including concave lot edges. `start` if the lot
+ * is not that way: a wider road can move its edge behind a standing wall (ADR 0079). */
 export function reach(lot: Pt[], e: Edge, s: number, start: number): number {
   const local = (p: Pt): Pt => [
     (p[0] - e.a[0]) * e.u[0] + (p[1] - e.a[1]) * e.u[1],
@@ -156,7 +157,7 @@ export function reach(lot: Pt[], e: Edge, s: number, start: number): number {
     const out = a[1] + t * (b[1] - a[1]);
     if (t >= 0 && t <= 1 && out > start) end = Math.min(end, out);
   }
-  return end;
+  return Number.isFinite(end) ? end : start;
 }
 
 /** Connect to the nearest frontage, not an arbitrary-length strip through the property. */
@@ -171,7 +172,6 @@ export function access(
 ): Pt[] | null {
   const samples = [s - width / 2, s, s + width / 2];
   let end = Math.min(...samples.map((at) => reach(lot, e, at, start))) - 0.22;
-  if (!Number.isFinite(end)) return null;
   // Main roads can extend inside the fixed lot kerb. Stop paving just before their asphalt.
   while (end > start && samples.some((at) => roads.roadGap(...along(e, at, end)) < 0.2))
     end -= 0.25;
