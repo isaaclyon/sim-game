@@ -33,7 +33,8 @@ export function historyCommand(
     const end = split + data[2];
     const count = data[end] ?? 0;
     // Check and execute in one worker turn. A tick between two presses can change the loss.
-    if (hover || (count > 0 && count !== msg.confirmed)) {
+    // Below 0 a placed piece is in the way (ADR 0085): the answer says which.
+    if (hover || (count !== 0 && count !== msg.confirmed)) {
       const remove = data.slice(3, split),
         restore = data.slice(split, end),
         clearance = data.slice(end);

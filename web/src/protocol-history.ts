@@ -60,7 +60,7 @@ export type HistoryMessage =
       ok: boolean;
       remove: Float32Array;
       restore: Float32Array;
-      /** Same current losses as roadPreview (0079); keyId asks for confirmation. */
+      /** Same current losses or refusal as roadPreview (0079, 0085); keyId asks for confirmation. */
       clearance?: Float32Array;
       keyId?: number;
       revision: number;

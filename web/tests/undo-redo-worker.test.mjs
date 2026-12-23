@@ -78,6 +78,10 @@ test('the worker requires a fresh confirmation when more buildings grow', async 
   count = 2;
   assert.equal(press(2, 1), false);
   assert.equal(replies.at(-1).clearance[0], 2);
+  count = -4;
+  assert.equal(press(4, 0), false, 'a piece in the way: the answer names it');
+  assert.equal(replies.at(-1).clearance[0], -4);
+  count = 2;
   assert.equal(edits, 0);
   assert.equal(press(3, 2), true);
   assert.equal(edits, 1);

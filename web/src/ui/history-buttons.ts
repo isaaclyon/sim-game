@@ -4,7 +4,7 @@
 import type { FromWorker, HistoryStatus, StepKind, ToWorker } from '../protocol';
 import { h, setTip, tooltip } from './dom';
 import { dollars } from './figures';
-import { demolitionText } from './hints';
+import { blocked, demolitionText } from './hints';
 import { iconSvg } from './icons';
 
 /** What each step did, for "Undo: build road". */
@@ -124,8 +124,12 @@ export class HistoryButtons {
     const count = msg.clearance?.[0] ?? 0;
     if (msg.keyId !== undefined) {
       if (msg.keyId !== this.keyId) return;
-      this.confirm = { redo: msg.redo, count };
-      this.prompt.textContent = `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
+      const reason = blocked({ clearance: count });
+      // Pressing again asks again.
+      this.confirm = { redo: msg.redo, count: Math.max(count, 0) };
+      this.prompt.textContent = reason
+        ? `Cannot ${msg.redo ? 'redo' : 'undo'}. ${reason}.`
+        : `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
       this.prompt.hidden = false;
     } else {
       if (this.confirm || msg.revision !== this.revision || msg.redo !== this.hovered) return;
@@ -207,7 +211,8 @@ export class HistoryButtons {
     if (b.disabled && this.hovered === redo) this.preview(null);
     b.classList.toggle('short', redo && kind !== null && !affordable);
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
-    if (this.hovered === redo && this.losses) tip += ` ${demolitionText(this.losses)}.`;
+    if (this.hovered === redo && this.losses)
+      tip += ` ${blocked({ clearance: this.losses }) || demolitionText(this.losses)}.`;
     setTip(b, tooltip(label, tip, key));
   }
 }

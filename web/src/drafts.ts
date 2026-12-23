@@ -37,7 +37,7 @@ export function roadPreview(
   const cost = msg.plan && stops.length > 0 ? (sim?.draft_cost(raw, msg.class) ?? null) : null;
   const affordable = cost !== null && !!sim?.can_afford(cost);
   const cutOff = cost === null ? undefined : sim?.draft_cut_off(raw, msg.class);
-  const clearance = reclass.length ? sim?.road_clearance(raw, msg.class) : undefined;
+  const clearance = cost === null ? undefined : sim?.road_clearance(raw, msg.class);
   const land = bridgeDraft(msg.plan ? sim : undefined, raw, msg.class);
   return {
     msg: {
@@ -56,8 +56,8 @@ export function roadPreview(
   };
 }
 
-/** Answers `previewGrid`: `[n, m, length, angle, k, cols, rows, cost, r]`, guided points,
- * guide lines, angle marks, new legs, then left-out edges (`World::write_grid_draft`). */
+/** Answers `previewGrid`: `[n, m, length, angle, k, cols, rows, cost, r, l]`, guided points,
+ * guide lines, angle marks, new legs, left-out edges, then what stands in their way (`World::write_grid_draft`). */
 export function gridPreview(
   sim: Sim | undefined,
   msg: Extract<ToWorker, { type: 'previewGrid' }>,
@@ -65,9 +65,9 @@ export function gridPreview(
   const cursor = new Float32Array(msg.cursor ?? []);
   const d =
     sim?.grid_draft(rawDraft(msg), cursor, msg.cell, msg.class) ??
-    new Float32Array([0, 0, 0, Number.NaN, 0, 0, 0, Number.NaN, 0]);
-  const [n, m, length, angle, k, cols, rows, price, r] = d;
-  let at = 9;
+    new Float32Array([0, 0, 0, Number.NaN, 0, 0, 0, Number.NaN, 0, 0]);
+  const [n, m, length, angle, k, cols, rows, price, r, l] = d;
+  let at = 10;
   const take = (count: number) => {
     at += count;
     return d.slice(at - count, at);
@@ -76,14 +76,15 @@ export function gridPreview(
   const guides = take(4 * m);
   const angles = take(6 * k);
   const roads = take(6 * r);
-  const dropped = d.slice(at);
+  const dropped = take(4 * l);
+  const clearance = d.slice(at);
   const cost = Number.isNaN(price) ? null : price;
   const affordable = cost !== null && !!sim?.can_afford(cost);
   return {
     msg: {
       type: 'gridPreview',
       ...{ revision: msg.revision, points, guides, angles, length, angle },
-      ...{ cols, rows, roads, dropped, cost, affordable },
+      ...{ cols, rows, roads, dropped, cost, affordable, ...warnings(undefined, clearance) },
     },
     transfer: [points.buffer, guides.buffer, angles.buffer, roads.buffer, dropped.buffer],
   };

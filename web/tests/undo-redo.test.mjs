@@ -165,3 +165,27 @@ test('a destructive shortcut needs the same count twice, and moving cancels', as
   });
   assert.match(t.elements.redo.getAttribute('data-tip'), /Demolishes 3 buildings/);
 });
+
+test('a redo a placed piece stops says so on hover and on the shortcut (ADR 0085)', async () => {
+  const t = await tools();
+  show(t, { ...NONE, redo: 'road', redoAffordable: true, redoCost: 200 });
+  const clearance = new Float32Array([-4, 4, 0, 0, 9, 0, 9, 9, 0, 9]);
+  const answer = {
+    type: 'historyPreview',
+    redo: true,
+    ok: false,
+    remove: new Float32Array(),
+    restore: new Float32Array([2, 0, 0, 100, 0]),
+    clearance,
+  };
+  t.elements.redo.events.pointerenter();
+  t.reply({ ...answer, revision: last(t, 'previewHistory').revision });
+  assert.match(t.elements.redo.getAttribute('data-tip'), /A school is in the way\./);
+  for (let i = 0; i < 2; i++) {
+    t.key('Z', { metaKey: true, shiftKey: true });
+    const asked = last(t, 'redo');
+    assert.equal(asked.confirmed, 0, 'pressing again asks again');
+    t.reply({ ...answer, revision: 0, keyId: asked.id });
+    assert.deepEqual(t.previews.at(-1).clearance ?? clearance, clearance);
+  }
+});

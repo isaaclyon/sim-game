@@ -120,3 +120,28 @@ test('a refused grid keeps its clicks, and block sizes show only for a grid', as
   t.move(50, 0);
   assert.equal(t.messages.at(-1).cell, 112);
 });
+
+test('a grid says which roads it leaves out for a placed piece (ADR 0085)', async () => {
+  const t = await tools();
+  t.pressId('category-roads');
+  t.build('street');
+  t.pressId('grid-road');
+  t.click(0, 0);
+  t.click(80, 0);
+  t.move(160, 70);
+  const one = [4, 0, 0, 9, 0, 9, 9, 0, 9];
+  const legs = [0, 0, 0, 80, 0, 0];
+  const sign = () => t.elements['road-readout'].textContent;
+  const say = (roads, clearance) =>
+    t.reply(answer(t.messages.at(-1), roads, { clearance: new Float32Array(clearance) }));
+  say(legs, [-4, ...one]);
+  assert.match(hint(t), /^Leaves out roads: a school is in the way\./);
+  assert.match(sign(), /^2 × 1 blocks/, 'the rest is still for sale');
+  assert.equal(t.previews.at(-1).refused, false);
+  t.move(161, 70);
+  say(legs, [-4, ...one, ...one, ...one]);
+  assert.match(hint(t), /^Leaves out roads: 3 placed sites are in the way\./);
+  t.move(162, 70);
+  say([], [-1, ...one]);
+  assert.equal(sign(), 'A power plant or battery is in the way');
+});

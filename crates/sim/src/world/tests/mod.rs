@@ -9,6 +9,7 @@ mod mixed_use;
 mod offices;
 mod one_way;
 mod pedestrian;
+mod placed;
 mod towers;
 mod townhouses;
 mod traffic;
