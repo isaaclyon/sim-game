@@ -73,7 +73,11 @@ fn walker(w: &mut World, c: u32) {
     w.citizens.owns_car[c as usize] = false;
     w.citizens.walk_limit[c as usize] = 1e6;
 }
+/// Sends `c` to `b`; to work as the day's trip there, not back from a break.
 fn journey(w: &mut World, c: u32, b: u32, activity: Activity) {
+    if activity == Activity::Work {
+        w.citizens.trip_start[c as usize] = w.totals.tick;
+    }
     w.citizens.destination[c as usize] = Some(b);
     w.citizens.activity[c as usize] = activity;
     w.start_citizen_trip(c);

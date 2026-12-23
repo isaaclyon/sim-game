@@ -32,8 +32,13 @@ fn far_work(w: &World) -> u32 {
         .unwrap()
 }
 
-/// Sends `c` from home to `to`, and plans the way.
+/// Sends `c` from home to work at `to`, and plans the way.
 fn send(w: &mut World, c: CitizenId, to: u32) {
+    w.citizens.trip_start[c as usize] = w.totals.tick;
+    set_out(w, c, to);
+}
+
+fn set_out(w: &mut World, c: CitizenId, to: u32) {
     w.citizens.destination[c as usize] = Some(to);
     w.citizens.activity[c as usize] = Activity::Work;
     w.start_citizen_trip(c);
@@ -375,8 +380,9 @@ fn a_line_removed_under_someone_coming_back_from_a_break_leaves_nobody_stuck() {
     w.citizens.owns_car[i] = false;
     w.citizens.walk_speed[i] = 0.5;
     w.citizens.commute[i] = 7;
+    // Not the day's trip to work, so nobody times it.
     w.citizens.trip_start[i] = u64::MAX;
-    send(&mut w, c, to);
+    set_out(&mut w, c, to);
     assert!(w.on_break(c) && w.transit.ride(c).is_some());
     let aboard = |w: &World| w.transit.buses.iter().any(|b| b.aboard.contains(&c));
     for _ in 0..30_000 {
