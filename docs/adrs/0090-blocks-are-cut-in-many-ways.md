@@ -38,5 +38,6 @@ town looked planned by one hand. The owner asked for homes facing outwards on th
 - More street frontage means more, smaller lots. On a square grid of 120 m blocks there are about 10% more house lots and 27%
   more townhouse lots, and after ten days 6,000 to 6,700 people against 5,300 to 5,500. The owner chose to keep that. In the uneven town: 6,600 to 8,300 against 7,100 to 7,200.
 - The mean commute in the uneven town is 2 to 5 minutes longer on every seed (48 against 45); on the grid it is within a minute on two seeds and 2 minutes longer on the third.
-- Shops are about a fifth bigger, on wider lots. Stores have 2.8 times the jobs of small shops on the same land, where they had over 3.
+- Shops and stores stand on wider lots, so they are bigger: 28% more floor plan per small shop and 23% per store over the six towns.
+  Stores have 2.8 times the jobs of small shops on the same land, where they had 3.1.
 - `tests/blocks/layouts.rs` cuts 266 odd blocks: 12 or so have a lot under 200 m² or a slightly askew front, against 26 before.
