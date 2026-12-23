@@ -5,6 +5,23 @@ architecture. If a change contradicts an ADR, say so and write a superseding ADR
 What to build next and why lives in `docs/ROADMAP.md`. How the interface looks and why lives in
 `docs/DESIGN.md`; follow it for any interface change. Work on the current milestone unless told otherwise.
 
+## How much process
+Match the effort to what could go wrong. The owner would rather play a rough version today and
+report a small bug than wait for a polished one.
+- **Small or visual** (layout, wording, icons, tips, prices, a single number): change it, look at it in
+  the game, run `scripts/check.sh` once, push. No brief, helper session or second review.
+- **Normal features**: the same, plus tests for the new rules and an ADR if the decision is hard to
+  reverse. The author reads the full diff once before merging.
+- **Risky** (save layout, driving and junctions, money balance, determinism): add one review by a second
+  session. Its blockers get fixed and tested; a second review only if the fix was a redesign.
+- **Show it early.** Get a playable version to the owner within about an hour, and say what is rough. Their
+  reaction decides what gets polished.
+- **Measure to decide.** Name the question first, run one town with two or three seeds, and stop once
+  the answer is clear. More than 15 minutes of measuring needs a reason the owner has heard.
+- **Bugs nobody has hit in play** go under "Known bugs" in `docs/ROADMAP.md`. Fix them now only if they lose
+  a city, crash, or break the change in hand.
+- Helpers are for work that can run side by side. Do not start one for something quicker to do than to brief.
+
 ## Architecture
 - The sim (`crates/sim`) is the source of truth. The frontend never computes game state; it sends
   commands (`web/src/protocol.ts` → worker → `World::apply`) and draws snapshots.
@@ -267,18 +284,21 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 ## GitHub and merging
 - GitHub only stores pushes. Do not open pull requests or add GitHub Actions; review and merge
   branches into `main` locally, then push `main`.
-- All testing happens locally: `scripts/check.sh` must pass on the merged `main` before it is pushed.
+- All testing happens locally: `scripts/check.sh` must pass once on exactly what is pushed. Merge `main` into
+  the branch and check there; if `main` has not moved, the merge has the same files and needs no second run.
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
   names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v20.city`
   is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
-- `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
+- `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the
+  tests for what you touched while working. A push that only changes Markdown can skip it; the pre-commit hook still
+  runs gitleaks. It covers: gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.
 - **Look at it.** Any change that can alter what is on screen (`web/`, or a sim change to what a
-  snapshot draws) needs a visual check in the running game, by whoever writes it and again by
-  whoever reviews it. Tests passing is not a visual check, and neither is reading the diff.
+  snapshot draws) needs a visual check in the running game, by whoever writes it, and by the
+  reviewer if there is one. Tests passing is not a visual check, and neither is reading the diff.
   - Run `npm run dev -- --port <free port> --strictPort` in `web/` and drive headless Chrome
     (`playwright-core`, `channel: 'chrome'`, installed outside the repo) at `/?test`, which has
     everything unlocked. A new browser context leaves the player's saves alone.
