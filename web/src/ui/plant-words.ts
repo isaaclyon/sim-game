@@ -23,7 +23,7 @@ const airWord = (p: PlantPrice) =>
   p.air >= VERY_DIRTY ? 'Very dirty' : p.air > 0 ? 'A little dirty' : 'Clean';
 const noiseWord = (p: PlantPrice) => (p.noise > 0 ? 'Some' : 'None');
 
-/** What it gives by day and night: `9,000, day and night`. */
+/** What it gives by day and night: `36,000, day and night`. */
 function gives(p: PlantPrice): string {
   if (p.fuel) return `up to ${fmt(p.most)} when the rest falls short`;
   if (!p.night) return `up to ${fmt(p.most)} by day, nothing at night`;

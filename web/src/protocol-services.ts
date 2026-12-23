@@ -275,7 +275,7 @@ export type ServiceMessage =
   | { type: 'lineBuilt'; id: number; end: [number, number] | null; affordable: boolean };
 
 /** What a pump gives away from the river, on clean ground: the sim's `PUMP_OUTPUT`. */
-export const PUMP_OUTPUT = 2000;
+export const PUMP_OUTPUT = 6000;
 export interface WaterPreview extends PlacementPreview<'waterPreview'> {
   output: number;
 }

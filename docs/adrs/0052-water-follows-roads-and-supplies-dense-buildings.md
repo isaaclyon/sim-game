@@ -55,6 +55,14 @@ so utilities never touch the budget (ADR 0036).
   shortage, with a details panel; a water view colours networks; dry dense buildings get a
   marker. Commands and snapshot formats are fixed when implemented and listed in `CLAUDE.md`.
 
+## Output amendment, 2026-12-22
+
+A clean pump gives 6,000 inland or 9,000 by the river, up from 2,000 and 3,000. A tower
+holds ten inland pump updates as before, now 60,000. Saved levels keep their units.
+The mixed-town test in `world/water/tests.rs` models 6,000 people using 15,900 water and
+10,550 power. Eight inland pumps and a reactor ($480 an hour) become three pumps and one
+coal plant ($240), or one gas plant (about $338 with the pumps and fuel; ADR 0073).
+
 ## Consequences
 
 - A village grows on wells alone. Painting dense zones starts needing pumps, so water marks

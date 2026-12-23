@@ -87,12 +87,15 @@ fn a_town_dark_for_batteries_that_come_back_empty_is_told_to_wait() {
     assert_eq!(needs(&w), [Need::Charging]);
 }
 
-/// One farm and one battery carry 571, and starter power 150 more. A second farm would add
+/// One farm and one battery carry 2,285, and starter power 150 more. A second farm would add
 /// nothing; a battery adds what the farm still has to spare.
 #[test]
 fn starter_power_does_not_hide_that_batteries_are_the_limit() {
-    let w = growing(1, 1);
+    let mut w = growing(1, 1);
+    // Model a farm with just 115 more to spare than one battery carries. The
+    // whole town draws more than that farm can give, but the grid alone does not.
+    w.power_cache.steady[0].with_batteries = 2_400;
     let s = w.power_stats();
-    assert!(s.demand > 640 && s.waiting > 0, "{s:?}");
+    assert!(s.demand > 2_400 && s.waiting > 0, "{s:?}");
     assert_eq!(needs(&w), [Need::BatteriesToGrow]);
 }

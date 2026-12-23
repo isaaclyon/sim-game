@@ -272,7 +272,7 @@ test('the worker places plants and lines, answers previews and reports power', a
   const [coal0] = prices.plants;
   assert.deepEqual(
     [coal0.cost, coal0.upkeep, coal0.most],
-    [20000, 120, 9000],
+    [20000, 120, 36000],
     'the sim prices coal',
   );
   assert.deepEqual({ ...prices.station }, { cost: 6000, upkeep: 360 });
