@@ -24,6 +24,8 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
   new way of building, such as transit lines.
 - **A board holds about twenty items** in named groups. Past that, a group moves out to its own
   button.
+- **A board holds only things to build.** Finding things, and a figure such as the power used, are
+  small signs on the row over it, so the board stays low and the town stays in view.
 - **A board folds to a strip** once something is picked, so the town stays in view. Tab opens it
   again. The strip shows the picked item and its near neighbours as pictures, the
   picked one's name and price, and only the options that apply, as icons.

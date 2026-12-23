@@ -275,3 +275,16 @@ test('the hint line is not read aloud on every cursor move', async () => {
   assert.equal(hint.getAttribute('aria-live'), null);
   assert.equal(hint.getAttribute('role'), null);
 });
+
+test('a figure shows on the row over its own board only, and leaves with it', async () => {
+  const t = await tools();
+  const up = () => ['power', 'water', 'fire'].filter((id) => !t.elements[id].hidden);
+  assert.deepEqual(up(), []);
+  t.pressId('category-power');
+  assert.deepEqual(up(), ['power']);
+  assert.equal(t.elements.power.closest('.board'), null, 'not on the board');
+  t.pressId('category-water');
+  assert.deepEqual(up(), ['water']);
+  t.pressId('category-roads');
+  assert.deepEqual(up(), []);
+});
