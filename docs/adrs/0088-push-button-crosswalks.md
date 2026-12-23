@@ -25,8 +25,9 @@ Use a crossing for a side change only if it beats going via a road end and adds 
 sidewalk. Save the two sides and the selected crossing legs with their progress.
 
 A crossing follows its point through road edits and takes the new width. It goes with a
-removed road, conversion to a pedestrian street, or a split too close to it. Preview the
-count lost. History (ADR 0051) restores the site with a fresh clock. A walker whose
+removed road, conversion to a pedestrian street, or a split too close to it. Automatic alleys skip cuts that close. Preview
+each loss as a one-point footprint so the same check as for buildings protects even a
+crossing that was placed after the last preview. History (ADR 0051) restores the site with a fresh clock. A walker whose
 crossing goes away resumes ordinary sidewalk access if the trip itself survives the edit.
 
 ## Consequences

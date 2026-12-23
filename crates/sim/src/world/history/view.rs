@@ -61,8 +61,16 @@ impl World {
                 }
             }
         }
-        (!redo || self.history_view().redo_affordable)
-            && self.step_fits(gone, back, Some(clearance))
+        let ok = (!redo || self.history_view().redo_affordable)
+            && self.step_fits(gone, back, Some(clearance));
+        if ok {
+            for &r in gone {
+                if let Record::Crosswalk(p) = r {
+                    crate::world::crosswalk::write_loss(clearance, p);
+                }
+            }
+        }
+        ok
     }
 }
 

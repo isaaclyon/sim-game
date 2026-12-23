@@ -20,7 +20,11 @@ export class Demolition extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasic
     const color = clearance[0] < 0 || zoning ? REFUSED : WARNING;
     const faces = new Triangles();
     for (let i = 1; i < clearance.length; i += 1 + 2 * clearance[i])
-      faces.ring(clearance, i + 1, clearance[i], color);
+      if (clearance[i] === 1) {
+        const x = clearance[i + 1],
+          y = clearance[i + 2];
+        faces.segment(x - 0.5, y, x + 0.5, y, 1.8, color);
+      } else faces.ring(clearance, i + 1, clearance[i], color);
     faces.upload(this);
   }
 }

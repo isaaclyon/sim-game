@@ -126,13 +126,13 @@ impl World {
     }
 
     /// Two coordinates for a click; otherwise a guided draft request. The code of
-    /// a placed piece in the way (negative; `sites`), or the count of buildings lost to
+    /// a placed piece in the way (negative; `sites`), or the count of buildings and crossings lost to
     /// the road; then `[n,x,y,...]` per footprint. Empty for no change on the ground.
-    /// Returns how many mid-block signals the edit removes.
-    pub fn write_clearance(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) -> u32 {
+    /// Crosswalks use a one-point footprint (ADR 0088).
+    pub fn write_clearance(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
         if !self.allows_road(class) {
-            return 0;
+            return;
         }
         let plan = if let &[x, y] = raw {
             self.class_plan(x, y, class)
@@ -140,16 +140,16 @@ impl World {
             let (a, b, control) = match self.draft(raw).points[..] {
                 [a, b] => (a, b, None),
                 [a, c, b] => (a, b, Some(c)),
-                _ => return 0,
+                _ => return,
             };
             self.plan_road(Shape { a, b, control }, class).ok()
         };
         let Some(plan) = plan else {
-            return 0;
+            return;
         };
         self.in_the_way(&plan, class).write(out);
         if !out.is_empty() {
-            return 0;
+            return;
         }
         let width = self.widening(&plan);
         let (recut, crosswalks) = self.preview_recut(std::slice::from_ref(&plan), class);
@@ -160,7 +160,9 @@ impl World {
                 out,
             );
         }
-        crosswalks
+        for p in crosswalks {
+            super::crosswalk::write_loss(out, p);
+        }
     }
 
     pub(super) fn write_losses(

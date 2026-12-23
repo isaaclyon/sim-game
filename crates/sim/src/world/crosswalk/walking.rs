@@ -125,10 +125,13 @@ impl World {
     pub(super) fn prune_walks(&mut self) {
         let sites = &self.crosswalks.sites;
         self.crosswalks.walks.retain(|&id, w| {
+            // The road behind a walker may now be shorter (a reverse lane's
+            // offset changes), even if it kept its ID. Only the route ahead matters.
             w.legs.retain(|leg| {
-                sites
-                    .iter()
-                    .any(|s| s.on == leg.on && s.road == leg.lane / 2)
+                leg.index >= self.agents.path_idx[id as usize]
+                    && sites
+                        .iter()
+                        .any(|s| s.on == leg.on && s.road == leg.lane / 2)
             });
             !w.legs.is_empty() && self.agents.state[id as usize] == AgentState::Walking
         });

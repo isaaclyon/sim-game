@@ -11,6 +11,7 @@ import {
   aroundText,
   blocked,
   LAND_REFUSALS,
+  losses,
   type Quote,
   quoteText,
   roadCount,
@@ -249,15 +250,21 @@ export class RoadTool {
 
   /** What a click would remove; a sign only if a road takes buildings or crossings with it. */
   private showBulldoze(msg: Extract<FromWorker, { type: 'bulldozePreview' }>) {
-    const clearance = msg.clearance?.[0];
+    const { clearance, crosswalksLost } = losses(msg.clearance);
     this.draw.setBulldozePreview(msg.segment);
     this.draw.setCutOff(undefined, msg.clearance);
-    if ((!clearance && !msg.crosswalksLost) || !this.screen) return this.readout.hide();
+    if (!msg.clearance?.length || !this.screen) return this.readout.hide();
+    const direct =
+      crosswalksLost &&
+      msg.segment.length === 10 &&
+      msg.segment[0] === msg.segment[8] &&
+      msg.segment[1] === msg.segment[9];
+    if (direct) return this.readout.hide();
     this.readout.show(this.screen, 'Remove this road', '', {
       cost: null,
       affordable: true,
       clearance,
-      crosswalksLost: msg.crosswalksLost,
+      crosswalksLost,
     });
   }
 
@@ -271,8 +278,7 @@ export class RoadTool {
         ? {
             cost: msg.cost,
             affordable: msg.affordable,
-            clearance: msg.clearance?.[0],
-            crosswalksLost: msg.crosswalksLost,
+            ...losses(msg.clearance),
             cutOff: msg.cutOff?.[0],
           }
         : null;
@@ -324,8 +330,7 @@ export class RoadTool {
             cost: msg.cost,
             affordable: msg.affordable,
             changes: roadCount(msg.reclass),
-            clearance: msg.clearance?.[0],
-            crosswalksLost: msg.crosswalksLost,
+            ...losses(msg.clearance),
             cutOff: msg.cutOff?.[0],
             bridge: msg.land.cost,
           }
@@ -349,8 +354,7 @@ export class RoadTool {
       this.quote = {
         cost: msg.cost,
         affordable: msg.affordable,
-        clearance: msg.lost?.[0],
-        crosswalksLost: msg.crosswalksLost,
+        ...losses(msg.lost),
         ...(clearance ? { around: aroundText(clearance) } : {}),
       };
     // Pieces are in the way of every road the grid would add.

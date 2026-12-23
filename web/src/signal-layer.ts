@@ -113,6 +113,7 @@ export class SignalLayer {
   setRoads(segments: Float32Array) {
     this.moved = movedPosts(segments, SIDE);
     this.posts = [];
+    this.crossings.setRoads(segments);
   }
 
   /** Where to draw signal `i`, worked out once for as long as the sim keeps it at `(x, y)`. */

@@ -4,10 +4,13 @@
 import type { FromWorker, HistoryStatus, StepKind, ToWorker } from '../protocol';
 import { h, setTip, tooltip } from './dom';
 import { dollars } from './figures';
-import { blocked, demolitionText } from './hints';
+import { blocked, losses, roadWarning } from './hints';
 import { iconSvg } from './icons';
 import { countBuildings, emptying } from './zone-words';
 
+function lossText(list: Float32Array | null) {
+  return roadWarning({ cost: null, affordable: true, ...losses(list) });
+}
 /** What each step did, for "Undo: build road". */
 const ACTIONS: Record<StepKind, string> = {
   road: 'build road',
@@ -134,7 +137,7 @@ export class HistoryButtons {
   private legible() {
     if (this.confirm) return this.confirm.list;
     const tip = document.getElementById('tip');
-    const says = this.shown?.[0] ? demolitionText(this.shown[0]) : '';
+    const says = lossText(this.shown);
     return says && tip && !tip.hidden && tip.textContent?.includes(says) ? this.shown : null;
   }
 
@@ -192,11 +195,17 @@ export class HistoryButtons {
     this.confirm = confirm;
     this.prompt.hidden = !confirm;
     if (!confirm) return;
-    const [count] = confirm.list;
+    const { clearance: count, crosswalksLost: n } = losses(confirm.list);
+    const actions = [
+      count ? `demolish ${count} building${count === 1 ? '' : 's'}` : '',
+      n ? `remove ${n} crosswalk${n === 1 ? '' : 's'}` : '',
+    ]
+      .filter(Boolean)
+      .join(' and ');
     const reason = blocked({ clearance: count });
     this.prompt.textContent = reason
       ? `Cannot ${confirm.redo ? 'redo' : 'undo'}. ${reason}.`
-      : `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
+      : `Press again to ${actions}.`;
   }
 
   /** Ctrl+Z (Cmd+Z) undoes, with Shift it redoes; true if the key was one of those. */
@@ -287,7 +296,7 @@ export class HistoryButtons {
     b.classList.toggle('short', redo && kind !== null && !affordable);
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
     const losses = (this.hovered === redo && this.shown?.[0]) || 0;
-    if (losses) tip += ` ${blocked({ clearance: losses }) || demolitionText(losses)}.`;
+    if (losses) tip += ` ${blocked({ clearance: losses }) || lossText(this.shown)}.`;
     if (this.hovered === redo && this.closing) tip += ` ${emptying(this.closing)}`;
     setTip(b, tooltip(label, tip.trim(), key));
   }

@@ -104,6 +104,13 @@ export function roadCount(shapes: Float32Array) {
   return count;
 }
 
+/** A crossing is the only one-point footprint in a demolition list (ADR 0088). */
+export function losses(list?: Float32Array | null) {
+  if (!list?.length) return {};
+  let crossings = 0;
+  for (let i = 1; i < list.length; i += 1 + 2 * list[i]) if (list[i] === 1) crossings++;
+  return { clearance: list[0] - crossings, crosswalksLost: crossings };
+}
 export const demolitionText = (gone: number) =>
   gone > 0 ? `Demolishes ${gone} building${gone === 1 ? '' : 's'}` : '';
 

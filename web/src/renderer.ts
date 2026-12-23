@@ -181,7 +181,6 @@ export class Renderer {
   setLand = (river: Float32Array, edges: Float32Array) =>
     (this.power.river = this.scenery.setRiver(river, edges));
 
-  /** The bridges among the roads just set. */
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
   /** Only new IDs rise, never a city's first snapshot. */
@@ -196,10 +195,12 @@ export class Renderer {
 
   drawSignals(signals: Float32Array, crosswalks: Float32Array) {
     this.signals.draw(signals, crosswalks);
-    this.streetlights.crossings(crosswalks, this.detail);
+    if (this.roads.crossings(crosswalks)) {
+      this.scenery.crossings(crosswalks);
+      this.streetlights.crossings(crosswalks, this.detail);
+    }
   }
 
-  /** Draws cars and walkers between two snapshots; see `AgentLayer.draw`. */
   drawAgents(
     prev: Float32Array | undefined,
     curr: Float32Array,

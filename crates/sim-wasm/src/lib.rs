@@ -26,7 +26,6 @@ pub struct Sim {
     /// Commands since a fresh start (ADR 0034); a loaded city has no log.
     log: Option<CommandLog>,
     pub(crate) buf: Vec<f32>,
-    crosswalks_lost: u32,
 }
 
 /// Counters are f64 because JS numbers can't hold a u64 without BigInt.
@@ -130,7 +129,6 @@ impl Sim {
             world: log.world(),
             log: Some(log),
             buf: Vec::new(),
-            crosswalks_lost: 0,
         }
     }
 
@@ -153,7 +151,6 @@ impl Sim {
             world: World::load(bytes).map_err(save_error)?,
             log: None,
             buf: Vec::new(),
-            crosswalks_lost: 0,
         })
     }
 
@@ -278,13 +275,8 @@ impl Sim {
 
     /// The buildings that would go with the road there, as `road_clearance`.
     pub fn bulldoze_losses(&mut self, x: f32, y: f32) -> Vec<f32> {
-        self.crosswalks_lost = self.world.write_bulldoze_losses(x, y, &mut self.buf);
+        self.world.write_bulldoze_losses(x, y, &mut self.buf);
         self.buf.clone()
-    }
-
-    /// Other output of the last road_clearance, bulldoze_losses or grid_draft call.
-    pub fn crosswalks_lost(&self) -> u32 {
-        self.crosswalks_lost
     }
 
     pub fn roads_version(&self) -> u32 {

@@ -24,7 +24,7 @@ const BED = new THREE.Color(MARKINGS.bed);
 const STONE = new THREE.Color(MARKINGS.island);
 
 /** Blocks from `[ax, ay, bx, by, class]` per segment, facing out, with vertex colours. */
-export function buildDividers(segments: Float32Array): THREE.BufferGeometry {
+export function buildDividers(segments: Float32Array, sites?: Float32Array): THREE.BufferGeometry {
   const positions: number[] = [];
   const rgb: number[] = [];
   let height = 0;
@@ -43,17 +43,22 @@ export function buildDividers(segments: Float32Array): THREE.BufferGeometry {
     face(down(r0), down(l0), up(r0), up(l0), STONE);
     face(down(l1), down(r1), up(l1), up(r1), STONE);
   };
-  traceRoads(segments, block, ({ cls, solid }) => {
-    for (const s of lookOf(cls)?.strips ?? []) {
-      if (!divides(s.kind)) continue;
-      const [at, width] = [(s.left + s.right) / 2, s.left - s.right - 2 * SLACK];
-      height = HEIGHT[s.kind] ?? 0;
-      solid(at, width, STONE, true);
-      if (s.kind !== StripKind.Trees) continue;
-      height += 0.03;
-      solid(at, width - 2 * KERB, BED, true);
-    }
-  });
+  traceRoads(
+    segments,
+    block,
+    ({ cls, solid }) => {
+      for (const s of lookOf(cls)?.strips ?? []) {
+        if (!divides(s.kind)) continue;
+        const [at, width] = [(s.left + s.right) / 2, s.left - s.right - 2 * SLACK];
+        height = HEIGHT[s.kind] ?? 0;
+        solid(at, width, STONE, true);
+        if (s.kind !== StripKind.Trees) continue;
+        height += 0.03;
+        solid(at, width - 2 * KERB, BED, true);
+      }
+    },
+    sites,
+  );
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgb, 3));
@@ -98,8 +103,8 @@ export class DividerLayer {
     this.group.add(this.mesh);
   }
 
-  set(segments: Float32Array) {
-    const geometry = buildDividers(segments);
+  set(segments: Float32Array, sites: Float32Array) {
+    const geometry = buildDividers(segments, sites);
     this.mesh.visible = geometry.getAttribute('position').count > 0;
     geometry.computeBoundingSphere();
     dropArraysOnUpload(geometry);

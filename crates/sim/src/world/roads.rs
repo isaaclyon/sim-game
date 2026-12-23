@@ -163,11 +163,11 @@ impl World {
         &self,
         plans: &[snap::Plan],
         class: RoadClass,
-    ) -> (Option<BTreeSet<LotId>>, u32) {
+    ) -> (Option<BTreeSet<LotId>>, Vec<crate::geometry::Point>) {
         let adds = |p: &snap::Plan| p.new_legs(&self.roads).next().is_some();
         let cut = !self.lots.is_empty() && plans.iter().any(adds);
         if plans.is_empty() || (!cut && !self.has_crosswalks()) {
-            return (None, 0);
+            return (None, Vec::new());
         }
         let mut roads = self.roads.clone();
         let mut rect = area(&plans[0]);

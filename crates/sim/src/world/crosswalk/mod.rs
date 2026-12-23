@@ -27,6 +27,15 @@ struct Site {
     at: f32,
     light: lights::Light,
 }
+/// A one-point footprint identifies a crossing in any demolition list. Unlike a count,
+/// it cannot grant permission to demolish another crossing after the cursor moves.
+pub(super) fn write_loss(out: &mut Vec<f32>, (x, y): Point) {
+    if out.is_empty() {
+        out.push(0.);
+    }
+    out[0] += 1.;
+    out.extend([1., x, y]);
+}
 impl Crosswalks {
     pub(super) fn records(&self) -> Vec<Record> {
         self.sites.iter().map(|s| Record::Crosswalk(s.on)).collect()
@@ -36,6 +45,15 @@ impl Crosswalks {
     }
     pub(super) fn upkeep(&self) -> i64 {
         self.sites.len() as i64 * UPKEEP
+    }
+    /// A road added by zoning may not remove a crossing. Use points rather than road
+    /// IDs: earlier cuts can split the same road before we refit the crossings.
+    pub(super) fn clear_cut(&self, plan: &crate::snap::Plan) -> bool {
+        self.sites.iter().all(|s| {
+            plan.stops
+                .iter()
+                .all(|p| dist(s.on, (p.x, p.y)) >= END + 0.6)
+        })
     }
     pub(super) fn clear_stop(&self, on: Point) -> bool {
         self.sites.iter().all(|s| dist(s.on, on) >= STOP)
@@ -79,7 +97,7 @@ impl World {
                 .crosswalks
                 .sites
                 .iter()
-                .any(|other| dist(other.on, s.on) < GAP)
+                .any(|other| dist(other.on, s.on) < GAP - 0.001)
         {
             return 5;
         }
@@ -130,24 +148,26 @@ impl World {
             self.refresh_upkeep()
         }
     }
-    pub(super) fn crosswalk_losses(&self, net: &RoadNetwork) -> u32 {
+    pub(super) fn crosswalk_losses(&self, net: &RoadNetwork) -> Vec<Point> {
         self.crosswalks
             .sites
             .iter()
             .filter(|s| {
                 Self::site(net, s.on, 0.6).is_none_or(|new| self.refusal(net, &new, false) != 0)
             })
-            .count() as u32
+            .map(|s| s.on)
+            .collect()
     }
     pub(super) fn has_crosswalks(&self) -> bool {
         !self.crosswalks.sites.is_empty()
     }
-    pub(super) fn lost_on(&self, road: RoadId) -> u32 {
+    pub(super) fn lost_on(&self, road: RoadId) -> Vec<Point> {
         self.crosswalks
             .sites
             .iter()
             .filter(|s| s.road == road)
-            .count() as u32
+            .map(|s| s.on)
+            .collect()
     }
     pub(super) fn refit_crosswalks(&mut self) {
         let mut sites = std::mem::take(&mut self.crosswalks.sites);
@@ -169,6 +189,10 @@ impl World {
         self.crosswalks.sites.remove(i);
         self.prune_walks();
         self.refresh_upkeep()
+    }
+    pub(super) fn crosswalk_at(&self, x: f32, y: f32) -> Option<Point> {
+        self.pick_crosswalk(x, y)
+            .map(|i| self.crosswalks.sites[i].on)
     }
     fn pick_crosswalk(&self, x: f32, y: f32) -> Option<usize> {
         self.crosswalks.sites.iter().position(|s| {

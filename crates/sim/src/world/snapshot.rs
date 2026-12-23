@@ -92,20 +92,25 @@ impl World {
         }
     }
 
-    /// The buildings that would go with the road the bulldozer would remove here, as
-    /// `write_clearance`; empty for anything else. Changes nothing.
-    pub fn write_bulldoze_losses(&self, x: f32, y: f32, out: &mut Vec<f32>) -> u32 {
+    /// Buildings and crossings lost with a road, or the crossing selected directly.
+    /// As `write_clearance`; empty for anything else. Changes nothing.
+    pub fn write_bulldoze_losses(&self, x: f32, y: f32, out: &mut Vec<f32>) {
         out.clear();
         if self.write_placed_bulldoze(x, y, out) {
             out.clear();
-            return 0;
+            // Bus stops cannot share a site with a crossing (ADR 0088).
+            if let Some(p) = self.crosswalk_at(x, y) {
+                super::crosswalk::write_loss(out, p);
+            }
+            return;
         }
         if let Some(road) = snap::bulldoze_target(&self.roads, x, y) {
             let lost = self.losses_without(road);
             self.write_losses(|_| false, |l| lost.contains(&l), out);
-            return self.lost_on(road);
+            for p in self.lost_on(road) {
+                super::crosswalk::write_loss(out, p);
+            }
         }
-        0
     }
 
     /// The outline of whatever the bulldozer takes before a road; false for none.

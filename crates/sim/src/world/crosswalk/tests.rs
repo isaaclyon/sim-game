@@ -49,10 +49,8 @@ fn siting_cost_reclassification_bulldoze_and_history() {
         assert_eq!(count(&w), 1);
         assert_eq!(w.crosswalk_snapshot()[3], class.half_m());
     }
-    assert_eq!(
-        w.write_clearance(&[70., 0.], RoadClass::Pedestrian, &mut out),
-        1
-    );
+    w.write_clearance(&[70., 0.], RoadClass::Pedestrian, &mut out);
+    assert_eq!(out, [1., 1., 90., 0.]);
     assert!(w.apply(Command::SetRoadClass {
         x: 70.,
         y: 0.,
@@ -63,10 +61,8 @@ fn siting_cost_reclassification_bulldoze_and_history() {
     assert!(w.apply(Command::Undo));
     assert_eq!(count(&w), 1);
     for x in [90., 30.] {
-        assert_eq!(
-            w.write_bulldoze_losses(x, 0., &mut out),
-            u32::from(x == 30.)
-        );
+        w.write_bulldoze_losses(x, 0., &mut out);
+        assert_eq!(out, [1., 1., 90., 0.]);
         assert!(w.apply(Command::DeleteRoad { x, y: 0. }));
         assert_eq!(count(&w), 0);
         assert_eq!(w.roads.road_count(), usize::from(x == 90.));
@@ -81,10 +77,9 @@ fn split_keeps_the_far_site_and_undo_restores_the_near_one() {
         assert!(w.apply(add(x)));
     }
     let raw = [60., -80., 0., 60., 80., 0.];
-    assert_eq!(
-        w.write_clearance(&raw, RoadClass::Street, &mut Vec::new()),
-        1
-    );
+    let mut out = Vec::new();
+    w.write_clearance(&raw, RoadClass::Street, &mut out);
+    assert_eq!(out, [1., 1., 60., 0.]);
     assert!(w.apply(w.draft_command(&raw, RoadClass::Street).unwrap()));
     assert_eq!(count(&w), 1);
     assert_eq!(w.crosswalk_snapshot()[0], 140.);
@@ -141,8 +136,7 @@ fn every_track_stops_and_restarts_even_with_a_pending_call() {
     }
     assert!(!w.crosswalks.sites[0].light.green());
 }
-#[test]
-fn walkers_call_wait_and_cross_without_traffic_and_resume_after_load() {
+fn walking_town() -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -169,6 +163,56 @@ fn walkers_call_wait_and_cross_without_traffic_and_resume_after_load() {
             assert!(w.apply(Command::PlaceCrosswalk { x, y }));
         }
     }
+    w
+}
+
+mod refits;
+
+#[test]
+fn exact_spacing_tolerates_rounding_in_the_projection() {
+    let mut w = road(RoadClass::Main);
+    for x in [54., 84., 114., 144.] {
+        assert!(w.apply(add(x)), "{x}");
+    }
+    assert!(!w.apply(add(24.1)));
+}
+
+#[test]
+fn zoning_never_cuts_an_alley_through_a_crosswalk() {
+    let mut w = World::empty(Config::default(), 12, 12);
+    assert!(w.apply(Command::UnlockAll));
+    let corners = [(0., 0.), (300., 0.), (300., 240.), (0., 240.), (0., 0.)];
+    for pair in corners.windows(2) {
+        let (ax, ay) = pair[0];
+        let (bx, by) = pair[1];
+        assert!(w.apply(Command::BuildRoad {
+            ax,
+            ay,
+            bx,
+            by,
+            class: RoadClass::Street
+        }));
+    }
+    let path = vec![(120., 110.)];
+    let pick = crate::Pick::Block;
+    let zone = Zone::ResidentialLow;
+    let mut out = Vec::new();
+    w.write_zone_preview(pick, &path, zone, &mut out);
+    assert!(out[4] > 0.);
+    assert!(w.apply(add(150.)));
+    w.write_zone_preview(pick, &path, zone, &mut out);
+    for p in out[out.len() - out[4] as usize..].chunks_exact(2) {
+        assert!(dist((150., 0.), (p[0], p[1])) >= END);
+    }
+    assert!(w.apply(Command::ZoneSweep { pick, path, zone }));
+    assert_eq!(count(&w), 1);
+    assert!(w.apply(Command::Undo));
+    assert_eq!(count(&w), 1);
+}
+
+#[test]
+fn walkers_call_wait_and_cross_without_traffic_and_resume_after_load() {
+    let mut w = walking_town();
     let mut seen = false;
     for _ in 0..10000 {
         w.tick();

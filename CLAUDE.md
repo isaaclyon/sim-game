@@ -98,8 +98,9 @@ report a small bug than wait for a polished one.
   in command logs). `crosswalkPreview` answers with a closed `[x, y]` outline, revision and reason
   (0 fits, 1 off road, 2 pedestrian street, 3 near junction/end, 4 bridge, 5 near crossing,
   6 near stop, 7 money). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
-  per site. Both lights can be red while vehicles or walkers clear. Road, grid, class and bulldoze
-  previews include `crosswalksLost` when a road edit takes crossings with it.
+  per site. Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
+  history previews include each lost crosswalk as a one-point footprint (`1, x, y`) in the
+  `clearance` list (`lost` for grids). Count it in the total and `shown` guard like a building.
 - Road drafts: `previewRoad` and `buildRoad` send raw `[x, y, snap]` points (start, a curve's
   control, end); snap bits 1 = angle, 2 = guide lines, 4 = length. For a continuous curve,
   bit 8 on the start means the remaining records are end and the previous sim-guided control;

@@ -1,7 +1,9 @@
 // Lines and strips along roads, display only: each is cut where a junction opens the kerb beside
 // it, meets the next piece's at a bend and runs round the outside of a corner. Paint
 // (`road-markings.ts`) and what stands between lanes (`road-dividers.ts`) are both laid by it.
+
 import type * as THREE from 'three';
+import { openings } from './crosswalk-space.ts';
 import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { mouth, trim } from './road-crossings.ts';
 import { type Arm, type Junction, junctions, type Piece } from './road-junctions.ts';
@@ -38,6 +40,7 @@ export function traceRoads(
   segments: Float32Array,
   quad: (corners: number[][], color: THREE.Color) => void,
   draw: (pen: Pen) => void,
+  sites?: Float32Array,
 ) {
   const ends = roadEnds(segments);
   /** The junctions near each segment, by index: toward its start and toward its end. */
@@ -127,8 +130,17 @@ export function traceRoads(
       const [lo, hi] = [offset - width / 2, offset + width / 2];
       quad([at(s0, hi), at(s1, hi), at(s0, lo), at(s1, lo)], color);
     };
+    let gaps: number[][] | undefined;
     const solid = (offset: number, width: number, color: THREE.Color, stands = false) => {
-      strip(-Infinity, Infinity, offset, width, color, stands);
+      let lo = -Infinity;
+      if (stands && sites?.length) {
+        gaps ??= openings(sites, ax, az, ux, uz, length);
+        for (const [a, b] of gaps) {
+          strip(lo, a, offset, width, color, stands);
+          lo = b;
+        }
+      }
+      strip(lo, Infinity, offset, width, color, stands);
       // The first of the two segments paints the corner they share.
       const outside = (angle: number, o: number) => Math.abs(angle) > MITRE_MAX && angle * o < 0;
       if (after && after.segment > segment && after.cls === cls && outside(turnB, offset))

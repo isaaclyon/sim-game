@@ -11,10 +11,9 @@ impl Sim {
     /// A click `[x,y]` or a raw draft: which buildings would go, or why it cannot widen.
     pub fn road_clearance(&mut self, points: &[f32], class: u32) -> Vec<f32> {
         if let Some(class) = self.world.class_of(class) {
-            self.crosswalks_lost = self.world.write_clearance(points, class, &mut self.buf);
+            self.world.write_clearance(points, class, &mut self.buf);
             self.buf.clone()
         } else {
-            self.crosswalks_lost = 0;
             Vec::new()
         }
     }
@@ -123,9 +122,8 @@ impl Sim {
         class: u32,
     ) -> Vec<f32> {
         let class = self.world.class_of(class).unwrap_or(RoadClass::Alley);
-        self.crosswalks_lost =
-            self.world
-                .write_grid_draft(points, cursor_of(cursor), cell, class, &mut self.buf);
+        self.world
+            .write_grid_draft(points, cursor_of(cursor), cell, class, &mut self.buf);
         self.buf.clone()
     }
 

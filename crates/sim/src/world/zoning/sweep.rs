@@ -235,7 +235,7 @@ impl World {
             &mut roads,
             &mut blocks,
             &zones,
-            (&self.land, &self.sites()),
+            (&self.land, &self.sites(), &self.crosswalks),
             rect,
             changed,
             hears,
