@@ -12,6 +12,7 @@ mod lots;
 mod offsets;
 mod query;
 mod rows;
+mod settled;
 
 use std::collections::BTreeMap;
 
@@ -147,6 +148,8 @@ pub struct Blocks {
     prev: Vec<LaneId>,
     /// What can be zoned, for the blocks `survey` has looked at (ADR 0083).
     ground: BTreeMap<usize, frontage::Ground>,
+    /// Per block, whether the road edit being applied left it alone (`settle`); empty otherwise.
+    settled: Vec<bool>,
 }
 
 impl Blocks {

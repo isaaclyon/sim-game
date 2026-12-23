@@ -101,16 +101,18 @@ impl World {
                 .map(|l| lots.cells(l).len())
                 .sum::<usize>()
         };
+        let sites = self.sites();
         let mut healed: Option<Lots> = None;
         for b in blocks {
             let now = healed.as_ref().unwrap_or(&self.lots);
             let mut lots = now.clone();
             // The last vacancy: nothing of how the block was cut around its buildings stays.
             let site = (&self.zones, &self.land, self.cfg.seed);
-            let empty = super::zoning::renew_vacant(&mut lots, &self.blocks, b, site, false, |l| {
-                taken(l).is_some()
-            })
-            .is_some();
+            let empty = !sites.any_in(&self.blocks, b)
+                && super::zoning::renew_vacant(&mut lots, &self.blocks, b, site, false, |l| {
+                    taken(l).is_some()
+                })
+                .is_some();
             let changed = super::zoning::recut(
                 &mut lots,
                 &self.blocks,

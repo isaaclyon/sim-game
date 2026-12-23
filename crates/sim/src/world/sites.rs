@@ -50,6 +50,12 @@ impl Sites {
         self.0.is_empty()
     }
 
+    /// Whether a piece stands in block `b`.
+    pub(super) fn any_in(&self, blocks: &crate::block::Blocks, b: usize) -> bool {
+        let mut all = self.0.iter();
+        all.any(|&(_, at)| blocks.contains(b, at.centre))
+    }
+
     /// Those that `ground` overlaps.
     pub(super) fn under(&self, ground: &Ground) -> Sites {
         let hit = |at: Footprint| {

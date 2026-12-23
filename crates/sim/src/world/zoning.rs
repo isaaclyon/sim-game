@@ -14,7 +14,6 @@ mod alleys;
 mod sweep;
 
 /// Which blocks a lot update looks at, by bounding box.
-#[derive(Clone, Copy)]
 pub(super) enum Scope<'a> {
     /// Blocks meeting this area: after a player's edit.
     Near(Rect),
@@ -111,8 +110,20 @@ impl World {
             return;
         }
         self.refresh_blocks();
-        // Empty blocks cut before blocks varied (ADR 0090) are cut afresh.
-        let renewed = retire && self.renew_lots(scope, true);
+        // Empty blocks cut before blocks varied (ADR 0090) are cut afresh once their streets change.
+        let mut renewed = false;
+        if retire {
+            let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
+            let site = (&self.zones, &self.land, self.cfg.seed);
+            let sites = self.sites();
+            for b in (0..self.blocks.len()).filter(|&b| scope.has(self.blocks.rect(b))) {
+                if self.blocks.is_settled(b) || sites.any_in(&self.blocks, b) {
+                    continue;
+                }
+                renewed |= renew_vacant(&mut self.lots, &self.blocks, b, site, true, taken)
+                    .unwrap_or(false);
+            }
+        }
         let built = self.buildings.clear_of(&self.roads);
         let changed = recut(
             &mut self.lots,
@@ -128,19 +139,33 @@ impl World {
         }
     }
 
-    /// Retires the lots of empty blocks in `scope` that a fresh cut would not make, for
-    /// `update_lots` to replace: with `only_even`, just in blocks cut before blocks varied. True if
-    /// any went.
-    pub(super) fn renew_lots(&mut self, scope: Scope, only_even: bool) -> bool {
+    /// The blocks before a road edit, for `recut_edited`. Called just before the roads change.
+    pub(super) fn take_blocks(&mut self) -> Blocks {
         self.refresh_blocks();
-        let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
-        let site = (&self.zones, &self.land, self.cfg.seed);
-        let mut renewed = false;
-        for b in (0..self.blocks.len()).filter(|&b| scope.has(self.blocks.rect(b))) {
-            let lots = &mut self.lots;
-            renewed |= renew_vacant(lots, &self.blocks, b, site, only_even, taken).unwrap_or(false);
+        self.blocks_version = None;
+        std::mem::take(&mut self.blocks)
+    }
+
+    /// Recuts lots near `rect` after a road edit, but only in blocks whose streets it changed: a
+    /// street that meets a block's corner from outside leaves its lots alone (ADR 0090).
+    pub(super) fn recut_edited(&mut self, before: &Blocks, rect: Rect) {
+        self.refresh_blocks();
+        self.blocks.settle(before, rect);
+        self.update_lots(Scope::Near(rect), true);
+        self.blocks.unsettle();
+    }
+
+    /// The blocks of `net`, an edit of today's roads near `rect`, marked as `recut_edited` does.
+    pub(super) fn edited_blocks(&self, net: &crate::road::RoadNetwork, rect: Rect) -> Blocks {
+        let mut blocks = Blocks::find(net);
+        if self.blocks_version == Some(self.roads.version) {
+            blocks.settle(&self.blocks, rect);
+        } else {
+            let mut roads = self.roads.clone();
+            roads.rebuild_adjacency();
+            blocks.settle(&Blocks::find(&roads), rect);
         }
-        renewed
+        blocks
     }
 
     /// What decides how blocks are cut into lots now.
@@ -233,7 +258,7 @@ fn plans(
     zones: &crate::zone::ZoneGrid,
     land: &crate::land::Land,
     seed: u64,
-    include: impl Fn(Rect) -> bool,
+    include: impl Fn(usize) -> bool,
 ) -> Vec<(block::LotPlan, Rect)> {
     let site = CutSite {
         zones,
@@ -243,10 +268,10 @@ fn plans(
     };
     let mut plans = Vec::new();
     for b in 0..blocks.len() {
-        let br = blocks.rect(b);
-        if !include(br) {
+        if !include(b) {
             continue;
         }
+        let br = blocks.rect(b);
         let cells = blocks.cells(b, zones);
         let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
         if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
@@ -263,8 +288,9 @@ impl World {
         &self,
         lots: &Lots,
         roads: &crate::road::RoadNetwork,
-        scope: Scope,
+        rect: Rect,
     ) -> BTreeSet<LotId> {
+        let scope = Scope::Near(rect);
         let mut lost: BTreeSet<_> = lots
             .active_in(|r| scope.has(r))
             .into_iter()
@@ -273,8 +299,9 @@ impl World {
         if lost.is_empty() {
             return lost;
         }
-        let blocks = Blocks::find(roads);
+        let blocks = self.edited_blocks(roads, rect);
         let built = self.buildings.clear_of(roads);
+        lost.retain(|&lot| !settled(lots, lot, &blocks, &self.zones));
         lost.retain(|&lot| standing(lots, lot, &blocks, &built).is_none());
         if lost.is_empty() {
             return lost;
@@ -286,20 +313,22 @@ impl World {
             .map(|&l| poly::bounds(&poly::ring(lots.parcel(l).iter().copied())))
             .collect();
         let possible = |r| scope.has(r) && bounds.iter().any(|&b| block::contains_rect(r, b, 0.5));
-        for (plan, _) in plans(
-            lots,
-            &blocks,
-            &self.zones,
-            &self.land,
-            self.cfg.seed,
-            possible,
-        ) {
+        for (plan, _) in plans(lots, &blocks, &self.zones, &self.land, self.cfg.seed, |b| {
+            possible(blocks.rect(b))
+        }) {
             if let Some(lot) = lots.matching(&plan) {
                 lost.remove(&lot);
             }
         }
         lost
     }
+}
+
+/// Whether `lot` is in a block the road edit left alone (`Blocks::settle`).
+fn settled(lots: &Lots, lot: LotId, blocks: &Blocks, zones: &crate::zone::ZoneGrid) -> bool {
+    let at = lots.cells(lot).first().map(|&c| zones.centre(c));
+    at.and_then(|p| blocks.at(p))
+        .is_some_and(|b| blocks.is_settled(b))
 }
 
 /// Also used on scratch roads and lots for a draft that widens a road and adds new legs.
@@ -312,8 +341,15 @@ pub(super) fn recut(
     scope: Scope,
     retire: Option<&dyn Fn(LotId) -> Option<Point>>,
 ) -> bool {
-    let old = lots.active_in(|r| scope.has(r));
-    let cut = |lots: &Lots| plans(lots, blocks, zones, land, seed, |r| scope.has(r));
+    let mut old = lots.active_in(|r| scope.has(r));
+    let edit = retire.is_some();
+    if edit {
+        old.retain(|&l| !settled(lots, l, blocks, zones));
+    }
+    let cut = |lots: &Lots| {
+        let open = |b| scope.has(blocks.rect(b)) && !(edit && blocks.is_settled(b));
+        plans(lots, blocks, zones, land, seed, open)
+    };
     let mut plans = cut(lots);
     let mut kept = BTreeSet::new();
     for (plan, br) in &plans {

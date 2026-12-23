@@ -19,14 +19,16 @@ town looked planned by one hand. The owner asked for homes facing outwards on th
   A house on a wide lot may stand off its middle. Shops and offices use the same strips, because a side can be zoned
   before its use is known, and stay wall to wall and in line. Townhouse and dense rows stay in line too.
 - **By place.** Everything is drawn from the city's seed and the block's corners, to 10 cm; a street's strips from the seed and where that
-  side starts and ends. Nothing comes from the random stream, road IDs or the order of edits. An edit elsewhere never changes a block, and undo gives
-  the same lots back. A road joining from across the street moves only the strips beside the junction.
+  side starts and ends. Nothing comes from the random stream, road IDs or the order of edits. A road edit recuts only blocks whose own streets it changes,
+  so a street that meets a block's corner from outside, and its undo, leave every lot alone. A road joining a side from across the street
+  moves only the strips beside the junction, and undo gives the same lots back. The exception is a block with pieces on it or painted in several
+  uses: its lots remember what they were cut for (ADR 0075), a changed one is cut afresh, and undo may not restore the old shape.
   Where two pairs of sides are equally long, the more north-south pair is the short ends, and the westernmost corner settles a tie,
   so the order and direction streets are built in change nothing (`tests/blocks/order.rs`). House lines in a townhouse row may differ by up to 25 cm.
 - **Zoning by side.** A short end with lots of its own is a side of its own. Without them its corner lots belong to the long
   sides, as before. A drag along a long street that crosses an end's corner lot picks that end too, and the preview shows it.
 - **Older cities.** Nothing changes on load. A block whose lots fit the old even strips better than the new ones goes on being cut evenly,
-  so new lots fit beside standing ones. Once nothing stands in it, the next road edit nearby or the last building to go cuts it the new way. Vacant lots that a
+  so new lots fit beside standing ones. Once nothing stands in it, not even a placed piece, the next edit that changes its streets or the last building to go cuts it the new way. Vacant lots that a
   fresh cut would make anyway stay, with what they remember (ADR 0075).
 - **No leftovers.** Pieces under 100 m² that can't join a neighbour become no lot. Too little street at a river bank for a lot joins
   the lot beside it. Outlines lose thin tails and never cross themselves.

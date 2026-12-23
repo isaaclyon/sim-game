@@ -1,13 +1,17 @@
 //! A block's lots follow from where its streets lie, never from how they were built (ADR 0090).
 
+use sim::power::PlantKind;
 use sim::rng::Rng;
 use sim::road::RoadClass;
-use sim::{Command, World, Zone};
+use sim::world::ParkKind;
+use sim::{Command, Pick, World, Zone};
 
 use super::layouts::outlines;
 use super::{empty, fill, road};
 
 type Point = (f32, f32);
+/// A lot in full: its number, parcel, usable outline and zone cells.
+type Lot = (u32, Vec<Point>, Vec<Point>, Vec<u32>);
 const ALL: [f32; 4] = [-2000.0, -2000.0, 2000.0, 2000.0];
 const KINDS: [Zone; 5] = [
     Zone::ResidentialLow,
@@ -160,6 +164,114 @@ fn lots_do_not_depend_on_how_the_streets_were_built() {
                 road(w, p.0, p.1, out.0, out.1);
                 assert!(w.apply(Command::Undo));
                 check(w, &format!("{name}, side {k} split and joined"));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong: {wrong:#?}", wrong.len());
+}
+
+fn lots(w: &World) -> Vec<Lot> {
+    let l = &w.lots;
+    (l.active_lots())
+        .map(|i| {
+            let (parcel, usable) = (l.parcel(i).to_vec(), l.outline(i).to_vec());
+            (i, parcel, usable, l.cells(i).to_vec())
+        })
+        .collect()
+}
+
+/// Builds a street and undoes it. Building keeps every lot's number, parcel and cells: only the
+/// usable part gives way to the street's own pavement at the corner (ADR 0079). Undo gives that back.
+fn spur(w: &mut World, a: Point, b: Point) -> Result<(), String> {
+    let was = lots(w);
+    road(w, a.0, a.1, b.0, b.1);
+    let kept = (lots(w).iter().zip(&was)).all(|(n, o)| (n.0, &n.1, &n.3) == (o.0, &o.1, &o.3))
+        && lots(w).len() == was.len();
+    assert!(w.apply(Command::Undo));
+    let back = lots(w) == was;
+    if kept && back {
+        return Ok(());
+    }
+    Err(format!("built: kept {kept}, undone: back {back}"))
+}
+
+#[test]
+fn a_street_outside_a_block_and_its_undo_leave_every_lot_alone() {
+    // Both found in review: a piece's ground, and ground painted twice.
+    for piece in [true, false] {
+        let mut w = empty();
+        w.cfg.seed = 3;
+        super::rect(&mut w, 0.0, 0.0, 180.0, 110.0);
+        let zone = if piece {
+            Zone::ResidentialLow
+        } else {
+            Zone::Townhouse
+        };
+        assert!(fill(&mut w, 50.0, 50.0, zone));
+        if piece {
+            assert!(w.apply(Command::PlaceStation { x: 60.0, y: 14.0 }));
+        } else {
+            assert!(fill(&mut w, 50.0, 50.0, Zone::ResidentialLow));
+        }
+        assert_eq!(
+            spur(&mut w, (0.0, 0.0), (-80.0, -40.0)),
+            Ok(()),
+            "piece {piece}"
+        );
+    }
+    let mut wrong = Vec::new();
+    for seed in 0..200u64 {
+        let mut rng = Rng::new(seed + 1000);
+        let c = corners(&mut rng);
+        let mid = middle(c[0], c[2]);
+        let mut w = build(&c, [0, 1, 2, 3], 0, seed);
+        let mut done = Vec::new();
+        for _ in 0..1 + rng.below(3) {
+            let zone = KINDS[rng.below(5) as usize];
+            let pick = [Pick::Block, Pick::Side, Pick::Lot][rng.below(3) as usize];
+            let k = rng.below(4) as usize;
+            let side = middle(c[k], c[(k + 1) % 4]);
+            let at = (
+                side.0 + (mid.0 - side.0) * 0.4,
+                side.1 + (mid.1 - side.1) * 0.4,
+            );
+            let path = vec![at];
+            done.push((
+                w.apply(Command::ZoneSweep { pick, path, zone }),
+                zone,
+                pick,
+                k,
+            ));
+            if rng.below(2) == 0 {
+                let (x, y) = (
+                    side.0 + (mid.0 - side.0) * 0.2,
+                    side.1 + (mid.1 - side.1) * 0.2,
+                );
+                w.apply(match rng.below(3) {
+                    0 => Command::PlaceStation { x, y },
+                    1 => Command::PlacePlant {
+                        kind: PlantKind::Coal,
+                        x,
+                        y,
+                    },
+                    _ => Command::PlacePark {
+                        kind: ParkKind::Pocket,
+                        x,
+                        y,
+                    },
+                });
+            }
+        }
+        for (k, p) in c.into_iter().enumerate() {
+            // At the ends of a curve, away along its chord: its bulge is part of the block.
+            let from = match k {
+                2 if curved(seed) => c[3],
+                3 if curved(seed) => c[2],
+                _ => mid,
+            };
+            let out = (p.0 * 2.0 - from.0, p.1 * 2.0 - from.1);
+            if let Err(e) = spur(&mut w, p, out) {
+                wrong.push(format!("{seed} corner {k}: {e}; {done:?}"));
             }
         }
     }

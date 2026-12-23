@@ -1,6 +1,5 @@
 //! Road editing: building, splitting and bulldozing roads.
 
-use super::zoning::Scope;
 use super::{Command, World, money};
 use crate::block::{self, Rect};
 use crate::geometry::Shape;
@@ -133,6 +132,7 @@ impl World {
             self.widening(&plans[0]).clear(self, only_class);
         }
         self.treasury.balance -= cost;
+        let before = self.take_blocks();
         let existing = self.roads.two_road_nodes();
         let mut split = Vec::new();
         let mut rect: Option<Rect> = None;
@@ -147,7 +147,7 @@ impl World {
         if only_class {
             self.refit_lots();
         } else {
-            self.update_lots(Scope::Near(rect), true);
+            self.recut_edited(&before, rect);
         }
         true
     }
@@ -203,7 +203,7 @@ impl World {
             }
         }
         roads.rebuild_adjacency();
-        self.losses_in(&lots, roads, Scope::Near(rect))
+        self.losses_in(&lots, roads, rect)
     }
 
     /// Adds a plan's roads, pushing the ones it splits onto `split`. Returns the area it
@@ -240,13 +240,14 @@ impl World {
         let Some(road) = snap::bulldoze_target(&self.roads, x, y) else {
             return false;
         };
+        let before = self.take_blocks();
         let existing = self.roads.two_road_nodes();
         self.roads.remove_road(road);
         let mut changed = self.join_straight_roads(&existing);
         changed.push(road);
         self.remove_cars_using(&changed);
         self.sync_roads();
-        self.update_lots(Scope::Near(block::shape_rect(self.roads.shape(road))), true);
+        self.recut_edited(&before, block::shape_rect(self.roads.shape(road)));
         true
     }
 
