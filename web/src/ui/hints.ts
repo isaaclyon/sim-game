@@ -148,6 +148,8 @@ export function itemPrice(prices: Prices, tool: Tool): Price | null {
       return prices.water[tool.water];
     case 'station':
       return prices.station;
+    case 'park':
+      return prices.parks?.[tool.park] ?? null;
     case 'school':
       return prices.schools[tool.school];
     case 'stop':

@@ -130,6 +130,10 @@ impl World {
             && !ring.iter().any(|&p| self.land.off_map(p))
             && !self.station_overlaps(at)
             && !self.school_overlaps(at)
+            && !self
+                .parks
+                .ids()
+                .any(|i| self.parks.footprint(i).overlaps(at))
     }
 
     /// Places a plant at its `plant_spot`, unzoning the land under it and removing the

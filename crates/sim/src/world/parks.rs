@@ -1,0 +1,323 @@
+//! Roadside public spaces (ADR 0082). IDs persist through demolition, like schools.
+use super::{World, fire::distances_from};
+use crate::{
+    check::{Check, ensure, lens},
+    frontage::frontage,
+    geometry::Point,
+    pollution::{POLLUTION_CELL, Sources},
+    power::{COAL_SETBACK, COAL_SNAP, Footprint},
+};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[repr(u8)]
+pub enum ParkKind {
+    Pocket,
+    Park,
+    Plaza,
+    Playground,
+}
+
+impl ParkKind {
+    pub const ALL: [Self; 4] = [Self::Pocket, Self::Park, Self::Plaza, Self::Playground];
+    pub fn from_u8(v: u8) -> Option<Self> {
+        Self::ALL.get(v as usize).copied()
+    }
+    pub fn half(self) -> f32 {
+        [7., 22., 14., 9.][self as usize]
+    }
+    /// Build dollars, dollars per clock hour.
+    pub fn price(self) -> (i64, i64) {
+        [(400, 15), (3000, 95), (1800, 55), (850, 30)][self as usize]
+    }
+    /// Relative to a shop: worker lunches, errands, adult leisure and children's outings.
+    pub fn appeal(self) -> [f32; 4] {
+        match self {
+            Self::Pocket => [0.7, 0., 0.6, 0.6],
+            Self::Park => [1.5, 0., 3., 2.5],
+            Self::Plaza => [2.5, 0., 1.5, 0.8],
+            Self::Playground => [0.2, 0., 0.4, 3.],
+        }
+    }
+    pub fn hours(self) -> (u8, u8) {
+        [(6, 22), (6, 22), (6, 24), (7, 20)][self as usize]
+    }
+    pub fn capacity(self) -> u32 {
+        [12, 96, 64, 24][self as usize]
+    }
+    /// Distance and maximum share of full land value.
+    fn benefit(self) -> (f32, f32) {
+        [(95., 0.04), (210., 0.08), (160., 0.06), (120., 0.05)][self as usize]
+    }
+}
+
+#[derive(Default, Serialize, Deserialize)]
+pub struct Parks {
+    pub(super) active: Vec<bool>,
+    pub building: Vec<u32>,
+    pub kind: Vec<ParkKind>,
+    centre: Vec<Point>,
+    front: Vec<Point>,
+    #[serde(skip)]
+    pub version: u32,
+    #[serde(skip)]
+    walk: Walk,
+}
+#[derive(Default)]
+struct Walk {
+    key: Option<(u32, u32)>,
+    any: Vec<f32>,
+    play: Vec<f32>,
+}
+const WALK: f32 = 320.;
+impl Parks {
+    pub fn ids(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..self.kind.len()).filter(|&i| self.active[i])
+    }
+    pub fn footprint(&self, i: usize) -> Footprint {
+        Footprint {
+            centre: self.centre[i],
+            front: self.front[i],
+            half: self.kind[i].half(),
+        }
+    }
+    pub(super) fn validate(&self, buildings: &crate::building::Buildings) -> Check {
+        lens(
+            &[
+                self.building.len(),
+                self.centre.len(),
+                self.front.len(),
+                self.active.len(),
+            ],
+            self.kind.len(),
+            "park fields",
+        )?;
+        ensure(
+            self.building.iter().copied().eq(buildings
+                .zone
+                .iter()
+                .enumerate()
+                .filter(|(_, z)| **z == crate::Zone::PublicSpace)
+                .map(|(i, _)| i as u32))
+                && self.building.iter().enumerate().all(|(i, &b)| {
+                    buildings.lot.get(b as usize) == Some(&crate::building::NO_LOT)
+                        && buildings.active.get(b as usize) == Some(&self.active[i])
+                }),
+            "park buildings",
+        )?;
+        ensure(
+            self.centre
+                .iter()
+                .all(|&(x, y)| x.is_finite() && y.is_finite())
+                && self
+                    .front
+                    .iter()
+                    .all(|&(x, y)| (x.hypot(y) - 1.).abs() < 0.001),
+            "park site",
+        )
+    }
+    pub(super) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
+        for i in 0..self.kind.len() {
+            mix(self.building[i] as u64);
+            mix(self.kind[i] as u64);
+            mix(self.active[i] as u64);
+            for (x, y) in [self.centre[i], self.front[i]] {
+                mix(x.to_bits() as u64);
+                mix(y.to_bits() as u64);
+            }
+        }
+    }
+    pub(super) fn upkeep(&self) -> i64 {
+        self.ids().map(|i| self.kind[i].price().1).sum()
+    }
+    fn at(&self, x: f32, y: f32) -> Option<usize> {
+        self.ids().find(|&i| self.footprint(i).contains((x, y), 0.))
+    }
+}
+
+impl World {
+    pub fn park_kind(&self, b: u32) -> Option<ParkKind> {
+        let i = self.parks.building.binary_search(&b).ok()?;
+        self.parks.active[i].then_some(self.parks.kind[i])
+    }
+    pub(super) fn park_access(&self, b: u32) -> Option<(crate::road::RoadId, Point)> {
+        let i = self.parks.building.binary_search(&b).ok()?;
+        if !self.parks.active[i] {
+            return None;
+        }
+        let (road, _) = self.roadside_access(self.parks.footprint(i))?;
+        Some((road, self.building_front(b)))
+    }
+    fn park_site(&self, kind: ParkKind, x: f32, y: f32) -> Option<Footprint> {
+        let f = frontage(&self.roads, (x, y), COAL_SNAP)?;
+        let half = kind.half();
+        Some(Footprint {
+            centre: f.out(f.kerb + COAL_SETBACK + half),
+            front: f.front,
+            half,
+        })
+    }
+    fn park_refusal(&self, at: Footprint, kind: ParkKind) -> u8 {
+        let ring = at.ring();
+        if ring.iter().any(|&p| self.land.off_map(p)) {
+            2
+        } else if self.land.wets(&ring) {
+            3
+        } else if !self.spot_fits(at, true) {
+            4
+        } else if !self.can_afford(kind.price().0) {
+            5
+        } else {
+            0
+        }
+    }
+    pub(super) fn place_park(&mut self, kind: ParkKind, x: f32, y: f32) -> bool {
+        let Some(at) = self.park_site(kind, x, y) else {
+            return false;
+        };
+        if self.park_refusal(at, kind) != 0 {
+            return false;
+        }
+        self.treasury.balance -= kind.price().0;
+        self.add_park(kind, at);
+        true
+    }
+    pub(super) fn add_park(&mut self, kind: ParkKind, at: Footprint) {
+        self.claim_land(at);
+        let p = &mut self.parks;
+        let r = at.ring();
+        p.building.push(self.buildings.add_service(
+            crate::Zone::PublicSpace,
+            0.2,
+            &[r[2], r[3], r[0], r[1]],
+            self.era,
+        ));
+        p.active.push(true);
+        p.kind.push(kind);
+        p.centre.push(at.centre);
+        p.front.push(at.front);
+        p.version = p.version.wrapping_add(1);
+        self.refresh_upkeep();
+    }
+    pub(super) fn remove_park(&mut self, i: usize) {
+        self.buildings.remove_service(self.parks.building[i]);
+        self.parks.active[i] = false;
+        self.parks.version = self.parks.version.wrapping_add(1);
+        self.refresh_upkeep();
+    }
+    pub(super) fn bulldoze_park(&mut self, x: f32, y: f32) -> bool {
+        let Some(i) = self.parks.at(x, y) else {
+            return false;
+        };
+        self.remove_park(i);
+        true
+    }
+    pub(super) fn write_park_bulldoze(&self, x: f32, y: f32, out: &mut Vec<f32>) -> bool {
+        let Some(i) = self.parks.at(x, y) else {
+            return false;
+        };
+        outline(self.parks.footprint(i), out);
+        true
+    }
+    /// Reason code followed by a closed footprint, if any.
+    pub fn write_park_preview(&self, kind: ParkKind, x: f32, y: f32, out: &mut Vec<f32>) {
+        out.clear();
+        let Some(at) = self.park_site(kind, x, y) else {
+            out.push(1.);
+            return;
+        };
+        out.push(self.park_refusal(at, kind) as f32);
+        outline(at, out);
+    }
+    pub fn write_parks(&self, out: &mut Vec<f32>) {
+        out.clear();
+        for i in self.parks.ids() {
+            let at = self.parks.footprint(i);
+            out.extend([
+                self.parks.kind[i] as u8 as f32,
+                at.centre.0,
+                at.centre.1,
+                at.half,
+                at.front.0,
+                at.front.1,
+            ]);
+        }
+    }
+
+    /// The strongest nearby amenity wins; overlapping parks never compound rents or quiet.
+    pub(super) fn park_boost(&self, src: &mut Sources) {
+        if self.parks.ids().next().is_none() {
+            return;
+        }
+        let p = &self.pollution;
+        let mut best = vec![0f32; p.len()];
+        for i in self.parks.ids() {
+            let (x, y) = self.parks.centre[i];
+            let (radius, peak) = self.parks.kind[i].benefit();
+            let range = |a: f32, n: u32| {
+                ((a - radius) / POLLUTION_CELL) as u32
+                    ..(((a + radius) / POLLUTION_CELL).ceil() as u32).min(n)
+            };
+            for row in range(y - p.y0, p.rows) {
+                for col in range(x - p.x0, p.cols) {
+                    let dx = p.x0 + (col as f32 + 0.5) * POLLUTION_CELL - x;
+                    let dy = p.y0 + (row as f32 + 0.5) * POLLUTION_CELL - y;
+                    let cell = (row * p.cols + col) as usize;
+                    best[cell] = best[cell].max(peak * (1. - dx.hypot(dy) / radius));
+                }
+            }
+        }
+        for (i, b) in best.into_iter().enumerate() {
+            src.boost[i] += b;
+            src.noise[i] *= 1. - b * 2.;
+        }
+    }
+    /// Two multi-source walks instead of a town-sized table per park.
+    pub(super) fn ensure_parks(&mut self) {
+        let key = Some((self.roads.version, self.parks.version));
+        if self.parks.walk.key == key {
+            return;
+        }
+        let mut any = vec![];
+        let mut play = vec![];
+        for i in self.parks.ids() {
+            if let Some((_, n)) = self.roadside_access(self.parks.footprint(i)) {
+                any.push(n);
+                if self.parks.kind[i] == ParkKind::Playground {
+                    play.push(n);
+                }
+            }
+        }
+        if !any.is_empty() {
+            self.roads.rebuild_adjacency();
+        }
+        let walk = |nodes: Vec<u32>| {
+            if nodes.is_empty() {
+                vec![]
+            } else {
+                distances_from(&self.roads, nodes, WALK, true)
+            }
+        };
+        self.parks.walk = Walk {
+            key,
+            any: walk(any),
+            play: walk(play),
+        };
+    }
+    pub(super) fn park_mood(&self, b: u32) -> (i32, bool) {
+        let w = &self.parks.walk;
+        if !w.any.is_empty()
+            && let Some(n) = self.building_node(b)
+        {
+            let near = |v: &[f32]| v.get(n as usize).is_some_and(|&d| d <= WALK);
+            return (if near(&w.any) { 3 } else { 0 }, near(&w.play));
+        }
+        (0, false)
+    }
+}
+fn outline(at: Footprint, out: &mut Vec<f32>) {
+    let ring = at.ring();
+    for p in ring.iter().chain(ring.first()) {
+        out.extend([p.0, p.1]);
+    }
+}

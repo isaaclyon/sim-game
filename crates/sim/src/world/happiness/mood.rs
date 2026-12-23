@@ -69,6 +69,7 @@ impl Complaints {
 #[derive(Clone, Copy, Debug)]
 pub(super) struct HomeMood {
     pub(super) points: i32,
+    playground: bool,
     pub(super) complaints: Complaints,
     pub(super) cell: Option<usize>,
 }
@@ -114,8 +115,10 @@ impl World {
             let noise = ramp(i32::from(noise), POLLUTION_FREE, full, NOISE);
             cost(noise, Complaint::Noise, &mut points);
         }
+        let (bonus, playground) = self.park_mood(b);
         HomeMood {
-            points,
+            playground,
+            points: points + bonus,
             complaints,
             cell,
         }
@@ -126,6 +129,9 @@ impl World {
     pub(super) fn person_mood(&self, c: CitizenId, home: HomeMood) -> (u8, Complaints) {
         let i = c as usize;
         let (mut points, mut complaints) = (BASE_MOOD + home.points, home.complaints);
+        if home.playground && self.citizens.child[i] {
+            points += 3;
+        }
         if !self.citizens.child[i] {
             if self.citizens.job[i].is_none() {
                 points -= NO_JOB;

@@ -36,10 +36,20 @@ pub(in crate::world) fn distances(
     limit: f32,
     walk: bool,
 ) -> Vec<f32> {
+    distances_from(roads, [from], limit, walk)
+}
+pub(in crate::world) fn distances_from(
+    roads: &RoadNetwork,
+    starts: impl IntoIterator<Item = NodeId>,
+    limit: f32,
+    walk: bool,
+) -> Vec<f32> {
     let mut dist = vec![f32::INFINITY; roads.node_count()];
     let mut heap = BinaryHeap::new();
-    dist[from as usize] = 0.0;
-    heap.push(Reverse((0f32.to_bits(), from)));
+    for from in starts {
+        dist[from as usize] = 0.0;
+        heap.push(Reverse((0f32.to_bits(), from)));
+    }
     while let Some(Reverse((bits, n))) = heap.pop() {
         let d = f32::from_bits(bits);
         if d > dist[n as usize] || d > limit {

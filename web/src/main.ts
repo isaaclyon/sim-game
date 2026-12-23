@@ -191,6 +191,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.ground.setServices(msg.lots);
   } else if (msg.type === 'taxes') {
     renderer.ground.setTaxes(msg.lots);
+  } else if (msg.type === 'parks') {
+    renderer.setParks(msg.parks, msg.ids);
   } else if (msg.type === 'schoolView') {
     renderer.ground.schools.set(msg);
   } else if (msg.type === 'lots') {

@@ -11,6 +11,11 @@ use crate::zone::Zone;
 /// Main roads and dense zones are refused until the town era unlocks them (ADR 0059).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
+    PlacePark {
+        kind: super::ParkKind,
+        x: f32,
+        y: f32,
+    },
     SpawnAgents {
         count: u32,
     },

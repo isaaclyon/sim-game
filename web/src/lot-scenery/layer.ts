@@ -67,6 +67,7 @@ export class LotLayer {
     const sites = new Map<string, number[]>();
     const data = this.buildings;
     for (let o = 0; o < data.length; o += 6 + 2 * data[o + 5]) {
+      if (data[o] === 12) continue;
       // Just inside the first edge works even for concave footprints whose centroid is outside.
       const e = edge(
         [

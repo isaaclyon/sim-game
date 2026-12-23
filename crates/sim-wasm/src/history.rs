@@ -38,6 +38,7 @@ fn name(kind: StepKind) -> String {
         StepKind::Water(WaterKind::Tower) => "tower",
         StepKind::Stop => "stop",
         StepKind::Via => "via",
+        StepKind::Park(_) => "park",
         StepKind::Station => "station",
         StepKind::School(SchoolKind::Primary) => "primary",
         StepKind::School(SchoolKind::High) => "high",

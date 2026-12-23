@@ -22,6 +22,7 @@ export type StepKind =
   | 'station'
   | 'primary'
   | 'high'
+  | 'park'
   | 'stop'
   | 'via';
 

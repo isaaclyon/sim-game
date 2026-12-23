@@ -114,7 +114,7 @@ impl World {
             Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
             Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
             Zone::Office => d.offices,
-            Zone::None | Zone::PrimarySchool | Zone::HighSchool => 0,
+            Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
         }
     }
 
@@ -140,6 +140,7 @@ impl World {
             | Zone::CommercialHigh
             | Zone::Mixed
             | Zone::PrimarySchool
+            | Zone::PublicSpace
             | Zone::HighSchool => &mut self.supply.commercial_jobs,
             Zone::IndustrialLow | Zone::IndustrialHigh => &mut self.supply.industrial_jobs,
             Zone::Office => &mut self.supply.office_jobs,
@@ -172,7 +173,14 @@ impl World {
         let tick = self.totals.tick;
         let (dt, seed) = (self.cfg.dt, self.cfg.seed);
         while let Some((lot, zone)) = self.buildings.next_due(tick) {
-            if self.lot_blocked(lot) || self.station_blocks(lot) || self.school_blocks(lot) {
+            if self.lot_blocked(lot)
+                || self.station_blocks(lot)
+                || self.school_blocks(lot)
+                || self
+                    .parks
+                    .ids()
+                    .any(|i| self.parks.footprint(i).hits_ring(self.lots.outline(lot)))
+            {
                 continue;
             }
             // Ruins hold the lot for a day (ADR 0053).

@@ -1,16 +1,7 @@
-// Three.js scene: roads as flat ribbons and pads (`RoadSurface`), agents drawn by `AgentLayer`. Sim (x, y) maps
-// to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
-//
-// - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
-//   streetlights (`streetlights.ts`), placed along the roads snapshot and lit at night.
-// - The sky (`sky.ts`) and hills (`scenery/hills.ts`) draw before everything, in that order.
-// - Flat layers share y = 0 without depth writes. Ground draws first; the zone overlay, pollution
-//   or services, lots, sidewalks, roads, lane paint and the traffic view draw in the transparent
-//   pass, after buildings and cars, in that order.
-//   Chimney smoke draws after them (`SMOKE_ORDER`), so roads never show through it.
-// - Curve sampling belongs to the sim. Tool previews (`tool-preview.ts`) draw the sim's answers.
-// - Rising buildings, zone paint flashes and gliding markers are display-only motion, skipped
-//   when the system asks for reduced motion.
+// Three.js scene: sim (x,y) maps to scene-local (x,z), world (x,-z) with y up.
+// Sky then hills, opaque buildings and agents, then transparent ground layers (ground,
+// zones, pollution or services, lots, sidewalks, roads, lane paint, traffic), then smoke.
+// Scenery, lighting and reduced-motion effects are display only. Curves are sampled in sim.
 
 import CameraControls from 'camera-controls';
 import * as THREE from 'three';
@@ -27,6 +18,7 @@ import { Highlight } from './highlight.ts';
 import { compactMaterial, Lighting, nightMaterial } from './lighting.ts';
 import { LotLayer } from './lot-scenery/layer.ts';
 import { SKY } from './palette';
+import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
@@ -92,6 +84,7 @@ export class Renderer {
   private readonly badges = new ProblemBadges();
   private readonly highlight = new Highlight();
   private readonly fire = new FireLayer();
+  readonly parks = new ParkLayer(nightMaterial(this.lighting.streetlights));
   private readonly schools = new SchoolLayer();
   /** Bus stops and the way each line's buses drive; the tool and inspector steer it. */
   readonly transit = new TransitLayer();
@@ -127,6 +120,7 @@ export class Renderer {
       this.power.group,
       this.water.group,
       this.fire.group,
+      this.parks.group,
       this.schools.group,
       this.transit.group,
       this.smoke.group,
@@ -268,6 +262,7 @@ export class Renderer {
   /** What `Thing` stands under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
     return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
+      parks: this.parks,
       buildings: this.buildings,
       schools: this.schools.group,
       stations: this.fire.stations,
@@ -429,7 +424,10 @@ export class Renderer {
   /** Draws stations, fires, ruins and coverage; see `fire` in protocol.ts. */
   setFire = (fire: Extract<FromWorker, { type: 'fire' }>) => this.fire.set(fire);
 
-  /** Draws the schools; see `schools` in protocol-services.ts. */
+  setParks(data: Float32Array, ids: Uint32Array) {
+    this.parks.set(data, ids);
+    this.clearance.setParks(data);
+  }
   setSchools = (schools: Float32Array) => this.schools.set(schools);
 
   /** The fire view shows the roads and buildings stations reach (ADR 0053). */

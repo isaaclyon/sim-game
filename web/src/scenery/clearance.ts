@@ -11,6 +11,11 @@ const key = (x: number, y: number) => x * 0x100000 + y;
 export class Clearance {
   private readonly roads = new Map<number, number[]>();
   // Both scenery layers read the same immutable snapshots and spatial index.
+  private parks: Float32Array = new Float32Array();
+  setParks(data: Float32Array) {
+    this.parks = data;
+    this.version++;
+  }
   private roadsVersion = 0;
   private version = 0;
   private roadData: Float32Array = new Float32Array();
@@ -188,6 +193,15 @@ export class Clearance {
   }
 
   inLot(x: number, y: number): boolean {
+    const p = this.parks;
+    for (let i = 0; i < p.length; i += 6) {
+      const dx = x - p[i + 1],
+        dy = y - p[i + 2],
+        fx = p[i + 4],
+        fy = p[i + 5];
+      if (Math.max(Math.abs(dx * fx + dy * fy), Math.abs(dx * fy - dy * fx)) < p[i + 3] + 1)
+        return true;
+    }
     return this.lotAt(x, y) >= 0;
   }
 

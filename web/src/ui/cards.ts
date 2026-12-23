@@ -78,6 +78,7 @@ const PLACES = [
   'shop with flats above',
   'office',
   'townhouse',
+  'public space',
 ];
 const place = (p: Place) => PLACES[p.zone] ?? 'building';
 /** Where someone lives, as their card says it. */

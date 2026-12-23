@@ -9,6 +9,7 @@ import type {
   EducationStats,
   FireStats,
   HappinessStats,
+  ParkCommand,
   PlantCommand,
   PowerStats,
   Prices,
@@ -31,6 +32,7 @@ export * from './protocol-transit.ts';
 export type ToWorker =
   | HistoryCommand
   | LandCommand
+  | ParkCommand
   | PlantCommand
   | SchoolCommand
   | TownCommand

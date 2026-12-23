@@ -21,6 +21,7 @@ mod money;
 mod name;
 mod one_way;
 mod overlays;
+mod parks;
 mod persist;
 mod pollution;
 mod pose;
@@ -31,6 +32,7 @@ mod roads;
 mod rows;
 mod rush;
 mod school;
+pub use parks::{ParkKind, Parks};
 mod snapshot;
 mod stats;
 mod taxes;
@@ -213,6 +215,8 @@ pub struct World {
     pub happiness: Happiness,
     /// Schools, seats and enrolment (ADR 0055).
     pub schools: Schools,
+    #[serde(skip)]
+    pub parks: Parks,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -245,6 +249,7 @@ impl World {
             fire: fire::Fire::new(cfg.seed),
             happiness: Happiness::new(cfg.seed),
             schools: Schools::default(),
+            parks: Parks::default(),
             name: String::new(),
             transit: Transit::default(),
             quicker: Vec::new(),
@@ -383,6 +388,7 @@ impl World {
                 self.bulldoze_stop(x, y)
                     || self.bulldoze_station(x, y)
                     || self.bulldoze_school(x, y)
+                    || self.bulldoze_park(x, y)
                     || self.bulldoze_power(x, y)
                     || self.bulldoze_water(x, y)
                     || self.demolish(x, y)
@@ -400,6 +406,7 @@ impl World {
                 zone,
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
+            Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceVia { line, x, y } => self.place_via(line, x, y),
             Command::StartLoop { line, x, y } => self.place_stop(line, x, y, true),
@@ -439,6 +446,7 @@ impl World {
         self.ensure_fire();
         self.ensure_schools();
         self.ensure_transit();
+        self.ensure_parks();
         if changed {
             self.after_command(chain, captured);
         }

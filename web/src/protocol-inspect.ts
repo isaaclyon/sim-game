@@ -33,7 +33,7 @@ export const Site = {
 /** A building, named by its ID and original use; 7 and 8 are the placed schools. */
 export interface Place {
   building: number;
-  zone: Zone | 7 | 8;
+  zone: Zone | 7 | 8 | 12;
 }
 
 /**
@@ -153,6 +153,7 @@ export interface Building extends Place {
   watered: boolean;
   /** A school's seats and how many are taken (ADR 0055); null for anything else. */
   seats: number | null;
+  park?: import('./protocol-services.ts').ParkKind;
   pupils: number | null;
   /** Taxes in cents per clock hour, and the adults or filled jobs paying them (ADR 0060). */
   taxCents: number;

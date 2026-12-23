@@ -217,7 +217,7 @@ impl World {
         cache.starter_open = true;
         cache.powered = vec![false; n];
         for b in 0..n {
-            if self.buildings.active[b] && self.buildings.zone[b].is_school() {
+            if self.buildings.active[b] && self.buildings.zone[b].is_service() {
                 // Schools need no power and take from no pool.
                 self.power_cache.powered[b] = true;
             } else if self.buildings.active[b] {

@@ -33,6 +33,7 @@ impl World {
         self.lots
             .check(self.zones.cells.len(), self.roads.lane_count() / 2)?;
         self.buildings.check(self.lots.len())?;
+        self.parks.validate(&self.buildings)?;
         self.power.check()?;
         self.water.check(self.buildings.active.len())?;
         self.fire.check(
@@ -305,6 +306,7 @@ impl World {
                 | Zone::CommercialHigh
                 | Zone::Mixed
                 | Zone::PrimarySchool
+                | Zone::PublicSpace
                 | Zone::HighSchool => commercial += u64::from(r.jobs[b]),
                 Zone::IndustrialLow | Zone::IndustrialHigh => industrial += u64::from(r.jobs[b]),
                 _ => {}

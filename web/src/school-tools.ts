@@ -1,10 +1,20 @@
 // The school tools and the schools message (ADR 0055). Like the fire station tool, they ask
 // the sim where a school would stand and draw its answer; they never decide that themselves.
 import type { Spot } from './power-tools';
-import type { FromWorker, Prices, SchoolKind, ToWorker } from './protocol';
+import type { FromWorker, Prices, ToWorker } from './protocol';
+import type { Tool } from './ui/catalog';
 import type { HintLine } from './ui/hint-line';
 import { shortText } from './ui/hints';
 
+type Site = Extract<Tool, { kind: 'park' | 'school' }>;
+const REASONS = [
+  '',
+  'Move closer to a road.',
+  'Outside the map.',
+  'The site crosses the river.',
+  'A road or another service is in the way.',
+  'Not enough money.',
+];
 const NAMES = ['Primary school', 'High school'];
 
 /** What the tools draw on; `Renderer` implements it. */
@@ -15,7 +25,7 @@ export interface SchoolView {
 
 export class SchoolTools {
   /** The school being placed; null while the tool is put away. */
-  kind: SchoolKind | null = null;
+  tool: Site | null = null;
   private at: Spot | null = null;
   private wanted = false;
   private inFlight = false;
@@ -37,13 +47,13 @@ export class SchoolTools {
   }
 
   get active() {
-    return this.kind !== null;
+    return this.tool !== null;
   }
 
   /** Picks the school to place, or puts the tool away; `Toolbox.use` stops the others first. */
-  set(kind: SchoolKind | null) {
+  set(kind: Site | null) {
     const was = this.active;
-    this.kind = kind;
+    this.tool = kind;
     this.inFlight = this.short = false;
     if (was || kind !== null) this.clearPreview();
     if (kind !== null) this.showHelp();
@@ -53,8 +63,10 @@ export class SchoolTools {
   /** A pointer release on the canvas while the tool is on. */
   release(button: number, still: boolean, p: Spot | null) {
     if (button === 2) this.stop();
-    else if (button === 0 && still && p && this.kind !== null) {
-      this.send({ type: 'placeSchool', kind: this.kind, x: p.x, y: p.z });
+    else if (button === 0 && still && p && this.tool !== null) {
+      if (this.tool.kind === 'park')
+        this.send({ type: 'placePark', kind: this.tool.park, x: p.x, y: p.z });
+      else this.send({ type: 'placeSchool', kind: this.tool.school, x: p.x, y: p.z });
       this.revision++;
       this.inFlight = false;
       this.hover(p);
@@ -69,9 +81,20 @@ export class SchoolTools {
   }
 
   /** Handles the school messages; true means `msg` was one of them. */
-  receive(msg: FromWorker): msg is Extract<FromWorker, { type: 'schools' | 'schoolPreview' }> {
+  receive(
+    msg: FromWorker,
+  ): msg is Extract<FromWorker, { type: 'schools' | 'schoolPreview' | 'parkPreview' }> {
     if (msg.type === 'schools') {
       this.draw.setSchools(msg.schools);
+      return true;
+    }
+    if (msg.type === 'parkPreview') {
+      this.inFlight = false;
+      if (msg.revision === this.revision && this.at && this.tool?.kind === 'park') {
+        this.draw.setPlantPreview(msg.outline, msg.reason === 0);
+        this.showHelp(REASONS[msg.reason]);
+      }
+      this.ask();
       return true;
     }
     if (msg.type !== 'schoolPreview') return false;
@@ -88,17 +111,38 @@ export class SchoolTools {
   }
 
   private ask() {
-    if (!this.wanted || this.inFlight || this.kind === null) return;
+    if (!this.wanted || this.inFlight || this.tool === null) return;
     const p = this.at;
     if (!p) return this.clearPreview();
     this.wanted = false;
     this.inFlight = true;
-    this.send({ type: 'previewSchool', kind: this.kind, x: p.x, y: p.z, revision: this.revision });
+    if (this.tool.kind === 'park')
+      this.send({
+        type: 'previewPark',
+        kind: this.tool.park,
+        x: p.x,
+        y: p.z,
+        revision: this.revision,
+      });
+    else
+      this.send({
+        type: 'previewSchool',
+        kind: this.tool.school,
+        x: p.x,
+        y: p.z,
+        revision: this.revision,
+      });
   }
 
-  private showHelp() {
-    if (this.kind === null) return;
-    const short = shortText(NAMES[this.kind], this.prices?.schools[this.kind], !this.short);
+  private showHelp(reason = '') {
+    if (this.tool === null) return;
+    if (this.tool.kind === 'park')
+      return this.help.say(reason, 'Click beside a road. Clears buildings.');
+    const short = shortText(
+      NAMES[this.tool.school],
+      this.prices?.schools[this.tool.school],
+      !this.short,
+    );
     this.help.say(short, 'Click beside a road.');
   }
 
