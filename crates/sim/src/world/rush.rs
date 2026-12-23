@@ -4,7 +4,7 @@
 //! nothing to saves.
 
 use super::World;
-use crate::citizen::CitizenId;
+use crate::citizen::{CitizenId, LEAVES};
 use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, clock_at};
 
 /// People who leave within this of now are asked, clock seconds.
@@ -70,6 +70,11 @@ impl World {
 
     fn ask_around(&self) -> [f32; AHEAD] {
         let now = clock_at(self.totals.tick, self.cfg.dt).second_of_day;
+        // Most of the day nobody leaves for work soon enough to be asked.
+        let ahead = AHEAD as u32 * 2 * SAME_TIME_S;
+        if now >= LEAVES.end + SAME_TIME_S || now + ahead <= LEAVES.start + SAME_TIME_S {
+            return [1.0; AHEAD];
+        }
         let c = &self.citizens;
         let mut asked = [(0, 0.0, 0.0); AHEAD];
         for (i, &leaves) in c.departure.iter().enumerate() {

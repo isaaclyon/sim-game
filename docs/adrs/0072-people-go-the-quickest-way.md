@@ -105,5 +105,9 @@ another time of day, or that one road is worse than the rest.
 
 `traffic_bench` has no residents and is unchanged (within 0.05% of instructions, default and
 `--scale la`). A day in a whole town takes 27% more instructions than `main` in the busy one of
-13,000 and 17% more in the jammed one. Asking about the rush was about 5% of the busy town's time;
-much of the rest is more people on foot and on bikes at crossings.
+13,000 and 17% more in the jammed one. A second reviewer measured
+9% and 16% on other days and towns of those sizes. In the jammed town more than half of it is people on foot and at crossings.
+In the busy one it is reckoning how to go; asking about the rush was 8 to 9% of the day in both. People are now
+asked only while someone leaves for work in the next six hours, which saves 1 to 2%. Keeping each
+driver's answer until they move, change jobs or the roads change would save 2 to 3% more, if it is ever needed.
+Early riders in the jammed town still take 1.4 times what they reckoned, about 20 people a day.
