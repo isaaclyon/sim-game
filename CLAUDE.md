@@ -35,6 +35,13 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068),
   7 = street with bike lanes (ADR 0070); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017).
+- The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
+  on the left, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
+  `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
+  carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map),
+  `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `river` and `seed`;
+  `previewRiver` answers `riverPreview` with the river a seed makes. Command logs start with
+  `river`, `map` or `grid`. In code, "water" is the supply of ADR 0052; say river, shore, land.
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
   0055); empty = no target. Stations, schools, plants, lines, pumps and towers, buildings,
@@ -119,10 +126,13 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   `[x, y, height, grid, powered, n, x0, y0, …]` per standing building, grid -1 = none, ending
   in its lot outline (n = 0 for schools). Grid numbers are stable within one message only. Sent whole when plants, lines, grids
   or who is powered change; growth is capped like buildings. Plant preview: closed `[x, y]`
-  footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
-  plant or road; empty = refused. Bulldoze removes a fire station, else a school, else a
+  footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `ends` `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
+  plant or road; empty = refused for its place; plus `length`, `cost` and `affordable` (lines cost
+  by the metre, ADR 0073; WASM appends the three to `ends`; `Sim.line_rates` prices them). Bulldoze removes a fire station, else a school, else a
   plant, else a line, else a pump or tower, else a building, else ruins, else a road. Placing
-  a plant is refused when the city cannot pay (ADR 0052).
+  a plant or line is refused when the city cannot pay (ADR 0052, 0073). Frames carry `power` stats;
+  `reserve` is what batteries could give each hour until morning, `lasts` the minutes until the first
+  run out, `batteriesShort` whether batteries, not plants, are missing.
 - Water (ADR 0052): networks follow roads, derived with power's road grids, no pipe tool.
   `placeWater`/`previewWater` take `kind` 0 = pump, 1 = tower and a point; the piece snaps
   beside the nearest road facing it, refused off roads, over other pieces or when unaffordable.
@@ -213,7 +223,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   `unemployed` and its percentage count adults only (ADR 0054). `happiness` carries the
   residents' mean mood and a count per complaint code (ADR 0058).
 - Eras (ADR 0059): frame stats carry `era` (0 = village, 1 = town) and `townPopulation`. A
-  village refuses main roads and dense zones, and its previews plan nothing for them; roads
+  village refuses main roads, dense zones and nuclear plants, and its previews plan nothing for them; roads
   are drawn as dirt until the town era, and cost half to build and keep until then. `map`
   command logs replay as a village, `grid` as a town. `?test` on the dev server sends `init` with
   `test`: the `UnlockAll` command (`unlock` in command logs) makes the city a town with $100
@@ -225,6 +235,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   is false for a dry dense building (ADR 0052).
   `taxCents`, `payers` and, for homes, `land` with its `Site` bits explain its taxes (ADR 0060).
   Read-only, not hashed (ADR 0029).
+- Riverside (ADR 0074): `Site` bit 512 = the river is close by. `waterPreview` carries `output`, what a
+  pump there would give (0 for a tower or away from roads).
 - Shared cities: a `.city` file is the ADR 0033 save bytes unchanged; a link is `#city=` plus
   base64url(raw deflate(save bytes)) in the URL fragment, refused above 1,000,000 characters
   (`web/src/city-share.ts`, ADR 0035). Opening one replaces the local city as an independent copy.
@@ -232,8 +244,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   frames carry `balance`, `taxes` (`homeTaxes` plus `jobTaxes`, derived and never saved; ADR 0060), `grant`, `upkeep` (roads) and `utilities` (plants, pumps
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
-- Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `map` (empty
-  map, as the game starts) or `grid` (generated streets); fixtures live in
+- Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `river` (empty
+  map with a river, as the game starts), `map` (empty and flat) or `grid` (generated streets); fixtures live in
   `crates/sim/tests/replays/*.cmdlog`; together they must use every command kind and option
   (`tests/replay/coverage.rs`), so a new command needs a fixture line. Refresh `expect` lines only for intended gameplay changes
   with `BLESS_REPLAYS=1 cargo test -p sim --test replay`, never `--release`: optimised builds
@@ -255,7 +267,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v19.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v20.city`
   is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.

@@ -226,7 +226,7 @@ fn a_city_saved_by_an_older_build_still_opens() {
 /// farm and 15 turbines: it opens with every plant and stays lit.
 #[test]
 fn a_city_saved_before_batteries_keeps_its_power() {
-    let mut w = World::load(include_bytes!("v19.city")).unwrap();
+    let mut w = World::load(include_bytes!("v19-plants.city")).unwrap();
     let s = w.stats();
     assert_eq!((s.population, s.trips_completed), (1342, 2261));
     assert_eq!((s.power.demand, s.power.unpowered), (3162, 0));
@@ -235,6 +235,43 @@ fn a_city_saved_before_batteries_keeps_its_power() {
         advance(&mut w, 200);
         assert_eq!(w.stats().power.unpowered, 0);
     }
+}
+
+/// The same from the build before the land (ADR 0074): it opens as a flat map and plays on.
+#[test]
+fn a_city_saved_before_the_land_is_flat() {
+    let mut w = World::load(include_bytes!("v19.city")).unwrap();
+    assert!(w.land.is_flat());
+    let s = w.stats();
+    assert_eq!((s.population, s.trips_completed, s.cycling), (41, 6, 2));
+    assert_eq!(w.state_hash(), 0xc9c3_09b0_cece_bd89);
+    advance(&mut w, 3_000);
+    assert!(w.stats().trips_completed > 6);
+}
+
+/// A town on both banks of a river, with a bridge and a power line over it, from the build
+/// before batteries were saved and lines cost money (ADR 0073). The lines stay, are not charged
+/// for, and give nothing back when undone; they cost their upkeep from now on.
+#[test]
+fn a_river_city_saved_when_lines_were_free_keeps_them() {
+    let mut w = World::load(include_bytes!("v20.city")).unwrap();
+    assert_eq!(w.state_hash(), 0x0e02_04b5_f017_bc5a);
+    assert!(!w.land.is_flat());
+    let mut bridges = Vec::new();
+    w.write_bridges(&mut bridges);
+    assert_eq!(bridges.len(), sim::world::BRIDGE_STRIDE);
+    assert_eq!(w.power.active_lines().count(), 2);
+    let s = w.stats();
+    assert_eq!((s.population, s.power.unpowered), (34, 0));
+    // 135 for the turbine and coal plant when it was saved, now 5 more for a dearer turbine and
+    // 24 for 591 m of line.
+    assert_eq!((s.money.balance, s.money.utilities), (99_858_729, 164));
+    assert!(w.apply(Command::Undo));
+    assert_eq!(w.power.active_lines().count(), 1);
+    assert_eq!(w.money().balance, 99_858_729);
+    assert!(w.apply(Command::Redo));
+    advance(&mut w, 3_000);
+    assert_eq!(w.stats().power.unpowered, 0);
 }
 
 /// Stores were towers until offices got a zone of their own (ADR 0075). The file is from the

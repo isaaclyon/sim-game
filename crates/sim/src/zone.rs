@@ -133,11 +133,27 @@ impl ZoneGrid {
     /// Sets every cell whose centre lies inside the rectangle with corners `(ax, ay)` and
     /// `(bx, by)`, clipped to the grid. Returns the cells that changed, ascending.
     pub fn paint(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: Zone) -> Vec<u32> {
+        self.paint_where(ax, ay, bx, by, zone, |_| true)
+    }
+
+    /// `paint`, leaving cells alone whose centre is not `free`.
+    pub(crate) fn paint_where(
+        &mut self,
+        ax: f32,
+        ay: f32,
+        bx: f32,
+        by: f32,
+        zone: Zone,
+        free: impl Fn((f32, f32)) -> bool,
+    ) -> Vec<u32> {
         if ![ax, ay, bx, by].iter().all(|v| v.is_finite()) {
             return Vec::new();
         }
         let rect = [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)];
-        let cells: Vec<u32> = self.cells_in(rect).collect();
+        let cells: Vec<u32> = self
+            .cells_in(rect)
+            .filter(|&c| free(self.centre(c)))
+            .collect();
         self.set(&cells, zone)
     }
 

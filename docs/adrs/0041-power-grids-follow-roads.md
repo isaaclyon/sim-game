@@ -2,7 +2,8 @@
 
 - Status: Accepted; pollution from coal superseded by [0044](0044-coal-plants-pollute.md);
   free plants superseded by [0052](0052-water-follows-roads-and-supplies-dense-buildings.md)
-  (plants now have build costs and upkeep; lines stay free)
+  (plants now have build costs and upkeep; lines stayed free until
+  [0073](0073-each-plant-has-its-moment.md), 2026-12-22, which prices them by the metre)
 - Date: 2026-11-04
 - Extends: [0025](0025-rci-demand-gates-growth.md), [0033](0033-single-city-state-saves.md)
 

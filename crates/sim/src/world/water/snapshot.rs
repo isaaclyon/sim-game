@@ -74,6 +74,13 @@ impl World {
         }
     }
 
+    /// What a pump asked about here would give; 0 for a tower or away from roads.
+    pub fn water_output(&self, kind: WaterKind, x: f32, y: f32) -> u32 {
+        let at = self.water_spot(WaterKind::Pump, x, y);
+        at.filter(|_| kind == WaterKind::Pump)
+            .map_or(0, |at| self.pump_gives(at))
+    }
+
     /// Like `write_bulldoze_preview` for the pump or tower under the point: its closed
     /// outline. False when there is none.
     pub(in crate::world) fn write_water_bulldoze(

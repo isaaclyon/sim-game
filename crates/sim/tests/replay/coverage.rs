@@ -75,3 +75,11 @@ fn saved_sessions_cover_every_command_and_option() {
     let missing: Vec<_> = every_option().difference(&options).cloned().collect();
     assert!(missing.is_empty(), "no saved session uses {missing:?}");
 }
+
+#[test]
+fn saved_sessions_cover_every_kind_of_map() {
+    for start in ["\ngrid ", "\nmap ", "\nriver "] {
+        let used = |p| std::fs::read_to_string(p).is_ok_and(|text| text.contains(start));
+        assert!(super::logs().iter().any(used), "no session on `{start}`");
+    }
+}

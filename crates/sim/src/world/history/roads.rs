@@ -3,6 +3,7 @@
 use super::{Record, RoadRecord};
 use crate::block::{Rect, shape_rect, union};
 use crate::geometry::{Point, dist};
+use crate::land::Land;
 use crate::road::{NodeId, RoadId, RoadNetwork};
 use crate::snap::{self, EXACT_EPS};
 
@@ -32,6 +33,7 @@ pub(super) fn area(remove: &[Record], restore: &[Record]) -> Option<Rect> {
 /// callers try on a copy first.
 pub(super) fn replay(
     net: &mut RoadNetwork,
+    land: &Land,
     remove: &[Record],
     restore: &[Record],
     split: &mut impl FnMut(RoadId, RoadId),
@@ -68,6 +70,9 @@ pub(super) fn replay(
     for (b, done) in back.into_iter().zip(reclassed) {
         if !done {
             let plan = snap::exact_plan(net, b.shape())?;
+            if land.refuses(net, &plan).is_some() {
+                return None;
+            }
             snap::apply(net, &plan, b.class, &mut *split);
         }
     }

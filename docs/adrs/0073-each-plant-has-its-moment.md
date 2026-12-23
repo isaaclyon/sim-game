@@ -25,24 +25,27 @@ farms could light a town. The player had no reason to weigh one plant against an
 | Geothermal | 1,500, always | 22,000 / 20 | a mid-size town needs steady power among its homes |
 | Nuclear | 20,000, always | 100,000 / 160 | a city has homes on every side and wants one clean plant for good |
 | Battery | holds 8,000 unit-hours | 3,000 / 5 | solar or wind gives more than you use by day and too little at night |
+| Power line | joins far plants to roads | 4 / 0.04 a metre | a plant must stand away from the homes, or two road networks should share |
 
 **Each wins somewhere and loses somewhere**, checked by `crates/sim/tests/power_balance`. It finds
 the cheapest set of plants that keeps a steady demand lit through every night, counting build cost,
-upkeep, fuel, the taxes its land would bring, and taxes lost to its dirt. "Edge" is open land,
+upkeep, fuel, the taxes its land would bring, and taxes lost to its dirt. It runs 60 days in eight
+towns' winds. "Edge" is open land beyond the dirt, joined by 500 m of line; "far" is 2 km out;
 "homes" is among them.
 
 | | Wins at | Loses at |
 |---|---|---|
-| Coal | 9,000 at the edge, 10 and 30 days | 1,500 at the edge; 3,000 among homes |
-| Solar with batteries | 500 and 1,000 at the edge, 30 days | the same over 10 days; 500 among homes |
+| Coal | 9,000 at the edge, 10 and 30 days | 1,500 at the edge; 3,000 among homes; 3,000 at the edge over 30 days, to geothermal |
+| Solar with batteries | 500 and 1,000 at the edge, 10 and 30 days | 1,000 at the edge over 3 days, to gas; 1,000 among homes over 30, to geothermal |
 | Wind | 200 at the edge, 10 days, and among homes | 3,000, over twice the cost of coal |
-| Gas | 3,000 at the edge, 3 days | the same over 30 days, to coal |
+| Gas | 3,000 at the edge, 3 days | the same over 30 days, to coal; never the cheapest beside solar or wind for a month |
 | Geothermal | 1,500 and 3,000 among homes | 500 among homes; 9,000 at the edge |
 | Nuclear | 18,000 among homes | 9,000 among homes; 18,000 at the edge over 10 days |
-| Batteries | 1,000 from wind, with one battery | 3,000 beside coal, where they only cost |
+| Batteries | 1,000 from wind, with two batteries | 3,000 beside coal, where they only cost |
 
-The dirt was measured in the saved town `v19.city`: at its edge coal costs about $196 an hour in
-taxes and gas $61; the clean ones cost nothing that shows. Gas gives 0.6 of a factory's air and
+The dirt was measured in the saved town `v19-plants.city`: beside its homes coal costs about $196 an
+hour in taxes and gas $61 (0 to 556 by spot for coal). At its four edges coal costs $0 to $28, and
+beyond 150 m nothing that shows. The clean ones cost nothing anywhere. Gas gives 0.6 of a factory's air and
 noise. Like coal's, it does not follow output.
 
 **How a grid is served.** Each output step (ten clock minutes) a grid uses what its plants give
@@ -50,18 +53,42 @@ unasked, then its batteries, then gas. What is spare charges its batteries. Batt
 plants: every one on a grid serves all of it, the oldest first, and none serves another grid. They
 lose nothing, and have no limit on how fast they fill or drain. Fuel is paid only for what is burned.
 
-**A battery does not promise more than it can carry.** Where batteries stand, new buildings go up
-only within what the grid gives on average, as far as its batteries last 14 hours. Otherwise a town
-would grow by noon's sun and go dark at midnight. A grid without batteries grows as before.
+**New buildings fill only what lasts the night.** That is what the plants never fall below (wind 200,
+solar nothing, gas its full 3,000), plus what solar and wind can fill batteries with, as far as the
+batteries last 14 hours. This holds with or without batteries, so a town no longer grows by noon's
+sun into dark nights, and its first battery always lets it grow further. One farm with two batteries
+carries 640, a turbine with one carries 500. Solar counts just below its mean so that drained batteries refill.
+Wind counts at 500 of 1,000, below its mean of 600: hourly wind is random, and at the mean
+batteries of any size run empty in time. At 600, five turbines and six batteries were dark for 62
+hours in 60 days. At 500, seven mixes in 30 towns' winds were never short in 120 days.
+
+**The sim says what is missing.** Per grid it knows whether more batteries, or only more plants, would
+light the dark buildings or let the waiting lots build. The panel, the sign on the left and the mark
+on the board follow it (`Need` 10 and 11 are batteries).
+
+**Power lines cost $4 a metre and $0.04 a metre an hour**, in both eras. A bare road carries power
+too: a town's street costs $10 and $0.10, a village's half that, so a line is always the cheaper way
+to carry power alone, and a street is worth its price only if something will be built along it. A plant 200 m out
+adds $800 and $8 an hour; one 1 km out adds $4,000 and $40, a fifth of a coal plant to build and a
+third to keep. That is enough to decide by: for 4,500 over 30 days, coal 500 m out beats
+geothermal among homes, and 2 km out it loses. At 9,000 coal is worth 2 km of line over nuclear
+among homes. So upkeep was not raised. A line may cross the river and is charged by its length.
+It is refused when the town cannot pay; undo refunds and redo charges the price paid; bulldozing
+refunds nothing, as for a plant. Its upkeep is in the panel's utilities.
+
+**Nuclear waits for the town era**, like main roads and dense zones (ADR 0059): a village has no use
+for 20,000, and is spared the mistake.
 
 **What the player sees**: a green strip on each battery as long as it is full; its card, with what
 it holds, gives or takes, and when it will be empty or full; and the Power panel, which adds how
-full all batteries are and what gas costs now.
+full all batteries are, how long until the first run out, and what gas costs now. Available counts what
+batteries could give every hour until morning. The strip glows at night.
 
 **Contracts.** `PlantKind` 3 to 6 are gas, geothermal, nuclear and battery. The plant snapshot has
 an eleventh float, `charge`, and `output` is below 0 for a battery that charges. `Sim.prices` lists
-plants last, by kind. **Saves are version 20**, with each plant's battery level at the end; older
-saves have none.
+plants last, by kind; `Sim.line_rates` prices lines. **Saves are version 21**, with each plant's
+battery level at the end, after the land (ADR 0074); older saves have none. Undo steps already hold
+the price paid, so lines needed no new field.
 
 ## Changes to existing plants, and what they do to an existing town
 
@@ -70,9 +97,17 @@ saves have none.
 - **Wind**: $15 to $20 an hour, output unchanged. At $15, wind with a battery beat geothermal
   among homes over 10 days. A town pays $5 an hour more for each turbine.
 - **Coal** is unchanged.
+- **Lines** that stand stay, are never charged for, and give nothing back when undone. They pay upkeep
+  from now on: a town with 2 km of line pays $80 an hour, against the $6,000 or so `v19-plants.city`
+  earns. That town has no lines and pays nothing more.
+- **Growth** on solar or wind without batteries stops until the grid can last a night. Nothing that
+  stands goes dark for it.
 
-`v19.city` (15 turbines, a coal plant, a solar farm) pays $40 an hour more on net, about 1% of its
+`v19-plants.city` (15 turbines, a coal plant, a solar farm) pays $40 an hour more on net, about 1% of its
 taxes. Nobody loses power. Output of a plant never falls, so no saved town goes dark.
+
+Five replays with plants or lines in them were recorded again: their balances moved, and their people,
+buildings and trips did not.
 
 ## Left out
 

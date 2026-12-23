@@ -3,7 +3,7 @@
 import { RoadClass } from '../protocol';
 import { h } from './dom';
 import { dollars } from './figures';
-import { cutOffText, type Quote, quoteText, ROAD_NAMES } from './hints';
+import { bridgeText, cutOffText, type Quote, quoteText, ROAD_NAMES } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
@@ -33,11 +33,19 @@ export class Readout {
 
   show(at: Screen, title: string, about: string, quote: Quote) {
     const warning = cutOffText(quote);
-    this.set(`${title}|${about}|${warning}`, () => [
+    const bridge = bridgeText(quote);
+    this.set(`${title}|${about}|${bridge}|${warning}`, () => [
       h('span', {}, h('b', {}, title), ...(about ? [h('small', {}, about)] : [])),
+      ...(bridge ? [h('span', {}, h('small', {}, bridge))] : []),
       ...caution(warning),
     ]);
     this.place(at, quote?.affordable === false);
+  }
+
+  /** Why nothing can be built here. */
+  refuse(at: Screen, why: string) {
+    this.set(why, () => [h('span', {}, h('b', {}, why))]);
+    this.place(at, true);
   }
 
   /** Both roads as their lanes, an arrow between, and the price of the change. */

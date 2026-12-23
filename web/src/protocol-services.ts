@@ -89,6 +89,20 @@ export interface EducationStats {
 /** Floats per school in `schools.schools`. */
 export const SCHOOL_STRIDE = 6;
 
+/** Plant and power line commands, part of `ToWorker` (ADR 0041, 0073). */
+export type PlantCommand =
+  /** Places a power plant at the point: coal, gas, nuclear and batteries snap beside the nearest road and face it, others
+   * centre on the point (ADR 0041, 0042). Refused, changing nothing, when it does not fit or
+   * the city cannot pay (ADR 0052). */
+  | { type: 'placePlant'; kind: PlantKind; x: number; y: number }
+  /** Draws a transmission line; each end snaps to a line end, a plant's terminal, or the
+   * sidewalk of a road in reach on the side facing the other end (ADR 0042). */
+  | { type: 'buildLine'; ax: number; ay: number; bx: number; by: number }
+  /** Asks whether a plant fits here. Answered with `plantPreview`. */
+  | { type: 'previewPlant'; kind: PlantKind; x: number; y: number; revision: number }
+  /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
+  | { type: 'inspectPlant'; x: number; y: number; selection: number };
+
 /** School commands, part of `ToWorker` (ADR 0055). */
 export type SchoolCommand =
   /** Places a primary or high school beside the nearest road, facing it. Refused away from
@@ -206,8 +220,9 @@ export type ServiceMessage =
   | { type: 'water'; pieces: Float32Array; buildings: Float32Array }
   /** `outline` is the closed `[x, y]` footprint the pump or tower asked about would take,
    * snapped beside a road; `ok` if a click would place it (it fits and the city can pay),
-   * `affordable` false when the city cannot pay. */
-  | PlacementPreview<'waterPreview'>
+   * `affordable` false when the city cannot pay. `output` is what a pump there would give: more by
+   * the river (ADR 0074), less on dirty ground; 0 for a tower or away from roads. */
+  | WaterPreview
   /** `outline` is the closed `[x, y]` footprint the plant asked about would take, snapped
    * beside a road if it needs one (ADR 0042); `ok` and `affordable` as for `waterPreview`. */
   | PlacementPreview<'plantPreview'>
@@ -252,6 +267,12 @@ export type ServiceMessage =
       affordable: boolean;
       revision: number;
     };
+
+/** What a pump gives away from the river, on clean ground: the sim's `PUMP_OUTPUT`. */
+export const PUMP_OUTPUT = 2000;
+export interface WaterPreview extends PlacementPreview<'waterPreview'> {
+  output: number;
+}
 
 /** Where a plant, pump, tower, station or school asked about would stand, and whether it would. */
 export interface PlacementPreview<T> {

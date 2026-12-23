@@ -90,6 +90,11 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// What a pump asked about would give; see `World::water_output`.
+    pub fn water_output(&self, kind: u8, x: f32, y: f32) -> u32 {
+        WaterKind::from_u8(kind).map_or(0, |kind| self.world.water_output(kind, x, y))
+    }
+
     pub fn water_version(&self) -> u32 {
         self.world.water_version()
     }

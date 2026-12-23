@@ -2,6 +2,7 @@
 
 use super::super::World;
 use super::super::money::LINE_RATES;
+use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::{Command, Config, Era};
 
@@ -63,10 +64,7 @@ fn undo_refunds_a_line_and_redo_charges_it_again() {
     );
     // Bulldozing refunds nothing, as for a plant, and taking that back is free.
     assert!(w.apply(Command::DeleteRoad { x: 150.0, y: 200.0 }));
-    assert_eq!(
-        (w.money().balance, w.money().utilities),
-        (start - 2_000, 0)
-    );
+    assert_eq!((w.money().balance, w.money().utilities), (start - 2_000, 0));
     assert!(w.apply(Command::Undo));
     assert_eq!(w.money().balance, start - 2_000);
 }
@@ -109,4 +107,70 @@ fn a_line_that_was_free_gives_nothing_back() {
     assert_eq!(w.money().balance, start);
     assert!(w.apply(Command::Redo));
     assert_eq!(w.money().balance, start);
+}
+
+/// Over the river a line is one span between poles on land, charged by its length like any other.
+#[test]
+fn a_line_over_the_river_is_charged_by_its_length() {
+    let mut w = World::river(
+        Config {
+            seed: 1,
+            ..Config::default()
+        },
+        20,
+        20,
+    );
+    let wet = |w: &World, x: f32| w.land.in_river((x, 0.0));
+    let first = (-1_200..1_200).map(|x| x as f32).find(|&x| wet(&w, x));
+    let a = first.unwrap() - 20.0;
+    let b = (0..)
+        .map(|i| a + 30.0 + i as f32)
+        .find(|&x| !wet(&w, x))
+        .unwrap()
+        + 20.0;
+    let before = w.money().balance;
+    assert!(line(&mut w, (a, 0.0), (b, 0.0)));
+    let cost = (f64::from(b - a) * LINE_RATES.0).round() as i64;
+    assert_eq!(before - w.money().balance, cost);
+    assert!(
+        !line(&mut w, (a, 200.0), (a + 40.0, 0.0)),
+        "no pole in the water"
+    );
+}
+
+#[test]
+fn plants_and_lines_cost_money_and_upkeep_but_bulldozing_is_free() {
+    use crate::world::plant_price;
+    let mut w = World::new(
+        Config::default(),
+        crate::road::RoadNetwork::generate_lattice(4, 3, 120.0),
+        crate::rng::Rng::new(1),
+    );
+    let start = w.money();
+    let mut balance = start.balance;
+    let mut utilities = 0;
+    for (kind, x, y) in [
+        (PlantKind::Coal, 391.0, 60.0),
+        (PlantKind::Wind, 500.0, 60.0),
+        (PlantKind::Solar, 500.0, 180.0),
+    ] {
+        assert!(w.apply(Command::PlacePlant { kind, x, y }));
+        let (cost, upkeep) = plant_price(kind);
+        balance -= cost;
+        utilities += upkeep;
+        assert_eq!(w.money().balance, balance, "{kind:?} costs {cost}");
+        assert_eq!(w.money().utilities, utilities);
+    }
+    assert_eq!(w.money().upkeep, start.upkeep, "road upkeep is separate");
+    assert!(line(&mut w, (500.0, 60.0), (362.0, 60.0)));
+    // 87 m from the turbine's terminal to the coal plant's.
+    balance -= 349;
+    assert_eq!(w.money().balance, balance, "a line costs $4 a metre");
+    assert_eq!(w.money().utilities, utilities + 3, "and $0.04 an hour");
+    for (x, y) in [(450.0, 60.0), (500.0, 60.0), (500.0, 180.0), (391.0, 60.0)] {
+        assert!(w.apply(Command::DeleteRoad { x, y }));
+        assert_eq!(w.money().balance, balance, "power demolition is free");
+    }
+    assert_eq!(w.money().utilities, 0, "upkeep ends with the plant");
+    assert_eq!(w.power.active_plants().count(), 0);
 }

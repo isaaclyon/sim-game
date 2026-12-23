@@ -3,12 +3,13 @@
 
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
 import type { Building, Citizen, Plant, Station } from './protocol-inspect.ts';
+import type { BridgeDraft, LandCommand, LandMessage } from './protocol-land.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type {
   EducationStats,
   FireStats,
   HappinessStats,
-  PlantKind,
+  PlantCommand,
   PowerStats,
   Prices,
   SchoolCommand,
@@ -21,6 +22,7 @@ import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
+export * from './protocol-land.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
@@ -28,12 +30,14 @@ export * from './protocol-transit.ts';
 
 export type ToWorker =
   | HistoryCommand
+  | LandCommand
+  | PlantCommand
   | SchoolCommand
   | TownCommand
   | TransitCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false
-   * starts on an empty map of that size, as the game does. `test` opens the playtest city, saved
+   * starts on an empty map of that size, as the game does, with a river if `river`. `test` opens the playtest city, saved
    * apart from the player's own, with everything unlocked and paid for.
    */
   | {
@@ -43,13 +47,12 @@ export type ToWorker =
       rows: number;
       agents: number;
       grid: boolean;
+      river?: boolean;
       test?: boolean;
     }
   | { type: 'setSpeed'; speed: number }
   /** Replace the single local save with the current sim state. */
   | { type: 'saveCity' }
-  /** The UI must confirm before requesting a fresh city and replacing the save. */
-  | { type: 'newCity' }
   /** Asks for the current city's save bytes to share; answered with `cityFile`. */
   | { type: 'exportCity' }
   /**
@@ -83,16 +86,9 @@ export type ToWorker =
    * line, else the pump or tower under the point (ADR 0052), else the building under the point
    * (ADR 0045), else ruins (ADR 0053), else the nearest road. */
   | { type: 'deleteRoad'; x: number; y: number }
-  /** Places a power plant at the point: coal, gas, nuclear and batteries snap beside the nearest road and face it, others
-   * centre on the point (ADR 0041, 0042). Refused, changing nothing, when it does not fit or
-   * the city cannot pay (ADR 0052). */
-  | { type: 'placePlant'; kind: PlantKind; x: number; y: number }
   /** Places a pump or water tower beside the nearest road, facing it (ADR 0052). Refused,
    * changing nothing, away from roads, over other pieces, or when the city cannot pay. */
   | { type: 'placeWater'; kind: WaterKind; x: number; y: number }
-  /** Draws a transmission line; each end snaps to a line end, a plant's terminal, or the
-   * sidewalk of a road in reach on the side facing the other end (ADR 0042). */
-  | { type: 'buildLine'; ax: number; ay: number; bx: number; by: number }
   /** Places a fire station beside the nearest road, facing it (ADR 0053). Refused away from
    * roads, over roads, plants and stations, and when the city cannot pay. */
   | { type: 'placeStation'; x: number; y: number }
@@ -100,8 +96,6 @@ export type ToWorker =
   | { type: 'previewStation'; x: number; y: number; revision: number }
   /** Turns this city's fires on or off; off puts out every fire burning now (ADR 0053). */
   | { type: 'setFires'; on: boolean }
-  /** Asks whether a plant fits here. Answered with `plantPreview`. */
-  | { type: 'previewPlant'; kind: PlantKind; x: number; y: number; revision: number }
   /** Asks whether a pump or tower fits here. Answered with `waterPreview`. */
   | { type: 'previewWater'; kind: WaterKind; x: number; y: number; revision: number }
   /** Asks where a line would go. Answered with `linePreview`. */
@@ -178,8 +172,6 @@ export type ToWorker =
   /** Selects the fire station whose site holds the point, as `inspectBuilding` does by ID.
    * Answered with `station`. */
   | { type: 'inspectStation'; x: number; y: number; selection: number }
-  /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
-  | { type: 'inspectPlant'; x: number; y: number; selection: number }
   /** Gives the fire station or school at the point, or the line of the bus stop there, this many
    * trucks, wings or buses (ADR 0056).
    * Refused outside its budget's `min` to `max`. */
@@ -336,9 +328,15 @@ export type FromWorker =
   | { type: 'cityReset'; speed: number; prices: Prices }
   /**
    * `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not
-   * per road ID. `class` is a `RoadClass`.
+   * per road ID. `class` is a `RoadClass`. `bridges` is `[ax, ay, bx, by, class]` per stretch of
+   * road over the river, bank to bank (ADR 0074).
    */
-  | { type: 'roads'; segments: Float32Array; bounds: [number, number, number, number] }
+  | {
+      type: 'roads';
+      segments: Float32Array;
+      bridges: Float32Array;
+      bounds: [number, number, number, number];
+    }
   /**
    * `stops` is `[x, y, join]` per stop of the previewed road, in order; join is 0 = new end,
    * 1 = existing node, 2 = splits an existing road, -1 = interior curve sample (no marker).
@@ -372,6 +370,8 @@ export type FromWorker =
       /** What building it would cut off by car (ADR 0066): how many buildings, then
        * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
       cutOff?: Float32Array;
+      /** What the river makes of it; for one point, of a road that starts there. */
+      land: BridgeDraft;
     }
   /**
    * What a grid would build (ADR 0049). `points`, `guides`, `length`, `angle` and `angles`
@@ -436,6 +436,7 @@ export type FromWorker =
   | { type: 'buildings'; data: Float32Array; ids: Uint32Array }
   | ServiceMessage
   | HistoryMessage
+  | LandMessage
   | OverlayMessage
   | TownMessage
   | TransitMessage

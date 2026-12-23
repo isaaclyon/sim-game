@@ -98,6 +98,25 @@ test('the Water category places pumps and towers the sim was asked about', async
     revision: ask.revision,
   });
   assert.equal(t.previews.findLast((p) => p.type === 'plant').ok, true);
+  const hint = () => t.elements['build-hint'].textContent;
+  const at = (x, output) => {
+    t.move(x, 20);
+    const { revision } = last(t, 'previewWater');
+    t.reply({
+      type: 'waterPreview',
+      outline: new Float32Array(),
+      ok: true,
+      affordable: true,
+      output,
+      revision,
+    });
+  };
+  at(12, 3000);
+  assert.match(hint(), /By the river: gives 3,000 water, not 2,000/);
+  at(14, 1200);
+  assert.match(hint(), /Dirty ground: gives 1,200 water/);
+  at(16, 2000);
+  assert.doesNotMatch(hint(), /gives \d/);
   t.click(30, 40);
   assert.deepEqual({ ...last(t, 'placeWater') }, { type: 'placeWater', kind: 0, x: 30, y: 40 });
   t.build('water-tower');
@@ -154,6 +173,7 @@ test('the worker places pumps and towers for money, previews them and bulldozes 
   const preview = w.messages.at(-1);
   assert.deepEqual([preview.type, preview.ok, preview.revision], ['waterPreview', true, 7]);
   assert.equal(preview.outline.length, 10, 'a closed square outline');
+  assert.equal(preview.output, 2000);
 
   await w.send({ type: 'placeWater', kind: WaterKind.Pump, ...spot });
   const water = last(w, 'water');

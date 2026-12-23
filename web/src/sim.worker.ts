@@ -5,6 +5,7 @@ import { CivicSender } from './civic-worker';
 import { found, gridPreview, rawDraft, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
+import { LandSender } from './land-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
 import { PowerSender } from './power-worker';
@@ -21,7 +22,6 @@ let tickMs = 100;
 let speed = 1;
 let backlogMs = 0;
 let last = performance.now();
-let roadsVersion = -1;
 let zonesVersion = -1;
 let lotsVersion = -1;
 let buildingsVersion = -1;
@@ -47,15 +47,6 @@ const spareAgents: ArrayBuffer[] = [];
 
 function post(msg: FromWorker, transfer: Transferable[] = []) {
   self.postMessage(msg, { transfer });
-}
-
-function sendRoadsIfChanged(s: Sim) {
-  const version = s.roads_version();
-  if (version === roadsVersion) return;
-  roadsVersion = version;
-  const segments = s.road_segments();
-  const [x0, y0, x1, y1] = s.bounds();
-  post({ type: 'roads', segments, bounds: [x0, y0, x1, y1] }, [segments.buffer]);
 }
 
 function sendZonesIfChanged(s: Sim) {
@@ -103,6 +94,7 @@ function sendPollutionIfChanged(s: Sim, force = false) {
   ]);
 }
 
+const land = new LandSender(post);
 const fire = new CivicSender(post);
 const power = new PowerSender(post);
 const water = new WaterSender(post);
@@ -112,7 +104,7 @@ const town = new TownSender(post);
 /** After an edit: zoning can add alleys, and road edits can recut lots (ADR 0016). */
 function sendEdits(s: Sim) {
   fire.sendIfChanged(s, true);
-  sendRoadsIfChanged(s);
+  land.sendIfChanged(s);
   sendZonesIfChanged(s);
   sendLotsIfChanged(s);
   sendBuildingsIfChanged(s, true);
@@ -130,8 +122,9 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  roadsVersion = zonesVersion = lotsVersion = buildingsVersion = pollutionVersion = -1;
+  zonesVersion = lotsVersion = buildingsVersion = pollutionVersion = -1;
   buildingsSentAt = pollutionSentAt = -Infinity;
+  land.reset();
   fire.reset();
   power.reset();
   water.reset();
@@ -225,7 +218,7 @@ function step() {
       cities.changed();
       lastTickMs = (performance.now() - t0) / n;
       frameDue = true;
-      sendRoadsIfChanged(sim);
+      land.sendIfChanged(sim);
       sendBuildingsIfChanged(sim);
       power.sendIfChanged(sim);
       water.sendIfChanged(sim);
@@ -258,7 +251,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       if (spareAgents.length < 2) spareAgents.push(msg.agents.buffer as ArrayBuffer);
       break;
     case 'newCity':
-      await cities.newCity();
+      await cities.newCity(msg);
+      break;
+    case 'previewRiver':
+      land.preview(msg.seed);
       break;
     case 'openCity':
       await cities.open(msg.bytes);
@@ -375,9 +371,13 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
           ? sim?.plant_preview(msg.kind, msg.x, msg.y)
           : sim?.water_preview(msg.kind, msg.x, msg.y)) ?? new Float32Array();
       const outline = data.slice(2);
-      const type = plant ? 'plantPreview' : 'waterPreview';
       const [ok, affordable] = [data[0] === 1, data[1] === 1];
-      post({ type, outline, ok, affordable, revision: msg.revision }, [outline.buffer]);
+      const answer = { outline, ok, affordable, revision: msg.revision };
+      const output = plant ? 0 : (sim?.water_output(msg.kind, msg.x, msg.y) ?? 0);
+      post(
+        plant ? { type: 'plantPreview', ...answer } : { type: 'waterPreview', output, ...answer },
+        [outline.buffer],
+      );
       break;
     }
     case 'previewLine': {

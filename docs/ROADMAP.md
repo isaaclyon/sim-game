@@ -601,6 +601,11 @@ The village becomes a town, with councilors as an optional helper for players wh
 - **Era-tied transit.** The town era brings buses and trams, with simple stops and lines.
   Buses are in ([ADR 0069](adrs/0069-bus-lines-of-roadside-stops.md)): lines of roadside stops,
   1 to 6 buses each, driving in ordinary traffic. Trams, transfers and bus lanes are not.
+- **Land that shapes the town.** A river to build beside, dear bridges and a riverside worth
+  having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
+  [exploration](explorations/terrain.md)). Later slices, in order: hills, with slope that costs money
+  and speed and views worth paying for; a river that carries dirt downstream; more maps, with lakes
+  and coast. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
   roads and zones inside it over time. Their plans show as ghosts as they build; you can
@@ -629,7 +634,6 @@ Ideas worth keeping that aren't scheduled:
 - A third era (city: towers, metro, highways) and more councilor slots, once village → town works.
 - Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans
   for approval.
-- Procedurally generated terrain from a seed (hills, rivers, coast), then terrain editing.
 - Shared-seed scenarios with scores to compare with friends.
 - A feed of citizen life events (moving in, changing jobs, complaints).
 - Districts and policies, disasters, multiplayer (determinism keeps lockstep open), a photo mode.

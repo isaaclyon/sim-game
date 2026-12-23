@@ -37,6 +37,20 @@ pub(crate) struct Plan {
     pub reclass: Vec<(RoadId, RoadClass)>,
 }
 
+impl Plan {
+    /// The legs this adds to `net` rather than follows, with how their two ends join it.
+    pub fn new_legs(&self, net: &RoadNetwork) -> impl Iterator<Item = (Shape, [Join; 2])> {
+        self.legs
+            .iter()
+            .zip(self.stops.windows(2))
+            .map(|(&leg, ends)| (leg, [ends[0].join, ends[1].join]))
+            .filter(|(_, ends)| match *ends {
+                [Join::Node(a), Join::Node(b)] => !net.has_road(a, b),
+                _ => true,
+            })
+    }
+}
+
 /// Stops of a straight road, or None if it overlaps, loops, crosses one road twice,
 /// leaves a short piece or adds nothing. Existing roads between stops are followed.
 pub fn plan_road(net: &RoadNetwork, ax: f32, ay: f32, bx: f32, by: f32) -> Option<Vec<Stop>> {

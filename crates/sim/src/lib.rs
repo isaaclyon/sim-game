@@ -15,6 +15,7 @@ pub mod frontage;
 mod geometry;
 pub mod guide;
 pub mod junction;
+pub mod land;
 pub mod lot;
 pub mod path;
 pub mod pollution;

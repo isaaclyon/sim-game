@@ -115,7 +115,15 @@ fn a_longer_line_turns_a_town_from_coal_far_out_to_geothermal_among_its_homes() 
 #[test]
 #[allow(clippy::print_stdout)] // The table is what it is for.
 fn table() {
-    for (place, days) in [(Edge, 3), (Edge, 10), (Edge, 30), (Far, 10), (Far, 30), (Homes, 10), (Homes, 30)] {
+    for (place, days) in [
+        (Edge, 3),
+        (Edge, 10),
+        (Edge, 30),
+        (Far, 10),
+        (Far, 30),
+        (Homes, 10),
+        (Homes, 30),
+    ] {
         println!(
             "{place:?}, {days} days: dollars per 1,000 units for an hour, all night; build price; m2"
         );

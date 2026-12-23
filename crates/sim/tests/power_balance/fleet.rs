@@ -16,7 +16,7 @@ pub enum Place {
 }
 
 /// Taxes a built-up square metre brings, dollars per 1,000 m² per clock hour: the saved town
-/// `tests/save/v19.city` brings about $3,800 on its 288,000 m².
+/// `tests/save/v19-plants.city` brings about $3,800 on its 288,000 m².
 const LAND: f64 = 13.0;
 
 /// Taxes lost each clock hour to the plant's dirt next to homes, dollars, as measured in the

@@ -98,7 +98,10 @@ test('a line the city cannot pay for says so and is not built', async () => {
   const t = await tools();
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
   t.key('l');
-  assert.match(t.elements['strip-current'].textContent, /\$4 a metre, then \$0\.04 an hour/);
+  assert.match(
+    t.elements['strip-current'].textContent,
+    /\$4 a metre, then \$0\.04 a metre an hour/,
+  );
   t.click(0, 0);
   t.move(100, 0);
   for (const affordable of [false, true]) {

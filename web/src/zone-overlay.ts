@@ -3,6 +3,7 @@
 // flash a lighter shade of their new zone (white when unzoned), then fade to the plain tint.
 import * as THREE from 'three';
 import { ZONE_OVERLAY, ZONE_OVERLAY_ALPHA } from './palette.ts';
+import { ON_LAND } from './scenery/river-bed.ts';
 
 // Match the old RGBA8 tints, including rounding, using the worker's single byte
 // per cell. A flash uses zero for unchanged and zone + 1 for changed (even unzoning).
@@ -27,6 +28,7 @@ function zoneMaterial(palette: THREE.Vector4[], alphaTest: number) {
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
+    ...ON_LAND,
   });
   material.customProgramCacheKey = () => `zone-${palette.length}`;
   material.onBeforeCompile = (shader) => {

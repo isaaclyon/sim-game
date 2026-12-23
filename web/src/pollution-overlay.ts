@@ -4,6 +4,7 @@
 // sim owns every number.
 import * as THREE from 'three';
 import { POLLUTION, POLLUTION_ALPHA } from './palette.ts';
+import { ON_LAND } from './scenery/river-bed.ts';
 import type { PollutionView } from './ui/views.ts';
 
 /** The views this layer draws; the data views (ADR 0057) show the plain haze under them. */
@@ -68,7 +69,7 @@ export function pollutionColor(
   return [out.r * 255, out.g * 255, out.b * 255, alpha * 255];
 }
 
-const SHARED = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
+const SHARED = { transparent: true, depthWrite: false, side: THREE.DoubleSide, ...ON_LAND };
 
 export class PollutionOverlay {
   readonly group = new THREE.Group();

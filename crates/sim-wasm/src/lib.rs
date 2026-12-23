@@ -8,6 +8,7 @@ mod fire;
 mod happiness;
 mod history;
 mod inspect;
+mod land;
 mod overlays;
 mod plants;
 mod roads;

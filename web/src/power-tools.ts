@@ -4,7 +4,7 @@
 // views.
 import { type FromWorker, PlantKind, type Prices, type ToWorker, type WaterKind } from './protocol';
 import type { HintLine } from './ui/hint-line';
-import { type Quote, quoteText, shortText } from './ui/hints';
+import { pumpText, type Quote, quoteText, shortText } from './ui/hints';
 import { PLANT_NAMES } from './ui/plant-words';
 import { Readout, type Screen } from './ui/readout';
 
@@ -66,6 +66,8 @@ export class PowerTools {
   private readonly readout: Readout;
   /** The latest placement preview said the city cannot pay. */
   private short = false;
+  /** What the pump under the cursor would give; 0 when that is nothing to tell. */
+  private output = 0;
   /** The sim's prices, for the hint; null until the first city starts. */
   prices: Prices | null = null;
 
@@ -99,6 +101,7 @@ export class PowerTools {
     this.tool = tool;
     this.start = this.ends = null;
     this.refused = this.inFlight = this.short = false;
+    this.output = 0;
     this.clearPreview();
     if (tool !== null || was !== null) this.showHelp();
   }
@@ -175,8 +178,10 @@ export class PowerTools {
       const wanted = msg.type === 'plantPreview' ? typeof t === 'number' : isWater(t);
       if (placed && wanted) {
         this.draw.setPlantPreview(msg.outline, msg.ok);
-        if (this.short === msg.affordable) {
+        const output = msg.type === 'waterPreview' ? msg.output : 0;
+        if (this.short === msg.affordable || this.output !== output) {
           this.short = !msg.affordable;
+          this.output = output;
           this.showHelp();
         }
       }
@@ -258,6 +263,7 @@ export class PowerTools {
           this.prices?.plants[t],
           `Click to place. ${PLANT_HELP[t] ?? 'It stands beside a road.'}`,
         ];
-    this.help.say(shortText(name, price, !this.short), how);
+    const news = shortText(name, price, !this.short) || (t === 'pump' ? pumpText(this.output) : '');
+    this.help.say(news, how);
   }
 }

@@ -298,7 +298,10 @@ fn stats_say_what_batteries_could_give_and_how_long_they_last() {
     let s = w.power_stats();
     let hours = 6;
     assert!(s.reserve > s.discharging, "{s:?}");
-    assert!(s.reserve.abs_diff(s.stored / hours) <= s.reserve / 50, "{s:?}");
+    assert!(
+        s.reserve.abs_diff(s.stored / hours) <= s.reserve / 50,
+        "{s:?}"
+    );
     let lasts = s.stored * 60 / s.discharging;
     assert!(s.lasts.abs_diff(lasts) <= 10, "{lasts}: {s:?}");
 }

@@ -5,6 +5,7 @@ use super::{Command, World, money};
 use crate::block::{self, Rect};
 use crate::geometry::Shape;
 use crate::guide;
+use crate::land::Refusal;
 use crate::road::{RoadClass, RoadId};
 use crate::snap;
 
@@ -55,10 +56,24 @@ impl World {
     /// the roads it crosses or ends beside so they meet at a junction, and giving the roads it
     /// follows its class (ADR 0048). Refused when the city cannot afford it (ADR 0036).
     pub(super) fn build_road(&mut self, shape: Shape, class: RoadClass) -> bool {
-        let Some(plan) = snap::plan(&self.roads, shape, Some(class)) else {
-            return false;
-        };
-        self.build_plan(plan, class)
+        match self.plan_road(shape, class) {
+            Ok(plan) => self.build_plan(plan, class),
+            Err(_) => false,
+        }
+    }
+
+    /// The plan building `shape` as `class` would build, or why the land refuses it (ADR 0074);
+    /// None for a road refused whatever the land.
+    pub(super) fn plan_road(
+        &self,
+        shape: Shape,
+        class: RoadClass,
+    ) -> Result<snap::Plan, Option<Refusal>> {
+        let plan = snap::plan(&self.roads, shape, Some(class)).ok_or(None)?;
+        match self.land.refuses(&self.roads, &plan) {
+            Some(why) => Err(Some(why)),
+            None => Ok(plan),
+        }
     }
 
     /// Gives the road nearest `(x, y)` in bulldoze reach `class`, in place (ADR 0050). Plans
@@ -90,7 +105,7 @@ impl World {
 
     /// Charges for and builds a plan of `class`; refused when the city cannot afford it.
     fn build_plan(&mut self, plan: snap::Plan, class: RoadClass) -> bool {
-        let cost = money::plan_cost(&self.roads, &plan, class, self.era);
+        let cost = money::plan_cost(&self.roads, &self.land, &plan, class, self.era);
         self.build_plans(vec![plan], cost, class)
     }
 
@@ -131,6 +146,11 @@ impl World {
         split: &mut Vec<RoadId>,
     ) -> Option<Rect> {
         let plan = snap::plan(&self.roads, shape, None)?;
+        // Nobody asked for the roads zoning adds, so they never cost a bridge.
+        if self.land.refuses(&self.roads, &plan).is_some() || self.land.bridged(&self.roads, &plan)
+        {
+            return None;
+        }
         Some(self.add_plan(plan, class, split))
     }
 

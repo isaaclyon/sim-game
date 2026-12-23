@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshBuilder, type V3 } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
 import { GROUND, TREES } from '../palette.ts';
-import { type Land, RIVER_HALF } from './land.ts';
+import type { Land } from './land.ts';
 import { fbm, hash2, rng } from './noise.ts';
 
 /** Triangles along each side of every ring; they widen with distance. */
@@ -27,7 +27,7 @@ export function hillHeight(land: Land, x: number, y: number): number {
   const d = outside(land, x, y);
   if (d === 0) return 0;
   const size = land.extent[2] - land.extent[0];
-  const river = Math.abs(x - land.riverX(y)) - RIVER_HALF;
+  const river = land.riverDistance(x, y);
   // The flat valley floor stays wider than the triangles there, so none bridges the river.
   const floor = 160 + d * 0.3;
   const valley = smoothstep(river, floor, floor + 1500);

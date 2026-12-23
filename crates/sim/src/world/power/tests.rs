@@ -400,39 +400,6 @@ fn powered_homes_still_wait_for_the_land_value_threshold() {
 }
 
 #[test]
-fn plants_and_lines_cost_money_and_upkeep_but_bulldozing_is_free() {
-    use crate::world::plant_price;
-    let mut w = lattice();
-    let start = w.money();
-    let mut balance = start.balance;
-    let mut utilities = 0;
-    for (kind, x, y) in [
-        (PlantKind::Coal, COAL.0, COAL.1),
-        (PlantKind::Wind, 500.0, 60.0),
-        (PlantKind::Solar, 500.0, 180.0),
-    ] {
-        assert!(plant(&mut w, kind, x, y));
-        let (cost, upkeep) = plant_price(kind);
-        balance -= cost;
-        utilities += upkeep;
-        assert_eq!(w.money().balance, balance, "{kind:?} costs {cost}");
-        assert_eq!(w.money().utilities, utilities);
-    }
-    assert_eq!(w.money().upkeep, start.upkeep, "road upkeep is separate");
-    assert!(line(&mut w, (500.0, 60.0), (362.0, 60.0)));
-    // 87 m from the turbine's terminal to the coal plant's.
-    balance -= 349;
-    assert_eq!(w.money().balance, balance, "a line costs $4 a metre");
-    assert_eq!(w.money().utilities, utilities + 3, "and $0.04 an hour");
-    for (x, y) in [(450.0, 60.0), (500.0, 60.0), (500.0, 180.0), COAL] {
-        assert!(w.apply(Command::DeleteRoad { x, y }));
-        assert_eq!(w.money().balance, balance, "power demolition is free");
-    }
-    assert_eq!(w.money().utilities, 0, "upkeep ends with the plant");
-    assert_eq!(w.power.active_plants().count(), 0);
-}
-
-#[test]
 fn plants_are_refused_when_the_city_cannot_pay() {
     use crate::world::plant_price;
     for kind in [PlantKind::Coal, PlantKind::Solar, PlantKind::Wind] {

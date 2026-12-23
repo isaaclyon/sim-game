@@ -128,7 +128,8 @@ the closure. A road edit that removes a lot removes its building immediately
 `G` cycles coal, solar and wind plants; `L` draws transmission lines; `O` toggles the power
 view. `P` continues to cycle the pollution views.
 
-Lines are free; plants cost money to build and keep. Roads carry power; lines connect remote
+Lines cost $4 a metre and $0.04 a metre an hour; plants cost money to build and keep. A town
+grows only as far as its power lasts the night. Nuclear waits for the town era. Roads carry power; lines connect remote
 plants or separate road networks. Coal, gas and nuclear plants and batteries snap beside a road
 and face it. Coal, geothermal and nuclear give constant power, solar only in daylight, and wind
 varies slowly. Gas burns fuel only when the rest falls short. Batteries take what is spare and

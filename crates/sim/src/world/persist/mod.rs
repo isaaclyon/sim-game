@@ -12,6 +12,7 @@ use std::fmt;
 use self::tracks::Tracks;
 use super::World;
 use crate::citizen::CitizenId;
+use crate::land::{Land, SavedLand};
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older versions are
@@ -26,11 +27,13 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063);
 /// version 16 adds main roads' inner tracks after the name (ADR 0064); version 17 adds each fire
 /// station's trucks after those (ADR 0056); version 18 adds bus lines and riders at the end (ADR
-/// 0069); version 19 adds who is out by bike (ADR 0070); version 20 adds what batteries hold
-/// (ADR 0073).
-pub const SAVE_VERSION: u32 = 20;
-/// Ends with who is out by bike; no batteries.
-const STORELESS: u32 = 19;
+/// 0069); version 19 adds who is out by bike (ADR 0070); version 20 adds the land (ADR 0074);
+/// version 21 ends with what batteries hold (ADR 0073).
+pub const SAVE_VERSION: u32 = 21;
+/// Ends with the land; no batteries.
+const STORELESS: u32 = 20;
+/// Ends with who is out by bike; a flat map.
+const LANDLESS: u32 = 19;
 /// Ends with the buses; nobody out by bike.
 const BIKELESS: u32 = 18;
 /// Ends with the trucks; a city without buses.
@@ -106,6 +109,7 @@ impl World {
             &self.fire.station_trucks,
             &self.transit,
             self.out_by_bike(),
+            self.land.saved(),
             &self.power.plant_level,
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -170,6 +174,10 @@ impl World {
         if version > BIKELESS {
             (bikes, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        let mut land = SavedLand::default();
+        if version > LANDLESS {
+            (land, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         world.power.plant_level = vec![0; world.power.plant_active.len()];
         if version > STORELESS {
             (world.power.plant_level, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
@@ -184,6 +192,8 @@ impl World {
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
+        world.fit_shore();
         world.refit_schools();
         world.recount_offices();
         world.agents.look_ahead_all();
