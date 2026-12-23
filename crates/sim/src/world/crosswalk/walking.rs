@@ -1,0 +1,278 @@
+use super::*;
+use crate::agents::AgentState;
+use crate::junction::Along;
+use crate::world::transit::StopId;
+
+/// Extra metres for the entire walk compared with implicit door access, including
+/// both road widths if the walk changes sides twice.
+const MAX_EXTRA: f32 = 60.;
+
+#[derive(Serialize, Deserialize)]
+pub(super) struct Walk {
+    /// Relative to the directions of the first and last lanes.
+    right: [bool; 2],
+    legs: Vec<Leg>,
+}
+#[derive(Serialize, Deserialize)]
+struct Leg {
+    index: u32,
+    lane: u32,
+    on: Point,
+    at: f32,
+    /// Side at the start, then metres travelled across (negative while waiting).
+    across: f32,
+    done: bool,
+}
+impl World {
+    pub(in crate::world) fn plan_sides(
+        &mut self,
+        id: u32,
+        from: u32,
+        to: u32,
+        off: Option<StopId>,
+        board: Option<StopId>,
+    ) {
+        if self.crosswalks.sites.is_empty() {
+            return;
+        }
+        let a = id as usize;
+        self.crosswalks.walks.remove(&id);
+        let path = &self.agents.path[a];
+        let last = path.len() - 1;
+        let (start, end) = (self.agents.pos[a], self.agents.walk_end[a]);
+        let right = |b, s: Option<u32>, lane, at| {
+            let p = s.map_or_else(
+                || {
+                    let ring = self.buildings.footprint(b);
+                    let n = ring.len() as f32;
+                    (
+                        ring.iter().map(|p| p.0).sum::<f32>() / n,
+                        ring.iter().map(|p| p.1).sum::<f32>() / n,
+                    )
+                },
+                |s| self.transit.kerb(&self.roads, s),
+            );
+            dist(p, self.roads.lane_point(lane, at, 1.))
+                < dist(p, self.roads.lane_point(lane, at, -1.))
+        };
+        let right = [
+            right(from, off, path[0], start),
+            right(to, board, path[last], end),
+        ];
+        let mut legs = Vec::new();
+        let mut budget = MAX_EXTRA;
+        for i in [0, last].into_iter().take(if last == 0 { 1 } else { 2 }) {
+            let (r1, r2) = (i != 0 || right[0], i != last || right[1]);
+            if r1 == r2 {
+                continue;
+            }
+            let lane = path[i];
+            let len = self.roads.lane_len[lane as usize];
+            let lo = if i == 0 { start } else { 0. };
+            let hi = if i == last { end } else { len };
+            // On one road compare both complete routes via the ends. On separate roads
+            // compare the out-and-back distance from the wrong-side door to a road end.
+            let via_end = if last == 0 {
+                (lo + hi).min(2. * len - lo - hi)
+            } else {
+                let door = if i == 0 { lo } else { hi };
+                hi - lo + 2. * door.min(len - door)
+            };
+            let width = 2. * Along::walking(&self.roads, lane, id).side;
+            let mut best = via_end.min(hi - lo + budget - width);
+            let mut choice = None;
+            for site in &self.crosswalks.sites {
+                if site.road != lane / 2 {
+                    continue;
+                }
+                let at = self.along(lane, site.at);
+                let metres = (at - lo).abs() + (at - hi).abs();
+                if metres < best {
+                    best = metres;
+                    choice = Some(Leg {
+                        index: i as u32,
+                        lane,
+                        on: site.on,
+                        at,
+                        across: -1.,
+                        done: false,
+                    });
+                }
+            }
+            if let Some(leg) = choice {
+                budget -= best - (hi - lo) + width;
+                legs.push(leg);
+            }
+        }
+        if !legs.is_empty() {
+            self.crosswalks.walks.insert(id, Walk { right, legs });
+        }
+    }
+    /// A rider setting out from a door on the stripes joins behind the stop line,
+    /// never in the middle of an active pedestrian phase.
+    pub(in crate::world) fn bike_entry(&mut self, id: u32) {
+        let a = id as usize;
+        let lane = self.agents.lane[a];
+        for s in &self.crosswalks.sites {
+            if s.road == lane / 2 && !s.light.green() {
+                let at = self.along(lane, s.at);
+                if (self.agents.pos[a] - at).abs() < lights::BIKE_LINE {
+                    self.agents.pos[a] = at - lights::BIKE_LINE;
+                }
+            }
+        }
+    }
+    pub(super) fn prune_walks(&mut self) {
+        let sites = &self.crosswalks.sites;
+        self.crosswalks.walks.retain(|&id, w| {
+            w.legs.retain(|leg| {
+                sites
+                    .iter()
+                    .any(|s| s.on == leg.on && s.road == leg.lane / 2)
+            });
+            !w.legs.is_empty() && self.agents.state[id as usize] == AgentState::Walking
+        });
+    }
+    pub(in crate::world) fn forget_walk(&mut self, id: u32) {
+        self.crosswalks.walks.remove(&id);
+    }
+    /// A door can be a few metres past the crossing. Walk back to it, and back from it.
+    pub(in crate::world) fn midblock(&mut self, id: u32, speed: f32, ride: bool) -> bool {
+        if self.crosswalks.sites.is_empty() {
+            return false;
+        }
+        let a = id as usize;
+        let lane = self.agents.lane[a];
+        let pos = self.agents.pos[a];
+        let step = speed * self.cfg.dt;
+        if ride {
+            for s in &self.crosswalks.sites {
+                if s.road != lane / 2 || s.light.green() {
+                    continue;
+                }
+                let line = self.along(lane, s.at) - lights::BIKE_LINE;
+                if self.agents.path_idx[a] as usize + 1 == self.agents.path[a].len()
+                    && self.agents.walk_end[a] <= line
+                {
+                    continue;
+                }
+                if pos <= line && pos + step >= line {
+                    self.agents.pos[a] = line;
+                    self.agents.speed[a] = 0.;
+                    return true;
+                }
+            }
+            return false;
+        }
+        let Some(w) = self.crosswalks.walks.get_mut(&id) else {
+            return false;
+        };
+        let Some(l) = w
+            .legs
+            .iter_mut()
+            .find(|l| l.index == self.agents.path_idx[a] && l.lane == lane)
+        else {
+            return false;
+        };
+        let last = l.index as usize + 1 == self.agents.path[a].len();
+        let end = self.agents.walk_end[a];
+        if l.done {
+            if last && pos > end {
+                self.agents.pos[a] = (pos - step).max(end);
+                return true;
+            }
+            return false;
+        }
+        if pos + step < l.at && (!last || pos + step < end) {
+            return false;
+        }
+        self.agents.speed[a] = speed;
+        if (pos - l.at).abs() > step {
+            self.agents.pos[a] += step.copysign(l.at - pos);
+            return true;
+        }
+        self.agents.pos[a] = l.at;
+        let s = self
+            .crosswalks
+            .sites
+            .iter_mut()
+            .find(|s| s.on == l.on)
+            .unwrap();
+        if l.across < 0. {
+            if !s.light.walk() {
+                s.light.press();
+                self.agents.speed[a] = 0.;
+                return true;
+            }
+            l.across = 0.;
+        }
+        l.across += step;
+        l.done = l.across >= 2. * Along::walking(&self.roads, lane, id).side;
+        true
+    }
+    pub(in crate::world) fn sidewalk_pose(&self, id: u32) -> Option<[f32; 3]> {
+        let a = id as usize;
+        let lane = self.agents.lane[a];
+        let at = self.agents.pos[a];
+        let w = self.crosswalks.walks.get(&id)?;
+        let l = w
+            .legs
+            .iter()
+            .find(|l| l.index == self.agents.path_idx[a] && l.lane == lane)?;
+        let side = Along::walking(&self.roads, lane, id).side;
+        let right = l.index != 0 || w.right[0];
+        // Either side of the stripes the normal right sidewalk uses junction curves.
+        if right && !l.done && at < l.at - 6. || !right && l.done && at > l.at + 6. {
+            return None;
+        }
+        let sign = if right { 1. } else { -1. };
+        let h = self.roads.lane_heading(lane, at);
+        let crossing = !l.done && l.across >= 0.;
+        let back = if l.done {
+            l.index as usize + 1 == self.agents.path[a].len() && at > self.agents.walk_end[a]
+        } else {
+            at > l.at
+        };
+        let offset = if l.done {
+            -side * sign
+        } else {
+            (side - l.across.max(0.)) * sign
+        };
+        // Keep groups visible at the button and on the stripes.
+        let spread = ((id % 7) as f32 - 3.) * 0.35 * (1. - (at - l.at).abs() / 5.).max(0.);
+        let (x, y) = self.roads.lane_point(lane, at + spread, offset);
+        let angle = if crossing {
+            sign * std::f32::consts::FRAC_PI_2
+        } else if back {
+            std::f32::consts::PI
+        } else {
+            0.
+        };
+        Some([x, y, h + angle])
+    }
+    pub(super) fn valid_walks(&self) -> bool {
+        self.crosswalks.walks.iter().all(|(&id, w)| {
+            let a = id as usize;
+            self.agents.state.get(a) == Some(&AgentState::Walking)
+                && (1..=2).contains(&w.legs.len())
+                && w.legs.iter().all(|l| {
+                    self.agents.path[a].get(l.index as usize) == Some(&l.lane)
+                        && l.across.is_finite()
+                        && l.at.is_finite()
+                        && self.crosswalks.sites.iter().any(|s| {
+                            s.on == l.on
+                                && s.road == l.lane / 2
+                                && (self.along(l.lane, s.at) - l.at).abs() < 0.1
+                                && (l.done || l.across < 0. || !s.light.green())
+                        })
+                })
+        })
+    }
+    pub(super) fn occupied(&self, on: Point) -> bool {
+        self.crosswalks.walks.values().any(|w| {
+            w.legs
+                .iter()
+                .any(|l| l.on == on && !l.done && l.across >= 0.)
+        })
+    }
+}

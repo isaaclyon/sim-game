@@ -137,6 +137,17 @@ impl World {
         agents.stuck_ticks[a] = 0;
         agents.cleared[a] = false;
         agents.state[a] = AgentState::Walking;
+        if ride.is_none() {
+            self.plan_sides(
+                agent,
+                origin,
+                dest,
+                off_at,
+                self.transit.ride(c).map(|r| r.from),
+            );
+        } else {
+            self.bike_entry(agent);
+        }
         self.settle_turn(agent);
         true
     }
@@ -201,6 +212,7 @@ impl World {
                 self.take_crossing(agent);
             } else {
                 let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
+                self.forget_walk(agent);
                 if self.reached_stop(c) {
                     continue;
                 }
@@ -293,6 +305,9 @@ impl World {
             0.0
         };
         let speed = self.own_speed(c, self.agents.lane[a]);
+        if self.midblock(agent, speed, self.citizens.bike_out[c as usize]) {
+            return false;
+        }
         let mut before = self.agents.pos[a];
         let mut pos = before + speed * self.cfg.dt;
         let mut moving = true;

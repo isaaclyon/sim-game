@@ -14,7 +14,7 @@ import {
 /** The sim's price list (`Sim.prices`): `[cost, upkeep]` for pump, tower, fire station,
  * primary school, high school, a bus stop with its line's first buses, then every plant by
  * kind, whose `Sim.plant_facts` follow the same order. */
-export function readPrices(): Prices {
+export function readPrices(s: Sim): Prices {
   const d = Sim.prices();
   const facts = Sim.plant_facts();
   const seats = Sim.school_seats();
@@ -22,8 +22,10 @@ export function readPrices(): Prices {
   const [inland, river, towerCapacity, nightHours] = Sim.utility_facts();
   const at = (i: number): Price => ({ cost: d[2 * i], upkeep: d[2 * i + 1] });
   const [cost, upkeep] = Sim.line_rates();
+  const [price, rate] = s.crosswalk_price();
   return {
     line: { cost, upkeep, perMetre: true },
+    crosswalk: { cost: price, upkeep: rate },
     parks: Object.values(ParkKind).map((k) => {
       const [cost, upkeep, open, close, visitors] = parks.subarray(k * 5);
       return { cost, upkeep, open, close, visitors };

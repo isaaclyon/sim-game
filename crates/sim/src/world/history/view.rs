@@ -92,6 +92,18 @@ fn write_record(record: Record, out: &mut Vec<f32>) {
                 out.extend([p.0, p.1]);
             }
         }
+        Record::Crosswalk((x, y)) => out.extend([
+            x - 2.,
+            y - 2.,
+            x + 2.,
+            y - 2.,
+            x + 2.,
+            y + 2.,
+            x - 2.,
+            y + 2.,
+            x - 2.,
+            y - 2.,
+        ]),
         Record::Via { on, .. } => crate::world::transit::write_via(on, out),
         Record::LoopStop { on, front, .. } | Record::Stop { on, front, .. } => {
             crate::world::transit::write_stop_record(on, front, out);

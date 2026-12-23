@@ -27,6 +27,18 @@ pub struct LineView {
 
 #[wasm_bindgen]
 impl Sim {
+    pub fn place_crosswalk(&mut self, x: f32, y: f32) -> bool {
+        self.apply(Command::PlaceCrosswalk { x, y })
+    }
+    pub fn crosswalk_preview(&self, x: f32, y: f32) -> Vec<f32> {
+        self.world.crosswalk_preview(x, y)
+    }
+    pub fn crosswalk_price(&self) -> Vec<i32> {
+        self.world.crosswalk_price().to_vec()
+    }
+    pub fn crosswalk_snapshot(&self) -> Vec<f32> {
+        self.world.crosswalk_snapshot()
+    }
     /// Adds a stop to the end of `line`, beside the nearest road. False if refused.
     pub fn place_stop(&mut self, line: u32, x: f32, y: f32) -> bool {
         self.apply(self.world.stop_command(line, x, y))

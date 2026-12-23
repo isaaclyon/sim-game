@@ -373,3 +373,16 @@ fn existing_homes_start_ordinary() {
         w.state_hash()
     );
 }
+
+/// Written by ad06db4 on main, before push-button crosswalks (ADR 0088).
+#[test]
+fn homes_with_condition_before_crosswalks() {
+    let mut w = World::load(include_bytes!("v25.city")).unwrap();
+    assert_eq!(w.state_hash(), 13_563_184_514_398_705_033);
+    assert!(w.crosswalk_snapshot().is_empty());
+    w.tick();
+    assert_eq!(
+        World::load(&w.save().unwrap()).unwrap().state_hash(),
+        w.state_hash()
+    );
+}

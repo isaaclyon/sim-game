@@ -208,7 +208,7 @@ impl Transit {
         }
     }
 
-    fn point(&self, s: StopId) -> crate::geometry::Point {
+    pub(super) fn point(&self, s: StopId) -> crate::geometry::Point {
         (self.x[s as usize], self.y[s as usize])
     }
 

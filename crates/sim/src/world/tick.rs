@@ -1,0 +1,43 @@
+use super::World;
+impl World {
+    pub fn tick(&mut self) {
+        self.sync_roads();
+        self.ensure_fire();
+        self.ensure_schools();
+        self.ensure_transit();
+        self.tick_closures();
+        self.ensure_power();
+        self.ensure_water();
+        self.tick_residents();
+        self.wake_parked();
+        self.measure_queues();
+        self.plan_paths();
+        self.tick_transit();
+        self.enter_lanes();
+        self.tick_crosswalks();
+        self.mark_crossings();
+        self.junctions
+            .update_signals(&self.roads, &self.traffic, &self.agents, self.cfg.dt);
+        self.advance_walkers();
+        let exits = self.traffic.advance(
+            &self.roads,
+            &mut self.agents,
+            &self.junctions.stop,
+            self.cfg.dt,
+        );
+        self.resolve_exits(&exits);
+        self.traffic.recycle_exits(exits);
+        self.totals.tick += 1;
+        self.tick_power();
+        self.tick_pollution();
+        self.tick_happiness();
+        self.settle_money();
+        self.tick_water();
+        self.tick_fire();
+        self.grow_buildings();
+        self.advance_era();
+        // Current at every tick boundary, so a loaded world reads the same allocation.
+        self.ensure_power();
+        self.ensure_water();
+    }
+}

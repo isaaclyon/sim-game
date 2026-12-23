@@ -15,6 +15,7 @@ impl World {
         let i = c as usize;
         self.leave_transit(c);
         if let Some(a) = self.citizens.agent[i] {
+            self.forget_walk(a);
             if self.agents.state[a as usize] == AgentState::Driving {
                 self.traffic.remove(a, &self.agents);
             }

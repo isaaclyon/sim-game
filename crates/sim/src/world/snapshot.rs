@@ -94,20 +94,24 @@ impl World {
 
     /// The buildings that would go with the road the bulldozer would remove here, as
     /// `write_clearance`; empty for anything else. Changes nothing.
-    pub fn write_bulldoze_losses(&self, x: f32, y: f32, out: &mut Vec<f32>) {
+    pub fn write_bulldoze_losses(&self, x: f32, y: f32, out: &mut Vec<f32>) -> u32 {
         out.clear();
         if self.write_placed_bulldoze(x, y, out) {
-            return out.clear();
+            out.clear();
+            return 0;
         }
         if let Some(road) = snap::bulldoze_target(&self.roads, x, y) {
             let lost = self.losses_without(road);
             self.write_losses(|_| false, |l| lost.contains(&l), out);
+            return self.lost_on(road);
         }
+        0
     }
 
     /// The outline of whatever the bulldozer takes before a road; false for none.
     fn write_placed_bulldoze(&self, x: f32, y: f32, out: &mut Vec<f32>) -> bool {
         if self.write_stop_bulldoze(x, y, out)
+            || self.write_crosswalk_bulldoze(x, y, out)
             || self.write_station_bulldoze(x, y, out)
             || self.write_school_bulldoze(x, y, out)
             || self.write_park_bulldoze(x, y, out)
@@ -371,6 +375,7 @@ impl World {
         self.fire.hash_into(self.cfg.seed, &mut mix);
         self.schools.hash_into(&mut mix);
         self.parks.hash_into(&mut mix);
+        self.crosswalks.hash(&mut mix);
         self.happiness.hash_into(&mut mix);
         self.hash_designs(&mut mix);
         self.transit.hash_into(&mut mix);

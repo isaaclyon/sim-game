@@ -7,6 +7,7 @@ use crate::road::RoadId;
 use crate::world::World;
 
 pub(in crate::world) struct Capture {
+    crossings: Vec<Record>,
     roads: Vec<Option<RoadRecord>>,
     plants: Vec<bool>,
     lines: Vec<bool>,
@@ -32,6 +33,7 @@ pub(in crate::world) struct Change {
 impl Capture {
     pub(in crate::world) fn of(w: &World) -> Self {
         Self {
+            crossings: w.crosswalks.records(),
             roads: (0..w.roads.lane_count() as RoadId / 2)
                 .map(|r| road(w, r))
                 .collect(),
@@ -118,6 +120,18 @@ impl Capture {
                 front: at.front,
             }
         });
+        let crossings = w.crosswalks.records();
+        change.before.extend(
+            self.crossings
+                .iter()
+                .filter(|r| !crossings.contains(r))
+                .copied(),
+        );
+        change.after.extend(
+            crossings
+                .into_iter()
+                .filter(|r| !self.crossings.contains(r)),
+        );
         let t = &w.transit;
         let stops = |lines: &[Vec<u32>], gone_from: &[Vec<u32>]| -> Vec<Record> {
             let mut out = Vec::new();

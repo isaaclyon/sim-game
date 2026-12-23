@@ -158,15 +158,16 @@ impl World {
         }
     }
 
-    /// Occupied lots lost on building `plans` in order; None if they add no road, which recuts nothing.
+    /// Occupied lots and crosswalks lost on building `plans` in order. No lot recut on a class change.
     pub(super) fn preview_recut(
         &self,
         plans: &[snap::Plan],
         class: RoadClass,
-    ) -> Option<BTreeSet<LotId>> {
+    ) -> (Option<BTreeSet<LotId>>, u32) {
         let adds = |p: &snap::Plan| p.new_legs(&self.roads).next().is_some();
-        if self.lots.is_empty() || !plans.iter().any(adds) {
-            return None;
+        let cut = !self.lots.is_empty() && plans.iter().any(adds);
+        if plans.is_empty() || (!cut && !self.has_crosswalks()) {
+            return (None, 0);
         }
         let mut roads = self.roads.clone();
         let mut rect = area(&plans[0]);
@@ -177,7 +178,8 @@ impl World {
             }
             rect = block::union(rect, area(plan));
         }
-        Some(self.recut_on(&mut roads, rect))
+        let lost = cut.then(|| self.recut_on(&mut roads, rect));
+        (lost, self.crosswalk_losses(&roads))
     }
 
     /// Occupied lots lost when `delete_road` takes `road`.

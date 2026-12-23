@@ -1,11 +1,11 @@
-// Schools and public spaces share the roadside placement tool (ADRs 0055, 0082).
+// Schools, crosswalks and public spaces share the roadside placement tool (ADRs 0055, 0082).
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, ToWorker } from './protocol';
 import type { Tool } from './ui/catalog';
 import type { HintLine } from './ui/hint-line';
 import { shortText } from './ui/hints';
 
-type Site = Extract<Tool, { kind: 'park' | 'school' }>;
+type Site = Extract<Tool, { kind: 'park' | 'school' | 'crosswalk' }>;
 const REASONS = [
   '',
   'Move closer to a road.',
@@ -15,11 +15,21 @@ const REASONS = [
   'Not enough money.',
   'Another public space or service is in the way.',
 ];
+const CROSSWALK = [
+  '',
+  'Move closer to a road.',
+  'Pedestrian streets have no traffic.',
+  'Too near a junction or road end.',
+  'Not on a bridge.',
+  'Too near another crosswalk.',
+  'Too near a bus stop.',
+  'Not enough money.',
+];
 const NAMES = ['Primary school', 'High school'];
 
 /** What the tools draw on; `Renderer` implements it. */
 export interface SchoolView {
-  setPlantPreview(outline: Float32Array, ok: boolean): void;
+  setPlantPreview(outline: Float32Array, ok: boolean, stripes?: boolean): void;
   setSchools(schools: Float32Array): void;
 }
 
@@ -64,7 +74,8 @@ export class SchoolTools {
   release(button: number, still: boolean, p: Spot | null) {
     if (button === 2) this.stop();
     else if (button === 0 && still && p && this.tool !== null) {
-      if (this.tool.kind === 'park')
+      if (this.tool.kind === 'crosswalk') this.send({ type: 'placeCrosswalk', x: p.x, y: p.z });
+      else if (this.tool.kind === 'park')
         this.send({ type: 'placePark', kind: this.tool.park, x: p.x, y: p.z });
       else this.send({ type: 'placeSchool', kind: this.tool.school, x: p.x, y: p.z });
       this.revision++;
@@ -83,23 +94,27 @@ export class SchoolTools {
   /** Handles school messages and park previews; true means `msg` was one of them. */
   receive(
     msg: FromWorker,
-  ): msg is Extract<FromWorker, { type: 'schools' | 'schoolPreview' | 'parkPreview' }> {
+  ): msg is Extract<
+    FromWorker,
+    { type: 'schools' | 'schoolPreview' | 'parkPreview' | 'crosswalkPreview' }
+  > {
     if (msg.type === 'schools') {
       this.draw.setSchools(msg.schools);
       return true;
     }
-    if (msg.type === 'parkPreview') {
+    if (msg.type === 'parkPreview' || msg.type === 'crosswalkPreview') {
       this.inFlight = false;
-      if (msg.revision === this.revision && this.at && this.tool?.kind === 'park') {
-        this.draw.setPlantPreview(msg.outline, msg.reason === 0);
-        this.showHelp(REASONS[msg.reason]);
+      const expected = msg.type === 'parkPreview' ? 'park' : 'crosswalk';
+      if (msg.revision === this.revision && this.at && this.tool?.kind === expected) {
+        this.draw.setPlantPreview(msg.outline, msg.reason === 0, msg.type === 'crosswalkPreview');
+        this.showHelp((msg.type === 'parkPreview' ? REASONS : CROSSWALK)[msg.reason]);
       }
       this.ask();
       return true;
     }
     if (msg.type !== 'schoolPreview') return false;
     this.inFlight = false;
-    if (msg.revision === this.revision && this.at && this.active) {
+    if (msg.revision === this.revision && this.at && this.tool?.kind === 'school') {
       this.draw.setPlantPreview(msg.outline, msg.ok);
       if (this.short === msg.affordable) {
         this.short = !msg.affordable;
@@ -114,12 +129,14 @@ export class SchoolTools {
     if (!this.wanted || this.inFlight || this.tool === null) return;
     const p = this.at;
     if (!p) {
-      if (this.tool.kind === 'park') this.showHelp();
+      if (this.tool.kind !== 'school') this.showHelp();
       return this.clearPreview();
     }
     this.wanted = false;
     this.inFlight = true;
-    if (this.tool.kind === 'park')
+    if (this.tool.kind === 'crosswalk')
+      this.send({ type: 'previewCrosswalk', x: p.x, y: p.z, revision: this.revision });
+    else if (this.tool.kind === 'park')
       this.send({
         type: 'previewPark',
         kind: this.tool.park,
@@ -139,6 +156,11 @@ export class SchoolTools {
 
   private showHelp(reason = '') {
     if (this.tool === null) return;
+    if (this.tool.kind === 'crosswalk')
+      return this.help.say(
+        reason,
+        reason ? '' : 'Click a road between junctions. People press the button to cross.',
+      );
     if (this.tool.kind === 'park')
       return this.help.say(reason, reason ? '' : 'Click beside a road. Clears buildings.');
     const short = shortText(

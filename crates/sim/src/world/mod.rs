@@ -7,6 +7,7 @@ mod clearance;
 mod closure;
 mod command;
 mod config;
+mod crosswalk;
 mod cycling;
 mod demand;
 mod demolish;
@@ -39,6 +40,7 @@ mod sites;
 mod snapshot;
 mod stats;
 mod taxes;
+mod tick;
 mod transit;
 mod trips;
 mod walking;
@@ -237,6 +239,8 @@ pub struct World {
     /// The player's own road designs (ADR 0084). Saved after the rest.
     #[serde(skip)]
     designs: designs::Designs,
+    #[serde(skip)]
+    crosswalks: crosswalk::Crosswalks,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -261,6 +265,7 @@ impl World {
             rush: rush::Rush::default(),
             land: Land::default(),
             shore: Vec::new(),
+            crosswalks: Default::default(),
             designs: Default::default(),
             #[cfg(test)]
             bikeless: false,
@@ -386,8 +391,10 @@ impl World {
             Command::BuildGrid { .. } => self.build_grid(&cmd),
             Command::DefineRoad { layout } => self.define_road(layout),
             Command::SetRoadClass { x, y, class } => self.set_road_class(x, y, class),
+            Command::PlaceCrosswalk { x, y } => self.place_crosswalk((x, y)),
             Command::DeleteRoad { x, y } => {
                 self.bulldoze_stop(x, y)
+                    || self.bulldoze_crosswalk(x, y)
                     || self.bulldoze_station(x, y)
                     || self.bulldoze_school(x, y)
                     || self.bulldoze_park(x, y)
@@ -421,6 +428,9 @@ impl World {
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),
         };
+        if roads != self.roads.version {
+            self.refit_crosswalks();
+        }
         let now = self.site_versions();
         self.ensure_parks();
         if versions != now {
@@ -450,46 +460,6 @@ impl World {
             self.after_command(chain, captured);
         }
         changed
-    }
-
-    pub fn tick(&mut self) {
-        self.sync_roads();
-        self.ensure_fire();
-        self.ensure_schools();
-        self.ensure_transit();
-        self.tick_closures();
-        self.ensure_power();
-        self.ensure_water();
-        self.tick_residents();
-        self.wake_parked();
-        self.measure_queues();
-        self.plan_paths();
-        self.tick_transit();
-        self.enter_lanes();
-        self.mark_crossings();
-        self.junctions
-            .update_signals(&self.roads, &self.traffic, &self.agents, self.cfg.dt);
-        self.advance_walkers();
-        let exits = self.traffic.advance(
-            &self.roads,
-            &mut self.agents,
-            &self.junctions.stop,
-            self.cfg.dt,
-        );
-        self.resolve_exits(&exits);
-        self.traffic.recycle_exits(exits);
-        self.totals.tick += 1;
-        self.tick_power();
-        self.tick_pollution();
-        self.tick_happiness();
-        self.settle_money();
-        self.tick_water();
-        self.tick_fire();
-        self.grow_buildings();
-        self.advance_era();
-        // Current at every tick boundary, so a loaded world reads the same allocation.
-        self.ensure_power();
-        self.ensure_water();
     }
 }
 

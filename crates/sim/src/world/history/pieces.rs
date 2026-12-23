@@ -19,6 +19,7 @@ pub(super) enum Piece {
     Park(usize),
     School(u32),
     Stop(u32),
+    Crosswalk(Point),
 }
 
 pub(super) fn footprint(record: Record) -> Option<Footprint> {
@@ -47,6 +48,7 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
         Record::Road(_)
         | Record::Zone { .. }
         | Record::Line { .. }
+        | Record::Crosswalk(_)
         | Record::Via { .. }
         | Record::LoopStop { .. }
         | Record::Stop { .. } => {
@@ -112,6 +114,7 @@ impl World {
                         })
                         .map(Piece::School)
                 }
+                Record::Crosswalk(p) => self.crosswalks.index(p).map(|_| Piece::Crosswalk(p)),
                 Record::Via { line, index, on } => self.via_like(line, index, on).map(Piece::Stop),
                 Record::LoopStop { line, on, .. } | Record::Stop { line, on, .. } => {
                     self.stop_like(line, on).map(Piece::Stop)
@@ -136,7 +139,7 @@ impl World {
         let stops: Vec<u32> = going.iter().filter_map(stop).collect();
         let with_roads = restore.iter().any(|r| matches!(r, Record::Road(_)));
         restore.iter().all(|&record| match record {
-            Record::Road(_) | Record::Zone { .. } => true,
+            Record::Crosswalk(_) | Record::Road(_) | Record::Zone { .. } => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
             // Roads come back without a stop that no longer stands, not the other way round.
             Record::Via { line, on, .. } => {
@@ -164,6 +167,11 @@ impl World {
             Piece::Park(i) => self.remove_park(i),
             Piece::Station(s) => self.remove_station(s),
             Piece::School(s) => self.remove_school(s),
+            Piece::Crosswalk(p) => {
+                if let Some(i) = self.crosswalks.index(p) {
+                    self.remove_crosswalk(i)
+                }
+            }
             Piece::Stop(s) => self.remove_stop(s),
         }
     }
@@ -172,6 +180,7 @@ impl World {
     pub(super) fn restore_piece(&mut self, record: Record) {
         let at = footprint(record);
         match record {
+            Record::Crosswalk(p) => self.restore_crosswalk(p),
             Record::Road(_) | Record::Zone { .. } => {}
             Record::Via { line, index, on } => {
                 if crate::world::transit::via_at(&self.roads, on).is_some() {

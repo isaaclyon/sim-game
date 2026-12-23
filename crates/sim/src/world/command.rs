@@ -174,6 +174,10 @@ pub enum Command {
         path: Vec<(f32, f32)>,
         zone: Zone,
     },
+    PlaceCrosswalk {
+        x: f32,
+        y: f32,
+    },
 }
 
 impl super::World {

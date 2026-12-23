@@ -14,7 +14,12 @@ export function rawDraft(msg: { points: number[]; reach?: number }) {
 }
 
 /** Leave empty warnings out of preview replies (ADRs 0066, 0079). */
-export const warnings = (cutOff?: Float32Array, clearance?: Float32Array) => ({
+export const warnings = (
+  cutOff?: Float32Array,
+  clearance?: Float32Array,
+  crosswalksLost?: number,
+) => ({
+  ...(crosswalksLost ? { crosswalksLost } : {}),
   ...(cutOff?.length ? { cutOff } : {}),
   ...(clearance?.length ? { clearance } : {}),
 });
@@ -44,7 +49,13 @@ export function roadPreview(
     msg: {
       type: 'roadPreview',
       ...{ revision: msg.revision, stops, points, guides, angles, length, angle },
-      ...{ cost, affordable, reclass, land, ...warnings(cutOff, clearance) },
+      ...{
+        cost,
+        affordable,
+        reclass,
+        land,
+        ...warnings(cutOff, clearance, clearance ? sim?.crosswalks_lost() : undefined),
+      },
     },
     transfer: [
       stops.buffer,
@@ -87,7 +98,15 @@ export function gridPreview(
     msg: {
       type: 'gridPreview',
       ...{ revision: msg.revision, points, guides, angles, length, angle },
-      ...{ cols, rows, roads, dropped, cost, affordable, ...warnings(undefined, clearance) },
+      ...{
+        cols,
+        rows,
+        roads,
+        dropped,
+        cost,
+        affordable,
+        ...warnings(undefined, clearance, sim?.crosswalks_lost()),
+      },
       ...(g > 0 ? { lost } : {}),
     },
     transfer: [points.buffer, guides.buffer, angles.buffer, roads.buffer, dropped.buffer],
@@ -103,7 +122,12 @@ export function pointPreview(
     const segment = sim?.bulldoze_preview(x, y) ?? new Float32Array();
     const clearance = sim?.bulldoze_losses(x, y);
     return {
-      msg: { type: 'bulldozePreview', segment, revision, ...warnings(undefined, clearance) },
+      msg: {
+        type: 'bulldozePreview',
+        segment,
+        revision,
+        ...warnings(undefined, clearance, sim?.crosswalks_lost()),
+      },
       transfer: [segment.buffer],
     };
   }
@@ -114,6 +138,7 @@ export function pointPreview(
   const news = warnings(
     sim?.class_cut_off(x, y, msg.class),
     sim?.road_clearance([x, y], msg.class),
+    sim?.crosswalks_lost(),
   );
   return {
     msg: { type: 'roadClassPreview', segment, from, cost, affordable, revision, ...news },

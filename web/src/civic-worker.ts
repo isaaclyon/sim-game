@@ -57,6 +57,16 @@ export class CivicSender {
   command(s: Sim | undefined, msg: CivicCommand, ready: boolean): boolean {
     if (msg.type === 'placeStop' || msg.type === 'previewStop')
       return this.transit.command(s, msg, ready);
+    if (msg.type === 'placeCrosswalk') return ready && !!s?.place_crosswalk(msg.x, msg.y);
+    if (msg.type === 'previewCrosswalk') {
+      const data = s?.crosswalk_preview(msg.x, msg.y) ?? new Float32Array();
+      const outline = data.slice(1);
+      this.post(
+        { type: 'crosswalkPreview', reason: data[0] ?? 1, outline, revision: msg.revision },
+        [outline.buffer],
+      );
+      return false;
+    }
     if (msg.type === 'placePark') return ready && !!s?.place_park(msg.kind, msg.x, msg.y);
     if (msg.type === 'previewPark') {
       const data = s?.park_preview(msg.kind, msg.x, msg.y) ?? new Float32Array();

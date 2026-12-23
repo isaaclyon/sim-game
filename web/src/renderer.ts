@@ -194,9 +194,9 @@ export class Renderer {
     this.lotScenery.setBuildings(data, shown, from !== null);
   }
 
-  /** `signals` is `[x, y, heading, state]` per signalised approach; see `SignalLayer`. */
-  drawSignals(signals: Float32Array) {
-    this.signals.draw(signals);
+  drawSignals(signals: Float32Array, crosswalks: Float32Array) {
+    this.signals.draw(signals, crosswalks);
+    this.streetlights.crossings(crosswalks, this.detail);
   }
 
   /** Draws cars and walkers between two snapshots; see `AgentLayer.draw`. */
@@ -444,8 +444,8 @@ export class Renderer {
     this.zoneHistory.setHistory(zones, closing);
   };
 
-  /** See `ToolPreview.setPlant`. */
-  setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);
+  setPlantPreview = (outline: Float32Array, ok: boolean, stripes = false) =>
+    this.tools.setPlant(outline, ok, stripes);
 
   /** See `ToolPreview.setLine`; `null` ends hide the preview. */
   setLinePreview = (ends: Float32Array | null, a: Spot | null, b: Spot | null, ok = true) =>

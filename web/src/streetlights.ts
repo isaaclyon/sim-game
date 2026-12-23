@@ -223,6 +223,7 @@ export class StreetlightLayer {
   readonly group = new THREE.Group();
   private readonly batches: LampBatch[];
   private readonly cells = new PointTiles();
+  private sites: Float32Array = new Float32Array();
   private lamps: Float32Array = new Float32Array();
 
   constructor(material: THREE.Material) {
@@ -235,8 +236,32 @@ export class StreetlightLayer {
   set(segments: Float32Array, view?: SceneDetail) {
     const lamps = placeStreetlights(segments);
     this.lamps = lamps;
+    this.place(view);
+  }
+
+  /** Keep streetlights off the stripes, but don't rebuild them on a light change. */
+  crossings(sites: Float32Array, view: SceneDetail) {
+    if (
+      sites.length === this.sites.length &&
+      sites.every((n, i) => i % 6 >= 4 || n === this.sites[i])
+    )
+      return;
+    this.sites = sites;
+    this.place(view);
+  }
+
+  private place(view?: SceneDetail) {
     this.cells.clear();
-    for (let i = 0; i < lamps.length; i += 3) this.cells.add(i, lamps[i], lamps[i + 1]);
+    const lamps = this.lamps;
+    const near = (x: number, y: number) => {
+      for (let j = 0; j < this.sites.length; j += 6) {
+        if (Math.hypot(x - this.sites[j], y - this.sites[j + 1]) < this.sites[j + 3] + 2)
+          return true;
+      }
+      return false;
+    };
+    for (let i = 0; i < lamps.length; i += 3)
+      if (!near(lamps[i], lamps[i + 1])) this.cells.add(i, lamps[i], lamps[i + 1]);
     this.select(view);
   }
 

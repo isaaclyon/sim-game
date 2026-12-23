@@ -258,7 +258,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     const needed = village ? Math.max(0, stats.townPopulation - stats.population) : 0;
     tools.setEra(stats.era, needed);
     menu.setEra(stats.era, needed);
-    renderer.drawSignals(msg.signals);
+    renderer.drawSignals(msg.signals, msg.crosswalks);
     undoRedo.set(msg.history);
   }
 };

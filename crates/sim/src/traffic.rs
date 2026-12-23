@@ -83,6 +83,10 @@ pub struct Traffic {
     halting: Vec<bool>,
     #[serde(skip)]
     halts: Vec<LaneId>,
+    /// Nearest mid-block stop line per vehicle this tick. Never reused as a bus halt:
+    /// crossing a signal does not end a leg of the route.
+    #[serde(skip)]
+    lines: std::collections::BTreeMap<AgentId, f32>,
     /// Scratch reused between ticks.
     #[serde(skip)]
     exits: Vec<Track>,
@@ -98,8 +102,24 @@ impl Traffic {
         self.halting.resize(self.queues.len(), false);
     }
 
-    /// Forgets which lanes buses stop on, before `mark_halt` says so again.
+    /// A red light or a queue across the box. The same car may see several crossings.
+    pub(crate) fn stop_at(&mut self, track: Track, id: AgentId, line: f32) {
+        self.mark_halt(track.lane);
+        self.wake(track);
+        self.lines
+            .entry(id)
+            .and_modify(|p| *p = p.min(line))
+            .or_insert(line);
+    }
+
+    /// A temporary line must not grant an early reservation at the next junction.
+    pub(crate) fn at_crosswalk(&self, id: AgentId) -> bool {
+        self.lines.contains_key(&id)
+    }
+
+    /// Reset bus halts and crosswalk lines before working them out again.
     pub(crate) fn clear_halts(&mut self) {
+        self.lines.clear();
         for lane in self.halts.drain(..) {
             self.halting[lane as usize] = false;
         }
@@ -368,9 +388,25 @@ impl Traffic {
                 (stop_at - old).max(0.0)
             };
             let mut line_at = stop_at;
-            if halting && agents.halt[a] < line_at.min(len) && last_lane(agents, a) {
-                line_at = agents.halt[a];
-                line = (line_at - old).max(0.0);
+            if halting {
+                let bus = if last_lane(agents, a) {
+                    agents.halt[a]
+                } else {
+                    f32::INFINITY
+                };
+                let halt = self
+                    .lines
+                    .get(&agent)
+                    .copied()
+                    .unwrap_or(f32::INFINITY)
+                    .min(bus);
+                // A red light can release a stationary leader even though the junction
+                // ahead did not change. Never sleep through that release.
+                if halt < line_at.min(len) {
+                    all_still = false;
+                    line_at = halt;
+                    line = (line_at - old).max(0.);
+                }
             }
             let gap = ahead.0 - old;
             // Stopped at the line or behind something stopped: most of a jam, and nothing to
@@ -415,7 +451,9 @@ impl Traffic {
         let leaves = (agents.cleared[f] || !junction) && {
             let way = agents.way[f];
             agents.pos[f] >= way.end.min(len)
-                || (agents.speed[f] == 0.0 && (agents.cleared[f] || way.open))
+                || (agents.speed[f] == 0.0
+                    && (agents.cleared[f] || way.open)
+                    && !self.at_crosswalk(front))
         };
         leaves
             || agents.pos[f] >= len

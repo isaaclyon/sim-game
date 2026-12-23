@@ -308,6 +308,7 @@ impl World {
             let agent = self.traffic.queue(track)[k];
             let a = agent as usize;
             if self.agents.pos[a] >= len
+                || self.traffic.at_crosswalk(agent)
                 || !Traffic::wants_to_ask(
                     &self.roads,
                     &self.agents,

@@ -331,9 +331,39 @@ export class ToolPreview {
   }
 
   /** A plant's footprint, closed `[x, y]`, blue where it fits and red where it does not. */
-  setPlant(outline: Float32Array, ok: boolean) {
+  setPlant(outline: Float32Array, ok: boolean, stripes = false) {
     this.setMarkers([], []);
     this.setPath([...outline], ok ? PREVIEW_COLOR : PREVIEW_REFUSED_COLOR, null);
+    if (!stripes || !outline.length) return;
+    const [ax, ay, bx, by, cx, cy, dx, dy] = outline;
+    const across = (u: number, v: number, t: number) => u + (v - u) * t;
+    const positions: number[] = [];
+    // Interpolate the two ends of each stripe along the two long edges.
+    const point = (a: number, b: number, c: number, d: number, t: number) =>
+      positions.push(across(a, c, t), 0, across(b, d, t));
+    const bars = Math.ceil(Math.hypot(dx - ax, dy - ay));
+    for (let i = 0; i < bars; i++) {
+      const lo = (i + 0.14) / bars,
+        hi = (i + 0.86) / bars;
+      for (const [left, t] of [
+        [1, lo],
+        [0, lo],
+        [0, hi],
+        [1, lo],
+        [0, hi],
+        [1, hi],
+      ]) {
+        if (left) point(ax, ay, dx, dy, t);
+        else point(bx, by, cx, cy, t);
+      }
+    }
+    this.ribbon.geometry.dispose();
+    this.ribbon.geometry = new THREE.BufferGeometry().setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    this.ribbon.material.opacity = 0.83;
+    this.ribbon.visible = true;
   }
 
   /** A transmission line: `ends` is `[ax, ay, aJoin, bx, by, bJoin]`, white markers where an
@@ -400,6 +430,7 @@ export class ToolPreview {
 
   /** `[ax, ay, bx, by, class]` per road-wide piece. */
   private setRibbon(segments: number[], color: THREE.Color) {
+    this.ribbon.material.opacity = RIBBON_OPACITY;
     this.ribbon.material.color.copy(color);
     this.ribbon.visible = segments.length > 0;
     this.ribbon.geometry.dispose();

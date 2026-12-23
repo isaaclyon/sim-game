@@ -21,6 +21,7 @@ export type Quote = {
   changes?: number;
   cutOff?: number;
   clearance?: number;
+  crosswalksLost?: number;
   /** What a grid leaves roads out for (ADR 0085). */
   around?: string;
   /** Dollars of `cost` that go into bridges (ADR 0074). */
@@ -112,6 +113,9 @@ export function roadWarning(quote: Quote) {
   const n = quote?.cutOff ?? 0;
   return [
     demolitionText(gone),
+    quote?.crosswalksLost
+      ? `Removes ${quote.crosswalksLost} crosswalk${quote.crosswalksLost === 1 ? '' : 's'}`
+      : '',
     n ? `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car` : '',
   ]
     .filter(Boolean)
@@ -198,6 +202,8 @@ export function itemPrice(prices: Prices, tool: Tool): Price | null {
       return prices.water[tool.water];
     case 'station':
       return prices.station;
+    case 'crosswalk':
+      return prices.crosswalk;
     case 'park':
       return prices.parks?.[tool.park] ?? null;
     case 'school':

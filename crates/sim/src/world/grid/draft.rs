@@ -18,6 +18,7 @@ pub struct GridPreview {
     pub clearance: Vec<f32>,
     /// The buildings its roads would demolish, `[count, n, x0, y0, …]`; empty for none.
     pub lost: Vec<f32>,
+    pub crosswalks: u32,
     /// Dollars, None when nothing would be built.
     pub cost: Option<i64>,
 }
@@ -112,10 +113,12 @@ impl World {
         let mut clearance = Vec::new();
         p.in_the_way.write(&mut clearance);
         let mut lost = Vec::new();
-        if let Some(lots) = self.preview_recut(&p.plans, class) {
+        let (lots, crosswalks) = self.preview_recut(&p.plans, class);
+        if let Some(lots) = lots {
             self.write_losses(|_| false, |l| lots.contains(&l), &mut lost);
         }
         Some(GridPreview {
+            crosswalks,
             clearance,
             lost,
             cost: (!p.plans.is_empty()).then_some(p.cost),
@@ -137,7 +140,7 @@ impl World {
         cell: f32,
         class: RoadClass,
         out: &mut Vec<f32>,
-    ) {
+    ) -> u32 {
         out.clear();
         let d = self.draft(raw);
         let marks: Vec<_> = d.start_mark.into_iter().chain(d.end_mark).collect();
@@ -168,6 +171,7 @@ impl World {
         out.extend(p.dropped.iter().flatten());
         out.extend(p.lost);
         out.extend(p.clearance);
+        p.crosswalks
     }
 
     /// Builds `cmd`, a `BuildGrid`, all or nothing: refused for its numbers or class, when

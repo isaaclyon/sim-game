@@ -25,6 +25,7 @@ const ACTIONS: Record<StepKind, string> = {
   line: 'build power line',
   pump: 'place pump',
   tower: 'place water tower',
+  crosswalk: 'place crosswalk',
   park: 'place public space',
   station: 'place fire station',
   primary: 'place primary school',

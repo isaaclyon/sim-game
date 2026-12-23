@@ -247,16 +247,17 @@ export class RoadTool {
     }
   }
 
-  /** What a click would remove; a sign only if a road would take buildings with it. */
+  /** What a click would remove; a sign only if a road takes buildings or crossings with it. */
   private showBulldoze(msg: Extract<FromWorker, { type: 'bulldozePreview' }>) {
     const clearance = msg.clearance?.[0];
     this.draw.setBulldozePreview(msg.segment);
     this.draw.setCutOff(undefined, msg.clearance);
-    if (!clearance || !this.screen) return this.readout.hide();
+    if ((!clearance && !msg.crosswalksLost) || !this.screen) return this.readout.hide();
     this.readout.show(this.screen, 'Remove this road', '', {
       cost: null,
       affordable: true,
       clearance,
+      crosswalksLost: msg.crosswalksLost,
     });
   }
 
@@ -271,6 +272,7 @@ export class RoadTool {
             cost: msg.cost,
             affordable: msg.affordable,
             clearance: msg.clearance?.[0],
+            crosswalksLost: msg.crosswalksLost,
             cutOff: msg.cutOff?.[0],
           }
         : null;
@@ -323,6 +325,7 @@ export class RoadTool {
             affordable: msg.affordable,
             changes: roadCount(msg.reclass),
             clearance: msg.clearance?.[0],
+            crosswalksLost: msg.crosswalksLost,
             cutOff: msg.cutOff?.[0],
             bridge: msg.land.cost,
           }
@@ -347,6 +350,7 @@ export class RoadTool {
         cost: msg.cost,
         affordable: msg.affordable,
         clearance: msg.lost?.[0],
+        crosswalksLost: msg.crosswalksLost,
         ...(clearance ? { around: aroundText(clearance) } : {}),
       };
     // Pieces are in the way of every road the grid would add.

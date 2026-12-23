@@ -65,6 +65,7 @@ export type ParkKind = (typeof ParkKind)[keyof typeof ParkKind];
 
 /** Prices of what the build menu sells besides roads, which are quoted while drawn. */
 export interface Prices {
+  crosswalk: Price;
   parks: (Price & { open: number; close: number; visitors: number })[];
   /** By `PlantKind`. */
   plants: PlantPrice[];
@@ -119,6 +120,8 @@ export type ServiceCommand = ParkCommand | PlantCommand | SchoolCommand;
 
 /** Public spaces snap beside a road. Like schools they clear ordinary buildings. */
 export type ParkCommand =
+  | { type: 'placeCrosswalk'; x: number; y: number }
+  | { type: 'previewCrosswalk'; x: number; y: number; revision: number }
   | { type: 'placePark'; kind: ParkKind; x: number; y: number }
   | { type: 'previewPark'; kind: ParkKind; x: number; y: number; revision: number };
 /** School commands, part of `ToWorker` (ADR 0055). */
@@ -276,6 +279,7 @@ export type ServiceMessage =
   /** [kind,x,y,half,frontX,frontY] per public space with parallel stable building IDs (ADR 0082). */
   | { type: 'parks'; parks: Float32Array; ids: Uint32Array }
   /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 hits road, 5 too dear, 6 occupied. */
+  | { type: 'crosswalkPreview'; reason: number; outline: Float32Array; revision: number }
   | { type: 'parkPreview'; reason: number; outline: Float32Array; revision: number }
   /** `outline` is the closed `[x, y]` site a school asked about would take, beside its road,
    * empty where no road is in reach; `ok` and `affordable` as for `waterPreview`. */

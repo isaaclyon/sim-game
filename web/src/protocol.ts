@@ -337,12 +337,10 @@ export type FromWorker =
    * `angles` is `[x, y, rx, ry, dx, dy]` per angle mark: a junction where the road's start (or,
    * when planned, its end) joins a road, the unit direction along the road measured from, and
    * along the new road, both away from the junction.
-   * `revision` echoes the construction stage so cancelled or previous-stage previews are discarded.
-   * `cost` is what building the guided road would charge in dollars, null when no road is
-   * planned (one point, a control point, or refused);
+   * `crosswalksLost` counts mid-block signals removed by this edit (also grid, upgrade and clear).
+   * `cost` in dollars, null for one point, a control point or a refusal;
    * `affordable` is false when the city cannot pay it, and building would be refused (ADR 0036).
-   * `reclass` is `[n, x0, y0, …]` per existing road the build would change to the drawn class
-   * (ADR 0048): its centreline sample count, then the samples; empty when none would change.
+   * `reclass` is `[n, x0, y0, …]` per changing road's centreline (ADR 0048).
    */
   | {
       type: 'roadPreview';
@@ -361,6 +359,7 @@ export type FromWorker =
       cutOff?: Float32Array;
       /** Demolition count, or -1 power, -2 water, -3 fire, -4 school, -5 public space in the way; then [n,x,y,…] each. */
       clearance?: Float32Array;
+      crosswalksLost?: number;
       /** What the river makes of it; for one point, of a road that starts there. */
       land: BridgeDraft;
     }
@@ -388,6 +387,7 @@ export type FromWorker =
       cost: number | null;
       affordable: boolean;
       clearance?: Float32Array;
+      crosswalksLost?: number;
       lost?: Float32Array;
     }
   /**
@@ -435,7 +435,7 @@ export type FromWorker =
       control?: [number, number];
     }
   /** Selected road's `[x, y]` centreline samples, or empty on a miss. Sim-owned hit testing.
-   * Stops, stations, schools, public spaces, plants, water pieces, buildings and ruins use a
+   * Stops, crosswalks, stations, schools, public spaces, plants, water pieces, buildings and ruins use a
    * closed outline; a line uses its two ends. `clearance` has the buildings that would go with a
    * road, as in `roadPreview`. */
   | {
@@ -443,10 +443,10 @@ export type FromWorker =
       segment: Float32Array;
       revision: number;
       clearance?: Float32Array;
+      crosswalksLost?: number;
     }
-  /** `[x, y]` centreline samples of the road `setRoadClass` would change, as for
-   * `bulldozePreview`; empty when it would change nothing (no road in reach, or already that
-   * class). `cost` is dollars, null when empty; `affordable` false means it would be refused
+  /** `[x, y]` centreline of the road `setRoadClass` would change; empty when nothing changes.
+   * `cost` is dollars, null when empty; `affordable` false means it would be refused
    * for money (ADR 0050). `from` is the road's class now, null when empty. */
   | {
       type: 'roadClassPreview';
@@ -457,6 +457,7 @@ export type FromWorker =
       /** Both as in `roadPreview`. */
       cutOff?: Float32Array;
       clearance?: Float32Array;
+      crosswalksLost?: number;
       revision: number;
     }
   /** The inspected citizen, or null if the selected agent has no resident. Answers `inspect`. */
@@ -479,6 +480,8 @@ export type FromWorker =
       type: 'frame';
       agents: Float32Array;
       signals: Float32Array;
+      /** [x, y, heading, half width, car green, walk] per mid-block crossing (ADR 0088). */
+      crosswalks: Float32Array;
       stats: Stats;
       history: HistoryStatus;
       tickMs: number;
