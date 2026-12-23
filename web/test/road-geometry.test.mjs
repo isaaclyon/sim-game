@@ -130,7 +130,7 @@ test('kerbs round every corner of a junction, square, sharp or wide', () => {
 });
 
 test('the bigger road shows whole where a smaller one joins it', () => {
-  const colors = [0, 1, 2, 3, 4, 5, 6, 7].map((v) => new THREE.Color(v / 8, 0, 0));
+  const colors = [0, 1, 2, 3, 4, 5, 6, 7, 8].map((v) => new THREE.Color(v / 9, 0, 0));
   /** The class drawn last, so on top, at a point. */
   const top = (roads, x, z) => {
     const mesh = buildRoadGeometry(new Float32Array(roads.flat()), 0, colors).toNonIndexed();
@@ -142,7 +142,7 @@ test('the bigger road shows whole where a smaller one joins it', () => {
         'position',
         new THREE.Float32BufferAttribute(p.array.slice(i * 3, i * 3 + 9), 3),
       );
-      if (covers(one, x, z)) cls = Math.round(c.getX(i) * 8);
+      if (covers(one, x, z)) cls = Math.round(c.getX(i) * 9);
     }
     return cls;
   };
@@ -244,7 +244,7 @@ test('main roads are wider', () => {
 
 test('the sim rejects unknown road classes', () => {
   const sim = new Sim(1, 0, 0);
-  assert.equal(build(sim, [0, 0, 100, 0], 8), 0);
+  assert.equal(build(sim, [0, 0, 100, 0], 9), 0);
   assert.equal(build(sim, [0, 0, 100, 0], 1), 2);
   assert.equal(sim.road_segments()[4], 1, 'snapshot carries the class');
   sim.free();

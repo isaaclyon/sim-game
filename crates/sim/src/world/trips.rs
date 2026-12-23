@@ -127,6 +127,16 @@ impl World {
                 self.lane_delay[lane as usize] += queue_delay(speed);
             }
         }
+        // Buses in their own lane are in nobody's way.
+        for (a, _) in agents.kerb.iter().enumerate().filter(|&(_, &k)| k) {
+            let lane = agents.lane[a];
+            if agents.state[a] == AgentState::Driving
+                && !agents.inner[a]
+                && self.roads.keeps_kerb(lane)
+            {
+                self.lane_delay[lane as usize] -= queue_delay(agents.speed[a]);
+            }
+        }
     }
 
     pub(super) fn plan_paths(&mut self) {
@@ -219,8 +229,14 @@ impl World {
             let want = if after.is_none() && self.agents.halt[agent as usize].is_finite() {
                 Track::outer(path[0]) // A bus, starting before its stop (ADR 0069).
             } else {
-                self.junctions
-                    .wanted_track(&self.roads, &self.traffic, path[0], after, None)
+                self.junctions.wanted_track(
+                    &self.roads,
+                    &self.traffic,
+                    path[0],
+                    after,
+                    None,
+                    self.agents.kerb[agent as usize],
+                )
             };
             // One that needs a track waits for it: a left-turner in the outer one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
@@ -358,9 +374,13 @@ impl World {
             if !at_end
                 && waited >= detour_after
                 && (waited - detour_after).is_multiple_of(detour_every)
-                && !self
-                    .junctions
-                    .lane_clear(&self.roads, &self.traffic, &self.agents, next)
+                && !self.junctions.lane_clear(
+                    &self.roads,
+                    &self.traffic,
+                    &self.agents,
+                    next,
+                    self.agents.kerb[a],
+                )
             {
                 self.try_detour(agent, lane, next);
             }
@@ -382,7 +402,7 @@ impl World {
         let a = agent as usize;
         !self.agents.cleared[a]
             && (self.agents.next_lanes(agent)[0].into_iter())
-                .flat_map(|next| Track::of(&self.roads, next))
+                .flat_map(|next| Track::open_to(&self.roads, next, self.agents.kerb[a]))
                 .any(|t| {
                     let last = self.traffic.queue(t).back();
                     last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
@@ -407,7 +427,8 @@ impl World {
                 lane,
                 inner: !inner,
             };
-            if self.traffic.has_room(other, entry, &self.agents) {
+            let open = Track::open_to(&self.roads, lane, self.agents.kerb[a]).any(|t| t == other);
+            if open && self.traffic.has_room(other, entry, &self.agents) {
                 self.agents.next_inner[a] = other.inner;
                 self.settle_turn(agent);
             }
@@ -461,7 +482,7 @@ impl World {
                 route: &route[..route.len() - kept],
                 waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
             },
-            |first| junctions.lane_clear(roads, traffic, agents, first),
+            |first| junctions.lane_clear(roads, traffic, agents, first, agents.kerb[a]),
             DETOUR_MAX_NODES,
             &mut self.detour,
         ) else {

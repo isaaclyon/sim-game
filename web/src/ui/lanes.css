@@ -58,6 +58,10 @@
   background: #5f9e86;
   box-shadow: 0 0 0 1px var(--white);
 }
+.lanes .bus {
+  background: #a8685a;
+  box-shadow: 0 0 0 1px var(--white);
+}
 .lanes.alley i {
   background: #aba597;
 }

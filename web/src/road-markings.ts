@@ -1,6 +1,7 @@
 // Lane paint by road class, display only. The paint says which class a road is:
 // - main road (lane centres at ±1.5 and ±4.5 m, ADR 0064): double solid yellow centre line, a
 //   dashed white line between the two lanes of each direction, solid white edge lines;
+// - road with bus lanes: a main road with the kerb lanes red-brown behind solid white lines;
 // - street, tree-lined or not: one dashed yellow centre line;
 // - one-way street: a dashed white line between its two lanes, and arrows (`road-arrows.ts`);
 // - pedestrian street: bands of pale stone across it and along its edges;
@@ -15,6 +16,7 @@ import { eachArrow, isOneWay, PAINTED } from './road-arrows.ts';
 import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { paintCrossings, trim } from './road-crossings.ts';
 import { type Arm, type Junction, junctions, type Piece } from './road-junctions.ts';
+import { isMain } from './road-widths.ts';
 
 const LINE = 0.15;
 const EDGE_LINE = 0.2;
@@ -30,13 +32,15 @@ const SHORTEST_DASH = 1.2;
 /** Radians per piece of a line round a corner. */
 const CORNER_STEP = Math.PI / 24;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
-const MAIN = 1;
 const ALLEY = 2;
 const PEDESTRIAN = 6;
 const BIKE_LANES = 7;
+const BUS_LANES = 8;
 /** A bike lane's surface, metres from the centreline, and the line that parts it from cars. */
 const BIKE_LANE = { centre: 3.4, width: 1.2 };
 const BIKE_EDGE = 2.75;
+/** The same for a bus lane: from the line between the lanes to the edge line. */
+const BUS_LANE = { centre: 4.35, width: 2.7 };
 /** Pale stone in a pedestrian street: a band across it every so often, and one along each side. */
 const BAND = 0.35;
 const BAND_PERIOD = 6;
@@ -45,6 +49,7 @@ const BAND_EDGE = 3.6;
 const CENTRE = new THREE.Color(MARKINGS.centre);
 const EDGE_PAINT = new THREE.Color(MARKINGS.edge);
 const BIKE = new THREE.Color(MARKINGS.bike);
+const BUS = new THREE.Color(MARKINGS.bus);
 const PAVING = new THREE.Color(MARKINGS.paving);
 
 /** Paint quads from `[ax, ay, bx, by, class]` per segment, with vertex colours. */
@@ -154,7 +159,12 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
       }
       continue;
     }
-    if (cls === MAIN) {
+    if (cls === BUS_LANES)
+      for (const s of [-1, 1]) {
+        solid(s * BUS_LANE.centre, BUS_LANE.width, BUS);
+        solid(s * DIVIDER, LINE, EDGE_PAINT);
+      }
+    if (isMain(cls)) {
       for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) solid(o, LINE, CENTRE);
       for (const o of [-EDGE, EDGE]) solid(o, EDGE_LINE, EDGE_PAINT);
     }
@@ -163,8 +173,9 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
         solid(s * BIKE_LANE.centre, BIKE_LANE.width, BIKE);
         solid(s * BIKE_EDGE, LINE, EDGE_PAINT);
       }
-    for (const o of cls === MAIN ? [-DIVIDER, DIVIDER] : [0]) {
-      const color = cls === MAIN || isOneWay(cls) ? EDGE_PAINT : CENTRE;
+    if (cls === BUS_LANES) continue;
+    for (const o of isMain(cls) ? [-DIVIDER, DIVIDER] : [0]) {
+      const color = isMain(cls) || isOneWay(cls) ? EDGE_PAINT : CENTRE;
       const [opened, shut] = [opens(o), shuts(o)];
       const first = Math.floor((start + from(o)) / DASH_PERIOD);
       for (let k = first; k * DASH_PERIOD < start + to(o); k++) {

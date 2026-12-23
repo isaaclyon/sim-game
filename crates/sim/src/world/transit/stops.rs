@@ -4,7 +4,7 @@ use super::route::{self, ON_ROAD};
 use super::{LineId, START_BUSES, STOP_COST, StopId, Task, Transit};
 use crate::frontage::Frontage;
 use crate::geometry::{Point, dist};
-use crate::road::{RoadClass, RoadId, RoadNetwork};
+use crate::road::{RoadId, RoadNetwork};
 use crate::world::World;
 
 /// A stop is set beside a road this close to the cursor, metres.
@@ -219,6 +219,7 @@ impl World {
         for b in 0..self.transit.buses.len() {
             let agent = self.transit.buses[b].agent;
             self.transit.mark_bus(agent);
+            self.agents.kerb[agent as usize] = true;
             if self.transit.buses[b].task != Task::Retired {
                 self.agents.halt[agent as usize] = self.agents.walk_end[agent as usize];
             }
@@ -249,7 +250,7 @@ impl Transit {
 /// How far the kerb of `road` is from its middle.
 pub(super) fn kerb_m(roads: &RoadNetwork, road: Option<RoadId>) -> f32 {
     match road {
-        Some(r) if roads.road_class(r) == RoadClass::Main => MAIN_KERB,
+        Some(r) if roads.road_class(r).is_main() => MAIN_KERB,
         _ => KERB,
     }
 }

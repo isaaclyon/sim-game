@@ -208,7 +208,13 @@ impl RoadNetwork {
     /// Whether `lane` has an inner track left of its outer one: beside the centre line of a
     /// main road, or the left lane of a one-way street.
     pub fn has_inner(&self, lane: LaneId) -> bool {
-        matches!(self.class_along(lane), RoadClass::Main | RoadClass::OneWay)
+        let class = self.class_along(lane);
+        class.is_main() || class == RoadClass::OneWay
+    }
+
+    /// Whether the outer track of `lane` is for buses and fire trucks (ADR 0077).
+    pub fn keeps_kerb(&self, lane: LaneId) -> bool {
+        self.lane_class(lane) == RoadClass::BusLanes
     }
 
     /// Whether any active road is a main road.
@@ -297,7 +303,7 @@ impl RoadNetwork {
         self.out_lanes = out;
         let main = self
             .active_roads()
-            .any(|r| self.class[r as usize] == RoadClass::Main);
+            .any(|r| self.class[r as usize].is_main());
         self.has_main = main;
         self.adjacency_dirty = false;
     }

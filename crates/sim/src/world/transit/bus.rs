@@ -49,6 +49,7 @@ impl World {
                 let agent = self.agents.push(0);
                 self.agents.state[agent as usize] = AgentState::Dormant;
                 self.transit.mark_bus(agent);
+                self.agents.kerb[agent as usize] = true;
                 self.transit.buses.push(Bus { agent, ..bus });
             }
         }

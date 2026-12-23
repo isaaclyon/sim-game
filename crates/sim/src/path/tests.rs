@@ -1,4 +1,5 @@
 use super::*;
+use crate::road::RoadClass;
 
 #[test]
 fn prefers_faster_route() {

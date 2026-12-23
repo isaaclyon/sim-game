@@ -5,12 +5,12 @@
 import * as THREE from 'three';
 import { dropArrayOnUpload, MeshBuilder } from './building-kit/mesh.ts';
 import { along, type Junction, junctions } from './road-junctions.ts';
-import { roadHalfWidth } from './road-widths.ts';
+import { isMain, roadHalfWidth } from './road-widths.ts';
 import { PointTiles, type SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
 
 /** Metres between lamps along a road, alternating sides, by class: street, main road, alley,
- * tree-lined. */
+ * tree-lined; bus lanes as main roads, others as streets. */
 const STEP = [30, 15, 45, 30];
 /** Poles stand this far onto the sidewalk. */
 const INSET = 0.4;
@@ -68,7 +68,7 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     last = [bx, by, cls];
     if (length === 0) continue;
     const [ux, uy] = [(bx - ax) / length, (by - ay) / length];
-    const step = STEP[cls] ?? STEP[0];
+    const step = STEP[isMain(cls) ? 1 : cls] ?? STEP[0];
     const half = roadHalfWidth(cls) + INSET;
     const [offA, offB] = [keepOff(ax, ay), keepOff(bx, by)];
     for (let k = Math.floor(start / step) + 1; k * step <= chain; k++) {

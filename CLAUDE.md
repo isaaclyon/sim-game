@@ -50,7 +50,7 @@ report a small bug than wait for a polished one.
 - Roads: `[ax, ay, bx, by, class]` per active rendered segment, class 0 = street, 1 = main road,
   2 = alley, 3 = tree-lined street (ADR 0062), 4 = one-way street from a
   to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068),
-  7 = street with bike lanes (ADR 0070); curves emit multiple segments. Packed in road ID order, not indexed by road ID
+  7 = street with bike lanes (ADR 0070), 8 = main road with bus lanes (ADR 0077); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017).
 - The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
   on the left, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
@@ -68,7 +68,7 @@ report a small bug than wait for a polished one.
   tombstone slots.
 - Road class clicks (ADR 0050): `setRoadClass` gives the road nearest `[x, y]` in bulldoze
   reach a class in place, as drawing over it would (ADR 0048); command logs write it as
-  `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
+  `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`, `buslanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.

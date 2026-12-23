@@ -4,7 +4,7 @@
 
 use super::route::Loop;
 use super::{BUS_SEATS, LineId, Ride, StopId, Task};
-use crate::road::LaneId;
+use crate::road::{LaneId, RoadNetwork};
 use crate::world::World;
 use crate::world::modes::crawl;
 
@@ -28,6 +28,19 @@ impl Live {
     pub(super) fn forget_tick(&mut self) {
         self.tick = None;
     }
+}
+
+/// How much of the way along `leg` buses share their lane with cars.
+fn shared(net: &RoadNetwork, leg: &[LaneId]) -> f32 {
+    let (mut all, mut with_cars) = (0.0, 0.0);
+    for &l in leg {
+        let len = net.lane_len[l as usize];
+        all += len;
+        if !net.keeps_kerb(l) {
+            with_cars += len;
+        }
+    }
+    with_cars / f32::max(all, 1.0)
 }
 
 impl World {
@@ -60,7 +73,9 @@ impl World {
             let mut drive = |crawl: &dyn Fn(LaneId) -> f32| {
                 ways.drive_s(&self.roads, crawl, leg, from.halt, to.halt)
             };
-            let now = drive(&|l| crawl(&self.roads, &self.traffic, &self.agents, l));
+            let now = drive(&|l| crawl(&self.roads, &self.traffic, &self.agents, l, true));
+            // The rush passes buses by where they have lanes of their own (ADR 0077).
+            let rush = 1.0 + (rush - 1.0) * shared(&self.roads, leg);
             live.round += CALL_S + now.max(drive(&|_| 1.0) * rush);
         }
         // A gap twice as wide catches twice as many people, who wait twice as long.

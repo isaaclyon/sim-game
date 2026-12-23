@@ -5,7 +5,7 @@ use crate::clock::clock_at;
 use crate::world::Way;
 
 /// `town` with towers for homes, all of whose people go east in the morning.
-fn commuters() -> World {
+pub(super) fn commuters() -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
@@ -28,7 +28,7 @@ fn commuters() -> World {
     w
 }
 
-fn until(w: &mut World, day: u32, hour: u32) {
+pub(super) fn until(w: &mut World, day: u32, hour: u32) {
     while {
         let t = clock_at(w.totals.tick, w.cfg.dt);
         t.day < day || t.second_of_day < hour * 3600

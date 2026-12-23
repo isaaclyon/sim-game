@@ -195,6 +195,8 @@ export const RoadClass = {
   Pedestrian: 6,
   /** A bike lane along each side (ADR 0070). */
   BikeLanes: 7,
+  /** A main road whose kerb lanes are for buses (ADR 0077). */
+  BusLanes: 8,
 } as const;
 export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
 

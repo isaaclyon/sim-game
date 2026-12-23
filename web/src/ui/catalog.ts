@@ -46,12 +46,18 @@ export type Picture =
     };
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets, buses, townhouses and dense zones. The
+ * streets, bike and bus lanes, buses, townhouses and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
   if (tool?.kind === 'stop') return Era.Town;
   if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
-  const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay, RoadClass.Pedestrian];
+  const big: RoadClass[] = [
+    RoadClass.Main,
+    RoadClass.OneWay,
+    RoadClass.Pedestrian,
+    RoadClass.BikeLanes,
+    RoadClass.BusLanes,
+  ];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
   const later: Zone[] = [
     Zone.ResidentialHigh,
@@ -159,7 +165,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'roads',
     label: 'Roads',
-    tip: 'Streets, some with bike lanes, one-way or for walkers only, and main roads',
+    tip: 'Streets, some with bike lanes, one-way or for walkers only, and main roads, some with bus lanes',
     icon: { kind: 'icon', name: 'roads' },
     items: [
       {
@@ -210,6 +216,14 @@ export const CATEGORIES: Category[] = [
         key: 'M',
         picture: { kind: 'road', roadClass: RoadClass.Main },
         tool: { kind: 'road', roadClass: RoadClass.Main },
+      },
+      {
+        id: 'bus-lane-road',
+        group: 'Traffic',
+        label: 'Bus lane road',
+        tip: 'A main road whose kerb lanes are for buses, which pass the queues. Cars keep one lane each way.',
+        picture: { kind: 'road', roadClass: RoadClass.BusLanes },
+        tool: { kind: 'road', roadClass: RoadClass.BusLanes },
       },
     ],
     options: [

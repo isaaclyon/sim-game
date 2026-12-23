@@ -155,3 +155,49 @@ fn saves_keep_cars_on_their_tracks_and_carry_on_the_same() {
         .enter(Track::inner(IN_E), 0.0, car, &mut world.agents);
     assert!(World::load(&world.save().unwrap()).is_err());
 }
+
+#[test]
+fn cars_turn_every_way_from_the_one_lane_they_have_beside_a_bus_lane() {
+    let mut world = crossroads(RoadClass::BusLanes);
+    (world.cfg.dwell_min_s, world.cfg.dwell_max_s) = (1e6, 1e6);
+    let mut cars = Vec::new();
+    for to in [OUT_N, OUT_W, OUT_S] {
+        cars.extend(waiting_to_enter(&mut world, IN_E, to, 6));
+    }
+    cars.extend(waiting_to_enter(&mut world, IN_N, OUT_W, 6));
+    for _ in 0..(180.0 / world.cfg.dt) as u32 {
+        world.tick();
+        for lane in [IN_E, IN_W, OUT_E, OUT_W] {
+            assert!(world.traffic.queue(Track::outer(lane)).is_empty());
+        }
+    }
+    assert_eq!(finished(&world, &cars), cars.len());
+    assert_eq!(world.stats().despawned_stuck, 0);
+}
+
+/// A main road from the east that gets bus lanes west of the crossing: both its lanes flow into
+/// one, turn about. The one that keeps its track used to go first every time.
+#[test]
+fn both_lanes_of_a_main_road_take_turns_into_the_one_beside_a_bus_lane() {
+    let mut world = quiet_crossroads();
+    let class = RoadClass::BusLanes;
+    let (x, y) = world.roads.lane_point(OUT_W, 50.0, 0.0);
+    assert!(world.apply(Command::SetRoadClass { x, y, class }));
+    let cars = waiting_to_enter(&mut world, IN_E, OUT_W, 80);
+    let (mut from, mut on) = ([0i32; 2], vec![None; cars.len()]);
+    for _ in 0..(150.0 / world.cfg.dt) as u32 {
+        world.tick();
+        for (k, &a) in cars.iter().enumerate() {
+            let i = a as usize;
+            if world.agents.state[i] != AgentState::Driving {
+                continue;
+            }
+            if world.agents.lane[i] == IN_E {
+                on[k] = Some(world.agents.inner[i]);
+            } else if let Some(inner) = on[k].take() {
+                from[usize::from(inner)] += 1;
+            }
+        }
+    }
+    assert!(from[0] > 10 && (from[0] - from[1]).abs() < 8, "{from:?}");
+}

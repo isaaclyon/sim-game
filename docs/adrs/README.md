@@ -82,6 +82,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0074](0074-the-land-is-a-height-field-with-a-river.md) | The land is a saved height field, and the first thing in it is a river | Accepted |
 | [0075](0075-offices-and-stores.md) | Offices are a zone of their own, and stores are shops again | Accepted; implemented |
 | [0076](0076-townhouses.md) | Townhouses are a zone of narrow lots, one house to each | Accepted; implemented |
+| [0077](0077-bus-lanes-are-a-main-road.md) | A road with bus lanes is a main road whose kerb lanes cars keep out of | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

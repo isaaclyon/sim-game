@@ -13,9 +13,9 @@ import {
   type Pt,
   WALK_OFFSET,
 } from './road-junctions.ts';
+import { isMain } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
-const MAIN = 1;
 const ALLEY = 2;
 const ONE_WAY = 4;
 const ONE_WAY_BACK = 5;
@@ -151,9 +151,9 @@ export function paintCrossings(segments: Float32Array, quad: Quad) {
       const [lo, hi] = [oneWay(a) ? 0.4 - a.half : 0.3, a.half - 0.4];
       if (lit) {
         across(a, stop(lo), stop(hi), lo, hi, STOP_WIDTH, quad);
-        const o = a.cls === MAIN ? DIVIDER : oneWay(a) ? 0 : null;
+        const o = isMain(a.cls) ? DIVIDER : oneWay(a) ? 0 : null;
         if (o !== null) lengthwise(a, stop(o), Math.min(stop(o) + SOLID, a.length / 2), o, quad);
-      } else if (a.cls !== MAIN && a.cls !== ALLEY && j.arms.some((b) => b.cls === MAIN)) {
+      } else if (!isMain(a.cls) && a.cls !== ALLEY && j.arms.some((b) => isMain(b.cls))) {
         const at = (o: number) => Math.max(stop(o), trim(j, a, o) + 0.2);
         for (let o = lo; o + GIVE_WAY.dash <= hi + 0.01; o += GIVE_WAY.period)
           across(a, at(o), at(o + GIVE_WAY.dash), o, o + GIVE_WAY.dash, GIVE_WAY.width, quad);

@@ -1,0 +1,25 @@
+# Scripted (ADR 0077): a line across town along a main road, which then gets bus lanes, and more of
+# them drawn past its end.
+sim-game command log 1
+seed 9
+grid 6 4
+1 fill 60 60 residential-low
+1 fill 60 180 residential-low
+1 fill 540 180 industrial-low
+1 fill 540 60 commercial-low
+900 class 60 121 main
+900 class 180 121 main
+900 class 300 121 main
+900 class 420 121 main
+900 class 540 121 main
+1000 stop 60 115 0
+1000 stop 300 115 0
+1000 stop 540 115 0
+4000 class 60 121 buslanes
+4000 class 180 121 buslanes
+4000 class 300 121 buslanes
+4000 class 420 121 buslanes
+4000 class 540 121 buslanes
+6000 road 600 120 720 120 buslanes
+end 12000
+expect hash 576e5e123c9d3acd population 52 buildings 28 trips 42
