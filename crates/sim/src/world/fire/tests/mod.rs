@@ -1,6 +1,7 @@
 //! Fire tests (ADR 0053). Fixtures grow a small powered, watered town on a lattice.
 
 mod burning;
+mod healing;
 mod stations;
 mod trucks;
 

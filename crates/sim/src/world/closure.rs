@@ -158,7 +158,7 @@ impl World {
 
     /// Due closure steps. Removals share one resident cleanup per tick.
     pub(super) fn tick_closures(&mut self) {
-        let mut removed = false;
+        let mut emptied = Vec::new();
         while let Some(&Reverse((at, b))) = self.closures.heap.peek() {
             if at > self.totals.tick {
                 break;
@@ -174,7 +174,8 @@ impl World {
                 self.relocate_household(household);
             } else {
                 self.list_vacancies(b, false);
-                removed |= self.buildings.remove(
+                let lot = self.buildings.lot[b as usize];
+                let gone = self.buildings.remove(
                     b,
                     &self.lots,
                     &self.zones,
@@ -183,10 +184,14 @@ impl World {
                     self.cfg.seed,
                 );
                 self.count_supply(b);
+                if gone {
+                    emptied.push(lot);
+                }
             }
         }
-        if removed {
+        if !emptied.is_empty() {
             self.reconcile_residents();
+            self.heal_lots(&emptied);
         }
     }
 

@@ -377,7 +377,11 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
       frame = fn;
     },
     addEventListener: (key, fn) => {
-      events[key] = fn;
+      const before = events[key];
+      events[key] = (e) => {
+        before?.(e);
+        fn(e);
+      };
     },
   });
   const mainUrl = new URL('../src/main.ts', import.meta.url);
@@ -440,6 +444,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   const press = (el) => {
     for (let n = el; n !== document.body; n = n.parentNode)
       if (n.hidden) throw new Error(`#${el.id} is not on screen`);
+    events.pointerdown?.({ type: 'pointerdown', target: el });
     document.events.pointerdown?.({ target: el });
     el.click();
   };
@@ -453,9 +458,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
       if (board?.hidden) press(elements[board.id.replace('items-', 'category-')]);
       press(elements[id]);
     },
-    /** Presses the control with this ID. */
     pressId: (id) => press(elements[id]),
-    /** The inspector card as text, one fact per line. */
     card: () => cardText(elements.inspector),
     pictures,
     confirm,
@@ -472,7 +475,6 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     buildings,
     sound,
     lightingTimes,
-    /** The era the page last gave the renderer, for its road surface. */
     rendererEra: () => renderer.era,
     userPan: () => renderer.onUserPan?.(),
     down: (x, y) => canvas.events.pointerdown({ clientX: x, clientY: y, button: 0 }),

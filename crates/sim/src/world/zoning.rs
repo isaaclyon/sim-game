@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::World;
 use crate::block::{self, Blocks, Rect};
+use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly;
 use crate::road::RoadId;
@@ -155,7 +156,7 @@ pub(super) fn recut(
     land: &crate::land::Land,
     seed: u64,
     scope: Scope,
-    retire: Option<&dyn Fn(LotId) -> bool>,
+    retire: Option<&dyn Fn(LotId) -> Option<Point>>,
 ) -> bool {
     let old = lots.active_in(|r| scope.has(r));
     let cut = |lots: &Lots| {
@@ -195,23 +196,27 @@ pub(super) fn recut(
         if kept.contains(&lot) {
             continue;
         }
-        // A building's lot stays as it is while it still fits between the roads.
+        // A building with a road in front and none on it keeps its lot, or what is left of it.
         let keeps = match retire {
             None => true,
-            Some(built) => {
-                built(lot) && {
-                    let at = blocks.at(zones.centre(lots.cells(lot)[0]));
-                    let road = at.and_then(|b| {
-                        let open = ground.entry(b).or_insert_with(|| blocks.open_land(b, land));
-                        Some((b, blocks.fits(lots.site(lot), open)?))
-                    });
-                    if let Some((b, road)) = road {
-                        lots.road[lot as usize] = road;
-                        lots.set_block(lot, blocks.rect(b));
-                    }
-                    road.is_some()
+            Some(built) => built(lot).is_some_and(|at| {
+                let Some(b) = blocks.at(at) else { return false };
+                let Some(road) = blocks.fronting(lots.front(lot)) else {
+                    return false;
+                };
+                let open = ground.entry(b).or_insert_with(|| blocks.open_land(b, land));
+                let usable = [poly::ring(lots.outline(lot).iter().copied())];
+                if poly::total(&poly::subtract(&usable, open)) >= 1.0 {
+                    let parcel = [poly::ring(lots.parcel(lot).iter().copied())];
+                    let ring = (poly::intersect(&parcel, open).into_iter())
+                        .map(|mut a| a.swap_remove(0).into_iter().map(poly::to_point).collect())
+                        .find(|ring: &Vec<Point>| poly::contains(ring, at));
+                    changed |= ring.is_some_and(|ring| lots.clip(lot, ring, zones));
                 }
-            }
+                lots.road[lot as usize] = road;
+                lots.set_block(lot, blocks.rect(b));
+                true
+            }),
         };
         if keeps {
             odd.push(poly::ring(lots.parcel(lot).iter().copied()));
@@ -225,20 +230,33 @@ pub(super) fn recut(
         // cells, cut replacements by the current zone, not the retired site's grouping.
         plans = cut(lots);
     }
-    for (plan, br) in plans {
+    for (mut plan, br) in plans {
         let zoned = plan
             .cells
             .iter()
             .filter(|&&c| zones.zone(c) != Zone::None)
             .count();
-        let clear = |plan: &block::LotPlan| {
-            let ring = [poly::ring(plan.outline.iter().copied())];
-            let shared = |o: &poly::Ring| poly::intersect(&ring, std::slice::from_ref(o));
-            odd.iter().all(|o| poly::total(&shared(o)) < 1.0)
-        };
-        if zoned > 0 && 2 * zoned >= plan.cells.len() && clear(&plan) {
+        if zoned > 0 && 2 * zoned >= plan.cells.len() && clip_beside(&mut plan, &odd) {
             changed |= lots.push(plan, br);
         }
     }
     changed
+}
+
+/// Whether a new lot is off the lots that stay. One a hair's breadth over a border is cut there.
+fn clip_beside(plan: &mut block::LotPlan, stay: &[poly::Ring]) -> bool {
+    let ring = [poly::ring(plan.outline.iter().copied())];
+    let shared = poly::total(&poly::intersect(&ring, stay));
+    if shared >= 1.0 {
+        return false;
+    }
+    if shared > 0.0 {
+        let left = poly::subtract(&ring, stay).into_iter();
+        let best = left.max_by(|a, b| poly::area(&a[0]).total_cmp(&poly::area(&b[0])));
+        let Some(mut best) = best else { return false };
+        plan.outline = (best.swap_remove(0).into_iter())
+            .map(poly::to_point)
+            .collect();
+    }
+    true
 }

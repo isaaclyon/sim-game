@@ -223,6 +223,43 @@ test('steps in a row from one spot each show what they would demolish', async ()
   assert.deepEqual(last(t, 'undo').shown, losses(2), 'the shortcut sees the hover too');
 });
 
+test('after a click or a shortcut the next count stays readable, its tip being away', async () => {
+  for (const use of [(t) => t.pressId('undo'), (t) => t.key('z', { ctrlKey: true })]) {
+    const t = await tools();
+    const { undo } = t.elements;
+    const notice = () => t.document.querySelector('.history-confirm');
+    const answer = (n) =>
+      t.reply({
+        type: 'historyPreview',
+        revision: last(t, 'previewHistory').revision,
+        redo: false,
+        ok: true,
+        remove: new Float32Array(),
+        restore: new Float32Array(),
+        clearance: losses(n),
+      });
+    show(t, { ...NONE, undo: 'zone', undoRefund: 0 });
+    undo.events.pointerenter();
+    answer(0);
+    use(t);
+    // A list that comes while the tip is away was never read: it must not be demolished yet.
+    t.document.getElementById('tip').hidden = true;
+    t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+    answer(18);
+    assert.equal(notice().hidden, false);
+    assert.equal(notice().textContent, 'Press again to demolish 18 buildings.');
+    use(t);
+    assert.deepEqual(last(t, 'undo').shown, losses(18), 'read, so it may go');
+
+    t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+    answer(4);
+    undo.events.pointerleave();
+    assert.equal(notice().hidden, true, 'gone with the pointer');
+    use(t);
+    assert.equal(last(t, 'undo').shown.length, 0, 'and no longer counts as read');
+  }
+});
+
 test('undoing a zone says which buildings will empty, and needs no second press', async () => {
   const t = await tools();
   show(t, { ...NONE, undo: 'zone', undoRefund: 0 });

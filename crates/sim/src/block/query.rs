@@ -3,7 +3,7 @@
 use super::{Blocks, Cell, ROAD_HALF_WIDTH, Rect, contains_rect, intersects};
 use crate::geometry::{Point, dist, lerp, project};
 use crate::land::Land;
-use crate::poly::{self, Ring};
+use crate::poly::Ring;
 use crate::road::RoadId;
 use crate::zone::ZoneGrid;
 
@@ -79,14 +79,11 @@ impl Blocks {
         self.nearest(&roads, 0, p).map(|c| c.road)
     }
 
-    /// The road a lot with this parcel and front point faces, if the parcel lies on `land`
-    /// (`open_land`), so nothing has been built through it.
-    pub(crate) fn fits(&self, site: (&[Point], Point), land: &[Ring]) -> Option<RoadId> {
-        let (parcel, front) = site;
-        let over = poly::subtract(&[poly::ring(parcel.iter().copied())], land);
+    /// The road a front point is on.
+    pub(crate) fn fronting(&self, front: Point) -> Option<RoadId> {
         let near = [front.0 - 1.0, front.1 - 1.0, front.0 + 1.0, front.1 + 1.0];
         let road = self.nearest(&self.roads_near(near), 0, front)?;
-        (road.dist < 0.5 && poly::total(&over) < 1.0).then_some(road.road)
+        (road.dist < 0.5).then_some(road.road)
     }
 
     /// Block `i`'s land off the roads and the river.

@@ -264,6 +264,12 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// The buildings that would go with the road there, as `road_clearance`.
+    pub fn bulldoze_losses(&mut self, x: f32, y: f32) -> Vec<f32> {
+        self.world.write_bulldoze_losses(x, y, &mut self.buf);
+        self.buf.clone()
+    }
+
     pub fn roads_version(&self) -> u32 {
         self.world.roads.version
     }

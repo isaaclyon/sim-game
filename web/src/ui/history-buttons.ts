@@ -61,8 +61,12 @@ export class HistoryButtons {
   private revision = 0;
   private nextId = 0;
   private keyId: number | null = null;
-  /** What a press was answered with, until the pointer or the city moves on. */
-  private confirm: { redo: boolean; list: Float32Array } | null = null;
+  /** The losses the notice names, until the pointer or the city moves on: a press's answer, or
+   * the next step's when the button was just used and so its tip is away. */
+  private confirm: { redo: boolean; list: Float32Array; next?: boolean } | null = null;
+  private used = false;
+  /** What could be read when the pointer or a key went down, before that puts the tip away. */
+  private read: Float32Array | null = null;
   /** The losses on show for the hovered button; null until the answer for this step is here. */
   private shown: Float32Array | null = null;
   private closing = 0;
@@ -89,6 +93,8 @@ export class HistoryButtons {
       this.redoButton,
     );
     document.body.append(this.prompt);
+    for (const event of ['pointerdown', 'keydown'])
+      addEventListener(event, () => (this.read = this.legible()), true);
     for (const event of ['pointermove', 'pointerdown', 'wheel', 'blur'])
       addEventListener(event, (e) => this.movedOn(e), true);
     this.set(null);
@@ -123,6 +129,14 @@ export class HistoryButtons {
     if (this.hovered !== null) this.preview();
   }
 
+  /** The losses whose number is on the page as text. */
+  private legible() {
+    if (this.confirm) return this.confirm.list;
+    const tip = document.getElementById('tip');
+    const says = this.shown?.[0] ? demolitionText(this.shown[0]) : '';
+    return says && tip && !tip.hidden && tip.textContent?.includes(says) ? this.shown : null;
+  }
+
   /** Moving over or pressing the button that asked is how to confirm it, not a way out. */
   private movedOn(e: Event) {
     const asked = this.confirm && (this.confirm.redo ? this.redoButton : this.undoButton);
@@ -153,18 +167,15 @@ export class HistoryButtons {
     const count = list[0] ?? 0;
     if (msg.keyId !== undefined) {
       if (msg.keyId !== this.keyId) return;
-      const reason = blocked({ clearance: count });
       // Pressing again asks again.
-      this.confirm = { redo: msg.redo, list };
-      this.prompt.textContent = reason
-        ? `Cannot ${msg.redo ? 'redo' : 'undo'}. ${reason}.`
-        : `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
-      this.prompt.hidden = false;
+      this.ask({ redo: msg.redo, list });
     } else {
-      if (this.confirm || msg.revision !== this.revision || msg.redo !== this.hovered) return;
+      const waits = this.confirm && !this.confirm.next;
+      if (waits || msg.revision !== this.revision || msg.redo !== this.hovered) return;
       this.shown = list;
       this.closing = countBuildings(msg.closing);
       this.labels();
+      this.ask(this.used && count > 0 ? { redo: msg.redo, list, next: true } : null);
     }
     this.draw.setHistoryPreview(
       msg.remove,
@@ -174,6 +185,17 @@ export class HistoryButtons {
       msg.zones,
       msg.closing,
     );
+  }
+
+  private ask(confirm: HistoryButtons['confirm']) {
+    this.confirm = confirm;
+    this.prompt.hidden = !confirm;
+    if (!confirm) return;
+    const [count] = confirm.list;
+    const reason = blocked({ clearance: count });
+    this.prompt.textContent = reason
+      ? `Cannot ${confirm.redo ? 'redo' : 'undo'}. ${reason}.`
+      : `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
   }
 
   /** Ctrl+Z (Cmd+Z) undoes, with Shift it redoes; true if the key was one of those. */
@@ -187,11 +209,10 @@ export class HistoryButtons {
   }
 
   private press(redo: boolean) {
-    // The hovered button's list counts too: it is on the map and in the tip.
-    const shown =
-      (this.confirm?.redo === redo ? this.confirm.list : null) ??
-      (this.hovered === redo ? this.shown : null) ??
-      new Float32Array();
+    const about = this.confirm ? this.confirm.redo : this.hovered;
+    const shown = (about === redo && this.read) || new Float32Array();
+    this.read = null;
+    this.used = this.hovered === redo;
     this.cancelKey();
     const kind = redo ? this.status?.redo : this.status?.undo;
     if (!kind) return;
@@ -227,7 +248,10 @@ export class HistoryButtons {
       const was = this.hovered;
       if (on) this[by] = redo;
       else if (this[by] === redo) this[by] = null;
-      if (this.hovered !== was) this.preview();
+      if (this.hovered === was) return;
+      this.used = false;
+      this.cancelKey();
+      this.preview();
     };
     b.addEventListener('pointerenter', over('pointer', true));
     b.addEventListener('focus', over('focus', true));

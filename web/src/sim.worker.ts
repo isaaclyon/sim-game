@@ -401,7 +401,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     case 'previewBulldoze': {
       const segment = sim?.bulldoze_preview(msg.x, msg.y) ?? new Float32Array();
-      post({ type: 'bulldozePreview', segment, revision: msg.revision }, [segment.buffer]);
+      const clearance = sim?.bulldoze_losses(msg.x, msg.y);
+      const reply = { type: 'bulldozePreview', segment, revision: msg.revision } as const;
+      post({ ...reply, ...warnings(undefined, clearance) }, [segment.buffer]);
       break;
     }
     case 'previewRoadClass': {

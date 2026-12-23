@@ -21,4 +21,4 @@ grid 4 4
 1950 fill 170 50 residential-high
 2500 delete 430 200
 end 4950
-expect hash 7bedc25d8fe9fed4 population 230 buildings 24 trips 156
+expect hash 5398750dacb9c4dc population 230 buildings 24 trips 156

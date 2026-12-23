@@ -365,6 +365,7 @@ export type FromWorker =
    * `roadPreview`'s stops; `dropped` is `[ax, ay, bx, by]` per lattice edge left out, `clearance`
    * the pieces in their way, coded as for a refused road (ADR 0085). `cost` is dollars, null for
    * nothing to build; `affordable` false means it would be refused for money.
+   * `clearance` has the pieces it goes around, `lost` the buildings it would demolish.
    */
   | {
       type: 'gridPreview';
@@ -381,6 +382,7 @@ export type FromWorker =
       cost: number | null;
       affordable: boolean;
       clearance?: Float32Array;
+      lost?: Float32Array;
     }
   /**
    * The whole zone grid: one `Zone` byte per cell, row-major from the origin. `layout` is
@@ -438,8 +440,14 @@ export type FromWorker =
     }
   /** Selected road's `[x, y]` centreline samples, or empty on a miss. Sim-owned hit testing.
    * Stops, stations, schools, public spaces, plants, water pieces, buildings and ruins use a
-   * closed outline; a line uses its two ends. */
-  | { type: 'bulldozePreview'; segment: Float32Array; revision: number }
+   * closed outline; a line uses its two ends. `clearance` has the buildings that would go with a
+   * road, as in `roadPreview`. */
+  | {
+      type: 'bulldozePreview';
+      segment: Float32Array;
+      revision: number;
+      clearance?: Float32Array;
+    }
   /** `[x, y]` centreline samples of the road `setRoadClass` would change, as for
    * `bulldozePreview`; empty when it would change nothing (no road in reach, or already that
    * class). `cost` is dollars, null when empty; `affordable` false means it would be refused

@@ -127,7 +127,7 @@ impl World {
             if !self.in_the_way(&plans[0], class).is_empty() {
                 return false;
             }
-            self.widening(&plans[0]).clear(self);
+            self.widening(&plans[0]).clear(self, only_class);
         }
         self.treasury.balance -= cost;
         let existing = self.roads.two_road_nodes();
@@ -155,21 +155,46 @@ impl World {
         }
     }
 
-    /// Only a mixed draw-over can lose additional buildings to the normal parcel recut.
+    /// The lots after building `plans` in order; None if they add no road, which recuts nothing.
     pub(super) fn preview_recut(
         &self,
-        plan: &snap::Plan,
+        plans: &[snap::Plan],
         class: RoadClass,
     ) -> Option<crate::lot::Lots> {
-        if self.lots.is_empty() || plan.new_legs(&self.roads).next().is_none() {
+        let adds = |p: &snap::Plan| p.new_legs(&self.roads).next().is_some();
+        if self.lots.is_empty() || !plans.iter().any(adds) {
             return None;
         }
         let mut roads = self.roads.clone();
         let mut lots = self.lots.clone();
-        snap::apply(&mut roads, plan, class, |_, _| {});
-        for &(r, to) in &plan.reclass {
-            roads.set_class(r, to);
+        let mut rect = area(&plans[0]);
+        for plan in plans {
+            snap::apply(&mut roads, plan, class, |_, _| {});
+            for &(r, to) in &plan.reclass {
+                roads.set_class(r, to);
+            }
+            rect = block::union(rect, area(plan));
         }
+        self.recut_on(&mut roads, &mut lots, rect);
+        Some(lots)
+    }
+
+    /// The lots after `delete_road` takes `road`.
+    pub(super) fn lots_without(&self, road: RoadId) -> crate::lot::Lots {
+        let (mut roads, mut lots) = (self.roads.clone(), self.lots.clone());
+        roads.remove_road(road);
+        let rect = block::shape_rect(self.roads.shape(road));
+        self.recut_on(&mut roads, &mut lots, rect);
+        lots
+    }
+
+    /// Joins and recuts on copies as an edit of the city's roads into `roads` would.
+    fn recut_on(
+        &self,
+        roads: &mut crate::road::RoadNetwork,
+        lots: &mut crate::lot::Lots,
+        rect: Rect,
+    ) {
         let existing = self.roads.two_road_nodes();
         for n in roads.two_road_nodes() {
             if existing.binary_search(&n).is_ok() {
@@ -180,17 +205,16 @@ impl World {
             }
         }
         roads.rebuild_adjacency();
-        let blocks = block::Blocks::find(&roads);
+        let blocks = block::Blocks::find(roads);
         super::zoning::recut(
-            &mut lots,
+            lots,
             &blocks,
             &self.zones,
             &self.land,
             self.cfg.seed,
-            Scope::Near(area(plan)),
-            Some(&self.buildings.clear_of(&roads)),
+            Scope::Near(rect),
+            Some(&self.buildings.clear_of(roads)),
         );
-        Some(lots)
     }
 
     /// Adds a plan's roads, pushing the ones it splits onto `split`. Returns the area it

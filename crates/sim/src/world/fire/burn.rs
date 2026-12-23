@@ -99,15 +99,19 @@ impl World {
     fn expire_ruins(&mut self) {
         let tick = self.totals.tick;
         let mut r = 0;
+        let mut cleared = Vec::new();
         while r < self.fire.ruin_lot.len() {
             let lot = self.fire.ruin_lot[r] as usize;
             if self.fire.ruin_until[r] > tick && self.lots.active[lot] {
                 r += 1;
                 continue;
             }
-            self.fire.ruin_lot.remove(r);
+            cleared.push(self.fire.ruin_lot.remove(r));
             self.fire.ruin_until.remove(r);
             self.fire.bump();
+        }
+        if !cleared.is_empty() {
+            self.heal_lots(&cleared);
         }
     }
 

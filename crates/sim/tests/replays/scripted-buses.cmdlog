@@ -16,4 +16,4 @@ grid 6 4
 9000 stop 350 95 0
 12000 undo
 end 24000
-expect hash 0e6d31251c23b0bc population 68 buildings 35 trips 77
+expect hash 5cc041e75b00b5fc population 68 buildings 35 trips 77

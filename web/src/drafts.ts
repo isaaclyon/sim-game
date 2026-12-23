@@ -56,8 +56,9 @@ export function roadPreview(
   };
 }
 
-/** Answers `previewGrid`: `[n, m, length, angle, k, cols, rows, cost, r, l]`, guided points,
- * guide lines, angle marks, new legs, left-out edges, then what stands in their way (`World::write_grid_draft`). */
+/** Answers `previewGrid`: `[n, m, length, angle, k, cols, rows, cost, r, l, g]`, guided points,
+ * guide lines, angle marks, new legs, left-out edges, `g` floats of buildings
+ * lost, then what stands in their way (`World::write_grid_draft`). */
 export function gridPreview(
   sim: Sim | undefined,
   msg: Extract<ToWorker, { type: 'previewGrid' }>,
@@ -65,9 +66,9 @@ export function gridPreview(
   const cursor = new Float32Array(msg.cursor ?? []);
   const d =
     sim?.grid_draft(rawDraft(msg), cursor, msg.cell, msg.class) ??
-    new Float32Array([0, 0, 0, Number.NaN, 0, 0, 0, Number.NaN, 0, 0]);
-  const [n, m, length, angle, k, cols, rows, price, r, l] = d;
-  let at = 10;
+    new Float32Array([0, 0, 0, Number.NaN, 0, 0, 0, Number.NaN, 0, 0, 0]);
+  const [n, m, length, angle, k, cols, rows, price, r, l, g] = d;
+  let at = 11;
   const take = (count: number) => {
     at += count;
     return d.slice(at - count, at);
@@ -77,6 +78,7 @@ export function gridPreview(
   const angles = take(6 * k);
   const roads = take(6 * r);
   const dropped = take(4 * l);
+  const lost = take(g);
   const clearance = d.slice(at);
   const cost = Number.isNaN(price) ? null : price;
   const affordable = cost !== null && !!sim?.can_afford(cost);
@@ -85,6 +87,7 @@ export function gridPreview(
       type: 'gridPreview',
       ...{ revision: msg.revision, points, guides, angles, length, angle },
       ...{ cols, rows, roads, dropped, cost, affordable, ...warnings(undefined, clearance) },
+      ...(g > 0 ? { lost } : {}),
     },
     transfer: [points.buffer, guides.buffer, angles.buffer, roads.buffer, dropped.buffer],
   };

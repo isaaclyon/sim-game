@@ -15,12 +15,19 @@ leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42
 
 ## Decision
 
-- A recut keeps a lot it does not match if the lot has a building, its front point is still on a road, its parcel still
-  lies on its block's open land, and the building is clear of every road up to the outside of its sidewalks. The lot takes
-  the ID of the road now in front of it. Any other unmatched lot is retired, as before.
-- New lots are not added where they would overlap a lot that stays, by polygon and not only by cell.
+- A recut keeps a lot it does not match if the lot has a building, its front point is still on a road, and no road as it is
+  drawn, sidewalks included, lies on the building. A road ending at a junction does not reach across it. The lot takes
+  the ID of the road now in front of it, and is cut down to what the roads leave of it. Any other unmatched lot is
+  retired, as before.
+- New lots are not added where they would overlap a lot that stays, by polygon and not only by cell. Under a square metre of overlap is cut off the new lot.
 - So cutting twice is the same as cutting once: a building an edit leaves standing is not lost to a later edit
   that does not reach its lot. Undo and redo of zoning need no rule of their own.
+- Every edit that can demolish shows what it would: roads, grids, widening, bulldozing a road, zoning, undo and redo. The
+  preview runs the same recut on copies, so it cannot disagree (`tests/unshown.rs`).
+- Lots heal. Road and alley edits cut vacant lots afresh. When a building closes, is bulldozed or cleared for a wider
+  road or a placed piece, or a ruin goes, its block is cut again round the lots still in use. Keep this cut only if it
+  puts strictly more zone cells in lots and moves no lot with a building or ruin. A block is tried once per change,
+  never on a timer. Trying on vacancy rather than on growth needs no saved record of previous tries.
 - We rejected giving each building the fresh lot under it. Fresh lots are spaced differently, so one can hold two
   buildings, and a building without a lot of its own cannot stand, not even to empty gradually.
 
@@ -29,6 +36,7 @@ leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42
 - Road edits demolish fewer buildings everywhere, not only after an undo. A building goes when a road takes its
   ground or the road it faces is gone.
 - A kept lot can be shallower than a fresh one, with bare ground behind it, or beside it where no new lot fits, until its
-  building goes and a road nearby changes.
+  building goes. In a test town 5 to 7% of the zoned ground was bare after ten road edits, and under 1% once the
+  buildings on odd lots had gone; those edits demolished 3 to 10 buildings instead of 17 to 63.
 - A block recut around kept lots has fewer lots: 36 instead of 43 after one road through a replayed town.
 - Saves are unchanged. Replays change where a road edit used to retire such lots.

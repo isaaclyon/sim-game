@@ -225,8 +225,7 @@ export class RoadTool {
       this.inFlight = false;
       if (msg.revision === this.revision && this.cursor) {
         if (msg.type === 'roadPreview' && this.drawing) this.showRoad(msg);
-        if (msg.type === 'bulldozePreview' && this.mode === 'bulldoze')
-          this.draw.setBulldozePreview(msg.segment);
+        if (msg.type === 'bulldozePreview' && this.mode === 'bulldoze') this.showBulldoze(msg);
         if (msg.type === 'roadClassPreview' && this.mode === 'upgrade') this.showUpgrade(msg);
         if (msg.type === 'gridPreview' && this.mode === 'grid') this.showGrid(msg);
       }
@@ -258,6 +257,19 @@ export class RoadTool {
       this.quote = unpaid ?? barred;
       this.updateHelp();
     }
+  }
+
+  /** What a click would remove; a sign only if a road would take buildings with it. */
+  private showBulldoze(msg: Extract<FromWorker, { type: 'bulldozePreview' }>) {
+    const clearance = msg.clearance?.[0];
+    this.draw.setBulldozePreview(msg.segment);
+    this.draw.setCutOff(undefined, msg.clearance);
+    if (!clearance || !this.screen) return this.readout.hide();
+    this.readout.show(this.screen, 'Remove this road', '', {
+      cost: null,
+      affordable: true,
+      clearance,
+    });
   }
 
   /** The road a click would change, at its new class's width, and its price. */
@@ -336,7 +348,7 @@ export class RoadTool {
     const edge = msg.points;
     const planned = msg.roads.length > 0;
     this.draw.setGridPreview(msg.roads, msg.dropped, edge, msg.affordable, this.roadClass);
-    this.draw.setCutOff(undefined, msg.clearance);
+    this.draw.setCutOff(undefined, joined(msg.lost, msg.clearance));
     this.draw.setGuides(msg.guides);
     this.draw.setAngles(msg.angles);
     this.refused = !planned;
@@ -346,6 +358,7 @@ export class RoadTool {
       this.quote = {
         cost: msg.cost,
         affordable: msg.affordable,
+        clearance: msg.lost?.[0],
         ...(clearance ? { around: aroundText(clearance) } : {}),
       };
     // Pieces are in the way of every road the grid would add.
@@ -472,4 +485,9 @@ export class RoadTool {
     const refused = this.refused ? 'shape' : unpaid ? 'money' : null;
     this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote, this.land));
   }
+}
+
+/** Both lists of `[count, n, x0, y0, …]` as one, counted as the first there is. */
+function joined(a?: Float32Array, b?: Float32Array) {
+  return a && b ? new Float32Array([...a, ...b.subarray(1)]) : (a ?? b);
 }

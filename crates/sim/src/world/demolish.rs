@@ -2,7 +2,7 @@
 //! free, like a road edit clearing a lot; `World::apply` then reconciles closures and residents.
 
 use super::World;
-use crate::building::BuildingId;
+use crate::building::{BuildingId, NO_LOT};
 use crate::poly;
 
 impl World {
@@ -18,13 +18,18 @@ impl World {
         let Some(b) = self.building_at(x, y) else {
             return false;
         };
-        self.buildings.remove(
+        let lot = self.buildings.lot[b as usize];
+        let gone = self.buildings.remove(
             b,
             &self.lots,
             &self.zones,
             self.totals.tick,
             self.cfg.dt,
             self.cfg.seed,
-        )
+        );
+        if gone && lot != NO_LOT {
+            self.heal_lots(&[lot]);
+        }
+        gone
     }
 }

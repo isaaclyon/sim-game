@@ -184,10 +184,9 @@ impl Lots {
             .collect()
     }
 
-    /// The parcel and the point on the road it faces.
-    pub(crate) fn site(&self, lot: LotId) -> (&[Point], Point) {
-        let l = lot as usize;
-        (self.parcel(lot), (self.front_x[l], self.front_y[l]))
+    /// The point on its road the lot faces.
+    pub(crate) fn front(&self, lot: LotId) -> Point {
+        (self.front_x[lot as usize], self.front_y[lot as usize])
     }
 
     pub(crate) fn set_block(&mut self, lot: LotId, block: Rect) {
@@ -224,6 +223,31 @@ impl Lots {
                 self.owner.set(cell, NO_LOT);
             }
         }
+    }
+
+    /// Cuts a lot down to `ring`, a piece of its parcel, and the cells in it. Leaves it alone,
+    /// false, if that has none.
+    pub(crate) fn clip(&mut self, lot: LotId, ring: Vec<Point>, zones: &ZoneGrid) -> bool {
+        let l = lot as usize;
+        let inside = |&c: &u32| crate::poly::contains(&ring, zones.centre(c));
+        let (keep, drop): (Vec<u32>, Vec<u32>) = self.cells(lot).iter().partition(|&c| inside(c));
+        if keep.is_empty() {
+            return false;
+        }
+        for c in drop {
+            self.owner.set(c as usize, NO_LOT);
+        }
+        fn replace<T>(starts: &mut [u32], list: &mut Vec<T>, l: usize, with: Vec<T>) {
+            let (from, to) = (starts[l] as usize, starts[l + 1] as usize);
+            let end = from + with.len();
+            list.splice(from..to, with);
+            for s in &mut starts[l + 1..] {
+                *s = (*s as usize + end - to) as u32;
+            }
+        }
+        replace(&mut self.cell_start, &mut self.cells, l, keep);
+        replace(&mut self.outline_start, &mut self.outline, l, ring);
+        true
     }
 
     /// Appends a lot unless one of its cells already has one. Returns whether it was added.
