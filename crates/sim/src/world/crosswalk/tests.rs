@@ -200,3 +200,186 @@ fn walkers_call_wait_and_cross_without_traffic_and_resume_after_load() {
     }
     panic!("no crossing; planned: {seen}")
 }
+
+#[test]
+fn buses_serve_their_stops_and_cross_despite_continuous_calls() {
+    let mut w = road(RoadClass::BusLanes);
+    for x in [35., 145.] {
+        assert!(w.apply(Command::PlaceStop { line: 0, x, y: -6. }));
+    }
+    assert_eq!(w.crosswalk_preview(40., 0.)[0], 6.);
+    assert!(w.apply(add(90.)));
+    let mut stopped = None;
+    for _ in 0..2000 {
+        w.crosswalks.sites[0].light.press();
+        w.tick();
+        let s = &w.crosswalks.sites[0];
+        for lane in [0, 1] {
+            for a in w.traffic.cars(lane).filter(|&a| w.transit.is_bus(a)) {
+                let pos = w.agents.pos[a as usize];
+                if s.light.walk() {
+                    assert!((pos - 90.).abs() >= 6.);
+                }
+                if !s.light.green() && pos == 84. {
+                    stopped = Some((a, lane));
+                }
+                if stopped == Some((a, lane)) && pos > 96. {
+                    return;
+                }
+            }
+        }
+    }
+    panic!("bus failed to stop and go: {stopped:?}");
+}
+
+#[test]
+fn queue_at_an_upstream_junction_runs_again_under_continuous_calls() {
+    let mut net = RoadNetwork::default();
+    for (x, y) in [(-120., 0.), (0., 0.), (120., 0.), (0., 120.)] {
+        net.add_node(x, y);
+    }
+    for (a, b) in [(0, 1), (1, 2), (1, 3)] {
+        net.add_road(a, b, RoadClass::Street);
+    }
+    let mut w = World::new(Config::default(), net, Rng::new(24));
+    assert!(w.apply(add(24.)));
+    for _ in 0..150 {
+        w.tick();
+    }
+    let mut ids = vec![];
+    for i in 0..12 {
+        let id = w.agents.push(0);
+        ids.push(id);
+        w.agents.dest[id as usize] = 2;
+        w.agents.path[id as usize] = vec![0, 2];
+        w.traffic.enter(
+            Track::of(&w.roads, 0).next().unwrap(),
+            104. - 7. * i as f32,
+            id,
+            &mut w.agents,
+        );
+        w.settle_entered(id);
+    }
+    let mut jam = false;
+    for _ in 0..1000 {
+        w.crosswalks.sites[0].light.press();
+        w.tick();
+        if w.crosswalks.sites[0].light.walk() {
+            for id in w.traffic.cars(2) {
+                let p = w.agents.pos[id as usize];
+                assert!((p - 24.).abs() >= 6.);
+                jam |= p == 18. && w.traffic.cars(0).next().is_some();
+            }
+        }
+        if jam
+            && ids.iter().all(|&id| {
+                w.agents.state[id as usize] != AgentState::Driving
+                    || w.agents.lane[id as usize] > 2
+                    || w.agents.lane[id as usize] == 2 && w.agents.pos[id as usize] > 30.
+            })
+        {
+            return;
+        }
+    }
+    panic!("traffic did not recover: jam={jam}");
+}
+
+#[test]
+fn bikes_stop_and_a_siren_can_only_pass_before_the_walk_invitation() {
+    let mut w = road(RoadClass::BikeLanes);
+    assert!(w.apply(add(90.)));
+    w.crosswalks.sites[0].light.press();
+    for _ in 0..149 {
+        w.tick();
+    }
+    let truck = w.agents.push(0);
+    w.fire.mark_truck(truck);
+    w.agents.path[truck as usize] = vec![0];
+    w.traffic.enter(
+        Track::of(&w.roads, 0).next().unwrap(),
+        70.,
+        truck,
+        &mut w.agents,
+    );
+    for _ in 0..2 {
+        w.tick_crosswalks();
+        if !w.crosswalks.sites[0].light.green() {
+            break;
+        }
+    }
+    assert!(!w.crosswalks.sites[0].light.green());
+    assert!(!w.traffic.at_crosswalk(truck));
+    w.tick_crosswalks();
+    assert!(w.crosswalks.sites[0].light.walk());
+    assert!(w.traffic.at_crosswalk(truck));
+    let bike = w.agents.push(0);
+    let a = bike as usize;
+    w.agents.lane[a] = 0;
+    w.agents.path[a] = vec![0];
+    w.agents.pos[a] = 90.;
+    w.agents.walk_end[a] = 170.;
+    w.bike_entry(bike);
+    assert_eq!(w.agents.pos[a], 86.);
+    assert!(w.midblock(bike, 4., true));
+    assert_eq!(w.agents.speed[a], 0.);
+}
+
+#[test]
+fn a_bend_keeps_the_site_across_a_change_to_an_asymmetric_design() {
+    let mut net = RoadNetwork::default();
+    net.add_node(0., 0.);
+    net.add_node(180., 0.);
+    net.add_curve(0, 1, (90., 100.), RoadClass::Street);
+    let mut w = World::new(Config::default(), net, Rng::new(24));
+    let layout =
+        crate::road::Layout::from_flat(true, &[0, 1, 30, 4, 0, 10, 0, 0, 30, 1, 0, 30]).unwrap();
+    assert!(w.apply(Command::DefineRoad { layout }));
+    let class = w.class_of(16).unwrap();
+    let (x, y) = w.roads.lane_point(0, 60., 0.);
+    assert!(w.apply(Command::PlaceCrosswalk { x, y }));
+    let before = w.crosswalk_snapshot();
+    assert!(before[2].abs() > 0.1);
+    assert!(w.apply(Command::SetRoadClass { x, y, class }));
+    let after = w.crosswalk_snapshot();
+    assert_eq!(before[..3], after[..3]);
+    assert_eq!(after[3], class.half_m());
+    assert!(w.apply(Command::Undo));
+    assert_eq!(w.crosswalk_snapshot(), before);
+}
+
+#[test]
+fn use_both_sides_for_a_school_park_and_bus_stops_and_bound_the_extra_walk() {
+    use crate::world::{ParkKind, SchoolKind};
+    let mut w = road(RoadClass::Street);
+    assert!(w.apply(Command::PlaceSchool {
+        kind: SchoolKind::Primary,
+        x: 50.,
+        y: 18.
+    }));
+    assert!(w.apply(Command::PlacePark {
+        kind: ParkKind::Pocket,
+        x: 130.,
+        y: -12.
+    }));
+    for (line, x, y) in [(0, 110., -5.), (1, 130., 5.)] {
+        assert!(w.apply(Command::PlaceStop { line, x, y }));
+    }
+    assert!(w.apply(add(90.)));
+    let (from, to) = (w.schools.building[0], w.parks.building[0]);
+    let id = w.agents.push(0);
+    let a = id as usize;
+    w.agents.path[a] = vec![0];
+    w.agents.pos[a] = 50.;
+    w.agents.walk_end[a] = 130.;
+    w.plan_sides(id, from, to, None, None);
+    assert!(w.crosswalks.walks.contains_key(&id));
+    w.plan_sides(id, from, to, None, Some(0));
+    assert!(w.crosswalks.walks.contains_key(&id));
+    w.plan_sides(id, from, to, None, Some(1));
+    assert!(!w.crosswalks.walks.contains_key(&id));
+    // A walk that would need to double back 40 m each way keeps implicit door access.
+    w.agents.pos[a] = 130.;
+    w.agents.walk_end[a] = 135.;
+    w.plan_sides(id, from, to, Some(1), None);
+    assert!(!w.crosswalks.walks.contains_key(&id));
+}

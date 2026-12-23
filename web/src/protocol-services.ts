@@ -278,8 +278,9 @@ export type ServiceMessage =
   | { type: 'schools'; schools: Float32Array }
   /** [kind,x,y,half,frontX,frontY] per public space with parallel stable building IDs (ADR 0082). */
   | { type: 'parks'; parks: Float32Array; ids: Uint32Array }
-  /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 hits road, 5 too dear, 6 occupied. */
+  /** 0 fits, 1 off road, 2 pedestrian, 3 junction/end, 4 bridge, 5 crossing, 6 bus stop, 7 money. */
   | { type: 'crosswalkPreview'; reason: number; outline: Float32Array; revision: number }
+  /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 hits road, 5 too dear, 6 occupied. */
   | { type: 'parkPreview'; reason: number; outline: Float32Array; revision: number }
   /** `outline` is the closed `[x, y]` site a school asked about would take, beside its road,
    * empty where no road is in reach; `ok` and `affordable` as for `waterPreview`. */

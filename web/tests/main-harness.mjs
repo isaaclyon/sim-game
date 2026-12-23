@@ -8,7 +8,6 @@ import { FakeElement, fakeDocument } from './fake-dom.mjs';
 
 // Exercise main.ts's event handlers without a WebGL context or a running clock. `catalog`, if
 // given, may change the build menu's list (`src/ui/catalog.ts`) before the menu is built.
-/** A price list like the sim's, for `cityReset` replies. */
 const plantPrice = (cost, upkeep, facts) => ({
   ...{ cost, upkeep, most: 0, night: 0, least: 0, capacity: 0, air: 0, noise: 0, fuel: 0 },
   nightHours: 14,
@@ -46,6 +45,7 @@ export const PRICES = {
     { cost: 6000, upkeep: 40, pump: { inland: 6000, river: 9000 } },
     { cost: 4000, upkeep: 20, towerCapacity: 60000 },
   ],
+  crosswalk: { cost: 100, upkeep: 1 },
   station: { cost: 6000, upkeep: 360 },
   schools: [
     { cost: 4000, upkeep: 180, seats: 510 },
