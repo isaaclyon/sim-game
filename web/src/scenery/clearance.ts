@@ -172,19 +172,27 @@ export class Clearance {
   gapsNear(box: number[], margin: number): ((x: number, y: number) => number) | null {
     const s = this.segments;
     const near = new Set<number>();
-    for (let x = Math.floor(box[0] / BUCKET); x <= Math.floor(box[2] / BUCKET); x++)
-      for (let y = Math.floor(box[1] / BUCKET); y <= Math.floor(box[3] / BUCKET); y++)
-        for (const i of this.roads.get(key(x, y)) ?? []) {
-          // A millimetre more than rounding could need.
-          const pad = roadHalfWidth(s[i + 4]) + margin + 1e-3;
-          if (
-            Math.max(s[i], s[i + 2]) + pad >= box[0] &&
-            Math.min(s[i], s[i + 2]) - pad <= box[2] &&
-            Math.max(s[i + 1], s[i + 3]) + pad >= box[1] &&
-            Math.min(s[i + 1], s[i + 3]) - pad <= box[3]
-          )
-            near.add(i);
-        }
+    const add = (list: number[]) => {
+      for (const i of list) {
+        // A millimetre more than rounding could need.
+        const pad = roadHalfWidth(s[i + 4]) + margin + 1e-3;
+        if (
+          Math.max(s[i], s[i + 2]) + pad >= box[0] &&
+          Math.min(s[i], s[i + 2]) - pad <= box[2] &&
+          Math.max(s[i + 1], s[i + 3]) + pad >= box[1] &&
+          Math.min(s[i + 1], s[i + 3]) - pad <= box[3]
+        )
+          near.add(i);
+      }
+    };
+    const [x0, y0, x1, y1] = box.map((v) => Math.floor(v / BUCKET));
+    const [cols, rows] = [x1 - x0 + 1, y1 - y0 + 1];
+    // A box over more buckets than there are, endless or NaN included, tries every road:
+    // stepping through it could take forever. Counted steps end even where x + 1 === x.
+    if (cols * rows <= this.roads.size) {
+      for (let i = 0; i < cols; i++)
+        for (let j = 0; j < rows; j++) add(this.roads.get(key(x0 + i, y0 + j)) ?? []);
+    } else for (const list of this.roads.values()) add(list);
     if (near.size === 0) return null;
     const list = [...near];
     return (x, y) => {
