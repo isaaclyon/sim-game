@@ -32,7 +32,7 @@ import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
@@ -184,17 +184,9 @@ export class Renderer {
   /** The bridges among the roads just set. */
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
-  /**
-   * Sim-owned footprints, heights and fronts; only changed tiles are rebuilt. With `rise`, new
-   * building IDs rise from the ground; a city's first snapshot should appear at once.
-   */
-  setBuildings(
-    data: Float32Array,
-    ids: Uint32Array,
-    rise: boolean,
-    looks: Int8Array,
-    paintOnly: boolean,
-  ) {
+  /** Only new IDs rise, never a city's first snapshot. */
+  setBuildings(message: BuildingMessage, rise: boolean) {
+    const { data, ids, looks, paintOnly } = message;
     const from = rise && !reducedMotion() ? seconds() : null;
     const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
     this.buildings.update(data, ids, from, shown);

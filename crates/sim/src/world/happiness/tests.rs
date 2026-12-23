@@ -244,3 +244,62 @@ fn a_playground_helps_children_and_their_household_without_stacking() {
     }
     assert_eq!(mood(&loaded), [kid, parent]);
 }
+
+#[test]
+fn surviving_homes_keep_their_condition_and_progress_through_recut_undo_redo() {
+    use crate::building::{Condition, Surroundings};
+    let mut w = town(120);
+    let homes: Vec<_> = w
+        .buildings
+        .active_buildings()
+        .filter(|&b| w.buildings.zone[b as usize].is_home())
+        .collect();
+    let mut noisy = Surroundings {
+        land: 0,
+        mood: None,
+        air: 0,
+        noise: 220,
+        powered: true,
+        watered: true,
+    };
+    for &b in &homes {
+        for _ in 0..90 {
+            w.buildings.care[b as usize].advance(b, noisy);
+        }
+    }
+    // The noise has stopped: each home is a few hours into recovery.
+    noisy.noise = 0;
+    for &b in &homes {
+        for _ in 0..10 {
+            w.buildings.care[b as usize].advance(b, noisy);
+        }
+    }
+    let before = w.buildings.care.clone();
+    assert!(w.apply(Command::BuildRoad {
+        ax: 50.,
+        ay: 0.,
+        bx: 70.,
+        by: 120.,
+        class: crate::road::RoadClass::Street
+    }));
+    let kept: Vec<_> = homes
+        .iter()
+        .copied()
+        .filter(|&b| w.buildings.active[b as usize])
+        .collect();
+    assert!(!kept.is_empty() && kept.len() < homes.len());
+    let check = |w: &World| {
+        for &b in &kept {
+            assert_eq!(
+                w.building_info(b).unwrap().condition,
+                Some(Condition::Noise)
+            );
+            assert_eq!(w.buildings.care[b as usize], before[b as usize]);
+        }
+    };
+    check(&w);
+    for command in [Command::Undo, Command::Redo] {
+        assert!(w.apply(command));
+        check(&w);
+    }
+}
