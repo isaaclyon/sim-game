@@ -51,11 +51,11 @@ fn many_seeds() {
             .map(|seed| (0..TRIES).find(|&k| passes(kind, seed, k).is_ok()).unwrap())
             .collect();
         let again = tries.iter().filter(|&&k| k > 0).count();
-        println!(
-            "{kind:?}: {again} of 3000 tried again, at most {:?}",
-            tries.iter().max()
+        let most = tries.iter().max();
+        assert!(
+            again < 150,
+            "{kind:?}: {again} tried again, at most {most:?}"
         );
-        assert!(again < 150);
     }
 }
 

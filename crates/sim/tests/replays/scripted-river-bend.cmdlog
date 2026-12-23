@@ -15,3 +15,4 @@ river-bend 60 60
 600 road 3425 2805 3425 2865 street
 600 fill 3495 2835 residential-low
 end 24000
+expect hash f120fb673a13b923 population 56 buildings 26 trips 82
