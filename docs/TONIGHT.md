@@ -148,3 +148,10 @@ planned them.
   are lit at night. Side streets into a main road get a dashed give-way line.
 - Left: a waiting bus covers the stop line; at very sharp lit corners cars stop past the line; the
   traffic view still draws the old square junctions; no turn signals.
+
+### 22 December, afternoon and evening
+
+- Merged: quiet build strip, zone board, our own tooltips, bigger schools, offices and smaller stores, townhouses, a river,
+  more power options (lines cost money, power use halved, batteries work with gas), people going the quickest
+  way, and undo and redo that no longer get stuck.
+- Left: bus lanes, hills, blocks beside the river between bridges 130 m apart, early bus riders in a jammed town.
