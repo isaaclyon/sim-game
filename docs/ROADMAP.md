@@ -673,6 +673,11 @@ Done when: the game is on Steam.
 
 Found in testing, not yet reported from play. Fixed when they bother someone, or when a change is in the area.
 
+- Vehicles can time out at a junction stop line even when the exit has room most of the wait.
+  Run `cargo run --release -p sim --example day_rhythm -- --seed 2 --day 4 --loop --save start.city`,
+  then the same example with `--city start.city --day 4`. Without crosswalks two timed out, at
+  (600,480) and (1080,480). With one crossing at (120i + 40, y) for i = 2…9 and y = 480, 720,
+  four of five had room most of the wait, at (600,480) and (720,480). Revisit with junction lane choice.
 - A road trimming a partly unzoned lot can leave too little of its zone for a building the preview
   says will stay. It empties and closes without warning. Show these closures as zoning does with its
   `closing` list, rather than keep cells across the road (ADR 0086).

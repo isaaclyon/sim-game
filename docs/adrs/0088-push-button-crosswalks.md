@@ -36,6 +36,9 @@ The route graph and the prices of existing roads do not change. A crossing works
 stage; a median does not yet provide a separate waiting place. There is no general
 both-sidewalk path search. Walking routes already under way do not take up new crossings.
 
+In `day_rhythm` (seed 2, day 4, loop), 16 crossings took stuck vehicles from 2 to 5 in about 49,000 trips.
+Along the bus route they slowed the service and cost it riders: bus trip starts fell from 188 to 151.
+
 Save 27 appends the sites, lights and active crossing plans after home condition. Older
 cities through version 25 get none. Version 26 was an unshipped preview without the home
 condition field; refuse it rather than guess which layout the bytes represent. Only cities
