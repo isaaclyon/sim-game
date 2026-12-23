@@ -40,7 +40,7 @@ fn a_road_is_refused_exactly_when_its_strip_reaches_a_piece() {
             PlantKind::Nuclear,
         ];
         let kind = kinds[k / 4 % 4];
-        let turn = between(0., 6.28);
+        let turn = between(0., std::f32::consts::TAU);
         let at = Footprint {
             centre: (0., 0.),
             front: (turn.cos(), turn.sin()),
