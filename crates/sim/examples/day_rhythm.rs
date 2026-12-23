@@ -4,7 +4,8 @@
 //!     cargo run --release -p sim --example day_rhythm -- --city old.city
 //!
 //! `--rows` leaves all but that many rows of blocks empty. Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
-//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--river` has homes on one bank, work on
+//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--loop` runs four
+//! buses round a loop instead, and `--apart` leaves 700 m empty between homes and work. `--river` has homes on one bank, work on
 //! the other and one bridge. `--parks` adds public spaces. `--save FILE`
 //! writes the city as it is at 05:00, or at `--hour`, and stops.
 
@@ -24,7 +25,7 @@ use sim::{Command, Config, World, Zone};
 const WHY: [&str; 6] = ["home", "work", "out", "school", "lift", "break"];
 const HOW: [&str; 4] = ["foot", "bike", "bus", "car"];
 
-fn town(seed: u64, blocks: usize) -> World {
+fn town(seed: u64, blocks: usize, ring: bool, apart: bool) -> World {
     let mut w = World::new(
         Config {
             seed,
@@ -49,6 +50,9 @@ fn town(seed: u64, blocks: usize) -> World {
     ];
     for (r, row) in plan.iter().take(blocks).enumerate() {
         for (c, k) in row.chars().enumerate() {
+            if apart && (3..9).contains(&c) {
+                continue;
+            }
             let zone = match k {
                 'a' => Zone::ResidentialHigh,
                 't' => Zone::Townhouse,
@@ -67,6 +71,34 @@ fn town(seed: u64, blocks: usize) -> World {
         (SchoolKind::High, 540.0, 730.0),
     ] {
         assert!(w.apply(Command::PlaceSchool { kind, x, y }));
+    }
+    if ring {
+        // Round the middle of town, homes to offices along one street and back along another.
+        w.apply(Command::StartLoop {
+            line: 0,
+            x: 180.0,
+            y: 485.0,
+        });
+        for (x, y) in [
+            (420.0, 485.0),
+            (660.0, 485.0),
+            (900.0, 485.0),
+            (1140.0, 485.0),
+        ]
+        .into_iter()
+        .chain([
+            (1140.0, 715.0),
+            (900.0, 715.0),
+            (660.0, 715.0),
+            (420.0, 715.0),
+        ])
+        .chain([(180.0, 715.0)])
+        {
+            w.apply(Command::PlaceStop { line: 0, x, y });
+        }
+        let (x, y) = (180.0, 485.0);
+        assert!(w.apply(Command::SetUnits { x, y, units: 4 }));
+        return w;
     }
     for x in [60.0, 300.0, 540.0, 780.0, 1020.0, 1300.0] {
         let y = 485.0;
@@ -181,7 +213,12 @@ fn main() {
     let mut w = match value("--city") {
         Some(path) => World::load(&std::fs::read(path).expect("readable")).expect("a city"),
         None if args.iter().any(|a| a == "--river") => river_town(u64::from(number("--seed", 1))),
-        None => town(u64::from(number("--seed", 1)), number("--rows", 8) as usize),
+        None => town(
+            u64::from(number("--seed", 1)),
+            number("--rows", 8) as usize,
+            args.iter().any(|a| a == "--loop"),
+            args.iter().any(|a| a == "--apart"),
+        ),
     };
     if args.iter().any(|a| a == "--parks") {
         add_parks(&mut w);

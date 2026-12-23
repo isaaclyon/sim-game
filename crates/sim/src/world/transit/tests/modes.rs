@@ -190,7 +190,7 @@ fn a_school_run_goes_by_car_however_slow() {
 /// The wait for the bus from the first stop to the last, seconds.
 fn wait(w: &mut World) -> f32 {
     w.transit.live.clear();
-    w.time_line(0);
+    w.time_line(0, true);
     let line = &w.transit.lines[0];
     let (from, to) = (line[0], line[3]);
     w.wait_and_ride_s(0, from, to).unwrap().0
@@ -273,7 +273,7 @@ fn a_ride_through_a_jam_takes_longer() {
     let (a, b) = (w.transit.lines[0][1], w.transit.lines[0][2]);
     let ride = |w: &mut World| {
         w.transit.live.clear();
-        w.time_line(0);
+        w.time_line(0, true);
         w.wait_and_ride_s(0, a, b).unwrap().1
     };
     let quiet = ride(&mut w);

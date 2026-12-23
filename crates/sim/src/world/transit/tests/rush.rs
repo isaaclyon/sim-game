@@ -6,9 +6,14 @@ use crate::world::Way;
 
 /// `town` with towers for homes, all of whose people go east in the morning.
 pub(super) fn commuters() -> World {
+    commuters_of(Config::default().seed)
+}
+
+fn commuters_of(seed: u64) -> World {
     let mut w = World::new(
         Config {
             ignore_demand: true,
+            seed,
             ..Config::default()
         },
         RoadNetwork::generate_lattice(9, 3, 120.0),
@@ -88,24 +93,48 @@ fn first_out(w: &mut World) -> [Vec<Trip>; 2] {
 
 #[test]
 fn the_first_out_reckon_with_the_rush_that_is_coming() {
-    let mut w = commuters();
-    // Nobody rides, so that the roads fill up.
-    w.bikeless = true;
-    until(&mut w, 1, 22);
-    for c in (0..w.citizens.active.len()).step_by(3) {
-        w.citizens.owns_car[c] = false;
+    let morning = |seed: u64| {
+        let mut w = commuters_of(seed);
+        // Nobody rides, so that the roads fill up.
+        w.bikeless = true;
+        until(&mut w, 1, 22);
+        for c in (0..w.citizens.active.len()).step_by(3) {
+            w.citizens.owns_car[c] = false;
+        }
+        until(&mut w, 3, 6);
+        first_out(&mut w)
+    };
+    // Whether a jam forms in the first hour is a matter of luck, so one town says little.
+    let towns = std::thread::scope(|s| {
+        let runs = [Config::default().seed, 3, 4, 5].map(|seed| s.spawn(move || morning(seed)));
+        runs.map(|run| run.join().unwrap())
+    });
+    let (mut riders, mut late) = (0, 0);
+    for [cars, buses] in towns {
+        assert!(cars.len() > 50, "{}", cars.len());
+        let mut ratios: Vec<f32> = cars.iter().map(|t| t.1 / t.0).collect();
+        ratios.sort_by(f32::total_cmp);
+        let median = ratios[ratios.len() / 2];
+        assert!((0.6..1.1).contains(&median), "{median}");
+        riders += buses.len();
+        late += buses.iter().filter(|t| t.1 > t.2).count();
     }
-    until(&mut w, 3, 6);
-    let [cars, buses] = first_out(&mut w);
-    assert!(cars.len() > 50, "{}", cars.len());
-    let mut ratios: Vec<f32> = cars.iter().map(|t| t.1 / t.0).collect();
-    ratios.sort_by(f32::total_cmp);
-    let median = ratios[ratios.len() / 2];
-    // Those who left earlier are on the road as well (ADR 0081): it takes a little longer.
-    assert!((0.6..1.2).contains(&median), "{median}");
-    // The bus stands in that jam too, so hardly anyone takes it who would be quicker on foot.
-    let late = buses.iter().filter(|t| t.1 > t.2).count();
-    assert!(late <= 3, "{late} of {}", buses.len());
+    // The bus stands in that jam too, so few take it who would be quicker on foot.
+    assert!(late * 8 <= riders, "{late} of {riders}");
+}
+
+#[test]
+fn the_rush_to_work_says_nothing_about_the_way_home() {
+    let mut w = commuters();
+    until(&mut w, 2, 8);
+    let mut round = |to_work: bool, times: f32| {
+        commuted(&mut w, times);
+        w.transit.live.clear();
+        w.time_line(0, to_work);
+        w.transit.live[0].round
+    };
+    assert!(round(true, 9.0) > round(true, 1.0) * 1.5);
+    assert_eq!(round(false, 9.0), round(false, 1.0));
 }
 
 /// Everyone's last trip to work took `times` as long as on clear roads.
@@ -133,7 +162,7 @@ fn people_ask_those_who_leave_when_they_do_how_long_it_took() {
     assert!((w.rush() - 3.0).abs() < 0.1, "{}", w.rush());
     let times = |w: &mut World| {
         w.transit.live.clear();
-        w.time_line(0);
+        w.time_line(0, true);
         let mut home = w.home_building(c);
         std::mem::swap(&mut home, &mut w.citizens.location[c as usize]);
         let t = (w.on_own_s(c, to, true), w.transit.live[0].round);
@@ -185,10 +214,10 @@ fn a_loaded_town_looks_as_far_ahead() {
     let mut loaded = World::load(&w.save().unwrap()).unwrap();
     // How long the round was when it was last worked out is not saved.
     w.transit.live.clear();
-    w.time_line(0);
+    w.time_line(0, true);
     w.transit.live[0].forget_tick();
-    w.time_line(0);
-    loaded.time_line(0);
+    w.time_line(0, true);
+    loaded.time_line(0, true);
     assert!(w.rush_within(500.0) > w.rush() * 1.5);
     assert_eq!(loaded.transit.live[0].round, w.transit.live[0].round);
 }

@@ -549,7 +549,7 @@ Goals and consequences, kept light so they don't crowd out building.
     jobs prefer high school education. Homes in a school's area gain land value. Nothing
     shows seats or pupils until slice 4.
   - Slice 3, school runs — implemented. An enrolled child walks to school between 7:30 and
-    8:00, stays six and a half hours and walks home, drawn as a smaller walker. A child
+    8:00, stays until about 14:30 (ADR 0081) and walks home, drawn as a smaller walker. A child
     without a seat stays home.
   - Slice 4, seeing schools — implemented. The Schools view tints homes by the school areas
     that reach them, roads inside an area and each school by how full it is. Clicking a

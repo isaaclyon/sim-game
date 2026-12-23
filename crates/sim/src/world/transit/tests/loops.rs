@@ -26,7 +26,7 @@ fn a_new_line_loops_and_riders_wait_for_the_round() {
     assert_eq!(trip.ahead(1, 0), Some(3));
     assert!(trip.visits.iter().all(|v| !v.back));
     run(&mut w, 6000);
-    w.time_line(0);
+    w.time_line(0, true);
     let (wait, there) = w.wait_and_ride_s(0, 0, 1).unwrap();
     let (_, back) = w.wait_and_ride_s(0, 1, 0).unwrap();
     let round = w.transit.live[0].round;
