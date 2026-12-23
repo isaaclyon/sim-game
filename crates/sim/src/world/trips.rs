@@ -466,7 +466,7 @@ impl World {
         let a = agent as usize;
         let idx = self.agents.path_idx[a] as usize;
         let route = &self.agents.path[a][idx + 1..];
-        let kept = usize::from(self.transit.is_bus(agent));
+        let prefix = self.transit.detour_prefix(agent, route);
         debug_assert_eq!(route.first(), Some(&next));
         debug_assert_eq!(
             self.roads.lane_to[lane as usize],
@@ -479,7 +479,7 @@ impl World {
             &self.lane_delay,
             &Blocked {
                 came: lane,
-                route: &route[..route.len() - kept],
+                route: prefix,
                 waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
             },
             |first| junctions.lane_clear(roads, traffic, agents, first, agents.kerb[a]),

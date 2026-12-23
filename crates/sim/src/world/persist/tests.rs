@@ -401,8 +401,8 @@ fn combined_save_validates_and_hashes_each_system() {
 const NO_BUSES: usize = 15;
 /// Bytes after those in a save for a flat map.
 const NO_LAND: usize = 3;
-/// Bytes at the very end of a save for a city without plants.
-const NO_BATTERIES: usize = 1;
+/// Empty battery, via and line mode lists at the end of a save.
+const NO_STORES: usize = 3;
 
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
@@ -420,8 +420,8 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
         Err(SaveError::Invalid("cell owners"))
     ));
     // Version 14 ended with the name; three bytes of empty tracks,
-    // one of no truck budgets, `NO_BUSES`, `NO_LAND` and `NO_BATTERIES` follow it now.
-    let mut dense = signed(&dense[HEADER..dense.len() - 4 - NO_BUSES - NO_LAND - NO_BATTERIES]);
+    // one of no truck budgets, `NO_BUSES`, `NO_LAND` and `NO_STORES` follow it now.
+    let mut dense = signed(&dense[HEADER..dense.len() - 4 - NO_BUSES - NO_LAND - NO_STORES]);
     dense[8..12].copy_from_slice(&14u32.to_le_bytes());
     let loaded = World::load(&dense).unwrap();
     assert_eq!(loaded.save().unwrap(), compact);
@@ -446,11 +446,11 @@ fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
     // An empty town ends with one byte for its empty name, three for its empty tracks, one
-    // for no truck budgets, `NO_BUSES`, `NO_LAND` and `NO_BATTERIES`: version 20 lacks the last,
+    // for no truck budgets, `NO_BUSES`, `NO_LAND` and `NO_STORES`: version 20 lacks the last,
     // version 19 the last two, version 17 the last three, version 16 the last four, versions 14
     // and 15 have only the name, versions 12 and 13 none of them.
     let save = w.save().unwrap();
-    let save = &save[..save.len() - NO_BATTERIES];
+    let save = &save[..save.len() - NO_STORES];
     let mut old = signed(&save[HEADER..]);
     old[8..12].copy_from_slice(&20u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());

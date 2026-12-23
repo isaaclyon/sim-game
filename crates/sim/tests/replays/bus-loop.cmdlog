@@ -1,0 +1,12 @@
+# One-direction service even with only stops. Deleting the first stop is undoable.
+sim-game command log 1
+seed 13
+grid 6 4
+0 stop 60 115 0 loop
+0 stop 300 115 0
+0 stop 420 235 0
+0 stop 60 235 0
+100 delete 60 116
+120 undo
+end 2000
+expect hash 4b4339ee20a1858e population 0 buildings 0 trips 0

@@ -276,8 +276,10 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setBusView(on) {
       previews.push({ type: 'busView', on });
     }
+    showVias() {}
     transit = {
       set: (stops, routes) => previews.push({ type: 'transit', stops, routes }),
+      preview: (way) => previews.push({ type: 'busDraft', way }),
       setDrawing: (line) => previews.push({ type: 'drawing', line }),
       setPicked: (line) => previews.push({ type: 'pickedLine', line }),
     };

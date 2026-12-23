@@ -34,6 +34,7 @@ export type ToWorker =
   | PlantCommand
   | SchoolCommand
   | TownCommand
+  /** New bus lines loop; resumed lines keep their mode. See protocol-transit.ts (ADR 0078). */
   | TransitCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false

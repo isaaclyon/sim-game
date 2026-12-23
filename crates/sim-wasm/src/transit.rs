@@ -13,6 +13,7 @@ pub struct LineView {
     pub line: u32,
     pub budget: BudgetView,
     pub stops: u32,
+    pub looping: bool,
     pub runs: bool,
     pub round: f32,
     pub every: f32,
@@ -28,12 +29,24 @@ pub struct LineView {
 impl Sim {
     /// Adds a stop to the end of `line`, beside the nearest road. False if refused.
     pub fn place_stop(&mut self, line: u32, x: f32, y: f32) -> bool {
-        self.apply(Command::PlaceStop { line, x, y })
+        self.apply(self.world.stop_command(line, x, y))
     }
 
-    /// `[ok, affordable, x0, y0, …]`; see `World::write_stop_preview`.
-    pub fn stop_preview(&mut self, line: u32, x: f32, y: f32) -> Vec<f32> {
-        self.world.write_stop_preview(line, x, y, &mut self.buf);
+    pub fn place_via(&mut self, line: u32, x: f32, y: f32) -> bool {
+        self.apply(Command::PlaceVia { line, x, y })
+    }
+    pub fn first_stop_at(&self, line: u32, x: f32, y: f32) -> bool {
+        self.world.first_stop_at(line, x, y)
+    }
+    pub fn bus_vias(&mut self) -> Vec<f32> {
+        self.world.write_bus_vias(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// See `World::write_stop_preview`.
+    pub fn stop_preview(&mut self, line: u32, x: f32, y: f32, via: bool) -> Vec<f32> {
+        self.world
+            .write_stop_preview(line, x, y, via, &mut self.buf);
         self.buf.clone()
     }
 
@@ -62,7 +75,7 @@ impl Sim {
         self.buf.clone()
     }
 
-    /// `[line, n, x0, y0, …]` per running line; see `World::write_bus_routes`.
+    /// `[line, n, x0, y0, …]` per round trip, including drafts; see `World::write_bus_routes`.
     pub fn bus_routes(&mut self) -> Vec<f32> {
         self.world.write_bus_routes(&mut self.buf);
         self.buf.clone()
@@ -74,6 +87,7 @@ impl Sim {
             line: l.line,
             budget: l.budget.into(),
             stops: l.stops,
+            looping: l.looping,
             runs: l.runs,
             round: l.round,
             every: l.every,

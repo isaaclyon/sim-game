@@ -304,3 +304,28 @@ fn store_towers_of_an_older_build_stay_open() {
     advance(&mut w, 600);
     assert!(towers(&w).iter().map(|t| t.2).sum::<u32>() >= staff);
 }
+
+/// Version 21 contains stops, running buses and undo history, but no pass-through points.
+#[test]
+fn an_out_and_back_line_can_be_extended_after_migration() {
+    let mut w = World::load(include_bytes!("v21.city")).unwrap();
+    let info = w.line_info(0).unwrap();
+    assert!(info.runs);
+    assert_eq!(info.stops, 4);
+    let mut points = Vec::new();
+    w.write_bus_vias(&mut points);
+    assert!(points.is_empty());
+    assert!(w.apply(Command::Undo));
+    assert_eq!(w.line_info(0).unwrap().stops, 3);
+    assert!(w.apply(Command::PlaceVia {
+        line: 0,
+        x: 540.,
+        y: 240.
+    }));
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    loaded.write_bus_vias(&mut points);
+    assert_eq!(points, [0., 540., 240.]);
+    advance(&mut w, 500);
+    advance(&mut loaded, 500);
+    assert_eq!(w.state_hash(), loaded.state_hash());
+}

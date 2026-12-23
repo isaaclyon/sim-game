@@ -190,12 +190,17 @@ report a small bug than wait for a polished one.
   every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order. `inspectPlant` selects
   the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
-- Buses (ADR 0069): `placeStop`/`previewStop` take `line` (null = a new one) and a point; the stop
-  goes to the end of the line (`stop x y line` in command logs). At a stop that stands there they
-  only name its line. `stopPlaced` answers with the line in hand, null = refused; `stopPreview` is
-  a closed `[x, y]` outline plus `ok` and `joins`. `transit` sends `stops`,
-  `[x, y, front_x, front_y, line]` per stop (`BUS_STOP_STRIDE`) at its kerb, and `routes`,
-  `[line, n, x0, y0, …]` per running line's round trip, whole when stops, lines or roads change.
+- Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
+  `via: true` adds a pass-through point instead (`stop x y line` or `via x y line` in logs).
+  New lines start with `stop x y line loop` and serve each stop once per round. Older lines
+  keep out-and-back service even when extended, except while they have vias. `BusLine.looping`
+  reports the effective mode. At an existing stop take up its line, or finish if it's the first on the line in hand.
+  `stopPlaced` answers with the line (null = refused) and `finished`. `stopPreview` carries a
+  closed `[x, y]` outline, `ok`, `affordable`, `joins`, `closes`, `unreachable` and `way`:
+  `[x, y]` samples of the proposed round, new leg from `start` to `end` (exclusive) in floats.
+  `transit` sends `stops`, `[x, y, front_x, front_y, line]` per stop (`BUS_STOP_STRIDE`) at
+  its kerb, `vias`, `[line, x, y]` per via, and `routes`, `[line, n, x0, y0, …]` per round
+  (including drafts with only one stop), whole when stops, vias, lines or roads change.
   `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
   stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
   3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
@@ -293,7 +298,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v20.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v21.city`
   is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the
   tests for what you touched while working. A push that only changes Markdown can skip it; the pre-commit hook still

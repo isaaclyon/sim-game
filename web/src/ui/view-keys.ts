@@ -149,7 +149,7 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     icon: 'bus',
     group: 'People',
     about:
-      'Each colour is one line, drawn the way its buses drive. People walk about 350 m to a stop. Click a stop or a bus to change its line.',
+      'Each colour is a line. Buses stop at circles and pass through diamonds. People walk about 350 m to a stop. Click a stop or a bus to change its line.',
     needs: [],
   },
   power: {

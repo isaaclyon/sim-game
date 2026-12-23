@@ -22,7 +22,8 @@ export type StepKind =
   | 'station'
   | 'primary'
   | 'high'
-  | 'stop';
+  | 'stop'
+  | 'via';
 
 /** What the undo and redo buttons show, from the sim. Read-only. */
 export interface HistoryStatus {

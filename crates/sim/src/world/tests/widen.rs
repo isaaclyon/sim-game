@@ -247,12 +247,25 @@ fn a_placed_site_refuses_both_tools_but_a_stop_moves_with_its_kerb() {
         y,
         line: w.free_line()
     }));
+    assert!(w.apply(Command::PlaceVia {
+        line: 0,
+        x: 90.,
+        y: 0.
+    }));
+    assert!(w.apply(Command::PlaceStop {
+        line: 0,
+        x: 60.,
+        y: 110.
+    }));
     let mut out = Vec::new();
     w.write_bus_stops(&mut out);
     let old = out[1];
     assert!(w.apply(change(60., 0., RoadClass::BusLanes)));
     w.write_bus_stops(&mut out);
     assert_eq!(out[1], old + 2.);
+    w.write_bus_vias(&mut out);
+    assert_eq!(out, [0., 90., 0.]);
+    assert!(w.line_info(0).unwrap().runs);
 }
 
 #[test]

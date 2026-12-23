@@ -13,6 +13,7 @@ mod spacing;
 mod stops;
 #[cfg(test)]
 mod tests;
+mod via;
 mod view;
 
 use serde::{Deserialize, Serialize};
@@ -22,8 +23,9 @@ use crate::check::{Check, below, ensure, finite, lens};
 use crate::citizen::CitizenId;
 use crate::road::RoadId;
 
-pub(in crate::world) use view::write_stop_record;
+pub(in crate::world) use via::via_at;
 pub use view::{BUS_STOP_STRIDE, BusLeg, LineInfo};
+pub(in crate::world) use view::{write_stop_record, write_via};
 
 pub type StopId = u32;
 pub type LineId = u32;
@@ -94,6 +96,12 @@ pub struct Transit {
     fy: Vec<f32>,
     line_of: Vec<LineId>,
     pub(super) active: Vec<bool>,
+    /// Pass-through points share stop IDs, never queues or calls. Saved after the world.
+    #[serde(skip)]
+    pub(super) via: Vec<bool>,
+    /// Per line: a one-direction loop even without vias. Saved after the via flags.
+    #[serde(skip)]
+    pub(super) looping: Vec<bool>,
     /// People waiting at each stop, first come first.
     waiting: Vec<Vec<CitizenId>>,
     buses: Vec<Bus>,
@@ -164,11 +172,29 @@ impl Transit {
 
     /// Stop `s`, at `index` of `line`, for the edit history (ADR 0051).
     pub(super) fn record(&self, line: LineId, index: u32, s: StopId) -> super::Record {
-        super::Record::Stop {
-            line,
-            index,
-            on: self.point(s),
-            front: (self.fx[s as usize], self.fy[s as usize]),
+        if self.via[s as usize] {
+            return super::Record::Via {
+                line,
+                index,
+                on: self.point(s),
+            };
+        }
+        let on = self.point(s);
+        let front = (self.fx[s as usize], self.fy[s as usize]);
+        if self.looping[line as usize] {
+            super::Record::LoopStop {
+                line,
+                index,
+                on,
+                front,
+            }
+        } else {
+            super::Record::Stop {
+                line,
+                index,
+                on,
+                front,
+            }
         }
     }
 
@@ -197,6 +223,9 @@ impl Transit {
         }
         let pair = |a: f32, b: f32| u64::from(a.to_bits()) << 32 | u64::from(b.to_bits());
         for (l, stops) in self.lines.iter().enumerate() {
+            if self.looping[l] {
+                mix(u64::MAX - 1);
+            }
             mix(u64::from(self.units[l]) << 32 | stops.len() as u64);
             stops.iter().for_each(|&s| mix(u64::from(s)));
             mix(u64::from(self.boarded[l][0]) << 32 | u64::from(self.boarded[l][1]));
@@ -204,6 +233,9 @@ impl Transit {
         mix(u64::from(self.day));
         for s in 0..self.active.len() {
             mix(u64::from(self.active[s]) << 32 | u64::from(self.line_of[s]));
+            if self.via[s] {
+                mix(u64::MAX);
+            }
             mix(pair(self.x[s], self.y[s]));
             mix(pair(self.fx[s], self.fy[s]));
             mix(self.waiting[s].len() as u64);
@@ -232,7 +264,7 @@ impl Transit {
     pub(super) fn check(&self, agents: &Agents, citizens: usize) -> Check {
         let (lines, stops) = (self.lines.len(), self.active.len());
         lens(
-            &[self.units.len(), self.boarded.len()],
+            &[self.units.len(), self.boarded.len(), self.looping.len()],
             lines,
             "line fields",
         )?;
@@ -243,6 +275,7 @@ impl Transit {
             self.fy.len(),
             self.line_of.len(),
             self.waiting.len(),
+            self.via.len(),
         ];
         lens(&fields, stops, "stop fields")?;
         let places = self.x.iter().chain(&self.y).chain(&self.fx).chain(&self.fy);
@@ -251,6 +284,10 @@ impl Transit {
         below(self.lines.iter().flatten(), stops, "line stops")?;
         let mut listed = vec![false; stops];
         for (l, line) in self.lines.iter().enumerate() {
+            ensure(
+                line.is_empty() || self.stations(line).next().is_some(),
+                "line needs a stop",
+            )?;
             for &s in line {
                 let i = s as usize;
                 let twice = std::mem::replace(&mut listed[i], true);
@@ -268,11 +305,16 @@ impl Transit {
         for r in self.rides.iter().flatten() {
             below([&r.line], lines, "ride lines")?;
             below([&r.from, &r.to], stops, "ride stops")?;
+            ensure(
+                !self.via[r.from as usize] && !self.via[r.to as usize],
+                "ride at a via",
+            )?;
         }
         for b in &self.buses {
             below([&b.agent], agents.len(), "bus agents")?;
             below([&b.line], lines, "bus lines")?;
             below([&b.stop], stops, "bus stops")?;
+            ensure(!self.via[b.stop as usize], "bus at a via")?;
             let state = agents.state[b.agent as usize];
             ensure(
                 match b.task {
@@ -287,6 +329,13 @@ impl Transit {
         }
         // Everyone at a stop or on a bus is there once, and nobody is without being listed.
         let mut seen = vec![false; citizens];
+        ensure(
+            self.waiting
+                .iter()
+                .zip(&self.via)
+                .all(|(q, &v)| !v || q.is_empty()),
+            "waiting at a via",
+        )?;
         let queues = (self.waiting.iter()).map(|q| (q, AgentState::AtStop));
         let loads = (self.buses.iter()).map(|b| (&b.aboard, AgentState::Riding));
         for (list, state) in queues.chain(loads) {

@@ -12,9 +12,28 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 19] = [
-    "spawn", "road", "curve", "roadgrid", "class", "delete", "plant", "water", "line", "station",
-    "fires", "paint", "undo", "redo", "fill", "school", "unlock", "budget", "stop",
+const KINDS: [&str; 21] = [
+    "spawn",
+    "road",
+    "curve",
+    "roadgrid",
+    "class",
+    "delete",
+    "plant",
+    "water",
+    "line",
+    "station",
+    "fires",
+    "paint",
+    "undo",
+    "redo",
+    "fill",
+    "school",
+    "unlock",
+    "budget",
+    "stop",
+    "via",
+    "stop loop",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -40,6 +59,8 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::UnlockAll => (16, None),
         Command::SetUnits { .. } => (17, None),
         Command::PlaceStop { .. } => (18, None),
+        Command::PlaceVia { .. } => (19, None),
+        Command::StartLoop { .. } => (20, None),
     }
 }
 

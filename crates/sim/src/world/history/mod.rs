@@ -85,6 +85,18 @@ pub enum Record {
         on: Point,
         front: Point,
     },
+    Via {
+        line: u32,
+        index: u32,
+        on: Point,
+    },
+    /// Same shape as Stop, but restores a loop even after reusing a vacant line slot.
+    LoopStop {
+        line: u32,
+        index: u32,
+        on: Point,
+        front: Point,
+    },
 }
 
 impl Record {
@@ -92,7 +104,8 @@ impl Record {
         match *self {
             Self::Road(r) => [r.a, r.b].into_iter().chain(r.control).collect(),
             Self::Line { a, b } => vec![a, b],
-            Self::Stop { on, front, .. } => vec![on, front],
+            Self::Via { on, .. } => vec![on],
+            Self::LoopStop { on, front, .. } | Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
             | Self::School { centre, front, .. }
@@ -115,6 +128,7 @@ pub enum StepKind {
     Station,
     School(SchoolKind),
     Stop,
+    Via,
 }
 
 impl StepKind {
@@ -131,7 +145,8 @@ impl StepKind {
             Command::PlaceWater { kind, .. } => Self::Water(kind),
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
-            Command::PlaceStop { .. } => Self::Stop,
+            Command::StartLoop { .. } | Command::PlaceStop { .. } => Self::Stop,
+            Command::PlaceVia { .. } => Self::Via,
             _ => return None,
         })
     }

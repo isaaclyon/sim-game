@@ -24,7 +24,8 @@ export class TransitSender {
     this.sent = key;
     const stops = s.bus_stops();
     const routes = s.bus_routes();
-    this.post({ type: 'transit', stops, routes }, [stops.buffer, routes.buffer]);
+    const vias = s.bus_vias();
+    this.post({ type: 'transit', stops, routes, vias }, [stops.buffer, routes.buffer, vias.buffer]);
   }
 
   /** Handles a stop command; true if it changed the city. */
@@ -34,19 +35,42 @@ export class TransitSender {
     ready: boolean,
   ): boolean {
     const { x, y } = msg;
-    const there = s?.line_at(x, y);
+    const via = msg.via === true && msg.line !== null;
+    const there = via ? undefined : s?.line_at(x, y);
     const line = msg.line ?? s?.free_line() ?? 0;
+    const closes = there === msg.line && !!s?.first_stop_at(line, x, y);
     if (msg.type === 'previewStop') {
-      const data = s?.stop_preview(line, x, y) ?? new Float32Array();
-      const outline = there === undefined ? data.slice(2) : (s?.bulldoze_preview(x, y) ?? data);
+      const data = s?.stop_preview(line, x, y, via) ?? new Float32Array();
+      const outline =
+        there === undefined
+          ? data.slice(6, 6 + data[3])
+          : (s?.bulldoze_preview(x, y) ?? new Float32Array());
+      const way = there === undefined ? data.slice(6 + data[3]) : new Float32Array();
       const ok = data[0] === 1 || there !== undefined;
-      const { revision } = msg;
-      const answer = { outline, ok, affordable: data[1] === 1, revision };
-      this.post({ type: 'stopPreview', ...answer, joins: there ?? null }, [outline.buffer]);
+      const affordable = data[1] === 1 || there !== undefined;
+      this.post(
+        {
+          type: 'stopPreview',
+          outline,
+          ok,
+          affordable,
+          revision: msg.revision,
+          joins: there ?? null,
+          closes,
+          unreachable: data[2] === 1,
+          way,
+          start: data[4],
+          end: data[5],
+        },
+        [outline.buffer, way.buffer],
+      );
       return false;
     }
-    const placed = there === undefined && ready && !!s?.place_stop(line, x, y);
-    this.post({ type: 'stopPlaced', line: placed ? line : (there ?? null) });
+    const placed =
+      there === undefined &&
+      ready &&
+      !!(via ? s?.place_via(line, x, y) : s?.place_stop(line, x, y));
+    this.post({ type: 'stopPlaced', finished: closes, line: placed ? line : (there ?? null) });
     return placed;
   }
 }

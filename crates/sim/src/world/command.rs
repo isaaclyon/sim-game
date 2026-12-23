@@ -100,6 +100,18 @@ pub enum Command {
         x: f32,
         y: f32,
     },
+    /// Adds a pass-through point to a bus line (ADR 0078).
+    PlaceVia {
+        line: u32,
+        x: f32,
+        y: f32,
+    },
+    /// Start a one-direction loop with its first stop (ADR 0078).
+    StartLoop {
+        line: u32,
+        x: f32,
+        y: f32,
+    },
     /// Sets a bus stop beside the nearest road and adds it to the end of `line`, which may be the
     /// next unused number (ADR 0069). Refused away from roads cars use, too close to another
     /// stop, before the town era, and when the city cannot pay.

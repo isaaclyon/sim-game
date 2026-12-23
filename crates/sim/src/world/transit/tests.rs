@@ -1,8 +1,10 @@
 //! Bus lines (ADR 0069).
 mod lanes;
+mod loops;
 mod modes;
 mod rush;
 mod spacing;
+mod via;
 
 use super::*;
 use crate::geometry::{Point, dist};

@@ -253,9 +253,12 @@ function setSpeed(s: number) {
 const canvas = renderer.renderer.domElement;
 let downX = 0;
 let downY = 0;
+let busDrag = false;
 canvas.addEventListener('pointerdown', (e) => {
   downX = e.clientX;
   downY = e.clientY;
+  busDrag = false;
+  if (stops.active) stops.press(e.button, renderer.pick(e.clientX, e.clientY));
   if (zoning.zone === null || e.button !== 0) return;
   zoning.press(renderer.pick(e.clientX, e.clientY));
   // Keep getting moves and the release even if the drag leaves the canvas.
@@ -271,7 +274,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));
-  if (stops.active) return stops.release(e.button, still, renderer.pick(e.clientX, e.clientY));
+  if (stops.active)
+    return stops.release(e.button, still && !busDrag, renderer.pick(e.clientX, e.clientY));
   if (!roads.mode) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
@@ -294,6 +298,7 @@ canvas.addEventListener('pointerup', (e) => {
 let pointer: { clientX: number; clientY: number } | null = null;
 function hover(e: { clientX: number; clientY: number }) {
   pointer = e;
+  if (stops.active && Math.hypot(e.clientX - downX, e.clientY - downY) > 4) busDrag = true;
   if (zoning.zone !== null) return zoning.hover(renderer.pick(e.clientX, e.clientY));
   if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));

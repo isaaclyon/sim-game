@@ -8,6 +8,7 @@ import {
   RoadClass,
   Zone,
 } from '../protocol';
+import { BUS_HINT } from './bus-buttons';
 import type { Tool } from './catalog';
 import { cents, dollars, fmt } from './figures';
 import { plantFacts, plantWords } from './plant-words';
@@ -221,12 +222,8 @@ export function stopHelp(
 ): Hint {
   if (joins) return [`Adds stops to ${joins.toLowerCase()}.`, 'Click its stop.'];
   const short = shortText('Bus stop', price, affordable);
-  if (line)
-    return [
-      short || `${line}.`,
-      'Click beside a road for its next stop. Right-click ends the line.',
-    ];
-  return [short, 'Click beside a road to start a line, or on a stop to add to its line.'];
+  if (line) return [short || `${line}.`, BUS_HINT];
+  return [short, 'Click beside a road to start a loop, or on a stop to extend its line.'];
 }
 
 /** Why a locked tool cannot be used yet (ADR 0059): it waits for the town. */

@@ -1,8 +1,10 @@
 // The one list behind the build menu (M4.6): categories in build order, their items and the
 // options of their tools. The menu is built from it, so a new tool is one entry here and one
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
+
 import { ZONE_OVERLAY } from '../palette';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
 import { PLANT_ITEMS } from './plant-items';
 
@@ -458,7 +460,7 @@ export const CATEGORIES: Category[] = [
         id: 'bus-line',
         group: 'Buses',
         label: 'Bus line',
-        tip: 'Click stop after stop beside roads; buses drive there and back, and people ride instead of driving. Right-click ends a line.',
+        tip: `Click beside a road to start a loop. ${BUS_HINT}`,
         picture: { kind: 'stop' },
         tool: { kind: 'stop' },
       },
