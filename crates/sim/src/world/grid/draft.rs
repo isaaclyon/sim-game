@@ -98,7 +98,7 @@ impl World {
     /// numbers or class (not for money). Changes nothing.
     pub fn grid_preview(&self, cmd: &Command) -> Option<GridPreview> {
         let (lattice, class) = lattice_of(cmd)?;
-        let p = plan(&self.roads, &lattice, class, self.era);
+        let p = plan(&self.roads, &self.land, &lattice, class, self.era);
         Some(GridPreview {
             cost: (!p.plans.is_empty()).then_some(p.cost),
             roads: p.roads,
@@ -156,7 +156,7 @@ impl World {
         let Some((lattice, class)) = lattice_of(cmd) else {
             return false;
         };
-        let GridPlan { plans, cost, .. } = plan(&self.roads, &lattice, class, self.era);
+        let GridPlan { plans, cost, .. } = plan(&self.roads, &self.land, &lattice, class, self.era);
         self.build_plans(plans, cost, class)
     }
 }

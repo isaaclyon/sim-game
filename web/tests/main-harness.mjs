@@ -175,6 +175,12 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setRoads(segments, bounds, fitCamera) {
       previews.push({ type: 'roads', segments, bounds, fitCamera });
     }
+    setLand(river) {
+      previews.push({ type: 'land', river });
+    }
+    setBridges(bridges) {
+      previews.push({ type: 'bridges', bridges });
+    }
     setTrafficView(on) {
       previews.push({ type: 'trafficView', on });
     }
@@ -200,8 +206,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     metresPerPixel() {
       return zoom.metresPerPixel;
     }
-    setPreview(stops, a, b, roadClass, reclass) {
-      previews.push({ type: 'road', stops, a, b, roadClass, reclass });
+    setPreview(stops, a, b, roadClass, reclass, bridges) {
+      previews.push({ type: 'road', stops, a, b, roadClass, reclass, bridges });
     }
     setGuides(lines) {
       previews.push({ type: 'guides', lines });
@@ -446,7 +452,14 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     up: (x, y) => canvas.events.pointerup({ clientX: x, clientY: y, button: 0 }),
     move,
     click,
-    reply: (data) => worker.onmessage({ data }),
+    /** What the sim answers; a road preview stands clear of any river unless it says so. */
+    reply: (data) =>
+      worker.onmessage({
+        data:
+          data.type === 'roadPreview'
+            ? { land: { refusal: 0, cost: 0, bridges: new Float32Array() }, ...data }
+            : data,
+      }),
     key: (key, options = {}) => events.keydown({ key, ...options }),
     keyup: (key, options = {}) => events.keyup({ key, ...options }),
     event: (key, e = {}) => events[key](e),

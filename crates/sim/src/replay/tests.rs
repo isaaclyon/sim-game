@@ -183,7 +183,7 @@ fn empty_map_logs_start_without_roads_and_round_trip() {
     let head = "sim-game command log 1\nseed 1\nmesh 3 3\nend 0\n";
     assert_eq!(
         error(head),
-        "line 3: expected `map` or `grid`, found `mesh`"
+        "line 3: expected `river`, `map` or `grid`, found `mesh`"
     );
 }
 

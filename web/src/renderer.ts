@@ -17,8 +17,9 @@ import * as THREE from 'three';
 import { AgentLayer } from './agent-layer';
 import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
+import { BridgeLayer } from './bridge-layer.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
-import { bearing, followPoint, KeyCamera, limitTilt, STREET_TILT } from './camera';
+import { bearing, followPoint, frameMap, KeyCamera, limitTilt, STREET_TILT } from './camera';
 import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
 import { FireLayer } from './fire-layer.ts';
@@ -41,7 +42,7 @@ import { Sky } from './sky.ts';
 import { SmokeLayer } from './smoke-layer.ts';
 import { StreetlightLayer } from './streetlights.ts';
 import { type Thing, thingUnder } from './thing-pick.ts';
-import { type Ground, ToolPreview } from './tool-preview.ts';
+import { type Ground, PREVIEW_COLOR, ToolPreview } from './tool-preview.ts';
 import { TransitLayer } from './transit-layer.ts';
 import type { Picture } from './ui/catalog.ts';
 import { drawPictures } from './ui/pictures.ts';
@@ -76,6 +77,7 @@ export class Renderer {
   );
   private readonly clearance = new Clearance();
   private readonly scenery = new Scenery(this.clearance);
+  private readonly bridges = new BridgeLayer(this.clearance);
   private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
   /** Pollution, traffic and services views (ADR 0037, 0057); main.ts feeds the latter two. */
@@ -99,7 +101,7 @@ export class Renderer {
   onUserPan: (() => void) | null = null;
 
   constructor(container: HTMLElement) {
-    this.renderer = new THREE.WebGLRenderer({ antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.setSize(innerWidth, innerHeight);
     container.appendChild(this.renderer.domElement);
@@ -117,6 +119,7 @@ export class Renderer {
       this.sky.group,
       this.scenery.group,
       this.roads.group,
+      this.bridges.group,
       this.lotScenery.group,
       this.overlay.group,
       this.ground.group,
@@ -171,27 +174,21 @@ export class Renderer {
 
     if (fitCamera) {
       const [x0, y0, x1, y1] = bounds;
-      const cx = (x0 + x1) / 2;
-      const cz = -(y0 + y1) / 2;
       const span = Math.max(x1 - x0, y1 - y0);
       // The countryside reaches past the pan boundary. Hills carry on from it until well inside
       // solid fog from any camera position, so the land never visibly ends.
       const land = span * 0.35;
       this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land], span * 6);
       this.scene.fog = new THREE.Fog(SKY, span * 1.3, span * 3);
-      // Empty land is seen from low enough to draw a first street on.
-      const back = segments.length ? span : Math.min(span, 1100);
-      this.controls.setLookAt(cx, back * 0.9, cz + back * 0.5, cx, 0, cz, false);
-      this.controls.maxDistance = span * 2;
-      const pad = span * 0.25;
-      this.controls.setBoundary(
-        new THREE.Box3(
-          new THREE.Vector3(x0 - pad, 0, -y1 - pad),
-          new THREE.Vector3(x1 + pad, 0, -y0 + pad),
-        ),
-      );
+      frameMap(this.controls, bounds, segments.length === 0);
     }
   }
+
+  /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
+  setLand = (river: Float32Array) => (this.power.river = this.scenery.setRiver(river));
+
+  /** The bridges among the roads just set. */
+  setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
   /**
    * Sim-owned footprints, heights and fronts; only changed tiles are rebuilt. With `rise`, new
@@ -334,7 +331,8 @@ export class Renderer {
    * Draws the road the sim would build from `a` to `b`, along `stops` as in `roadPreview`, with a
    * marker where it joins the network. Empty `stops` means refused: a red straight line. A single
    * stop marks where a road would start. `null` hides the preview. `reclass` lists the roads the
-   * build would change to `roadClass` (ADR 0048), highlighted at that class's width.
+   * build would change to `roadClass` (ADR 0048), highlighted at that class's width; `bridges`
+   * those it would build, as in `roads`.
    */
   setPreview(
     stops: Float32Array | null,
@@ -342,8 +340,10 @@ export class Renderer {
     b: Ground | null,
     roadClass = 0,
     reclass = new Float32Array(),
+    bridges = new Float32Array(),
   ) {
     this.tools.setRoad(stops, a, b, roadClass, reclass);
+    this.bridges.setDraft(bridges, PREVIEW_COLOR);
   }
 
   /** Dashed drawing guides, `[x0, y0, x1, y1]` per line (ADR 0038); null hides them. */
@@ -366,7 +366,7 @@ export class Renderer {
     this.clearance.setZones(cells, layout);
   }
 
-  /** Colors and property outlines are editing aids, not permanent scenery. */
+  /** Editing aids, not permanent scenery. */
   setZoningVisible = (visible: boolean) => this.overlay.setVisible(visible);
 
   /** Outlines the rectangle the zone brush would paint from `a` to `b`; `null` hides it. */
@@ -425,9 +425,7 @@ export class Renderer {
   setWaterView = (on: boolean) => this.water.setView(on);
 
   /** Draws stations, fires, ruins and coverage; see `fire` in protocol.ts. */
-  setFire(fire: Extract<FromWorker, { type: 'fire' }>) {
-    this.fire.set(fire);
-  }
+  setFire = (fire: Extract<FromWorker, { type: 'fire' }>) => this.fire.set(fire);
 
   /** Draws the schools; see `schools` in protocol-services.ts. */
   setSchools = (schools: Float32Array) => this.schools.set(schools);
@@ -461,6 +459,7 @@ export class Renderer {
   /** The city's era from frame stats: dirt village roads or paved town ones (ADR 0059). */
   setEra(era: Era) {
     this.roads.setEra(era);
+    this.bridges.setVillage(era === 0);
   }
 
   /** Snapshot time only: paused frames keep the same lighting. */

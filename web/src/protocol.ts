@@ -3,6 +3,7 @@
 
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
 import type { Building, Citizen, Station } from './protocol-inspect.ts';
+import type { BridgeDraft, LandCommand, LandMessage } from './protocol-land.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type {
   EducationStats,
@@ -21,6 +22,7 @@ import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
+export * from './protocol-land.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
@@ -28,12 +30,13 @@ export * from './protocol-transit.ts';
 
 export type ToWorker =
   | HistoryCommand
+  | LandCommand
   | SchoolCommand
   | TownCommand
   | TransitCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false
-   * starts on an empty map of that size, as the game does. `test` opens the playtest city, saved
+   * starts on an empty map of that size, as the game does, with a river if `river`. `test` opens the playtest city, saved
    * apart from the player's own, with everything unlocked and paid for.
    */
   | {
@@ -43,13 +46,12 @@ export type ToWorker =
       rows: number;
       agents: number;
       grid: boolean;
+      river?: boolean;
       test?: boolean;
     }
   | { type: 'setSpeed'; speed: number }
   /** Replace the single local save with the current sim state. */
   | { type: 'saveCity' }
-  /** The UI must confirm before requesting a fresh city and replacing the save. */
-  | { type: 'newCity' }
   /** Asks for the current city's save bytes to share; answered with `cityFile`. */
   | { type: 'exportCity' }
   /**
@@ -334,9 +336,15 @@ export type FromWorker =
   | { type: 'cityReset'; speed: number; prices: Prices }
   /**
    * `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not
-   * per road ID. `class` is a `RoadClass`.
+   * per road ID. `class` is a `RoadClass`. `bridges` is `[ax, ay, bx, by, class]` per stretch of
+   * road over the river, bank to bank (ADR 0074).
    */
-  | { type: 'roads'; segments: Float32Array; bounds: [number, number, number, number] }
+  | {
+      type: 'roads';
+      segments: Float32Array;
+      bridges: Float32Array;
+      bounds: [number, number, number, number];
+    }
   /**
    * `stops` is `[x, y, join]` per stop of the previewed road, in order; join is 0 = new end,
    * 1 = existing node, 2 = splits an existing road, -1 = interior curve sample (no marker).
@@ -370,6 +378,8 @@ export type FromWorker =
       /** What building it would cut off by car (ADR 0066): how many buildings, then
        * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
       cutOff?: Float32Array;
+      /** What the river makes of it; for one point, of a road that starts there. */
+      land: BridgeDraft;
     }
   /**
    * What a grid would build (ADR 0049). `points`, `guides`, `length`, `angle` and `angles`
@@ -434,6 +444,7 @@ export type FromWorker =
   | { type: 'buildings'; data: Float32Array; ids: Uint32Array }
   | ServiceMessage
   | HistoryMessage
+  | LandMessage
   | OverlayMessage
   | TownMessage
   | TransitMessage

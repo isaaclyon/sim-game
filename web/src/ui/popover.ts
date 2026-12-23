@@ -61,7 +61,9 @@ export class Popovers {
     for (const b of this.openers(this.current)) b.setAttribute('aria-expanded', 'true');
     this.place();
     if (!focus) return;
-    const control = panel.querySelector<HTMLElement>('button:not([disabled]):not([hidden])');
+    const controls = panel.querySelectorAll<HTMLElement>('button:not([disabled]):not([hidden])');
+    // Not one in a part of the panel that is folded away.
+    const control = [...controls].find((c) => !c.closest('[hidden]'));
     if (control) return control.focus();
     // A panel of figures only: focus it whole, so a screen reader reads it.
     panel.tabIndex = -1;

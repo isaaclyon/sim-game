@@ -11,6 +11,8 @@ pub type PieceId = u32;
 
 /// What a pump gives on clean ground each update, in the units of a building's water use.
 pub const PUMP_OUTPUT: u32 = 2_000;
+/// What a pump by the river gives on clean ground (ADR 0074).
+pub const RIVER_PUMP_OUTPUT: u32 = 3_000;
 /// What a tower holds when full: units of water, one unit serves one unit of use for one update.
 pub const TOWER_CAPACITY: u32 = 20_000;
 /// Clock seconds between water updates: towers fill or drain and dry buildings lose people.
@@ -44,9 +46,14 @@ impl WaterKind {
 }
 
 /// A pump's output with `ground` the mean ground pollution under it, 0 (clean) to
-/// `u16::MAX` (full): linear from full output down to a quarter. Integer math.
-pub fn pump_output(ground: u16) -> u32 {
-    let full = u64::from(PUMP_OUTPUT);
+/// `u16::MAX` (full): linear from full output down to a quarter. One by the river gives more.
+/// Integer math.
+pub fn pump_output(ground: u16, by_river: bool) -> u32 {
+    let full = u64::from(if by_river {
+        RIVER_PUMP_OUTPUT
+    } else {
+        PUMP_OUTPUT
+    });
     let lost = full * 3 * u64::from(ground) / (4 * u64::from(u16::MAX));
     (full - lost) as u32
 }
@@ -163,10 +170,12 @@ mod tests {
 
     #[test]
     fn pump_output_falls_linearly_to_a_quarter() {
-        assert_eq!(pump_output(0), PUMP_OUTPUT);
-        assert_eq!(pump_output(u16::MAX), PUMP_OUTPUT / 4);
-        let half = pump_output(u16::MAX / 2 + 1);
+        assert_eq!(pump_output(0, false), PUMP_OUTPUT);
+        assert_eq!(pump_output(0, true), RIVER_PUMP_OUTPUT);
+        assert_eq!(pump_output(u16::MAX, true), RIVER_PUMP_OUTPUT / 4);
+        assert_eq!(pump_output(u16::MAX, false), PUMP_OUTPUT / 4);
+        let half = pump_output(u16::MAX / 2 + 1, false);
         assert!(half.abs_diff(PUMP_OUTPUT * 5 / 8) <= 1, "{half}");
-        assert!(pump_output(10_000) > pump_output(20_000));
+        assert!(pump_output(10_000, false) > pump_output(20_000, false));
     }
 }

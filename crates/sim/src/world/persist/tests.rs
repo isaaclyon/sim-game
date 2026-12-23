@@ -399,6 +399,8 @@ fn combined_save_validates_and_hashes_each_system() {
 /// Bytes at the end of a save for a city without buses, its empty lists and day 0, and with
 /// nobody out by bike.
 const NO_BUSES: usize = 15;
+/// Bytes at the very end of a save for a flat map.
+const NO_LAND: usize = 3;
 
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
@@ -416,8 +418,8 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
         Err(SaveError::Invalid("cell owners"))
     ));
     // Version 14 ended with the name; three bytes of empty tracks,
-    // one of no truck budgets and `NO_BUSES` follow it now.
-    let mut dense = signed(&dense[HEADER..dense.len() - 4 - NO_BUSES]);
+    // one of no truck budgets, `NO_BUSES` and `NO_LAND` follow it now.
+    let mut dense = signed(&dense[HEADER..dense.len() - 4 - NO_BUSES - NO_LAND]);
     dense[8..12].copy_from_slice(&14u32.to_le_bytes());
     let loaded = World::load(&dense).unwrap();
     assert_eq!(loaded.save().unwrap(), compact);
@@ -442,9 +444,13 @@ fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
     // An empty town ends with one byte for its empty name, three for its empty tracks, one
-    // for no truck budgets and `NO_BUSES`: version 17 lacks the last, version 16 the last two,
+    // for no truck budgets, `NO_BUSES` and `NO_LAND`: version 19 lacks the last, version 17 lacks the last, version 16 the last two,
     // versions 14 and 15 have only the name, versions 12 and 13 none of them.
     let save = w.save().unwrap();
+    let save = &save[..save.len() - NO_LAND];
+    let mut old = signed(&save[HEADER..]);
+    old[8..12].copy_from_slice(&19u32.to_le_bytes());
+    assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
     let mut old = signed(&save[HEADER..save.len() - 1]); // Nobody out by bike.
     old[8..12].copy_from_slice(&18u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());
@@ -476,4 +482,12 @@ fn agents_without_routes_are_refused() {
     let mut w = combined_town();
     w.agents.path_idx.pop();
     assert_eq!(refused(&w), SaveError::Invalid("agent fields"));
+}
+
+#[test]
+fn land_that_does_not_cover_the_map_is_refused() {
+    let mut w = World::river(Config::default(), 10, 10);
+    assert!(World::load(&w.save().unwrap()).is_ok());
+    w.land = World::river(Config::default(), 11, 10).land;
+    assert_eq!(refused(&w), SaveError::Invalid("land size"));
 }

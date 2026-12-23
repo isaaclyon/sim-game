@@ -43,20 +43,45 @@ test('city buttons wait for startup; saving is acknowledged only by worker statu
   assert.equal(badge.hidden, true, 'a save that worked takes no room');
 });
 
-test('new city requires confirmation; cancel sends nothing and storage errors allow starting over', async () => {
+test('a new town is chosen by its map and starts only from its own button', async () => {
   const t = await tools();
   t.reply(status({ ready: false, error: 'Saved city is damaged.' }));
   const button = t.elements['new-city'];
-  assert.equal(button.disabled, false);
-  assert.equal(t.elements['save-city'].disabled, true);
-  const count = t.messages.length;
-  t.confirm.answer = false;
+  const panel = t.elements['new-town'];
+  assert.equal(button.disabled, false, 'a broken save can be replaced');
+  assert.equal(panel.hidden, true);
   button.onclick();
-  assert.equal(t.messages.length, count);
-  assert.match(t.confirm.prompts.at(-1), /replaces|replace/);
-  t.confirm.answer = true;
+  assert.equal(panel.hidden, false);
+  const first = t.messages.at(-1);
+  assert.equal(first.type, 'previewRiver', 'choosing starts nothing');
+  const [river, flat] = t.elements['new-town-maps'].children;
+  assert.deepEqual(
+    [river, flat].map((c) => c.attributes['aria-pressed']),
+    ['true', 'false'],
+  );
+
+  const reply = { type: 'riverPreview', bounds: [0, 0, 4000, 4000] };
+  const ys = [1000, 1500, 2000, 2500, 3000];
+  const banks = [...ys.map((y) => [2400, y]), ...ys.reverse().map((y) => [2300, y])];
+  const ring = new Float32Array([banks.length, ...banks.flat()]);
+  const picture = () => river.children[0].querySelector('path')?.getAttribute('d') ?? '';
+  t.reply({ ...reply, seed: first.seed + 1, river: ring });
+  assert.equal(picture(), '', 'an answer about another river is not shown');
+  t.reply({ ...reply, seed: first.seed, river: ring });
+  assert.match(picture(), /^M/);
+
+  t.elements['new-river'].onclick();
+  const second = t.messages.at(-1);
+  assert.equal(second.type, 'previewRiver');
+  assert.notEqual(second.seed, first.seed);
+  t.elements['new-town-start'].onclick();
+  assert.deepEqual({ ...t.messages.at(-1) }, { type: 'newCity', river: true, seed: second.seed });
+  assert.equal(panel.hidden, true);
+
   button.onclick();
-  assert.deepEqual({ ...t.messages.at(-1) }, { type: 'newCity' });
+  flat.onclick();
+  t.elements['new-town-start'].onclick();
+  assert.equal(t.messages.at(-1).river, false);
 });
 
 test('city reset clears tools, follow and interpolation, and synchronizes pause controls', async () => {

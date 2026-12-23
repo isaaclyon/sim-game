@@ -51,15 +51,6 @@ export class CityControls {
     this.save.onclick = () => {
       if (!this.save.disabled) send({ type: 'saveCity' });
     };
-    this.newCity.onclick = () => {
-      if (
-        !this.newCity.disabled &&
-        confirm(
-          'Start a new city? This replaces your current city and its saved progress. This cannot be undone.',
-        )
-      )
-        send({ type: 'newCity' });
-    };
     downloadCity.onclick = () => this.export('download');
     copyLink.onclick = () => this.export('link');
     openFile.onclick = () => fileInput.click();

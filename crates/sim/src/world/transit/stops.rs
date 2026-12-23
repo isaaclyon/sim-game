@@ -48,6 +48,7 @@ impl World {
         let full = (t.lines.get(line as usize))
             .is_some_and(|l| l.iter().copied().filter(stays).count() >= MAX_STOPS);
         !full
+            && !self.land.needs_bridge(on)
             && line as usize <= t.lines.len()
             && route::stand(net, on, ON_ROAD).is_some()
             && self.active_stops().filter(stays).all(|s| {

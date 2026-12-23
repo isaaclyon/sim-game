@@ -221,7 +221,7 @@ impl World {
         };
         let road_plan = shape
             .filter(|_| plan && self.allows_road(class))
-            .and_then(|shape| snap::plan(&self.roads, shape, Some(class)));
+            .and_then(|shape| self.plan_road(shape, class).ok());
         let mut reclass = Vec::new();
         for &road in road_plan.iter().flat_map(|p| &p.reclass) {
             let at = reclass.len();
@@ -255,7 +255,7 @@ impl World {
 
     fn write_build_preview(&self, shape: Shape, class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
-        if let Some(plan) = snap::plan(&self.roads, shape, Some(class)) {
+        if let Ok(plan) = self.plan_road(shape, class) {
             write_stops(&plan, out);
         }
     }
@@ -348,6 +348,7 @@ impl World {
         self.schools.hash_into(&mut mix);
         self.happiness.hash_into(&mut mix);
         self.transit.hash_into(&mut mix);
+        self.land.hash_into(&mut mix);
         for chunk in self.zones.cells.chunks(8) {
             let mut word = [0u8; 8];
             word[..chunk.len()].copy_from_slice(chunk);

@@ -113,6 +113,7 @@ test('a house is its family; workplaces and schools say how full they are and wh
   assert.match(show({ building: 2, zone: 1, occupied: 2, people: [ada, lodger] }), /^House$/m);
   assert.doesNotMatch(text(t), /street trees/i, 'plain streets are no fault');
   assert.match(show({ building: 6, site: 128 }), /^Street trees$/m);
+  assert.match(show({ building: 6, site: 512 }), /^By the river$/m);
   assert.match(show({ building: 3, zone: 1, occupied: 0, people: [] }), /^Empty house$/m);
   assert.match(show({ building: 4, watered: false }), /^No water: people leave after a day$/m);
   assert.match(show({ building: 5, powered: false }), /^No power: nobody new moves in$/m);

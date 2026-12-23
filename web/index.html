@@ -180,11 +180,19 @@
       <h2>Your town</h2>
       <div class="menu-actions">
         <button type="button" id="save-city" disabled data-tip="Save&#10;The town also saves itself every minute.">Save</button>
-        <button type="button" id="new-city" disabled data-tip="New town&#10;Starts again on an empty map.">New town</button>
+        <button type="button" id="new-city" disabled data-tip="New town&#10;Starts again on an empty map." aria-controls="new-town">New town</button>
         <button type="button" id="open-city" disabled data-tip="Open file&#10;Opens a town file someone sent you.">Open file…</button>
         <button type="button" id="download-city" disabled data-tip="Download&#10;Saves this town as a file to send or keep.">Download</button>
         <button type="button" id="copy-link" disabled data-tip="Copy link&#10;The link opens a copy of this town.">Copy link</button>
         <button type="button" id="command-log" hidden data-tip="Command log&#10;Every command since this town started, for replay tests.">Command log</button>
+      </div>
+      <div id="new-town" class="new-town" hidden>
+        <fieldset id="new-town-maps" class="maps" aria-label="Map"></fieldset>
+        <div class="menu-actions">
+          <button type="button" id="new-river">Another river</button>
+          <button type="button" id="new-town-start">Start</button>
+        </div>
+        <p class="note">Replaces this town and its save.</p>
       </div>
       <input type="file" id="open-city-file" accept=".city,application/octet-stream" aria-label="Town file" hidden />
       <div id="save-status" class="status" role="status" aria-live="polite" aria-atomic="true">Opening city…</div>
