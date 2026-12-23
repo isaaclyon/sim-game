@@ -69,12 +69,12 @@ impl PlantKind {
     /// which gives whatever it holds.
     pub fn peak(self) -> u32 {
         match self {
-            Self::Coal => 9_000,
-            Self::Solar => 2_000,
-            Self::Wind => 1_000,
-            Self::Gas => 3_000,
-            Self::Geothermal => 1_500,
-            Self::Nuclear => 20_000,
+            Self::Coal => 36_000,
+            Self::Solar => 8_000,
+            Self::Wind => 4_000,
+            Self::Gas => 12_000,
+            Self::Geothermal => 6_000,
+            Self::Nuclear => 80_000,
             Self::Battery => 0,
         }
     }
@@ -101,12 +101,12 @@ impl PlantKind {
 
     /// What it stores when full, in units for one output step.
     pub fn capacity(self) -> u32 {
-        if self == Self::Battery { 48_000 } else { 0 }
+        if self == Self::Battery { 192_000 } else { 0 }
     }
 
     /// Fuel for one unit for one clock hour, cents. Paid only for what it makes.
     pub fn fuel_cents(self) -> i64 {
-        if self == Self::Gas { 8 } else { 0 }
+        if self == Self::Gas { 2 } else { 0 }
     }
 
     /// Air and noise pollution, in a factory's units (ADR 0044). Neither follows output.
@@ -164,10 +164,10 @@ mod tests {
     fn solar_follows_the_sun() {
         let at = |h: u64| PlantKind::Solar.output(1, h * 3600);
         assert_eq!(at(3), 0);
-        assert_eq!(at(12), 2000);
+        assert_eq!(at(12), 8_000);
         assert!(at(8) > 0 && at(8) < at(10));
         assert_eq!(at(20), 0);
-        assert_eq!(PlantKind::Solar.output(1, 86_400 + 12 * 3600), 2000);
+        assert_eq!(PlantKind::Solar.output(1, 86_400 + 12 * 3600), 8_000);
     }
 
     #[test]
@@ -176,9 +176,9 @@ mod tests {
         let mut seen = std::collections::BTreeSet::new();
         for step in 1..=(48 * 6) {
             let out = PlantKind::Wind.output(7, step * OUTPUT_STEP_S);
-            assert!((200..=1000).contains(&out));
-            assert!(out.abs_diff(last) <= 200, "jumped from {last} to {out}");
-            seen.insert(out / 100);
+            assert!((800..=4000).contains(&out));
+            assert!(out.abs_diff(last) <= 800, "jumped from {last} to {out}");
+            seen.insert(out / 400);
             last = out;
         }
         assert!(seen.len() > 3, "wind should change over two days");
@@ -190,7 +190,7 @@ mod tests {
 
     #[test]
     fn coal_is_steady() {
-        assert_eq!(PlantKind::Coal.output(1, 0), 9000);
-        assert_eq!(PlantKind::Coal.output(1, 3 * 3600), 9000);
+        assert_eq!(PlantKind::Coal.output(1, 0), 36_000);
+        assert_eq!(PlantKind::Coal.output(1, 3 * 3600), 36_000);
     }
 }

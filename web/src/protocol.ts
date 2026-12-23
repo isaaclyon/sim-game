@@ -374,6 +374,8 @@ export type FromWorker =
       /** What building it would cut off by car (ADR 0066): how many buildings, then
        * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
       cutOff?: Float32Array;
+      /** Demolition count then [n,x,y,…] per footprint; -1 power, -2 water, -3 fire, -4 school blocks it. */
+      clearance?: Float32Array;
       /** What the river makes of it; for one point, of a road that starts there. */
       land: BridgeDraft;
     }
@@ -467,8 +469,9 @@ export type FromWorker =
       from: RoadClass | null;
       cost: number | null;
       affordable: boolean;
-      /** As in `roadPreview`. */
+      /** Both as in `roadPreview`. */
       cutOff?: Float32Array;
+      clearance?: Float32Array;
       revision: number;
     }
   /** The inspected citizen, or null if the selected agent has no resident. Answers `inspect`. */

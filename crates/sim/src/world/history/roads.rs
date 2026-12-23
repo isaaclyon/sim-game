@@ -6,6 +6,7 @@ use crate::geometry::{Point, dist};
 use crate::land::Land;
 use crate::road::{NodeId, RoadId, RoadNetwork};
 use crate::snap::{self, EXACT_EPS};
+use crate::world::clearance::Clearance;
 
 /// The road records in `list`.
 fn roads(list: &[Record]) -> Vec<RoadRecord> {
@@ -15,6 +16,47 @@ fn roads(list: &[Record]) -> Vec<RoadRecord> {
             _ => None,
         })
         .collect()
+}
+
+/// Class changes include straight joins: a longer record on one side may cover two on
+/// the other. Compare only the common stretch, not its already-wide neighbour (ADR 0079).
+pub(super) fn widths(remove: &[Record], restore: &[Record]) -> (Clearance, bool) {
+    let (gone, back) = (roads(remove), roads(restore));
+    let mut width = Clearance::default();
+    let mut only_class = true;
+    let mut covered = vec![0.; back.len()];
+    for old in &gone {
+        let mut total = 0.;
+        let shape = old.shape();
+        for (i, new) in back.iter().enumerate() {
+            if old.same_place(*new) {
+                width.add(shape, old.class, new.class);
+                total = 1.;
+                covered[i] = 1.;
+                break;
+            }
+            if old.control.is_some() || new.control.is_some() {
+                continue;
+            }
+            let other = new.shape();
+            let (t, u) = (shape.nearest(new.a), shape.nearest(new.b));
+            if t == u {
+                continue;
+            }
+            let (a, b) = (shape.point(t), shape.point(u));
+            if [a, b]
+                .into_iter()
+                .all(|p| dist(p, other.point(other.nearest(p))) < EXACT_EPS)
+            {
+                total += (t - u).abs();
+                covered[i] += (other.nearest(a) - other.nearest(b)).abs();
+                width.add(shape.section(t.min(u), t.max(u)), old.class, new.class);
+            }
+        }
+        only_class &= (total - 1.).abs() < 0.001;
+    }
+    only_class &= covered.into_iter().all(|n| (n - 1.).abs() < 0.001);
+    (width, only_class)
 }
 
 /// The area the road records in both lists cover, if any.

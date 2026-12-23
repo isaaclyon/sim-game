@@ -26,7 +26,25 @@ const only = {
 /** Material settings to draw only where the ground is open. */
 export const IN_RIVER = only;
 /** Material settings to draw only on the ground: colours of land stop at the bank. */
-export const ON_LAND = { ...only, stencilFunc: THREE.NotEqualStencilFunc } as const;
+export const ON_LAND = {
+  ...only,
+  stencilFunc: THREE.NotEqualStencilFunc,
+  stencilFuncMask: MARK,
+} as const;
+const LOTS = 2;
+/** As `ON_LAND`, marking what it draws for `OFF_LOTS`. */
+export const MARK_LOTS = {
+  ...ON_LAND,
+  stencilRef: MARK | LOTS,
+  stencilWriteMask: LOTS,
+  stencilZPass: THREE.ReplaceStencilOp,
+} as const;
+/** As `ON_LAND`, but not over what `MARK_LOTS` drew before. */
+export const OFF_LOTS = {
+  ...only,
+  stencilRef: 0,
+  stencilFunc: THREE.EqualStencilFunc,
+} as const;
 
 /** Each point pushed into the river by `d`, keeping the band's width round bends. */
 function inward(bank: Bank, d: number): Pt[] {

@@ -69,13 +69,22 @@ fn road_dist(w: &World, x: f32, y: f32) -> f32 {
         .fold(f32::MAX, f32::min)
 }
 
-/// Every active lot is one simple shape of at least `MIN_LOT_AREA`, out of the roads, facing
+/// Every saved parcel is one simple shape of at least `MIN_LOT_AREA`, out of the roads, facing
 /// a road it fronts; no two overlap, and each owns the zone cells whose centres it covers.
 fn check_lots(w: &World) -> BTreeSet<LotId> {
     let lots: BTreeSet<LotId> = w.lots.active_lots().collect();
     let mut seen = BTreeSet::new();
     for &lot in &lots {
-        let o = w.lots.outline(lot);
+        let o = w.lots.parcel(lot);
+        // A width edit no longer retires parcels just because the usable part is smaller
+        // than a new lot. Its shape must still be simple, and clear even of sidewalks.
+        let usable = w.lots.outline(lot);
+        assert!(usable.len() >= 3);
+        assert_simple(lot, usable);
+        assert!(area(usable) <= area(o) + 0.5);
+        for &(x, y) in usable {
+            assert!(road_dist(w, x, y) >= sim::frontage::kerb(RoadClass::Street) - 0.05);
+        }
         assert!(o.len() >= 3, "lot {lot} has no shape");
         assert!(area(o) >= MIN_LOT_AREA - 0.5, "lot {lot} is {} m²", area(o));
         assert_simple(lot, o);

@@ -21,6 +21,16 @@ impl Sim {
         self.apply(Command::ZoneSweep { pick, path, zone })
     }
 
+    /// The zone byte of each lot, in the order of `lot_outlines`.
+    pub fn lot_zones(&self) -> Vec<u8> {
+        self.world.lot_zones()
+    }
+
+    /// `zone_cells` without those of zoned lots that border unzoned ground.
+    pub fn loose_zones(&self) -> Vec<u8> {
+        self.world.loose_zones()
+    }
+
     /// What `sweep_zone` would change; see `World::write_zone_preview`.
     pub fn zone_preview(&mut self, pick: u8, path: &[f32], zone: u8) -> Vec<f32> {
         let mut out = vec![0.0; 5];

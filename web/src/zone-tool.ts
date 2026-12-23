@@ -1,9 +1,7 @@
 // Zoning interactions only (ADR 0083): collects a drag's path and asks what it would change. The
 // sim picks the blocks, sides and lots. The build menu owns the buttons.
 import type { Vector3 } from 'three';
-import { type FromWorker, type ToWorker, type Zone, ZonePick } from './protocol';
-
-export type ZonePreview = Extract<FromWorker, { type: 'zonePreview' }>;
+import { type ToWorker, type Zone, ZonePick, type ZonePreview } from './protocol';
 
 interface Drawing {
   setZonePreview(preview: ZonePreview | null, zone: Zone): void;

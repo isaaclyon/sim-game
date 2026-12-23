@@ -1,9 +1,11 @@
-// The zone grid as a translucent tint over the ground, and lot edges over it. Both draw in
+// Zoned land as a translucent tint over the ground: each lot to its edges, the zone grid's
+// cells where there is no lot, and lot edges over both. They draw in
 // the transparent pass after every opaque mesh, then roads cover them. Freshly painted cells
 // flash a lighter shade of their new zone (white when unzoned), then fade to the plain tint.
 import * as THREE from 'three';
+import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { ZONE_OVERLAY, ZONE_OVERLAY_ALPHA } from './palette.ts';
-import { ON_LAND } from './scenery/river-bed.ts';
+import { MARK_LOTS, OFF_LOTS, ON_LAND } from './scenery/river-bed.ts';
 
 // Match the old RGBA8 tints, including rounding, using the worker's single byte
 // per cell. A flash uses zero for unchanged and zone + 1 for changed (even unzoning).
@@ -22,13 +24,13 @@ const FLASH_TINTS = [
   ),
 ];
 
-function zoneMaterial(palette: THREE.Vector4[], alphaTest: number) {
+function zoneMaterial(palette: THREE.Vector4[], alphaTest: number, where: object) {
   const material = new THREE.MeshBasicMaterial({
     alphaTest,
     transparent: true,
     depthWrite: false,
     side: THREE.DoubleSide,
-    ...ON_LAND,
+    ...where,
   });
   material.customProgramCacheKey = () => `zone-${palette.length}`;
   material.onBeforeCompile = (shader) => {
@@ -58,6 +60,13 @@ export class ZoneOverlay {
   readonly group = new THREE.Group();
   private zones?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private lots?: THREE.LineSegments;
+  /** The tint of zoned lots. Cells keep off it, so where both reach it is not darker. */
+  private readonly fills = mesh(
+    Object.assign(flat(ZONE_OVERLAY_ALPHA), MARK_LOTS) as THREE.Material,
+    0.9,
+    0,
+  );
+  private lotZones: Uint8Array = new Uint8Array();
   private rings: Float32Array = new Float32Array();
   private flash?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private flashStart = 0;
@@ -85,7 +94,7 @@ export class ZoneOverlay {
       geom.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
       geom.setIndex([0, 1, 2, 0, 2, 3]);
       // Unzoned texels are discarded; zoned ones blend over the ground.
-      this.zones = new THREE.Mesh(geom, zoneMaterial(TINTS, 0.05));
+      this.zones = new THREE.Mesh(geom, zoneMaterial(TINTS, 0.05, OFF_LOTS));
       this.zones.renderOrder = 1;
       this.zones.frustumCulled = false;
       this.group.add(this.zones);
@@ -119,7 +128,7 @@ export class ZoneOverlay {
     if (!glow) return;
     const flashTexture = zoneTexture(glow, cols, rows);
     if (!this.flash) {
-      this.flash = new THREE.Mesh(this.zones.geometry, zoneMaterial(FLASH_TINTS, 0.02));
+      this.flash = new THREE.Mesh(this.zones.geometry, zoneMaterial(FLASH_TINTS, 0.02, ON_LAND));
       this.flash.renderOrder = 1.5;
       this.flash.frustumCulled = false;
       this.group.add(this.flash);
@@ -162,7 +171,34 @@ export class ZoneOverlay {
     this.drawLots();
   }
 
+  /** `loose` replaces the tinted cells of `setZones` and `lots` has a zone per lot (see
+   * `zoneColors` in protocol-zoning.ts). */
+  setColors(loose: Uint8Array, lots: Uint8Array) {
+    const map = this.zones?.material.map;
+    if (map) {
+      (map.image as { data: Uint8Array }).data = loose;
+      map.needsUpdate = true;
+    }
+    this.lotZones = lots;
+    this.drawLots();
+  }
+
+  private drawFills() {
+    clearMesh(this.fills);
+    this.fills.visible = this.group.visible && this.lotZones.length > 0;
+    if (!this.fills.visible) return;
+    if (!this.fills.parent) this.group.add(this.fills);
+    const { rings } = this;
+    const out = new Triangles();
+    for (let i = 0, lot = 0; i < rings.length; i += 1 + 2 * rings[i], lot++) {
+      const hex = ZONE_OVERLAY[this.lotZones[lot]];
+      if (hex) out.ring(rings, i + 1, rings[i], new THREE.Color(hex));
+    }
+    out.upload(this.fills);
+  }
+
   private drawLots() {
+    this.drawFills();
     if (!this.group.visible) {
       if (this.lots) {
         this.lots.geometry.dispose();

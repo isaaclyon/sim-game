@@ -1,6 +1,5 @@
 // The zone brushes' options and what the build strip says while zoning (ADR 0083).
-import { Zone, ZonePick } from '../protocol.ts';
-import type { ZonePreview } from '../zone-tool.ts';
+import { Zone, ZonePick, type ZonePreview } from '../protocol.ts';
 import type { Option } from './catalog';
 
 const pick = (

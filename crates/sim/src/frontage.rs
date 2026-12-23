@@ -3,6 +3,7 @@
 //! Planning only; nothing here mutates the network.
 
 use crate::geometry::{Point, dist, lerp, project};
+use crate::poly::{self, Ring};
 use crate::road::{RoadClass, RoadId, RoadNetwork};
 
 /// Distance from a road's centreline to the outer edge of its sidewalk, metres. Matches the
@@ -18,6 +19,21 @@ pub fn kerb(class: RoadClass) -> f32 {
         | RoadClass::Pedestrian
         | RoadClass::BikeLanes => 6.0,
     }
+}
+
+/// A strip of road including its ends, on the same fixed grid as lots and buildings.
+pub(crate) fn street_band(a: Point, b: Point, width: f32) -> Ring {
+    let len = (b.0 - a.0).hypot(b.1 - a.1);
+    let (dx, dy) = ((b.0 - a.0) / len, (b.1 - a.1) / len);
+    // Square caps cover the joins between curve samples.
+    let a = (a.0 - dx * width, a.1 - dy * width);
+    let b = (b.0 + dx * width, b.1 + dy * width);
+    poly::ring([
+        (a.0 + dy * width, a.1 - dx * width),
+        (b.0 + dy * width, b.1 - dx * width),
+        (b.0 - dy * width, b.1 + dx * width),
+        (a.0 - dy * width, a.1 + dx * width),
+    ])
 }
 
 /// Where a point meets the road nearest to it.

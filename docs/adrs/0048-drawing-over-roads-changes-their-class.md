@@ -1,6 +1,6 @@
 # 0048. Drawing a road over existing roads changes their class
 
-- Status: Accepted; implemented
+- Status: Widening superseded by [0079](0079-wider-roads.md); otherwise accepted and implemented
 - Date: 2026-11-05
 - Supersedes: the class-keeping rule of [0017](0017-road-classes-and-main-road-routing.md) and
   the free followed legs of [0036](0036-money-build-costs-taxes-upkeep.md)

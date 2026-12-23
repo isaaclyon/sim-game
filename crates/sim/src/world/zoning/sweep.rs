@@ -6,9 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Scope, World, alleys};
 use crate::block::{Blocks, Front, Rect, union};
-use crate::building::BuildingId;
+use crate::building::{BuildingId, NO_LOT};
 use crate::geometry::{Point, dist, lerp};
 use crate::lot::Lots;
+use crate::lot::clearance::Streets;
 use crate::poly;
 use crate::zone::{Pick, Zone};
 
@@ -123,8 +124,8 @@ impl World {
     }
 
     /// Writes what `Command::ZoneSweep` would do now, changing nothing: five counts, then five
-    /// lists of that many floats. Outlines `[n, x0, y0, …]` of what is picked; the ground that
-    /// changes, `[x0, y0, x1, y1, zone]` per run of cells with the zone it has now; footprints
+    /// lists of that many floats. Outlines `[n, x0, y0, …]` of what is picked; the ground in
+    /// sight that changes, `[x0, y0, x1, y1, zone]` per run of cells with the zone it has now; footprints
     /// `[height, n, x0, y0, …]` of buildings that would empty and close (ADR 0023); footprints of
     /// buildings that an alley cut through the block would demolish at once; and those alleys,
     /// `[ax, ay, bx, by]` each. All empty for a zone the era has not unlocked.
@@ -155,8 +156,21 @@ impl World {
             }
             list
         };
-        put(0, rings(&mut swept.outlines.iter().map(Vec::as_slice)));
-        put(1, self.runs(&changed));
+        // Paint under a road counts once the road narrows, but is not seen (ADR 0079).
+        let streets = Streets::near(&self.roads, swept.rect.unwrap_or_default());
+        let outlines = if pick != Pick::Area {
+            swept
+                .outlines
+                .iter()
+                .flat_map(|o| streets.clip(o))
+                .collect()
+        } else {
+            swept.outlines
+        };
+        put(0, rings(&mut outlines.iter().map(Vec::as_slice)));
+        let mut seen = changed.clone();
+        seen.retain(|&c| !streets.cover(self.zones.centre(c)));
+        put(1, self.runs(&seen));
         let (gone, roads) = match swept.rect {
             Some(rect) if !changed.is_empty() => self.foresee_alleys(rect, &changed, zone),
             _ => Default::default(),
@@ -251,16 +265,13 @@ impl World {
         }
         let mut lots: Lots = self.lots.clone();
         super::follow_splits(&mut lots, &blocks, &split);
+        let seed = self.cfg.seed;
         let scope = Scope::Inside(&cuts.divided);
-        let mut old: BTreeSet<_> = lots.active_in(|r| scope.has(r)).into_iter().collect();
-        for b in (0..blocks.len()).filter(|&b| scope.has(blocks.rect(b))) {
-            for plan in blocks.cut(b, &zones, &self.land, &lots, self.cfg.seed) {
-                if let Some(lot) = lots.matching(&plan) {
-                    old.remove(&lot);
-                }
-            }
-        }
-        let gone = old.iter().filter_map(|&l| self.buildings.on_lot(l));
+        super::recut(&mut lots, &blocks, &zones, &self.land, seed, scope, true);
+        let gone = (self.buildings.active_buildings()).filter(|&b| {
+            let lot = self.buildings.lot[b as usize];
+            lot != NO_LOT && !lots.active[lot as usize]
+        });
         (gone.collect(), lines)
     }
 }

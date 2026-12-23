@@ -30,7 +30,7 @@ import { SKY } from './palette';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { Era, FromWorker, Zone } from './protocol.ts';
+import type { Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
@@ -51,7 +51,6 @@ import type { PollutionView } from './ui/views.ts';
 import { WaterLayer } from './water-layer.ts';
 import { ZoneOverlay } from './zone-overlay';
 import { ZonePreviewLayer } from './zone-preview.ts';
-import type { ZonePreview } from './zone-tool.ts';
 
 CameraControls.install({ THREE });
 
@@ -384,6 +383,9 @@ export class Renderer {
     this.clearance.setLots(rings);
   }
 
+  /** Colours zoned lots, and the zoned ground around them; see `zoneColors`. */
+  setZoneColors = (loose: Uint8Array, lots: Uint8Array) => this.overlay.setColors(loose, lots);
+
   /** Draw the full centreline selected by the sim, in the destructive-action color. */
   setBulldozePreview = (segment: Float32Array) => this.tools.setBulldoze(segment);
 
@@ -392,8 +394,9 @@ export class Renderer {
     this.tools.setUpgrade(segment, ok, roadClass);
   }
 
-  /** Marks roads the preview would cut off by car (`roadPreview`'s `cutOff`); call it last. */
-  setCutOff = (cutOff?: Float32Array) => this.tools.setCutOff(cutOff);
+  /** Mark roads cut off by car and buildings to demolish. Call last. */
+  setCutOff = (cutOff?: Float32Array, clearance?: Float32Array) =>
+    this.tools.setCutOff(cutOff, clearance);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview(
@@ -436,10 +439,8 @@ export class Renderer {
   showVias = (on: boolean) => this.transit.showVias(on);
   setBusView = (on: boolean) => this.transit.setView(on);
 
-  /** See `ToolPreview.setHistory`; empty lists hide it (ADR 0051). */
-  setHistoryPreview(remove: Float32Array, restore: Float32Array, ok: boolean) {
-    this.tools.setHistory(remove, restore, ok);
-  }
+  setHistoryPreview = (...args: Parameters<ToolPreview['setHistory']>) =>
+    this.tools.setHistory(...args);
 
   /** See `ToolPreview.setPlant`. */
   setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);

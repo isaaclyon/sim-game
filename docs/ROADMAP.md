@@ -582,6 +582,11 @@ Goals and consequences, kept light so they don't crowd out building.
   happiness come later (ADR 0056, slice 3).
   Done when: cutting power to a district turns its homes red in the happiness view, residential
   demand falls, and some of those households move out until power returns.
+- **Homes show how their area is doing**, after parks and daily life merge. Two steps:
+  1. Looks only. Homes slowly shift between run-down, ordinary and well kept, neighbours at
+     different times. It takes dirty air, noise, unhappy residents or a power cut to run a home
+     down, not cheap land alone. Homes can always recover; no abandonment. Shops and offices later.
+  2. Real upgrades, such as an extra floor, with a balance pass.
 - **Data overlays** ([ADR 0057](adrs/0057-data-overlays-for-traffic-and-services.md)):
   implemented. Views gains Traffic (roads with cars, green flowing to red jammed, eased over
   readings) and Services (lots green with power, water and fire cover, amber missing one, red
@@ -613,16 +618,20 @@ The village becomes a town, with councilors as an optional helper for players wh
   Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.
 - **Gradual redevelopment.** Village buildings stay until demand replaces them with town-era
   ones. Mark buildings or areas as heritage to protect them.
-- **Era-tied transit.** The town era brings buses and trams, with simple stops and lines.
+- **Larger services**, after parks and river maps merge. Proposed to the owner; details open.
+  The town era unlocks a large pump, a pumping station that must stand on the riverbank and
+  gives the most water, and a large fire station that starts with 6 engines and can go beyond
+  today's limit of 6. Large schools follow.
+- **Era-tied transit.** The town era brings buses, with simple stops and lines.
   Buses are in ([ADR 0069](adrs/0069-bus-lines-of-roadside-stops.md)): lines of roadside stops,
   1 to 6 buses each, driving in ordinary traffic. People take one when it is the quickest way
   ([ADR 0072](adrs/0072-people-go-the-quickest-way.md)). Main
-  roads can have bus lanes ([ADR 0077](adrs/0077-bus-lanes-are-a-main-road.md)). Trams and transfers are not in.
+  roads can have bus lanes ([ADR 0077](adrs/0077-bus-lanes-are-a-main-road.md)). Transfers are not in.
 - **Land that shapes the town.** A river to build beside, dear bridges and a riverside worth
   having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
-  [exploration](explorations/terrain.md)). Later slices, in order: hills, with slope that costs money
-  and speed and views worth paying for; a river that carries dirt downstream; more maps, with lakes
-  and coast. Editing the land stays out until those are in.
+  [exploration](explorations/terrain.md)). Hills come after the road builder, with slopes that cost
+  money and speed and views worth paying for. Then a river that carries dirt downstream, followed
+  by maps with lakes and coast. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
   roads and zones inside it over time. Their plans show as ghosts as they build; you can
@@ -648,6 +657,7 @@ Done when: the game is on Steam.
 
 Found in testing, not yet reported from play. Fixed when they bother someone, or when a change is in the area.
 
+- Demolishing a burning building while paused, including by widening a road, can leave its fire visible until the next tick.
 - Between bridges about 130 m apart, up to half the riverbank can stay without lots.
 - Redo sometimes brings a road back as two pieces in the same place, or a bus line without one of its stops (ADR 0051).
 - In a badly jammed town, people who take the bus around 7:00 can arrive later than on foot (ADR 0072).
@@ -656,11 +666,14 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
 
 Ideas worth keeping that aren't scheduled:
 
-- A third era (city: towers, metro, highways) and more councilor slots, once village → town works.
+- Outside connections: highway links, commuters and freight.
+- Trams, then metro.
+- A third era (city: towers, highways) and more councilor slots, once village → town works.
+- City policies.
 - Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans
   for approval.
 - Shared-seed scenarios with scores to compare with friends.
 - A feed of citizen life events (moving in, changing jobs, complaints).
-- Districts and policies, disasters, multiplayer (determinism keeps lockstep open), a photo mode.
+- Districts, disasters, multiplayer (determinism keeps lockstep open), a photo mode.
 
 Out of scope for now: touch, tablet and phone controls.

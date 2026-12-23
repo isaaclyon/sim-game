@@ -57,3 +57,28 @@ test('undo and redo take a road back and build it again, with its money (ADR 005
   assert.equal(last(w, 'roads').segments.length, built);
   assert.equal(last(w, 'frame').stats.balance, start - cost);
 });
+
+test('the worker requires a fresh confirmation when more buildings grow', async () => {
+  const { historyCommand } = await import('../src/history-worker.ts');
+  let count = 1;
+  let edits = 0;
+  const sim = {
+    history_preview: () =>
+      new Float32Array([1, 0, 0, count, ...Array(count).fill([3, 1, 1, 3, 1, 3, 3]).flat()]),
+    redo: () => {
+      edits++;
+      return true;
+    },
+  };
+  const replies = [];
+  const press = (id, confirmed) =>
+    historyCommand(sim, { type: 'redo', id, confirmed }, true, (m) => replies.push(m));
+  assert.equal(press(1, 0), false);
+  assert.equal(replies.at(-1).keyId, 1);
+  count = 2;
+  assert.equal(press(2, 1), false);
+  assert.equal(replies.at(-1).clearance[0], 2);
+  assert.equal(edits, 0);
+  assert.equal(press(3, 2), true);
+  assert.equal(edits, 1);
+});

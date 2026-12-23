@@ -3,8 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use super::footprint::{half_width, largest, street_band};
+use super::footprint::largest;
 use crate::block::{ROW_DEPTH, ROW_SETBACK};
+use crate::frontage::{kerb, street_band};
 use crate::lot::{LotId, Lots};
 use crate::poly::{self, Ring};
 use crate::rng::Rng;
@@ -16,8 +17,8 @@ const RAISED: f32 = 1.1;
 const FLOOR: f32 = 3.2;
 /// Metres of road whose houses mostly share a height.
 const RUN: f32 = 48.0;
-/// A house keeps this far from the asphalt of a street beside it: pavement and a little more.
-const SIDE_GAP: f32 = 2.6;
+/// A house keeps this far from the sidewalk of a street beside it: a little extra.
+const SIDE_GAP: f32 = 0.6;
 
 /// Metres a house may reach past its stretch of road, so neighbours' walls meet at the lot line.
 const SLACK: f32 = 0.25;
@@ -116,7 +117,7 @@ pub(super) fn house(
     }
     let beside: Vec<Ring> = (nearby.iter().filter(|&&r| r != road))
         .flat_map(|&r| {
-            let width = half_width(roads, r) + SIDE_GAP;
+            let width = kerb(roads.road_class(r)) + SIDE_GAP;
             let segments = roads.shape(r).segments();
             segments.map(move |(_, a, _, b)| street_band(a, b, width))
         })

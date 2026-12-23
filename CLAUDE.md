@@ -71,6 +71,10 @@ report a small bug than wait for a polished one.
   `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`, `buslanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
+- Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
+  count then `[n, x0, y0, …]` per building footprint, or one refusal code (-1 power, -2 water,
+  -3 fire station, -4 school). Lots exclude sidewalks; zone snapshots mask cells under roads
+  and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
   without a way in or out by car: how many, then `[n, x0, y0, …]` per road they stand on. The
@@ -118,7 +122,9 @@ report a small bug than wait for a polished one.
   `previewZones` answers `zonePreview` from the same sim function: `outlines` `[n, x0, y0, …]` per thing
   picked, `changes` `[x0, y0, x1, y1, zone]` per run of cells with the zone they have now, `closing` and
   `gone` `[height, n, x0, y0, …]` per building that would empty or be demolished at once, and
-  `roads` `[ax, ay, bx, by]` per alley it would cut. Read-only.
+  `roads` `[ax, ay, bx, by]` per alley it would cut. Read-only. Outlines and `changes` leave out ground under roads (ADR 0079).
+  `zoneColors` follows `zones` or `lots`, what to colour as zoned: `lots`, a zone byte per lot in the order of
+  `lots`, and `loose`, the `zones` cells to colour around them. Display only.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
   4×4 zone cells sharing the zone origin (ADR 0037). A parallel `mood` array has one byte per
@@ -189,7 +195,9 @@ report a small bug than wait for a polished one.
   when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
   home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
   for pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses), then
-  every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order. `inspectPlant` selects
+  every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order.
+  `Sim.utility_facts` adds `[inland pump output, river pump output, tower capacity, battery night hours]`
+  to the worker’s `cityReset` prices (both pump outputs on clean ground). `inspectPlant` selects
   the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
 - Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
@@ -223,7 +231,9 @@ report a small bug than wait for a polished one.
   step kinds undo and redo would take (null = none), `undoRefund`, `redoCost` and
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
   `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station outline or line's two
-  ends, plus `ok`; read-only, echoing the revision.
+  ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
+  Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
+  with `keyId` instead of applying a different positive demolition count (ADR 0079).
 - Citizen inspection: `inspect` names a car or walker by its agent snapshot index; the worker maps it once
   to a citizen and answers `citizen` for that one citizen only, at once and after every frame
   and edit while selected (ADR 0022). Read-only, not hashed; names are derived from the seed and

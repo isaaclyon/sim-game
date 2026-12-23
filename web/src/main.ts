@@ -195,10 +195,14 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.ground.schools.set(msg);
   } else if (msg.type === 'lots') {
     renderer.setLots(msg.rings);
+  } else if (msg.type === 'zoneColors') {
+    renderer.setZoneColors(msg.loose, msg.lots);
   } else if (msg.type === 'buildings') {
     renderer.setBuildings(msg.data, msg.ids, buildingsSeen);
     buildingsSeen = true;
     sound.setBuildings(msg.data);
+    roads.buildingsChanged();
+    undoRedo.buildingsChanged();
   } else if (msg.type === 'citizen') {
     inspector.receive(msg.selection, msg.citizen);
   } else if (msg.type === 'building') {
@@ -374,6 +378,7 @@ function cancel() {
 addEventListener('keydown', (e) => {
   // Undo and redo work in any tool, but not while typing.
   if (!(e.target as HTMLElement | null)?.closest?.(TEXT_ENTRY) && undoRedo.key(e)) return;
+  if (!['Meta', 'Control', 'Shift'].includes(e.key)) undoRedo.cancelKey();
   // Holding Shift places road points freely (no angle, guide or length snapping).
   if (e.key === 'Shift') roads.setShift(true);
   // Keep browser shortcuts, held keys and text entry from toggling tools or panning.

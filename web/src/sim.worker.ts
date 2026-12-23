@@ -2,7 +2,7 @@
 
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
-import { found, gridPreview, rawDraft, roadPreview } from './drafts';
+import { gridPreview, rawDraft, roadPreview, warnings } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
 import { LandSender } from './land-worker';
@@ -13,7 +13,7 @@ import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
-import { previewZones } from './zoning-worker';
+import { previewZones, ZoneSender } from './zoning-worker';
 
 /** If the sim falls this far behind, drop the backlog instead of spiralling. */
 const MAX_TICKS_PER_STEP = 20;
@@ -23,8 +23,6 @@ let tickMs = 100;
 let speed = 1;
 let backlogMs = 0;
 let last = performance.now();
-let zonesVersion = -1;
-let lotsVersion = -1;
 let buildingsVersion = -1;
 let buildingsSentAt = -Infinity;
 let pollutionVersion = -1;
@@ -48,23 +46,6 @@ const spareAgents: ArrayBuffer[] = [];
 
 function post(msg: FromWorker, transfer: Transferable[] = []) {
   self.postMessage(msg, { transfer });
-}
-
-function sendZonesIfChanged(s: Sim) {
-  const version = s.zones_version();
-  if (version === zonesVersion) return;
-  zonesVersion = version;
-  const cells = s.zone_cells();
-  const [x0, y0, cell, cols, rows] = s.zone_layout();
-  post({ type: 'zones', cells, layout: [x0, y0, cell, cols, rows] }, [cells.buffer]);
-}
-
-function sendLotsIfChanged(s: Sim) {
-  const version = s.lots_version();
-  if (version === lotsVersion) return;
-  lotsVersion = version;
-  const rings = s.lot_outlines();
-  post({ type: 'lots', rings }, [rings.buffer]);
 }
 
 function sendBuildingsIfChanged(s: Sim, force = false) {
@@ -99,6 +80,7 @@ const land = new LandSender(post);
 const fire = new CivicSender(post);
 const power = new PowerSender(post);
 const water = new WaterSender(post);
+const zoning = new ZoneSender(post);
 const overlays = new OverlaySender(post);
 const town = new TownSender(post);
 
@@ -106,8 +88,7 @@ const town = new TownSender(post);
 function sendEdits(s: Sim) {
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
-  sendZonesIfChanged(s);
-  sendLotsIfChanged(s);
+  zoning.sendIfChanged(s);
   sendBuildingsIfChanged(s, true);
   power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
@@ -123,7 +104,8 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  zonesVersion = lotsVersion = buildingsVersion = pollutionVersion = -1;
+  buildingsVersion = pollutionVersion = -1;
+  zoning.reset();
   buildingsSentAt = pollutionSentAt = -Infinity;
   land.reset();
   fire.reset();
@@ -418,9 +400,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const cost = segment.length > 0 ? (sim?.class_cost(msg.x, msg.y, msg.class) ?? null) : null;
       const affordable = cost !== null && !!sim?.can_afford(cost);
       const from = (sim?.class_from(msg.x, msg.y, msg.class) ?? null) as RoadClass | null;
-      const cutOff = found(sim?.class_cut_off(msg.x, msg.y, msg.class));
-      const { revision } = msg;
-      post({ type: 'roadClassPreview', segment, from, cost, affordable, revision, ...cutOff }, [
+      const { x, y, revision } = msg;
+      const news = warnings(
+        sim?.class_cut_off(x, y, msg.class),
+        sim?.road_clearance([x, y], msg.class),
+      );
+      post({ type: 'roadClassPreview', segment, from, cost, affordable, revision, ...news }, [
         segment.buffer,
       ]);
       break;

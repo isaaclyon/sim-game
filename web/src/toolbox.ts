@@ -6,7 +6,15 @@
 // (ADR 0059).
 import { FireTools } from './fire-tools';
 import { PowerTools, WATER_TOOLS } from './power-tools';
-import { Era, type Prices, RoadClass, type ToWorker, type WaterKind, Zone } from './protocol';
+import {
+  Era,
+  type Prices,
+  RoadClass,
+  type ToWorker,
+  type WaterKind,
+  Zone,
+  type ZonePreview,
+} from './protocol';
 import type { Renderer } from './renderer';
 import { RoadTool } from './road-tool';
 import { SchoolTools } from './school-tools';
@@ -17,7 +25,7 @@ import type { HintLine } from './ui/hint-line';
 import { lockedText } from './ui/hints';
 import type { Views } from './ui/views';
 import { zoneHelp, zoneNews } from './ui/zone-words';
-import { type ZonePreview, ZoneTool } from './zone-tool';
+import { ZoneTool } from './zone-tool';
 
 export class Toolbox {
   readonly roads: RoadTool;

@@ -4,6 +4,8 @@
 //! Ids are append-only; a retired lot keeps its slot and record, like a deleted road
 //! (ADR 0013).
 
+pub(crate) mod clearance;
+
 use crate::block::{LotPlan, Rect};
 use crate::geometry::Point;
 use crate::road::RoadId;
@@ -102,11 +104,22 @@ pub struct Lots {
     cells: Vec<u32>,
     /// Reverse of active lots' cell lists (ADR 0063).
     owner: Owners,
+    /// The usable part, derived from the saved parcel and today's road widths (ADR 0079).
+    #[serde(skip)]
+    usable: Vec<Vec<Point>>,
     /// Bumped on every change so the frontend knows when to redraw.
     pub version: u32,
 }
 
 impl Lots {
+    pub(crate) fn remap(&mut self, removed: RoadId, kept: RoadId) {
+        for road in &mut self.road {
+            if *road == removed {
+                *road = kept;
+            }
+        }
+    }
+
     /// Allocated lot slots, including retired ones.
     pub fn len(&self) -> usize {
         self.active.len()
@@ -123,7 +136,8 @@ impl Lots {
             .filter_map(|(l, &on)| on.then_some(l as LotId))
     }
 
-    /// Row-major zone cell indices of `lot`, ascending.
+    /// Painted cells assigned to this parcel. A road can mask the paint without changing
+    /// its vote: widening must not rezone standing buildings or break a shared row (0076).
     pub fn cells(&self, lot: LotId) -> &[u32] {
         let l = lot as usize;
         &self.cells[self.cell_start[l] as usize..self.cell_start[l + 1] as usize]
@@ -131,6 +145,13 @@ impl Lots {
 
     /// `lot`'s outline, counter-clockwise, without repeating the first point.
     pub fn outline(&self, lot: LotId) -> &[Point] {
+        self.usable
+            .get(lot as usize)
+            .map_or_else(|| self.parcel(lot), Vec::as_slice)
+    }
+
+    /// The saved lot before roads take their share (ADR 0079).
+    pub fn parcel(&self, lot: LotId) -> &[Point] {
         let l = lot as usize;
         &self.outline[self.outline_start[l] as usize..self.outline_start[l + 1] as usize]
     }
@@ -172,7 +193,7 @@ impl Lots {
     pub(crate) fn matching(&self, plan: &LotPlan) -> Option<LotId> {
         let lot = self.owner(*plan.cells.first()?)?;
         let l = lot as usize;
-        let old = self.outline(lot);
+        let old = self.parcel(lot);
         let same = |a: Point, b: Point| {
             (a.0 - b.0).abs() <= SAME_OUTLINE && (a.1 - b.1).abs() <= SAME_OUTLINE
         };

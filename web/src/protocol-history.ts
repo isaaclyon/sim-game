@@ -38,13 +38,14 @@ export interface HistoryStatus {
   redoAffordable: boolean;
 }
 
+/** Keyboard shortcuts send the number the player confirmed, zero on first press. */
 export type HistoryCommand =
   /** Takes back the newest undoable edit, refunding what it cost. Refused when nothing is
    * left to undo or what it would restore no longer fits. Answered with `historyResult`. */
-  | { type: 'undo'; id: number }
+  | { type: 'undo'; id: number; confirmed?: number }
   /** Makes the newest undone edit again, charging what it cost. Refused when it no longer fits
    * or the city cannot pay. Answered with `historyResult`. */
-  | { type: 'redo'; id: number }
+  | { type: 'redo'; id: number; confirmed?: number }
   /** Asks what undo (or `redo`) would change. Answered with `historyPreview`. */
   | { type: 'previewHistory'; redo: boolean; revision: number };
 
@@ -59,5 +60,8 @@ export type HistoryMessage =
       ok: boolean;
       remove: Float32Array;
       restore: Float32Array;
+      /** Same current losses as roadPreview (0079); keyId asks for confirmation. */
+      clearance?: Float32Array;
+      keyId?: number;
       revision: number;
     };

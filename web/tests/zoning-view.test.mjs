@@ -20,6 +20,20 @@ test('zone colors and lot lines start hidden, even when new snapshots arrive', (
   assert.equal(lots.geometry.getAttribute('position').count, 8);
 });
 
+test('a zoned lot is tinted to its edges, once, and only while zoning shows', () => {
+  const overlay = new ZoneOverlay();
+  overlay.setZones(new Uint8Array([1, 3]), [0, 0, 10, 2, 1]);
+  overlay.setLots(new Float32Array([0, 4, 0, 0, 10, 0, 10, 10, 0, 10, 3, 20, 0, 30, 0, 20, 10]));
+  overlay.setColors(new Uint8Array([0, 3]), new Uint8Array([1, 1, 0]));
+  assert.deepEqual([...overlay.group.children[0].material.map.image.data], [0, 3]);
+  const fills = () => overlay.group.children.find((c) => c.isMesh && !c.material.map && c.visible);
+  assert.equal(fills(), undefined);
+  overlay.setVisible(true);
+  assert.equal(fills().geometry.getAttribute('position').count, 6, 'the square lot alone');
+  overlay.setVisible(false);
+  assert.equal(fills(), undefined);
+});
+
 test('every zoning brush, including unzone, shows zoning; leaving the tool hides it', async () => {
   const t = await tools();
   const visible = () => t.previews.findLast((p) => p.type === 'zoningVisible')?.visible;

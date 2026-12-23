@@ -83,6 +83,7 @@ fn cells(w: &World, runs: &[f32]) -> BTreeSet<(u32, u8)> {
 fn sweep_as_shown(w: &mut World, pick: Pick, path: &Path, zone: Zone) -> [Vec<f32>; 5] {
     let shown = preview(w, pick, path, zone);
     let before = w.zones.cells.clone();
+    let seen = w.visible_zones();
     let stood: Vec<u32> = w.buildings.active_buildings().collect();
     let closed: BTreeSet<u32> = (stood.iter().copied())
         .filter(|&b| w.building_closing(b))
@@ -93,7 +94,16 @@ fn sweep_as_shown(w: &mut World, pick: Pick, path: &Path, zone: Zone) -> [Vec<f3
         .filter(|&c| before[c as usize] != w.zones.cells[c as usize])
         .map(|c| (c, before[c as usize]))
         .collect();
-    assert_eq!(changed, cells(w, &shown[1]));
+    let told = cells(w, &shown[1]);
+    assert!(told.is_subset(&changed));
+    assert!(told.iter().all(|&(c, zone)| seen[c as usize] == zone));
+    // The rest is paint under a road, which nobody sees (ADR 0079).
+    let now = w.visible_zones();
+    for &(c, _) in changed.difference(&told) {
+        assert_eq!(now[c as usize], 0);
+        let (x, y) = w.zones.centre(c);
+        assert!(road_dist(w, x, y) < 20.0);
+    }
     let foot = |b: u32| -> Vec<f32> {
         let ring = w.buildings.footprint(b).iter();
         ring.flat_map(|p| [p.0, p.1]).collect()
@@ -354,6 +364,58 @@ fn filling_the_middle_of_a_deep_block_shows_the_alley_and_what_it_demolishes() {
     let shown = sweep_as_shown(&mut w, Pick::Block, &[(150., 120.)], Zone::ResidentialLow);
     assert!(!shown[4].is_empty(), "a road is cut through");
     assert!(!shown[3].is_empty(), "homes in its way go at once");
+}
+
+#[test]
+fn ground_a_widened_road_took_is_not_shown_and_lots_carry_their_own_colour() {
+    let mut w = empty();
+    rect(&mut w, 0., -3., 200., 80.);
+    assert!(sweep(
+        &mut w,
+        Pick::Side,
+        &[(100., 12.)],
+        Zone::CommercialLow
+    ));
+    let lots = w.lots.version;
+    let shown = preview(&mut w, Pick::Side, &[(100., 12.)], Zone::ResidentialLow);
+    let class = RoadClass::Main;
+    assert!(w.apply(Command::SetRoadClass {
+        x: 100.,
+        y: -3.,
+        class
+    }));
+    assert_ne!(w.lots.version, lots, "the lots' outlines moved back");
+    let wide = sweep_as_shown(&mut w, Pick::Side, &[(100., 20.)], Zone::ResidentialLow);
+    let low = |list: &[f32]| {
+        let ys = rings(list)
+            .into_iter()
+            .flat_map(|r| r.chunks(2).map(|p| p[1]));
+        ys.fold(f32::MAX, f32::min)
+    };
+    assert_eq!(low(&wide[0]) - low(&shown[0]), 2.0, "off the road");
+    assert!(cells(&w, &wide[1]).len() < cells(&w, &shown[1]).len());
+
+    let zones = w.lot_zones();
+    assert_eq!(zones.len(), w.lots.active_lots().count());
+    assert!(zones.iter().all(|&z| z == Zone::ResidentialLow as u8));
+    // Cells are square, so none is drawn where a lot ends at bare ground; with both sides
+    // zoned they fill what the outlines leave open.
+    let bare = |w: &World| {
+        let loose = w.loose_zones();
+        let own = w.lots.active_lots().flat_map(|l| w.lots.cells(l));
+        own.filter(|&&c| w.zones.centre(c).1 > 32.0 && loose[c as usize] == 0)
+            .count()
+    };
+    assert!(bare(&w) > 0);
+    assert!(sweep(
+        &mut w,
+        Pick::Side,
+        &[(100., 68.)],
+        Zone::CommercialLow
+    ));
+    let mid: Vec<u32> = w.zones.cells_in([40., 32., 160., 48.]).collect();
+    let loose = w.loose_zones();
+    assert!(mid.iter().all(|&c| loose[c as usize] != 0));
 }
 
 #[test]

@@ -18,3 +18,38 @@ export function previewZones(sim: Sim | undefined, msg: Preview, post: Post) {
   const buffers = Object.values(lists).map((l) => l.buffer);
   post({ type: 'zonePreview', revision: msg.revision, ...lists }, buffers);
 }
+
+/** Sends the zone grid, the lots and their colours when they change. */
+export class ZoneSender {
+  private readonly post: Post;
+  private zones = -1;
+  private lots = -1;
+
+  constructor(post: Post) {
+    this.post = post;
+  }
+
+  /** Another city: send everything again. */
+  reset() {
+    this.zones = this.lots = -1;
+  }
+
+  sendIfChanged(s: Sim) {
+    const [zones, lots] = [s.zones_version(), s.lots_version()];
+    const [zonesNew, lotsNew] = [zones !== this.zones, lots !== this.lots];
+    if (!zonesNew && !lotsNew) return;
+    this.zones = zones;
+    this.lots = lots;
+    if (zonesNew) {
+      const cells = s.zone_cells();
+      const [x0, y0, cell, cols, rows] = s.zone_layout();
+      this.post({ type: 'zones', cells, layout: [x0, y0, cell, cols, rows] }, [cells.buffer]);
+    }
+    if (lotsNew) {
+      const rings = s.lot_outlines();
+      this.post({ type: 'lots', rings }, [rings.buffer]);
+    }
+    const [loose, ofLots] = [s.loose_zones(), s.lot_zones()];
+    this.post({ type: 'zoneColors', loose, lots: ofLots }, [loose.buffer, ofLots.buffer]);
+  }
+}

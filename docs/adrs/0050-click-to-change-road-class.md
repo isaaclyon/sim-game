@@ -1,6 +1,6 @@
 # 0050. Clicking a road changes its class
 
-- Status: Accepted; implemented
+- Status: Widening superseded by [0079](0079-wider-roads.md); otherwise accepted and implemented
 - Date: 2026-11-06
 - Extends: [0048](0048-drawing-over-roads-changes-their-class.md)
 

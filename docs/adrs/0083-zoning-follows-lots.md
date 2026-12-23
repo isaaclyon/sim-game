@@ -29,6 +29,10 @@ owner wanted drags that snap to blocks, and blocks that are half shops, half hom
 - **`area` stays, as a rectangle of cells.** It is the only way to zone land that no streets enclose yet.
 - **The preview runs the same selection as the command** and lists the ground that changes with its zone now,
   buildings that would close (ADR 0023), roads that would be cut and buildings those would demolish.
+- **Zoned land is coloured by lot outline**, with the colour of the paint, whatever stands there. Grid cells show
+  only where there is no zoned lot, and never where they would stick out of a lot over unzoned ground.
+- **Ground a wider road took** (ADR 0079) is left out of the preview. Its paint is still set, so it matches
+  its lot if the road narrows again.
 - `PaintZone` and `FillBlock` stay for saved command logs and tests. The page no longer sends them.
 
 ## Consequences

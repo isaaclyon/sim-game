@@ -4,8 +4,7 @@
 // The sim decides all of it.
 import * as THREE from 'three';
 import { mesh, Triangles } from './overlay-mesh.ts';
-import { Zone } from './protocol.ts';
-import type { ZonePreview } from './zone-tool.ts';
+import { Zone, type ZonePreview } from './protocol.ts';
 
 /** Bright versions of the zone colours, which must stand out over the plain tints. */
 const COLORS: Record<number, THREE.Color> = Object.fromEntries(

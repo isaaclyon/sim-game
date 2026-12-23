@@ -1,6 +1,6 @@
 # 0040. Straight roads that meet end to end in a line become one road
 
-- Status: Accepted
+- Status: Join scope superseded by [0079](0079-wider-roads.md); otherwise accepted
 - Date: 2026-11-04
 
 ## Context

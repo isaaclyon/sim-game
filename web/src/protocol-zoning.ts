@@ -21,7 +21,13 @@ export type ZoningCommand =
   /** Asks what `sweepZone` would change. Answered with `zonePreview`. */
   | { type: 'previewZones'; pick: ZonePick; path: number[]; zone: Zone; revision: number };
 
-export type ZoningMessage = {
+export type ZoningMessage =
+  | ZonePreview
+  /** What to colour as zoned, after `zones` or `lots` changed: a `Zone` per lot, in the order of
+   * `lots`, and the `zones` cells to colour where no zoned lot is. */
+  | { type: 'zoneColors'; loose: Uint8Array; lots: Uint8Array };
+
+export type ZonePreview = {
   type: 'zonePreview';
   revision: number;
   /** `[n, x0, y0, …]` per block, strip, lot or area picked. */

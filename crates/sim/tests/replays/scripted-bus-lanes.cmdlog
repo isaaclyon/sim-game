@@ -22,4 +22,4 @@ grid 6 4
 4000 class 540 121 buslanes
 6000 road 600 120 720 120 buslanes
 end 12000
-expect hash 576e5e123c9d3acd population 52 buildings 28 trips 42
+expect hash f6bb6b03e78c79e5 population 52 buildings 28 trips 42
