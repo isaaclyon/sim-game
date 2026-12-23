@@ -75,7 +75,7 @@ test('a category opens its items without starting a tool; an item starts one', a
   assert.equal(el['build-options'].hidden, true);
   t.build('apartments');
   assert.ok(pressed(t, 'apartments'));
-  assert.match(el['build-hint'].textContent, /Click a block/);
+  assert.match(el['build-hint'].textContent, /whole blocks/);
   t.build('apartments');
   assert.ok(pressed(t, 'apartments'), 'picking the item in use carries on with it');
   assert.equal(el['items-zones'].hidden, true, 'its board folded');

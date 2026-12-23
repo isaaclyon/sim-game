@@ -18,6 +18,7 @@ mod schools;
 mod town;
 mod transit;
 mod utilities;
+mod zoning;
 
 #[wasm_bindgen]
 pub struct Sim {
@@ -199,12 +200,6 @@ impl Sim {
             return false;
         };
         self.apply(Command::FillBlock { x, y, zone })
-    }
-
-    /// `[x, y]` per outline sample of the block containing `(x, y)`, or empty outside every block.
-    pub fn block_preview(&mut self, x: f32, y: f32) -> Vec<f32> {
-        self.world.write_block_preview(x, y, &mut self.buf);
-        self.buf.clone()
     }
 
     pub fn lots_version(&self) -> u32 {

@@ -1,6 +1,6 @@
 //! Snapshots and previews the frontend draws, and the determinism hash.
 
-use super::{SNAPSHOT_STRIDE, World};
+use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::geometry::Shape;
 use crate::road::{RoadClass, RoadId};
@@ -8,6 +8,11 @@ use crate::snap::{self, Join};
 
 /// Signal heads stand this far right of the road centreline, metres.
 const SIGNAL_OFFSET: f32 = 6.0;
+
+/// Floats per agent in `write_agent_snapshot`.
+pub const SNAPSHOT_STRIDE: usize = 5;
+/// Floats per signalised approach in `write_signal_snapshot`.
+pub const SIGNAL_STRIDE: usize = 4;
 
 impl World {
     /// Writes `[x, y, heading, speed_ratio, kind]` per agent, indexed by agent id so the

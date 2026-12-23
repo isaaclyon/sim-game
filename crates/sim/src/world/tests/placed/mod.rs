@@ -2,6 +2,7 @@
 mod designs;
 mod history;
 mod random;
+mod zoning;
 use super::*;
 use crate::geometry::{Point, Shape};
 use crate::guide::CONTINUE;

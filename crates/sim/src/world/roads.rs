@@ -193,27 +193,8 @@ impl World {
         Some(lots)
     }
 
-    /// Adds the roads `snap::plan` makes of `shape`, pushing the roads it splits onto `split`.
-    /// Roads it follows keep their class. Returns the area it changed. The caller syncs the
-    /// network and removes affected cars.
-    pub(super) fn add_road(
-        &mut self,
-        shape: Shape,
-        class: RoadClass,
-        split: &mut Vec<RoadId>,
-    ) -> Option<Rect> {
-        let plan = snap::plan(&self.roads, shape, None)?;
-        if !self.in_the_way(&plan, class).is_empty() {
-            return None;
-        }
-        // Nobody asked for the roads zoning adds, so they never cost a bridge.
-        if self.land.refuses(&self.roads, &plan).is_some() || self.land.bridged(&self.roads, &plan)
-        {
-            return None;
-        }
-        Some(self.add_plan(plan, class, split))
-    }
-
+    /// Adds a plan's roads, pushing the ones it splits onto `split`. Returns the area it
+    /// changed. The caller syncs the network and removes affected cars.
     fn add_plan(&mut self, plan: snap::Plan, class: RoadClass, split: &mut Vec<RoadId>) -> Rect {
         let junctions = &mut self.junctions;
         snap::apply(&mut self.roads, &plan, class, |road, rest| {

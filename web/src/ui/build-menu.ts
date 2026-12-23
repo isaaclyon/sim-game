@@ -3,7 +3,7 @@
 // as many items as that list grows to. It owns which button is selected; the tools keep their
 // canvas handling and sim commands, and report what is in use through `show`.
 
-import { Era, type Prices } from '../protocol';
+import { Era, type Prices, ZonePick } from '../protocol';
 import {
   type Category,
   type Item,
@@ -33,6 +33,7 @@ export interface Selection {
   snap: number;
   /** The grid's block size in metres. */
   gridCell: number;
+  zonePick: ZonePick;
 }
 
 export interface MenuActions {
@@ -68,7 +69,13 @@ export class BuildMenu {
   /** The open category. Its board shows while `unfolded`, else its tool's strip. */
   private open: string | null = null;
   private unfolded = false;
-  private selection: Selection = { tool: null, roadMode: null, snap: 0, gridCell: 0 };
+  private selection: Selection = {
+    tool: null,
+    roadMode: null,
+    snap: 0,
+    gridCell: 0,
+    zonePick: ZonePick.Block,
+  };
   private readonly categories: Category[];
   private readonly bulldoze: Item;
   private readonly actions: MenuActions;

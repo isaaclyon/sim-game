@@ -6,7 +6,6 @@ import {
   type Price,
   type Prices,
   RoadClass,
-  Zone,
 } from '../protocol';
 import { designOf, isDesign, lookOf } from '../road-designs';
 import { BUS_HINT } from './bus-buttons';
@@ -162,13 +161,6 @@ export function roadHelp(
     refused ? news[refused] : (quote?.around ?? changeText(quote, road)),
     `${STAGES[stage]} Shift places freely.`,
   ];
-}
-
-/** How to use the zone brushes. */
-export function zoneHelp(zone: Zone) {
-  return zone === Zone.None
-    ? 'Click a block or drag a rectangle to remove zoning.'
-    : 'Click a block to fill it, or drag a rectangle.';
 }
 
 /** Dollars with cents only where there are any: `$4`, `$0.04`. */

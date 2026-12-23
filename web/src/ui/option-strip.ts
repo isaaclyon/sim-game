@@ -28,6 +28,7 @@ function optionOn(o: Option, s: Selection) {
   const a = o.action;
   if (a.kind === 'roadMode') return s.roadMode === a.mode;
   if (a.kind === 'gridCell') return s.gridCell === a.cell;
+  if (a.kind === 'zonePick') return s.zonePick === a.pick;
   return (s.snap & a.flag) !== 0;
 }
 

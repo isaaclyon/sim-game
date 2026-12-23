@@ -96,6 +96,7 @@ export function plainName({ main, strips }: Layout): string {
     strips.filter((s) => s.kind <= StripKind.Bus && s.back === back).length;
   const has = (kind: StripKind) => strips.some((s) => s.kind === kind);
   const [on, back] = [lanes(false), lanes(true)];
+  if (!on && !back) return main ? 'New main road' : 'New street';
   const ways = on && back ? `${on}+${back}` : `one-way ${on + back}`;
   const extra = has(StripKind.Bus)
     ? ', bus'

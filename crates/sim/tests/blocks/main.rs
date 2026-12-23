@@ -1,10 +1,12 @@
 //! Blocks, block fill, lots and alleys (ADR 0016).
 
 mod alleys;
+mod designs;
 mod fill;
 mod industrial;
 mod lots;
 mod residential;
+mod sweep;
 
 use std::collections::BTreeSet;
 

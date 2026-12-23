@@ -90,17 +90,13 @@ pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
+pub use snapshot::{SIGNAL_STRIDE, SNAPSHOT_STRIDE};
 pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PARK, SITE_PRIMARY,
     SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
-
-/// Floats per agent in `write_agent_snapshot`.
-pub const SNAPSHOT_STRIDE: usize = 5;
-/// Floats per signalised approach in `write_signal_snapshot`.
-pub const SIGNAL_STRIDE: usize = 4;
 
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
 pub struct Stats {
@@ -405,6 +401,7 @@ impl World {
                 zone,
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
+            Command::ZoneSweep { pick, path, zone } => self.zone_sweep(pick, &path, zone),
             Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceVia { line, x, y } => self.place_via(line, x, y),

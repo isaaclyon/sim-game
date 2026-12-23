@@ -19,6 +19,7 @@ import type {
 } from './protocol-services.ts';
 import type { TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
+import type { ZoningCommand, ZoningMessage } from './protocol-zoning.ts';
 
 export * from './protocol-designs.ts';
 export * from './protocol-history.ts';
@@ -28,6 +29,7 @@ export * from './protocol-overlays.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
+export * from './protocol-zoning.ts';
 
 export type ToWorker =
   | DesignCommand
@@ -109,8 +111,7 @@ export type ToWorker =
   | { type: 'paintZone'; ax: number; ay: number; bx: number; by: number; zone: Zone }
   /** Zones every cell of the block (land enclosed by roads) containing the point (ADR 0016). */
   | { type: 'fillBlock'; x: number; y: number; zone: Zone }
-  /** Asks for the outline of the block containing the point. Answered with `blockPreview`. */
-  | { type: 'previewBlock'; x: number; y: number; revision: number }
+  | ZoningCommand
   | { type: 'previewBulldoze'; x: number; y: number; revision: number }
   /**
    * Asks how a road of `class` being drawn would be guided, built and charged (ADR 0036,
@@ -426,8 +427,7 @@ export type FromWorker =
   | OverlayMessage
   | TownMessage
   | TransitMessage
-  /** `[x, y]` per outline sample of the block under the cursor, closed; empty outside blocks. */
-  | { type: 'blockPreview'; outline: Float32Array; revision: number }
+  | ZoningMessage
   /** `end` is the built road's guided end, where a chained road starts; null when refused. */
   | {
       type: 'buildResult';

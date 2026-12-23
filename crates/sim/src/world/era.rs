@@ -45,9 +45,9 @@ impl World {
             | Command::BuildCurve { class, .. }
             | Command::BuildGrid { class, .. }
             | Command::SetRoadClass { class, .. } => self.allows_road(class),
-            Command::PaintZone { zone, .. } | Command::FillBlock { zone, .. } => {
-                self.allows_zone(zone)
-            }
+            Command::PaintZone { zone, .. }
+            | Command::FillBlock { zone, .. }
+            | Command::ZoneSweep { zone, .. } => self.allows_zone(zone),
             Command::PlacePlant { kind, .. } => self.allows_plant(kind),
             Command::DefineRoad { .. } => self.era >= Era::Town,
             Command::StartLoop { .. } | Command::PlaceStop { .. } | Command::PlaceVia { .. } => {

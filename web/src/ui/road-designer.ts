@@ -25,6 +25,7 @@ import {
   STRIP_NAMES,
   sameLayout,
 } from './design-edits';
+import { ADD_TIPS, stripButton } from './design-strip';
 import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
@@ -44,14 +45,6 @@ export interface DesignerActions {
   opened(): void;
 }
 
-const ADD_TIPS = [
-  'For cars, buses and trucks.',
-  'Only buses and fire trucks use it.\n− Cars keep the other lane',
-  'Riders keep out of the way of cars.\n+ More people cycle',
-  'A row of trees in a bed between lanes, or along the edge.\n+ Soak up noise and make land worth more\n− Take room',
-  'A low island. It changes only how the road looks.',
-  'A concrete wall. It changes only how the road looks.',
-];
 /** Decimetres one press of narrower or wider changes. */
 const STEP = 2;
 const NAME_MAX = 24;
@@ -82,9 +75,14 @@ export class RoadDesigner {
   private readonly fault = h('p', { class: 'warning', role: 'status', hidden: true });
   private readonly save = h('button', { type: 'button', id: 'design-save', class: 'primary' });
   private readonly forget = h('button', { type: 'button', id: 'design-forget', hidden: true });
+  private readonly back = h('button', { type: 'button', id: 'design-back', hidden: true });
   private presets: [RoadClass, Layout][] = [];
   private widths: Uint8Array = new Uint8Array();
   private layout: Layout = { main: false, strips: [] };
+  /** The lanes and name the last “Start from” replaced. */
+  private replaced: { layout: Layout; name: string } | null = null;
+  /** The name a design brought along; any other is the player's own and stays. */
+  private lent = '';
   private selected: number | null = null;
   private quote: DesignQuote | null = null;
   private revision = 0;
@@ -109,6 +107,12 @@ export class RoadDesigner {
       tooltip('Save and draw', 'Puts it on the road board and starts drawing.', 'Enter'),
     );
     this.save.onclick = () => this.keep();
+    this.name.onkeydown = (e) => {
+      if (e.key === 'Enter' && !e.isComposing) this.keep();
+    };
+    this.back.append('Put back');
+    setTip(this.back, tooltip('Put back', 'Your lanes from before you started again.', 'Ctrl+Z'));
+    this.back.onclick = () => this.putBack();
     this.forget.append('Take off the board');
     setTip(this.forget, tooltip('Take off the board', 'Roads built to it stay as they are.'));
     this.forget.onclick = () => this.forgetIt();
@@ -137,7 +141,7 @@ export class RoadDesigner {
       h(
         'div',
         { class: 'body' },
-        h('div', { class: 'row' }, h('span', {}, 'Start from'), this.starts),
+        h('div', { class: 'row' }, h('span', {}, 'Start from'), this.starts, this.back),
         this.road,
         this.width,
         this.picked,
@@ -193,13 +197,15 @@ export class RoadDesigner {
       this.widths = msg.widths;
       this.close();
       this.layout = { main: false, strips: [] };
-      this.name.value = '';
+      this.replaced = null;
+      this.name.value = this.lent = '';
     } else if (msg.type === 'designQuote') {
       if (msg.revision !== this.revision) return true;
       this.quote = msg.quote;
       this.judge();
     } else if (msg.type === 'designSaved') {
       if (msg.class === null) return true;
+      this.replaced = null;
       this.close();
       this.actions.draw(msg.class);
     } else return false;
@@ -226,9 +232,30 @@ export class RoadDesigner {
   }
 
   private start({ main, strips }: Layout, name = '') {
+    const { layout } = this;
+    if (layout.strips.length && !sameLayout(layout, { main, strips }))
+      this.replaced = { layout, name: this.name.value };
+    if (this.name.value.trim() === this.lent) this.name.value = this.lent = name;
     this.selected = null;
-    this.name.value = name;
     this.change({ main, strips });
+  }
+
+  private putBack() {
+    const { replaced } = this;
+    if (!replaced) return;
+    this.replaced = null;
+    this.name.value = replaced.name;
+    this.selected = null;
+    this.change(replaced.layout);
+  }
+
+  /** Ctrl+Z and Ctrl+Y while the screen is open: they never reach the roads in town. */
+  undoKey(e: KeyboardEvent): boolean {
+    const key = e.key.toLowerCase();
+    if (!this.isOpen || !(e.ctrlKey || e.metaKey) || (key !== 'z' && key !== 'y')) return false;
+    if (key === 'z' && !e.shiftKey) this.putBack();
+    e.preventDefault?.();
+    return true;
   }
 
   private change(layout: Layout) {
@@ -335,7 +362,7 @@ export class RoadDesigner {
     const kerb = () =>
       h('div', { class: 'walk', 'aria-hidden': 'true' }, h('span', {}, 'Pavement'));
     const focused = this.road.contains(document.activeElement);
-    const buttons = strips.map((s, i) => this.strip(s, i));
+    const buttons = strips.map((_, i) => this.strip(i));
     const total = strips.reduce((sum, s) => sum + s.width, 0);
     const kerbs = [kerb(), kerb()];
     this.road.replaceChildren(kerbs[0], ...buttons, kerbs[1]);
@@ -347,27 +374,11 @@ export class RoadDesigner {
       press(b as HTMLElement, main === (i === 1));
     this.showPicked();
     this.forget.hidden = !this.mine;
+    this.back.hidden = !this.replaced;
   }
 
-  private strip(s: Strip, i: number) {
-    const name = STRIP_NAMES[s.kind];
-    const way = divides(s.kind) ? '' : s.back ? '↓' : '↑';
-    const before = this.layout.strips[i - 1];
-    const parted = way && before && !divides(before.kind);
-    const line = !parted ? '' : before.back !== s.back ? ' meets' : ' beside';
-    const said = way && (s.back ? ', towards you' : ', away');
-    const b = h(
-      'button',
-      {
-        type: 'button',
-        class: `strip kind-${name.toLowerCase()}${line}`,
-        'aria-label': `${name}${said}, ${s.width / 10} m`,
-        style: `flex-grow: ${s.width}`,
-      },
-      h('b', { 'aria-hidden': 'true' }, way),
-      h('span', { 'aria-hidden': 'true' }, name),
-      h('small', { 'aria-hidden': 'true' }, `${s.width / 10} m`),
-    );
+  private strip(i: number) {
+    const b = stripButton(this.layout.strips, i);
     press(b, i === this.selected);
     b.onfocus = () => this.pick(i);
     b.onclick = () => this.pick(i);

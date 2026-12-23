@@ -164,9 +164,14 @@ impl Lots {
 
     /// The most common zone among the lot's cells; ties go to the lower zone value.
     pub fn zone(&self, lot: LotId, grid: &ZoneGrid) -> Zone {
+        self.zone_by(lot, |c| grid.zone(c))
+    }
+
+    /// `zone`, were its cells zoned as `zone_of` says.
+    pub(crate) fn zone_by(&self, lot: LotId, zone_of: impl Fn(u32) -> Zone) -> Zone {
         let mut counts = [0u32; Zone::BYTES];
         for &c in self.cells(lot) {
-            counts[grid.zone(c) as usize] += 1;
+            counts[zone_of(c) as usize] += 1;
         }
         let best = (0..counts.len()).fold(0, |b, z| if counts[z] > counts[b] { z } else { b });
         Zone::from_u8(best as u8).unwrap_or(Zone::None)

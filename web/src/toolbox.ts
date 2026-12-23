@@ -6,7 +6,15 @@
 // (ADR 0059).
 import { FireTools } from './fire-tools';
 import { PowerTools, WATER_TOOLS } from './power-tools';
-import { Era, type Prices, RoadClass, type ToWorker, type WaterKind, Zone } from './protocol';
+import {
+  Era,
+  type Prices,
+  RoadClass,
+  type ToWorker,
+  type WaterKind,
+  Zone,
+  type ZonePreview,
+} from './protocol';
 import type { Renderer } from './renderer';
 import { RoadTool } from './road-tool';
 import { SchoolTools } from './school-tools';
@@ -14,9 +22,10 @@ import { StopTools } from './stop-tools';
 import { type Selection, sameTool } from './ui/build-menu';
 import { CATEGORIES, type OptionAction, type RoadMode, type Tool } from './ui/catalog';
 import type { HintLine } from './ui/hint-line';
-import { lockedText, zoneHelp } from './ui/hints';
+import { lockedText } from './ui/hints';
 import { unlockEra } from './ui/unlocks';
 import type { Views } from './ui/views';
+import { zoneHelp, zoneNews, zoneRefusal } from './ui/zone-words';
 import { ZoneTool } from './zone-tool';
 
 export class Toolbox {
@@ -57,6 +66,7 @@ export class Toolbox {
     this.changed = changed;
     this.roads = new RoadTool(send, renderer, { help: el.hint, readout: el.readout });
     this.zoning = new ZoneTool(send, renderer);
+    this.zoning.onPreview = (preview) => this.sayZoning(preview);
     this.power = new PowerTools(send, renderer, el, () => this.use(null));
     this.fire = new FireTools(send, renderer, el.hint, () => this.use(null));
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
@@ -92,7 +102,7 @@ export class Toolbox {
                       ? { kind: 'stop' }
                       : null;
     const roadMode = roads.roadMode ? this.shape : null;
-    return { tool, roadMode, snap: roads.snaps, gridCell: roads.cell };
+    return { tool, roadMode, snap: roads.snaps, gridCell: roads.cell, zonePick: zoning.pick };
   }
 
   /** Whether the city's era has not unlocked `tool` yet. */
@@ -150,7 +160,7 @@ export class Toolbox {
     } else if (tool?.kind === 'bulldoze') this.roads.setMode('bulldoze');
     else if (tool?.kind === 'zone') {
       this.zoning.set(tool.zone);
-      this.hint.say('', zoneHelp(tool.zone));
+      this.sayZoning(null);
     } else if (tool?.kind === 'plant') this.power.set(tool.plant);
     else if (tool?.kind === 'line') this.power.set('line');
     else if (tool?.kind === 'water') this.power.set(WATER_TOOLS[tool.water]);
@@ -177,9 +187,9 @@ export class Toolbox {
     if (this.power.tool) this.power.set(this.power.tool);
   }
 
-  /** Esc: puts the tool in use away; false if none was. */
+  /** Esc: drops a zoning drag, or puts the tool in use away; false if none was. */
   cancel(): boolean {
-    if (this.stops.finish()) return true;
+    if (this.stops.finish() || this.zoning.cancelDrag()) return true;
     if (!this.active) {
       if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.
@@ -198,13 +208,28 @@ export class Toolbox {
     else if (action.kind === 'gridCell') {
       this.roads.setCell(action.cell);
       this.setShape('grid');
+    } else if (action.kind === 'zonePick') {
+      this.zoning.setPick(action.pick);
+      this.pickChanged();
     } else {
       this.roads.toggleSnap(action.flag);
       this.changed();
     }
   }
 
-  /** The tool keys: R, V, B, M, Z, X, J, C, U, G, L and H. False for any other key. */
+  private pickChanged() {
+    this.sayZoning(null);
+    this.changed();
+  }
+
+  private sayZoning(preview: ZonePreview | null) {
+    const { zone, pick, refused, full } = this.zoning;
+    if (zone === null) return;
+    const news = zoneRefusal(refused, full) || zoneNews(preview, zone, pick);
+    this.hint.say(news, zoneHelp(zone, pick));
+  }
+
+  /** The tool keys: R, V, B, M, Z, X, J, C, U, K, G, L and H. False for any other key. */
   key(key: string): boolean {
     const k = key.toLowerCase();
     const toggle = (mode: RoadMode) =>
@@ -218,7 +243,10 @@ export class Toolbox {
     else if (k === 'j') this.zoneKey(Zone.Office);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
-    else if (k === 'g') {
+    else if (k === 'k' && this.zoning.zone !== null) {
+      this.zoning.nextPick();
+      this.pickChanged();
+    } else if (k === 'g') {
       const plant = this.power.nextPlant();
       this.use(plant === null ? null : { kind: 'plant', plant });
     } else if (k === 'l') this.use(this.power.tool === 'line' ? null : { kind: 'line' });
