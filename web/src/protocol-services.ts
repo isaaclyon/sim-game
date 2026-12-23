@@ -53,10 +53,11 @@ export interface PlantPrice extends Price {
   fuel: number;
 }
 
-/** Prices of what the build menu sells besides roads, which are quoted while drawn. */
 /** Public spaces (ADR 0082), by sim ParkKind. */
 export const ParkKind = { Pocket: 0, Park: 1, Plaza: 2, Playground: 3 } as const;
 export type ParkKind = (typeof ParkKind)[keyof typeof ParkKind];
+
+/** Prices of what the build menu sells besides roads, which are quoted while drawn. */
 export interface Prices {
   parks: (Price & { open: number; close: number; visitors: number })[];
   /** By `PlantKind`. */
@@ -108,10 +109,11 @@ export type PlantCommand =
   /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
   | { type: 'inspectPlant'; x: number; y: number; selection: number };
 
-/** School commands, part of `ToWorker` (ADR 0055). */
+/** Public spaces snap beside a road. Like schools they clear ordinary buildings. */
 export type ParkCommand =
   | { type: 'placePark'; kind: ParkKind; x: number; y: number }
   | { type: 'previewPark'; kind: ParkKind; x: number; y: number; revision: number };
+/** School commands, part of `ToWorker` (ADR 0055). */
 export type SchoolCommand =
   /** Places a primary or high school beside the nearest road, facing it. Refused away from
    * roads, over roads, plants, pumps, towers, stations and schools, and when the city cannot
@@ -263,9 +265,9 @@ export type ServiceMessage =
    * 8 = high school, which the page draws from this message instead.
    */
   | { type: 'schools'; schools: Float32Array }
-  /** [kind,x,y,half,frontX,frontY] per public space, sent on edits (ADR 0082). */
+  /** [kind,x,y,half,frontX,frontY] per public space with parallel stable building IDs (ADR 0082). */
   | { type: 'parks'; parks: Float32Array; ids: Uint32Array }
-  /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 blocked, 5 too dear. */
+  /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 hits road, 5 too dear, 6 occupied. */
   | { type: 'parkPreview'; reason: number; outline: Float32Array; revision: number }
   /** `outline` is the closed `[x, y]` site a school asked about would take, beside its road,
    * empty where no road is in reach; `ok` and `affordable` as for `waterPreview`. */

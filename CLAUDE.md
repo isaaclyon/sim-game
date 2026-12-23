@@ -186,6 +186,12 @@ report a small bug than wait for a polished one.
   every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order. `inspectPlant` selects
   the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
+- Public spaces (ADR 0082): `placePark`/`previewPark` take `kind` (0 pocket park, 1 park, 2 plaza,
+  3 playground) and a point; command logs use `park x y pocket|park|plaza|playground`. `parks`
+  sends `[kind, x, y, half_size, front_x, front_y]` and parallel stable building `ids` on edits.
+  Like schools they have a service building (zone 12, never painted), drawn from `parks` instead;
+  `parkPreview` carries a closed site and refusal `reason`. `Sim.park_facts` gives cost, upkeep,
+  opening and closing hours and nominal capacity per kind. `Site` bit 1024 = nearby public space.
 - Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
   `via: true` adds a pass-through point instead (`stop x y line` or `via x y line` in logs).
   New lines start with `stop x y line loop` and serve each stop once per round. Older lines

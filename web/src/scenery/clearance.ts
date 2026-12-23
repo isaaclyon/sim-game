@@ -11,9 +11,23 @@ const key = (x: number, y: number) => x * 0x100000 + y;
 export class Clearance {
   private readonly roads = new Map<number, number[]>();
   // Both scenery layers read the same immutable snapshots and spatial index.
+  private parkBuckets = new Map<number, number[]>();
   private parks: Float32Array = new Float32Array();
   setParks(data: Float32Array) {
     this.parks = data;
+    this.parkBuckets.clear();
+    for (let i = 0; i < data.length; i += 6) {
+      const cx = data[i + 1],
+        cy = data[i + 2],
+        r = Math.SQRT2 * (data[i + 3] + 1);
+      for (let x = Math.floor((cx - r) / BUCKET); x <= Math.floor((cx + r) / BUCKET); x++)
+        for (let y = Math.floor((cy - r) / BUCKET); y <= Math.floor((cy + r) / BUCKET); y++) {
+          const k = key(x, y),
+            bucket = this.parkBuckets.get(k);
+          if (bucket) bucket.push(i);
+          else this.parkBuckets.set(k, [i]);
+        }
+    }
     this.version++;
   }
   private roadsVersion = 0;
@@ -194,14 +208,16 @@ export class Clearance {
 
   inLot(x: number, y: number): boolean {
     const p = this.parks;
-    for (let i = 0; i < p.length; i += 6) {
-      const dx = x - p[i + 1],
-        dy = y - p[i + 2],
-        fx = p[i + 4],
-        fy = p[i + 5];
-      if (Math.max(Math.abs(dx * fx + dy * fy), Math.abs(dx * fy - dy * fx)) < p[i + 3] + 1)
-        return true;
-    }
+    const nearby = this.parkBuckets.get(key(Math.floor(x / BUCKET), Math.floor(y / BUCKET)));
+    if (nearby)
+      for (const i of nearby) {
+        const dx = x - p[i + 1],
+          dy = y - p[i + 2],
+          fx = p[i + 4],
+          fy = p[i + 5];
+        if (Math.max(Math.abs(dx * fx + dy * fy), Math.abs(dx * fy - dy * fx)) < p[i + 3] + 1)
+          return true;
+      }
     return this.lotAt(x, y) >= 0;
   }
 

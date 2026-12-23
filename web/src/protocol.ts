@@ -430,7 +430,7 @@ export type FromWorker =
    * `[zone, height, roof, front, era, n, x0, y0, …]` per active building, packed in building ID
    * order, not indexed by ID. Height is metres; n is the footprint point count,
    * counter-clockwise, without a repeated closing point. Zone is the original use, not the
-   * repainted zone. Roof is a stable palette index (0–3 for industry; 0 for other uses).
+   * repainted zone. Zone 12 is drawn from `parks` (ADR 0082). Roof is a stable palette index (0–3 for industry; 0 for other uses).
    * Front is the footprint edge, from point `front` to the next, facing the lot's road (ADR 0027).
    * Era is the `Era` the building went up in, kept for life; it picks the look (ADR 0059).
    * Closing buildings stay until they empty out (ADR 0023). `ids` contains the stable ID

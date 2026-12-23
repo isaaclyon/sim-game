@@ -62,10 +62,13 @@ pub struct Parks {
     pub version: u32,
     #[serde(skip)]
     walk: Walk,
+    #[serde(skip)]
+    boost: Vec<f32>,
 }
 #[derive(Default)]
 struct Walk {
     key: Option<(u32, u32)>,
+    road: Vec<Option<crate::road::RoadId>>,
     any: Vec<f32>,
     play: Vec<f32>,
 }
@@ -145,7 +148,10 @@ impl World {
         if !self.parks.active[i] {
             return None;
         }
-        let (road, _) = self.roadside_access(self.parks.footprint(i))?;
+        let road = self.parks.walk.road.get(i).copied()??;
+        if !self.roads.is_road_active(road) {
+            return None;
+        }
         Some((road, self.building_front(b)))
     }
     fn park_site(&self, kind: ParkKind, x: f32, y: f32) -> Option<Footprint> {
@@ -158,17 +164,22 @@ impl World {
         })
     }
     fn park_refusal(&self, at: Footprint, kind: ParkKind) -> u8 {
+        if self.spot_fits(at, true) {
+            return if self.can_afford(kind.price().0) {
+                0
+            } else {
+                5
+            };
+        }
         let ring = at.ring();
         if ring.iter().any(|&p| self.land.off_map(p)) {
             2
         } else if self.land.wets(&ring) {
             3
-        } else if !self.spot_fits(at, true) {
-            4
-        } else if !self.can_afford(kind.price().0) {
-            5
+        } else if !self.spot_free(at) {
+            6
         } else {
-            0
+            4
         }
     }
     pub(super) fn place_park(&mut self, kind: ParkKind, x: f32, y: f32) -> bool {
@@ -246,8 +257,22 @@ impl World {
 
     /// The strongest nearby amenity wins; overlapping parks never compound rents or quiet.
     pub(super) fn park_boost(&self, src: &mut Sources) {
+        for (i, &b) in self.parks.boost.iter().enumerate() {
+            src.boost[i] += b;
+            src.noise[i] *= 1. - b * 2.;
+        }
+    }
+
+    pub(super) fn park_nearby(&self, cells: &[usize]) -> bool {
+        cells
+            .iter()
+            .any(|&c| self.parks.boost.get(c).is_some_and(|&v| v >= 0.005))
+    }
+
+    /// Per pollution cell, only rebuilt on edits to the parks themselves.
+    fn park_benefits(&self) -> Vec<f32> {
         if self.parks.ids().next().is_none() {
-            return;
+            return vec![];
         }
         let p = &self.pollution;
         let mut best = vec![0f32; p.len()];
@@ -267,10 +292,7 @@ impl World {
                 }
             }
         }
-        for (i, b) in best.into_iter().enumerate() {
-            src.boost[i] += b;
-            src.noise[i] *= 1. - b * 2.;
-        }
+        best
     }
     /// Two multi-source walks instead of a town-sized table per park.
     pub(super) fn ensure_parks(&mut self) {
@@ -278,10 +300,15 @@ impl World {
         if self.parks.walk.key == key {
             return;
         }
+        if self.parks.walk.key.map(|k| k.1) != Some(self.parks.version) {
+            self.parks.boost = self.park_benefits();
+        }
+        let mut road = vec![None; self.parks.kind.len()];
         let mut any = vec![];
         let mut play = vec![];
         for i in self.parks.ids() {
-            if let Some((_, n)) = self.roadside_access(self.parks.footprint(i)) {
+            if let Some((r, n)) = self.roadside_access(self.parks.footprint(i)) {
+                road[i] = Some(r);
                 any.push(n);
                 if self.parks.kind[i] == ParkKind::Playground {
                     play.push(n);
@@ -300,6 +327,7 @@ impl World {
         };
         self.parks.walk = Walk {
             key,
+            road,
             any: walk(any),
             play: walk(play),
         };
@@ -319,5 +347,25 @@ fn outline(at: Footprint, out: &mut Vec<f32>) {
     let ring = at.ring();
     for p in ring.iter().chain(ring.first()) {
         out.extend([p.0, p.1]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn trees_filter_nearby_noise_sources_only() {
+        let mut w = World::load(include_bytes!("../../tests/save/v22.city")).unwrap();
+        assert!(w.apply(crate::Command::PlacePark {
+            kind: ParkKind::Park,
+            x: 60.,
+            y: -10.
+        }));
+        let mut src = w.pollution.sources();
+        src.noise.fill(1.);
+        w.park_boost(&mut src);
+        let noise = |x| src.noise[w.pollution.cell_at(x, -30.).unwrap()];
+        assert!(noise(60.) < noise(140.) && noise(140.) < 1.);
+        assert_eq!(noise(300.), 1.);
     }
 }

@@ -32,7 +32,6 @@ mod roads;
 mod rows;
 mod rush;
 mod school;
-pub use parks::{ParkKind, Parks};
 mod snapshot;
 mod stats;
 mod taxes;
@@ -80,6 +79,7 @@ pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
+pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
 pub use river::BRIDGE_STRIDE;
@@ -88,7 +88,7 @@ pub use school::{
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
 pub use taxes::{
-    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PRIMARY,
+    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PARK, SITE_PRIMARY,
     SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
@@ -427,6 +427,7 @@ impl World {
             self.fire.version,
             self.schools.version,
         );
+        self.ensure_parks();
         if versions != now {
             self.buildings.reconcile(
                 &self.lots,
@@ -446,7 +447,6 @@ impl World {
         self.ensure_fire();
         self.ensure_schools();
         self.ensure_transit();
-        self.ensure_parks();
         if changed {
             self.after_command(chain, captured);
         }

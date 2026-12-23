@@ -129,8 +129,15 @@ impl World {
     pub(super) fn person_mood(&self, c: CitizenId, home: HomeMood) -> (u8, Complaints) {
         let i = c as usize;
         let (mut points, mut complaints) = (BASE_MOOD + home.points, home.complaints);
-        if home.playground && self.citizens.child[i] {
-            points += 3;
+        if home.playground {
+            if self.citizens.child[i] {
+                points += 3;
+            } else if self.households.members[self.citizens.household[i] as usize]
+                .iter()
+                .any(|&c| self.citizens.child[c as usize])
+            {
+                points += 1;
+            }
         }
         if !self.citizens.child[i] {
             if self.citizens.job[i].is_none() {

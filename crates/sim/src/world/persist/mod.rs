@@ -221,11 +221,11 @@ impl World {
         world.ensure_power();
         world.ensure_water();
         world.refresh_upkeep();
+        world.ensure_parks();
         world.ensure_fire();
         world.ensure_schools();
         world.sync_roads();
         world.ensure_transit();
-        world.ensure_parks();
         world.junctions.measure_tracks(&world.roads);
         world.junctions.measure_stops(&world.roads);
         world.settle_turns();

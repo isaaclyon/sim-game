@@ -660,6 +660,7 @@ Ideas worth keeping that aren't scheduled:
 - Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans
   for approval.
 - Shared-seed scenarios with scores to compare with friends.
+- Parks that fill irregular gaps or whole empty blocks rather than fixed square sites (ADR 0082).
 - A feed of citizen life events (moving in, changing jobs, complaints).
 - Districts and policies, disasters, multiplayer (determinism keeps lockstep open), a photo mode.
 

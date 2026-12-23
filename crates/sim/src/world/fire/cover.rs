@@ -38,6 +38,7 @@ pub(in crate::world) fn distances(
 ) -> Vec<f32> {
     distances_from(roads, [from], limit, walk)
 }
+/// Distances from the nearest of several sources, shared by parks (ADR 0082).
 pub(in crate::world) fn distances_from(
     roads: &RoadNetwork,
     starts: impl IntoIterator<Item = NodeId>,

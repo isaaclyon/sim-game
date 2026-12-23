@@ -73,3 +73,63 @@ fn value_fades_and_does_not_stack() {
     }
     assert_eq!(near, at(&w, 80.));
 }
+
+#[test]
+fn preview_and_placement_agree_when_refused() {
+    let mut w = street();
+    let mut out = vec![];
+    w.write_park_preview(ParkKind::Park, 60., 200., &mut out);
+    assert_eq!(out, [1.]);
+    assert!(w.apply(park(ParkKind::Park, 100.)));
+    w.write_park_preview(ParkKind::Park, 90., 10., &mut out);
+    assert_eq!(out[0], 6.);
+    w.add_funds_for_bench(-w.money().balance);
+    w.write_park_preview(ParkKind::Pocket, 320., 10., &mut out);
+    assert_eq!(out[0], 5.);
+    let before = w.state_hash();
+    assert!(!w.apply(park(ParkKind::Pocket, 320.)));
+    assert_eq!(before, w.state_hash());
+}
+
+#[test]
+fn an_entrance_follows_road_removal_and_undo() {
+    let mut w = street();
+    assert!(w.apply(park(ParkKind::Plaza, 90.)));
+    let b = w.parks.building[0];
+    assert!(w.building_accepts_assignments(b));
+    assert!(w.apply(Command::DeleteRoad { x: 160., y: 0. }));
+    assert!(!w.building_accepts_assignments(b));
+    assert!(w.apply(Command::Undo));
+    assert!(w.building_accepts_assignments(b));
+}
+
+#[test]
+fn a_park_clears_buildings_and_holds_its_site_when_rezoned() {
+    let mut w = World::load(include_bytes!("save/v22.city")).unwrap();
+    let standing = |w: &World| w.buildings.active_buildings().count();
+    let before = standing(&w);
+    assert!(w.apply(park(ParkKind::Park, 60.)));
+    let at = w.parks.footprint(0);
+    assert!(standing(&w) < before);
+    assert!(w.apply(Command::FillBlock {
+        x: 50.,
+        y: 50.,
+        zone: Zone::ResidentialLow
+    }));
+    for _ in 0..1500 {
+        w.tick();
+    }
+    for b in w.buildings.active_buildings() {
+        if b != w.parks.building[0] {
+            assert!(!at.hits_ring(w.buildings.footprint(b)));
+        }
+    }
+}
+
+#[test]
+fn a_save_with_a_dangling_park_building_is_refused() {
+    let mut w = street();
+    assert!(w.apply(park(ParkKind::Pocket, 90.)));
+    w.parks.building[0] = u32::MAX;
+    assert!(World::load(&w.save().unwrap()).is_err());
+}

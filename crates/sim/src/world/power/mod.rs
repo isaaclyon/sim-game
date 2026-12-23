@@ -117,7 +117,7 @@ impl World {
     }
 
     /// Whether `at` is dry, on the map and clear of every other piece.
-    fn spot_free(&self, at: Footprint) -> bool {
+    pub(super) fn spot_free(&self, at: Footprint) -> bool {
         let overlaps = self
             .power
             .active_plants()

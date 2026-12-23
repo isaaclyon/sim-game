@@ -1,5 +1,4 @@
-// The school tools and the schools message (ADR 0055). Like the fire station tool, they ask
-// the sim where a school would stand and draw its answer; they never decide that themselves.
+// Schools and public spaces share the roadside placement tool (ADRs 0055, 0082).
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, ToWorker } from './protocol';
 import type { Tool } from './ui/catalog';
@@ -12,8 +11,9 @@ const REASONS = [
   'Move closer to a road.',
   'Outside the map.',
   'The site crosses the river.',
-  'A road or another service is in the way.',
+  'The site overlaps a road.',
   'Not enough money.',
+  'Another public space or service is in the way.',
 ];
 const NAMES = ['Primary school', 'High school'];
 
@@ -24,7 +24,7 @@ export interface SchoolView {
 }
 
 export class SchoolTools {
-  /** The school being placed; null while the tool is put away. */
+  /** The school or public space being placed; null while the tool is put away. */
   tool: Site | null = null;
   private at: Spot | null = null;
   private wanted = false;
@@ -80,7 +80,7 @@ export class SchoolTools {
     this.ask();
   }
 
-  /** Handles the school messages; true means `msg` was one of them. */
+  /** Handles school messages and park previews; true means `msg` was one of them. */
   receive(
     msg: FromWorker,
   ): msg is Extract<FromWorker, { type: 'schools' | 'schoolPreview' | 'parkPreview' }> {
@@ -113,7 +113,10 @@ export class SchoolTools {
   private ask() {
     if (!this.wanted || this.inFlight || this.tool === null) return;
     const p = this.at;
-    if (!p) return this.clearPreview();
+    if (!p) {
+      if (this.tool.kind === 'park') this.showHelp();
+      return this.clearPreview();
+    }
     this.wanted = false;
     this.inFlight = true;
     if (this.tool.kind === 'park')
@@ -137,7 +140,7 @@ export class SchoolTools {
   private showHelp(reason = '') {
     if (this.tool === null) return;
     if (this.tool.kind === 'park')
-      return this.help.say(reason, 'Click beside a road. Clears buildings.');
+      return this.help.say(reason, reason ? '' : 'Click beside a road. Clears buildings.');
     const short = shortText(
       NAMES[this.tool.school],
       this.prices?.schools[this.tool.school],
