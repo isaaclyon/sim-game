@@ -85,6 +85,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0077](0077-bus-lanes-are-a-main-road.md) | A road with bus lanes is a main road whose kerb lanes cars keep out of | Accepted; implemented |
 | [0078](0078-bus-route-points.md) | New bus lines loop and can pass through a road without stopping | Accepted; implemented |
 | [0079](0079-wider-roads.md) | A wider road takes land up to the outside of its sidewalks | Accepted; implemented |
+| [0080](0080-kinds-of-map.md) | A new town starts on one of six kinds of map, drawn from a seed and checked | Accepted; implemented |
 | [0081](0081-shifts-and-outings.md) | A shift belongs to the job, and outings go to venues | Accepted; implemented |
 | [0082](0082-public-spaces.md) | Public spaces are roadside destinations and neighbourhood amenities | Accepted; implemented |
 

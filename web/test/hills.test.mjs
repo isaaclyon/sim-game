@@ -68,6 +68,7 @@ test('beside a river the drawn river and lake give way to the sim\u2019s', () =>
   // Crosses the map from west to east at y = 400 to 500, unlike the drawn one.
   const river = new River(
     new Float32Array([6, 0, 400, 3000, 420, 6000, 400, 6000, 500, 3000, 520, 0, 500]),
+    [0, 0, 6000, 6000],
   );
   const beside = new Land(EXTENT, river);
   assert.ok(beside.waterDistance(3000, 470) < -40);

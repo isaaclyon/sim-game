@@ -17,6 +17,17 @@ export const LandRefusal = {
 } as const;
 export type LandRefusal = (typeof LandRefusal)[keyof typeof LandRefusal];
 
+/** What water a map has (ADR 0080), matching the sim's `MapKind`. */
+export const MapKind = {
+  Flat: 0,
+  River: 1,
+  WideRiver: 2,
+  Delta: 3,
+  Confluence: 4,
+  RiverBend: 5,
+} as const;
+export type MapKind = (typeof MapKind)[keyof typeof MapKind];
+
 /** What a road draft makes of the land: `bridges` as in `roads`, what they add to its price in
  * dollars, and why it is refused. */
 export interface BridgeDraft {
@@ -26,19 +37,21 @@ export interface BridgeDraft {
 }
 
 export type LandCommand =
-  /** The UI must confirm before requesting a fresh city and replacing the save. `river` starts
-   * it beside the river `seed` makes, else on a flat map. */
-  | { type: 'newCity'; river: boolean; seed: number }
-  /** Asks what river `seed` would make. Answered with `riverPreview`. Changes nothing. */
-  | { type: 'previewRiver'; seed: number };
+  /** The UI must confirm before requesting a fresh city and replacing the save. It starts
+   * on a map of this kind, with the rivers `seed` makes. */
+  | { type: 'newCity'; map: MapKind; seed: number }
+  /** Asks what `seed` would make of a kind of map. Answered with `mapPreview`. Changes nothing. */
+  | { type: 'previewMap'; map: MapKind; seed: number };
 
 export type LandMessage =
-  /** The city's river, once after every `cityReset` and before its roads: `[n, x0, y0, …]` per
-   * ring of its edge, the river on the left; empty on a flat map. It never changes. */
-  | { type: 'land'; river: Float32Array }
+  /** The city's rivers, once after every `cityReset` and before its roads: `[n, x0, y0, …]` per
+   * ring of their edge, the river on the left, so islands run clockwise; `edges` is `[minX, minY,
+   * maxX, maxY]`, where they leave the map. Both empty on a flat map. They never change. */
+  | { type: 'land'; river: Float32Array; edges: Float32Array }
   /** `river` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
   | {
-      type: 'riverPreview';
+      type: 'mapPreview';
+      map: MapKind;
       seed: number;
       river: Float32Array;
       bounds: [number, number, number, number];

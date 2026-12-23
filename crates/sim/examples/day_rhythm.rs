@@ -4,7 +4,8 @@
 //!     cargo run --release -p sim --example day_rhythm -- --city old.city
 //!
 //! `--rows` leaves all but that many rows of blocks empty. Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
-//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--parks` adds public spaces. `--save FILE`
+//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--river` has homes on one bank, work on
+//! the other and one bridge. `--parks` adds public spaces. `--save FILE`
 //! writes the city as it is at 05:00, or at `--hour`, and stops.
 
 // Reports to stdout; nothing here feeds sim state.
@@ -16,7 +17,7 @@ use sim::agents::AgentState;
 use sim::citizen::Activity;
 use sim::clock::clock_at;
 use sim::rng::Rng;
-use sim::road::RoadNetwork;
+use sim::road::{RoadClass, RoadNetwork};
 use sim::world::{ParkKind, SchoolKind};
 use sim::{Command, Config, World, Zone};
 
@@ -74,6 +75,79 @@ fn town(seed: u64, blocks: usize) -> World {
     w
 }
 
+/// Homes on one bank and work on the other, with one bridge between them.
+fn river_town(seed: u64) -> World {
+    let mut w = World::river(
+        Config {
+            seed,
+            ignore_demand: true,
+            ..Config::default()
+        },
+        60,
+        60,
+    );
+    assert!(w.apply(Command::UnlockAll));
+    let b = w.bounds();
+    let y0 = (b[1] + b[3]) / 2.0;
+    let wet = |w: &World, x: i32| w.land.in_river((x as f32, y0));
+    let near = (b[0] as i32 + 900..b[2] as i32)
+        .find(|&x| wet(&w, x))
+        .expect("a river");
+    let far = (near..).find(|&x| !wet(&w, x)).expect("a far bank");
+    let mut road = |ax: f32, ay: f32, bx: f32, by: f32, class| {
+        w.apply(Command::BuildRoad {
+            ax,
+            ay,
+            bx,
+            by,
+            class,
+        })
+    };
+    // Streets start clear of the bank, and whatever still meets the water is left out.
+    let sides = [(near as f32 - 60.0, -120.0), (far as f32 + 60.0, 120.0)];
+    for (x0, dx) in sides {
+        for r in -3..=3 {
+            let y = y0 + 120.0 * r as f32;
+            for c in 0..6 {
+                let x = x0 + dx * c as f32;
+                road(x, y, x + dx, y, RoadClass::Street);
+            }
+        }
+        for c in 0..=6 {
+            let x = x0 + dx * c as f32;
+            for r in -3..3 {
+                let y = y0 + 120.0 * r as f32;
+                road(x, y, x, y + 120.0, RoadClass::Street);
+            }
+        }
+    }
+    assert!(road(sides[0].0, y0, sides[1].0, y0, RoadClass::Main));
+    let zones = [
+        [
+            Zone::ResidentialHigh,
+            Zone::Mixed,
+            Zone::Townhouse,
+            Zone::ResidentialHigh,
+        ],
+        [
+            Zone::CommercialLow,
+            Zone::Office,
+            Zone::Office,
+            Zone::IndustrialLow,
+        ],
+    ];
+    for ((x0, dx), kinds) in sides.into_iter().zip(zones) {
+        for r in -3..3 {
+            for c in 0..6 {
+                let (x, y) = (x0 + dx * (c as f32 + 0.5), y0 + 120.0 * r as f32 + 60.0);
+                let zone = kinds[c % 4];
+                w.apply(Command::FillBlock { x, y, zone });
+            }
+        }
+    }
+    w
+}
+
 /// A public space of each kind here and there, in place of what stood.
 fn add_parks(w: &mut World) {
     for (k, (x, y)) in [
@@ -106,6 +180,7 @@ fn main() {
     let number = |name: &str, or: u32| value(name).map_or(or, |v| v.parse().expect(name));
     let mut w = match value("--city") {
         Some(path) => World::load(&std::fs::read(path).expect("readable")).expect("a city"),
+        None if args.iter().any(|a| a == "--river") => river_town(u64::from(number("--seed", 1))),
         None => town(u64::from(number("--seed", 1)), number("--rows", 8) as usize),
     };
     if args.iter().any(|a| a == "--parks") {

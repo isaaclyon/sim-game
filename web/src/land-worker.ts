@@ -1,7 +1,7 @@
 // Sends the river once per city, and the roads and their bridges when they change (ADR 0074).
 // Worker side: only passes on the WASM answers.
 import { Sim } from './pkg/sim_wasm';
-import type { BridgeDraft, FromWorker, LandRefusal } from './protocol';
+import type { BridgeDraft, FromWorker, LandRefusal, MapKind } from './protocol';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type Bounds = [number, number, number, number];
@@ -27,7 +27,7 @@ export class LandSender {
     if (!this.landSent) {
       this.landSent = true;
       const river = s.river_outline();
-      this.post({ type: 'land', river }, [river.buffer]);
+      this.post({ type: 'land', river, edges: s.land_edges() }, [river.buffer]);
     }
     const version = s.roads_version();
     if (version === this.roads) return;
@@ -38,11 +38,11 @@ export class LandSender {
     this.post({ type: 'roads', segments, bridges, bounds }, [segments.buffer, bridges.buffer]);
   }
 
-  preview(seed: number) {
-    const d = Sim.river_preview(seed, MAP, MAP);
+  preview(map: MapKind, seed: number) {
+    const d = Sim.map_preview(map, seed, MAP, MAP);
     const river = d.slice(4);
     const bounds = [...d.subarray(0, 4)] as Bounds;
-    this.post({ type: 'riverPreview', seed, river, bounds }, [river.buffer]);
+    this.post({ type: 'mapPreview', map, seed, river, bounds }, [river.buffer]);
   }
 }
 
