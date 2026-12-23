@@ -178,3 +178,35 @@ fn bulldozing_ruins_clears_them_early() {
         "no road was taken instead"
     );
 }
+
+#[test]
+fn a_burning_building_demolished_while_paused_is_not_drawn_on_fire() {
+    let mut w = town(900);
+    let b = busiest_home(&w);
+    let other = standing(&w).into_iter().find(|&o| {
+        w.buildings.zone[o as usize] == Zone::IndustrialLow && w.fire.burning(o).is_none()
+    });
+    let other = other.expect("the town has industry");
+    let until = w.totals.tick + w.secs_to_ticks(BURN_S);
+    w.start_fire(b, until);
+    w.start_fire(other, until);
+    let mut fires = Vec::new();
+    w.write_fires(&mut fires);
+    assert_eq!(fires.len(), 2 * super::super::snapshot::FIRE_STRIDE);
+    let kept = fires.split_off(fires.len() / 2);
+    // No tick from here on: a main road across its block, through it, takes it at once.
+    let (x, south) = (fires[0], (fires[1] / 120.0).floor() * 120.0);
+    assert!(w.apply(Command::BuildRoad {
+        ax: x,
+        ay: south,
+        bx: x,
+        by: south + 120.0,
+        class: crate::road::RoadClass::Main,
+    }));
+    assert!(!w.buildings.active[b as usize] && w.buildings.active[other as usize]);
+    w.write_fires(&mut fires);
+    assert_eq!(fires, kept, "only the standing building still burns");
+    w.tick();
+    w.write_fires(&mut fires);
+    assert_eq!(fires[..2], kept[..2], "and the next tick changes nothing");
+}

@@ -686,7 +686,6 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
 - In a city from before ADR 0085, undo cannot bring back a bulldozed road that lay under a placed piece.
-- Demolishing a burning building while paused, including by widening a road, can leave its fire visible until the next tick.
 - Between bridges about 130 m apart, up to half the riverbank can stay without lots.
 - Redo sometimes brings a road back as two pieces in the same place, or a bus line without one of its stops (ADR 0051).
 - In a badly jammed town, people who take the bus around 7:00 can arrive later than on foot (ADR 0072).
