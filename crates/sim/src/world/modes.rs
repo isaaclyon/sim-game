@@ -20,6 +20,8 @@ const MOST_TASTE_S: u32 = 90;
 const FREE_CAR: f32 = 0.5;
 /// Cars that pass before each one waiting beside a full road gets in, itself included.
 const TURNS: f32 = 2.0;
+/// A choice that saves less than this gives no reason, seconds: one minute on the clock.
+const NOTED_S: f32 = 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
 const TASTE_SALT: u64 = 0x6275_7365;
 
 /// A way of getting about.
@@ -43,7 +45,7 @@ impl World {
         let at_home = from == self.home_building(c);
         let mut stranded = false;
         self.leave_transit(c);
-        self.note_saving(c, None);
+        self.note_quicker(c, None);
         if at_home {
             // A school run is always by car: the children could not walk it.
             self.citizens.car_out[i] = self.citizens.owns_car[i]
@@ -69,7 +71,7 @@ impl World {
             self.citizens.bike_out[i] = false;
             self.take_bus(c, ride);
             let than = if biking { Way::Bike } else { Way::Walk };
-            self.note_saving(c, Some((than, own - time)));
+            self.note_quicker(c, Some((than, own - time)));
             return false;
         }
         if at_home && !stranded {
@@ -92,7 +94,7 @@ impl World {
             return false;
         }
         let drive = route.map_or(f32::INFINITY, |r| self.car_s(r));
-        let bikes = self.ride_limit(c) > 0.0;
+        let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
         let taste = mix(self.cfg.seed ^ TASTE_SALT, u64::from(c)) % u64::from(MOST_TASTE_S);
         let time = match self.best_ride(c, to) {
@@ -107,45 +109,50 @@ impl World {
             _ => return false,
         };
         self.citizens.car_out[i] = false;
-        self.note_saving(c, route.map(|_| (Way::Car, drive - time)));
+        self.note_quicker(c, route.map(|_| (Way::Car, drive - time)));
         true
     }
 
-    /// Notes how many seconds `c`'s choice saves them, for their card.
-    fn note_saving(&mut self, c: CitizenId, saves: Option<(Way, f32)>) {
+    /// Notes which way `c`'s choice should be quicker than, and by how many seconds.
+    pub(super) fn note_quicker(&mut self, c: CitizenId, than: Option<(Way, f32)>) {
         let i = c as usize;
-        if self.savings.len() <= i {
-            if saves.is_none() {
+        let than = than.filter(|t| t.1 >= NOTED_S).map(|t| t.0);
+        if self.quicker.len() <= i {
+            if than.is_none() {
                 return;
             }
-            self.savings.resize(i + 1, None);
+            self.quicker.resize(i + 1, None);
         }
-        self.savings[i] = saves
-            .map(|(than, s)| {
-                (
-                    than,
-                    (s * CLOCK_SECONDS_PER_SIM_SECOND as f32 / 60.0) as u32,
-                )
-            })
-            .filter(|&(_, minutes)| minutes > 0);
+        self.quicker[i] = than;
     }
 
-    /// The clock minutes `c` reckoned to save on the trip under way, and over going which way.
-    pub(super) fn saving(&self, c: CitizenId) -> Option<(Way, u32)> {
-        self.savings.get(c as usize).copied().flatten()
+    /// Which way `c` reckoned to be quicker than on the trip under way; `None` once off the bus.
+    pub(super) fn quicker_than(&self, c: CitizenId) -> Option<Way> {
+        self.quicker.get(c as usize).copied().flatten()
     }
 
     /// Seconds from `c`'s door to that of `to` on foot, or by bike.
-    pub(super) fn on_own_s(&self, c: CitizenId, to: BuildingId, bike: bool) -> f32 {
+    pub(super) fn on_own_s(&mut self, c: CitizenId, to: BuildingId, bike: bool) -> f32 {
         let from = self.citizens.location[c as usize];
-        self.front_distance(from, to) * DETOUR / self.own_pace(c, bike)
+        if !bike {
+            return self.walk_s(c, from, to);
+        }
+        let metres = self.front_distance(from, to) * DETOUR;
+        metres / self.own_pace(c, true) + metres * self.held_up_s()
     }
 
-    /// Seconds to drive `route` in the traffic there is, once out of the cars waiting to join it.
+    /// Seconds from the door of `from` to that of `to` on foot.
+    pub(super) fn walk_s(&self, c: CitizenId, from: BuildingId, to: BuildingId) -> f32 {
+        self.front_distance(from, to) * DETOUR / self.own_pace(c, false)
+    }
+
+    /// Seconds to drive `route`, once out of the cars waiting to join it: in the traffic there is,
+    /// or in the rush that is coming if that is worse.
     pub(super) fn car_s(&mut self, route: &[LaneId]) -> f32 {
         let (Some(&first), Some(&last)) = (route.first(), route.last()) else {
             return 0.0;
         };
+        let rush = self.rush();
         let crawl = |lane| crawl(&self.roads, &self.traffic, &self.agents, lane);
         let (len, speed) = (&self.roads.lane_len, &self.roads.lane_speed);
         let waiting = (self.entering.iter())
@@ -154,8 +161,9 @@ impl World {
         let l = first as usize;
         let each = len[l] / speed[l] * crawl(first) / (self.traffic.cars(first).count() + 1) as f32;
         let end = len[last as usize];
-        waiting as f32 * TURNS * each
-            + (self.pathfinder).drive_s(&self.roads, crawl, route, 0.0, end)
+        let now = (self.pathfinder).drive_s(&self.roads, crawl, route, 0.0, end);
+        let clear = (self.pathfinder).drive_s(&self.roads, |_| 1.0, route, 0.0, end);
+        waiting as f32 * TURNS * each + now.max(clear * rush)
     }
 }
 

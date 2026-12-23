@@ -36,8 +36,7 @@ export function readCitizen(s: Sim, id: number): Citizen | null {
     riding: v.riding,
     bus: v.bus as Citizen['bus'],
     busLine: v.bus_line,
-    saves: v.saves,
-    savesOver: v.saves_over,
+    quickerThan: v.quicker_than,
     trip:
       v.trip_done === undefined || v.trip_minutes === undefined
         ? null

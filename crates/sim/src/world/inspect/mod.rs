@@ -65,9 +65,9 @@ pub struct CitizenInfo {
     pub riding: bool,
     /// Their trip by bus and its line (ADR 0069), until they get off.
     pub bus: Option<(BusLeg, u32)>,
-    /// Clock minutes they reckoned to save by the way they are going, over which other (ADR
-    /// 0072); `None` for most trips, and on those under way when the city was loaded.
-    pub saves: Option<(Way, u32)>,
+    /// Which way they reckoned to be quicker than by going as they do (ADR 0072); `None` for most
+    /// trips, once off the bus, and on trips under way when the city was loaded.
+    pub quicker_than: Option<Way>,
     /// How far the trip under way has come, once it is on the road or the sidewalk.
     pub trip: Option<TripProgress>,
 }
@@ -195,8 +195,8 @@ impl World {
             school: self.school_building(c).filter(|_| resident).and_then(place),
             riding,
             bus: self.bus_trip(c).filter(|_| resident),
-            saves: self
-                .saving(c)
+            quicker_than: self
+                .quicker_than(c)
                 .filter(|_| resident && self.citizens.destination[i].is_some()),
             trip: destination.and_then(|_| self.trip_progress(c)),
         })

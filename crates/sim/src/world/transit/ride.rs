@@ -140,10 +140,12 @@ impl World {
 
     /// Forgets `c`'s ride and takes them out of the queue or the bus.
     pub(in crate::world) fn leave_transit(&mut self, c: CitizenId) {
-        let t = &mut self.transit;
-        let Some(ride) = t.rides.get_mut(c as usize).and_then(Option::take) else {
+        let ride = self.transit.rides.get_mut(c as usize);
+        let Some(ride) = ride.and_then(Option::take) else {
             return;
         };
+        self.note_quicker(c, None);
+        let t = &mut self.transit;
         t.waiting[ride.from as usize].retain(|&w| w != c);
         for b in &mut t.buses {
             if let Some(k) = b.aboard.iter().position(|&w| w == c) {

@@ -19,6 +19,7 @@ although walking was quicker.
 - **One place compares times from door to door**, `world/modes.rs`, as things stand when someone
   sets out.
   - On foot or by bike: straight-line distance, a quarter more for the streets, at their own pace.
+    A bike also pays for the junctions on the way, more when the traffic is heavy.
   - By car: the route they have just looked up, each lane at the speed its cars go now, plus
     turns, junctions and the cars already waiting to join the first road.
   - By bus: both walks, the wait, and the ride along the line's own route at the same lane speeds,
@@ -27,39 +28,75 @@ although walking was quicker.
   the long ones. Each bus that will be full before it has room for them adds one gap, counting who
   is aboard, who gets off first and who is ahead in the queue. Nobody sets out for a bus they
   expect to give up on (15 minutes).
+- **They reckon with the rush that is coming.** The first to leave see empty roads and have the
+  jam form around them. So people ask those who leave when they do how long the drive to work took
+  last time, against clear roads (`world/rush.rs`). No drive is reckoned quicker than that. A bus
+  is judged by the worst of it over half a round, as its riders have yet to walk, wait and ride.
+  Every worker's last trip to work is saved already (ADR 0058), so saves are unchanged.
 - **The quickest wins.** Someone without a car takes the bus just when it beats walking or their
   bike. An owner takes one that is quicker than driving, or slower by less than a taste of their
   own, 0 to 90 seconds, drawn from the seed and their ID. If walking or their bike beats the car,
-  they leave it at home.
+  they leave it at home. They ride only where the way feels no longer than twice their limit of
+  ADR 0070, so bike lanes, which feel shorter, get more of them out of the car.
 - **Short trips stay on foot or by bike** within the limits of ADR 0026 and 0070, unless a bus is
   quicker. A car is only weighed beyond them.
 - **Unchanged:** children, lifts to school, and that a car or bike taken from home comes back.
-- **Nothing is saved.** Times are worked out from where cars, buses and people are. The
-  card's "6 min quicker than walking" is remembered only until the city is loaded again. Over
-  driving it gives no number: a queue standing still is reckoned as if it stayed so, which can
-  make a drive look hours long.
-- **No search per way of going.** Owners' one car route is searched as before and then timed.
+- **Nothing is saved.** Times are worked out from where cars, buses and people are. The card
+  says only "Should be quicker than walking": it is what they expected, and a jam can prove them
+  wrong. It gives no minutes, goes once they are off the bus, and is forgotten on a load.
+- **One search at most per way of going.** Owners' one car route is searched as before and then
+  timed; one who would be quicker by bike has that way searched, within their limit.
   Each line is timed at most once a tick.
 
 ## Consequences
 
-Days of play in four kinds of town, before and after; the last two rows are means of three seeds.
+Measured over three days with each of three seeds. "Before" is `main`. Lines were laid as a
+sensible player would, from homes to jobs with a stop about every 300 m, four with four buses each
+in the bigger towns. The last two columns are people without a car going over 600 m.
 
-| Town | Mean trip, s | Owners by bus | Others by bus | Gave up waiting |
+| Town | Mean trip, s | Owners by bus | Boardings a day | Gave up a day | Others by bus | Their trip, s |
+|---|---|---|---|---|---|---|
+| Small, 400 people | 142 to 109 | 14% to 1% | 113 to 44 | 0 to 0 | 100% to 100% | 269 to 279 |
+| Quiet, 3,000 | 180 to 148 | 11% to 0% | 581 to 181 | 0 to 0 | 65% to 57% | 582 to 594 |
+| 15,000, 2 lines | 166 to 143 | 6% to 2% | 1,587 to 508 | 58 to 0 | 70% to 34% | 655 to 555 |
+| Busy, 9,000 | 226 to 201 | 10% to 0% | 1,905 to 503 | 0 to 0 | 59% to 43% | 654 to 645 |
+| Busy, 13,000 | 406 to 365 | 5% to 3% | 1,728 to 909 | 176 to 35 | 48% to 23% | 915 to 795 |
+| Busy, 19,000 | 506 to 428 | 2% to 3% | 1,312 to 1,191 | 572 to 74 | 34% to 20% | 1,059 to 823 |
+| Jammed, 33,000 | 496 to 385 | 1% to 2% | 1,285 to 1,414 | 662 to 2 | 22% to 17% | 1,005 to 794 |
+
+**What people expect is close to what they get.** Medians of time taken over time reckoned, for
+trips from home; the first figure of each pair is without the rush and the junctions for bikes.
+
+| Town | Bus, no car | Slower than their walk | Drive | Bike |
 |---|---|---|---|---|
-| Small town, 3 buses | 143 to 120 | 16% to 4% | 33% to 32% | 0 to 0 |
-| 13,000 people, 2 lines | 167 to 133 | 20% to 9% | 34% to 23% | 285 to 0 |
-| Busy, 7,000 people | 374 to 332 | 28% to 2% | 50% to 53% | 442 to 1 |
-| Jammed, 14,000 people | 1,173 to 638 | 7% to 1% | 15% to 9% | 2,398 to 157 |
+| 15,000, 2 lines | 1.25 to 0.89 | 48% to 22% | 1.38 to 1.07 | 1.45 to 0.94 |
+| Busy, 9,000 | 1.03 to 0.82 | 23% to 15% | 1.15 to 0.88 | 1.27 to 1.06 |
+| Busy, 13,000 | 1.53 to 1.00 | 60% to 33% | 1.37 to 0.75 | 1.45 to 1.03 |
+| Busy, 19,000 | 1.79 to 0.95 | 75% to 12% | 1.82 to 0.91 | 1.48 to 0.93 |
+| Jammed, 33,000 | 1.88 to 1.20 | 87% to 71% | 1.76 to 1.05 | 1.56 to 0.98 |
 
-**Far fewer owners ride.** A bus sits in the same traffic as the cars and has stops and a wait on
-top, so it is rarely quicker. In a jam owners go by bike or on foot instead (car trips 75% to 41%).
-A larger taste changed little: up to 300 seconds gave 7%, 9% and 4% in the first three towns.
-For buses to win drivers they need a way past the queue, which makes bus lanes worth building.
+In the jammed town most of the few who still ride in the morning (20 a day) would have been quicker
+on foot. In the town of 19,000 only 3 a day do, so its figures for the bus rest on few trips.
 
-Times are what the roads are like at the start. A jam that forms on the way is not foreseen: in
-badly congested towns, drives still take longer than reckoned.
+**A line is worth building for the way home, and for the morning only where roads flow.** Against
+the same towns without lines, people without a car going over 600 m take 0.60 to 0.66 of their
+walking time home instead of 0.73 to 0.84 (busy and jammed towns), and a ride home saves 320 to 380
+seconds. To work, 56% ride in the quiet town and 29% in the busy one of 9,000, but 3% or fewer in
+the larger ones, and the lines change nothing there. The cause is the road, not the wait or the
+fares: a bus stands in the same queues as the cars, and on foot people pass them. A ride is given no
+bonus for this. It takes a way past the queue, which makes bus lanes worth building.
 
-`traffic_bench` has no residents and is unchanged (within 0.1% of instructions, default and
-`--scale la`). Whole towns take 6% fewer to 19% more, the most in the jammed one, which finishes
-46% more trips.
+**Far fewer owners ride**, for the same reason. In a jam they go by bike or on foot instead.
+
+**Bike lanes get owners out of the car.** With lanes on every street, 38%, 43% and 41% of their trips
+in the three busy towns are by bike, against 24%, 27% and 27% without. With no limit on the ride
+lanes added only 3 to 7 points in the two larger ones.
+
+Rejected: the traffic flow that pollution saves as the forecast. It follows the cars three clock
+hours behind, so at 7:00 it is near its lowest of the day and it peaks at 11:30, after the rush.
+Also rejected: a fixed factor on the rush for buses. It did worse than looking ahead.
+
+The rush is one figure for the whole town, and only the one to work: nobody foresees a jam at
+another time of day, or that one road is worse than the rest.
+
+COST

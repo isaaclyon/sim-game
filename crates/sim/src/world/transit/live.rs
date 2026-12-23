@@ -4,6 +4,7 @@
 
 use super::route::Loop;
 use super::{BUS_SEATS, LineId, Ride, StopId, Task};
+use crate::road::LaneId;
 use crate::world::World;
 use crate::world::modes::crawl;
 
@@ -34,6 +35,10 @@ impl World {
             return;
         }
         let trip = self.transit.loops[l].as_ref().expect("the line runs");
+        // They have yet to walk to the stop, wait and ride, while the jam grows around them.
+        let ahead = self.transit.live[l].round.max(trip.seconds) / 2.0;
+        let rush = self.rush_within(ahead);
+        let trip = self.transit.loops[l].as_ref().expect("the line runs");
         let mut live = Live {
             tick: now,
             ..std::mem::take(&mut self.transit.live[l])
@@ -43,14 +48,12 @@ impl World {
         for (k, leg) in trip.legs.iter().enumerate() {
             live.at.push(live.round);
             let (from, to) = (trip.visits[k], trip.visits[(k + 1) % trip.visits.len()]);
-            live.round += CALL_S
-                + self.pathfinder.drive_s(
-                    &self.roads,
-                    |l| crawl(&self.roads, &self.traffic, &self.agents, l),
-                    leg,
-                    from.halt,
-                    to.halt,
-                );
+            let ways = &mut self.pathfinder;
+            let mut drive = |crawl: &dyn Fn(LaneId) -> f32| {
+                ways.drive_s(&self.roads, crawl, leg, from.halt, to.halt)
+            };
+            let now = drive(&|l| crawl(&self.roads, &self.traffic, &self.agents, l));
+            live.round += CALL_S + now.max(drive(&|_| 1.0) * rush);
         }
         // A gap twice as wide catches twice as many people, who wait twice as long.
         let (mut squares, mut gaps) = (0.0, 0.0);

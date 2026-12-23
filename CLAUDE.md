@@ -195,9 +195,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   adult who came of age in town) and `wantsHome` (still with their family, looking for a home
   of their own; ADR 0054), `mood` (0 to 100), `complaints` (codes 0 no power, 1 no water, 2 no
   fire station nearby, 3 dirty air, 4 noise, 5 no job, 6 long commute) and `commute` (clock
-  minutes of the last trip to work, 0 = none; ADR 0058). `saves` is the clock minutes they
-  reckoned to save by the way they go, over `savesOver` (1 walking, 2 cycling, 3 driving);
-  0 = nothing to say (ADR 0072).
+  minutes of the last trip to work, 0 = none; ADR 0058). `quickerThan` is the way they
+  reckoned to beat by going as they do (1 walking, 2 cycling, 3 driving); 0 = nothing to say, as
+  once off the bus (ADR 0072).
 - Inspector cards (ADR 0061): `building` answers carry `people` (up to five full `citizen`
   records: residents, or assigned workers) and `ground` (`[x, y]` per outline point of its lot or
   a school's site); `citizen` answers carry `trip` (`done` 0 to 1, `minutesLeft` on a clear road;

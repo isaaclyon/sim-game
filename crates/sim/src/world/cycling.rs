@@ -15,6 +15,8 @@ const RIDERS_PERCENT: u64 = 60;
 /// could drive instead, then people who could not.
 const OWNER_RIDE_M: (f32, f32) = (500.0, 3_000.0);
 const CARLESS_RIDE_M: (f32, f32) = (1_500.0, 7_500.0);
+/// Someone with a car rides this many times as far where the car would take longer.
+const SOONER: f32 = 2.0;
 /// A bike goes this many times its rider's walking speed: 4 to 5.3 m/s.
 const PEDAL: f32 = 3.3;
 /// Among people on foot, this share of that.
@@ -56,26 +58,35 @@ impl World {
         let i = c as usize;
         let from = self.citizens.location[i];
         self.citizens.bike_out[i] = false;
-        let limit = self.ride_limit(c);
-        // Even bike lanes all the way feel no shorter than they are.
-        if limit < self.front_distance(from, to)
-            || self.citizens.activity[i] == Activity::SchoolRun
-            || self.walkable(from, to, self.citizens.walk_limit[i])
+        if self.citizens.activity[i] != Activity::SchoolRun
+            && !self.walkable(from, to, self.citizens.walk_limit[i])
+            && self.feels_within(from, to, self.ride_limit(c))
         {
-            return;
+            self.citizens.bike_out[i] = true;
+            self.citizens.car_out[i] = false;
+        }
+    }
+
+    /// Whether `c`, who could drive to `to` but would be there sooner by bike, rides.
+    pub(super) fn rides_instead(&mut self, c: CitizenId, to: BuildingId) -> bool {
+        let from = self.citizens.location[c as usize];
+        self.feels_within(from, to, self.ride_limit(c) * SOONER)
+    }
+
+    /// Whether some ride between two buildings feels no longer than `limit` metres.
+    fn feels_within(&mut self, from: BuildingId, to: BuildingId, limit: f32) -> bool {
+        // Even bike lanes all the way feel no shorter than they are.
+        if limit <= 0.0 || limit < self.front_distance(from, to) {
+            return false;
         }
         let (Some(a), Some(b)) = (self.door(from), self.door(to)) else {
-            return;
+            return false;
         };
         // The search runs between corners; a way may turn back along either door's road.
         let reach = limit + self.felt_to_node(a) + self.felt_to_node(b);
         let mut path = Vec::new();
-        let rides = (self.find_way(a, b, Some(reach), &mut path))
-            .is_some_and(|(start, end)| self.felt_length(&path, start, end) <= limit);
-        if rides {
-            self.citizens.bike_out[i] = true;
-            self.citizens.car_out[i] = false;
-        }
+        (self.find_way(a, b, Some(reach), &mut path))
+            .is_some_and(|(start, end)| self.felt_length(&path, start, end) <= limit)
     }
 
     /// How long the stretch between a door and its corner feels, metres. On a bend the corner

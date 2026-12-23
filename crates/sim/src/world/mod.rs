@@ -28,6 +28,7 @@ mod power;
 mod residents;
 mod river;
 mod roads;
+mod rush;
 mod school;
 mod snapshot;
 mod stats;
@@ -217,10 +218,13 @@ pub struct World {
     /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
     #[serde(skip)]
     pub transit: Transit,
-    /// Per citizen: what their way of going saves them on this trip, for their card. Forgotten
-    /// on a load, as nothing else reads it.
+    /// Per citizen: which way they reckon to be quicker than on this trip, for their card.
+    /// Forgotten on a load, as nothing else reads it.
     #[serde(skip)]
-    savings: Vec<Option<(Way, u32)>>,
+    quicker: Vec<Option<Way>>,
+    /// What the drive to work is like at this hour, worked out when someone asks.
+    #[serde(skip)]
+    rush: rush::Rush,
     /// The river and the ground beside it (ADR 0074). Saved after the rest.
     #[serde(skip)]
     pub land: Land,
@@ -242,7 +246,8 @@ impl World {
             schools: Schools::default(),
             name: String::new(),
             transit: Transit::default(),
-            savings: Vec::new(),
+            quicker: Vec::new(),
+            rush: rush::Rush::default(),
             land: Land::default(),
             shore: Vec::new(),
             #[cfg(test)]

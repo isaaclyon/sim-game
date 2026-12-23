@@ -127,35 +127,50 @@ fn people_leave_the_car_for_a_bus_that_gets_round_the_jam() {
     assert!(!w.citizens.car_out[c as usize]);
     let info = w.citizen_info(c).unwrap();
     assert!(
-        matches!(info.saves, Some((Way::Car, m)) if m > 5),
+        info.quicker_than == Some(Way::Car),
         "{:?}",
-        info.saves
+        info.quicker_than
     );
 }
 
-#[test]
-fn people_go_on_foot_or_by_bike_when_every_road_stands_still() {
-    let mut w = settled(1);
-    jam(&mut w, |_| true);
-    let to = far_work(&w);
-    let (mut walks, mut bikes) = (0, 0);
-    let owners = adults(&w).into_iter();
+/// How many of 60 owners walk and ride to the far end of town when nothing on the roads moves.
+fn leave_the_car(w: &mut World) -> (u32, u32) {
+    jam(w, |_| true);
+    let to = far_work(w);
+    let owners = adults(w).into_iter();
     let owners: Vec<u32> = owners
         .filter(|&c| w.citizens.owns_car[c as usize])
         .collect();
-    for c in owners.into_iter().take(40) {
-        send(&mut w, c, to);
+    let (mut walks, mut bikes) = (0, 0);
+    for c in owners.into_iter().take(60) {
+        send(w, c, to);
         let i = c as usize;
         assert!(!w.citizens.car_out[i], "citizen {c}");
         assert!(w.transit.ride(c).is_none(), "the bus stands too");
-        assert_eq!(w.citizens.bike_out[i], w.ride_limit(c) > 0.0);
+        assert!(!w.citizens.bike_out[i] || w.ride_limit(c) > 0.0);
         *(if w.citizens.bike_out[i] {
             &mut bikes
         } else {
             &mut walks
         }) += 1;
     }
+    (walks, bikes)
+}
+
+#[test]
+fn people_go_on_foot_or_by_bike_when_every_road_stands_still() {
+    let (walks, bikes) = leave_the_car(&mut settled(1));
     assert!(walks > 5 && bikes > 5, "{walks} {bikes}");
+
+    // Some have too far to ride, until the streets have lanes for bikes.
+    let mut w = settled(1);
+    for road in 0..w.roads.lane_count() as u32 / 2 {
+        let (x, y) = w.roads.lane_point(road * 2, 60.0, 0.0);
+        let class = RoadClass::BikeLanes;
+        assert!(w.apply(Command::SetRoadClass { x, y, class }));
+    }
+    let (_, more) = leave_the_car(&mut w);
+    assert!(more > bikes + 3, "{bikes} to {more}");
 }
 
 #[test]
