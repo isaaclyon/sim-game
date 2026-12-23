@@ -155,10 +155,10 @@ export class Clearance {
     return this.zoneAt(x, y) !== 0;
   }
 
-  /** Zone values 1–4, residential or commercial, and 9, flats over shops. */
+  /** Zone values 1–4, residential or commercial, 9, flats over shops, and 10, offices. */
   residentialOrCommercial(x: number, y: number): boolean {
     const zone = this.zoneAt(x, y);
-    return (zone >= 1 && zone <= 4) || zone === 9;
+    return (zone >= 1 && zone <= 4) || zone === 9 || zone === 10;
   }
 
   /** Offset in `rings` of the lot containing this point, or -1. Test the packed

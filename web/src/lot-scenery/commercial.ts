@@ -5,6 +5,7 @@ import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { flatsDoorAt } from '../building-kit/mixed.ts';
 import { along, type Edge, edge, inside, type Pt } from '../building-kit/polygon.ts';
+import { STORE_MAX_HEIGHT } from '../building-kit/stores.ts';
 import { Zone } from '../protocol.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { fits, frontage, rectangle } from './placement.ts';
@@ -61,10 +62,18 @@ export function commercialGeometry(
   // The building kit seeds from the first two points; offset to keep choices independent.
   const rand = seeded(b.ring.slice(1));
   const small = b.zone === 3;
-  const paving = pick(pavings, rand());
+  const office = b.zone === Zone.Office;
+  // Behind a row of stores, but never behind a tower on its whole lot (ADR 0075).
+  const service = b.zone === Zone.CommercialHigh && b.height <= STORE_MAX_HEIGHT;
+  // No brick behind stores: under their blue zone tint it turns the purple of offices.
+  const paving = pick(service ? pavings.slice(0, 2) : pavings, rand());
   const frontKind = Math.floor(rand() * 4);
   // Storage is the most common rear use. Dense blocks have no room for trees or terraces.
-  const rearKind = small ? [0, 1, 2, 2, 3][Math.floor(rand() * 5)] : rand() < 0.5 ? 2 : 3;
+  const rearKind = small
+    ? [0, 1, 2, 2, 3][Math.floor(rand() * 5)]
+    : rand() < 0.5 || service
+      ? 2
+      : 3;
   surface.poly(lot, 0, small ? pick(lawns, rand()) : paving);
   if (surface.far) return;
 
@@ -139,7 +148,7 @@ export function commercialGeometry(
   };
   const frontProps = () => {
     let placed = 0;
-    if (frontKind === 0) placed = planters();
+    if (frontKind === 0 || (office && frontKind === 1)) placed = planters();
     else if (frontKind === 1) {
       // Pavement café tables, under the awning, so they need no parasols.
       for (const s of spots(1.6).slice(0, 3))
@@ -207,7 +216,7 @@ export function commercialGeometry(
     const width = Math.min(back.L - 1, 10);
     const yard = rectangle(back, mid, 3.4, width, 6);
     const stored =
-      small &&
+      (small || service) &&
       width >= 8 &&
       place(yard, () => {
         surface.poly(yard, 0, concrete);

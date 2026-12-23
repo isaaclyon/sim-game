@@ -188,6 +188,7 @@ impl World {
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
         world.fit_shore();
         world.refit_schools();
+        world.recount_offices();
         world.agents.look_ahead_all();
         world
             .lots

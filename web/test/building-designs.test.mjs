@@ -30,20 +30,22 @@ const DESIGNS = {
   1: ['gable', 'hip', 'saltbox', 'gambrel', 'mansard', 'jerkinhead', 'porch', 'modern'],
   2: ['slab', 'mansard', 'terraced', 'brick', 'gallery', 'bays', 'gabled'],
   3: ['flat', 'hip', 'false-front', 'diner', 'gable-front', 'canopy', 'sign', 'cafe'],
-  4: ['office', 'department', 'ribbon', 'podium', 'crown', 'stepped', 'signs'],
+  4: ['parade', 'brick', 'piers', 'billboard', 'fin'],
   5: ['classic', 'portal', 'monitor', 'arch', 'units', 'brick', 'silos'],
   6: ['classic', 'hall', 'tanks', 'cement', 'tower', 'stepped', 'domes'],
   9: ['terrace', 'render', 'mansard', 'bays', 'garden'],
+  10: ['office', 'curtain', 'ribbon', 'podium', 'crown', 'stepped'],
 };
 // Lot sizes and heights like the sim's for each use: [width, depth, height].
 const SIZE = {
   1: [12, 11, 6],
   2: [18, 16, 15],
   3: [14, 12, 4],
-  4: [24, 22, 24],
+  4: [16, 26, 9],
   5: [32, 24, 9],
   6: [44, 34, 12],
   9: [16, 14, 16],
+  10: [24, 22, 24],
 };
 
 /** The first footprints (along x) that draw each design, by name. */
@@ -65,7 +67,7 @@ function samples(zone, shape = rect) {
 }
 
 test('every use draws each of its designs, chosen by footprint', () => {
-  for (const zone of [1, 2, 3, 4, 5, 6, 9]) {
+  for (const zone of [1, 2, 3, 4, 5, 6, 9, 10]) {
     const found = samples(zone);
     assert.deepEqual([...found.keys()].sort(), [...DESIGNS[zone]].sort(), `zone ${zone}`);
     for (const b of found.values()) assert.equal(archetype(b), archetype(structuredClone(b)));
@@ -73,7 +75,7 @@ test('every use draws each of its designs, chosen by footprint', () => {
 });
 
 test('every design stands on its lot, reaches its sim height and looks its own', () => {
-  for (const zone of [1, 2, 3, 4, 5, 6, 9]) {
+  for (const zone of [1, 2, 3, 4, 5, 6, 9, 10]) {
     const shapes = new Set();
     for (const [name, b] of samples(zone)) {
       const x0 = b.ring[0][0];
@@ -101,6 +103,16 @@ test('every design stands on its lot, reaches its sim height and looks its own',
 /** A rough silhouette: positions moved to x = 0 and rounded, so colour choices do not count. */
 const normalised = (p, x0) => [...p].map((v, i) => Math.round((i % 3 === 0 ? v - x0 : v) * 2));
 
+test('stores that were built as towers keep the designs they had (ADR 0075)', () => {
+  const names = new Set();
+  for (let k = 0; k < 400; k++)
+    names.add(
+      archetype({ zone: 4, height: 24, roof: 0, front: 0, ring: rect(k * 100, 0, 24, 22) }),
+    );
+  const towers = ['office', 'department', 'ribbon', 'podium', 'crown', 'stepped', 'signs'];
+  assert.deepEqual([...names].sort(), towers.sort());
+});
+
 test('designs keep working on L-shaped and narrow lots', () => {
   const ell = (x, z, w, d) => [
     [x, z],
@@ -111,7 +123,7 @@ test('designs keep working on L-shaped and narrow lots', () => {
     [x, z + d],
   ];
   const narrow = (x, z, w, d) => rect(x, z, Math.max(5, w * 0.35), d);
-  for (const zone of [1, 2, 3, 4, 5, 6, 9])
+  for (const zone of [1, 2, 3, 4, 5, 6, 9, 10])
     for (const shape of [ell, narrow])
       for (const [name, b] of samples(zone, shape)) {
         const { g, min, max } = box(b);

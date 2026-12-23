@@ -3,7 +3,8 @@
 //! A building closes while its original zone differs from its lot's effective zone. Workers
 //! lose their jobs when closure starts. Each step relocates one household; the first step that
 //! finds none removes the building, and the lot grows for whatever zone it has by then.
-//! Restoring the exact original zone cancels the remaining steps.
+//! Restoring the exact original zone cancels the remaining steps. Stores built as towers, before
+//! offices had a zone, switch between stores and offices at once instead of closing (ADR 0075).
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -12,6 +13,7 @@ use std::collections::BinaryHeap;
 use super::World;
 use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId, HouseholdId};
+use crate::zone::Zone;
 
 /// Sim seconds between closure steps, drawn uniformly per step. Tuning, not configuration.
 pub(crate) const STEP_MIN_S: f32 = 3.0;
@@ -63,7 +65,11 @@ impl World {
                 // Service buildings (ADR 0055) ignore zoning and never close.
                 continue;
             }
-            let matches = self.lots.zone(lot, &self.zones) == self.buildings.zone[b];
+            let zone = self.lots.zone(lot, &self.zones);
+            if self.buildings.switch_tower(b as BuildingId, zone) {
+                self.count_switched_jobs(b);
+            }
+            let matches = zone == self.buildings.zone[b];
             if !matches && !closing {
                 self.schedule_closure_step(b as BuildingId);
                 self.list_vacancies(b as BuildingId, false);
@@ -80,6 +86,22 @@ impl World {
         if started {
             self.release_closing_jobs();
         }
+    }
+
+    /// A tower that switched use keeps its staff, and people out shopping there finish their
+    /// visit; only the kind of job it offers changes.
+    fn count_switched_jobs(&mut self, b: usize) {
+        if self.supply.counted.get(b) != Some(&true) {
+            return;
+        }
+        let (jobs, s) = (self.residents.jobs[b], &mut self.supply);
+        let (from, to) = if self.buildings.zone[b] == Zone::Office {
+            (&mut s.commercial_jobs, &mut s.office_jobs)
+        } else {
+            (&mut s.office_jobs, &mut s.commercial_jobs)
+        };
+        *from -= jobs;
+        *to += jobs;
     }
 
     /// Workers of closing buildings become unemployed. Anyone working there or commuting

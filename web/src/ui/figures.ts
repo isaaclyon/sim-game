@@ -1,15 +1,16 @@
 // Words and numbers for the top bar, its detail panels and the debug panel. Display only: every
 // figure comes from the sim's stats or the worker's save status.
-import type {
-  CityStatus,
-  Complaint,
-  Demand,
-  EducationStats,
-  FireStats,
-  HappinessStats,
-  PowerStats,
-  Stats,
-  WaterStats,
+import {
+  type CityStatus,
+  type Complaint,
+  type Demand,
+  type EducationStats,
+  Era,
+  type FireStats,
+  type HappinessStats,
+  type PowerStats,
+  type Stats,
+  type WaterStats,
 } from '../protocol';
 
 export const fmt = (n: number) => n.toLocaleString('en-US');
@@ -166,7 +167,12 @@ export function demandFill(people: number): number {
 }
 
 /** What each kind of demand asks for, on the blue sign. */
-const WANTS = { residential: 'homes', commercial: 'shops', industrial: 'industry' };
+const WANTS = {
+  residential: 'homes',
+  commercial: 'shops',
+  offices: 'offices',
+  industrial: 'industry',
+};
 /** Less demand than this, in people, is not worth asking for. */
 const WANTED = 10;
 
@@ -182,8 +188,9 @@ export function wantsText(s: Pick<Stats, 'demand' | 'population'>): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function demandLabel(demand: Demand) {
-  const parts = (['residential', 'commercial', 'industrial'] as const).map(
+export function demandLabel({ demand, era }: Pick<Stats, 'demand' | 'era'>) {
+  const offices = era === Era.Village ? [] : (['offices'] as const);
+  const parts = (['residential', 'commercial', ...offices, 'industrial'] as const).map(
     (use) => `${use} ${demand[use] > 0 ? '+' : ''}${demand[use]}`,
   );
   return `demand: ${parts.join(', ')}`;

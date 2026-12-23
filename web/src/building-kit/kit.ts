@@ -1,7 +1,7 @@
 // The building grammar: every building is a sim footprint, height, use and front edge.
 // Each use has several designs; a hash of the footprint picks one, never sim randomness, so a
 // building keeps its look and the sim stays deterministic (ADR 0027). The designs live in one
-// file per use: houses, flats, shops, stores, industry (workshops) and factories. Village
+// file per use: houses, flats, shops, stores, offices, industry (workshops) and factories. Village
 // buildings draw from their own cottage, shop and workshop lists (ADR 0059).
 import * as THREE from 'three';
 import { Era, Zone } from '../protocol.ts';
@@ -19,10 +19,11 @@ import {
 import { LIGHT_SEED, lightSchedule } from './lights.ts';
 import type { MeshBuilder } from './mesh.ts';
 import { MIXED } from './mixed.ts';
+import { OFFICES, STORE_TOWERS } from './offices.ts';
 import { type Archetype, type Building, seeded } from './parts.ts';
 import { obb } from './polygon.ts';
 import { SHOPS, VILLAGE_SHOPS } from './shops.ts';
-import { STORES } from './stores.ts';
+import { STORE_MAX_HEIGHT, STORES } from './stores.ts';
 import type { Style } from './style.ts';
 
 export { houseDoorAt } from './houses.ts';
@@ -56,7 +57,14 @@ const DESIGN_SEED = 0x64657369;
 function design(b: Building): Archetype {
   const lists = b.era === Era.Village ? VILLAGE_DESIGNS : DESIGNS;
   const list =
-    b.zone === Zone.Mixed ? MIXED : lists[Math.min(Math.max(Math.round(b.zone), 1), 6) - 1];
+    b.zone === Zone.Mixed
+      ? MIXED
+      : b.zone === Zone.Office
+        ? OFFICES
+        : // Stores were towers before offices had a zone, and old cities still have some (ADR 0075).
+          b.zone === Zone.CommercialHigh && b.height > STORE_MAX_HEIGHT
+          ? STORE_TOWERS
+          : lists[Math.min(Math.max(Math.round(b.zone), 1), 6) - 1];
   return list[Math.floor(seeded(b.ring, DESIGN_SEED)() * list.length)];
 }
 

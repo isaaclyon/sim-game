@@ -4,7 +4,8 @@
 //! demand is open jobs plus a small base, minus residents and the room left in empty homes, so
 //! it equals job vacancies minus unemployment, less the households still on their way.
 //! Commercial and industrial demand want a share of residents as jobs, plus a small base, minus
-//! the jobs they already offer. The city's mood moves residential demand up or down (ADR 0058).
+//! the jobs they already offer. Offices want a share of the adults who finished high school, and
+//! what they employ comes off the other two (ADR 0075). The city's mood moves residential demand up or down (ADR 0058).
 //! A due lot needs demand above its land-value threshold, power and,
 //! when dense, water.
 
@@ -12,6 +13,8 @@ use super::World;
 use super::power::power_demand;
 use super::water::water_demand;
 use crate::building::{BuildingId, Wait};
+use crate::citizen::CitizenId;
+use crate::era::Era;
 use crate::zone::Zone;
 use serde::{Deserialize, Serialize};
 
@@ -20,9 +23,15 @@ const RESIDENTIAL_BASE: i32 = 40;
 const COMMERCIAL_BASE: i32 = 8;
 const INDUSTRIAL_BASE: i32 = 15;
 /// Shares of residents wanted as commercial and industrial jobs, in percent. They add up to
-/// 100, so a balanced town keeps every demand positive and keeps growing.
+/// 100, so a balanced town keeps every demand positive and keeps growing. Office jobs come half
+/// out of each, so the sum stays the same (ADR 0075).
 const COMMERCIAL_SHARE: i32 = 40;
 const INDUSTRIAL_SHARE: i32 = 60;
+/// Office jobs a town wants per hundred adults who finished high school (ADR 0075).
+const OFFICE_SHARE: i32 = 75;
+/// Office jobs past this percent of residents take no more from shops and industry, so a town
+/// always wants some of both.
+const OFFICE_TAKE_MAX: i32 = 40;
 /// Residents expected per empty home that will admit a household (ADR 0021 sizes average ~2).
 const ROOM_PER_VACANT_HOME: i32 = 2;
 
@@ -32,6 +41,9 @@ pub struct Demand {
     pub residential: i32,
     pub commercial: i32,
     pub industrial: i32,
+    /// 0 in a village, which has no offices (ADR 0075). Skipped, as saved totals hold a demand.
+    #[serde(skip)]
+    pub offices: i32,
 }
 
 /// Jobs offered by open buildings: active and not closing. Derived from hashed state, so it is
@@ -42,6 +54,9 @@ pub(super) struct Supply {
     pub(super) counted: Vec<bool>,
     pub(super) commercial_jobs: u32,
     pub(super) industrial_jobs: u32,
+    /// Counted again on load (ADR 0075), so older saves keep their layout.
+    #[serde(skip)]
+    pub(super) office_jobs: u32,
 }
 
 impl World {
@@ -58,14 +73,23 @@ impl World {
                 .sum::<u32>();
         // Fire stations' jobs (ADR 0053) count as commerce.
         let commercial_jobs = self.supply.commercial_jobs + self.fire_jobs();
-        let jobs = (commercial_jobs + industrial_jobs) as i32;
+        let office_jobs = self.supply.office_jobs as i32;
+        let jobs = (commercial_jobs + industrial_jobs) as i32 + office_jobs;
+        let taken = office_jobs.min(population * OFFICE_TAKE_MAX / 100) / 2;
         let room = self.residents.vacant.len() as i32 * ROOM_PER_VACANT_HOME;
         Demand {
             residential: RESIDENTIAL_BASE + jobs - adults - room + self.happiness_demand(),
             commercial: COMMERCIAL_BASE + population * COMMERCIAL_SHARE / 100
+                - taken
                 - (commercial_jobs - self.teacher_jobs()) as i32,
             industrial: INDUSTRIAL_BASE + population * INDUSTRIAL_SHARE / 100
+                - taken
                 - industrial_jobs as i32,
+            offices: if self.era >= Era::Town {
+                self.residents.schooled as i32 * OFFICE_SHARE / 100 - office_jobs
+            } else {
+                0
+            },
         }
     }
 
@@ -87,6 +111,7 @@ impl World {
             Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => d.residential,
             Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
             Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
+            Zone::Office => d.offices,
             Zone::None | Zone::PrimarySchool | Zone::HighSchool => 0,
         }
     }
@@ -115,6 +140,7 @@ impl World {
             | Zone::PrimarySchool
             | Zone::HighSchool => &mut self.supply.commercial_jobs,
             Zone::IndustrialLow | Zone::IndustrialHigh => &mut self.supply.industrial_jobs,
+            Zone::Office => &mut self.supply.office_jobs,
             _ => return,
         };
         if open {
@@ -122,6 +148,17 @@ impl World {
         } else {
             *total -= jobs;
         }
+    }
+
+    /// Works out the office totals a save leaves out.
+    pub(super) fn recount_offices(&mut self) {
+        self.supply.office_jobs = (0..self.supply.counted.len())
+            .filter(|&b| self.supply.counted[b] && self.buildings.zone[b] == Zone::Office)
+            .map(|b| self.residents.jobs[b])
+            .sum();
+        self.residents.schooled = (0..self.citizens.active.len())
+            .filter(|&c| self.citizens.active[c] && self.schooled(c as CitizenId))
+            .count() as u32;
     }
 
     /// Due lots build while demand clears the land-value threshold (ADR 0037), power is
@@ -142,7 +179,12 @@ impl World {
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
                 continue;
             }
-            if !self.cfg.ignore_demand && self.demand_for(zone) <= self.land_threshold(lot, zone) {
+            // The town already had the jobs of an old tower that burnt as offices (ADR 0075).
+            let had = zone == Zone::Office && self.buildings.burnt_tower(lot, zone).is_some();
+            if !self.cfg.ignore_demand
+                && !had
+                && self.demand_for(zone) <= self.land_threshold(lot, zone)
+            {
                 self.buildings
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
                 continue;
@@ -172,7 +214,7 @@ impl World {
 
     #[cfg(test)]
     pub(super) fn supply_holds(&self) -> bool {
-        let (mut commercial, mut industrial) = (0, 0);
+        let (mut commercial, mut industrial, mut offices) = (0, 0, 0);
         for b in 0..self.residents.registered {
             if !self.buildings.active[b] || self.building_closing(b as BuildingId) {
                 continue;
@@ -182,9 +224,15 @@ impl World {
                     commercial += self.residents.jobs[b]
                 }
                 Zone::IndustrialLow | Zone::IndustrialHigh => industrial += self.residents.jobs[b],
+                Zone::Office => offices += self.residents.jobs[b],
                 _ => {}
             }
         }
-        (commercial, industrial) == (self.supply.commercial_jobs, self.supply.industrial_jobs)
+        let schooled = (0..self.citizens.active.len())
+            .filter(|&c| self.citizens.active[c] && self.schooled(c as CitizenId))
+            .count() as u32;
+        let s = &self.supply;
+        (commercial, industrial, offices) == (s.commercial_jobs, s.industrial_jobs, s.office_jobs)
+            && schooled == self.residents.schooled
     }
 }

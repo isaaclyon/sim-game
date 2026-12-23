@@ -205,7 +205,7 @@ impl World {
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
             Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Mixed => RESIDENTIAL_LAND_PEOPLE,
-            Zone::CommercialLow | Zone::CommercialHigh => COMMERCIAL_LAND_PEOPLE,
+            Zone::CommercialLow | Zone::CommercialHigh | Zone::Office => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };
         let base = i32::from(LAND_BASE_BYTE);

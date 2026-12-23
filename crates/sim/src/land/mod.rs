@@ -278,13 +278,17 @@ impl Land {
             "land size",
         )?;
         let mut last = 0i16;
-        let heights = steps
+        let heights: Vec<i16> = steps
             .into_iter()
             .map(|step| {
                 last = last.wrapping_add(step);
                 last
             })
             .collect();
+        crate::check::ensure(
+            heights.iter().all(|h| (BED..=0).contains(h)),
+            "land heights",
+        )?;
         Ok(Self::of(bounds, cols, rows, heights))
     }
 

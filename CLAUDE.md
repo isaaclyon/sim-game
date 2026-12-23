@@ -94,7 +94,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   with `end` null.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
-  9 = flats over shops (ADR 0067); 7 and 8 are placed schools, never painted.
+  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075); 7 and 8 are placed schools, never painted.
   Sent whole when the zone grid's version changes.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
@@ -210,6 +210,8 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   lists what the city lacks, most pressing first: `{ need, count, here, at }` per sign (`Need`
   codes, `at` null without a place), sent when it changes, at most once a real second, at once on
   start, edits and pause. Read-only; the page only words it (`web/src/ui/signs.ts`).
+- Demand: frame stats carry `demand` in people for `residential`, `commercial`, `industrial` and
+  `offices` (0 in a village; ADR 0075).
 - Population: frame stats carry `population` (children included) and `children`;
   `unemployed` and its percentage count adults only (ADR 0054). `happiness` carries the
   residents' mean mood and a count per complaint code (ADR 0058).
@@ -242,6 +244,14 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   with `BLESS_REPLAYS=1 cargo test -p sim --test replay`, never `--release`: optimised builds
   round `sin` and `cos` differently, so a hash only holds within one kind of build.
 Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) together.
+
+## Leave nothing running
+- A session stops what it started before it reports: dev servers, browsers, tests, benchmarks and the
+  scratch worktrees they ran in. Put a `timeout` on anything that could hang.
+- `scripts/stop-leftovers.sh <dir>` stops every process working in a worktree or scratch copy (`--list`
+  only names them). Run it before `git worktree remove`; a deleted folder does not stop its processes.
+  Never run it on the repo root, where the owner's own dev server lives.
+- Whoever started a helper session closes it once its work is merged or its review is acted on.
 
 ## GitHub and merging
 - GitHub only stores pushes. Do not open pull requests or add GitHub Actions; review and merge

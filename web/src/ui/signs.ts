@@ -93,7 +93,7 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     title: 'Work',
     who: ['adult has no job', 'adults have no job'],
     category: 'zones',
-    items: ['small-shops', 'stores', 'light-industry', 'heavy-industry'],
+    items: ['small-shops', 'stores', 'offices', 'light-industry', 'heavy-industry'],
   },
 };
 

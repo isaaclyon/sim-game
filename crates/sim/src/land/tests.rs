@@ -167,4 +167,9 @@ fn saved_land_comes_back_as_it_was() {
     assert!(Land::restore(SavedLand::default(), MAP).unwrap().is_flat());
     let short = [MAP[0], MAP[1], MAP[2] - 64.0, MAP[3]];
     assert_eq!(Land::restore(land.saved(), short).err(), Some("land size"));
+    for wild in [i16::MAX, 1, BED - 1, i16::MIN] {
+        let mut saved = Land::of(MAP, land.cols, land.rows, land.heights.clone()).saved();
+        saved.steps[0] = wild;
+        assert_eq!(Land::restore(saved, MAP).err(), Some("land heights"));
+    }
 }

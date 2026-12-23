@@ -11,11 +11,13 @@ pub(crate) const SHOP_STOREY: f32 = 4.0;
 const MIXED_JOB_M2: f32 = 40.0;
 
 /// Employment capacity, not physical attendance. Low shops staff their ground-floor trade;
-/// dense commerce uses all floors, while industrial height never implies extra job floors.
+/// stores and offices use all floors, while industrial height never implies extra job floors.
 fn job_capacity(zone: Zone, area: f32, height: f32) -> u32 {
     match zone {
         Zone::CommercialLow => (area / 25.0).floor().max(2.0) as u32,
-        Zone::CommercialHigh => (area * (height / 4.0).floor() / 30.0).floor().max(1.0) as u32,
+        Zone::CommercialHigh | Zone::Office => {
+            (area * (height / 4.0).floor() / 30.0).floor().max(1.0) as u32
+        }
         // Entrances, stairs and stores take part of the ground floor.
         Zone::Mixed => (area / MIXED_JOB_M2).floor().max(2.0) as u32,
         Zone::IndustrialLow => (area / 30.0).floor().max(5.0) as u32,

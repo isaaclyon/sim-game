@@ -1,0 +1,16 @@
+# Scripted (ADR 0075): stores along a street, offices behind them, and stores repainted as
+# offices while people work there.
+sim-game command log 1
+seed 23
+grid 6 6
+1 unlock
+1 fill 60 60 residential-high
+1 fill 180 60 commercial-high
+1 fill 180 180 offices
+1 fill 60 180 residential-low
+1 fill 300 180 industrial-low
+2 plant 420 420 coal
+2 water 420 305 pump
+4000 fill 180 60 offices
+end 9000
+expect hash 9c1975396e7f51b1 population 900 buildings 36 trips 383

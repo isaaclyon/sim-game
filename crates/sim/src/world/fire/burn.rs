@@ -9,7 +9,7 @@ use crate::zone::Zone;
 pub(super) fn risk(zone: Zone) -> u32 {
     match zone {
         Zone::ResidentialLow | Zone::CommercialLow => 150,
-        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed => 300,
+        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed | Zone::Office => 300,
         Zone::IndustrialLow => 450,
         Zone::IndustrialHigh => 750,
         // Schools do not burn (ADR 0055).
@@ -86,7 +86,7 @@ impl World {
         self.drop_fire(f);
         let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
         self.buildings
-            .remove(b, &self.lots, &self.zones, tick, dt, seed);
+            .burn(b, &self.lots, &self.zones, tick, dt, seed);
         let until = tick + self.secs_to_ticks(RUIN_S);
         self.fire.ruin_lot.push(lot);
         self.fire.ruin_until.push(until);
