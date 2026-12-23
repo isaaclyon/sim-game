@@ -251,9 +251,7 @@ fn drivers_and_lane_queues_must_match() {
         .iter()
         .position(|&s| s == AgentState::Driving)
         .unwrap();
-    let lane = w.agents.lane[a] as usize;
-    w.traffic.queues[lane].retain(|&q| q as usize != a);
-    w.traffic.inner[lane].retain(|&q| q as usize != a);
+    w.traffic.remove(a as u32, &w.agents);
     assert_eq!(refused(&w), SaveError::Invalid("unqueued drivers"));
 
     let mut w = town();

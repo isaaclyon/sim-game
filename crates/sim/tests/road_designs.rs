@@ -62,7 +62,7 @@ fn a_design_draws_costs_reclasses_turns_round_and_undoes() {
     assert_eq!(w.road_cost(0.0, 0.0, 200.0, 0.0, class), Some(4700));
     assert!(w.apply(road((0.0, 0.0), (200.0, 0.0), class)));
     assert_eq!(w.roads.road_class(0), class);
-    assert!(w.roads.has_inner(0) && !w.roads.has_inner(1));
+    assert!(w.roads.tracks(0) == 2 && w.roads.tracks(1) == 1);
     assert!(w.roads.keeps_kerb(0) && !w.roads.keeps_kerb(1));
     // The same design again turns it round.
     let again = Command::SetRoadClass {

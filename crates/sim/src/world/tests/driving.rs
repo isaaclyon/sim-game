@@ -113,10 +113,7 @@ fn unreserved(world: &World) -> usize {
                 && g.cleared[a]
                 && g.pos[a] > world.junctions.stop[l] + 0.1
                 && next.is_some_and(|&next| {
-                    let to = Track {
-                        lane: next,
-                        inner: g.next_inner[a],
-                    };
+                    let to = Track::new(next, g.next_track[a]);
                     !world
                         .junctions
                         .holds(g.track(a as AgentId), to, &world.roads)
@@ -159,7 +156,7 @@ fn a_car_changing_track_eases_over() {
     world.agents.path[a] = vec![0, 2];
     world.agents.state[a] = AgentState::Driving;
     world.agents.cleared[a] = true;
-    world.agents.next_inner[a] = true;
+    world.agents.next_track[a] = 1;
     world.settle_turn(car);
     let end = world.agents.way[a].end.min(200.0);
     let (mut last, mut steepest) = (None, 0.0f32);
@@ -170,7 +167,7 @@ fn a_car_changing_track_eases_over() {
             if world.agents.path_idx[a] == 0 {
                 world.agents.path_idx[a] = 1;
                 world.agents.lane[a] = 2;
-                world.agents.inner[a] = true;
+                world.agents.on_track[a] = 1;
                 world.settle_turn(car);
             }
             world.agents.pos[a] = at - end;

@@ -31,8 +31,9 @@ report a small bug than wait for a polished one.
 - Storage is struct-of-arrays (`Vec` per field). Keep it that way for anything with 10k+ entries.
 - Ids (`NodeId`, `LaneId`, `AgentId`) are indices and append-only.
 - A `LaneId` is one direction of a road: road `k` owns lanes `2k` and `2k + 1`. On a main road a
-  lane has two queues side by side, its outer and inner `Track` (ADR 0064); reach a lane's cars
-  through `Traffic::queue(track)` or `Traffic::cars(lane)`, never `queues` alone.
+  lane has two queues side by side, its numbered `Track`s, 0 at the kerb (ADR 0064, 0089); go through
+  them with `Track::of`, and reach a lane's cars through `Traffic::queue(track)` or `Traffic::cars(lane)`, never
+  `queues` alone.
 - `crates/sim-wasm` only converts types. Logic goes in `sim`.
 - Hand-written code files, tests and scripts included, stay at or under 500 physical lines.
   Split a growing file by responsibility into a module folder (`foo/mod.rs` plus private child

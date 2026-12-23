@@ -5,6 +5,8 @@ use std::cmp::Reverse;
 
 use crate::agents::AgentState;
 use crate::check::{Check, below, ensure, finite, lens};
+use crate::road::{LaneId, MAX_TRACKS};
+use crate::traffic::Track;
 use crate::world::World;
 use crate::zone::Zone;
 
@@ -72,8 +74,8 @@ impl World {
             a.path_idx.len(),
             a.stuck_ticks.len(),
             a.cleared.len(),
-            a.inner.len(),
-            a.next_inner.len(),
+            a.on_track.len(),
+            a.next_track.len(),
             a.walk_end.len(),
         ];
         lens(&fields, n, "agent fields")?;
@@ -125,15 +127,17 @@ impl World {
         }
         // Drivers and lane queues match one to one.
         let mut queued = vec![false; n];
-        for (inner, side) in [(false, &self.traffic.queues), (true, &self.traffic.inner)] {
-            for (lane, queue) in side.iter().enumerate() {
+        for index in 0..MAX_TRACKS as u8 {
+            for lane in 0..self.traffic.queues.len() as LaneId {
+                let track = Track::new(lane, index);
+                let queue = self.traffic.queue(track);
                 ensure(
-                    !inner || queue.is_empty() || self.roads.has_inner(lane as u32),
+                    index == 0 || queue.is_empty() || index < self.roads.tracks(lane),
                     "inner tracks",
                 )?;
                 for &agent in queue {
                     let i = agent as usize;
-                    let here = a.lane[i] as usize == lane && a.inner[i] == inner;
+                    let here = a.track(agent) == track;
                     ensure(
                         !queued[i] && a.state[i] == AgentState::Driving && here,
                         "lane queue drivers",

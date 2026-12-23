@@ -69,21 +69,17 @@ fn cars_take_the_track_their_next_turn_needs() {
     let mut sides = [0; 2];
     for _ in 0..(60.0 / world.cfg.dt) as u32 {
         world.tick();
-        for (cars, inner) in [(&left, true), (&right, false)] {
+        for (cars, index) in [(&left, 1), (&right, 0)] {
             for &a in cars {
                 let i = a as usize;
                 if world.agents.state[i] == AgentState::Driving && world.agents.lane[i] == IN_E {
-                    assert_eq!(world.agents.inner[i], inner);
+                    assert_eq!(world.agents.on_track[i], index);
                 }
             }
         }
-        for side in [false, true] {
-            let track = Track {
-                lane: IN_E,
-                inner: side,
-            };
+        for track in Track::of(&world.roads, IN_E) {
             let queue = world.traffic.queue(track);
-            sides[side as usize] += queue.iter().filter(|a| straight.contains(a)).count();
+            sides[track.index as usize] += queue.iter().filter(|a| straight.contains(a)).count();
         }
     }
     assert!(sides[0] > 0 && sides[1] > 0, "straight on uses both");
@@ -113,7 +109,7 @@ fn making_a_main_road_a_street_merges_its_tracks() {
     let mut cars = waiting_to_enter(&mut world, IN_E, OUT_W, 20);
     cars.extend(waiting_to_enter(&mut world, IN_E, OUT_S, 5));
     run(&mut world, 12.0);
-    let inner = Track::inner(IN_E);
+    let inner = Track::new(IN_E, 1);
     assert!(!world.traffic.queue(inner).is_empty());
     let on_lane = world.traffic.cars(IN_E).count();
     assert!(world.apply(Command::SetRoadClass {
@@ -122,7 +118,7 @@ fn making_a_main_road_a_street_merges_its_tracks() {
         class: RoadClass::Street
     }));
     assert!(world.traffic.queue(inner).is_empty());
-    assert_eq!(world.traffic.queue(Track::outer(IN_E)).len(), on_lane);
+    assert_eq!(world.traffic.queue(Track::kerb(IN_E)).len(), on_lane);
     assert!(World::load(&world.save().unwrap()).is_ok());
     run(&mut world, 180.0);
     assert_eq!(finished(&world, &cars), cars.len(), "nobody is lost");
@@ -152,7 +148,7 @@ fn saves_keep_cars_on_their_tracks_and_carry_on_the_same() {
     world.traffic.remove(car, &world.agents);
     world
         .traffic
-        .enter(Track::inner(IN_E), 0.0, car, &mut world.agents);
+        .enter(Track::new(IN_E, 1), 0.0, car, &mut world.agents);
     assert!(World::load(&world.save().unwrap()).is_err());
 }
 
@@ -168,7 +164,7 @@ fn cars_turn_every_way_from_the_one_lane_they_have_beside_a_bus_lane() {
     for _ in 0..(180.0 / world.cfg.dt) as u32 {
         world.tick();
         for lane in [IN_E, IN_W, OUT_E, OUT_W] {
-            assert!(world.traffic.queue(Track::outer(lane)).is_empty());
+            assert!(world.traffic.queue(Track::kerb(lane)).is_empty());
         }
     }
     assert_eq!(finished(&world, &cars), cars.len());
@@ -193,9 +189,9 @@ fn both_lanes_of_a_main_road_take_turns_into_the_one_beside_a_bus_lane() {
                 continue;
             }
             if world.agents.lane[i] == IN_E {
-                on[k] = Some(world.agents.inner[i]);
-            } else if let Some(inner) = on[k].take() {
-                from[usize::from(inner)] += 1;
+                on[k] = Some(world.agents.on_track[i]);
+            } else if let Some(index) = on[k].take() {
+                from[usize::from(index)] += 1;
             }
         }
     }

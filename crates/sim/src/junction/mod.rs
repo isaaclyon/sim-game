@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::f32::consts::{PI, TAU};
 
 use crate::agents::{AgentId, Agents};
-use crate::road::{LaneId, NodeId, RoadNetwork};
+use crate::road::{LaneId, MAX_TRACKS, NodeId, RoadNetwork};
 use crate::traffic::Track;
 
 mod curve;
@@ -84,9 +84,9 @@ struct Crossing {
     from: LaneId,
     to: LaneId,
     until: u64,
-    /// The tracks of `from` and `to` (ADR 0064), saved after the world (`persist::tracks`).
+    /// Which tracks of `from` and `to` (ADR 0064), saved after the world (`persist::tracks`).
     #[serde(skip)]
-    inner: [bool; 2],
+    tracks: [u8; 2],
 }
 
 impl Crossing {
@@ -95,13 +95,13 @@ impl Crossing {
             from: from.lane,
             to: to.lane,
             until,
-            inner: [from.inner, to.inner],
+            tracks: [from.index, to.index],
         }
     }
 
     fn ends(&self) -> [Track; 2] {
-        [(self.from, self.inner[0]), (self.to, self.inner[1])]
-            .map(|(lane, inner)| Track { lane, inner })
+        let [from, to] = self.tracks;
+        [Track::new(self.from, from), Track::new(self.to, to)]
     }
 }
 
@@ -114,13 +114,13 @@ pub struct Junctions {
     departure: Vec<f32>,
     /// Angle around the node at which the lane arrives, pointing back along its road.
     arrive: Vec<f32>,
-    /// Where movement chords on the lane's outer track start (as an in-lane) and end (as an
+    /// Where movement chords on the lane's kerb track start (as an in-lane) and end (as an
     /// out-lane) on the junction circle; see `chord_start` and `chord_end`.
     chord_in: Vec<f32>,
     chord_out: Vec<f32>,
-    /// How far round the circle those of the inner track are. Derived, not saved.
+    /// How far round the circle those of its tracks from 1 inward are. Derived, not saved.
     #[serde(skip)]
-    inner_shift: Vec<f32>,
+    track_shift: Vec<[f32; MAX_TRACKS - 1]>,
     /// Where a front car that isn't cleared must stop: the lane end, or the stop line if the
     /// lane ends at a junction.
     pub stop: Vec<f32>,
@@ -197,7 +197,7 @@ impl Junctions {
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
         let side = |l: usize| {
             if let Some((d, back)) = net.lane_design(l as LaneId) {
-                ANGLE_PER_M * d.track_m(back, false)
+                ANGLE_PER_M * d.track_m(back, 0)
             } else if net.lane_class(l as LaneId).is_main() {
                 OUTER_ANGLE
             } else {

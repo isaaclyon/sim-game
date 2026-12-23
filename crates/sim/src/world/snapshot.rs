@@ -339,9 +339,9 @@ impl World {
             mix(a.pos[i].to_bits() as u64);
             mix(a.dest[i] as u64);
             let driving = a.state[i] == AgentState::Driving;
-            let inner = driving && a.inner[i];
-            let next_inner = driving && a.next_inner[i];
-            mix(a.cleared[i] as u64 | (inner as u64) << 1 | (next_inner as u64) << 2);
+            let track = if driving { a.on_track[i] } else { 0 };
+            let next_track = if driving { a.next_track[i] } else { 0 };
+            mix(a.cleared[i] as u64 | (track as u64) << 1 | (next_track as u64) << 2);
             mix(a.walk_end[i].to_bits() as u64);
         }
         self.hash_residents(&mut mix);

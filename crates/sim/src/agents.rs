@@ -57,20 +57,21 @@ pub struct Agents {
     pub stuck_ticks: Vec<u16>,
     /// Allowed through the junction at the end of the current lane.
     pub cleared: Vec<bool>,
-    /// Driving on its lane's inner track (ADR 0064). Rebuilt from the queues on load.
+    /// The track of its lane a car is on, 0 at the kerb (ADR 0064, 0089). Rebuilt from the
+    /// queues on load.
     #[serde(skip)]
-    pub inner: Vec<bool>,
-    /// Going onto the next lane's inner track: cleared to at a junction, whose reservation
+    pub on_track: Vec<u8>,
+    /// The track of its next lane it goes onto: cleared to at a junction, whose reservation
     /// holds it, or meaning to where two roads simply meet. Saved
     /// after the world (`persist::tracks`).
     #[serde(skip)]
-    pub next_inner: Vec<bool>,
+    pub next_track: Vec<u8>,
     /// How the agent gets onto its next lane (ADR 0065). Derived: `World::settle_turns`.
     #[serde(skip)]
     pub way: Vec<crate::junction::Way>,
-    /// The track it left its last lane from was an inner one. Only for drawing, so not saved.
+    /// The track it left its last lane from. Only for drawing, so not saved.
     #[serde(skip)]
-    pub came_inner: Vec<bool>,
+    pub came_track: Vec<u8>,
     /// Walkers and buses only: where on the last lane of `path` the trip ends, metres.
     pub walk_end: Vec<f32>,
     /// Where on its last lane a car stands still instead of driving on: `walk_end` for a bus on
@@ -93,10 +94,7 @@ impl Agents {
 
     /// The track driving `agent` is on.
     pub fn track(&self, agent: AgentId) -> Track {
-        Track {
-            lane: self.lane[agent as usize],
-            inner: self.inner[agent as usize],
-        }
+        Track::new(self.lane[agent as usize], self.on_track[agent as usize])
     }
 
     /// Notes the lanes after the current one again, once `path` or `path_idx` has changed.
@@ -140,10 +138,10 @@ impl Agents {
         self.ahead.push([NO_LANE; 2]);
         self.stuck_ticks.push(0);
         self.cleared.push(false);
-        self.inner.push(false);
-        self.next_inner.push(false);
+        self.on_track.push(0);
+        self.next_track.push(0);
         self.way.push(Default::default());
-        self.came_inner.push(false);
+        self.came_track.push(0);
         self.walk_end.push(0.0);
         self.halt.push(f32::INFINITY);
         self.kerb.push(false);

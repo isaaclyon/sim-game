@@ -42,8 +42,8 @@ fn splitting_curve_preserves_reservations_at_the_old_far_end() {
     let mut j = Junctions::default();
     j.sync(&net);
     j.crossings[b as usize] = vec![
-        Crossing::new(Track::outer(0), Track::outer(2), 50),
-        Crossing::new(Track::outer(3), Track::outer(1), 60),
+        Crossing::new(Track::kerb(0), Track::kerb(2), 50),
+        Crossing::new(Track::kerb(3), Track::kerb(1), 60),
     ];
     let incoming = j.chord_in[0];
     let outgoing = j.chord_out[1];
@@ -88,7 +88,7 @@ fn turns_are_classified_for_right_hand_traffic() {
 }
 
 fn clash(j: &Junctions, a1: LaneId, b1: LaneId, a2: LaneId, b2: LaneId) -> bool {
-    let [a1, b1, a2, b2] = [a1, b1, a2, b2].map(Track::outer);
+    let [a1, b1, a2, b2] = [a1, b1, a2, b2].map(Track::kerb);
     j.conflicts(a1, b1, a2, b2)
 }
 
@@ -148,7 +148,7 @@ fn signals_pair_opposite_approaches() {
 #[test]
 fn tracks_of_a_main_road_cross_side_by_side() {
     let (_, j) = junction([A, A, A, A]);
-    let (o, i) = (Track::outer, Track::inner);
+    let (o, i) = (Track::kerb, |lane| Track::new(lane, 1));
     let clash = |a: (Track, Track), b: (Track, Track)| {
         assert_eq!(
             j.conflicts(a.0, a.1, b.0, b.1),
@@ -162,22 +162,19 @@ fn tracks_of_a_main_road_cross_side_by_side() {
     assert!(clash((i(IN_E), o(OUT_W)), straight), "into one track");
     assert!(
         !clash(straight, (i(IN_E), i(OUT_S))),
-        "left from the inner track"
+        "left from the track further in"
     );
     assert!(
         clash((o(IN_E), i(OUT_S)), (i(IN_E), i(OUT_W))),
-        "left from the outer track"
+        "left from the kerb track"
     );
     assert!(
         !clash((o(IN_E), o(OUT_N)), (i(IN_E), i(OUT_W))),
-        "right from the outer track"
+        "right from the kerb track"
     );
     // Opposite streams pass on both tracks, and left-turners cross both.
     for from in [o(IN_W), i(IN_W)] {
-        let to = Track {
-            inner: from.inner,
-            ..o(OUT_E)
-        };
+        let to = Track::new(OUT_E, from.index);
         assert!(!clash(straight, (from, to)));
         assert!(clash((i(IN_E), i(OUT_S)), (from, to)));
     }
@@ -195,7 +192,7 @@ fn a_bus_stopping_before_the_light_does_not_ask_for_green() {
     let a = bus as usize;
     agents.path[a] = vec![IN_E];
     agents.halt[a] = 80.0;
-    let at = Track::outer(IN_E);
+    let at = Track::kerb(IN_E);
     traffic.enter(at, 80.0, bus, &mut agents);
     let group = j.group[IN_E as usize];
     let asks = |agents: &Agents| j.cars_coming(&net, &traffic, agents, 0, group, 30.0, 0.1);

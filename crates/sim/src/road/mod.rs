@@ -23,6 +23,8 @@ pub use design::{Design, Layout, Strip, StripKind};
 
 pub type NodeId = u32;
 pub type LaneId = u32;
+/// The most tracks a lane can have: lanes for cars and buses side by side, one way (ADR 0089).
+pub(crate) const MAX_TRACKS: usize = 2;
 /// Index of a two-way road; it owns lanes `2k` and `2k + 1`.
 pub type RoadId = u32;
 

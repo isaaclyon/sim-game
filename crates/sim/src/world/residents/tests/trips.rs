@@ -115,12 +115,12 @@ fn stuck_safety_valve_recovers_without_arrival() {
     let next = w.agents.path[a][1];
     let blocker = w.agents.push(w.roads.lane_from[next as usize]);
     w.traffic
-        .enter(Track::outer(next), 0.0, blocker, &mut w.agents);
+        .enter(Track::kerb(next), 0.0, blocker, &mut w.agents);
     w.agents.pos[a] = w.roads.lane_len[lane as usize];
     w.agents.cleared[a] = true;
     w.cfg.stuck_limit_s = 0.1;
     let completed = w.totals.trips_completed;
-    w.resolve_exits(&[Track::outer(lane)]);
+    w.resolve_exits(&[Track::kerb(lane)]);
     assert_eq!(w.totals.despawned_stuck, 1);
     assert_eq!(w.totals.trips_completed, completed);
     assert_eq!(w.citizens.location[0], home);

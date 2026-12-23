@@ -124,7 +124,7 @@ fn trucks_cross_red_lights_but_queue_behind_cars() {
         w.agents.dest[a] = w.roads.lane_to[to as usize];
         w.agents.path[a] = vec![from, to];
         w.traffic
-            .enter(Track::outer(from), 0.0, agent, &mut w.agents);
+            .enter(Track::kerb(from), 0.0, agent, &mut w.agents);
         w.agents.pos[a] = w.junctions.stop[from as usize] - back;
         agent
     };

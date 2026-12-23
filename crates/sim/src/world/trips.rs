@@ -131,7 +131,7 @@ impl World {
         for (a, _) in agents.kerb.iter().enumerate().filter(|&(_, &k)| k) {
             let lane = agents.lane[a];
             if agents.state[a] == AgentState::Driving
-                && !agents.inner[a]
+                && agents.on_track[a] == 0
                 && self.roads.keeps_kerb(lane)
             {
                 self.lane_delay[lane as usize] -= queue_delay(agents.speed[a]);
@@ -227,7 +227,7 @@ impl World {
             let path = &self.agents.path[agent as usize];
             let after = path.get(1).copied();
             let want = if after.is_none() && self.agents.halt[agent as usize].is_finite() {
-                Track::outer(path[0]) // A bus, starting before its stop (ADR 0069).
+                Track::kerb(path[0]) // A bus, starting before its stop (ADR 0069).
             } else {
                 self.junctions.wanted_track(
                     &self.roads,
@@ -238,7 +238,7 @@ impl World {
                     self.agents.kerb[agent as usize],
                 )
             };
-            // One that needs a track waits for it: a left-turner in the outer one blocks both.
+            // One that needs a track waits for it: a left-turner in the wrong one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.
             let clear = self.junctions.clear_of(&self.roads, want.lane);
@@ -285,7 +285,7 @@ impl World {
                         }
                         self.traffic.queue_mut(track).pop_front();
                         self.agents.path_idx[f] += 1;
-                        self.agents.came_inner[f] = track.inner;
+                        self.agents.came_track[f] = track.index;
                         self.traffic.enter(next, pos, front, &mut self.agents);
                         self.settle_entered(front);
                     } else {
@@ -354,7 +354,7 @@ impl World {
                     self.agents.cleared[a] = true;
                     // Its wait is over; only being held on the junction counts from here.
                     self.agents.stuck_ticks[a] = 0;
-                    self.agents.next_inner[a] = next.inner;
+                    self.agents.next_track[a] = next.index;
                     self.settle_turn(agent);
                 }
                 Verdict::Wait if at_line => self.held.push((agent, lane, false)),
@@ -411,25 +411,21 @@ impl World {
 
     /// The track of its next lane that `agent`, at the end of its lane, can enter now at
     /// `entry`, if any: the one it was cleared into or steers for. Where two roads simply meet
-    /// it gives up on a full one and takes the other after `TRACK_PATIENCE_S`.
+    /// it gives up on a full one and takes another after `TRACK_PATIENCE_S`.
     fn way_in(&mut self, agent: AgentId, entry: f32) -> Option<Track> {
         let a = agent as usize;
         let lane = self.agents.next_lanes(agent)[0]?;
-        // The road may have lost its inner tracks since.
-        let inner = self.agents.next_inner[a] && self.roads.has_inner(lane);
-        let next = Track { lane, inner };
+        // The road may have lost that track since.
+        let next = Track::within(&self.roads, lane, self.agents.next_track[a]);
         if self.traffic.has_room(next, entry, &self.agents) {
             return Some(next);
         }
         let waited = f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt;
-        if !self.agents.cleared[a] && self.roads.has_inner(lane) && waited >= TRACK_PATIENCE_S {
-            let other = Track {
-                lane,
-                inner: !inner,
-            };
-            let open = Track::open_to(&self.roads, lane, self.agents.kerb[a]).any(|t| t == other);
-            if open && self.traffic.has_room(other, entry, &self.agents) {
-                self.agents.next_inner[a] = other.inner;
+        if !self.agents.cleared[a] && waited >= TRACK_PATIENCE_S {
+            let other = Track::open_to(&self.roads, lane, self.agents.kerb[a])
+                .find(|&t| t != next && self.traffic.has_room(t, entry, &self.agents));
+            if let Some(other) = other {
+                self.agents.next_track[a] = other.index;
                 self.settle_turn(agent);
             }
         }

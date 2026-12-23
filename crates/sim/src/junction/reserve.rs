@@ -22,7 +22,7 @@ pub(super) fn under_way(
         .iter()
         .take_while(|&&b| agents.cleared[b as usize])
         .any(|&b| {
-            agents.next_inner[b as usize] == to.inner && next_lane(agents, b) == Some(to.lane)
+            agents.next_track[b as usize] == to.index && next_lane(agents, b) == Some(to.lane)
         });
     leaving
         || traffic

@@ -30,12 +30,9 @@ impl World {
             if !open && !self.agents.cleared[a] {
                 return;
             }
-            // The road may have lost its inner track since it was chosen.
-            self.agents.next_inner[a] &= self.roads.has_inner(next);
-            let to = Track {
-                lane: next,
-                inner: self.agents.next_inner[a],
-            };
+            // The road may have lost the track since it was chosen.
+            let to = Track::within(&self.roads, next, self.agents.next_track[a]);
+            self.agents.next_track[a] = to.index;
             (
                 Along::driving(&self.roads, self.agents.track(agent)),
                 Along::driving(&self.roads, to),
@@ -62,7 +59,7 @@ impl World {
     /// it also picks its next track now, so it can steer for it.
     pub(super) fn settle_entered(&mut self, agent: AgentId) {
         let a = agent as usize;
-        self.agents.next_inner[a] = false;
+        self.agents.next_track[a] = 0;
         self.agents.look_ahead(agent);
         if self.open_end(self.agents.lane[a]) {
             let next = self.junctions.next_track(
@@ -72,7 +69,7 @@ impl World {
                 agent,
                 self.cfg.dt,
             );
-            self.agents.next_inner[a] = next.is_some_and(|t| t.inner);
+            self.agents.next_track[a] = next.map_or(0, |t| t.index);
         }
         self.settle_turn(agent);
     }
@@ -90,15 +87,15 @@ impl World {
     }
 
     /// Guesses which track each car left its last lane from, after a load: only drawing asks, and
-    /// only for its first few metres, so it is not saved. Left turns leave from the inner one.
-    pub(super) fn guess_came_inner(&mut self) {
+    /// only for its first few metres, so it is not saved. Left turns leave from the innermost.
+    pub(super) fn guess_came_track(&mut self) {
         for a in 0..self.agents.len() {
             let (path, idx) = (&self.agents.path[a], self.agents.path_idx[a] as usize);
             if self.agents.state[a] == AgentState::Driving && (1..path.len()).contains(&idx) {
-                self.agents.came_inner[a] = match self.junctions.turn(path[idx - 1], path[idx]) {
-                    Turn::Left => true,
-                    Turn::Right => false,
-                    Turn::Straight => self.agents.inner[a],
+                self.agents.came_track[a] = match self.junctions.turn(path[idx - 1], path[idx]) {
+                    Turn::Left => self.roads.tracks(path[idx - 1]) - 1,
+                    Turn::Right => 0,
+                    Turn::Straight => self.agents.on_track[a],
                 };
             }
         }

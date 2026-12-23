@@ -238,7 +238,7 @@ impl World {
         world.junctions.measure_tracks(&world.roads);
         world.junctions.measure_stops(&world.roads);
         world.settle_turns();
-        world.guess_came_inner();
+        world.guess_came_track();
         Ok(world)
     }
 }

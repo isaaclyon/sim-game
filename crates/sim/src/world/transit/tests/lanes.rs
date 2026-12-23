@@ -24,7 +24,7 @@ fn on_bus_lanes(w: &World) -> ([usize; 2], usize) {
             && w.roads.lane_class(lane) == RoadClass::BusLanes
         {
             found[usize::from(w.agents.kerb[a])] += 1;
-            wrong += usize::from(w.agents.kerb[a] == w.agents.inner[a]);
+            wrong += usize::from(w.agents.kerb[a] != (w.agents.on_track[a] == 0));
         }
     }
     (found, wrong)

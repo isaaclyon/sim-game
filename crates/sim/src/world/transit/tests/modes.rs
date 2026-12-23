@@ -54,7 +54,7 @@ fn jam(w: &mut World, on: impl Fn(Point) -> bool) {
         }
         for k in 0..8 {
             let car = w.agents.push(0);
-            let track = crate::traffic::Track::outer(lane);
+            let track = crate::traffic::Track::kerb(lane);
             let at = len - 20.0 - 10.0 * k as f32;
             w.traffic.enter(track, at, car, &mut w.agents);
             w.agents.speed[car as usize] = 0.0;

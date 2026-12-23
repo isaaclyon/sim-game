@@ -64,7 +64,7 @@ impl Costs<'_> {
             let unit = (crate::rng::mix(driver, u64::from(lane)) >> 40) as f32 / (1 << 24) as f32;
             time *= 1.0 + ROUTE_NOISE * unit;
         }
-        let tracks = Track::open_to(self.net, lane, false).count() as f32;
+        let tracks = Track::open_to(self.net, lane, false).len() as f32;
         time + self.delay.get(l).unwrap_or(&0.0) / tracks * cost::still_there(g)
     }
 

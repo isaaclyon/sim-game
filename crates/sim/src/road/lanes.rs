@@ -8,27 +8,28 @@ fn back(lane: LaneId) -> bool {
     !lane.is_multiple_of(2)
 }
 
-/// What the tick loop asks of a lane for every car, packed in a byte: derived from the road's
+/// What the tick loop asks of a lane for every car, packed in a byte, with how many tracks it has
+/// above the flags: derived from the road's
 /// class whenever that is set, and never saved.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Uses(u8);
 
 impl Uses {
     const DRIVES: u8 = 1;
-    const INNER: u8 = 2;
-    const KERB: u8 = 4;
-    const DESIGN: u8 = 8;
+    const KERB: u8 = 2;
+    const DESIGN: u8 = 4;
+    const FLAGS: u32 = 3;
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
         [false, true].map(|back| {
-            let (drives, inner, kerb, design) = if let RoadClass::Custom(d) = class {
-                (d.drives(back), d.has_inner(back), d.keeps_kerb(back), true)
+            let (drives, tracks, kerb, design) = if let RoadClass::Custom(d) = class {
+                (d.drives(back), d.tracks(back), d.keeps_kerb(back), true)
             } else {
                 let along = if back { class.flipped() } else { class };
                 (
                     !matches!(along, RoadClass::OneWayBack | RoadClass::Pedestrian),
-                    along.is_main() || along == RoadClass::OneWay,
+                    1 + u8::from(along.is_main() || along == RoadClass::OneWay),
                     along == RoadClass::BusLanes,
                     false,
                 )
@@ -36,9 +37,9 @@ impl Uses {
             let bit = |on: bool, bit: u8| if on { bit } else { 0 };
             Self(
                 bit(drives, Self::DRIVES)
-                    | bit(inner, Self::INNER)
                     | bit(kerb, Self::KERB)
-                    | bit(design, Self::DESIGN),
+                    | bit(design, Self::DESIGN)
+                    | tracks << Self::FLAGS,
             )
         })
     }
@@ -73,13 +74,13 @@ impl RoadNetwork {
         self.uses(lane, Uses::DRIVES)
     }
 
-    /// Whether `lane` has an inner track left of its outer one: beside the centre line of a
-    /// main road, or the left lane of a one-way street.
-    pub fn has_inner(&self, lane: LaneId) -> bool {
-        self.uses(lane, Uses::INNER)
+    /// How many tracks `lane` has, side by side (ADR 0064, 0089). One closed to cars counts as
+    /// one.
+    pub fn tracks(&self, lane: LaneId) -> u8 {
+        self.lane_uses[lane as usize].0 >> Uses::FLAGS
     }
 
-    /// Whether the outer track of `lane` is for buses and fire trucks (ADR 0077).
+    /// Whether the kerb track of `lane` is for buses and fire trucks (ADR 0077).
     pub fn keeps_kerb(&self, lane: LaneId) -> bool {
         self.uses(lane, Uses::KERB)
     }

@@ -147,9 +147,9 @@ impl World {
         let (agents, roads) = (&self.agents, &self.roads);
         let (lane, turn) = (agents.lane[a], &agents.way[a]);
         let (path, idx) = (&agents.path[a], agents.path_idx[a] as usize);
-        let here = self.along_track(agent, lane, agents.inner[a]);
+        let here = self.along_track(agent, lane, agents.on_track[a]);
         if pos > turn.from {
-            let next = self.along_track(agent, path[idx + 1], agents.next_inner[a]);
+            let next = self.along_track(agent, path[idx + 1], agents.next_track[a]);
             if let Some(pose) = self.changing_track(here, next, pos, false) {
                 return pose;
             }
@@ -161,7 +161,7 @@ impl World {
         if let Some(last) = self.came_from(agent)
             && pos < JUNCTION_RADIUS + SETTLE
         {
-            let before = self.along_track(agent, last, agents.came_inner[a]);
+            let before = self.along_track(agent, last, agents.came_track[a]);
             if let Some(pose) = self.changing_track(before, here, pos, true) {
                 return pose;
             }
@@ -197,7 +197,7 @@ impl World {
     fn changing_track(&self, a: Along, b: Along, pos: f32, arrived: bool) -> Option<[f32; 3]> {
         let roads = &self.roads;
         let len = roads.lane_len[a.lane as usize];
-        if !roads.has_inner(a.lane) || !roads.has_inner(b.lane) || (a.side - b.side).abs() < 0.1 {
+        if roads.tracks(a.lane) < 2 || roads.tracks(b.lane) < 2 || (a.side - b.side).abs() < 0.1 {
             return None;
         }
         let (h0, h1) = (
@@ -224,12 +224,11 @@ impl World {
     }
 
     /// The line `agent` keeps to on `lane`.
-    fn along_track(&self, agent: AgentId, lane: LaneId, inner: bool) -> Along {
+    fn along_track(&self, agent: AgentId, lane: LaneId, track: u8) -> Along {
         if self.agents.state[agent as usize] == AgentState::Walking {
             return self.beside(agent, lane);
         }
-        let inner = inner && self.roads.has_inner(lane);
-        Along::driving(&self.roads, Track { lane, inner })
+        Along::driving(&self.roads, Track::within(&self.roads, lane, track))
     }
 }
 

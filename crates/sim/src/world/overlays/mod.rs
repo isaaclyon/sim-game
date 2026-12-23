@@ -31,7 +31,7 @@ impl World {
                 .map(|a| 1.0 - (self.agents.speed[a as usize] / limit).clamp(0.0, 1.0))
                 .sum();
             cars |= self.traffic.cars(lane as u32).next().is_some();
-            let tracks = Track::open_to(&self.roads, lane as u32, false).count() as f32;
+            let tracks = Track::open_to(&self.roads, lane as u32, false).len() as f32;
             jam = jam.max(lost * SPACING / (self.roads.lane_len[lane] * tracks).max(SPACING));
         }
         cars.then_some(jam.min(1.0))

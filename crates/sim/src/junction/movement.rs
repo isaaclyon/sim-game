@@ -124,7 +124,7 @@ impl Junctions {
         let turn = self.turn(lane, next);
         let light = self.light(node, lane, turn);
         // Right on red is for the kerb side only.
-        if light == Light::Red && (turn != Turn::Right || from.inner) {
+        if light == Light::Red && (turn != Turn::Right || from.index > 0) {
             return Verdict::Red;
         }
 
@@ -196,7 +196,7 @@ impl Junctions {
             let yields = if other == lane && to == b_to && zips {
                 b_waited > waited
             } else if other == lane {
-                from.inner != to.inner && beside.inner == b_to.inner
+                from.index != to.index && beside.index == b_to.index
             } else {
                 self.must_yield(net, node, (lane, turn, light), (other, b_next))
             };
@@ -269,7 +269,7 @@ pub(super) fn cleared_ahead(
         .iter()
         .take_while(|&&b| b != agent)
         .filter(|&&b| {
-            next_lane(agents, b) == Some(to.lane) && agents.next_inner[b as usize] == to.inner
+            next_lane(agents, b) == Some(to.lane) && agents.next_track[b as usize] == to.index
         })
         .count()
 }

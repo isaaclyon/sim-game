@@ -283,7 +283,7 @@ fn splitting_a_road_removes_cars_that_use_it() {
         world.agents.path[a] = path.clone();
         world
             .traffic
-            .enter(Track::outer(path[0]), 0.0, agent, &mut world.agents);
+            .enter(Track::kerb(path[0]), 0.0, agent, &mut world.agents);
         agent as usize
     };
     let on_west = drive(&mut world, vec![0, 2]);

@@ -5,14 +5,14 @@
 //! still emerge because a full lane refuses new entries.
 //!
 //! A `LaneId` is one direction of a road. On a main road that direction has two queues side by
-//! side, its tracks (ADR 0064); a car keeps its track until the junction ahead.
+//! side, its tracks (ADR 0064, 0089); a car keeps its track until the junction ahead.
 
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
 use crate::agents::{AgentId, AgentState, Agents};
 use crate::junction::{JUNCTION_RADIUS, Way};
-use crate::road::{LaneId, RoadNetwork};
+use crate::road::{LaneId, MAX_TRACKS, RoadNetwork};
 
 /// Front-to-front distance between queued cars, metres. Car length plus a safety gap.
 pub const SPACING: f32 = 7.0;
@@ -29,27 +29,32 @@ const SIGHT: f32 = 70.0;
 /// A stopped car does not bother to close a gap smaller than this, metres.
 const CLOSE: f32 = 0.05;
 
-/// One queue of cars: a lane's outer track beside the kerb, or the inner one beside the centre
-/// line that only main roads have. Ordered by lane, then outer first.
+/// One queue of cars: a lane's track 0 beside the kerb, or one further in. Ordered by lane, then
+/// from the kerb inward.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Track {
     pub lane: LaneId,
-    pub inner: bool,
+    pub index: u8,
 }
 
 impl Track {
-    pub fn outer(lane: LaneId) -> Self {
-        Self { lane, inner: false }
+    pub fn new(lane: LaneId, index: u8) -> Self {
+        Self { lane, index }
     }
 
-    pub fn inner(lane: LaneId) -> Self {
-        Self { lane, inner: true }
+    /// The one beside the kerb, which every lane has.
+    pub fn kerb(lane: LaneId) -> Self {
+        Self::new(lane, 0)
     }
 
-    /// The tracks of `lane`, outer first.
-    pub fn of(net: &RoadNetwork, lane: LaneId) -> impl Iterator<Item = Self> + use<> {
-        let inner = net.has_inner(lane).then_some(Self::inner(lane));
-        std::iter::once(Self::outer(lane)).chain(inner)
+    /// Track `index` of `lane`, or its innermost if the road has lost that one since.
+    pub fn within(net: &RoadNetwork, lane: LaneId, index: u8) -> Self {
+        Self::new(lane, index.min(net.tracks(lane) - 1))
+    }
+
+    /// The tracks of `lane`, from the kerb inward.
+    pub fn of(net: &RoadNetwork, lane: LaneId) -> impl ExactSizeIterator<Item = Self> + use<> {
+        (0..net.tracks(lane)).map(move |index| Self::new(lane, index))
     }
 
     /// The tracks of `lane` that a car may drive onto or, if `kerb`, a bus or fire truck: on a
@@ -58,25 +63,29 @@ impl Track {
         net: &RoadNetwork,
         lane: LaneId,
         kerb: bool,
-    ) -> impl Iterator<Item = Self> + use<> {
-        let split = net.keeps_kerb(lane);
-        Self::of(net, lane).filter(move |t| !split || t.inner != kerb)
+    ) -> impl DoubleEndedIterator<Item = Self> + ExactSizeIterator + use<> {
+        let tracks = net.tracks(lane);
+        let open = match (net.keeps_kerb(lane), kerb) {
+            (false, _) => 0..tracks,
+            (true, true) => 0..1,
+            (true, false) => 1..tracks,
+        };
+        open.map(move |index| Self::new(lane, index))
     }
 }
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Traffic {
-    /// Per lane, the cars on its outer track, front vehicle first.
+    /// Per lane, the cars on its kerb track, front vehicle first.
     pub queues: Vec<VecDeque<AgentId>>,
-    /// Per lane, the cars on its inner track; empty off main roads. Saved after the world, with
-    /// the other track state (`persist::tracks`).
+    /// The same for the tracks from 1 inward; empty where a road has none. Saved after the world, with the other track state (`persist::tracks`).
     #[serde(skip)]
-    pub inner: Vec<VecDeque<AgentId>>,
-    /// Per lane, how many cars at the front of its outer and inner tracks stand still behind a
+    more: [Vec<VecDeque<AgentId>>; MAX_TRACKS - 1],
+    /// Per lane and track, how many cars at the front stand still behind a
     /// first car that may not go. They are skipped until it may, or until one leaves the queue.
     /// Derived: forgetting it costs a tick's work and changes nothing.
     #[serde(skip)]
-    still: Vec<[u32; 2]>,
+    still: Vec<[u32; MAX_TRACKS]>,
     /// Per lane, whether a bus on it stops partway (ADR 0069), and which lanes those are.
     /// Worked out every tick.
     #[serde(skip)]
@@ -93,8 +102,10 @@ impl Traffic {
         if self.queues.len() < lane_count {
             self.queues.resize_with(lane_count, VecDeque::new);
         }
-        self.inner.resize_with(self.queues.len(), VecDeque::new);
-        self.still.resize(self.queues.len(), [0; 2]);
+        for queues in &mut self.more {
+            queues.resize_with(self.queues.len(), VecDeque::new);
+        }
+        self.still.resize(self.queues.len(), [0; MAX_TRACKS]);
         self.halting.resize(self.queues.len(), false);
     }
 
@@ -113,43 +124,43 @@ impl Traffic {
 
     /// Looks at every car on `track` again next tick: one standing there drives on.
     pub(crate) fn wake(&mut self, track: Track) {
-        self.still[track.lane as usize][usize::from(track.inner)] = 0;
+        self.still[track.lane as usize][track.index as usize] = 0;
     }
 
     /// Looks at every car again next tick, after lanes or cars changed under them.
     pub fn wake_all(&mut self) {
-        self.still.fill([0; 2]);
+        self.still.fill([0; MAX_TRACKS]);
     }
 
     pub fn queue(&self, track: Track) -> &VecDeque<AgentId> {
-        let side = if track.inner {
-            &self.inner
-        } else {
-            &self.queues
+        let lane = track.lane as usize;
+        let side = match track.index {
+            0 => &self.queues,
+            index => &self.more[index as usize - 1],
         };
-        &side[track.lane as usize]
+        &side[lane]
     }
 
     /// For taking cars off `track`; `enter` puts them on.
     pub fn queue_mut(&mut self, track: Track) -> &mut VecDeque<AgentId> {
-        self.still[track.lane as usize][usize::from(track.inner)] = 0;
+        self.still[track.lane as usize][track.index as usize] = 0;
         self.side_mut(track)
     }
 
     fn side_mut(&mut self, track: Track) -> &mut VecDeque<AgentId> {
-        let side = if track.inner {
-            &mut self.inner
-        } else {
-            &mut self.queues
+        let lane = track.lane as usize;
+        let side = match track.index {
+            0 => &mut self.queues,
+            index => &mut self.more[index as usize - 1],
         };
-        &mut side[track.lane as usize]
+        &mut side[lane]
     }
 
-    /// Every car on `lane`, the outer track's first; none for a lane without queues yet.
+    /// Every car on `lane`, the kerb track's first; none for a lane without queues yet.
     pub fn cars(&self, lane: LaneId) -> impl Iterator<Item = AgentId> + '_ {
-        [&self.queues, &self.inner]
-            .into_iter()
-            .filter_map(move |side| side.get(lane as usize))
+        let lane = lane as usize;
+        (std::iter::once(&self.queues).chain(&self.more))
+            .filter_map(move |side| side.get(lane))
             .flatten()
             .copied()
     }
@@ -169,21 +180,28 @@ impl Traffic {
         self.queue_mut(agents.track(agent)).retain(|&b| b != agent);
     }
 
-    /// Moves cars off inner tracks that a class change took away (ADR 0048): the two queues
-    /// become one, cars already cleared to cross first, then by position. Cars that overlap
+    /// Moves cars off tracks that a class change took away (ADR 0048), onto the innermost one
+    /// left: the queues become one, cars already cleared to cross first, then by position. Cars that overlap
     /// wait until there is space.
     pub fn merge_lost_tracks(&mut self, net: &RoadNetwork, agents: &mut Agents) {
-        for (lane, inner) in self.inner.iter_mut().enumerate() {
-            if inner.is_empty() || net.has_inner(lane as LaneId) {
-                continue;
+        let mut lost = Vec::new();
+        for (k, queues) in self.more.iter().enumerate() {
+            for (lane, queue) in queues.iter().enumerate() {
+                let track = Track::new(lane as LaneId, k as u8 + 1);
+                if !queue.is_empty() && track.index >= net.tracks(track.lane) {
+                    lost.push(track);
+                }
             }
-            self.still[lane] = [0; 2];
-            let outer = &mut self.queues[lane];
-            for agent in inner.drain(..) {
-                agents.inner[agent as usize] = false;
-                outer.push_back(agent);
+        }
+        for track in lost {
+            let cars = std::mem::take(self.queue_mut(track));
+            let left = Track::within(net, track.lane, track.index);
+            for &agent in &cars {
+                agents.on_track[agent as usize] = left.index;
             }
-            outer.make_contiguous().sort_by(|&a, &b| {
+            let queue = self.queue_mut(left);
+            queue.extend(cars);
+            queue.make_contiguous().sort_by(|&a, &b| {
                 let (a, b) = (a as usize, b as usize);
                 (agents.cleared[b].cmp(&agents.cleared[a]))
                     .then(agents.pos[b].total_cmp(&agents.pos[a]))
@@ -205,7 +223,7 @@ impl Traffic {
         let a = agent as usize;
         agents.state[a] = AgentState::Driving;
         agents.lane[a] = track.lane;
-        agents.inner[a] = track.inner;
+        agents.on_track[a] = track.index;
         agents.pos[a] = pos;
         agents.way[a] = Way::default();
         agents.stuck_ticks[a] = 0;
@@ -261,15 +279,13 @@ impl Traffic {
         let mut exits = std::mem::take(&mut self.exits);
         exits.clear();
         for lane in 0..self.queues.len() {
-            for (side, track) in [Track::outer(lane as LaneId), Track::inner(lane as LaneId)]
-                .into_iter()
-                .enumerate()
-            {
-                let mut still = self.still[lane][side];
+            for track in Track::of(net, lane as LaneId) {
+                let index = track.index as usize;
+                let mut still = self.still[lane][index];
                 if self.advance_queue(track, net, agents, stop, dt, &mut still) {
                     exits.push(track);
                 }
-                self.still[lane][side] = still;
+                self.still[lane][index] = still;
             }
         }
         exits
@@ -285,10 +301,12 @@ impl Traffic {
     /// Internal consistency of loaded lane queues (ADR 0033).
     pub(crate) fn check(&self, lanes: usize, agents: usize) -> crate::check::Check {
         crate::check::ensure(
-            self.queues.len() <= lanes && self.inner.len() == self.queues.len(),
+            self.queues.len() <= lanes && self.more.iter().all(|q| q.len() == self.queues.len()),
             "lane queues",
         )?;
-        let queued = self.queues.iter().chain(&self.inner).flatten();
+        let queued = (self.queues.iter())
+            .chain(self.more.iter().flatten())
+            .flatten();
         crate::check::below(queued, agents, "queued agents")
     }
 }
@@ -431,8 +449,8 @@ impl Traffic {
         let Some(lane) = next.filter(|_| agents.cleared[f] || way.open) else {
             return (f32::INFINITY, 0.0);
         };
-        let inner = agents.next_inner[f] && net.has_inner(lane);
-        match self.queue(Track { lane, inner }).back() {
+        let onto = Track::within(net, lane, agents.next_track[f]);
+        match self.queue(onto).back() {
             Some(&last) if last != front => {
                 let l = last as usize;
                 let end = way.end.min(len);

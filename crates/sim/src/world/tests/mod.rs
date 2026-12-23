@@ -83,7 +83,7 @@ fn wait_at_line(world: &mut World, from: LaneId, to: LaneId, waited: u16) -> Age
     world.agents.path[a] = vec![from, to];
     world
         .traffic
-        .enter(Track::outer(from), 0.0, agent, &mut world.agents);
+        .enter(Track::kerb(from), 0.0, agent, &mut world.agents);
     world.agents.pos[a] = world.junctions.stop[from as usize];
     world.agents.stuck_ticks[a] = waited;
     agent

@@ -5,7 +5,7 @@
 //! What driving, drawing and money need to know of a layout is worked out once (`Facts`) and
 //! travels inside `RoadClass::Custom`, so nothing reads strips while cars move.
 
-use super::RoadClass;
+use super::{MAX_TRACKS, RoadClass};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// Room between the pavements of a street and of a main road, decimetres.
@@ -16,8 +16,6 @@ pub const NARROW_KERB: f32 = 6.0;
 pub const WIDE_KERB: f32 = 8.0;
 /// The most strips a layout can have.
 pub const MAX_STRIPS: usize = 16;
-/// The most lanes for cars and buses each way.
-const MAX_LANES: u8 = 2;
 /// How far riders keep from the edge of the outermost lane, decimetres.
 const RIDER_DM: i32 = 5;
 
@@ -292,7 +290,7 @@ impl Layout {
                     StripKind::Bike if bike.is_some() => return at(Fault::TwoBikeLanes, i),
                     StripKind::Bike => bike = Some(i),
                     _ if let Some(b) = bike => return at(Fault::BikeInside, b),
-                    _ if lanes == MAX_LANES => return at(Fault::TooManyLanes, i),
+                    _ if lanes == MAX_TRACKS => return at(Fault::TooManyLanes, i),
                     kind => {
                         if let Some(b) = bus {
                             return at(Fault::BusInside, b);
@@ -450,8 +448,9 @@ impl Design {
         self.side(back).tracks > 0
     }
 
-    pub(crate) fn has_inner(&self, back: bool) -> bool {
-        self.side(back).tracks > 1
+    /// At least one, as `RoadNetwork::tracks`.
+    pub(crate) fn tracks(&self, back: bool) -> u8 {
+        self.side(back).tracks.max(1)
     }
 
     pub(crate) fn keeps_kerb(&self, back: bool) -> bool {
@@ -467,9 +466,9 @@ impl Design {
     }
 
     /// Metres right of the road's middle, travelling that way: cars on a track...
-    pub(crate) fn track_m(&self, back: bool, inner: bool) -> f32 {
+    pub(crate) fn track_m(&self, back: bool, index: u8) -> f32 {
         let s = self.side(back);
-        f32::from(if inner { s.inner } else { s.outer }) / 10.0
+        f32::from(if index == 0 { s.outer } else { s.inner }) / 10.0
     }
 
     /// ...and riders.

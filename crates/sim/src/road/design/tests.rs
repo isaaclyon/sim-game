@@ -58,7 +58,7 @@ fn a_design_with_a_presets_lanes_is_that_preset() {
         assert_eq!(design.closes_lanes(), preset.closes_lanes());
         for lane in [0, 1] {
             assert_eq!(now.drives(lane), was.drives(lane));
-            assert_eq!(now.has_inner(lane), was.has_inner(lane));
+            assert_eq!(now.tracks(lane), was.tracks(lane));
             assert_eq!(now.keeps_kerb(lane), was.keeps_kerb(lane));
             assert_eq!(now.felt(lane), was.felt(lane));
             assert_eq!(
@@ -90,16 +90,13 @@ fn an_uneven_design_has_its_own_lanes_each_way_and_turns_round() {
     assert_eq!(l.check(), Ok(()));
     let class = RoadClass::Custom(l.design(3));
     let net = road(class);
-    assert!(!net.has_inner(1) && net.has_inner(0));
+    assert!(net.tracks(1) == 1 && net.tracks(0) == 2);
     assert!(net.keeps_kerb(0) && !net.keeps_kerb(1));
     let RoadClass::Custom(d) = class else {
         unreachable!()
     };
-    assert_eq!(
-        [d.track_m(false, true), d.track_m(false, false)],
-        [-0.2, 2.8]
-    );
-    assert_eq!(d.track_m(true, false), 4.2);
+    assert_eq!([d.track_m(false, 1), d.track_m(false, 0)], [-0.2, 2.8]);
+    assert_eq!(d.track_m(true, 0), 4.2);
     assert_eq!(d.rider_m(false), 5.0);
     // Riders the other way keep to the edge of the lane there.
     assert_eq!(d.rider_m(true), 5.2);
@@ -108,7 +105,7 @@ fn an_uneven_design_has_its_own_lanes_each_way_and_turns_round() {
     assert_eq!(turned.flipped(), class);
     assert_eq!(turned.code(), class.code() + 1);
     let net = road(turned);
-    assert!(net.has_inner(1) && !net.has_inner(0) && net.keeps_kerb(1));
+    assert!(net.tracks(1) == 2 && net.tracks(0) == 1 && net.keeps_kerb(1));
     let even = RoadClass::Custom(layout(false, "k14 C30 t10 c30 k14").design(0));
     assert_ne!(even.flipped(), even, "both bike lanes run on");
     let even = RoadClass::Custom(layout(false, "K14 C30 t10 c30 k14").design(0));

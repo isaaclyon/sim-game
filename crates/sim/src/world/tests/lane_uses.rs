@@ -15,19 +15,22 @@ fn check(w: &World, after: &str) {
             RoadClass::OneWayBack
         };
         let expect = match class {
-            RoadClass::Custom(d) => (d.drives(back), d.has_inner(back), d.keeps_kerb(back), true),
-            RoadClass::Main => (true, true, false, false),
-            RoadClass::BusLanes => (true, true, true, false),
-            RoadClass::Pedestrian => (false, false, false, false),
-            RoadClass::OneWay | RoadClass::OneWayBack => {
-                (class != wrong_way, class != wrong_way, false, false)
-            }
-            _ => (true, false, false, false),
+            RoadClass::Custom(d) => (d.drives(back), d.tracks(back), d.keeps_kerb(back), true),
+            RoadClass::Main => (true, 2, false, false),
+            RoadClass::BusLanes => (true, 2, true, false),
+            RoadClass::Pedestrian => (false, 1, false, false),
+            RoadClass::OneWay | RoadClass::OneWayBack => (
+                class != wrong_way,
+                1 + u8::from(class != wrong_way),
+                false,
+                false,
+            ),
+            _ => (true, 1, false, false),
         };
         let r = &w.roads;
         let kept = (
             r.drives(lane),
-            r.has_inner(lane),
+            r.tracks(lane),
             r.keeps_kerb(lane),
             r.is_design(lane),
         );
