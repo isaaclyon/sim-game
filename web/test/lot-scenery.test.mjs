@@ -332,3 +332,29 @@ test('lot tiles drop their vertices once drawn and rebuild them when the GPU los
     'arrays to upload again',
   );
 });
+
+test('park edits reopen and close a gap in neighbouring yard scenery', () => {
+  const clearance = new Clearance();
+  const layer = new LotLayer(clearance);
+  clearance.setLots(packedLots(lot));
+  layer.setBuildings(packedBuildings(building()));
+  layer.update();
+  const before = layer.group.children[0];
+  clearance.setParks(new Float32Array([3, 14, 36, 9, 0, -1]));
+  layer.update();
+  const during = layer.group.children[0];
+  assert.notEqual(before, during);
+  for (const zone of [1, 2, 3, 4, 5, 6, 11]) {
+    const positions = buildLotGeometry(lot, building(zone), clearance, false).getAttribute(
+      'position',
+    );
+    for (let i = 0; i < positions.count; i++) {
+      const x = positions.getX(i),
+        y = positions.getZ(i);
+      assert.ok(x <= 5 || x >= 23 || y <= 27, `zone ${zone} prop inside playground at ${x},${y}`);
+    }
+  }
+  clearance.setParks(new Float32Array());
+  layer.update();
+  assert.notEqual(during, layer.group.children[0]);
+});

@@ -102,6 +102,14 @@ impl World {
     /// What building `b` is to someone going out; `None` if nobody goes there but to work or
     /// to live.
     pub(in crate::world) fn venue(&self, b: BuildingId) -> Option<Venue> {
+        if let Some(kind) = self.park_kind(b) {
+            let (opens, closes) = kind.hours();
+            return Some(Venue {
+                opens: u32::from(opens) * HOUR,
+                closes: u32::from(closes) * HOUR,
+                appeal: kind.appeal(),
+            });
+        }
         let zone = self.buildings.zone[b as usize];
         if !zone.is_shop() {
             return None;
@@ -122,6 +130,42 @@ impl World {
         self.venue(b)
             .filter(|v| v.open(at))
             .map_or(0.0, |v| v.appeal[purpose as usize])
+    }
+
+    /// The public spaces with as many people there or on their way as they hold.
+    pub(in crate::world) fn full_parks(&self) -> Vec<BuildingId> {
+        let mut parks: Vec<(BuildingId, u32)> = (self.parks.ids())
+            .map(|i| (self.parks.building[i], self.parks.kind[i].capacity()))
+            .collect();
+        if parks.is_empty() {
+            return Vec::new();
+        }
+        parks.sort_unstable();
+        let p = &self.citizens;
+        for i in 0..p.active.len() {
+            let at = p.destination[i].unwrap_or(p.location[i]);
+            if self.buildings.zone[at as usize] == Zone::PublicSpace
+                && p.active[i]
+                && let Ok(k) = parks.binary_search_by_key(&at, |park| park.0)
+            {
+                parks[k].1 = parks[k].1.saturating_sub(1);
+            }
+        }
+        parks.retain(|park| park.1 == 0);
+        parks.into_iter().map(|park| park.0).collect()
+    }
+
+    /// Whether `c` would go from `origin` to `b` for an outing: anywhere but a public space, and
+    /// to one of those only on foot or by bike.
+    pub(in crate::world) fn near_enough(
+        &self,
+        c: CitizenId,
+        origin: BuildingId,
+        b: BuildingId,
+    ) -> bool {
+        self.buildings.zone[b as usize] != Zone::PublicSpace
+            || self.walkable(origin, b, self.citizens.walk_limit[c as usize])
+            || self.rideable(c, origin, b)
     }
 
     /// Somewhere to go now for `purpose`.
@@ -158,7 +202,7 @@ impl World {
         };
         let free = shift
             .is_none_or(|s| s.free(at, at + OUTING) && (!s.nightly() || at >= NIGHT_WORKERS_RISE));
-        let purpose = if (draw >> 40).is_multiple_of(5) {
+        let purpose = if (draw >> 40) % 5 < 2 {
             Purpose::Leisure
         } else {
             Purpose::Errand

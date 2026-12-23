@@ -401,8 +401,8 @@ fn combined_save_validates_and_hashes_each_system() {
 const NO_BUSES: usize = 15;
 /// Bytes after those in a save for a flat map.
 const NO_LAND: usize = 3;
-/// Empty battery, via and line mode lists at the end of a save.
-const NO_STORES: usize = 3;
+/// Empty battery, via, line mode and five park lists at the end of a save.
+const NO_STORES: usize = 8;
 
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {

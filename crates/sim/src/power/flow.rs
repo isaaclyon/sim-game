@@ -181,16 +181,16 @@ mod tests {
             (s.most, s.batteries_short(s.most))
         };
         assert_eq!(steady(&[]), (0, false), "no batteries without a plant");
-        assert_eq!(steady(&[Coal, Battery]), (9_000, false));
+        assert_eq!(steady(&[Coal, Battery]), (36_000, false));
         assert_eq!(steady(&[Solar]), (0, true), "nothing lasts the night");
-        assert_eq!(steady(&[Solar, Gas]), (3_000, true), "gas does");
-        assert_eq!(steady(&[Solar, Battery]), (571, true));
-        assert_eq!(steady(&[Solar, Battery, Battery]), (640, false));
-        assert_eq!(steady(&[Wind]), (200, true));
-        assert_eq!(steady(&[Wind, Battery]), (500, false));
+        assert_eq!(steady(&[Solar, Gas]), (12_000, true), "gas does");
+        assert_eq!(steady(&[Solar, Battery]), (2_285, true));
+        assert_eq!(steady(&[Solar, Battery, Battery]), (2_560, false));
+        assert_eq!(steady(&[Wind]), (800, true));
+        assert_eq!(steady(&[Wind, Battery]), (2_000, false));
         let coal = steady_use([Coal, Solar].into_iter());
-        assert!(coal.batteries_short(9_100));
-        assert!(!coal.batteries_short(20_000), "a farm's worth is no help");
+        assert!(coal.batteries_short(36_100));
+        assert!(!coal.batteries_short(80_000), "a farm's worth is no help");
     }
 
     #[test]
@@ -224,7 +224,7 @@ mod tests {
         })
     }
 
-    /// Hourly wind is random, so batteries drift: at its mean of 600 a turbine they run empty
+    /// Hourly wind is random, so batteries drift: at its mean of 2,400 a turbine they run empty
     /// in weeks, however many there are.
     #[test]
     fn what_new_buildings_may_fill_lasts_for_months_in_any_wind() {

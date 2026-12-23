@@ -9,6 +9,7 @@ mod education;
 mod employment;
 mod family;
 mod occupancy;
+mod outings;
 mod rhythm;
 mod schedules;
 mod trips;

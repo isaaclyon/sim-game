@@ -40,13 +40,13 @@ pub(super) fn until(w: &mut World, day: u32, hour: u32) {
 /// Seconds reckoned, taken, and to walk, for one trip.
 type Trip = (f32, f32, f32);
 
-/// The trips by car and by bus of those who set out in the first half hour of the rush.
+/// The trips by car and by bus of those who set out in the first hour and a half of the rush.
 fn first_out(w: &mut World) -> [Vec<Trip>; 2] {
     let mut under_way: Vec<(CitizenId, usize, u64, f32, f32)> = Vec::new();
     let mut done = [Vec::new(), Vec::new()];
     for tick in 0..10_000 {
         w.tick();
-        let slots = if tick < 1_000 {
+        let slots = if tick < 3_000 {
             [w.entering.clone(), w.walking.clone()]
         } else {
             [Vec::new(), Vec::new()]
@@ -64,7 +64,7 @@ fn first_out(w: &mut World) -> [Vec<Trip>; 2] {
                 };
                 let reckoned = if way == 0 {
                     let route = w.agents.path[a as usize].clone();
-                    w.car_s(&route, crate::world::modes::WORKDAY_S)
+                    w.car_s(&route, 0.0)
                 } else if let Some((time, _)) = w.transit.ride(c).and(w.best_ride(c, to)) {
                     time
                 } else {
@@ -95,7 +95,7 @@ fn the_first_out_reckon_with_the_rush_that_is_coming() {
     for c in (0..w.citizens.active.len()).step_by(3) {
         w.citizens.owns_car[c] = false;
     }
-    until(&mut w, 3, 7);
+    until(&mut w, 3, 6);
     let [cars, buses] = first_out(&mut w);
     assert!(cars.len() > 50, "{}", cars.len());
     let mut ratios: Vec<f32> = cars.iter().map(|t| t.1 / t.0).collect();
@@ -122,7 +122,7 @@ fn commuted(w: &mut World, times: f32) {
 #[test]
 fn people_ask_those_who_leave_when_they_do_how_long_it_took() {
     let mut w = commuters();
-    until(&mut w, 1, 22);
+    until(&mut w, 2, 1);
     commuted(&mut w, 3.0);
     assert_eq!(w.rush(), 1.0, "nobody goes to work now");
     until(&mut w, 2, 8);

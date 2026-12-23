@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { WATER_PIECE_STRIDE, WaterKind } from '../src/protocol.ts';
-import { tools } from './main-harness.mjs';
+import { PRICES, tools } from './main-harness.mjs';
 import { pumpSpot, worker } from './worker-harness.mjs';
 
 const last = (t, type) => t.messages.findLast((m) => m.type === type);
@@ -84,6 +84,12 @@ function show(t, water) {
 test('the Water category places pumps and towers the sim was asked about', async () => {
   const t = await tools();
   const view = () => t.previews.findLast((p) => p.type === 'waterView')?.on ?? false;
+  t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
+  assert.match(
+    t.elements['water-pump'].getAttribute('data-tip'),
+    /6,000 on clean ground, 9,000 by the river/,
+  );
+  assert.match(t.elements['water-tower'].getAttribute('data-tip'), /Holds up to 60,000/);
   t.pressId('category-water');
   t.build('water-pump');
   assert.ok(pressed(t, 'water-pump'));
@@ -111,11 +117,11 @@ test('the Water category places pumps and towers the sim was asked about', async
       revision,
     });
   };
-  at(12, 3000);
-  assert.match(hint(), /By the river: gives 3,000 water, not 2,000/);
-  at(14, 1200);
-  assert.match(hint(), /Dirty ground: gives 1,200 water/);
-  at(16, 2000);
+  at(12, 9000);
+  assert.match(hint(), /By the river: gives 9,000 water, not 6,000/);
+  at(14, 3600);
+  assert.match(hint(), /Dirty ground: gives 3,600 water/);
+  at(16, 6000);
   assert.doesNotMatch(hint(), /gives \d/);
   t.click(30, 40);
   assert.deepEqual({ ...last(t, 'placeWater') }, { type: 'placeWater', kind: 0, x: 30, y: 40 });
@@ -173,14 +179,14 @@ test('the worker places pumps and towers for money, previews them and bulldozes 
   const preview = w.messages.at(-1);
   assert.deepEqual([preview.type, preview.ok, preview.revision], ['waterPreview', true, 7]);
   assert.equal(preview.outline.length, 10, 'a closed square outline');
-  assert.equal(preview.output, 2000);
+  assert.equal(preview.output, 6000);
 
   await w.send({ type: 'placeWater', kind: WaterKind.Pump, ...spot });
   const water = last(w, 'water');
   assert.equal(water.pieces.length, WATER_PIECE_STRIDE);
   assert.equal(water.pieces[0], WaterKind.Pump);
   const stats = last(w, 'frame').stats;
-  assert.equal(stats.water.supply, 2000, 'a pump on clean ground gives its full output');
+  assert.equal(stats.water.supply, 6000, 'a pump on clean ground gives its full output');
   assert.equal(stats.balance, first.balance - 6_000);
   assert.equal(stats.utilities, first.utilities + 40);
 

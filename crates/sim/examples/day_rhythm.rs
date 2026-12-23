@@ -4,7 +4,7 @@
 //!     cargo run --release -p sim --example day_rhythm -- --city old.city
 //!
 //! `--rows` leaves all but that many rows of blocks empty. Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
-//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--save FILE`
+//! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--parks` adds public spaces. `--save FILE`
 //! writes the city as it is at 05:00, or at `--hour`, and stops.
 
 // Reports to stdout; nothing here feeds sim state.
@@ -17,7 +17,7 @@ use sim::citizen::Activity;
 use sim::clock::clock_at;
 use sim::rng::Rng;
 use sim::road::RoadNetwork;
-use sim::world::SchoolKind;
+use sim::world::{ParkKind, SchoolKind};
 use sim::{Command, Config, World, Zone};
 
 const WHY: [&str; 6] = ["home", "work", "out", "school", "lift", "break"];
@@ -74,6 +74,29 @@ fn town(seed: u64, blocks: usize) -> World {
     w
 }
 
+/// A public space of each kind here and there, in place of what stood.
+fn add_parks(w: &mut World) {
+    for (k, (x, y)) in [
+        (620, 490),
+        (500, 250),
+        (980, 370),
+        (860, 610),
+        (260, 370),
+        (740, 130),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let kind = ParkKind::ALL[[2, 1, 2, 0, 3, 1][k]];
+        // The first free spot along the street.
+        let placed = (0..12).any(|k| {
+            let (x, y) = ((x + k * 10) as f32, y as f32);
+            w.apply(Command::PlacePark { kind, x, y })
+        });
+        assert!(placed, "{x} {y}");
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let value = |name: &str| {
@@ -85,6 +108,9 @@ fn main() {
         Some(path) => World::load(&std::fs::read(path).expect("readable")).expect("a city"),
         None => town(u64::from(number("--seed", 1)), number("--rows", 8) as usize),
     };
+    if args.iter().any(|a| a == "--parks") {
+        add_parks(&mut w);
+    }
     let clock = |w: &World| clock_at(w.tick_count(), w.cfg.dt);
     let day = number("--day", clock(&w).day.max(3) + 1);
     let hour = number("--hour", 5);
@@ -107,6 +133,7 @@ fn main() {
     // Trips and time under way by car, per reason.
     let (mut drives, mut driving) = ([0u32; 6], [0u64; 6]);
     let (mut at_work, mut at_school, mut out) = ([0u64; 24], [0u64; 24], [0u64; 24]);
+    let mut in_parks = [0u64; 24];
     let mut samples = [0u64; 24];
     let mut taxed = [0i64; 2];
     let mut mood = [start.happiness; 24];
@@ -138,6 +165,8 @@ fn main() {
                 if sample && c.active[i] {
                     at_work[h] += u64::from(c.activity[i] == Activity::Work);
                     at_school[h] += u64::from(c.activity[i] == Activity::School);
+                    let zone = w.buildings.zone[c.location[i] as usize];
+                    in_parks[h] += u64::from(zone == Zone::PublicSpace);
                     out[h] += u64::from(matches!(c.activity[i], Activity::Shop | Activity::Break));
                 }
                 continue;
@@ -183,6 +212,8 @@ fn main() {
         println!("     mood {}, complaints {:?}", m.average, m.complaints);
     }
     let hours = driving.map(|v| v / samples[12].max(1));
+    let there: Vec<u64> = (0..24).map(|h| in_parks[h] / samples[h].max(1)).collect();
+    println!("in public spaces, 00 to 23: {there:?}");
     println!("by car, {WHY:?}: trips {drives:?}, hours {hours:?}");
     let days: [usize; 3] = [3, 4, 6].map(|k| (0..24).map(|h| mood[h].complaints[k] as usize).sum());
     let moods: u32 = mood.iter().map(|m| u32::from(m.average)).sum();

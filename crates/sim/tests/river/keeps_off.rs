@@ -152,6 +152,11 @@ fn placed_pieces_keep_off_the_river_and_its_bridges() {
             x,
             y,
         },
+        Command::PlacePark {
+            kind: sim::world::ParkKind::Park,
+            x,
+            y,
+        },
         Command::PlaceStation { x, y },
         Command::PlaceSchool {
             kind: SchoolKind::Primary,

@@ -18,6 +18,14 @@
   pointer-events: none;
   animation: tip-in 0.1s ease-out;
 }
+.history-confirm {
+  left: 50%;
+  transform: translateX(-50%);
+  top: 96px;
+  max-width: min(94vw, 440px);
+  color: var(--ink);
+  border: 3px solid #f0bd3b;
+}
 .tip-name {
   display: flex;
   align-items: center;

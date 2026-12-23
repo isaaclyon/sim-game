@@ -44,7 +44,7 @@ export function lotGeometry(
 
   // Flats: a shared entrance, hedged grounds, planters and a rear garden.
   const front = edge(b.ring, b.front);
-  const occupied: Pt[][] = [b.ring];
+  const occupied: Pt[][] = [b.ring, ...roads.parksNear(lot)];
   // Reserve the entrance even on concave sites, where we omit the clipped paving.
   let path = rectangle(front, front.L / 2, 30, Math.min(5.5, front.L), 60);
   occupied.push(path);

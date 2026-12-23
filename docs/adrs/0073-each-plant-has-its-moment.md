@@ -14,17 +14,24 @@ farms could light a town. The player had no reason to weigh one plant against an
 
 ## Decision
 
+**Output amendment, 2026-12-22.** A mixed town of about 6,000 could exceed one coal
+plant and need eight pumps. Each plant now gives four times as much. Batteries hold four
+times as much so they still carry the same share of a night. Gas fuel falls from 8 to 2 cents
+per unit to keep a full plant at $250 an hour including upkeep, not $970. Build prices and
+fixed upkeep stay put. Existing plants use the new ratings on load; stored units don't change.
+The tables below use today's ratings; the play measurements below them are historical.
+
 **Seven things to build.** Prices are dollars, then dollars per clock hour.
 
 | | Gives | Price | Build this when |
 |---|---|---|---|
-| Coal | 9,000, always | 20,000 / 120 | a big town has an empty edge to spare for its smoke |
-| Solar | 2,000 at noon, 0 at night | 4,000 / 5 | you have land to spare, and batteries or gas for the night |
-| Wind | 200 to 1,000 | 4,000 / 20 | you need a little power and have little money or land |
-| Gas | up to 3,000, when the rest falls short | 6,000 / 10, fuel 8 cents a unit-hour | you need a lot of power now and cannot afford the plant you want |
-| Geothermal | 1,500, always | 22,000 / 20 | a mid-size town needs steady power among its homes |
-| Nuclear | 20,000, always | 100,000 / 160 | a city has homes on every side and wants one clean plant for good |
-| Battery | holds 8,000 unit-hours | 3,000 / 5 | solar or wind gives more than you use by day and too little at night |
+| Coal | 36,000, always | 20,000 / 120 | a big town has an empty edge to spare for its smoke |
+| Solar | 8,000 at noon, 0 at night | 4,000 / 5 | you have land to spare, and batteries or gas for the night |
+| Wind | 800 to 4,000 | 4,000 / 20 | you need a little power and have little money or land |
+| Gas | up to 12,000, when the rest falls short | 6,000 / 10, fuel 2 cents a unit-hour | you need a lot of power now and cannot afford the plant you want |
+| Geothermal | 6,000, always | 22,000 / 20 | a mid-size town needs steady power among its homes |
+| Nuclear | 80,000, always | 100,000 / 160 | a city has homes on every side and wants one clean plant for good |
+| Battery | holds 32,000 unit-hours | 3,000 / 5 | solar or wind gives more than you use by day and too little at night |
 | Power line | joins far plants to roads | 4 / 0.04 a metre | a plant must stand away from the homes, or two road networks should share |
 
 **Each wins somewhere and loses somewhere**, checked by `crates/sim/tests/power_balance`. It finds
@@ -35,13 +42,13 @@ towns' winds. "Edge" is open land beyond the dirt, joined by 500 m of line; "far
 
 | | Wins at | Loses at |
 |---|---|---|
-| Coal | 9,000 at the edge, 10 and 30 days | 1,500 at the edge; 3,000 among homes; 3,000 at the edge over 30 days, to geothermal |
-| Solar with batteries | 500 and 1,000 at the edge, 10 and 30 days | 1,000 at the edge over 3 days, to gas; 1,000 among homes over 30, to geothermal |
-| Wind | 200 at the edge, 10 days, and among homes | 3,000, over twice the cost of coal |
-| Gas | 3,000 at the edge, 3 days | the same over 30 days, to coal; never the cheapest beside solar or wind for a month |
-| Geothermal | 1,500 and 3,000 among homes | 500 among homes; 9,000 at the edge |
-| Nuclear | 18,000 among homes | 9,000 among homes; 18,000 at the edge over 10 days |
-| Batteries | 1,000 from wind, with two batteries | 3,000 beside coal, where they only cost |
+| Coal | 36,000 at the edge, 10 and 30 days | 6,000 at the edge; 12,000 among homes; 12,000 at the edge over 30 days, to geothermal |
+| Solar with batteries | 2,000 and 4,000 at the edge, 10 and 30 days | 4,000 at the edge over 3 days, to gas; 4,000 among homes over 30, to geothermal |
+| Wind | 800 at the edge, 10 days, and among homes | 12,000, over twice the cost of coal |
+| Gas | 12,000 at the edge, 3 days | the same over 30 days, to coal head to head (geothermal is cheapest overall); never the cheapest beside solar or wind for a month |
+| Geothermal | 6,000 and 12,000 among homes | 2,000 among homes; 36,000 at the edge |
+| Nuclear | 72,000 among homes | 36,000 among homes; 72,000 at the edge over 10 days |
+| Batteries | 4,000 from wind, with two batteries | 12,000 beside coal, where they only cost |
 
 The dirt was measured in the saved town `v19-plants.city`: beside its homes coal costs about $196 an
 hour in taxes and gas $61 (0 to 556 by spot for coal). At its four edges coal costs $0 to $28, and
@@ -57,13 +64,13 @@ add up. Nothing is lost in a battery, so the town burns no more gas for it. Batt
 plants: every one on a grid serves all of it, the oldest first, and none serves another grid. They
 lose nothing, and have no limit on how fast they fill or drain. Fuel is paid only for what is burned.
 
-**New buildings fill only what lasts the night.** That is what the plants never fall below (wind 200,
-solar nothing, gas its full 3,000), plus what solar and wind can fill batteries with, as far as the
+**New buildings fill only what lasts the night.** That is what the plants never fall below (wind 800,
+solar nothing, gas its full 12,000), plus what solar and wind can fill batteries with, as far as the
 batteries last 14 hours. This holds with or without batteries, so a town no longer grows by noon's
 sun into dark nights, and its first battery lets it grow further once it has charged. One farm with two batteries
-carries 640, a turbine with one carries 500. Solar counts just below its mean so that drained batteries refill.
-Wind counts at 500 of 1,000, below its mean of 600: hourly wind is random, and at the mean
-batteries of any size run empty in time. At 600, five turbines and six batteries were dark for 62
+carries 2,560, a turbine with one carries 2,000. Solar counts just below its mean so that drained batteries refill.
+Wind counts at 2,000 of 4,000, below its mean of 2,400: hourly wind is random, and at the mean
+batteries of any size run empty in time. At the old ratings of 600, five turbines and six batteries were dark for 62
 hours in 60 days. At 500, seven mixes in 30 towns' winds were never short in 120 days.
 
 **Buildings draw half a unit for each place** (a resident place or a job; an industrial job counts as two),
@@ -108,14 +115,14 @@ sign on the left and the mark on the board follow it. `Need` 10 and 11 are batte
 too: a town's street costs $10 and $0.10, a village's half that, so a line is always the cheaper way
 to carry power alone, and a street is worth its price only if something will be built along it. A plant 200 m out
 adds $800 and $8 an hour; one 1 km out adds $4,000 and $40, a fifth of a coal plant to build and a
-third to keep. That is enough to decide by: for 4,500 over 30 days, coal 500 m out beats
-geothermal among homes, and 2 km out it loses. At 9,000 coal is worth 2 km of line over nuclear
+third to keep. That is enough to decide by: for 18,000 over 30 days, coal 500 m out beats
+geothermal among homes, and 2 km out it loses. At 36,000 coal is worth 2 km of line over nuclear
 among homes. So upkeep was not raised. A line may cross the river and is charged by its length.
 It is refused when the town cannot pay; undo refunds and redo charges the price paid; bulldozing
 refunds nothing, as for a plant. Its upkeep is in the panel's utilities.
 
 **Nuclear waits for the town era**, like main roads and dense zones (ADR 0059): a village has no use
-for 20,000, and is spared the mistake.
+for 80,000, and is spared the mistake.
 
 **What the player sees**: a green strip on each battery as long as it is full; its card, with what
 it holds, gives or takes, and when it will be empty or full; and the Power panel, which adds how
@@ -128,7 +135,7 @@ plants last, by kind; `Sim.line_rates` prices lines. **Saves are version 21**, w
 battery level at the end, after the land (ADR 0074); older saves have none. Undo steps already hold
 the price paid, so lines needed no new field.
 
-## Changes to existing plants, and what they do to an existing town
+## Original changes to existing plants, and what they do to an existing town
 
 - **Solar**: $12,000 to $4,000, $40 to $5 an hour, 1,600 to 2,000 at noon. At the old price solar
   with batteries never won. A town with solar pays $35 an hour less for each and gets more by day.

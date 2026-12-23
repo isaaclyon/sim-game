@@ -10,6 +10,7 @@ import { createBusStop } from '../bus-stop.ts';
 import { createCoalPlant } from '../coal-plant.ts';
 import { createFireStation } from '../fire-station.ts';
 import { GROUND, ROADS, SIDEWALK, ZONE_OVERLAY } from '../palette.ts';
+import { createPark } from '../park-layer.ts';
 import { Era, PlantKind, RoadClass, type WaterKind, Zone } from '../protocol.ts';
 import { buildRoadGeometry } from '../road-geometry.ts';
 import { buildRoadMarkings } from '../road-markings.ts';
@@ -224,6 +225,8 @@ export function pictureModel(p: Picture): THREE.Object3D {
       station.rotation.y = Math.PI;
       return station;
     }
+    case 'park':
+      return createPark(p.park).rotateY(Math.PI);
     case 'school': {
       const school = new THREE.Group().add(createSchool(p.school));
       school.rotation.y = Math.PI;

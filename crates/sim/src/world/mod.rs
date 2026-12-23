@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 mod advice;
 mod budget;
+mod clearance;
 mod closure;
 mod command;
 mod config;
@@ -22,6 +23,7 @@ mod name;
 mod one_way;
 mod outings;
 mod overlays;
+mod parks;
 mod persist;
 mod pollution;
 mod pose;
@@ -79,6 +81,7 @@ pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
+pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
 pub use river::BRIDGE_STRIDE;
@@ -87,7 +90,7 @@ pub use school::{
     SchoolInfo, SchoolKind, SchoolStats, Schools,
 };
 pub use taxes::{
-    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PRIMARY,
+    SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PARK, SITE_PRIMARY,
     SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
@@ -214,6 +217,8 @@ pub struct World {
     pub happiness: Happiness,
     /// Schools, seats and enrolment (ADR 0055).
     pub schools: Schools,
+    #[serde(skip)]
+    pub parks: Parks,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -246,6 +251,7 @@ impl World {
             fire: fire::Fire::new(cfg.seed),
             happiness: Happiness::new(cfg.seed),
             schools: Schools::default(),
+            parks: Parks::default(),
             name: String::new(),
             transit: Transit::default(),
             quicker: Vec::new(),
@@ -329,11 +335,8 @@ impl World {
         self.totals.tick
     }
 
-    pub fn apply(&mut self, cmd: Command) -> bool {
-        if !self.allows(&cmd) {
-            return false;
-        }
-        let versions = (
+    fn site_versions(&self) -> [u32; 7] {
+        [
             self.lots.version,
             self.zones.version,
             self.power.version,
@@ -341,7 +344,14 @@ impl World {
             self.buildings.version,
             self.fire.version,
             self.schools.version,
-        );
+        ]
+    }
+
+    pub fn apply(&mut self, cmd: Command) -> bool {
+        if !self.allows(&cmd) {
+            return false;
+        }
+        let versions = self.site_versions();
         let roads = self.roads.version;
         let captured = self.before_command(&cmd);
         let chain = matches!(cmd, Command::BuildCurve { chain: true, .. });
@@ -384,6 +394,7 @@ impl World {
                 self.bulldoze_stop(x, y)
                     || self.bulldoze_station(x, y)
                     || self.bulldoze_school(x, y)
+                    || self.bulldoze_park(x, y)
                     || self.bulldoze_power(x, y)
                     || self.bulldoze_water(x, y)
                     || self.demolish(x, y)
@@ -401,6 +412,7 @@ impl World {
                 zone,
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
+            Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceVia { line, x, y } => self.place_via(line, x, y),
             Command::StartLoop { line, x, y } => self.place_stop(line, x, y, true),
@@ -412,15 +424,8 @@ impl World {
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),
         };
-        let now = (
-            self.lots.version,
-            self.zones.version,
-            self.power.version,
-            self.water.version,
-            self.buildings.version,
-            self.fire.version,
-            self.schools.version,
-        );
+        let now = self.site_versions();
+        self.ensure_parks();
         if versions != now {
             self.buildings.reconcile(
                 &self.lots,
@@ -434,7 +439,11 @@ impl World {
         }
         self.ensure_power();
         self.ensure_water();
-        if roads != self.roads.version || versions.2 != now.2 || versions.3 != now.3 {
+        if roads != self.roads.version && self.zones.any_zoned() {
+            // A different road surface may hide or reveal painted cells (ADR 0079).
+            self.zones.version = self.zones.version.wrapping_add(1);
+        }
+        if roads != self.roads.version || versions[2..4] != now[2..4] {
             self.refresh_upkeep();
         }
         self.ensure_fire();

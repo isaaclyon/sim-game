@@ -23,7 +23,7 @@ const TURNS: f32 = 2.0;
 /// A choice that saves less than this gives no reason, seconds: one minute on the clock.
 const NOTED_S: f32 = 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
 /// Whoever drives to work reckons with the rushes this far ahead: six hours of the clock.
-pub(super) const WORKDAY_S: f32 = 6.0 * 3600.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
+const WORKDAY_S: f32 = 6.0 * 3600.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
 const TASTE_SALT: u64 = 0x6275_7365;
 
 /// A way of getting about.

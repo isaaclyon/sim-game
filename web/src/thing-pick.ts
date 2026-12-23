@@ -14,6 +14,7 @@ export type Thing =
   | { kind: 'stop'; x: number; y: number };
 
 export interface PickLayers {
+  parks?: { hit(ray: THREE.Raycaster): { distance: number; id: number } | null };
   buildings: { hit(ray: THREE.Raycaster): { distance: number; id: number } | null };
   /** One child per school, station or stop, standing at its middle. */
   schools: THREE.Object3D;
@@ -45,7 +46,9 @@ export function thingUnder(
   ground: { x: number; z: number } | null,
   on: PickLayers,
 ): Thing | null {
-  const building = on.buildings.hit(ray);
+  let building = on.buildings.hit(ray);
+  const park = on.parks?.hit(ray);
+  if (park && (!building || park.distance < building.distance)) building = park;
   const school = nearest(ray, on.schools);
   const station = nearest(ray, on.stations);
   const stop = nearest(ray, on.stops);

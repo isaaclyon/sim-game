@@ -34,6 +34,10 @@ export interface Price {
   upkeep: number;
   /** Seats a new school opens with; absent for anything else. */
   seats?: number;
+  /** Clean-ground output at each kind of site, only for a pump (ADR 0074). */
+  pump?: { inland: number; river: number };
+  /** Water stored when full, only for a tower (ADR 0052). */
+  towerCapacity?: number;
   /** True for a power line, whose dollars are for each metre. */
   perMetre?: boolean;
 }
@@ -46,6 +50,8 @@ export interface PlantPrice extends Price {
   least: number;
   /** What a battery holds, in units for an hour; 0 for plants. */
   capacity: number;
+  /** Hours a battery must last to carry a night (ADR 0073). */
+  nightHours: number;
   /** Pollution it gives off, in a factory's units; 0 is clean, or quiet. */
   air: number;
   noise: number;
@@ -53,8 +59,13 @@ export interface PlantPrice extends Price {
   fuel: number;
 }
 
+/** Public spaces (ADR 0082), by sim ParkKind. */
+export const ParkKind = { Pocket: 0, Park: 1, Plaza: 2, Playground: 3 } as const;
+export type ParkKind = (typeof ParkKind)[keyof typeof ParkKind];
+
 /** Prices of what the build menu sells besides roads, which are quoted while drawn. */
 export interface Prices {
+  parks: (Price & { open: number; close: number; visitors: number })[];
   /** By `PlantKind`. */
   plants: PlantPrice[];
   /** A power line, for each metre (ADR 0073). */
@@ -104,6 +115,12 @@ export type PlantCommand =
   /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
   | { type: 'inspectPlant'; x: number; y: number; selection: number };
 
+export type ServiceCommand = ParkCommand | PlantCommand | SchoolCommand;
+
+/** Public spaces snap beside a road. Like schools they clear ordinary buildings. */
+export type ParkCommand =
+  | { type: 'placePark'; kind: ParkKind; x: number; y: number }
+  | { type: 'previewPark'; kind: ParkKind; x: number; y: number; revision: number };
 /** School commands, part of `ToWorker` (ADR 0055). */
 export type SchoolCommand =
   /** Places a primary or high school beside the nearest road, facing it. Refused away from
@@ -256,6 +273,10 @@ export type ServiceMessage =
    * 8 = high school, which the page draws from this message instead.
    */
   | { type: 'schools'; schools: Float32Array }
+  /** [kind,x,y,half,frontX,frontY] per public space with parallel stable building IDs (ADR 0082). */
+  | { type: 'parks'; parks: Float32Array; ids: Uint32Array }
+  /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 hits road, 5 too dear, 6 occupied. */
+  | { type: 'parkPreview'; reason: number; outline: Float32Array; revision: number }
   /** `outline` is the closed `[x, y]` site a school asked about would take, beside its road,
    * empty where no road is in reach; `ok` and `affordable` as for `waterPreview`. */
   | PlacementPreview<'schoolPreview'>
@@ -274,8 +295,6 @@ export type ServiceMessage =
    * refused it, for its price if `affordable` is false. */
   | { type: 'lineBuilt'; id: number; end: [number, number] | null; affordable: boolean };
 
-/** What a pump gives away from the river, on clean ground: the sim's `PUMP_OUTPUT`. */
-export const PUMP_OUTPUT = 2000;
 export interface WaterPreview extends PlacementPreview<'waterPreview'> {
   output: number;
 }

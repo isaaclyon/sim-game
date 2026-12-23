@@ -16,6 +16,7 @@ pub(super) enum Piece {
     Line(u32),
     Water(u32),
     Station(u32),
+    Park(usize),
     School(u32),
     Stop(u32),
 }
@@ -32,6 +33,11 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             centre,
             front,
         } => (centre, front, kind.half_size()),
+        Record::Park {
+            kind,
+            centre,
+            front,
+        } => (centre, front, kind.half()),
         Record::Station { centre, front } => (centre, front, STATION_HALF),
         Record::School {
             kind,
@@ -85,6 +91,13 @@ impl World {
                         })
                         .map(Piece::Water)
                 }
+                Record::Park { kind, centre, .. } => self
+                    .parks
+                    .ids()
+                    .find(|&i| {
+                        self.parks.kind[i] == kind && same(self.parks.footprint(i).centre, centre)
+                    })
+                    .map(Piece::Park),
                 Record::Station { centre, .. } => self
                     .fire
                     .active_stations()
@@ -134,6 +147,7 @@ impl World {
             }
             Record::Plant { .. }
             | Record::Water { .. }
+            | Record::Park { .. }
             | Record::Station { .. }
             | Record::School { .. } => {
                 self.spot_refits(net, footprint(record).expect("a piece has a footprint"))
@@ -146,6 +160,7 @@ impl World {
             Piece::Plant(p) => self.power.remove_plant(p),
             Piece::Line(l) => self.power.remove_line(l),
             Piece::Water(p) => self.water.remove(p),
+            Piece::Park(i) => self.remove_park(i),
             Piece::Station(s) => self.remove_station(s),
             Piece::School(s) => self.remove_school(s),
             Piece::Stop(s) => self.remove_stop(s),
@@ -208,6 +223,7 @@ impl World {
                     self.refresh_upkeep();
                 }
             }
+            Record::Park { kind, .. } => self.add_park(kind, at.expect("park footprint")),
             Record::School { kind, .. } => {
                 let at = at.expect("a school has a footprint");
                 let old = &self.schools;

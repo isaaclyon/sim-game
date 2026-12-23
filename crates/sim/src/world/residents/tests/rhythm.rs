@@ -7,7 +7,7 @@ use std::sync::OnceLock;
 const HOUR: u32 = 3600;
 
 /// A town with every kind of work, at 05:00 of day 2. Grown once, for it takes a while.
-fn working_town() -> World {
+pub(super) fn working_town() -> World {
     static GROWN: OnceLock<Vec<u8>> = OnceLock::new();
     World::load(GROWN.get_or_init(|| grow().save().unwrap())).unwrap()
 }
@@ -39,7 +39,7 @@ fn grow() -> World {
     w
 }
 
-fn run_to(w: &mut World, day: u32, hour: u32) {
+pub(super) fn run_to(w: &mut World, day: u32, hour: u32) {
     while {
         let t = clock_at(w.totals.tick, w.cfg.dt);
         t.day < day || t.second_of_day < hour * HOUR
@@ -79,7 +79,8 @@ fn work_starts_at_all_hours_and_only_some_of_industry_works_nights() {
     };
     assert!(leaves.values().all(|v| v.len() > 40), "{leaves:?}");
     assert!(share("office", 6..10) > 0.75);
-    assert!((0.03..0.25).contains(&share("industry", 19..24)));
+    let nights = share("industry", 19..24);
+    assert!((0.1..0.33).contains(&nights), "{nights}");
     assert!(share("industry", 4..7) > 0.2 && share("industry", 12..15) > 0.1);
     assert!(
         share("shop", 10..16) > 0.4 && late > 0,

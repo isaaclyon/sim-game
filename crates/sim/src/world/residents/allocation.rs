@@ -81,7 +81,7 @@ impl World {
         let i = b as usize;
         self.buildings.active.get(i) == Some(&true)
             && !self.building_closing(b)
-            && (self.buildings.zone[i].is_school()
+            && (self.buildings.zone[i].is_service()
                 || self.lots.zone(self.buildings.lot[i], &self.zones) == self.buildings.zone[i])
             && self.building_node(b).is_some()
     }
@@ -108,7 +108,7 @@ impl World {
     ) -> Option<(crate::road::RoadId, crate::geometry::Point)> {
         let l = self.buildings.lot[b as usize];
         if l == crate::building::NO_LOT {
-            return self.school_access(b);
+            return self.school_access(b).or_else(|| self.park_access(b));
         }
         let l = l as usize;
         let road = self.lots.road[l];
@@ -246,6 +246,7 @@ impl World {
             Some(_) if !biked => self.stops_near(origin),
             _ => Vec::new(),
         };
+        let full = if job { Vec::new() } else { self.full_parks() };
         let mut best: Option<(f32, BuildingId)> = None;
         for b in 0..self.residents.registered {
             let appeal = match want {
@@ -261,7 +262,10 @@ impl World {
                     within,
                 } => {
                     let b = b as u32;
-                    if within.is_finite() && self.front_distance(origin, b) > within {
+                    if within.is_finite() && self.front_distance(origin, b) > within
+                        || !self.near_enough(c, origin, b)
+                        || full.contains(&b)
+                    {
                         0.0
                     } else {
                         self.appeal(b, purpose, at)

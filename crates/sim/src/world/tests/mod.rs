@@ -12,6 +12,7 @@ mod pedestrian;
 mod towers;
 mod townhouses;
 mod traffic;
+mod widen;
 
 use super::*;
 use crate::road::{NodeId, RoadClass, RoadNetwork};

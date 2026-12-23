@@ -171,3 +171,53 @@ test('One-way asks again to turn a street round and warns of buildings it would 
   assert.doesNotMatch(t.elements['road-readout'].textContent, warning);
   assert.match(t.elements['road-readout'].textContent, /Turn it round/);
 });
+
+test('both tools warn about lost buildings; a placed site refuses the widening (ADR 0079)', async () => {
+  const t = await tools();
+  t.pressId('category-roads');
+  t.build('main-road');
+  t.pressId('upgrade-road');
+  const clearance = new Float32Array([1, 4, 10, 6, 20, 6, 20, 30, 10, 30]);
+  const answer = {
+    type: 'roadClassPreview',
+    segment: new Float32Array([0, 0, 100, 0]),
+    from: RoadClass.Street,
+    cost: 1500,
+    affordable: true,
+  };
+  const sign = t.elements['road-readout'];
+  t.move(20, 1);
+  t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance });
+  assert.match(sign.textContent, /Demolishes 1 building$/);
+  assert.deepEqual(t.previews.at(-1), { type: 'clearance', clearance });
+  t.move(55, 1);
+  t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance: new Float32Array([-4]) });
+  assert.match(sign.textContent, /school is in the way/);
+  assert.equal(lastUpgrade(t).ok, false);
+  t.move(65, 1);
+  t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance: new Float32Array([-5]) });
+  assert.match(sign.textContent, /public space is in the way/);
+  assert.equal(lastUpgrade(t).ok, false);
+  t.pressId('straight');
+  t.click(0, 0);
+  t.move(100, 0);
+  t.reply({
+    type: 'roadPreview',
+    revision: t.messages.at(-1).revision,
+    stops: new Float32Array([0, 0, 1, 100, 0, 1]),
+    points: answer.segment,
+    guides: new Float32Array(),
+    angles: new Float32Array(),
+    length: 100,
+    angle: Number.NaN,
+    cost: 1500,
+    affordable: true,
+    reclass: new Float32Array([2, 0, 0, 100, 0]),
+    clearance,
+  });
+  assert.match(sign.textContent, /Demolishes 1 building$/);
+  assert.deepEqual(
+    t.previews.findLast((p) => p.type === 'clearance'),
+    { type: 'clearance', clearance },
+  );
+});

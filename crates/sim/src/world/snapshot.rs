@@ -82,6 +82,7 @@ impl World {
         if self.write_stop_bulldoze(x, y, out)
             || self.write_station_bulldoze(x, y, out)
             || self.write_school_bulldoze(x, y, out)
+            || self.write_park_bulldoze(x, y, out)
             || self.write_power_bulldoze(x, y, out)
             || self.write_water_bulldoze(x, y, out)
         {
@@ -346,6 +347,7 @@ impl World {
         self.pollution.hash_into(&mut mix);
         self.fire.hash_into(self.cfg.seed, &mut mix);
         self.schools.hash_into(&mut mix);
+        self.parks.hash_into(&mut mix);
         self.happiness.hash_into(&mut mix);
         self.transit.hash_into(&mut mix);
         self.land.hash_into(&mut mix);
@@ -357,7 +359,8 @@ impl World {
         mix(self.lots.len() as u64);
         for lot in self.lots.active_lots() {
             mix(lot as u64);
-            for p in self.lots.outline(lot) {
+            // Hash the saved parcel, not its derived clearance mask (ADR 0079).
+            for p in self.lots.parcel(lot) {
                 mix(((p.0.to_bits() as u64) << 32) | p.1.to_bits() as u64);
             }
         }

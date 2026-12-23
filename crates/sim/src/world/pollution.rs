@@ -79,6 +79,7 @@ impl World {
                 self.area_sources(at, air, noise, &mut src);
             }
         }
+        self.park_boost(&mut src);
         self.fire_boost(&mut src);
         self.school_boost(&mut src);
         self.shop_boost(&mut src);
