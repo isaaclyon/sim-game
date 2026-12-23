@@ -22,6 +22,7 @@ mod modes;
 mod money;
 mod name;
 mod one_way;
+mod outings;
 mod overlays;
 mod parks;
 mod persist;
@@ -240,6 +241,10 @@ pub struct World {
     #[cfg(test)]
     #[serde(skip)]
     bikeless: bool,
+    /// Drivers reckon with the rush of the moment only, to see what `WORKDAY_S` is good for.
+    #[cfg(test)]
+    #[serde(skip)]
+    unwary: bool,
 }
 
 impl World {
@@ -259,6 +264,8 @@ impl World {
             designs: Default::default(),
             #[cfg(test)]
             bikeless: false,
+            #[cfg(test)]
+            unwary: false,
             closures: Default::default(),
             supply: Default::default(),
             treasury: Default::default(),

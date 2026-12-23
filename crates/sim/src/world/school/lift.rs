@@ -233,7 +233,7 @@ impl World {
                 if self.citizens.location[k] == home && self.school_building(m) == Some(here) {
                     self.schools.ride[k] = None;
                     self.citizens.location[k] = here;
-                    self.schedule_activity(m, super::SCHOOL_DAY_S);
+                    self.schedule_activity(m, self.school_stay(m));
                     dropped = true;
                 }
             } else if self.is_waiting(m) && self.citizens.location[k] == here {
@@ -258,7 +258,12 @@ impl World {
         let next = next.or_else(|| self.waiting_school(driver));
         let (to, activity) = match (next, self.citizens.job[i]) {
             (Some(school), _) => (school, Activity::SchoolRun),
-            (None, Some(job)) if dropped && !carrying => {
+            // Those whose shift is hours away go home first (ADR 0081).
+            (None, Some(job))
+                if dropped
+                    && !carrying
+                    && self.shift_at(driver, job).near(self.second_of_day()) =>
+            {
                 self.citizens.trip_start[i] = self.totals.tick;
                 (job, Activity::Work)
             }

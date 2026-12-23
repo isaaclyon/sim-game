@@ -72,7 +72,7 @@ fn a_main_road_can_get_bus_lanes_in_the_middle_of_the_rush() {
 fn a_ride_is_reckoned_past_the_queue_only_where_buses_have_a_lane() {
     let reckoned = |class| {
         let mut w = along(class);
-        w.time_line(0);
+        w.time_line(0, true);
         let clear = w.transit.live[0].round;
         for lane in 0..w.roads.lane_count() as u32 {
             if w.roads.lane_class(lane) != class {
@@ -88,7 +88,7 @@ fn a_ride_is_reckoned_past_the_queue_only_where_buses_have_a_lane() {
             }
         }
         w.transit.live.clear();
-        w.time_line(0);
+        w.time_line(0, true);
         let lane = (0..w.roads.lane_count() as u32).find(|&l| w.roads.lane_class(l) == class);
         let slower = |kerb| crawl(&w.roads, &w.traffic, &w.agents, lane.unwrap(), kerb);
         assert!(slower(false) > 5.0);

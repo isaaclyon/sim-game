@@ -29,7 +29,6 @@ use crate::pollution::Sources;
 use crate::power::Footprint;
 use crate::road::{NodeId, RoadId};
 use crate::zone::Zone;
-pub(in crate::world) use run::SCHOOL_DAY_S;
 pub use view::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_VIEW_STRIDE, SchoolInfo,
 };

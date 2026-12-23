@@ -1,9 +1,20 @@
 use super::super::World;
+use super::shift::DAY;
 use crate::agents::AgentState;
 use crate::citizen::{Activity, CitizenId};
 use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, clock_at};
-use crate::world::school::SCHOOL_DAY_S;
+use crate::rng::mix;
+use crate::world::outings::{Purpose, Want};
 use std::cmp::Reverse;
+
+/// Workers in a hundred who go by a shop on the way home.
+const SHOP_AFTER_WORK_PERCENT: u32 = 20;
+/// An outing starts this close to its time, clock seconds, or not at all.
+const LATEST_START: u32 = 60;
+
+fn sim_s(clock: u32) -> f32 {
+    clock as f32 / CLOCK_SECONDS_PER_SIM_SECOND as f32
+}
 
 impl World {
     pub(in crate::world) fn schedule_activity(&mut self, c: CitizenId, seconds: f32) {
@@ -38,8 +49,9 @@ impl World {
             if self.citizens.job[i].is_some() {
                 continue;
             }
-            if let Some(b) = self.choose_destination(c, true) {
+            if let Some(b) = self.choose_destination(c, Want::Job) {
                 self.citizens.job[i] = Some(b);
+                self.note_job(c, true);
                 self.citizens.any_job_at[i] = u64::MAX;
                 self.residents.workers[b as usize] += 1;
                 self.residents.employed += 1;
@@ -73,7 +85,13 @@ impl World {
                 self.start_citizen_trip(c);
                 continue;
             }
-            if self.lift_decides(c) {
+            if self.wakes_early(c) {
+                self.schedule_day(c);
+                continue;
+            }
+            let on_break = self.citizens.activity[i] == Activity::Work && self.on_the_dot(c);
+            // Children wait for whoever fetches them until the shift ends.
+            if !on_break && self.lift_decides(c) {
                 continue;
             }
             let next = match self.citizens.activity[i] {
@@ -81,19 +99,30 @@ impl World {
                 Activity::Home if self.citizens.child[i] => self
                     .school_building(c)
                     .map(|school| (school, Activity::School)),
-                Activity::Home => {
-                    if let Some(job) = self.citizens.job[i] {
+                Activity::Home => match (self.citizens.job[i], self.shift(c)) {
+                    (Some(job), Some(shift)) if shift.due(self.second_of_day()) => {
                         Some((job, Activity::Work))
-                    } else if self.residents.rng.below(100) < 60 {
-                        self.choose_destination(c, false)
-                            .map(|b| (b, Activity::Shop))
-                    } else {
-                        None
                     }
-                }
+                    _ => self
+                        .outing_now(c)
+                        .and_then(|why| self.go_out(c, why))
+                        .map(|b| (b, Activity::Shop)),
+                },
+                Activity::Work if on_break => match self.lunch(c) {
+                    Some(b) => Some((b, Activity::Break)),
+                    None => {
+                        let left = self.work_left(c, false);
+                        self.schedule_activity(c, sim_s(left));
+                        continue;
+                    }
+                },
+                Activity::Break => Some(match self.citizens.job[i] {
+                    Some(job) => (job, Activity::Work),
+                    None => (self.home_building(c), Activity::Home),
+                }),
                 Activity::Work => {
-                    let shop = if self.residents.rng.below(100) < 40 {
-                        self.choose_destination(c, false)
+                    let shop = if self.residents.rng.below(100) < SHOP_AFTER_WORK_PERCENT {
+                        self.go_out(c, Purpose::Errand)
                     } else {
                         None
                     };
@@ -101,14 +130,21 @@ impl World {
                         (b, Activity::Shop)
                     }))
                 }
-                Activity::Shop | Activity::School | Activity::SchoolRun => {
+                Activity::School => Some(
+                    self.after_school(c)
+                        .map_or((self.home_building(c), Activity::Home), |b| {
+                            (b, Activity::Shop)
+                        }),
+                ),
+                Activity::Shop | Activity::SchoolRun => {
                     Some((self.home_building(c), Activity::Home))
                 }
             };
             if let Some((b, activity)) = next {
-                if activity == Activity::Work {
-                    self.citizens.trip_start[i] = self.totals.tick;
-                }
+                // Only the day's trip to work is a commute, and only a commute is timed.
+                let commutes =
+                    activity == Activity::Work && self.citizens.activity[i] != Activity::Break;
+                self.citizens.trip_start[i] = if commutes { self.totals.tick } else { u64::MAX };
                 self.citizens.destination[i] = Some(b);
                 self.citizens.activity[i] = activity;
                 self.start_citizen_trip(c);
@@ -118,26 +154,54 @@ impl World {
         }
     }
 
-    /// A child's day is their school day; a child without a seat stays home (ADR 0054, 0055).
+    /// Plans when `c`, at home, next has something to do. A child's day is their school day; a
+    /// child without a seat stays home (ADR 0054, 0055). An adult's is their shift and, on some
+    /// days, an outing (ADR 0081).
     pub(in crate::world) fn schedule_day(&mut self, c: CitizenId) {
-        let child = self.citizens.child[c as usize];
-        if child && self.school_building(c).is_none() {
-            return;
-        }
-        let now = clock_at(self.totals.tick, self.cfg.dt).second_of_day;
-        let target = if child {
-            self.school_departure(c)
-        } else if self.citizens.job[c as usize].is_some() {
-            self.citizens.departure[c as usize]
+        let clock = clock_at(self.totals.tick, self.cfg.dt);
+        let now = clock.second_of_day;
+        let until = |target: u32| (target + DAY - now - 1) % DAY + 1;
+        let delay = if self.citizens.child[c as usize] {
+            if self.school_building(c).is_none() {
+                return;
+            }
+            until(self.school_departure(c))
         } else {
-            10 * 3600 + self.residents.rng.below(6 * 3600)
+            let outings = [0, 1].into_iter().filter_map(|k| {
+                let (at, _) = self.outing_on(c, clock.day + k)?;
+                (k * DAY + at)
+                    .checked_sub(now)
+                    .filter(|&d| d > LATEST_START)
+            });
+            let work = self.shift(c).map(|shift| {
+                if shift.due(now) {
+                    // Too late by a little: they get ready and go, not all in one moment.
+                    60 + mix(self.cfg.seed, u64::from(c)) as u32 % 1800
+                } else {
+                    until(shift.leaves)
+                }
+            });
+            // With nothing to do on either day they think again tomorrow.
+            outings.chain(work).min().unwrap_or(DAY)
         };
-        let delay = if target > now {
-            target - now
-        } else {
-            86400 - now + target
-        };
-        self.schedule_activity(c, delay as f32 / CLOCK_SECONDS_PER_SIM_SECOND as f32);
+        self.schedule_activity(c, sim_s(delay));
+    }
+
+    /// What adult `c`, at home, goes out for at this moment, if anything.
+    fn outing_now(&self, c: CitizenId) -> Option<Purpose> {
+        let clock = clock_at(self.totals.tick, self.cfg.dt);
+        self.outing_on(c, clock.day)
+            .filter(|&(at, _)| at.abs_diff(clock.second_of_day) <= LATEST_START)
+            .map(|(_, why)| why)
+    }
+
+    /// Whether adult `c` is at home with nothing to do now: a plan of a city saved before
+    /// shifts, or of a job they no longer have.
+    fn wakes_early(&self, c: CitizenId) -> bool {
+        self.citizens.activity[c as usize] == Activity::Home
+            && !self.citizens.child[c as usize]
+            && !self.shift(c).is_some_and(|s| s.due(self.second_of_day()))
+            && self.outing_now(c).is_none()
     }
 
     pub(in crate::world) fn start_citizen_trip(&mut self, c: CitizenId) {
@@ -164,7 +228,7 @@ impl World {
             self.dismiss(c, destination);
             return;
         }
-        if from == to && self.citizens.car_out[i] {
+        if from == to && self.takes_car(c) {
             self.totals.trips_completed += 1;
             self.citizen_arrived(c);
             return;
@@ -188,6 +252,7 @@ impl World {
 
     pub(in crate::world) fn citizen_arrived(&mut self, c: CitizenId) {
         let i = c as usize;
+        let on_break = self.on_break(c);
         self.citizens.location[i] = self.citizens.destination[i]
             .take()
             .expect("trip destination");
@@ -203,11 +268,12 @@ impl World {
             }
             Activity::Work => {
                 self.note_commute(c);
-                self.schedule_activity(c, self.citizens.work_duration[i] as f32);
+                let left = self.work_left(c, !on_break);
+                self.schedule_activity(c, sim_s(left));
             }
-            Activity::School => self.schedule_activity(c, SCHOOL_DAY_S),
+            Activity::School => self.schedule_activity(c, self.school_stay(c)),
             Activity::SchoolRun => self.school_run_arrived(c),
-            Activity::Shop => {
+            Activity::Shop | Activity::Break => {
                 // 6 to 30 clock minutes.
                 let seconds = 20 + self.residents.rng.below(81);
                 self.schedule_activity(c, seconds as f32);

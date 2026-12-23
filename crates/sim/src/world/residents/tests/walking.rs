@@ -96,19 +96,19 @@ fn adults_without_a_car_only_take_jobs_and_shops_in_reach() {
     w.release_job(0);
     w.citizens.owns_car[0] = false;
     w.citizens.walk_limit[0] = 1.0;
-    assert_eq!(w.choose_destination(0, true), None);
-    assert_eq!(w.choose_destination(0, false), None);
+    assert_eq!(w.choose_destination(0, Want::Job), None);
+    assert_eq!(w.choose_destination(0, Want::SHOPPING), None);
     w.citizens.walk_limit[0] = 1e6;
-    assert!(w.choose_destination(0, true).is_some());
+    assert!(w.choose_destination(0, Want::Job).is_some());
     // An owner whose car stayed home shops on foot too.
     w.citizens.owns_car[0] = true;
     w.citizens.walk_limit[0] = 1.0;
     w.citizens.location[0] = (0..w.buildings.zone.len() as u32)
         .find(|&b| w.buildings.zone[b as usize] == Zone::IndustrialLow)
         .unwrap();
-    assert_eq!(w.choose_destination(0, false), None);
+    assert_eq!(w.choose_destination(0, Want::SHOPPING), None);
     w.citizens.car_out[0] = true;
-    assert!(w.choose_destination(0, false).is_some());
+    assert!(w.choose_destination(0, Want::SHOPPING).is_some());
 }
 
 #[test]

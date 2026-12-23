@@ -6,6 +6,7 @@ pub(super) mod family;
 mod hash;
 mod lifecycle;
 mod schedule;
+mod shift;
 #[cfg(test)]
 mod tests;
 

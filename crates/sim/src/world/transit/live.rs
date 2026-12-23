@@ -14,8 +14,8 @@ const CALL_S: f32 = 9.0;
 /// One line's round as it is driven now.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Live {
-    /// The tick it was worked out in.
-    tick: Option<u64>,
+    /// The tick it was worked out in, and whether for people on their way to work.
+    tick: Option<(u64, bool)>,
     /// Per call of its `Loop`: seconds after leaving the first stop.
     at: Vec<f32>,
     pub(super) round: f32,
@@ -44,10 +44,11 @@ fn shared(net: &RoadNetwork, leg: &[LaneId]) -> f32 {
 }
 
 impl World {
-    /// Brings what is known about `line`'s round up to this tick.
-    pub(super) fn time_line(&mut self, line: LineId) {
+    /// Brings what is known about `line`'s round up to this tick, for people going `to_work` or
+    /// for all others.
+    pub(super) fn time_line(&mut self, line: LineId, to_work: bool) {
         let l = line as usize;
-        let now = Some(self.totals.tick);
+        let now = Some((self.totals.tick, to_work));
         if self.transit.live.len() <= l {
             self.transit.live.resize_with(l + 1, Live::default);
         }
@@ -56,9 +57,15 @@ impl World {
         }
         // They have yet to walk to the stop, wait and ride, while the jam grows around them. Only
         // from what is so now: the last round worked out is forgotten on a load.
-        let clear = self.transit.loops[l].as_ref().map_or(0.0, |t| t.seconds);
-        let ahead = clear * self.rush() / 2.0;
-        let rush = self.rush_within(ahead);
+        // That is the rush to work. The few who leave for it in the evening say nothing about the
+        // way home, so everyone else goes by the traffic there is (ADR 0081).
+        let rush = if to_work {
+            let clear = self.transit.loops[l].as_ref().map_or(0.0, |t| t.seconds);
+            let ahead = clear * self.rush() / 2.0;
+            self.rush_within(ahead)
+        } else {
+            1.0
+        };
         let trip = self.transit.loops[l].as_ref().expect("the line runs");
         let mut live = Live {
             tick: now,

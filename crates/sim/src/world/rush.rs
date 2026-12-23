@@ -4,8 +4,8 @@
 //! nothing to saves.
 
 use super::World;
-use crate::citizen::{CitizenId, LEAVES};
-use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, clock_at};
+use crate::citizen::CitizenId;
+use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, SECONDS_PER_DAY};
 
 /// People who leave within this of now are asked, clock seconds.
 const SAME_TIME_S: u32 = 10 * 60;
@@ -23,14 +23,17 @@ const GAP_S: f32 = 4.0;
 const AHEAD: usize = 18;
 
 /// What was found, and the tick that was in.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Rush {
     tick: Option<u64>,
-    /// For those who leave now, and at each later step of the clock.
-    slower: [f32; AHEAD],
+    /// For those who leave now, and at each later step of the clock; asked when wanted.
+    slower: [Option<f32>; AHEAD],
     /// Junctions per metre of road, and the roads they were counted on.
     corners: f32,
     roads: Option<u32>,
+    /// Everyone with a job by when they leave for it: put in order once, then kept so as people
+    /// are taken on and let go, for this is asked at most hours of the day.
+    pub(super) leaving: Option<Vec<(u32, CitizenId)>>,
 }
 
 impl World {
@@ -44,14 +47,15 @@ impl World {
     pub(super) fn rush_within(&mut self, seconds: f32) -> f32 {
         let tick = Some(self.totals.tick);
         if self.rush.tick != tick {
-            (self.rush.slower, self.rush.tick) = (self.ask_around(), tick);
+            (self.rush.slower, self.rush.tick) = ([None; AHEAD], tick);
         }
         let step = (2 * SAME_TIME_S) as f32 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
         let last = ((seconds / step).round() as usize).min(AHEAD - 1);
-        self.rush.slower[..=last]
-            .iter()
-            .copied()
-            .fold(1.0, f32::max)
+        (0..=last).fold(1.0, |worst, step| {
+            let slower = self.rush.slower[step].unwrap_or_else(|| self.ask_around(step as u32));
+            self.rush.slower[step] = Some(slower);
+            f32::max(worst, slower)
+        })
     }
 
     /// Seconds someone on a bike waits at junctions, per metre of the way.
@@ -68,44 +72,72 @@ impl World {
         self.rush.corners * (JUNCTION_S + GAP_S * (self.rush() - 1.0))
     }
 
-    fn ask_around(&self) -> [f32; AHEAD] {
-        let now = clock_at(self.totals.tick, self.cfg.dt).second_of_day;
-        // Most of the day nobody leaves for work soon enough to be asked.
-        let ahead = AHEAD as u32 * 2 * SAME_TIME_S;
-        if now >= LEAVES.end + SAME_TIME_S || now + ahead <= LEAVES.start + SAME_TIME_S {
-            return [1.0; AHEAD];
+    /// `c` was just taken on, or is about to be let go.
+    pub(super) fn note_job(&mut self, c: CitizenId, taken_on: bool) {
+        let (Some(shift), Some(leaving)) = (self.shift(c), self.rush.leaving.as_mut()) else {
+            return;
+        };
+        let entry = (shift.leaves, c);
+        match leaving.binary_search(&entry) {
+            Err(at) if taken_on => leaving.insert(at, entry),
+            Ok(at) if !taken_on => {
+                leaving.remove(at);
+            }
+            _ => {}
         }
-        let c = &self.citizens;
-        let mut asked = [(0, 0.0, 0.0); AHEAD];
-        for (i, &leaves) in c.departure.iter().enumerate() {
-            let step = ((leaves + SAME_TIME_S).wrapping_sub(now) / (2 * SAME_TIME_S)) as usize;
-            if step >= AHEAD || !c.owns_car[i] || !c.active[i] {
-                continue;
+    }
+
+    pub(super) fn put_in_order(&self) -> Vec<(u32, CitizenId)> {
+        let mut leaving: Vec<_> = (0..self.citizens.job.len() as CitizenId)
+            .filter_map(|c| Some((self.shift(c)?.leaves, c)))
+            .collect();
+        leaving.sort_unstable();
+        leaving
+    }
+
+    /// Asks those who leave `step` steps from now.
+    fn ask_around(&mut self, step: u32) -> f32 {
+        let leaving = match self.rush.leaving.take() {
+            Some(leaving) => leaving,
+            None => self.put_in_order(),
+        };
+        let day = SECONDS_PER_DAY as u32;
+        let from = (self.second_of_day() + day - SAME_TIME_S + step * 2 * SAME_TIME_S) % day;
+        let until = from + 2 * SAME_TIME_S;
+        let at = |time: u32| leaving.partition_point(|&(leaves, _)| leaves < time);
+        // The step may run past midnight.
+        let today = &leaving[at(from)..at(until)];
+        let tomorrow = &leaving[..at(until.saturating_sub(day))];
+        let (mut drivers, mut took, mut clear) = (0, 0.0, 0.0);
+        for &(_, c) in today.iter().chain(tomorrow) {
+            if let Some((time, metres)) = self.last_drive(c) {
+                drivers += 1;
+                took += time;
+                clear += metres / CLEAR_SPEED;
             }
-            let (Some(job), minutes @ 1..) = (c.job[i], c.commute[i]) else {
-                continue;
-            };
-            // Nobody notes how they went. Those who never ride and live too far off to walk
-            // drove, unless it took them as long as walking does.
-            let home = self.home_building(i as CitizenId);
-            if self.ride_limit(i as CitizenId) > 0.0 || self.walkable(home, job, c.walk_limit[i]) {
-                continue;
-            }
-            let time = f32::from(minutes) * 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
-            if time >= self.walk_s(i as CitizenId, home, job) {
-                continue;
-            }
-            let (drivers, took, clear) = &mut asked[step];
-            *drivers += 1;
-            *took += time;
-            *clear += self.front_distance(home, job) / CLEAR_SPEED;
         }
-        asked.map(|(drivers, took, clear)| {
-            if drivers < ENOUGH {
-                1.0
-            } else {
-                f32::max(took / clear, 1.0)
-            }
-        })
+        self.rush.leaving = Some(leaving);
+        if drivers < ENOUGH {
+            1.0
+        } else {
+            f32::max(took / clear, 1.0)
+        }
+    }
+
+    /// Seconds `c`'s last trip to work took and the metres there, if they drove. Nobody notes how
+    /// they went: those who never ride and live too far off to walk drove, unless it took them as
+    /// long as walking does.
+    fn last_drive(&self, c: CitizenId) -> Option<(f32, f32)> {
+        let (p, i) = (&self.citizens, c as usize);
+        let minutes = p.commute[i];
+        if minutes == 0 || !p.owns_car[i] || !p.active[i] {
+            return None;
+        }
+        let (home, job) = (self.home_building(c), p.job[i]?);
+        if self.ride_limit(c) > 0.0 || self.walkable(home, job, p.walk_limit[i]) {
+            return None;
+        }
+        let time = f32::from(minutes) * 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
+        (time < self.walk_s(c, home, job)).then(|| (time, self.front_distance(home, job)))
     }
 }

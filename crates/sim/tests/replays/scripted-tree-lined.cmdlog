@@ -12,4 +12,4 @@ map 20 20
 20 undo
 30 fill 120 60 residential-low
 end 6000
-expect hash d9cb0798ee21a13c population 47 buildings 21 trips 0
+expect hash ab761c0d12973678 population 55 buildings 21 trips 0

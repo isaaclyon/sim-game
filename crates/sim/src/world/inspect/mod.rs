@@ -177,7 +177,7 @@ impl World {
             driving: agent.is_some_and(|a| self.agents.state[a as usize] == AgentState::Driving),
             on_foot: resident
                 && self.citizens.destination[i].is_some()
-                && !self.citizens.car_out[i]
+                && !self.takes_car(c)
                 && !self.citizens.bike_out[i],
             cycling: resident
                 && self.citizens.destination[i].is_some()
