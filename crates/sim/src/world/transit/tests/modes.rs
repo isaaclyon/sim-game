@@ -353,3 +353,55 @@ fn a_loaded_town_makes_the_same_choices() {
     }
     assert_eq!(w.state_hash(), loaded.state_hash());
 }
+
+/// Back from their break by bus when the line goes: they still get to work, untimed.
+#[test]
+fn a_line_removed_under_someone_coming_back_from_a_break_leaves_nobody_stuck() {
+    let mut w = settled(5);
+    w.bikeless = true;
+    let to = far_work(&w);
+    let job = w.citizens.job.clone();
+    let c = (adults(&w).into_iter())
+        .find(|&c| job[c as usize] == Some(to))
+        .unwrap_or_else(|| {
+            let c = adults(&w)[0];
+            w.release_job(c);
+            w.citizens.job[c as usize] = Some(to);
+            w.residents.workers[to as usize] += 1;
+            w.residents.employed += 1;
+            c
+        });
+    let i = c as usize;
+    w.citizens.owns_car[i] = false;
+    w.citizens.walk_speed[i] = 0.5;
+    w.citizens.commute[i] = 7;
+    w.citizens.trip_start[i] = u64::MAX;
+    send(&mut w, c, to);
+    assert!(w.on_break(c) && w.transit.ride(c).is_some());
+    let aboard = |w: &World| w.transit.buses.iter().any(|b| b.aboard.contains(&c));
+    for _ in 0..30_000 {
+        w.tick();
+        if aboard(&w) {
+            break;
+        }
+    }
+    assert!(aboard(&w), "they got on");
+    let stops: Vec<Point> = (w.transit.lines[0].iter())
+        .map(|&s| w.transit.point(s))
+        .collect();
+    for (x, y) in stops {
+        assert!(w.apply(Command::DeleteRoad { x, y }));
+    }
+    assert!(w.transit.buses.iter().all(|b| b.aboard.is_empty()) || aboard(&w));
+    for _ in 0..30_000 {
+        w.tick();
+        if w.citizens.destination[i].is_none() {
+            break;
+        }
+    }
+    assert_eq!(w.citizens.location[i], to);
+    assert_eq!(w.citizens.commute[i], 7);
+    assert!(w.transit.ride(c).is_none() && w.citizens.due[i] != u64::MAX);
+    let counted = |b: u32| w.citizens.job.iter().filter(|&&j| j == Some(b)).count() as u32;
+    assert_eq!(w.residents.workers[to as usize], counted(to));
+}

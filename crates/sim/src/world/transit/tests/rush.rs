@@ -109,6 +109,8 @@ fn the_first_out_reckon_with_the_rush_that_is_coming() {
         let runs = [Config::default().seed, 3, 4, 5].map(|seed| s.spawn(move || morning(seed)));
         runs.map(|run| run.join().unwrap())
     });
+    // Whether the bus gets away before the jam closes decides for everyone on it at once, so a
+    // town's share of late riders swings by the morning.
     let (mut riders, mut late) = (0, 0);
     for [cars, buses] in towns {
         assert!(cars.len() > 50, "{}", cars.len());
@@ -116,11 +118,70 @@ fn the_first_out_reckon_with_the_rush_that_is_coming() {
         ratios.sort_by(f32::total_cmp);
         let median = ratios[ratios.len() / 2];
         assert!((0.6..1.1).contains(&median), "{median}");
+        let slower = buses.iter().filter(|t| t.1 > t.2).count();
+        assert!(buses.len() >= 15, "{} riders", buses.len());
+        assert!(slower * 5 <= buses.len() * 2, "{slower} of {}", buses.len());
         riders += buses.len();
-        late += buses.iter().filter(|t| t.1 > t.2).count();
+        late += slower;
     }
     // The bus stands in that jam too, so few take it who would be quicker on foot.
+    assert!(riders >= 100, "{riders} riders");
     assert!(late * 8 <= riders, "{late} of {riders}");
+}
+
+/// Drives to work, and car-seconds stood still in thousands, on each of days 3 to 5.
+fn workdays(seed: u64, unwary: bool) -> [(u32, f32); 3] {
+    let mut w = commuters_of(seed);
+    w.unwary = unwary;
+    until(&mut w, 3, 0);
+    [3, 4, 5].map(|day| {
+        let (mut drives, mut stood) = (0, 0);
+        let mut was = w.citizens.trip_start.clone();
+        while clock_at(w.totals.tick, w.cfg.dt).day == day {
+            w.tick();
+            if !w.totals.tick.is_multiple_of(10) {
+                continue;
+            }
+            let c = &w.citizens;
+            was.resize(c.active.len(), u64::MAX);
+            for (i, was) in was.iter_mut().enumerate() {
+                let sets_out = c.trip_start[i] != *was && c.destination[i].is_some();
+                *was = c.trip_start[i];
+                let to_work = sets_out && c.activity[i] == Activity::Work;
+                drives += u32::from(to_work && w.takes_car(i as u32));
+            }
+            stood += (w.agents.state.iter().zip(&w.agents.speed))
+                .filter(|&(&state, &speed)| state == AgentState::Driving && speed < 1.0)
+                .count();
+        }
+        (drives, stood as f32 / 1000.0)
+    })
+}
+
+/// Reckoning with the worst of the day is a rule and no forecast (ADR 0081). This is what it is for.
+#[test]
+fn reckoning_with_the_worst_of_the_day_keeps_cars_at_home_and_jams_short() {
+    let towns = std::thread::scope(|s| {
+        let runs = [1, 3, 4]
+            .map(|seed| [false, true].map(|unwary| s.spawn(move || workdays(seed, unwary))));
+        runs.map(|pair| pair.map(|run| run.join().unwrap()))
+    });
+    let mut stood = [0.0, 0.0];
+    for town in towns {
+        let drives = town.map(|days| days.iter().map(|d| d.0).sum::<u32>());
+        assert!(drives[0] * 100 < drives[1] * 98, "{town:?}");
+        for (total, days) in stood.iter_mut().zip(&town) {
+            *total += days.iter().map(|d| d.1).sum::<f32>();
+        }
+        // People do not all leave the car one day and all take it the next.
+        for (n, _) in town[0] {
+            assert!(
+                n * 3 * 5 > drives[0] * 4 && n * 3 * 4 < drives[0] * 5,
+                "{town:?}"
+            );
+        }
+    }
+    assert!(stood[0] < stood[1] * 0.85, "{stood:?}");
 }
 
 #[test]

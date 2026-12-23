@@ -56,6 +56,30 @@ fn a_plaza_fills_at_lunch_and_nobody_drives_there_from_home() {
     assert!(cars * 10 <= breaks + others, "{cars} came by car");
 }
 
+/// However long the ride feels to someone with a car at home, they do not take it to a park.
+#[test]
+fn nobody_leaves_home_for_a_public_space_by_car() {
+    let (mut w, park) = with_park(ParkKind::Park);
+    let mut sent = 0;
+    for c in 0..w.citizens.active.len() as u32 {
+        let i = c as usize;
+        let at_home = w.citizens.active[i] && w.idle_at_home(c);
+        if !at_home || w.citizens.child[i] || !w.citizens.owns_car[i] {
+            continue;
+        }
+        let home = w.home_building(c);
+        // Too far to walk, so that it is the bike or nothing.
+        w.citizens.walk_limit[i] = 20.0;
+        if !w.near_enough(c, home, park) {
+            continue;
+        }
+        journey(&mut w, c, park, Activity::Shop);
+        assert!(!w.takes_car(c) && w.citizens.bike_out[i], "{c}");
+        sent += 1;
+    }
+    assert!(sent > 20, "{sent}");
+}
+
 #[test]
 fn a_full_space_draws_nobody_else_and_a_shut_or_gone_one_nobody() {
     let (mut w, pocket) = with_park(ParkKind::Pocket);

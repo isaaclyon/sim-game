@@ -4,6 +4,7 @@ use crate::world::outings::Want;
 use crate::{Command, Config, Zone};
 
 mod allocation;
+mod breaks;
 mod closure;
 mod education;
 mod employment;

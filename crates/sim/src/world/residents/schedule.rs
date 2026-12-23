@@ -141,9 +141,10 @@ impl World {
                 }
             };
             if let Some((b, activity)) = next {
-                if activity == Activity::Work && self.citizens.activity[i] != Activity::Break {
-                    self.citizens.trip_start[i] = self.totals.tick;
-                }
+                // Only the day's trip to work is a commute, and only a commute is timed.
+                let commutes =
+                    activity == Activity::Work && self.citizens.activity[i] != Activity::Break;
+                self.citizens.trip_start[i] = if commutes { self.totals.tick } else { u64::MAX };
                 self.citizens.destination[i] = Some(b);
                 self.citizens.activity[i] = activity;
                 self.start_citizen_trip(c);
@@ -266,9 +267,7 @@ impl World {
                 self.lift_arrived_home(c);
             }
             Activity::Work => {
-                if !on_break {
-                    self.note_commute(c);
-                }
+                self.note_commute(c);
                 let left = self.work_left(c, !on_break);
                 self.schedule_activity(c, sim_s(left));
             }

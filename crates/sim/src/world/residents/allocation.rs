@@ -2,7 +2,7 @@ use super::super::World;
 use crate::building::{BuildingId, townhouse_floors};
 use crate::citizen::{CitizenId, household_size};
 use crate::road::NodeId;
-use crate::world::outings::Want;
+use crate::world::outings::{Purpose, Want};
 use crate::zone::Zone;
 use std::cmp::Reverse;
 
@@ -262,7 +262,9 @@ impl World {
                     within,
                 } => {
                     let b = b as u32;
-                    if within.is_finite() && self.front_distance(origin, b) > within
+                    if b == origin
+                        || purpose == Purpose::Lunch && b == self.home_building(c)
+                        || within.is_finite() && self.front_distance(origin, b) > within
                         || !self.near_enough(c, origin, b)
                         || full.contains(&b)
                     {

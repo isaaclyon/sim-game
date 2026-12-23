@@ -248,17 +248,14 @@ impl World {
         self.outing(c, Purpose::Lunch, far)
     }
 
-    /// Whether `c` is on their way to or from a break, or having it.
+    /// Whether `c` is on their way to or from a break, or having it. Going back to work is a trip
+    /// there that is not timed as a commute.
     pub(in crate::world) fn on_break(&self, c: CitizenId) -> bool {
         let i = c as usize;
-        let from = self.citizens.location[i];
         match self.citizens.activity[i] {
             Activity::Break => true,
-            // People go to work from home, or from a school they drove children to.
             Activity::Work => {
-                self.citizens.destination[i].is_some()
-                    && from != self.home_building(c)
-                    && !self.buildings.zone[from as usize].is_school()
+                self.citizens.destination[i].is_some() && self.citizens.trip_start[i] == u64::MAX
             }
             _ => false,
         }

@@ -27,8 +27,8 @@ half full until 16:00 and it had no visible end.
   `venue`; parks are the first (ADR 0082).
 - **Breaks.** On a given day 45% of workers whose shift allows it go out around noon, and 25% of
   later ones in the evening, then return to work. `Activity::Break` (5) marks the outing. They walk
-  if a place is near and leave their car at work. Going back is not a commute, so it leaves the
-  commute minutes alone.
+  if a place is near and leave their car at work. `trip_start` is
+  set only for the day's own trip to work, so going back is no commute from wherever they had their break.
 - **Outings from home.** Whether and when an adult goes out is drawn from the seed, the day and the
   person, over 9:00 to 22:00, and only in time free of their shift. One in ten goes out later, between
   21:00 and 24:00.
@@ -36,9 +36,13 @@ half full until 16:00 and it had no visible end.
   foot or by bike, except that a worker already out by car may take it to lunch.
 - **School ends by the clock**, at about 14:30 with a spread, whenever a child arrived. Some go to a
   venue nearby first. Lifts follow the adults' shifts.
-- **Drivers to work reckon with the whole day.** With shifts spread out, the morning looks clear to
-  whoever leaves early, so more people drove and met in one evening jam. Someone choosing a car for
-  work now counts the worst rush of the next six clock hours, as the car has to come home too.
+- **Drivers to work reckon with the worst of the day. This is a policy, and no forecast.** With shifts spread
+  out, the morning looks clear to whoever leaves early, so more people drove and met in one evening jam.
+  Someone choosing a car for work now counts the worst rush of the next six clock hours. That overstates
+  the drive on purpose: real drives took 0.25 to 0.33 of what they were reckoned at. In three test towns over three
+  days it cut drives to work by 6% and the time cars stand still by 28%, and the number of drivers stayed within a
+  quarter from day to day. `transit/tests/rush.rs` checks that. Its other test, of how long drives take, covers only the
+  rush of the moment.
 - **Only the way to work reckons with the rush to work.** ADR 0072 judged every bus by how long those
   leaving for work now took last time. In the evening nobody left, so riders home went by the traffic
   there was. Now a few evening workers do leave, and their slow drives spoke for the whole town: a
@@ -75,6 +79,10 @@ cleaner. Averages over the whole of day 4, `main` to this ADR with the change:
 | Trips a day | 15,697 to 20,941 | 35,588 to 49,068 | 35,967 to 49,188 |
 
 ## Buses
+
+People reckon with the rush half a round ahead. A bus caught in the first jam still makes nearly everyone on it later
+than on foot: that decided single mornings in the tests, 0 to 23 riders at a time. Looking ahead for three
+quarters of a round or a whole one was no better over 13 towns.
 
 Riders spread over the day instead of filling an evening rush. Boardings a day, `main` to now, seeds 1 and 2:
 

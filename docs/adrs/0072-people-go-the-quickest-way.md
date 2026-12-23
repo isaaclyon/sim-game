@@ -1,7 +1,8 @@
 # 0072. People go whichever way gets them there soonest
 
 - Status: Accepted; implemented; amended by [0081](0081-shifts-and-outings.md): drivers to work
-  reckon with the worst rush of the next six clock hours, and riders not going to work with none
+  count the worst rush of the next six clock hours, a policy to hold cars back that overstates real drives three to
+  four times, and riders not going to work with none
 - Date: 2026-12-22
 - Supersedes: how people choose a bus, and how long they expect to wait, in
   [0069](0069-bus-lines-of-roadside-stops.md)

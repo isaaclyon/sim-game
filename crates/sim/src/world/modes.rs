@@ -9,6 +9,7 @@ use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
 use crate::rng::mix;
 use crate::road::{LaneId, RoadNetwork};
 use crate::traffic::Traffic;
+use crate::zone::Zone;
 
 /// Streets are this much longer than a straight line.
 pub(super) const DETOUR: f32 = 1.25;
@@ -22,7 +23,8 @@ const FREE_CAR: f32 = 0.5;
 const TURNS: f32 = 2.0;
 /// A choice that saves less than this gives no reason, seconds: one minute on the clock.
 const NOTED_S: f32 = 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
-/// Whoever drives to work reckons with the rushes this far ahead: six hours of the clock.
+/// Whoever drives to work reckons with the worst rush this far ahead, six hours of the clock. A
+/// rule to keep some cars at home, and no forecast: the drive takes far less (ADR 0081).
 const WORKDAY_S: f32 = 6.0 * 3600.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
 const TASTE_SALT: u64 = 0x6275_7365;
 
@@ -50,7 +52,9 @@ impl World {
         self.note_quicker(c, None);
         if at_home {
             // A school run is always by car: the children could not walk it.
+            let by_car = self.buildings.zone[to as usize] != Zone::PublicSpace;
             self.citizens.car_out[i] = self.citizens.owns_car[i]
+                && by_car
                 && (self.citizens.activity[i] == Activity::SchoolRun
                     || !self.walkable(from, to, self.citizens.walk_limit[i]));
             self.choose_bike(c, to);
@@ -102,6 +106,8 @@ impl World {
         } else {
             0.0
         };
+        #[cfg(test)]
+        let ahead = if self.unwary { 0.0 } else { ahead };
         let drive = route.map_or(f32::INFINITY, |r| self.car_s(r, ahead));
         let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
