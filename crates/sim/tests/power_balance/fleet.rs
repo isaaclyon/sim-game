@@ -131,8 +131,8 @@ fn price(plants: &[(PlantKind, u32)], demand: u32, place: Place, days: u32) -> O
 pub fn cheapest(way: &[PlantKind], demand: u32, place: Place, days: u32) -> Option<Fleet> {
     // More than its average needs, for solar and wind; whole plants for the rest.
     let most = |k: PlantKind| match k {
-        Solar | Battery => demand / 300 + 2,
-        Wind => demand / 190 + 2,
+        Solar | Battery => demand / 1_200 + 2,
+        Wind => demand / 760 + 2,
         _ => demand.div_ceil(k.peak()),
     };
     let try_out = |plants: &[(PlantKind, u32)]| price(plants, demand, place, days);

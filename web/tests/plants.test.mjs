@@ -22,32 +22,32 @@ test('the board says when to build each plant, and what it gives', async () => {
   assert.equal(new Set(lines).size, 7);
   assert.match(
     t.elements['plant-solar'].getAttribute('data-tip'),
-    /up to 1,600 by day, nothing at night/,
+    /up to 8,000 by day, nothing at night/,
   );
   assert.match(
     t.elements.battery.getAttribute('data-tip'),
-    /Holds 8,000: 571 an hour through a 14-hour night/,
+    /Holds 32,000: 2,285 an hour through a 14-hour night/,
   );
 });
 
 test('the words follow the sim’s facts', () => {
   const p = PRICES.plants;
-  assert.match(plantWords(p[PlantKind.Coal]), /9,000, day and night\. Very dirty air, some noise/);
-  assert.match(plantWords(p[PlantKind.Gas]), /when the rest falls short\. Fuel costs \$8 an hour/);
-  assert.match(plantWords(p[PlantKind.Wind]), /200 to 900 with the wind\. Clean and quiet/);
+  assert.match(plantWords(p[PlantKind.Coal]), /36,000, day and night\. Very dirty air, some noise/);
+  assert.match(plantWords(p[PlantKind.Gas]), /when the rest falls short\. Fuel costs \$2 an hour/);
+  assert.match(plantWords(p[PlantKind.Wind]), /800 to 4,000 with the wind\. Clean and quiet/);
 });
 
 test('a battery card says what it holds and how long it lasts', () => {
   const card = (p) =>
     plantCard({ kind: 6, upkeep: 5, fuel: 0, joined: true, ...p }, PRICES.plants[6]);
-  const giving = card({ output: 500, stored: 4000 });
+  const giving = card({ output: 2000, stored: 16000 });
   assert.equal(giving.sub, '50% full');
   assert.deepEqual(giving.facts.slice(0, 3), [
-    ['Holds', '4,000 of 8,000'],
-    ['Giving', '500'],
+    ['Holds', '16,000 of 32,000'],
+    ['Giving', '2,000'],
     ['Empty in', 'about 8 h'],
   ]);
-  assert.deepEqual(card({ output: -1000, stored: 4000 }).facts[2], ['Full in', 'about 4 h']);
+  assert.deepEqual(card({ output: -4000, stored: 16000 }).facts[2], ['Full in', 'about 4 h']);
   assert.match(card({ output: 0, stored: 0, joined: false }).alert, /power line/);
 });
 
@@ -102,7 +102,10 @@ test('a click on a plant shows its card, and the sim answers for it', async () =
   const t = await worker(0, 3);
   t.ready();
   await t.init;
-  const prices = last(t, 'cityReset').prices.plants;
+  const { plants: prices, water } = last(t, 'cityReset').prices;
+  assert.equal(prices[PlantKind.Battery].nightHours, 14);
+  assert.deepEqual({ ...water[0].pump }, { inland: 6000, river: 9000 });
+  assert.equal(water[1].towerCapacity, 60000);
   assert.equal(prices.length, 7);
   assert.ok(prices[PlantKind.Gas].fuel > 0 && prices[PlantKind.Battery].capacity > 0);
   await t.send({ type: 'placePlant', kind: PlantKind.Geothermal, x: -200, y: -200 });
@@ -111,7 +114,7 @@ test('a click on a plant shows its card, and the sim answers for it', async () =
   assert.equal(selection, 4);
   assert.equal(plant.kind, PlantKind.Geothermal);
   assert.equal(plant.joined, false);
-  assert.equal(plant.output, 1500);
+  assert.equal(plant.output, 6000);
   await t.send({ type: 'deleteRoad', x: -200, y: -200 });
   assert.equal(last(t, 'plant').plant, null);
 });

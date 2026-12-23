@@ -34,55 +34,55 @@ fn total(way: &[PlantKind], demand: u32, place: Place, days: u32) -> i64 {
 
 #[test]
 fn wind_is_for_the_first_few_homes() {
-    assert_eq!(best(200, Edge, 10), [Wind]);
-    assert_eq!(best(200, Homes, 30), [Wind]);
-    assert!(total(&[Wind], 3_000, Edge, 10) > 2 * total(&[Coal], 3_000, Edge, 10));
+    assert_eq!(best(800, Edge, 10), [Wind]);
+    assert_eq!(best(800, Homes, 30), [Wind]);
+    assert!(total(&[Wind], 12_000, Edge, 10) > 2 * total(&[Coal], 12_000, Edge, 10));
 }
 
 #[test]
 fn gas_is_for_much_power_now_with_little_money() {
-    assert_eq!(best(3_000, Edge, 3), [Gas]);
-    let build = |k| cheapest(&[k], 3_000, Edge, 3).unwrap().build;
+    assert_eq!(best(12_000, Edge, 3), [Gas]);
+    let build = |k| cheapest(&[k], 12_000, Edge, 3).unwrap().build;
     for k in [Coal, Geothermal, Nuclear, Wind] {
         assert!(build(Gas) * 5 < build(k) * 2, "{k:?}");
     }
-    assert!(total(&[Gas], 3_000, Edge, 30) > total(&[Coal], 3_000, Edge, 30));
+    assert!(total(&[Gas], 12_000, Edge, 30) > total(&[Coal], 12_000, Edge, 30));
 }
 
 #[test]
 fn geothermal_is_for_steady_power_among_homes() {
-    assert_eq!(best(1_500, Homes, 10), [Geothermal]);
-    assert_eq!(best(3_000, Homes, 30), [Geothermal]);
-    assert_ne!(best(500, Homes, 10), [Geothermal]);
-    assert_ne!(best(9_000, Edge, 10), [Geothermal]);
+    assert_eq!(best(6_000, Homes, 10), [Geothermal]);
+    assert_eq!(best(12_000, Homes, 30), [Geothermal]);
+    assert_ne!(best(2_000, Homes, 10), [Geothermal]);
+    assert_ne!(best(36_000, Edge, 10), [Geothermal]);
 }
 
 #[test]
 fn coal_is_for_a_big_town_with_an_empty_edge() {
     for days in [10, 30] {
-        assert_eq!(best(9_000, Edge, days), [Coal]);
+        assert_eq!(best(36_000, Edge, days), [Coal]);
     }
-    assert_ne!(best(1_500, Edge, 10), [Coal]);
-    assert_ne!(best(3_000, Homes, 10), [Coal]);
+    assert_ne!(best(6_000, Edge, 10), [Coal]);
+    assert_ne!(best(12_000, Homes, 10), [Coal]);
 }
 
 #[test]
 fn nuclear_is_for_a_city_with_homes_all_round() {
     for days in [10, 30] {
-        assert_eq!(best(18_000, Homes, days), [Nuclear]);
+        assert_eq!(best(72_000, Homes, days), [Nuclear]);
     }
-    assert_ne!(best(9_000, Homes, 30), [Nuclear]);
-    assert_ne!(best(18_000, Edge, 10), [Nuclear]);
+    assert_ne!(best(36_000, Homes, 30), [Nuclear]);
+    assert_ne!(best(72_000, Edge, 10), [Nuclear]);
 }
 
 #[test]
 fn solar_with_batteries_is_for_a_small_town_that_plans_ahead() {
-    for (demand, days) in [(500, 10), (1_000, 10), (500, 30), (1_000, 30)] {
+    for (demand, days) in [(2_000, 10), (4_000, 10), (2_000, 30), (4_000, 30)] {
         assert_eq!(best(demand, Edge, days), [Solar, Battery]);
     }
-    assert_ne!(best(1_000, Edge, 3), [Solar, Battery], "gas is quicker");
+    assert_ne!(best(4_000, Edge, 3), [Solar, Battery], "gas is quicker");
     assert_ne!(
-        best(1_000, Homes, 30),
+        best(4_000, Homes, 30),
         [Solar, Battery],
         "it takes the most land"
     );
@@ -90,26 +90,26 @@ fn solar_with_batteries_is_for_a_small_town_that_plans_ahead() {
 
 #[test]
 fn solar_alone_goes_dark_but_saves_gas_by_day() {
-    assert!(cheapest(&[Solar], 200, Edge, 30).is_none());
-    assert!(total(&[Solar, Gas], 1_500, Edge, 30) < total(&[Gas], 1_500, Edge, 30));
-    assert!(total(&[Solar, Gas], 1_500, Edge, 3) > total(&[Gas], 1_500, Edge, 3));
+    assert!(cheapest(&[Solar], 800, Edge, 30).is_none());
+    assert!(total(&[Solar, Gas], 6_000, Edge, 30) < total(&[Gas], 6_000, Edge, 30));
+    assert!(total(&[Solar, Gas], 6_000, Edge, 3) > total(&[Gas], 6_000, Edge, 3));
 }
 
 #[test]
 fn batteries_are_for_solar_and_wind_only() {
-    assert!(total(&[Wind, Battery], 1_000, Edge, 10) < total(&[Wind], 1_000, Edge, 10));
-    assert!(cheapest(&[Solar, Battery], 200, Edge, 10).is_some());
-    assert!(total(&[Coal, Battery], 3_000, Edge, 10) > total(&[Coal], 3_000, Edge, 10));
+    assert!(total(&[Wind, Battery], 4_000, Edge, 10) < total(&[Wind], 4_000, Edge, 10));
+    assert!(cheapest(&[Solar, Battery], 800, Edge, 10).is_some());
+    assert!(total(&[Coal, Battery], 12_000, Edge, 10) > total(&[Coal], 12_000, Edge, 10));
 }
 
 #[test]
 fn a_longer_line_turns_a_town_from_coal_far_out_to_geothermal_among_its_homes() {
-    let coal = |place| total(&[Coal], 4_500, place, 30);
-    let geothermal = total(&[Geothermal], 4_500, Homes, 30);
+    let coal = |place| total(&[Coal], 18_000, place, 30);
+    let geothermal = total(&[Geothermal], 18_000, Homes, 30);
     assert!(coal(Edge) < geothermal);
     assert!(coal(Far) > geothermal);
     // A big town still pays for the longest line.
-    assert!(total(&[Coal], 9_000, Far, 30) < total(&[Nuclear], 9_000, Homes, 30));
+    assert!(total(&[Coal], 36_000, Far, 30) < total(&[Nuclear], 36_000, Homes, 30));
 }
 
 #[test]
@@ -127,7 +127,7 @@ fn table() {
         println!(
             "{place:?}, {days} days: dollars per 1,000 units for an hour, all night; build price; m2"
         );
-        for demand in [200, 500, 1_000, 1_500, 3_000, 4_500, 9_000, 18_000] {
+        for demand in [800, 2_000, 4_000, 6_000, 12_000, 18_000, 36_000, 72_000] {
             let mut row: Vec<Fleet> = WAYS
                 .iter()
                 .filter_map(|w| cheapest(w, demand, place, days))

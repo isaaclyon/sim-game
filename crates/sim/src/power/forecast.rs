@@ -103,7 +103,7 @@ mod tests {
     use super::*;
     use crate::power::flow::steady_use;
 
-    const FULL: u32 = 48_000;
+    const FULL: u32 = 192_000;
 
     fn most(kinds: &[PlantKind], stored: u32, hour: u64) -> u32 {
         let mut mix = Mix {
@@ -115,33 +115,33 @@ mod tests {
         }
         let mut weather = Weather::default();
         weather.look(1, hour * 6);
-        mix.most(&weather, 570)
+        mix.most(&weather, 2_280)
     }
 
     #[test]
     fn an_empty_battery_carries_a_night_only_if_the_sun_can_still_fill_it() {
         let farm = |hour| most(&[Solar, Battery], 0, hour);
-        assert_eq!(farm(7), 570, "a whole day to charge");
-        assert_eq!(farm(9), 570);
-        assert!((1..500).contains(&farm(14)), "{}", farm(14));
+        assert_eq!(farm(7), 2_280, "a whole day to charge");
+        assert_eq!(farm(9), 2_280);
+        assert!((1..2_000).contains(&farm(14)), "{}", farm(14));
         assert!(farm(16) < farm(14));
         assert_eq!(farm(18), 0, "the sun is down");
-        assert_eq!(most(&[Solar, Battery], FULL, 18), 570, "a full one does");
+        assert_eq!(most(&[Solar, Battery], FULL, 18), 2_280, "a full one does");
         let half = most(&[Solar, Battery], FULL / 2, 18);
-        assert!((280..400).contains(&half), "{half}");
+        assert!((1_120..1_600).contains(&half), "{half}");
     }
 
     #[test]
     fn steady_plants_and_gas_need_no_forecast() {
-        assert_eq!(most(&[Coal, Battery], 0, 18), 570);
-        assert_eq!(most(&[Solar, Gas, Battery], 0, 18), 570);
-        assert_eq!(most(&[Solar], 0, 18), 570, "no battery, no forecast");
+        assert_eq!(most(&[Coal, Battery], 0, 18), 2_280);
+        assert_eq!(most(&[Solar, Gas, Battery], 0, 18), 2_280);
+        assert_eq!(most(&[Solar], 0, 18), 2_280, "no battery, no forecast");
     }
 
     #[test]
     fn wind_counts_for_what_will_blow() {
         let lull = most(&[Wind, Battery], 0, 18);
-        assert!((200..570).contains(&lull), "{lull}");
+        assert!((800..2_280).contains(&lull), "{lull}");
     }
 
     /// Batteries placed empty at any hour, in many towns' winds: use grows at once as far as

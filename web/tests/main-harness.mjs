@@ -11,22 +11,30 @@ import { FakeElement, fakeDocument } from './fake-dom.mjs';
 /** A price list like the sim's, for `cityReset` replies. */
 const plantPrice = (cost, upkeep, facts) => ({
   ...{ cost, upkeep, most: 0, night: 0, least: 0, capacity: 0, air: 0, noise: 0, fuel: 0 },
+  nightHours: 14,
   ...facts,
 });
 export const PRICES = {
   plants: [
-    plantPrice(20000, 120, { most: 9000, night: 9000, least: 9000, air: 4, noise: 1 }),
-    plantPrice(4000, 5, { most: 1600 }),
-    plantPrice(4000, 15, { most: 900, night: 900, least: 200 }),
-    plantPrice(6000, 15, { most: 3000, night: 3000, air: 1, noise: 0.5, fuel: 8 }),
-    plantPrice(22000, 15, { most: 1500, night: 1500, least: 1500 }),
-    plantPrice(100000, 160, { most: 20000, night: 20000, least: 20000 }),
-    plantPrice(3000, 5, { capacity: 8000 }),
+    plantPrice(20000, 120, { most: 36000, night: 36000, least: 36000, air: 4, noise: 1 }),
+    plantPrice(4000, 5, { most: 8000 }),
+    plantPrice(4000, 20, { most: 4000, night: 4000, least: 800 }),
+    plantPrice(6000, 10, {
+      most: 12000,
+      night: 12000,
+      least: 12000,
+      air: 0.6,
+      noise: 0.6,
+      fuel: 2,
+    }),
+    plantPrice(22000, 20, { most: 6000, night: 6000, least: 6000 }),
+    plantPrice(100000, 160, { most: 80000, night: 80000, least: 80000 }),
+    plantPrice(3000, 5, { capacity: 32000 }),
   ],
   line: { cost: 4, upkeep: 0.04, perMetre: true },
   water: [
-    { cost: 6000, upkeep: 40 },
-    { cost: 4000, upkeep: 20 },
+    { cost: 6000, upkeep: 40, pump: { inland: 6000, river: 9000 } },
+    { cost: 4000, upkeep: 20, towerCapacity: 60000 },
   ],
   station: { cost: 6000, upkeep: 360 },
   schools: [

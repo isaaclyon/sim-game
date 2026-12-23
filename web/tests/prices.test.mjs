@@ -11,7 +11,7 @@ test('items that place things show their price on the card and in the tooltip', 
   const coal = t.elements['plant-coal'];
   assert.equal(tag(coal).textContent, '', 'no price before the sim sends one');
   t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
-  assert.equal(tag(coal).textContent, '$20,0009,000 power', 'and what it gives');
+  assert.equal(tag(coal).textContent, '$20,00036,000 power', 'and what it gives');
   assert.match(
     coal.getAttribute('data-tip'),
     /Costs \$20,000 to build and \$120 an hour to keep\./,
@@ -33,7 +33,7 @@ test('the strip names the price, and the hint says so when the city cannot pay',
   const facts = () => t.elements['strip-current'].textContent;
   t.key('g');
   assert.match(hint(), /^Click to place\./);
-  assert.match(facts(), /^Coal plant9,000 power\. \$20,000, then \$120 an hour/);
+  assert.match(facts(), /^Coal plant36,000 power\. \$20,000, then \$120 an hour/);
   t.move(10, 20);
   const ask = last(t, 'previewPlant');
   const outline = new Float32Array([0, 0, 1, 0]);

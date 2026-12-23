@@ -6,7 +6,7 @@ use crate::power::{OUTPUT_STEP_S, PlantKind};
 use crate::world::advice::Need;
 use crate::{Command, Config, Zone};
 
-const FULL: u32 = 48_000;
+const FULL: u32 = 192_000;
 
 /// A grown town of a few hundred units of use, joined to a coal plant that then goes.
 fn town() -> World {
@@ -143,13 +143,13 @@ fn gas_burns_only_the_shortfall_and_charges_for_it() {
     let mut w = town();
     place(&mut w, PlantKind::Gas, 385.0, 180.0);
     let s = w.power_stats();
-    assert_eq!((s.unpowered, s.supply), (0, 3_000));
+    assert_eq!((s.unpowered, s.supply), (0, 12_000));
     let burned = w
         .plant_info(385.0, 180.0)
         .map_or_else(|| w.plant_flows()[0], |info| info.output);
     assert!(burned > 0 && burned < i64::from(s.demand), "{burned}");
-    assert_eq!(w.fuel_cents(), burned * 8);
-    assert_eq!(w.money().utilities, 10 + (burned * 8 + 50) / 100);
+    assert_eq!(w.fuel_cents(), burned * 2);
+    assert_eq!(w.money().utilities, 10 + (burned * 2 + 50) / 100);
 
     place(&mut w, PlantKind::Geothermal, 420.0, 60.0);
     assert!(w.fuel_cents() > 0, "not joined yet");
@@ -209,8 +209,8 @@ fn growth_on_batteries_stops_at_what_lasts_the_night() {
     let c = &w.power_cache;
     let g = c.grid[w.buildings.active_buildings().last().unwrap() as usize] as usize;
     let used = c.pool[g].total() - c.left[g];
-    // 14 hours from two batteries of 8,000, less than the sun's 1,280 with enough of them.
-    let most = 16_000 / 14;
+    // 14 hours from two batteries of 32,000, less than the sun's 5,120 with enough of them.
+    let most = 64_000 / 14;
     assert!(used < most && c.left[g] > 2 * most, "{used}");
     assert!(w.power_for(lot, most - used).is_some());
     assert!(w.power_for(lot, most - used + 1).is_none());
@@ -221,16 +221,16 @@ fn growth_on_batteries_stops_at_what_lasts_the_night() {
 pub(super) fn growing(n: u32, batteries: u32) -> World {
     let mut w = World::new(
         Config::default(),
-        crate::road::RoadNetwork::generate_lattice(7, 4, 120.0),
+        crate::road::RoadNetwork::generate_lattice(7, 6, 120.0),
         crate::rng::Rng::new(1),
     );
     w.add_funds_for_bench(1_000_000);
     assert!(w.apply(Command::UnlockAll));
-    for i in 0..18 {
-        let zone = if i % 3 == 2 {
-            Zone::IndustrialLow
-        } else {
-            Zone::Townhouse
+    for i in 0..30 {
+        let zone = match i % 6 {
+            2 | 5 => Zone::IndustrialLow,
+            3 => Zone::CommercialLow,
+            _ => Zone::Townhouse,
         };
         let (x, y) = (60.0 + 120.0 * (i % 6) as f32, 60.0 + 120.0 * (i / 6) as f32);
         assert!(w.apply(Command::FillBlock { x, y, zone }));
@@ -290,8 +290,8 @@ fn sun_and_batteries_carry_more_people_beside_a_gas_plant() {
         until_hour(&mut w, 12);
         *w.power_cache.now.iter().max().unwrap()
     };
-    assert_eq!(grown(0, 0), 3_000);
-    assert_eq!(grown(2, 4), 3_000 + 1_280);
+    assert_eq!(grown(0, 0), 12_000);
+    assert_eq!(grown(2, 4), 12_000 + 5_120);
 }
 
 #[test]
