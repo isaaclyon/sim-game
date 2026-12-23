@@ -211,6 +211,9 @@ export class FakeElement {
   get offsetWidth() {
     return 0;
   }
+  get offsetHeight() {
+    return 0;
+  }
   setPointerCapture() {}
   select() {}
   /** Failed assertions print `<button#id>` instead of walking the whole page. */

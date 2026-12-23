@@ -300,6 +300,13 @@ impl World {
         true
     }
 
+    /// The fires to show: a fire whose building a road edit took ends on the next tick, so it
+    /// is left out until then.
+    fn shown_fires(&self) -> impl Iterator<Item = (usize, BuildingId)> + '_ {
+        let fires = self.fire.fire_building.iter().copied().enumerate();
+        fires.filter(|&(_, b)| self.buildings.active[b as usize])
+    }
+
     /// Fire figures for the top bar.
     pub fn fire_stats(&self) -> FireStats {
         let f = &self.fire;
@@ -310,8 +317,11 @@ impl World {
             stations: f.active_stations().count() as u32,
             trucks: trucks().count() as u32,
             free_trucks: trucks().filter(|&t| f.truck_task[t] == Task::Home).count() as u32,
-            burning: f.fire_building.len() as u32,
-            unattended: f.fire_truck.iter().filter(|t| t.is_none()).count() as u32,
+            burning: self.shown_fires().count() as u32,
+            unattended: self
+                .shown_fires()
+                .filter(|&(k, _)| f.fire_truck[k].is_none())
+                .count() as u32,
             covered: f.cover.covered.iter().filter(|&&c| c).count() as u32,
             saved: f.saved,
             destroyed: f.destroyed,

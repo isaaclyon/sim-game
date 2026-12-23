@@ -33,7 +33,7 @@ impl World {
     pub fn write_fires(&self, out: &mut Vec<f32>) {
         out.clear();
         let f = &self.fire;
-        for (k, &b) in f.fire_building.iter().enumerate() {
+        for (k, b) in self.shown_fires() {
             let ring = self.buildings.footprint(b);
             let n = ring.len() as f32;
             let (sx, sy) = ring.iter().fold((0.0, 0.0), |(x, y), p| (x + p.0, y + p.1));

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import type { Pt } from './building-kit/polygon.ts';
 import { createFireStation } from './fire-station.ts';
+import { nightMaterial } from './lighting.ts';
 import { FIRE_STRIDE, STATION_STRIDE } from './protocol.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 import { onStation } from './thing-pick.ts';
@@ -33,9 +34,11 @@ const core = new THREE.MeshBasicMaterial({ color: 0xffd04a });
 const smoke = new THREE.MeshLambertMaterial({ color: 0x3a3a3c, transparent: true, opacity: 0.55 });
 const cone = new THREE.ConeGeometry(1, 1, 6);
 const puff = new THREE.IcosahedronGeometry(1, 0);
-const ruinMaterial = new THREE.MeshLambertMaterial({ vertexColors: true });
 const CHAR = new THREE.Color(0x2b2724);
 const RUBBLE = new THREE.Color(0x5b534c);
+/** Added at night, when the dim blue light alone would leave both black. */
+const CHAR_NIGHT = new THREE.Color(0x1b1b1b);
+const RUBBLE_NIGHT = new THREE.Color(0x34302c);
 
 /** One burning building's flames and smoke, animated from its own phase. */
 interface Blaze {
@@ -58,8 +61,9 @@ export class FireLayer {
   private readonly markers: THREE.Points;
   private burning: Blaze[] = [];
 
-  constructor() {
-    this.ruins = new THREE.Mesh(new THREE.BufferGeometry(), ruinMaterial);
+  /** `night` runs from 0 by day to 1; see `Lighting.night`. */
+  constructor(night = { value: 0 }) {
+    this.ruins = new THREE.Mesh(new THREE.BufferGeometry(), nightMaterial(night));
     this.ruins.receiveShadow = true;
     this.cover = new THREE.Mesh(
       new THREE.BufferGeometry(),
@@ -167,10 +171,13 @@ export class FireLayer {
       const n = rings[i++];
       const ring: Pt[] = [];
       for (let k = 0; k < n; k++, i += 2) ring.push([rings[i], rings[i + 1]]);
+      mb.glow.copy(CHAR_NIGHT);
       mb.poly(ring, 0.06, CHAR);
       const cx = ring.reduce((sum, p) => sum + p[0], 0) / n;
       const cy = ring.reduce((sum, p) => sum + p[1], 0) / n;
-      for (let k = 0; k < 4; k++)
+      for (let k = 0; k < 4; k++) {
+        // Each heap a little darker than the last, so they stay apart without sunlight.
+        mb.glow.copy(RUBBLE_NIGHT).multiplyScalar(1 - 0.15 * k);
         mb.box(
           [cx + Math.sin(k * 2.3) * 3, cy + Math.cos(k * 1.7) * 3],
           0.06,
@@ -180,6 +187,7 @@ export class FireLayer {
           k,
           RUBBLE,
         );
+      }
     }
     this.ruins.geometry.dispose();
     this.ruins.geometry = mb.geometry();
