@@ -1,4 +1,5 @@
 // Coherent, footprint-seeded house gardens. None of these spaces confer parking or capacity.
+
 import * as THREE from 'three';
 import { type Building, houseDoorAt, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
@@ -6,6 +7,7 @@ import { along, type Edge, edge, type Pt } from '../building-kit/polygon.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { type BoundaryStyle, boundary } from './boundary.ts';
 import { access, fits, reach, rectangle } from './placement.ts';
+import { planting } from './planting.ts';
 import { tree } from './props.ts';
 
 const paving = new THREE.Color(0xc8bda8);
@@ -60,13 +62,22 @@ export function residentialGeometry(
   }
 
   // Reserve complete boundaries after access, before any loose planting or furniture.
-  occupied.push(...boundary(mb, lot, occupied, roads, enclosure));
+  occupied.push(
+    ...boundary(
+      mb,
+      lot,
+      occupied,
+      roads,
+      b.care === -1 ? 'broken' : b.care === 1 ? 'hedge' : enclosure,
+    ),
+  );
   const place = (shape: Pt[], draw: () => void) => {
     if (!fits(shape, lot, occupied, roads)) return false;
     draw();
     occupied.push(shape);
     return true;
   };
+  planting(mb, b.care, front, place);
   const plantTree = (e: Edge, s: number, out: number) => {
     const shape = rectangle(e, s, out, 3.6, 3.6);
     place(shape, () => tree(mb, along(e, s, out), rand));
@@ -91,8 +102,11 @@ export function residentialGeometry(
     });
   };
 
+  const back = edge(b.ring, (b.front + Math.floor(b.ring.length / 2)) % b.ring.length);
   const frontDepth = reach(lot, front, houseDoorAt(b), 0);
-  if (frontKind === 0) {
+  if (b.care === -1) {
+    planting(mb, -1, back, place);
+  } else if (frontKind === 0) {
     const deep = frontDepth > 7;
     for (const fraction of [0.2, 0.8])
       bed(front, front.L * fraction, deep ? 3 : 1.5, deep ? 3.2 : 2.6, deep ? 2 : 1, false);
@@ -101,7 +115,6 @@ export function residentialGeometry(
     plantTree(front, front.L * 0.2, Math.min(frontDepth / 2, 4));
   }
 
-  const back = edge(b.ring, (b.front + Math.floor(b.ring.length / 2)) % b.ring.length);
   if (backKind === 1) {
     const patio = rectangle(back, back.L / 2, 2.4, 4.8, 3.8);
     place(patio, () => {

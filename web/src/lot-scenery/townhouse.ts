@@ -1,6 +1,7 @@
 // Ground around a townhouse (ADR 0076): a paved front area behind iron railings, a path to the
 // stoop, and a fenced garden behind. Neighbours share their side lines, so each lot draws half
 // of a fence's thickness and one side's railings, and together they make one of each.
+
 import * as THREE from 'three';
 import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
@@ -12,6 +13,7 @@ import type { Clearance } from '../scenery/clearance.ts';
 import { behindPavement } from './boundary.ts';
 import { YardBuilder } from './fences.ts';
 import { fits, meetsAny, rectangle, sides } from './placement.ts';
+import { planting } from './planting.ts';
 import { tree } from './props.ts';
 
 const paving = new THREE.Color(0xc3b8a6);
@@ -73,7 +75,12 @@ export function townhouseGeometry(
     const toward = e.n[0] * front.n[0] + e.n[1] * front.n[1];
     const street = p !== lot[i] && q !== lot[(i + 1) % lot.length] && moved(lot, line, i);
     // Behind the house a board fence, half of it on each side of the line.
-    between(p, q, back + 0.02, 1e4, (a, c) => fence(mb, a, c, e.n));
+    between(p, q, back + 0.02, 1e4, (a, c) => {
+      if (b.care === -1) {
+        fence(mb, a, mix(a, c, 0.38), e.n);
+        fence(mb, mix(a, c, 0.49), c, e.n);
+      } else fence(mb, a, c, e.n);
+    });
     if (street && toward < 0.7)
       between(p, q, -1e4, back + 0.02, (a, c) => railing(mb, a, c, e.n, null));
     else if (toward >= 0.7) {
@@ -89,11 +96,12 @@ export function townhouseGeometry(
     occupied.push(shape);
     return true;
   };
+  planting(mb, b.care, front, place);
   const green = () => new THREE.Color(greens[Math.floor(rand() * greens.length)]);
   const bloom = new THREE.Color(flowers[Math.floor(rand() * flowers.length)]);
   // The front area: a clipped hedge or a bed under the windows, sometimes pots.
   const room = door - STOOP_WIDTH / 2 - 0.5;
-  if (room > 1.2) {
+  if (!b.care && room > 1.2) {
     const shape = rectangle(front, 0.3 + room / 2, 1.25, room - 0.2, 0.7);
     const kind = rand();
     place(shape, () => {
@@ -144,7 +152,7 @@ export function townhouseGeometry(
       for (const d of [-1, -0.3, 0.4, 1.1]) {
         const at = along(rear, edgeAt, out + d);
         mb.cylinder(at, 0, 0.32, 0.5, 5, green(), 0.18);
-        if (rand() < 0.5) mb.cylinder(at, 0.5, 0.15, 0.13, 5, bloom, 0.1);
+        if (b.care !== -1 && rand() < 0.5) mb.cylinder(at, 0.5, 0.15, 0.13, 5, bloom, 0.1);
       }
     });
   }

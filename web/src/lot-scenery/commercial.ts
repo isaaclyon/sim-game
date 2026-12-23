@@ -1,5 +1,6 @@
 // Coherent, footprint-seeded shop frontages and rear spaces. Nothing here confers parking,
 // seating capacity or trade; the sim owns jobs and visits.
+
 import * as THREE from 'three';
 import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
@@ -9,6 +10,7 @@ import { STORE_MAX_HEIGHT } from '../building-kit/stores.ts';
 import { Zone } from '../protocol.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { fits, frontage, rectangle } from './placement.ts';
+import { planting } from './planting.ts';
 import { bench, tree } from './props.ts';
 
 const lawns = [0x8fa66c, 0x98ad75, 0x849c64, 0x9aab79];
@@ -102,6 +104,7 @@ export function commercialGeometry(
     occupied.push(shape);
     return true;
   };
+  planting(mb, b.care, front, place);
   // Spots along the frontage on either side of the entrance, nearest the door first.
   const spots = (width: number) => {
     const out: number[] = [];

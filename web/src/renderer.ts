@@ -18,6 +18,7 @@ import { AgentLayer } from './agent-layer';
 import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BridgeLayer } from './bridge-layer.ts';
+import { homeMaterial, study } from './building-kit/condition.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
 import { bearing, configureCamera, followPoint, frameMap, KeyCamera, limitTilt } from './camera';
 import { carPosition, nearestCar } from './car-pick';
@@ -73,7 +74,7 @@ export class Renderer {
   private readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
-    compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour)),
+    homeMaterial(compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour))),
     undefined,
     this.detail,
   );
@@ -186,9 +187,11 @@ export class Renderer {
    */
   setBuildings(data: Float32Array, ids: Uint32Array, rise = false) {
     const from = rise && !reducedMotion() ? seconds() : null;
-    this.buildings.update(data, ids, from);
+    const looks = new Int8Array(ids.length);
+    const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
+    this.buildings.update(data, ids, from, shown);
     this.smoke.update(data, ids, from);
-    this.lotScenery.setBuildings(data);
+    this.lotScenery.setBuildings(data, shown);
   }
 
   /** `signals` is `[x, y, heading, state]` per signalised approach; see `SignalLayer`. */

@@ -133,3 +133,27 @@ test('tiles rebuild with fresh vertices when the GPU loses them', () => {
   upload(layer.group);
   assert.equal(pick([46, 100, 5], [46, 0, 5]), 21);
 });
+
+test('homes ease independently, keeping their mesh even across other snapshots', () => {
+  const { layer } = setup();
+  const data = new Float32Array([...house(1), ...apartment(21)]);
+  const ids = new Uint32Array([3, 7]);
+  layer.update(data, ids);
+  const mesh = layer.group.children[0];
+  const geometry = mesh.geometry;
+  upload(layer.group);
+  const change = () => new Int8Array([-1, 1]);
+  layer.update(data, ids, 1, change());
+  layer.animate(2);
+  const tint = geometry.getAttribute('homeCare').array;
+  assert.ok(tint[0] < 0 && tint[0] > -127);
+  assert.equal(tint.at(-1), -tint[0]);
+  layer.update(data, ids, 3, change());
+  layer.animate(4);
+  assert.equal(mesh.geometry, geometry);
+  assert.equal(tint[0], -127);
+  assert.equal(tint.at(-1), 127);
+  layer.update(data, ids, 5, new Int8Array(2));
+  layer.animate(8);
+  assert.ok(tint.every((x) => x === 0));
+});

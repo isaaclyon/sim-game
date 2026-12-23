@@ -8,6 +8,7 @@ import type { Style } from './style.ts';
 export interface Building {
   /** `Zone` value: 1/2 residential, 3/4 commercial, 5/6 industrial, low then high density. */
   zone: number;
+  care?: number;
   /** Eave or roof height in metres, from the sim. */
   height: number;
   /** The sim's stable roof choice, 0–3 for industry. */

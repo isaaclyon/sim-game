@@ -31,13 +31,15 @@ export class LotLayer {
     new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false }),
   );
   private buildings: Float32Array = new Float32Array();
+  private looks: Int8Array = new Int8Array();
   private drawnRevision = -1;
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
   }
 
-  setBuildings(data: Float32Array) {
+  setBuildings(data: Float32Array, looks: Int8Array = new Int8Array()) {
+    this.looks = looks;
     this.buildings = data;
     this.drawnRevision = -1;
   }
@@ -66,7 +68,7 @@ export class LotLayer {
     this.drawnRevision = revision;
     const sites = new Map<string, number[]>();
     const data = this.buildings;
-    for (let o = 0; o < data.length; o += 6 + 2 * data[o + 5]) {
+    for (let o = 0, b = 0; o < data.length; b++, o += 6 + 2 * data[o + 5]) {
       if (data[o] === 12) continue;
       // Just inside the first edge works even for concave footprints whose centroid is outside.
       const e = edge(
@@ -80,6 +82,7 @@ export class LotLayer {
       if (lot < 0) continue;
       const key = `${Math.floor(rings[lot + 1] / TILE)},${Math.floor(rings[lot + 2] / TILE)}`;
       const list = sites.get(key) ?? [];
+      list.push(this.looks[b] ?? 0);
       for (let i = o; i < o + 6 + 2 * data[o + 5]; i++) list.push(data[i]);
       for (let i = lot; i < lot + 1 + 2 * rings[lot]; i++) list.push(rings[i]);
       sites.set(key, list);
@@ -104,6 +107,7 @@ export class LotLayer {
       const p = new THREE.Vector3();
       let at = 0;
       while (at < list.length) {
+        at++;
         at += 6 + 2 * list[at + 5];
         const end = at + 1 + 2 * list[at];
         for (at++; at < end; at += 2) extent.expandByPoint(p.set(list[at], 0, list[at + 1]));
@@ -135,9 +139,10 @@ export class LotLayer {
       return ring;
     };
     while (o < list.length) {
+      const care = list[o++];
       const [zone, height, roof, front, era] = list.subarray(o, o + 5);
       o += 5;
-      const building = { zone, height, roof, front, era, ring: outline() };
+      const building = { care, zone, height, roof, front, era, ring: outline() };
       lotGeometry(props, ccw(outline()), building, this.clearance, ground);
     }
     const group = tile.group;
