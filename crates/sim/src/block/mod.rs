@@ -5,14 +5,18 @@
 
 mod alleys;
 mod faces;
+mod frontage;
 mod grouping;
 mod lots;
 mod offsets;
 mod query;
 mod rows;
 
+use std::collections::BTreeMap;
+
 use crate::geometry::{Point, Shape, dist, lerp};
 use crate::road::{LaneId, RoadId};
+pub(crate) use frontage::Front;
 pub(crate) use rows::{ROW_DEPTH, ROW_SETBACK, Strip};
 
 /// Half a road's width: cells whose centre is closer to a centreline are under the road.
@@ -130,6 +134,8 @@ pub struct Blocks {
     /// Per lane, the lane continuing its face after it, and the one before it.
     next: Vec<LaneId>,
     prev: Vec<LaneId>,
+    /// What can be zoned, for the blocks `survey` has looked at (ADR 0083).
+    ground: BTreeMap<usize, frontage::Ground>,
 }
 
 impl Blocks {

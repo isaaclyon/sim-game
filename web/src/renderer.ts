@@ -31,7 +31,7 @@ import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { Era, FromWorker } from './protocol.ts';
+import type { Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
@@ -51,6 +51,7 @@ import type { Bearing } from './ui/signs';
 import type { PollutionView } from './ui/views.ts';
 import { WaterLayer } from './water-layer.ts';
 import { ZoneOverlay } from './zone-overlay';
+import { ZonePreviewLayer } from './zone-preview.ts';
 
 CameraControls.install({ THREE });
 
@@ -88,6 +89,7 @@ export class Renderer {
   private readonly signals = new SignalLayer(this.scene);
   private readonly streetlights = new StreetlightLayer(nightMaterial(this.lighting.streetlights));
   private readonly tools = new ToolPreview();
+  private readonly zoning = new ZonePreviewLayer();
   private readonly power = new PowerLayer();
   private readonly water = new WaterLayer();
   private readonly badges = new ProblemBadges();
@@ -135,6 +137,7 @@ export class Renderer {
       this.smoke.group,
       this.streetlights.group,
       this.tools.group,
+      this.zoning.group,
       this.badges.group,
       this.highlight.mesh,
     );
@@ -359,21 +362,17 @@ export class Renderer {
   /** Editing aids, not permanent scenery. */
   setZoningVisible = (visible: boolean) => this.overlay.setVisible(visible);
 
-  /** Outlines the rectangle the zone brush would paint from `a` to `b`; `null` hides it. */
-  setZoneDrag(a: THREE.Vector3 | null, b: THREE.Vector3 | null, zone: number) {
-    this.tools.setZoneDrag(a, b, zone);
-  }
-
-  /** Outlines the block the zone brush would fill: `[x, y]` per sample, closed; empty hides it. */
-  setBlockOutline(outline: Float32Array, zone: number) {
-    this.tools.setBlockOutline(outline, zone);
-  }
+  /** What a zoning click or drag would change; `null` hides it. */
+  setZonePreview = (preview: ZonePreview | null, zone: Zone) => this.zoning.set(preview, zone);
 
   /** Draws lot edges over the zones: `[n, x0, y0, …]` per lot (see `lots` in protocol.ts). */
   setLots(rings: Float32Array) {
     this.overlay.setLots(rings);
     this.clearance.setLots(rings);
   }
+
+  /** Colours zoned lots, and the zoned ground around them; see `zoneColors`. */
+  setZoneColors = (loose: Uint8Array, lots: Uint8Array) => this.overlay.setColors(loose, lots);
 
   /** Draw the full centreline selected by the sim, in the destructive-action color. */
   setBulldozePreview = (segment: Float32Array) => this.tools.setBulldoze(segment);

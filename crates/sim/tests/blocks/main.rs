@@ -5,6 +5,7 @@ mod fill;
 mod industrial;
 mod lots;
 mod residential;
+mod sweep;
 
 use std::collections::BTreeSet;
 

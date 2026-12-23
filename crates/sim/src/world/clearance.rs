@@ -7,6 +7,7 @@ use crate::geometry::{Point, Shape};
 use crate::poly::{self, Ring};
 use crate::road::RoadClass;
 use crate::snap::Plan;
+use crate::zone::{ZONE_CELL, Zone};
 
 #[derive(Default)]
 pub(super) struct Clearance(Vec<(Rect, Ring)>);
@@ -47,6 +48,37 @@ impl Clearance {
 impl World {
     pub fn visible_zones(&self) -> Vec<u8> {
         crate::lot::clearance::visible(&self.roads, &self.zones)
+    }
+
+    /// The zone of each active lot, in the order of `write_lot_outlines`: what its land is
+    /// painted, whatever stands on it (ADR 0083).
+    pub fn lot_zones(&self) -> Vec<u8> {
+        (self.lots.active_lots())
+            .map(|l| self.lots.zone(l, &self.zones) as u8)
+            .collect()
+    }
+
+    /// `visible_zones` for drawing under the lots, which are drawn by their outlines: without
+    /// the cells of zoned lots that border unzoned ground, where they would stick out.
+    pub fn loose_zones(&self) -> Vec<u8> {
+        let mut cells = self.visible_zones();
+        for l in self.lots.active_lots() {
+            if self.lots.zone(l, &self.zones) != Zone::None {
+                for &c in self.lots.cells(l) {
+                    let (x, y) = self.zones.centre(c);
+                    let around = [
+                        x - 1.1 * ZONE_CELL,
+                        y - 1.1 * ZONE_CELL,
+                        x + 1.1 * ZONE_CELL,
+                        y + 1.1 * ZONE_CELL,
+                    ];
+                    if (self.zones.cells_in(around)).any(|n| self.zones.zone(n) == Zone::None) {
+                        cells[c as usize] = 0;
+                    }
+                }
+            }
+        }
+        cells
     }
 
     pub(super) fn widening(&self, plan: &Plan) -> Clearance {

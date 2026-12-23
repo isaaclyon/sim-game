@@ -16,6 +16,47 @@ fn bands(roads: &RoadNetwork) -> impl Iterator<Item = (Rect, Ring)> + '_ {
     })
 }
 
+/// The street bands meeting an area, by left edge.
+pub(crate) struct Streets {
+    bands: Vec<(Rect, Ring)>,
+    /// The widest band's extent in x.
+    span: f32,
+}
+
+impl Streets {
+    pub(crate) fn near(roads: &RoadNetwork, rect: Rect) -> Self {
+        let mut bands: Vec<_> = bands(roads).filter(|(b, _)| intersects(*b, rect)).collect();
+        bands.sort_by(|(a, _), (b, _)| a[0].total_cmp(&b[0]));
+        let span = bands.iter().map(|(b, _)| b[2] - b[0]).fold(0., f32::max);
+        Self { bands, span }
+    }
+
+    pub(crate) fn cover(&self, p: (f32, f32)) -> bool {
+        let start = (self.bands).partition_point(|(b, _)| b[0] + self.span < p.0);
+        let end = self.bands.partition_point(|(b, _)| b[0] <= p.0);
+        self.bands[start..end.max(start)].iter().any(|(b, band)| {
+            p.0 <= b[2] && (b[1]..=b[3]).contains(&p.1) && poly::inside_grid(band, p)
+        })
+    }
+
+    /// What is left of `ring` between the streets, holes left out.
+    pub(crate) fn clip(&self, ring: &[(f32, f32)]) -> Vec<Vec<(f32, f32)>> {
+        let ring = poly::ring(ring.iter().copied());
+        if ring.len() < 3 {
+            return Vec::new();
+        }
+        let rect = poly::bounds(&ring);
+        let nearby: Vec<Ring> = (self.bands.iter())
+            .filter(|(b, _)| intersects(rect, *b))
+            .map(|(_, band)| band.clone())
+            .collect();
+        poly::subtract(&[ring], &nearby)
+            .into_iter()
+            .filter_map(|area| Some(area.first()?.iter().map(|&p| poly::to_point(p)).collect()))
+            .collect()
+    }
+}
+
 impl Lots {
     pub(crate) fn fit(&mut self, roads: &RoadNetwork) -> bool {
         if self.is_empty() {

@@ -167,7 +167,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
     renderer.setBridges(msg.bridges);
     roadsSeen = true;
-    zoning.roadsChanged();
+    zoning.cityChanged();
     // Retry a hover sent before WASM was ready, or after the topology changed.
     roads.roadsChanged();
   } else if (
@@ -197,10 +197,16 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.ground.schools.set(msg);
   } else if (msg.type === 'lots') {
     renderer.setLots(msg.rings);
+  } else if (msg.type === 'zoneColors') {
+    renderer.setZoneColors(msg.loose, msg.lots);
+    zoning.cityChanged();
+  } else if (msg.type === 'zoneRefused') {
+    zoning.refuse(msg.demolished);
   } else if (msg.type === 'buildings') {
     renderer.setBuildings(msg.data, msg.ids, buildingsSeen);
     buildingsSeen = true;
     sound.setBuildings(msg.data);
+    zoning.cityChanged();
     roads.buildingsChanged();
     undoRedo.buildingsChanged();
   } else if (msg.type === 'citizen') {
@@ -213,7 +219,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     inspector.receivePlant(msg.selection, msg.plant);
   } else if (msg.type === 'line') {
     inspector.receiveLine(msg.selection, msg.line);
-  } else if (msg.type === 'blockPreview') {
+  } else if (msg.type === 'zonePreview') {
     zoning.receive(msg);
   } else if (msg.type === 'historyResult' || msg.type === 'historyPreview') {
     undoRedo.receive(msg);
@@ -256,11 +262,12 @@ function setSpeed(s: number) {
 const canvas = renderer.renderer.domElement;
 let downX = 0;
 let downY = 0;
-let busDrag = false;
+/** The hand has moved more than a click's worth since the press, wherever it is now. */
+let moved = false;
 canvas.addEventListener('pointerdown', (e) => {
   downX = e.clientX;
   downY = e.clientY;
-  busDrag = false;
+  moved = false;
   if (stops.active) stops.press(e.button, renderer.pick(e.clientX, e.clientY));
   if (zoning.zone === null || e.button !== 0) return;
   zoning.press(renderer.pick(e.clientX, e.clientY));
@@ -270,15 +277,16 @@ canvas.addEventListener('pointerdown', (e) => {
 canvas.addEventListener('pointerup', (e) => {
   // Treat it as a click only if the pointer barely moved, so panning still works.
   const still = Math.hypot(e.clientX - downX, e.clientY - downY) <= 4;
+  moved ||= !still;
   if (zoning.zone !== null) {
-    if (e.button === 2) return tools.use(null);
-    return zoning.release(e.button, still, renderer.pick(e.clientX, e.clientY));
+    if (!zoning.release(renderer.pick(e.clientX, e.clientY), moved) && e.button === 2)
+      tools.use(null);
+    return;
   }
   if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));
-  if (stops.active)
-    return stops.release(e.button, still && !busDrag, renderer.pick(e.clientX, e.clientY));
+  if (stops.active) return stops.release(e.button, !moved, renderer.pick(e.clientX, e.clientY));
   if (!roads.mode) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
@@ -301,8 +309,8 @@ canvas.addEventListener('pointerup', (e) => {
 let pointer: { clientX: number; clientY: number } | null = null;
 function hover(e: { clientX: number; clientY: number }) {
   pointer = e;
-  if (stops.active && Math.hypot(e.clientX - downX, e.clientY - downY) > 4) busDrag = true;
-  if (zoning.zone !== null) return zoning.hover(renderer.pick(e.clientX, e.clientY));
+  moved ||= Math.hypot(e.clientX - downX, e.clientY - downY) > 4;
+  if (zoning.zone !== null) return zoning.hover(renderer.pick(e.clientX, e.clientY), moved);
   if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
@@ -310,7 +318,11 @@ function hover(e: { clientX: number; clientY: number }) {
   if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
   if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
 }
-canvas.addEventListener('pointermove', hover);
+canvas.addEventListener('pointermove', (e) => {
+  // A right press while the left button zones arrives as a move; it drops the drag.
+  if (e.button !== 2 || !zoning.cancelDrag()) hover(e);
+});
+canvas.addEventListener('pointercancel', () => zoning.cancelDrag());
 canvas.addEventListener('pointerleave', (e) => {
   pointer = null;
   viewKey.hover(null, e);

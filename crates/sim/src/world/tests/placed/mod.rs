@@ -1,6 +1,7 @@
 //! No road may cross a placed piece (ADR 0085), and everything beside one still builds.
 mod history;
 mod random;
+mod zoning;
 use super::*;
 use crate::geometry::{Point, Shape};
 use crate::guide::CONTINUE;

@@ -22,9 +22,9 @@ async function town() {
   const blocks = new Map();
   for (let x = 10; x < 500; x += 40)
     for (let y = 10; y < 500; y += 40) {
-      await w.send({ type: 'previewBlock', x, y, revision: 0 });
-      const { outline } = w.messages.at(-1);
-      if (outline.length) blocks.set(`${outline[0]},${outline[1]}`, [x, y]);
+      await w.send({ type: 'previewZones', pick: 0, path: [x, y], zone: 1, revision: 0 });
+      const { outlines } = w.messages.at(-1);
+      if (outlines.length) blocks.set(`${outlines[1]},${outlines[2]}`, [x, y]);
     }
   let i = 0;
   for (const [x, y] of blocks.values())

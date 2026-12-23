@@ -14,6 +14,16 @@ const plantPrice = (cost, upkeep, facts) => ({
   nightHours: 14,
   ...facts,
 });
+/** An answer to a `previewZones` request: one block, already zoned. */
+export const zonePreview = (request) => ({
+  type: 'zonePreview',
+  revision: request.revision,
+  outlines: new Float32Array([3, 0, 0, 100, 0, 100, 100]),
+  changes: new Float32Array(),
+  closing: new Float32Array(),
+  gone: new Float32Array(),
+  roads: new Float32Array(),
+});
 export const PRICES = {
   plants: [
     plantPrice(20000, 120, { most: 36000, night: 36000, least: 36000, air: 4, noise: 1 }),
@@ -80,7 +90,6 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   const elements = new Proxy({}, { get: (_, id) => document.getElementById(id) });
   const canvas = createElement('canvas');
   const leftDragPans = [];
-  const zoneDrags = [];
   const messages = [];
   const previews = [];
   const events = {};
@@ -238,8 +247,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setLeftDragPans(on) {
       leftDragPans.push(on);
     }
-    setZoneDrag(a, b, zone) {
-      zoneDrags.push({ a, b, zone });
+    setZonePreview(preview, zone) {
+      previews.push({ type: 'zoning', preview, zone });
     }
     setZones(cells, layout, flash) {
       previews.push({ type: 'zones', cells, layout, flash });
@@ -257,9 +266,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setGridPreview(roads, dropped, edge, ok, roadClass) {
       previews.push({ type: 'grid', roads, dropped, edge, ok, roadClass });
     }
-    setBlockOutline(outline, zone) {
-      previews.push({ type: 'block', outline, zone });
-    }
+    setZoneColors() {}
     setLots(rings) {
       previews.push({ type: 'lots', rings });
     }
@@ -461,7 +468,6 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     zoom,
     canvas,
     clock,
-    zoneDrags,
     cars,
     buildings,
     sound,

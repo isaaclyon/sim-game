@@ -13,6 +13,7 @@ import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
+import { previewZones, sweepZones, ZoneSender } from './zoning-worker';
 
 /** If the sim falls this far behind, drop the backlog instead of spiralling. */
 const MAX_TICKS_PER_STEP = 20;
@@ -22,8 +23,6 @@ let tickMs = 100;
 let speed = 1;
 let backlogMs = 0;
 let last = performance.now();
-let zonesVersion = -1;
-let lotsVersion = -1;
 let buildingsVersion = -1;
 let buildingsSentAt = -Infinity;
 let pollutionVersion = -1;
@@ -47,23 +46,6 @@ const spareAgents: ArrayBuffer[] = [];
 
 function post(msg: FromWorker, transfer: Transferable[] = []) {
   self.postMessage(msg, { transfer });
-}
-
-function sendZonesIfChanged(s: Sim) {
-  const version = s.zones_version();
-  if (version === zonesVersion) return;
-  zonesVersion = version;
-  const cells = s.zone_cells();
-  const [x0, y0, cell, cols, rows] = s.zone_layout();
-  post({ type: 'zones', cells, layout: [x0, y0, cell, cols, rows] }, [cells.buffer]);
-}
-
-function sendLotsIfChanged(s: Sim) {
-  const version = s.lots_version();
-  if (version === lotsVersion) return;
-  lotsVersion = version;
-  const rings = s.lot_outlines();
-  post({ type: 'lots', rings }, [rings.buffer]);
 }
 
 function sendBuildingsIfChanged(s: Sim, force = false) {
@@ -98,6 +80,7 @@ const land = new LandSender(post);
 const fire = new CivicSender(post);
 const power = new PowerSender(post);
 const water = new WaterSender(post);
+const zoning = new ZoneSender(post);
 const overlays = new OverlaySender(post);
 const town = new TownSender(post);
 
@@ -105,8 +88,7 @@ const town = new TownSender(post);
 function sendEdits(s: Sim) {
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
-  sendZonesIfChanged(s);
-  sendLotsIfChanged(s);
+  zoning.sendIfChanged(s, true);
   sendBuildingsIfChanged(s, true);
   power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
@@ -122,7 +104,8 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  zonesVersion = lotsVersion = buildingsVersion = pollutionVersion = -1;
+  buildingsVersion = pollutionVersion = -1;
+  zoning.reset();
   buildingsSentAt = pollutionSentAt = -Infinity;
   land.reset();
   fire.reset();
@@ -219,6 +202,7 @@ function step() {
       lastTickMs = (performance.now() - t0) / n;
       frameDue = true;
       land.sendIfChanged(sim);
+      zoning.sendIfChanged(sim);
       sendBuildingsIfChanged(sim);
       power.sendIfChanged(sim);
       water.sendIfChanged(sim);
@@ -277,6 +261,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       if (!cities.ready) break;
       speed = msg.speed;
       if (speed === 0 && sim) {
+        zoning.sendIfChanged(sim, true);
         sendBuildingsIfChanged(sim, true);
         power.sendIfChanged(sim, true);
         water.sendIfChanged(sim, true);
@@ -400,11 +385,15 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         sendEdits(sim);
       }
       break;
-    case 'previewBlock': {
-      const outline = sim?.block_preview(msg.x, msg.y) ?? new Float32Array();
-      post({ type: 'blockPreview', outline, revision: msg.revision }, [outline.buffer]);
+    case 'sweepZone':
+      if (cities.ready && sim && sweepZones(sim, msg, post)) {
+        cities.changed();
+        sendEdits(sim);
+      }
       break;
-    }
+    case 'previewZones':
+      previewZones(sim, msg, post);
+      break;
     case 'previewBulldoze': {
       const segment = sim?.bulldoze_preview(msg.x, msg.y) ?? new Float32Array();
       post({ type: 'bulldozePreview', segment, revision: msg.revision }, [segment.buffer]);

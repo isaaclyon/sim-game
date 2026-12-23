@@ -19,6 +19,7 @@
 //! 140 delete 60 20
 //! 150 paint 0 0 100 100 residential-low
 //! 160 fill 50 50 industrial-high
+//! 165 zone side commercial-low 50 10 90 10
 //! 170 plant 400 40 coal
 //! 180 line 400 40 600 40
 //! 190 water 300 40 pump
@@ -50,7 +51,7 @@ use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
 use crate::world::{ParkKind, SchoolKind};
-use crate::{Command, Config, World, Zone};
+use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
 /// (`class`, ADR 0050; `roadgrid`, ADR 0049; `undo`, `redo` and a trailing `chain`, ADR 0051)
@@ -96,6 +97,13 @@ const ZONES: [(Zone, &str); 10] = [
     (Zone::Office, "offices"),
     (Zone::IndustrialLow, "industrial-low"),
     (Zone::IndustrialHigh, "industrial-high"),
+];
+
+const PICKS: [(Pick, &str); 4] = [
+    (Pick::Block, "block"),
+    (Pick::Side, "side"),
+    (Pick::Lot, "lot"),
+    (Pick::Area, "area"),
 ];
 
 /// How a log's fresh world starts.
@@ -346,6 +354,17 @@ fn command_text(cmd: &Command) -> String {
         Command::FillBlock { x, y, zone } => {
             nums("fill", &[x, y]);
             s + " " + name(&ZONES, zone)
+        }
+        Command::ZoneSweep {
+            pick,
+            ref path,
+            zone,
+        } => {
+            s = format!("zone {} {}", name(&PICKS, pick), name(&ZONES, zone));
+            for (x, y) in path {
+                write!(s, " {x} {y}").expect("writing to a String");
+            }
+            s
         }
         Command::PlacePlant { kind, x, y } => {
             nums("plant", &[x, y]);

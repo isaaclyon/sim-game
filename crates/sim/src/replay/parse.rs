@@ -1,8 +1,8 @@
 //! Reads the command log text format described in `replay/mod.rs`.
 
 use super::{
-    CLASSES, CommandLog, LOG_VERSION, LogError, Outcome, PARKS, PLANTS, SCHOOLS, Start, TITLE,
-    WATER, ZONES,
+    CLASSES, CommandLog, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS, SCHOOLS, Start,
+    TITLE, WATER, ZONES,
 };
 use crate::Command;
 
@@ -156,6 +156,17 @@ impl<'a> Line<'a> {
                 let [x, y] = self.coords()?;
                 let zone = self.named(&ZONES, "zone")?;
                 Command::FillBlock { x, y, zone }
+            }
+            "zone" => {
+                let pick = self.named(&PICKS, "zoning pick")?;
+                let zone = self.named(&ZONES, "zone")?;
+                let [x, y] = self.coords()?;
+                let mut path = vec![(x, y)];
+                while self.words.clone().next().is_some() {
+                    let [x, y] = self.coords()?;
+                    path.push((x, y));
+                }
+                Command::ZoneSweep { pick, path, zone }
             }
             "plant" => {
                 let [x, y] = self.coords()?;

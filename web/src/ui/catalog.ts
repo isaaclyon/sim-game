@@ -3,12 +3,14 @@
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
 
 import { ZONE_OVERLAY } from '../palette';
+import type { ZonePick } from '../protocol';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
 import { PARK_ITEMS } from './park-items';
 import { PLANT_ITEMS } from './plant-items';
+import { ZONE_PICKS } from './zone-words';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
  * change their class. */
@@ -32,7 +34,8 @@ export type Tool =
 export type OptionAction =
   | { kind: 'roadMode'; mode: RoadMode }
   | { kind: 'snap'; flag: number }
-  | { kind: 'gridCell'; cell: number };
+  | { kind: 'gridCell'; cell: number }
+  | { kind: 'zonePick'; pick: ZonePick };
 
 /** A model drawn as an item's picture or a category's icon (`pictures.ts`). */
 export type Picture =
@@ -298,6 +301,7 @@ export const CATEGORIES: Category[] = [
     id: 'zones',
     label: 'Zones',
     tip: 'Paint where homes, shops, offices and industry may grow',
+    options: ZONE_PICKS,
     icon: { kind: 'icon', name: 'zones' },
     items: [
       zone(

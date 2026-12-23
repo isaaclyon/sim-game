@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { RoadClass, Snap, Zone } from '../src/protocol.ts';
-import { tools } from './main-harness.mjs';
+import { tools, zonePreview } from './main-harness.mjs';
 
 const ALL = Snap.Angle | Snap.Guides | Snap.Length;
 /** A sim answer to `previewRoad`: the guided points, the planned stops and the readout. */
@@ -167,26 +167,24 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
       if (expected !== zones[0]) t.key(key);
       t.down(10, 20);
       t.move(50, 60);
-      assert.equal(t.zoneDrags.at(-1).zone, expected);
       t.up(50, 60);
-      const paint = t.messages.at(-1);
-      assert.equal(paint.type, 'paintZone');
+      const paint = t.messages.findLast((m) => m.type === 'sweepZone');
       assert.equal(paint.zone, expected);
-      assert.deepEqual([paint.ax, paint.ay, paint.bx, paint.by], [10, 20, 50, 60]);
+      assert.deepEqual([...paint.path], [10, 20, 50, 60]);
     }
   }
   t.reply(answer(old, [0, 0, 200, 0], [0, 0, 0, 200, 0, 0]));
   assert.equal(lastRoad(t).stops, null, 'late curve previews cannot cover the zone brush');
   t.key('u');
   t.click(10, 20);
-  assert.equal(t.messages.at(-1).type, 'fillBlock', 'a click fills the block under it');
-  assert.deepEqual([t.messages.at(-1).x, t.messages.at(-1).y], [10, 20]);
-  assert.equal(t.messages.at(-1).zone, Zone.None);
+  const unzoned = t.messages.findLast((m) => m.type === 'sweepZone');
+  assert.deepEqual([[...unzoned.path], unzoned.zone], [[10, 20], Zone.None]);
   t.down(10, 20);
   t.key('v');
   t.up(50, 60);
   assert.equal(t.pans.at(-1), true);
-  assert.equal(t.zoneDrags.at(-1).a, null, 'switching tools clears the drag');
+  const zoning = t.previews.findLast((p) => p.type === 'zoning');
+  assert.equal(zoning.preview, null, 'switching tools clears the drag');
   t.click(0, 0);
   t.click(100, 100);
   t.click(200, 0);
@@ -220,28 +218,32 @@ test('the zone brush outlines the block under the cursor, one question at a time
   t.key('z');
   t.move(10, 10);
   const asked = t.messages.at(-1);
-  assert.equal(asked.type, 'previewBlock');
-  assert.deepEqual([asked.x, asked.y], [10, 10]);
+  assert.equal(asked.type, 'previewZones');
+  assert.deepEqual([...asked.path], [10, 10]);
   t.move(20, 20);
   t.move(30, 30);
   assert.equal(t.messages.at(-1), asked, 'waits for the reply in flight');
-  const outline = new Float32Array([0, 0, 100, 0, 100, 100, 0, 100]);
-  t.reply({ type: 'blockPreview', outline, revision: asked.revision });
-  assert.deepEqual(t.previews.at(-1), { type: 'block', outline, zone: Zone.ResidentialLow });
+  const answer = zonePreview(asked);
+  t.reply(answer);
+  assert.deepEqual(t.previews.at(-1), {
+    type: 'zoning',
+    preview: answer,
+    zone: Zone.ResidentialLow,
+  });
   const latest = t.messages.at(-1);
-  assert.deepEqual([latest.type, latest.x, latest.y], ['previewBlock', 30, 30], 'latest only');
+  assert.deepEqual([latest.type, [...latest.path]], ['previewZones', [30, 30]], 'latest only');
   const shown = t.previews.length;
   t.down(30, 30);
-  t.reply({ type: 'blockPreview', outline, revision: latest.revision });
-  assert.equal(t.previews.length, shown, 'a reply from before the click is not drawn');
+  t.reply(zonePreview(latest));
+  assert.equal(t.previews.length, shown, 'a reply from before the press is not drawn');
   t.up(30, 30);
-  assert.equal(t.messages.at(-1).type, 'fillBlock');
-  t.move(40, 40);
-  const again = t.messages.at(-1);
-  assert.equal(again.type, 'previewBlock', 'hovering resumes after the click');
   t.key('Escape');
-  t.reply({ type: 'blockPreview', outline, revision: again.revision });
-  assert.notEqual(t.previews.at(-1).type, 'block', 'nor once the brush is off');
+  t.reply(zonePreview(t.messages.findLast((m) => m.type === 'previewZones')));
+  assert.equal(
+    t.previews.findLast((p) => p.type === 'zoning').preview,
+    null,
+    'nor without a brush',
+  );
   const rings = new Float32Array([3, 0, 0, 8, 0, 8, 8]);
   t.reply({ type: 'lots', rings });
   assert.deepEqual(t.previews.at(-1), { type: 'lots', rings });

@@ -68,9 +68,12 @@ Cars whose remaining route uses a deleted road park and retry; other traffic con
 The zone brush paints residential (`Z`), commercial (`X`) or industrial (`C`); press the key
 again to step through its densities (for homes: houses, townhouses, apartments), or pick it under
 Zones in the build menu. `J` paints
-offices ([ADR 0075](docs/adrs/0075-offices-and-stores.md)), once the village is a town. `U` unzones. Click inside a
-block (land enclosed by roads, outlined on hover) to zone all of it, or drag a rectangle to
-paint just that (left-drag paints instead of panning while the brush is on). The sim cuts
+offices ([ADR 0075](docs/adrs/0075-offices-and-stores.md)), once the village is a town. `U` unzones. Click a block
+(land enclosed by roads) to zone all of it, or drag over several; the release zones them in one step
+and `Esc` drops the drag. `K` or the buttons beside the zones switch between whole blocks, one street
+side of a block, single lots, and a free rectangle for land no streets enclose yet
+([ADR 0083](docs/adrs/0083-zoning-follows-lots.md)). Everything that would change is shown first,
+buildings that would close included. The sim cuts
 zoned blocks into lots facing their roads, and adds alleys or connector streets where a block
 is too deep to reach from its edges; these are ordinary roads you can bulldoze.
 Zoning colors and lot outlines appear only while a zoning brush (including unzone) is active.

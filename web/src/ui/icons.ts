@@ -41,6 +41,10 @@ const PATHS = {
   curve: '<path d="M4 19C5 10 11 5 20 5"/>',
   winding: '<path d="M3 17c4 0 4-9 9-9s5 8 9 8"/>',
   grid: '<path d="M4 4h16v16H4zM4 12h16M12 4v16"/>',
+  block: '<rect class="fill" x="5" y="5" width="14" height="14" rx="1"/>',
+  blockSide: '<path class="fill" d="M5 13h14v6H5z"/><path d="M5 13V5h14v8M9.7 5v8M14.3 5v8"/>',
+  lot: '<path class="fill" d="M9.7 13h4.6v6H9.7z"/><path d="M5 5h14v14H5zM5 13h14M9.7 5v14M14.3 5v14"/>',
+  area: '<path stroke-dasharray="3 2.5" d="M4 6h16v12H4z"/>',
   upgrade: '<path d="m6 12 6-6 6 6M6 19l6-6 6 6"/>',
   magnet:
     '<path d="M5.5 4.500h4.500v7.500a2 2 0 0 0 4 0V4.500h4.500V12a6.500 6.500 0 0 1-13 0zM5.500 8.500H10M14 8.500h4.500"/>',
