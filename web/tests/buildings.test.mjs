@@ -92,7 +92,7 @@ async function worker() {
 }
 
 test('worker publishes growing buildings and paused road edits, but no unchanged geometry', async () => {
-  const { send, buildings, advance } = await worker();
+  const { send, buildings, advance, messages } = await worker();
   assert.equal(buildings().length, 1);
   assert.equal(buildings()[0].data.length, 0);
   await send({ type: 'fillBlock', x: 50, y: 50, zone: 2 });
@@ -105,11 +105,19 @@ test('worker publishes growing buildings and paused road edits, but no unchanged
   advance(1000);
   assert.equal(buildings().length, count);
   await send({ type: 'setSpeed', speed: 0 });
-  await send({ type: 'buildRoad', points: [0, 60, 0, 120, 60, 0], class: 0, id: 1 });
+  const points = [80, 0, 0, 80, 240, 0];
+  await send({ type: 'previewRoad', points, plan: true, class: 0, revision: 1 });
+  await send({
+    type: 'buildRoad',
+    points,
+    class: 0,
+    id: 1,
+    shown: messages.findLast((m) => m.type === 'roadPreview').clearance,
+  });
   assert.notDeepEqual(
     buildings().at(-1).data,
     grown.data,
-    'paused construction removes displaced buildings immediately',
+    'paused construction removes the building in its way immediately',
   );
 });
 

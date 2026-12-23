@@ -1,6 +1,7 @@
 # 0079. A wider road takes land up to the outside of its sidewalks
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; the undo confirmation is now in
+  [0051](0051-road-edit-history-revised.md)
 - Date: 2026-12-22
 - Supersedes: keeping every building on a class change in [0048](0048-drawing-over-roads-changes-their-class.md)
   and unrestricted upgrades past placed buildings in [0050](0050-click-to-change-road-class.md).

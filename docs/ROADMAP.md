@@ -313,7 +313,7 @@ grid tool, upgrade and undo land in the new interface.
    ([ADR 0050](adrs/0050-click-to-change-road-class.md)).
 5. **Undo and redo — implemented; awaiting the browser check.** For every placeable built with a build tool: roads (including grids and
    class changes), power plants and lines, pumps, towers and fire stations, and their
-   bulldozing; not zone painting, demolished buildings or cleared ruins. Many steps, Ctrl+Z and
+   bulldozing, and zoning; not demolished buildings or cleared ruins. Many steps, Ctrl+Z and
    Ctrl+Shift+Z. A whole continuous curve chain is one step. Undo refunds what the edit
    charged; redo charges it again and is refused if the city cannot pay. Undo removes what an
    edit added and restores what it removed, as a new edit with new IDs; buildings it cleared
@@ -673,6 +673,9 @@ Done when: the game is on Steam.
 
 Found in testing, not yet reported from play. Fixed when they bother someone, or when a change is in the area.
 
+- A road trimming a partly unzoned lot can leave too little of its zone for a building the preview
+  says will stay. It empties and closes without warning. Show these closures as zoning does with its
+  `closing` list, rather than keep cells across the road (ADR 0086).
 - Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.

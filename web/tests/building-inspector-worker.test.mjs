@@ -89,12 +89,19 @@ test('paused demolition clears building selection without selecting a replacemen
   await w.send({ type: 'inspectBuilding', building: id, selection: 7 });
   assert.equal(replies(w).at(-1).building.building, id);
   const roads = w.messages.findLast((m) => m.type === 'roads').segments;
-  for (let o = 0; o < roads.length && replies(w).at(-1).building; o += 5)
-    await w.send({
-      type: 'deleteRoad',
+  for (let o = 0; o < roads.length && replies(w).at(-1).building; o += 5) {
+    const at = {
       x: (roads[o] + roads[o + 2]) / 2,
       y: (roads[o + 1] + roads[o + 3]) / 2,
+    };
+    await w.send({ type: 'previewBulldoze', revision: 1, ...at });
+    await w.send({
+      type: 'deleteRoad',
+      id: 1,
+      ...at,
+      shown: w.messages.findLast((m) => m.type === 'bulldozePreview').clearance,
     });
+  }
   assert.equal(replies(w).at(-1).building, null);
   assert.equal(replies(w).at(-1).selection, 7);
 });

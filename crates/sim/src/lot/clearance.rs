@@ -2,7 +2,8 @@
 //! from all nearby road samples, not just frontage roads: even a dead end can reach a yard.
 use super::{Lots, Rect, ZoneGrid};
 use crate::block::intersects;
-use crate::frontage::{kerb, street_band};
+use crate::frontage::{kerb, road_band, street_band};
+use crate::geometry::{Point, Shape, dist};
 use crate::poly::{self, Ring};
 use crate::road::RoadNetwork;
 
@@ -16,6 +17,28 @@ fn bands(roads: &RoadNetwork) -> impl Iterator<Item = (Rect, Ring)> + '_ {
     })
 }
 
+/// The bands of a road of `shape`, `width` metres to each side, as it is drawn: where it meets
+/// others at a junction it stops there, and does not reach across to what is on the far side.
+pub(crate) fn drawn_bands(roads: &RoadNetwork, shape: Shape, width: f32) -> Vec<(Rect, Ring)> {
+    let joins = |p: Point| {
+        let at = |n| dist((roads.node_x[n as usize], roads.node_y[n as usize]), p) < 0.1;
+        let ends = |r| <[_; 2]>::from(roads.road_ends(r)).map(at);
+        roads.active_roads().flat_map(ends).filter(|&e| e).count() > 2
+    };
+    with_caps(shape, width, [!joins(shape.a), !joins(shape.b)])
+}
+
+fn with_caps(shape: Shape, width: f32, caps: [bool; 2]) -> Vec<(Rect, Ring)> {
+    let pieces: Vec<_> = shape.segments().collect();
+    let last = pieces.len() - 1;
+    (pieces.into_iter().enumerate())
+        .map(|(i, (_, a, _, b))| {
+            let band = road_band(a, b, width, [i > 0 || caps[0], i < last || caps[1]]);
+            (poly::bounds(&band), band)
+        })
+        .collect()
+}
+
 /// The street bands meeting an area, by left edge.
 pub(crate) struct Streets {
     bands: Vec<(Rect, Ring)>,
@@ -25,10 +48,40 @@ pub(crate) struct Streets {
 
 impl Streets {
     pub(crate) fn near(roads: &RoadNetwork, rect: Rect) -> Self {
-        let mut bands: Vec<_> = bands(roads).filter(|(b, _)| intersects(*b, rect)).collect();
+        Self::sorted(bands(roads).filter(|(b, _)| intersects(*b, rect)).collect())
+    }
+
+    fn sorted(mut bands: Vec<(Rect, Ring)>) -> Self {
         bands.sort_by(|(a, _), (b, _)| a[0].total_cmp(&b[0]));
         let span = bands.iter().map(|(b, _)| b[2] - b[0]).fold(0., f32::max);
         Self { bands, span }
+    }
+
+    /// Every road as it is drawn, for what a road may demolish.
+    pub(crate) fn drawn(roads: &RoadNetwork) -> Self {
+        // Count ends once for the whole city; testing every endpoint against all roads is quadratic.
+        let mut degree = vec![0usize; roads.node_count()];
+        let ends = |r| <[_; 2]>::from(roads.road_ends(r));
+        for n in roads.active_roads().flat_map(ends) {
+            degree[n as usize] += 1;
+        }
+        let all = |r| {
+            let caps = ends(r).map(|n| degree[n as usize] <= 2);
+            with_caps(roads.shape(r), kerb(roads.road_class(r)), caps)
+        };
+        Self::sorted(roads.active_roads().flat_map(all).collect())
+    }
+
+    /// Whether the streets are on `ring`.
+    pub(crate) fn on(&self, ring: &[(f32, f32)]) -> bool {
+        let ring = [poly::ring(ring.iter().copied())];
+        let rect = poly::bounds(&ring[0]);
+        let start = (self.bands).partition_point(|(b, _)| b[0] + self.span < rect[0]);
+        let end = self.bands.partition_point(|(b, _)| b[0] <= rect[2]);
+        self.bands[start..end.max(start)].iter().any(|(b, band)| {
+            intersects(*b, rect)
+                && poly::total(&poly::intersect(&ring, std::slice::from_ref(band))) > 0.5
+        })
     }
 
     pub(crate) fn cover(&self, p: (f32, f32)) -> bool {

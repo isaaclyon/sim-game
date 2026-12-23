@@ -84,6 +84,29 @@ impl World {
     /// ruins win over roads (ADR 0045, 0053).
     pub fn write_bulldoze_preview(&self, x: f32, y: f32, out: &mut Vec<f32>) {
         out.clear();
+        if self.write_placed_bulldoze(x, y, out) {
+            return;
+        }
+        if let Some(road) = snap::bulldoze_target(&self.roads, x, y) {
+            self.write_centreline(road, out);
+        }
+    }
+
+    /// The buildings that would go with the road the bulldozer would remove here, as
+    /// `write_clearance`; empty for anything else. Changes nothing.
+    pub fn write_bulldoze_losses(&self, x: f32, y: f32, out: &mut Vec<f32>) {
+        out.clear();
+        if self.write_placed_bulldoze(x, y, out) {
+            return out.clear();
+        }
+        if let Some(road) = snap::bulldoze_target(&self.roads, x, y) {
+            let lost = self.losses_without(road);
+            self.write_losses(|_| false, |l| lost.contains(&l), out);
+        }
+    }
+
+    /// The outline of whatever the bulldozer takes before a road; false for none.
+    fn write_placed_bulldoze(&self, x: f32, y: f32, out: &mut Vec<f32>) -> bool {
         if self.write_stop_bulldoze(x, y, out)
             || self.write_station_bulldoze(x, y, out)
             || self.write_school_bulldoze(x, y, out)
@@ -91,19 +114,14 @@ impl World {
             || self.write_power_bulldoze(x, y, out)
             || self.write_water_bulldoze(x, y, out)
         {
-            return;
+            return true;
         }
         if let Some(b) = self.building_at(x, y) {
             let ring = self.buildings.footprint(b);
             out.extend(ring.iter().chain(&ring[..1]).flat_map(|p| [p.0, p.1]));
-            return;
+            return true;
         }
-        if self.write_ruin_bulldoze(x, y, out) {
-            return;
-        }
-        if let Some(road) = snap::bulldoze_target(&self.roads, x, y) {
-            self.write_centreline(road, out);
-        }
+        self.write_ruin_bulldoze(x, y, out)
     }
 
     /// Writes `[x, y]` per centreline sample of the road `SetRoadClass` at this point would

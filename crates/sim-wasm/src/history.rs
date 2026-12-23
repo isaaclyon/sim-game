@@ -9,7 +9,7 @@ use wasm_bindgen::prelude::*;
 use crate::Sim;
 
 /// What the undo and redo buttons show; see `sim::HistoryView`. Kinds are names the frontend
-/// labels: road, curve, grid, class, bulldoze, coal, solar, wind, gas, geothermal, nuclear, battery, line, pump, tower, station, primary, high, stop, via.
+/// labels: road, curve, grid, class, bulldoze, coal, solar, wind, gas, geothermal, nuclear, battery, line, pump, tower, station, primary, high, park, stop, via, zone, unzone.
 #[wasm_bindgen(getter_with_clone)]
 pub struct HistoryView {
     pub undo: Option<String>,
@@ -42,6 +42,8 @@ fn name(kind: StepKind) -> String {
         StepKind::Station => "station",
         StepKind::School(SchoolKind::Primary) => "primary",
         StepKind::School(SchoolKind::High) => "high",
+        StepKind::Zone => "zone",
+        StepKind::Unzone => "unzone",
     }
     .to_owned()
 }
@@ -70,23 +72,25 @@ impl Sim {
         }
     }
 
-    /// `[ok, remove_floats, restore_floats, remove…, restore…, clearance…]`: whether undo (or `redo`) would succeed, how
+    /// `[ok, remove_floats, restore_floats, zone_floats, closing_floats, remove…, restore…, zones…,
+    /// closing…, clearance…]`: whether undo (or `redo`) would succeed, how
     /// many floats of removed records follow, then the removed and restored records, each
-    /// `[n, x0, y0, …]`; see `World::write_history_preview`.
+    /// `[n, x0, y0, …]`; see `World::write_history_preview`, and `write_zone_history_preview` for
+    /// `zones` and `closing`.
     pub fn history_preview(&mut self, redo: bool) -> Vec<f32> {
         let mut restore = Vec::new();
         let mut clearance = Vec::new();
         let ok =
             self.world
                 .write_history_preview(redo, &mut self.buf, &mut restore, &mut clearance);
-        let mut out = Vec::with_capacity(3 + self.buf.len() + restore.len() + clearance.len());
-        out.extend([
-            f32::from(u8::from(ok)),
-            self.buf.len() as f32,
-            restore.len() as f32,
-        ]);
-        out.extend_from_slice(&self.buf);
-        out.extend_from_slice(&restore);
+        let (mut zones, mut closing) = (Vec::new(), Vec::new());
+        (self.world).write_zone_history_preview(redo, &mut zones, &mut closing);
+        let mut out = vec![f32::from(u8::from(ok))];
+        let lists = [&self.buf, &restore, &zones, &closing];
+        out.extend(lists.map(|l| l.len() as f32));
+        for list in lists {
+            out.extend(list);
+        }
         out.extend(clearance);
         out
     }

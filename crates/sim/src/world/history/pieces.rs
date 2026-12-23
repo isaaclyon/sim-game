@@ -45,6 +45,7 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             front,
         } => (centre, front, kind.half_size()),
         Record::Road(_)
+        | Record::Zone { .. }
         | Record::Line { .. }
         | Record::Via { .. }
         | Record::LoopStop { .. }
@@ -66,7 +67,7 @@ impl World {
         let mut found = Vec::new();
         for &record in remove {
             let piece = match record {
-                Record::Road(_) => continue,
+                Record::Road(_) | Record::Zone { .. } => continue,
                 Record::Plant { kind, centre, .. } => {
                     let p = &self.power;
                     p.active_plants()
@@ -135,7 +136,7 @@ impl World {
         let stops: Vec<u32> = going.iter().filter_map(stop).collect();
         let with_roads = restore.iter().any(|r| matches!(r, Record::Road(_)));
         restore.iter().all(|&record| match record {
-            Record::Road(_) => true,
+            Record::Road(_) | Record::Zone { .. } => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
             // Roads come back without a stop that no longer stands, not the other way round.
             Record::Via { line, on, .. } => {
@@ -171,7 +172,7 @@ impl World {
     pub(super) fn restore_piece(&mut self, record: Record) {
         let at = footprint(record);
         match record {
-            Record::Road(_) => {}
+            Record::Road(_) | Record::Zone { .. } => {}
             Record::Via { line, index, on } => {
                 if crate::world::transit::via_at(&self.roads, on).is_some() {
                     self.add_stop(line, index as usize, on, (0., 0.), true);

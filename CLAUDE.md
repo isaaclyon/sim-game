@@ -82,9 +82,12 @@ report a small bug than wait for a polished one.
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
   count then `[n, x0, y0, …]` per building footprint, or the refusal code of a placed piece in the
-  way (-1 power, -2 water, -3 fire station, -4 school, -5 public space) then the same per piece. New roads are
+  way (-1 power, -2 water, -3 fire station, -4 school, -5 public space) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
   refused the same way, and `World::sites` is the one list of pieces (ADR 0085). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
+  `buildRoad`, `buildGrid`, `setRoadClass` and `deleteRoad` send an `id` and `shown`, the positive
+  `clearance` (`lost` for grids) on screen. For a loss outside it, the worker makes no edit and sends
+  `buildResult` with `retry: true`, followed by the fresh preview with revision `id`.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
   without a way in or out by car: how many, then `[n, x0, y0, …]` per road they stand on. The
@@ -121,7 +124,7 @@ report a small bug than wait for a polished one.
   `points`, `guides`, `length`, `angle`, `angles`, plus signed `cols`/`rows`, `roads`
   (`[ax, ay, a_join, bx, by, b_join]` per new leg, joins as `stops`), `dropped`
   (`[ax, ay, bx, by]` per left-out lattice edge), `clearance` (absent, or the placed pieces some
-  were left out for, coded as a road's; ADR 0085), `cost` and `affordable`. One `buildGrid` is
+  were left out for, coded as a road's; ADR 0085), `lost` (absent, or the buildings it would demolish, as `clearance`), `cost` and `affordable`. One `buildGrid` is
   one all-or-nothing `BuildGrid` command (`roadgrid` in command logs); it answers `buildResult`
   with `end` null.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
@@ -254,8 +257,11 @@ report a small bug than wait for a polished one.
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
   `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station/school/public space outline or line's two
   ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
-  Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
-  with `keyId` instead of applying a different positive demolition count (ADR 0079).
+  A `sweepZone` that changed something is a step too (kinds `zone`, `unzone`): the preview's `zones` is
+  `[x0, y0, x1, y1, zone]` per run of cells that would change, with the zone it would get, and
+  `closing` `[height, n, x0, y0, …]` per building that would empty and close.
+  `undo`/`redo` send `shown`, the `clearance` list on show; the worker replies `historyPreview`
+  with `keyId` instead of demolishing a building outside it (ADR 0051).
 - Citizen inspection: `inspect` names a car or walker by its agent snapshot index; the worker maps it once
   to a citizen and answers `citizen` for that one citizen only, at once and after every frame
   and edit while selected (ADR 0022). Read-only, not hashed; names are derived from the seed and

@@ -1,10 +1,12 @@
 //! Lots that no longer suit their zone (ADR 0076). Townhouses need narrow lots and nothing else
 //! does, so once the land is empty, repainted lots are cut again.
 
+use std::collections::BTreeSet;
+
 use super::World;
 use super::zoning::Scope;
 use crate::building::Wait;
-use crate::lot::LotId;
+use crate::lot::{LotId, Lots};
 use crate::zone::Zone;
 
 /// No strip is cut narrower than this from a road long enough for one, metres, and nearly every
@@ -73,5 +75,68 @@ impl World {
         );
         self.reconcile_closures();
         true
+    }
+
+    /// Lots kept for their buildings (ADR 0086) leave bare strips. Called when buildings or
+    /// ruins on `emptied` lots have gone: cuts empty blocks afresh and occupied ones only
+    /// if that puts more ground in lots. Whatever still stands keeps its lot.
+    pub(super) fn heal_lots(&mut self, emptied: &[LotId]) {
+        self.refresh_blocks();
+        let middle = |l: LotId| self.lots.cells(l).first().map(|&c| self.zones.centre(c));
+        let blocks: BTreeSet<usize> = (emptied.iter())
+            .filter(|&&l| self.lots.active[l as usize])
+            .filter_map(|&l| self.blocks.at(middle(l)?))
+            .collect();
+        let taken = |l: LotId| {
+            let ruin = || self.fire.ruined(l).then(|| middle(l))?;
+            self.buildings.middle(l).or_else(ruin)
+        };
+        let stand: Vec<LotId> = self
+            .lots
+            .active_lots()
+            .filter(|&l| taken(l).is_some())
+            .collect();
+        let held = |lots: &Lots| {
+            lots.active_lots()
+                .map(|l| lots.cells(l).len())
+                .sum::<usize>()
+        };
+        let mut healed: Option<Lots> = None;
+        for b in blocks {
+            let now = healed.as_ref().unwrap_or(&self.lots);
+            let mut lots = now.clone();
+            let changed = super::zoning::recut(
+                &mut lots,
+                &self.blocks,
+                &self.zones,
+                &self.land,
+                self.cfg.seed,
+                Scope::Inside(&[self.blocks.rect(b)]),
+                Some(&taken),
+            );
+            let same = |&l: &LotId| lots.active[l as usize] && lots.parcel(l) == now.parcel(l);
+            // Last vacancy: even equal coverage can leave a clipped house lot in place
+            // of several shops. Check only the affected block, not the whole city.
+            let empty = || {
+                now.active_in(|r| crate::block::contains_rect(self.blocks.rect(b), r, 0.5))
+                    .into_iter()
+                    .all(|l| taken(l).is_none())
+            };
+            if changed && (held(&lots) > held(now) || empty()) && stand.iter().all(same) {
+                healed = Some(lots);
+            }
+        }
+        let Some(mut lots) = healed else { return };
+        lots.fit(&self.roads);
+        lots.version = self.lots.version.wrapping_add(1);
+        self.lots = lots;
+        self.buildings.reconcile(
+            &self.lots,
+            &self.zones,
+            self.totals.tick,
+            self.cfg.dt,
+            self.cfg.seed,
+        );
+        self.reconcile_closures();
     }
 }

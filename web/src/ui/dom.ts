@@ -43,5 +43,5 @@ export function setTip(el: Element, tip: string) {
 
 /** A control's `data-tip` (`tips.ts`): its name, one line about it and its key. */
 export function tooltip(label: string, tip: string, key?: string) {
-  return `${label}\n${tip}${key ? `\nKey: ${key}` : ''}`;
+  return [label, tip, key && `Key: ${key}`].filter(Boolean).join('\n');
 }

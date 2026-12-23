@@ -142,6 +142,14 @@ test('a grid says which roads it leaves out for a placed piece (ADR 0085)', asyn
   say(legs, [-4, ...one, ...one, ...one]);
   assert.match(hint(t), /^Leaves out roads: 3 placed sites are in the way\./);
   t.move(162, 70);
+  const lost = new Float32Array([2, ...one, ...one]);
+  const clearance = new Float32Array([-4, ...one]);
+  t.reply(answer(t.messages.at(-1), legs, { lost, clearance }));
+  assert.match(sign(), /Demolishes 2 buildings/);
+  assert.match(hint(t), /^Leaves out roads: a school is in the way\./);
+  const outlines = t.previews.findLast((p) => p.type === 'clearance').clearance;
+  assert.deepEqual([...outlines], [...lost, ...one], 'both warnings are drawn');
+  t.move(163, 70);
   say([], [-1, ...one]);
   assert.equal(sign(), 'A power plant or battery is in the way');
 });

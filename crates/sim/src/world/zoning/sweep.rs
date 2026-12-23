@@ -172,12 +172,12 @@ impl World {
         put(0, rings(&mut outlines.iter().map(Vec::as_slice)));
         let mut seen = changed.clone();
         seen.retain(|&c| !streets.cover(self.zones.centre(c)));
-        put(1, self.runs(&seen));
+        put(1, self.zones.runs(&seen));
         let (gone, roads) = match swept.rect {
             Some(rect) if !changed.is_empty() => self.foresee_alleys(rect, &changed, zone),
             _ => Default::default(),
         };
-        let mut closing = self.would_close(&changed, zone);
+        let mut closing = self.would_close(&changed, |_| zone);
         closing.retain(|b| !gone.contains(b));
         for (k, list) in [closing, gone].into_iter().enumerate() {
             let mut out = Vec::new();
@@ -190,44 +190,25 @@ impl World {
         put(4, roads);
     }
 
-    /// `[x0, y0, x1, y1, zone]` per run of `cells` side by side with one zone now.
-    fn runs(&self, cells: &[u32]) -> Vec<f32> {
-        let half = crate::zone::ZONE_CELL / 2.0;
-        let row = |c: u32| c / self.zones.cols;
-        let mut out: Vec<f32> = Vec::new();
-        let mut last = None;
-        for &c in cells {
-            let (x, y) = self.zones.centre(c);
-            let zone = self.zones.cells[c as usize];
-            let joins = last.is_some_and(|l: u32| {
-                l + 1 == c && row(l) == row(c) && self.zones.cells[l as usize] == zone
-            });
-            if joins {
-                let end = out.len() - 3;
-                out[end] = x + half;
-            } else {
-                out.extend([x - half, y - half, x + half, y + half, zone.into()]);
-            }
-            last = Some(c);
-        }
-        out
-    }
-
-    /// Buildings that start closing once `cells` are `zone`, ascending.
-    fn would_close(&self, cells: &[u32], zone: Zone) -> Vec<BuildingId> {
+    /// Buildings that start closing once each of `cells`, ascending, has the zone `to` gives it.
+    pub(in crate::world) fn would_close(
+        &self,
+        cells: &[u32],
+        to: impl Fn(u32) -> Zone,
+    ) -> Vec<BuildingId> {
         let lots: BTreeSet<_> = cells.iter().filter_map(|&c| self.lots.owner(c)).collect();
         let mut out: Vec<BuildingId> = lots
             .into_iter()
             .filter_map(|lot| Some((lot, self.buildings.on_lot(lot)?)))
             .filter(|&(lot, b)| {
                 let now = |c| match cells.binary_search(&c) {
-                    Ok(_) => zone,
+                    Ok(_) => to(c),
                     Err(_) => self.zones.zone(c),
                 };
-                let to = self.lots.zone_by(lot, now);
-                to != self.buildings.zone[b as usize]
+                let zone = self.lots.zone_by(lot, now);
+                zone != self.buildings.zone[b as usize]
                     && !self.building_closing(b)
-                    && !self.buildings.switches_tower(b, to)
+                    && !self.buildings.switches_tower(b, zone)
             })
             .map(|(_, b)| b)
             .collect();
@@ -269,7 +250,16 @@ impl World {
         super::follow_splits(&mut lots, &blocks, &split);
         let seed = self.cfg.seed;
         let scope = Scope::Inside(&cuts.divided);
-        super::recut(&mut lots, &blocks, &zones, &self.land, seed, scope, true);
+        let built = self.buildings.clear_of(&roads);
+        super::recut(
+            &mut lots,
+            &blocks,
+            &zones,
+            &self.land,
+            seed,
+            scope,
+            Some(&built),
+        );
         let gone = (self.buildings.active_buildings()).filter(|&b| {
             let lot = self.buildings.lot[b as usize];
             lot != NO_LOT && !lots.active[lot as usize]

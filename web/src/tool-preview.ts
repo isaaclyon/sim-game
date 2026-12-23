@@ -304,8 +304,14 @@ export class ToolPreview {
     this.setPath([...segment], ok ? PREVIEW_COLOR : PREVIEW_REFUSED_COLOR, roadClass);
   }
 
-  setHistory(remove: Float32Array, restore: Float32Array, ok: boolean, clearance?: Float32Array) {
-    this.historyLoss.show(clearance);
+  setHistory(
+    remove: Float32Array,
+    restore: Float32Array,
+    ok: boolean,
+    clearance?: Float32Array,
+    zoning = false,
+  ) {
+    this.historyLoss.show(clearance, zoning);
     const pieces = (xy: Float32Array) => {
       const out: number[] = [];
       for (let i = 0; i < xy.length; i += 1 + 2 * xy[i])

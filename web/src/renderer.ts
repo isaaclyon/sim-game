@@ -47,6 +47,7 @@ import { type Thing, thingUnder } from './thing-pick.ts';
 import { type Ground, PREVIEW_COLOR, ToolPreview } from './tool-preview.ts';
 import { TransitLayer } from './transit-layer.ts';
 import type { Picture } from './ui/catalog.ts';
+import type { HistoryDrawing } from './ui/history-buttons';
 import { drawPictures } from './ui/pictures.ts';
 import type { Bearing } from './ui/signs';
 import type { PollutionView } from './ui/views.ts';
@@ -91,6 +92,7 @@ export class Renderer {
   private readonly streetlights = new StreetlightLayer(nightMaterial(this.lighting.streetlights));
   private readonly tools = new ToolPreview();
   private readonly zoning = new ZonePreviewLayer();
+  private readonly zoneHistory = new ZonePreviewLayer();
   private readonly power = new PowerLayer();
   private readonly water = new WaterLayer();
   private readonly badges = new ProblemBadges();
@@ -139,6 +141,7 @@ export class Renderer {
       this.streetlights.group,
       this.tools.group,
       this.zoning.group,
+      this.zoneHistory.group,
       this.badges.group,
       this.highlight.mesh,
     );
@@ -437,8 +440,17 @@ export class Renderer {
   showVias = (on: boolean) => this.transit.showVias(on);
   setBusView = (on: boolean) => this.transit.setView(on);
 
-  setHistoryPreview = (...args: Parameters<ToolPreview['setHistory']>) =>
-    this.tools.setHistory(...args);
+  setHistoryPreview: HistoryDrawing['setHistoryPreview'] = (
+    gone,
+    back,
+    ok,
+    lost,
+    zones,
+    closing,
+  ) => {
+    this.tools.setHistory(gone, back, ok, lost, !!zones?.length);
+    this.zoneHistory.setHistory(zones, closing);
+  };
 
   /** See `ToolPreview.setPlant`. */
   setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);

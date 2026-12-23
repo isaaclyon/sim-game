@@ -14,11 +14,17 @@ pub fn kerb(class: RoadClass) -> f32 {
 
 /// A strip of road including its ends, on the same fixed grid as lots and buildings.
 pub(crate) fn street_band(a: Point, b: Point, width: f32) -> Ring {
+    road_band(a, b, width, [true; 2])
+}
+
+/// The same, reaching past `a` and `b` only where `caps` says so.
+pub(crate) fn road_band(a: Point, b: Point, width: f32, caps: [bool; 2]) -> Ring {
     let len = (b.0 - a.0).hypot(b.1 - a.1);
     let (dx, dy) = ((b.0 - a.0) / len, (b.1 - a.1) / len);
     // Square caps cover the joins between curve samples.
-    let a = (a.0 - dx * width, a.1 - dy * width);
-    let b = (b.0 + dx * width, b.1 + dy * width);
+    let [back, on] = caps.map(|cap| if cap { width } else { 0.0 });
+    let a = (a.0 - dx * back, a.1 - dy * back);
+    let b = (b.0 + dx * on, b.1 + dy * on);
     poly::ring([
         (a.0 + dy * width, a.1 - dx * width),
         (b.0 + dy * width, b.1 - dx * width),

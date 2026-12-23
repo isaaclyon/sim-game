@@ -21,7 +21,11 @@ fn roads(list: &[Record]) -> Vec<RoadRecord> {
 
 /// Class changes include straight joins: a longer record on one side may cover two on
 /// the other. Compare only the common stretch, not its already-wide neighbour (ADR 0079).
-pub(super) fn widths(remove: &[Record], restore: &[Record]) -> (Clearance, bool) {
+pub(super) fn widths(
+    net: &RoadNetwork,
+    remove: &[Record],
+    restore: &[Record],
+) -> (Clearance, bool) {
     let (gone, back) = (roads(remove), roads(restore));
     let mut width = Clearance::default();
     let mut only_class = true;
@@ -31,7 +35,7 @@ pub(super) fn widths(remove: &[Record], restore: &[Record]) -> (Clearance, bool)
         let shape = old.shape();
         for (i, new) in back.iter().enumerate() {
             if old.same_place(*new) {
-                width.add(shape, old.class, new.class);
+                width.add(net, shape, old.class, new.class);
                 total = 1.;
                 covered[i] = 1.;
                 break;
@@ -51,7 +55,7 @@ pub(super) fn widths(remove: &[Record], restore: &[Record]) -> (Clearance, bool)
             {
                 total += (t - u).abs();
                 covered[i] += (other.nearest(a) - other.nearest(b)).abs();
-                width.add(shape.section(t.min(u), t.max(u)), old.class, new.class);
+                width.add(net, shape.section(t.min(u), t.max(u)), old.class, new.class);
             }
         }
         only_class &= (total - 1.).abs() < 0.001;
@@ -71,6 +75,18 @@ pub(super) fn sites_covered(sites: Sites, remove: &[Record], restore: &[Record])
         out
     };
     sites.under(&ground(restore)).clear_of(&ground(remove))
+}
+
+/// The middle of each road in `list` that runs along none of `others`: for a zoning step, the
+/// alleys it cut and not the streets they split.
+pub(super) fn alone(list: &[Record], others: &[Record]) -> Vec<Point> {
+    let others = roads(others);
+    let on = |p| {
+        let mut shapes = others.iter().map(|r| r.shape());
+        shapes.any(|s| dist(s.point(s.nearest(p)), p) < EXACT_EPS)
+    };
+    let middles = roads(list).into_iter().map(|r| r.shape().point(0.5));
+    middles.filter(|&p| !on(p)).collect()
 }
 
 /// The area the road records in both lists cover, if any.

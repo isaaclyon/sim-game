@@ -58,18 +58,27 @@ test('undo and redo take a road back and build it again, with its money (ADR 005
   assert.equal(last(w, 'frame').stats.balance, start - cost);
 });
 
-test('the worker requires a fresh confirmation when more buildings grow', async () => {
+test('the worker demolishes only what has been shown', async () => {
   const { historyCommand } = await import('../src/history-worker.ts');
   let count = 1;
   let edits = 0;
+  const list = (n, from = 0) =>
+    new Float32Array([
+      n,
+      ...Array.from({ length: n }, (_, i) => [3, from + i, 1, 3, 1, 3, 3]).flat(),
+    ]);
   const sim = {
     history_preview: () =>
       new Float32Array([
         1,
         0,
         0,
+        5,
+        8,
+        ...[0, 0, 8, 8, 1],
+        ...[6, 3, 0, 0, 4, 0, 4, 4],
         count,
-        ...Array(Math.max(count, 0)).fill([3, 1, 1, 3, 1, 3, 3]).flat(),
+        ...list(Math.max(count, 0)).subarray(1),
       ]),
     redo: () => {
       edits++;
@@ -77,18 +86,21 @@ test('the worker requires a fresh confirmation when more buildings grow', async 
     },
   };
   const replies = [];
-  const press = (id, confirmed) =>
-    historyCommand(sim, { type: 'redo', id, confirmed }, true, (m) => replies.push(m));
-  assert.equal(press(1, 0), false);
+  const press = (id, shown) =>
+    historyCommand(sim, { type: 'redo', id, shown }, true, (m) => replies.push(m));
+  assert.equal(press(1, undefined), false);
   assert.equal(replies.at(-1).keyId, 1);
+  assert.deepEqual([...replies.at(-1).zones], [0, 0, 8, 8, 1]);
+  assert.deepEqual([...replies.at(-1).closing], [6, 3, 0, 0, 4, 0, 4, 4]);
   count = 2;
-  assert.equal(press(2, 1), false);
+  assert.equal(press(2, list(1)), false);
   assert.equal(replies.at(-1).clearance[0], 2);
   count = -4;
-  assert.equal(press(4, 0), false, 'a piece in the way: the answer names it');
+  assert.equal(press(4, list(9)), false, 'a piece in the way: the answer names it');
   assert.equal(replies.at(-1).clearance[0], -4);
   count = 2;
+  assert.equal(press(5, list(2, 7)), false, 'as many, but others');
   assert.equal(edits, 0);
-  assert.equal(press(3, 2), true);
+  assert.equal(press(3, list(3)), true);
   assert.equal(edits, 1);
 });

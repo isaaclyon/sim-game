@@ -19,12 +19,13 @@ test('normal worker frames report residents separately from cars', async () => {
   assert.ok(frame().stats.demand.residential < residential, 'residents fill housing demand');
 });
 
-// Snap flags 0 keep the drawn points exactly where they are (ADR 0038).
+// Through the homes themselves: a road behind them takes none (ADR 0086). Snap flags 0 keep the
+// drawn points exactly where they are (ADR 0038).
 const BUILDS = {
-  buildRoad: [-100, 50, 0, 350, 50, 0],
-  buildCurve: [-100, 50, 0, 125, 80, 0, 350, 50, 0],
+  buildRoad: [60, -100, 0, 60, 350, 0],
+  buildCurve: [60, -100, 0, 80, 125, 0, 60, 350, 0],
 };
-for (const type of ['buildRoad', 'buildCurve', 'deleteRoad']) {
+for (const type of ['buildRoad', 'buildCurve', 'deleteRoad', 'buildGrid', 'setRoadClass']) {
   test(`${type} publishes reduced population and unemployment immediately when occupied homes are cut while paused`, async () => {
     const w = await worker(0);
     w.ready();
@@ -37,13 +38,41 @@ for (const type of ['buildRoad', 'buildCurve', 'deleteRoad']) {
     assert.ok(before.stats.population > 0);
     const frames = w.messages.filter((msg) => msg.type === 'frame').length;
     const roads = w.messages.findLast((msg) => msg.type === 'roads').segments;
-    await w.send(
-      type === 'deleteRoad'
-        ? { type, x: (roads[0] + roads[2]) / 2, y: (roads[1] + roads[3]) / 2 }
-        : { type: 'buildRoad', points: BUILDS[type], class: 0, id: 99 },
+    // Road 6 is a street with a home within reach of bus lanes.
+    const i = type === 'setRoadClass' ? 30 : 0;
+    const at = { x: (roads[i] + roads[i + 2]) / 2, y: (roads[i + 1] + roads[i + 3]) / 2 };
+    const click = {
+      deleteRoad: { type, ...at },
+      setRoadClass: { type, ...at, class: 8 },
+      buildGrid: { type, points: [60, -60, 0, 60, 60, 0], cell: 120, cursor: [180, 180], class: 0 },
+    }[type] ?? { type: 'buildRoad', points: BUILDS[type], class: 0, chain: type === 'buildCurve' };
+    await w.send({ ...click, id: 98 });
+    assert.equal(
+      w.messages.findLast((m) => m.type === 'buildResult')?.retry,
+      true,
+      'unshown losses keep the draft in hand',
     );
-    if (type !== 'deleteRoad')
-      assert.equal(w.messages.findLast((m) => m.type === 'buildResult').success, true);
+    const preview = w.messages.findLast((m) => m.revision === 98);
+    const shown = preview.lost ?? preview.clearance;
+    assert.ok(shown[0] > 0);
+    const wrong = shown.slice();
+    wrong[2] += 1;
+    await w.send({ ...click, id: 99, shown: wrong });
+    assert.equal(
+      w.messages.findLast((m) => m.type === 'buildResult' && m.id === 99)?.retry,
+      true,
+      'same number but a different footprint',
+    );
+    assert.equal(
+      w.messages.findLast((m) => m.type === 'frame'),
+      before,
+    );
+    await w.send({ ...click, id: 100, shown });
+    if (type.startsWith('build')) {
+      const result = w.messages.findLast((m) => m.type === 'buildResult');
+      assert.equal(result.success, true);
+      if (type === 'buildCurve') assert.deepEqual([...result.control], [80, 125]);
+    }
     assert.equal(w.messages.filter((msg) => msg.type === 'frame').length, frames + 1);
     const after = w.messages.findLast((msg) => msg.type === 'frame');
     assert.notEqual(after, before, 'paused construction must publish new statistics');

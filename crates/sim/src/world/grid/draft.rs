@@ -6,7 +6,7 @@ use crate::road::RoadClass;
 use crate::world::{Command, World};
 
 /// What a `BuildGrid` would build, for tests and tools. Changes nothing.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Default, Debug, PartialEq)]
 pub struct GridPreview {
     /// `[ax, ay, a_join, bx, by, b_join]` per new leg; join 0 = new end, 1 = existing node,
     /// 2 = splits a road.
@@ -16,6 +16,8 @@ pub struct GridPreview {
     /// The first placed piece edges were left out for and every such footprint, as
     /// `World::write_clearance`; empty without one (ADR 0085).
     pub clearance: Vec<f32>,
+    /// The buildings its roads would demolish, `[count, n, x0, y0, …]`; empty for none.
+    pub lost: Vec<f32>,
     /// Dollars, None when nothing would be built.
     pub cost: Option<i64>,
 }
@@ -109,19 +111,24 @@ impl World {
         let p = self.plan_grid(&lattice, class);
         let mut clearance = Vec::new();
         p.in_the_way.write(&mut clearance);
+        let mut lost = Vec::new();
+        if let Some(lots) = self.preview_recut(&p.plans, class) {
+            self.write_losses(|_| false, |l| lots.contains(&l), &mut lost);
+        }
         Some(GridPreview {
             clearance,
+            lost,
             cost: (!p.plans.is_empty()).then_some(p.cost),
             roads: p.roads,
             dropped: p.dropped,
         })
     }
 
-    /// Guides the first edge and writes `[n, m, length, angle, k, cols, rows, cost, r, l]`, then
+    /// Guides the first edge and writes `[n, m, length, angle, k, cols, rows, cost, r, l, g]`, then
     /// `[x, y]` per guided point, `[x0, y0, x1, y1]` per guide line, `[x, y, rx, ry, dx, dy]`
     /// per angle mark (the edge's start, then its end), `[ax, ay, a_join, bx, by, b_join]` per
-    /// new leg, `[ax, ay, bx, by]` per left-out lattice edge (`l` of them), and the preview's
-    /// `clearance` to the end. Cols and rows are 0
+    /// new leg, `[ax, ay, bx, by]` per left-out lattice edge (`l` of them), the
+    /// preview's `lost` (`g` floats) and its `clearance` to the end. Cols and rows are 0
     /// and cost NaN when nothing is planned. Changes nothing.
     pub fn write_grid_draft(
         &self,
@@ -140,10 +147,7 @@ impl World {
             _ => (0, 0),
         };
         let preview = cmd.and_then(|c| self.grid_preview(&c));
-        let (roads, dropped, clearance, cost) = match preview {
-            Some(p) => (p.roads, p.dropped, p.clearance, p.cost),
-            None => (Vec::new(), Vec::new(), Vec::new(), None),
-        };
+        let p = preview.unwrap_or_default();
         out.extend([
             d.points.len() as f32,
             d.lines.len() as f32,
@@ -152,16 +156,18 @@ impl World {
             marks.len() as f32,
             cols as f32,
             rows as f32,
-            cost.map_or(f32::NAN, |c| c as f32),
-            roads.len() as f32,
-            dropped.len() as f32,
+            p.cost.map_or(f32::NAN, |c| c as f32),
+            p.roads.len() as f32,
+            p.dropped.len() as f32,
+            p.lost.len() as f32,
         ]);
         out.extend(d.points.iter().flat_map(|p| [p.0, p.1]));
         out.extend(d.lines.iter().flatten());
         out.extend(marks.iter().flatten());
-        out.extend(roads.iter().flatten());
-        out.extend(dropped.iter().flatten());
-        out.extend(clearance);
+        out.extend(p.roads.iter().flatten());
+        out.extend(p.dropped.iter().flatten());
+        out.extend(p.lost);
+        out.extend(p.clearance);
     }
 
     /// Builds `cmd`, a `BuildGrid`, all or nothing: refused for its numbers or class, when

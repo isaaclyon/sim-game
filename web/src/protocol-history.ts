@@ -2,7 +2,7 @@
 // that carry them. Re-exported from `protocol.ts`.
 
 /** What a step did, from the sim's `StepKind`: a road, curve, grid, class change or bulldoze,
- * or the plant, line, pump, tower, station, school or bus stop placed. */
+ * the plant, line, pump, tower, station, school or bus stop placed, or land zoned or unzoned. */
 export type StepKind =
   | 'road'
   | 'curve'
@@ -24,7 +24,9 @@ export type StepKind =
   | 'high'
   | 'park'
   | 'stop'
-  | 'via';
+  | 'via'
+  | 'zone'
+  | 'unzone';
 
 /** What the undo and redo buttons show, from the sim. Read-only. */
 export interface HistoryStatus {
@@ -39,14 +41,15 @@ export interface HistoryStatus {
   redoAffordable: boolean;
 }
 
-/** Keyboard shortcuts send the number the player confirmed, zero on first press. */
+/** `shown` is the `clearance` list the player has been shown for this step, if any. The step is not
+ * taken if it would demolish a building outside it: a `historyPreview` with `keyId` answers. */
 export type HistoryCommand =
   /** Takes back the newest undoable edit, refunding what it cost. Refused when nothing is
    * left to undo or what it would restore no longer fits. Answered with `historyResult`. */
-  | { type: 'undo'; id: number; confirmed?: number }
+  | { type: 'undo'; id: number; shown?: Float32Array }
   /** Makes the newest undone edit again, charging what it cost. Refused when it no longer fits
    * or the city cannot pay. Answered with `historyResult`. */
-  | { type: 'redo'; id: number; confirmed?: number }
+  | { type: 'redo'; id: number; shown?: Float32Array }
   /** Asks what undo (or `redo`) would change. Answered with `historyPreview`. */
   | { type: 'previewHistory'; redo: boolean; revision: number };
 
@@ -61,6 +64,10 @@ export type HistoryMessage =
       ok: boolean;
       remove: Float32Array;
       restore: Float32Array;
+      /** Ground that would change, `[x0, y0, x1, y1, zone]` per run of cells, zone = what it would get. */
+      zones?: Float32Array;
+      /** `[height, n, x0, y0, …]` per building that would then empty and close (ADR 0023). */
+      closing?: Float32Array;
       /** Same current losses or refusal as roadPreview (0079, 0085); keyId asks for confirmation. */
       clearance?: Float32Array;
       keyId?: number;

@@ -1,10 +1,12 @@
 //! Zoning commands and the alleys and lots that follow them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::World;
 use crate::block::{self, Blocks, Rect};
-use crate::lot::Lots;
+use crate::geometry::Point;
+use crate::lot::{LotId, Lots};
+use crate::poly;
 use crate::road::RoadId;
 use crate::zone::Zone;
 
@@ -108,6 +110,7 @@ impl World {
             return;
         }
         self.refresh_blocks();
+        let built = self.buildings.clear_of(&self.roads);
         let changed = recut(
             &mut self.lots,
             &self.blocks,
@@ -115,7 +118,7 @@ impl World {
             &self.land,
             self.cfg.seed,
             scope,
-            retire,
+            retire.then_some(&built),
         );
         if self.lots.fit(&self.roads) || changed {
             self.lots.version = self.lots.version.wrapping_add(1);
@@ -133,8 +136,8 @@ impl World {
     }
 }
 
-/// Lots facing a road that was `split` move to the piece in front of them.
-fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) {
+/// Lots facing a road that was `split`, or joined again, move to the piece in front of them.
+pub(super) fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) {
     for lot in lots.active_lots().collect::<Vec<_>>() {
         let l = lot as usize;
         if split.contains(&lots.road[l])
@@ -142,6 +145,92 @@ fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) {
         {
             lots.road[l] = road;
         }
+    }
+}
+
+/// Both paths keep a matched lot or a building that still stands clear on a road.
+/// A preview asks the cheaper question first. Only a would-be loss needs the exact cut.
+fn standing(
+    lots: &Lots,
+    lot: LotId,
+    blocks: &Blocks,
+    built: &dyn Fn(LotId) -> Option<Point>,
+) -> Option<(Point, usize, RoadId)> {
+    let at = built(lot)?;
+    Some((at, blocks.at(at)?, blocks.fronting(lots.front(lot))?))
+}
+
+fn plans(
+    lots: &Lots,
+    blocks: &Blocks,
+    zones: &crate::zone::ZoneGrid,
+    land: &crate::land::Land,
+    seed: u64,
+    include: impl Fn(Rect) -> bool,
+) -> Vec<(block::LotPlan, Rect)> {
+    let mut plans = Vec::new();
+    for b in 0..blocks.len() {
+        let br = blocks.rect(b);
+        if !include(br) {
+            continue;
+        }
+        let cells = blocks.cells(b, zones);
+        let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
+        if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
+            continue;
+        }
+        plans.extend(
+            blocks
+                .cut(b, zones, land, lots, seed)
+                .into_iter()
+                .map(|plan| (plan, br)),
+        );
+    }
+    plans
+}
+
+impl World {
+    /// The occupied lots the recut would retire. No clipping, retiring or creating lots on hover.
+    pub(super) fn losses_in(
+        &self,
+        lots: &Lots,
+        roads: &crate::road::RoadNetwork,
+        scope: Scope,
+    ) -> BTreeSet<LotId> {
+        let mut lost: BTreeSet<_> = lots
+            .active_in(|r| scope.has(r))
+            .into_iter()
+            .filter(|&l| self.buildings.on_lot(l).is_some())
+            .collect();
+        if lost.is_empty() {
+            return lost;
+        }
+        let blocks = Blocks::find(roads);
+        let built = self.buildings.clear_of(roads);
+        lost.retain(|&lot| standing(lots, lot, &blocks, &built).is_none());
+        if lost.is_empty() {
+            return lost;
+        }
+        // A match has the very same outline (within a centimetre). Allow for rounding
+        // on the polygon grid too. A lot cut inside a block cannot extend beyond it.
+        let bounds: Vec<_> = lost
+            .iter()
+            .map(|&l| poly::bounds(&poly::ring(lots.parcel(l).iter().copied())))
+            .collect();
+        let possible = |r| scope.has(r) && bounds.iter().any(|&b| block::contains_rect(r, b, 0.5));
+        for (plan, _) in plans(
+            lots,
+            &blocks,
+            &self.zones,
+            &self.land,
+            self.cfg.seed,
+            possible,
+        ) {
+            if let Some(lot) = lots.matching(&plan) {
+                lost.remove(&lot);
+            }
+        }
+        lost
     }
 }
 
@@ -153,34 +242,10 @@ pub(super) fn recut(
     land: &crate::land::Land,
     seed: u64,
     scope: Scope,
-    retire: bool,
+    retire: Option<&dyn Fn(LotId) -> Option<Point>>,
 ) -> bool {
-    let old = if retire {
-        lots.active_in(|r| scope.has(r))
-    } else {
-        Vec::new()
-    };
-    let cut = |lots: &Lots| {
-        let mut plans = Vec::new();
-        for b in 0..blocks.len() {
-            let br = blocks.rect(b);
-            if !scope.has(br) {
-                continue;
-            }
-            let cells = blocks.cells(b, zones);
-            let has_lots = cells.iter().any(|c| lots.owner(c.index).is_some());
-            if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
-                continue;
-            }
-            plans.extend(
-                blocks
-                    .cut(b, zones, land, lots, seed)
-                    .into_iter()
-                    .map(|plan| (plan, br)),
-            );
-        }
-        plans
-    };
+    let old = lots.active_in(|r| scope.has(r));
+    let cut = |lots: &Lots| plans(lots, blocks, zones, land, seed, |r| scope.has(r));
     let mut plans = cut(lots);
     let mut kept = BTreeSet::new();
     for (plan, br) in &plans {
@@ -191,26 +256,69 @@ pub(super) fn recut(
         }
     }
     let mut changed = false;
+    let mut odd = Vec::new();
+    let mut ground = BTreeMap::new();
     for lot in old {
-        if !kept.contains(&lot) {
-            lots.retire(lot);
-            changed = true;
+        if kept.contains(&lot) {
+            continue;
         }
+        // A building with a road in front and none on it keeps its lot, or what is left of it.
+        let keeps = match retire {
+            None => true,
+            Some(built) => standing(lots, lot, blocks, built).is_some_and(|(at, b, road)| {
+                let open = ground.entry(b).or_insert_with(|| blocks.open_land(b, land));
+                let usable = [poly::ring(lots.outline(lot).iter().copied())];
+                if poly::total(&poly::subtract(&usable, open)) >= 1.0 {
+                    let parcel = [poly::ring(lots.parcel(lot).iter().copied())];
+                    let ring = (poly::intersect(&parcel, open).into_iter())
+                        .map(|mut a| a.swap_remove(0).into_iter().map(poly::to_point).collect())
+                        .find(|ring: &Vec<Point>| poly::contains(ring, at));
+                    changed |= ring.is_some_and(|ring| lots.clip(lot, ring, zones));
+                }
+                lots.road[lot as usize] = road;
+                lots.set_block(lot, blocks.rect(b));
+                true
+            }),
+        };
+        if keeps {
+            odd.push(poly::ring(lots.parcel(lot).iter().copied()));
+            continue;
+        }
+        lots.retire(lot);
+        changed = true;
     }
     if changed {
         // Reconstruction only preserves matching IDs. Once changed lots release their
         // cells, cut replacements by the current zone, not the retired site's grouping.
         plans = cut(lots);
     }
-    for (plan, br) in plans {
+    for (mut plan, br) in plans {
         let zoned = plan
             .cells
             .iter()
             .filter(|&&c| zones.zone(c) != Zone::None)
             .count();
-        if zoned > 0 && 2 * zoned >= plan.cells.len() {
+        if zoned > 0 && 2 * zoned >= plan.cells.len() && clip_beside(&mut plan, &odd) {
             changed |= lots.push(plan, br);
         }
     }
     changed
+}
+
+/// Whether a new lot is off the lots that stay. One a hair's breadth over a border is cut there.
+fn clip_beside(plan: &mut block::LotPlan, stay: &[poly::Ring]) -> bool {
+    let ring = [poly::ring(plan.outline.iter().copied())];
+    let shared = poly::total(&poly::intersect(&ring, stay));
+    if shared >= 1.0 {
+        return false;
+    }
+    if shared > 0.0 {
+        let left = poly::subtract(&ring, stay).into_iter();
+        let best = left.max_by(|a, b| poly::area(&a[0]).total_cmp(&poly::area(&b[0])));
+        let Some(mut best) = best else { return false };
+        plan.outline = (best.swap_remove(0).into_iter())
+            .map(poly::to_point)
+            .collect();
+    }
+    true
 }

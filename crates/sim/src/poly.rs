@@ -69,6 +69,12 @@ pub(crate) fn area(r: &[IntPoint]) -> f32 {
     (twice as f64 / 2.0 / (SCALE * SCALE)) as f32
 }
 
+/// Square metres in `areas`, holes left out.
+pub(crate) fn total(areas: &[Area]) -> f32 {
+    let one = |a: &Area| area(&a[0]) - a[1..].iter().map(|h| area(h)).sum::<f32>();
+    areas.iter().map(one).sum()
+}
+
 /// Length of the ring's edges, metres.
 pub(crate) fn perimeter(r: &[IntPoint]) -> f32 {
     let sum: f64 = (0..r.len())

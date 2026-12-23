@@ -6,6 +6,7 @@ import { h, setTip, tooltip } from './dom';
 import { dollars } from './figures';
 import { blocked, demolitionText } from './hints';
 import { iconSvg } from './icons';
+import { countBuildings, emptying } from './zone-words';
 
 /** What each step did, for "Undo: build road". */
 const ACTIONS: Record<StepKind, string> = {
@@ -30,6 +31,8 @@ const ACTIONS: Record<StepKind, string> = {
   high: 'place high school',
   stop: 'place bus stop',
   via: 'add bus route point',
+  zone: 'zone land',
+  unzone: 'unzone land',
 };
 
 type HistoryReply = Extract<FromWorker, { type: 'historyResult' | 'historyPreview' }>;
@@ -40,6 +43,8 @@ export interface HistoryDrawing {
     restore: Float32Array,
     ok: boolean,
     clearance?: Float32Array,
+    zones?: Float32Array,
+    closing?: Float32Array,
   ): void;
 }
 
@@ -49,13 +54,22 @@ export class HistoryButtons {
   private status: HistoryStatus | null = null;
   /** The button last pressed, for marking a refusal. */
   private pressed: HTMLButtonElement | null = null;
-  /** The button whose preview is shown, so a new status can ask again. */
-  private hovered: boolean | null = null;
+  /** The button under the pointer (true = redo) and the one with the keyboard's focus. A click
+   * takes the focus away again, but the pointer is still there. */
+  private pointer: boolean | null = null;
+  private focus: boolean | null = null;
   private revision = 0;
   private nextId = 0;
   private keyId: number | null = null;
-  private confirm: { redo: boolean; count: number } | null = null;
-  private losses = 0;
+  /** The losses the notice names, until the pointer or the city moves on: a press's answer, or
+   * the next step's when the button was just used and so its tip is away. */
+  private confirm: { redo: boolean; list: Float32Array; next?: boolean } | null = null;
+  private used = false;
+  /** What could be read when the pointer or a key went down, before that puts the tip away. */
+  private read: Float32Array | null = null;
+  /** The losses on show for the hovered button; null until the answer for this step is here. */
+  private shown: Float32Array | null = null;
+  private closing = 0;
   private readonly prompt = h('div', { class: 'tip history-confirm', role: 'alert', hidden: true });
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: HistoryDrawing;
@@ -79,8 +93,10 @@ export class HistoryButtons {
       this.redoButton,
     );
     document.body.append(this.prompt);
+    for (const event of ['pointerdown', 'keydown'])
+      addEventListener(event, () => (this.read = this.legible()), true);
     for (const event of ['pointermove', 'pointerdown', 'wheel', 'blur'])
-      addEventListener(event, () => this.cancelKey(), true);
+      addEventListener(event, (e) => this.movedOn(e), true);
     this.set(null);
   }
 
@@ -103,8 +119,29 @@ export class HistoryButtons {
     this.label(true, status?.redo ?? null, status?.redoCost ?? null, !!status?.redoAffordable);
   }
 
+  /** The button whose preview is shown, so a new status can ask again. */
+  private get hovered() {
+    return this.pointer ?? this.focus;
+  }
+
+  /** Asks again for the button on show: what it would do may have changed. */
   buildingsChanged() {
-    if (this.hovered !== null) this.preview(this.hovered);
+    if (this.hovered !== null) this.preview();
+  }
+
+  /** The losses whose number is on the page as text. */
+  private legible() {
+    if (this.confirm) return this.confirm.list;
+    const tip = document.getElementById('tip');
+    const says = this.shown?.[0] ? demolitionText(this.shown[0]) : '';
+    return says && tip && !tip.hidden && tip.textContent?.includes(says) ? this.shown : null;
+  }
+
+  /** Moving over or pressing the button that asked is how to confirm it, not a way out. */
+  private movedOn(e: Event) {
+    const asked = this.confirm && (this.confirm.redo ? this.redoButton : this.undoButton);
+    if (e.type === 'blur' ? e.target === window : !asked?.contains?.(e.target as Node))
+      this.cancelKey();
   }
 
   cancelKey() {
@@ -112,32 +149,53 @@ export class HistoryButtons {
     if (!this.confirm) return;
     this.prompt.hidden = true;
     this.confirm = null;
-    this.draw.setHistoryPreview(new Float32Array(), new Float32Array(), true);
+    this.preview();
   }
 
   receive(msg: HistoryReply) {
     if (msg.type === 'historyResult') {
       const button = this.nextId === msg.id ? this.pressed : null;
-      if (msg.ok) this.done();
-      else button?.classList.add('refused');
+      if (msg.ok) {
+        this.done();
+        // The next step may have the same name and price, so the status need not change.
+        this.cancelKey();
+      } else button?.classList.add('refused');
+      this.buildingsChanged();
       return;
     }
-    const count = msg.clearance?.[0] ?? 0;
+    const list = msg.clearance ?? new Float32Array();
+    const count = list[0] ?? 0;
     if (msg.keyId !== undefined) {
       if (msg.keyId !== this.keyId) return;
-      const reason = blocked({ clearance: count });
       // Pressing again asks again.
-      this.confirm = { redo: msg.redo, count: Math.max(count, 0) };
-      this.prompt.textContent = reason
-        ? `Cannot ${msg.redo ? 'redo' : 'undo'}. ${reason}.`
-        : `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
-      this.prompt.hidden = false;
+      this.ask({ redo: msg.redo, list });
     } else {
-      if (this.confirm || msg.revision !== this.revision || msg.redo !== this.hovered) return;
-      this.losses = count;
+      const waits = this.confirm && !this.confirm.next;
+      if (waits || msg.revision !== this.revision || msg.redo !== this.hovered) return;
+      this.shown = list;
+      this.closing = countBuildings(msg.closing);
       this.labels();
+      this.ask(this.used && count > 0 ? { redo: msg.redo, list, next: true } : null);
     }
-    this.draw.setHistoryPreview(msg.remove, msg.restore, msg.ok, msg.clearance);
+    this.draw.setHistoryPreview(
+      msg.remove,
+      msg.restore,
+      msg.ok,
+      msg.clearance,
+      msg.zones,
+      msg.closing,
+    );
+  }
+
+  private ask(confirm: HistoryButtons['confirm']) {
+    this.confirm = confirm;
+    this.prompt.hidden = !confirm;
+    if (!confirm) return;
+    const [count] = confirm.list;
+    const reason = blocked({ clearance: count });
+    this.prompt.textContent = reason
+      ? `Cannot ${confirm.redo ? 'redo' : 'undo'}. ${reason}.`
+      : `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
   }
 
   /** Ctrl+Z (Cmd+Z) undoes, with Shift it redoes; true if the key was one of those. */
@@ -145,30 +203,35 @@ export class HistoryButtons {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'z') return false;
     e.preventDefault?.();
     if (!e.repeat) {
-      const confirmed = this.confirm?.redo === !!e.shiftKey ? this.confirm.count : 0;
-      this.cancelKey();
-      this.press(!!e.shiftKey, confirmed);
+      this.press(!!e.shiftKey);
     }
     return true;
   }
 
-  private press(redo: boolean, confirmed?: number) {
+  private press(redo: boolean) {
+    const about = this.confirm ? this.confirm.redo : this.hovered;
+    const shown = (about === redo && this.read) || new Float32Array();
+    this.read = null;
+    this.used = this.hovered === redo;
+    this.cancelKey();
     const kind = redo ? this.status?.redo : this.status?.undo;
     if (!kind) return;
     const button = redo ? this.redoButton : this.undoButton;
     button.classList.remove('refused');
     this.pressed = button;
     const id = ++this.nextId;
-    this.keyId = confirmed !== undefined ? id : null;
-    this.send({ type: redo ? 'redo' : 'undo', id, confirmed });
+    this.keyId = id;
+    this.send({ type: redo ? 'redo' : 'undo', id, shown });
   }
 
-  private preview(redo: boolean | null) {
-    if (this.hovered !== redo) this.losses = 0;
-    this.hovered = redo;
+  /** Asks for the hovered button's preview, or hides it with none hovered. */
+  private preview() {
+    this.shown = null;
+    this.closing = 0;
     this.revision++;
-    if (redo === null) this.draw.setHistoryPreview(new Float32Array(), new Float32Array(), true);
-    else this.send({ type: 'previewHistory', redo, revision: this.revision });
+    if (this.hovered === null)
+      this.draw.setHistoryPreview(new Float32Array(), new Float32Array(), true);
+    else this.send({ type: 'previewHistory', redo: this.hovered, revision: this.revision });
   }
 
   private button(redo: boolean): HTMLButtonElement {
@@ -181,14 +244,19 @@ export class HistoryButtons {
     });
     b.innerHTML = iconSvg(redo ? 'redo' : 'undo');
     b.onclick = () => this.press(redo);
-    const show = () => this.preview(redo);
-    const hide = () => {
-      if (this.hovered === redo) this.preview(null);
+    const over = (by: 'pointer' | 'focus', on: boolean) => () => {
+      const was = this.hovered;
+      if (on) this[by] = redo;
+      else if (this[by] === redo) this[by] = null;
+      if (this.hovered === was) return;
+      this.used = false;
+      this.cancelKey();
+      this.preview();
     };
-    b.addEventListener('pointerenter', show);
-    b.addEventListener('focus', show);
-    b.addEventListener('pointerleave', hide);
-    b.addEventListener('blur', hide);
+    b.addEventListener('pointerenter', over('pointer', true));
+    b.addEventListener('focus', over('focus', true));
+    b.addEventListener('pointerleave', over('pointer', false));
+    b.addEventListener('blur', over('focus', false));
     return b;
   }
 
@@ -198,22 +266,28 @@ export class HistoryButtons {
     const name = redo ? 'Redo' : 'Undo';
     const key = redo ? 'Ctrl+Shift+Z' : 'Ctrl+Z';
     let label = `Nothing to ${name.toLowerCase()}`;
-    let tip = redo ? 'Edits you undo can be made again.' : 'Road and building edits you make.';
+    let tip = redo ? 'Edits you undo can be made again.' : 'Roads, zones and pieces you place.';
     if (kind) {
       label = `${name}: ${ACTIONS[kind]}`;
+      // Zoning never costs anything, so it goes without saying.
+      const free = kind === 'zone' || kind === 'unzone' ? '' : 'Costs nothing.';
       tip = !money
-        ? 'Costs nothing.'
+        ? free
         : redo
           ? `Costs ${dollars(money)}${affordable ? '.' : ', more than the city has.'}`
           : `Gives back ${dollars(money)}.`;
     }
     b.disabled = kind === null;
     // A disabled button may never hear the pointer leave, so its preview goes now.
-    if (b.disabled && this.hovered === redo) this.preview(null);
+    if (b.disabled && this.hovered === redo) {
+      this.pointer = this.focus = null;
+      this.preview();
+    }
     b.classList.toggle('short', redo && kind !== null && !affordable);
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
-    if (this.hovered === redo && this.losses)
-      tip += ` ${blocked({ clearance: this.losses }) || demolitionText(this.losses)}.`;
-    setTip(b, tooltip(label, tip, key));
+    const losses = (this.hovered === redo && this.shown?.[0]) || 0;
+    if (losses) tip += ` ${blocked({ clearance: losses }) || demolitionText(losses)}.`;
+    if (this.hovered === redo && this.closing) tip += ` ${emptying(this.closing)}`;
+    setTip(b, tooltip(label, tip.trim(), key));
   }
 }

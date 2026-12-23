@@ -50,7 +50,7 @@ test('Upgrade under Roads highlights the road under the cursor and a click sets 
   t.click(50, 3);
   assert.deepEqual(
     { ...t.messages.at(-1) },
-    { type: 'setRoadClass', x: 50, y: 3, class: RoadClass.Main },
+    { type: 'setRoadClass', id: t.messages.at(-1).id, x: 50, y: 3, class: RoadClass.Main },
   );
   assert.ok(pressed(t, 'upgrade-road'), 'the tool stays on for the next road');
 

@@ -1,0 +1,24 @@
+# Scripted: zoning undone and redone (ADR 0051): a drag, a street side with buildings on it, a deep block with its alleys and an unzoned block. The halfway save falls between steps.
+sim-game command log 1
+seed 11
+map 12 12
+1 roadgrid 0 0 1 0 120 2 2 street
+2 road 240 0 540 0 street
+2 road 540 0 540 240 street
+2 road 540 240 240 240 street
+3 zone block residential-low 60 60 180 60
+4 zone block commercial-low 60 180 180 180
+5 zone area industrial-low 0 -60 240 -10
+1500 zone side commercial-low 60 10
+1600 undo
+1700 redo
+1800 undo
+2000 zone block residential-low 340 100
+2100 undo
+2200 redo
+3000 zone block none 60 180
+3100 undo
+4600 undo
+4700 redo
+end 5500
+expect hash ee44f2a642e12f28 population 90 buildings 43 trips 8

@@ -2,10 +2,13 @@
 //! IDs: the other side of a corner, a dead end and the inside of a bend all matter.
 use super::World;
 use crate::block::{Rect, intersects};
-use crate::frontage::{kerb, street_band};
+use crate::building::Buildings;
+use crate::frontage::kerb;
 use crate::geometry::{Point, Shape};
+use crate::lot::LotId;
+use crate::lot::clearance::{Streets, drawn_bands};
 use crate::poly::{self, Ring};
-use crate::road::RoadClass;
+use crate::road::{RoadClass, RoadNetwork};
 use crate::snap::Plan;
 use crate::zone::{ZONE_CELL, Zone};
 
@@ -13,12 +16,15 @@ use crate::zone::{ZONE_CELL, Zone};
 pub(super) struct Clearance(Vec<(Rect, Ring)>);
 
 impl Clearance {
-    pub(super) fn add(&mut self, shape: Shape, from: RoadClass, to: RoadClass) {
+    pub(super) fn add(
+        &mut self,
+        roads: &RoadNetwork,
+        shape: Shape,
+        from: RoadClass,
+        to: RoadClass,
+    ) {
         if kerb(to) > kerb(from) {
-            for (_, a, _, b) in shape.segments() {
-                let ring = street_band(a, b, kerb(to));
-                self.0.push((poly::bounds(&ring), ring));
-            }
+            self.0.extend(drawn_bands(roads, shape, kerb(to)));
         }
     }
 
@@ -38,10 +44,35 @@ impl Clearance {
         })
     }
 
-    pub(super) fn clear(&self, w: &mut World) {
-        if !self.0.is_empty() {
+    pub(super) fn clear(&self, w: &mut World, only_class: bool) {
+        if self.0.is_empty() {
+            return;
+        }
+        if !only_class {
+            w.clear_for_recut(|ring| self.hits(ring));
+        } else {
             w.clear_buildings(|ring| self.hits(ring));
         }
+    }
+}
+
+impl Buildings {
+    /// The middle of a lot's building, if it has one and no road lies on it.
+    pub(crate) fn clear_of(&self, roads: &RoadNetwork) -> impl Fn(LotId) -> Option<Point> {
+        let streets = Streets::drawn(roads);
+        move |lot| {
+            let ring = self.footprint(self.on_lot(lot)?);
+            self.middle(lot).filter(|_| !streets.on(ring))
+        }
+    }
+
+    pub(super) fn middle(&self, lot: LotId) -> Option<Point> {
+        let ring = self.footprint(self.on_lot(lot)?);
+        let n = ring.len() as f32;
+        Some((
+            ring.iter().map(|p| p.0).sum::<f32>() / n,
+            ring.iter().map(|p| p.1).sum::<f32>() / n,
+        ))
     }
 }
 
@@ -84,14 +115,19 @@ impl World {
     pub(super) fn widening(&self, plan: &Plan) -> Clearance {
         let mut width = Clearance::default();
         for &(r, to) in &plan.reclass {
-            width.add(self.roads.shape(r), self.roads.road_class(r), to);
+            width.add(
+                &self.roads,
+                self.roads.shape(r),
+                self.roads.road_class(r),
+                to,
+            );
         }
         width
     }
 
     /// Two coordinates for a click; otherwise a guided draft request. The code of
-    /// a placed piece in the way (negative; `sites`), or the count of buildings lost to a
-    /// widening; then `[n,x,y,...]` per footprint. Empty for no change on the ground.
+    /// a placed piece in the way (negative; `sites`), or the count of buildings lost to
+    /// the road; then `[n,x,y,...]` per footprint. Empty for no change on the ground.
     pub fn write_clearance(&self, raw: &[f32], class: RoadClass, out: &mut Vec<f32>) {
         out.clear();
         if !self.allows_road(class) {
@@ -111,20 +147,24 @@ impl World {
             return;
         };
         self.in_the_way(&plan, class).write(out);
-        if plan.reclass.is_empty() || !out.is_empty() {
+        if !out.is_empty() {
             return;
         }
         let width = self.widening(&plan);
-        let recut = self.preview_recut(&plan, class);
+        let recut = self.preview_recut(std::slice::from_ref(&plan), class);
         if !width.0.is_empty() || recut.is_some() {
-            self.write_losses(|ring| width.hits(ring), recut.as_ref(), out);
+            self.write_losses(
+                |ring| width.hits(ring),
+                |l| recut.as_ref().is_some_and(|lost| lost.contains(&l)),
+                out,
+            );
         }
     }
 
     pub(super) fn write_losses(
         &self,
         hits: impl Fn(&[Point]) -> bool,
-        recut: Option<&crate::lot::Lots>,
+        lost: impl Fn(LotId) -> bool,
         out: &mut Vec<f32>,
     ) {
         for b in self.buildings.active_buildings() {
@@ -133,7 +173,7 @@ impl World {
                 continue;
             }
             let ring = self.buildings.footprint(b);
-            if hits(ring) || recut.is_some_and(|lots| !lots.active[lot as usize]) {
+            if hits(ring) || lost(lot) {
                 if out.is_empty() {
                     out.push(0.);
                 }

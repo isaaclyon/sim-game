@@ -16,6 +16,10 @@ function show(t, history) {
   });
 }
 
+/** A clearance list of `n` buildings. */
+const losses = (n) =>
+  new Float32Array([n, ...Array.from({ length: n }, (_, i) => [3, i, 0, i, 9, i + 1, 0]).flat()]);
+
 const NONE = { undo: null, redo: null, undoRefund: null, redoCost: null, redoAffordable: false };
 
 test('the undo and redo buttons name the step and its money (ADR 0051)', async () => {
@@ -126,7 +130,7 @@ test('a refused undo is marked, and hovering previews what would change', async 
   assert.equal(asks(), asked, 'a later step does not preview without a hover');
 });
 
-test('a destructive shortcut needs the same count twice, and moving cancels', async () => {
+test('a destructive shortcut needs its list seen, and moving cancels', async () => {
   const t = await tools();
   show(t, { ...NONE, redo: 'class', redoAffordable: true, redoCost: 200 });
   const press = () => {
@@ -142,16 +146,16 @@ test('a destructive shortcut needs the same count twice, and moving cancels', as
       ok: true,
       remove: new Float32Array(),
       restore: new Float32Array(),
-      clearance: new Float32Array([count]),
+      clearance: losses(count),
     });
-  assert.equal(press().confirmed, 0);
+  assert.equal(press().shown.length, 0);
   warn(1, 2);
-  assert.equal(press().confirmed, 2);
+  assert.deepEqual(press().shown, losses(2));
   warn(2, 3);
   t.event('pointermove');
-  assert.equal(press().confirmed, 0);
+  assert.equal(press().shown.length, 0);
   warn(3, 3);
-  assert.equal(press().confirmed, 3);
+  assert.deepEqual(press().shown, losses(3));
   t.elements.redo.events.pointerenter();
   const { revision } = last(t, 'previewHistory');
   t.reply({
@@ -161,9 +165,122 @@ test('a destructive shortcut needs the same count twice, and moving cancels', as
     ok: true,
     remove: new Float32Array(),
     restore: new Float32Array(),
-    clearance: new Float32Array([3]),
+    clearance: losses(3),
   });
   assert.match(t.elements.redo.getAttribute('data-tip'), /Demolishes 3 buildings/);
+});
+
+test('steps in a row from one spot each show what they would demolish', async () => {
+  const t = await tools();
+  const status = { ...NONE, undo: 'zone', undoRefund: 0 };
+  const { undo } = t.elements;
+  const asks = () => t.messages.filter((m) => m.type === 'previewHistory').length;
+  const answer = (n) =>
+    t.reply({
+      type: 'historyPreview',
+      revision: last(t, 'previewHistory').revision,
+      redo: false,
+      ok: true,
+      remove: new Float32Array(),
+      restore: new Float32Array(),
+      clearance: n ? losses(n) : new Float32Array(),
+    });
+  show(t, status);
+  undo.events.pointerenter();
+  answer(0);
+  assert.doesNotMatch(undo.getAttribute('data-tip'), /Costs/, 'zoning is always free');
+  // A click takes the focus and `main.ts` gives it back; the pointer never left.
+  undo.events.focus();
+  t.pressId('undo');
+  undo.events.blur();
+  const before = asks();
+  t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+  show(t, status);
+  assert.equal(asks(), before + 1, 'the next step is asked about, though it reads the same');
+
+  // Clicked before the answer: nothing has been shown, so nothing counts as shown.
+  t.pressId('undo');
+  assert.equal(last(t, 'undo').shown.length, 0);
+  t.reply({
+    type: 'historyPreview',
+    keyId: last(t, 'undo').id,
+    revision: 0,
+    redo: false,
+    ok: true,
+    remove: new Float32Array(),
+    restore: new Float32Array(),
+    clearance: losses(18),
+  });
+  const notice = t.document.querySelector('.history-confirm');
+  assert.equal(notice.textContent, 'Press again to demolish 18 buildings.');
+  t.pressId('undo');
+  assert.deepEqual(last(t, 'undo').shown, losses(18));
+
+  t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+  answer(2);
+  assert.match(undo.getAttribute('data-tip'), /Demolishes 2 buildings/);
+  t.key('z', { ctrlKey: true });
+  assert.deepEqual(last(t, 'undo').shown, losses(2), 'the shortcut sees the hover too');
+});
+
+test('after a click or a shortcut the next count stays readable, its tip being away', async () => {
+  for (const use of [(t) => t.pressId('undo'), (t) => t.key('z', { ctrlKey: true })]) {
+    const t = await tools();
+    const { undo } = t.elements;
+    const notice = () => t.document.querySelector('.history-confirm');
+    const answer = (n) =>
+      t.reply({
+        type: 'historyPreview',
+        revision: last(t, 'previewHistory').revision,
+        redo: false,
+        ok: true,
+        remove: new Float32Array(),
+        restore: new Float32Array(),
+        clearance: losses(n),
+      });
+    show(t, { ...NONE, undo: 'zone', undoRefund: 0 });
+    undo.events.pointerenter();
+    answer(0);
+    use(t);
+    // A list that comes while the tip is away was never read: it must not be demolished yet.
+    t.document.getElementById('tip').hidden = true;
+    t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+    answer(18);
+    assert.equal(notice().hidden, false);
+    assert.equal(notice().textContent, 'Press again to demolish 18 buildings.');
+    use(t);
+    assert.deepEqual(last(t, 'undo').shown, losses(18), 'read, so it may go');
+
+    t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+    answer(4);
+    undo.events.pointerleave();
+    assert.equal(notice().hidden, true, 'gone with the pointer');
+    use(t);
+    assert.equal(last(t, 'undo').shown.length, 0, 'and no longer counts as read');
+  }
+});
+
+test('undoing a zone says which buildings will empty, and needs no second press', async () => {
+  const t = await tools();
+  show(t, { ...NONE, undo: 'zone', undoRefund: 0 });
+  assert.equal(t.elements.undo.attributes['aria-label'], 'Undo: zone land');
+  t.elements.undo.events.pointerenter();
+  t.reply({
+    type: 'historyPreview',
+    revision: last(t, 'previewHistory').revision,
+    redo: false,
+    ok: true,
+    remove: new Float32Array(),
+    restore: new Float32Array(),
+    zones: new Float32Array([0, 0, 8, 8, 0]),
+    closing: new Float32Array([6, 3, 0, 0, 4, 0, 4, 4, 6, 3, 9, 0, 13, 0, 13, 4]),
+    clearance: new Float32Array(),
+  });
+  assert.match(t.elements.undo.getAttribute('data-tip'), /2 buildings will empty and close\./);
+  t.key('z', { ctrlKey: true });
+  t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+  show(t, { ...NONE, undo: 'unzone', undoRefund: 0 });
+  assert.equal(t.elements.undo.attributes['aria-label'], 'Undo: unzone land');
 });
 
 test('a redo a placed piece stops says so on hover and on the shortcut (ADR 0085)', async () => {
@@ -184,7 +301,7 @@ test('a redo a placed piece stops says so on hover and on the shortcut (ADR 0085
   for (let i = 0; i < 2; i++) {
     t.key('Z', { metaKey: true, shiftKey: true });
     const asked = last(t, 'redo');
-    assert.equal(asked.confirmed, 0, 'pressing again asks again');
+    assert.ok(asked, 'pressing again asks again');
     t.reply({ ...answer, revision: 0, keyId: asked.id });
     const notice = t.document.querySelector('.history-confirm');
     assert.equal(notice.textContent, 'Cannot redo. A school is in the way.');

@@ -232,7 +232,7 @@ impl Blocks {
 
     /// Block `i`'s land off the roads: its outline without road strips, the blocks inside
     /// it and the river.
-    fn land(&self, i: usize, roads: &[RoadId], ground: &Land) -> Vec<Ring> {
+    pub(super) fn land(&self, i: usize, roads: &[RoadId], ground: &Land) -> Vec<Ring> {
         let outline = poly::ring(self.outline(i).iter().copied());
         let mut clip: Vec<Ring> = self
             .nested(i)

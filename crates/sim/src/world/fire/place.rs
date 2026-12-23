@@ -125,9 +125,10 @@ impl World {
         let Some(r) = self.ruin_at(x, y) else {
             return false;
         };
-        self.fire.ruin_lot.remove(r);
+        let lot = self.fire.ruin_lot.remove(r);
         self.fire.ruin_until.remove(r);
         self.fire.bump();
+        self.heal_lots(&[lot]);
         true
     }
 

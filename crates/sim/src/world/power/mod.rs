@@ -262,21 +262,36 @@ impl World {
     /// Removes every standing building whose footprint `hit` says is in the way, as a road
     /// edit does. The caller's command then reconciles closures and residents.
     pub(in crate::world) fn clear_buildings(&mut self, hit: impl Fn(&[Point]) -> bool) {
+        let emptied = self.clear_for_recut(hit);
+        if !emptied.is_empty() {
+            self.heal_lots(&emptied);
+        }
+    }
+
+    /// A new road will recut the block itself, so no vacancy recut is needed for it.
+    pub(in crate::world) fn clear_for_recut(
+        &mut self,
+        hit: impl Fn(&[Point]) -> bool,
+    ) -> Vec<LotId> {
         let doomed: Vec<BuildingId> = self
             .buildings
             .active_buildings()
             .filter(|&b| hit(self.buildings.footprint(b)))
             .collect();
+        let mut emptied = Vec::new();
         for b in doomed {
-            self.buildings.remove(
+            if self.buildings.remove(
                 b,
                 &self.lots,
                 &self.zones,
                 self.totals.tick,
                 self.cfg.dt,
                 self.cfg.seed,
-            );
+            ) {
+                emptied.push(self.buildings.lot[b as usize]);
+            }
         }
+        emptied
     }
 
     /// Whether a utility or public space stands on the lot, so nothing new is built there.
