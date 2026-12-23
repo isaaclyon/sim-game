@@ -30,13 +30,16 @@ impl World {
 
     /// Writes `[n, x0, y0, …]` per record that undo (or `redo`) would remove and restore: a
     /// road's centreline samples, a plant's, pump's, tower's or station's closed outline, or a
-    /// line's two ends. Returns whether it would succeed now. Changes nothing.
+    /// line's two ends. `clearance` gives current losses as in `write_clearance` (0079).
+    /// Returns whether it would succeed now. Changes nothing.
     pub fn write_history_preview(
         &self,
         redo: bool,
         remove: &mut Vec<f32>,
         restore: &mut Vec<f32>,
+        clearance: &mut Vec<f32>,
     ) -> bool {
+        clearance.clear();
         remove.clear();
         restore.clear();
         let step = if redo {
@@ -57,7 +60,7 @@ impl World {
                 write_record(r, out);
             }
         }
-        self.step_fits(gone, back) && (!redo || self.can_afford(step.cost))
+        (!redo || self.can_afford(step.cost)) && self.step_fits(gone, back, Some(clearance))
     }
 }
 

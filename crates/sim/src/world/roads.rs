@@ -6,7 +6,7 @@ use crate::block::{self, Rect};
 use crate::geometry::Shape;
 use crate::guide;
 use crate::land::Refusal;
-use crate::road::{RoadClass, RoadId};
+use crate::road::{NodeId, RoadClass, RoadId};
 use crate::snap;
 
 impl World {
@@ -131,6 +131,7 @@ impl World {
             width.clear(self);
         }
         self.treasury.balance -= cost;
+        let existing = self.roads.two_road_nodes();
         let mut split = Vec::new();
         let mut rect: Option<Rect> = None;
         for plan in plans {
@@ -138,7 +139,7 @@ impl World {
             rect = Some(rect.map_or(r, |q| block::union(q, r)));
         }
         let rect = rect.expect("at least one plan");
-        split.extend(self.join_straight_roads());
+        split.extend(self.join_straight_roads(&existing));
         self.sync_roads();
         self.remove_cars_using(&split);
         if only_class {
@@ -170,7 +171,11 @@ impl World {
         for &(r, to) in &plan.reclass {
             roads.set_class(r, to);
         }
+        let existing = self.roads.two_road_nodes();
         for n in roads.two_road_nodes() {
+            if existing.binary_search(&n).is_ok() {
+                continue;
+            }
             if let Some(j) = roads.join_straight(n) {
                 lots.remap(j.removed, j.kept);
             }
@@ -239,8 +244,9 @@ impl World {
         let Some(road) = snap::bulldoze_target(&self.roads, x, y) else {
             return false;
         };
+        let existing = self.roads.two_road_nodes();
         self.roads.remove_road(road);
-        let mut changed = self.join_straight_roads();
+        let mut changed = self.join_straight_roads(&existing);
         changed.push(road);
         self.remove_cars_using(&changed);
         self.sync_roads();
@@ -248,11 +254,15 @@ impl World {
         true
     }
 
-    /// Joins every pair of straight roads meeting end to end in a line (ADR 0040). Their lots
+    /// Join newly formed straight pairs (0040). Keep old nodes even once both roads
+    /// have the same width: merging changes the parcel cut (0079). Their lots
     /// move to the kept road. Returns the roads changed, whose cars the caller removes.
-    pub(super) fn join_straight_roads(&mut self) -> Vec<RoadId> {
+    pub(super) fn join_straight_roads(&mut self, existing: &[NodeId]) -> Vec<RoadId> {
         let mut changed = Vec::new();
         for n in self.roads.two_road_nodes() {
+            if existing.binary_search(&n).is_ok() {
+                continue;
+            }
             let Some(j) = self.roads.join_straight(n) else {
                 continue;
             };

@@ -74,12 +74,15 @@ export function blocked(quote: Quote) {
   return piece ? `A ${piece} is in the way` : '';
 }
 
+export const demolitionText = (gone: number) =>
+  gone > 0 ? `Demolishes ${gone} building${gone === 1 ? '' : 's'}` : '';
+
 /** Changes worth a warning diamond even when the road can be built. */
 export function roadWarning(quote: Quote) {
   const gone = quote?.clearance ?? 0;
   const n = quote?.cutOff ?? 0;
   return [
-    gone > 0 ? `Demolishes ${gone} building${gone === 1 ? '' : 's'}` : '',
+    demolitionText(gone),
     n ? `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car` : '',
   ]
     .filter(Boolean)

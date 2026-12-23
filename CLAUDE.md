@@ -221,7 +221,9 @@ report a small bug than wait for a polished one.
   step kinds undo and redo would take (null = none), `undoRefund`, `redoCost` and
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
   `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station outline or line's two
-  ends, plus `ok`; read-only, echoing the revision.
+  ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
+  Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
+  with `keyId` instead of applying a different positive demolition count (ADR 0079).
 - Citizen inspection: `inspect` names a car or walker by its agent snapshot index; the worker maps it once
   to a citizen and answers `citizen` for that one citizen only, at once and after every frame
   and edit while selected (ADR 0022). Read-only, not hashed; names are derived from the seed and

@@ -60,20 +60,73 @@ impl World {
     }
 
     /// Whether removing `remove` and restoring `restore` would succeed now. Changes nothing.
-    pub(in crate::world) fn step_fits(&self, remove: &[Record], restore: &[Record]) -> bool {
+    pub(super) fn step_fits(
+        &self,
+        remove: &[Record],
+        restore: &[Record],
+        preview: Option<&mut Vec<f32>>,
+    ) -> bool {
         let Some(going) = self.find_pieces(remove) else {
             return false;
         };
         let mut net = self.roads.clone();
-        roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {}).is_some()
-            && roads::widths(remove, restore).0.blocked(self).is_none()
-            && self.pieces_fit(&net, &going, restore)
+        if roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {}).is_none()
+            || !self.pieces_fit(&net, &going, restore)
+        {
+            return false;
+        }
+        let (width, only_class) = roads::widths(remove, restore);
+        if width.blocked(self).is_some() {
+            return false;
+        }
+        if let Some(out) = preview {
+            let recut = roads::area(remove, restore)
+                .filter(|_| !only_class && !self.lots.is_empty())
+                .map(|rect| {
+                    net.rebuild_adjacency();
+                    let mut lots = self.lots.clone();
+                    crate::world::zoning::recut(
+                        &mut lots,
+                        &crate::block::Blocks::find(&net),
+                        &self.zones,
+                        &self.land,
+                        self.cfg.seed,
+                        Scope::Near(rect),
+                        true,
+                    );
+                    lots
+                });
+            let sites: Vec<_> = restore
+                .iter()
+                .copied()
+                .filter_map(super::pieces::footprint)
+                .collect();
+            let lines: Vec<_> = restore
+                .iter()
+                .filter_map(|r| match *r {
+                    Record::Line { a, b } => Some((a, b)),
+                    _ => None,
+                })
+                .collect();
+            self.write_losses(
+                |ring| {
+                    width.hits(ring)
+                        || sites.iter().any(|site| site.hits_ring(ring))
+                        || lines
+                            .iter()
+                            .any(|&(a, b)| crate::power::segment_hits_ring(a, b, ring))
+                },
+                recut.as_ref(),
+                out,
+            );
+        }
+        true
     }
 
     /// Removes `remove` and restores `restore`, then tidies up as the edits that placed them
     /// do. Refused, changing nothing, unless `step_fits`.
     fn replay_step(&mut self, remove: &[Record], restore: &[Record]) -> bool {
-        if !self.step_fits(remove, restore) {
+        if !self.step_fits(remove, restore, None) {
             return false;
         }
         let pieces = self.find_pieces(remove).expect("checked by step_fits");
@@ -94,7 +147,8 @@ impl World {
             )
             .expect("checked by step_fits");
             changed.extend(removed);
-            changed.extend(self.join_straight_roads());
+            // The records already include joins. Joining again would erase an old
+            // two-road node when undoing a side street built there (0079).
             self.sync_roads();
             self.remove_cars_using(&changed);
             if only_class {

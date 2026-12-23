@@ -21,7 +21,7 @@ impl Clearance {
         }
     }
 
-    fn hits(&self, points: &[Point]) -> bool {
+    pub(super) fn hits(&self, points: &[Point]) -> bool {
         let rect = points
             .iter()
             .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, &(x, y)| {
@@ -119,20 +119,24 @@ impl World {
             return;
         }
         let recut = self.preview_recut(&plan, class);
-        if width.0.is_empty() && recut.is_none() {
-            return;
+        if !width.0.is_empty() || recut.is_some() {
+            self.write_losses(|ring| width.hits(ring), recut.as_ref(), out);
         }
+    }
+
+    pub(super) fn write_losses(
+        &self,
+        hits: impl Fn(&[Point]) -> bool,
+        recut: Option<&crate::lot::Lots>,
+        out: &mut Vec<f32>,
+    ) {
         for b in self.buildings.active_buildings() {
             let lot = self.buildings.lot[b as usize];
             if lot == crate::building::NO_LOT {
                 continue;
             }
             let ring = self.buildings.footprint(b);
-            if width.hits(ring)
-                || recut
-                    .as_ref()
-                    .is_some_and(|lots| !lots.active[lot as usize])
-            {
+            if hits(ring) || recut.is_some_and(|lots| !lots.active[lot as usize]) {
                 if out.is_empty() {
                     out.push(0.);
                 }

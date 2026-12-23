@@ -57,6 +57,7 @@ export type Ground = { x: number; z: number };
 
 export class ToolPreview {
   readonly demolition = new Demolition();
+  private readonly historyLoss = new Demolition();
   readonly group = new THREE.Group();
   readonly line: THREE.Line;
   readonly ribbon: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -146,6 +147,7 @@ export class ToolPreview {
       this.reclass,
       this.cutOff,
       this.demolition,
+      this.historyLoss,
       this.arrows,
       this.historyRemove,
       this.historyRestore,
@@ -320,10 +322,8 @@ export class ToolPreview {
     this.setPath([...segment], ok ? PREVIEW_COLOR : PREVIEW_REFUSED_COLOR, roadClass);
   }
 
-  /** What undo or redo would change: `remove` and `restore` are `[n, x0, y0, …]` per record,
-   * drawn road-wide in red and blue; blue turns red too when `ok` is false, as it would be
-   * refused. Empty lists hide them. */
-  setHistory(remove: Float32Array, restore: Float32Array, ok: boolean) {
+  setHistory(remove: Float32Array, restore: Float32Array, ok: boolean, clearance?: Float32Array) {
+    this.historyLoss.show(clearance);
     const pieces = (xy: Float32Array) => {
       const out: number[] = [];
       for (let i = 0; i < xy.length; i += 1 + 2 * xy[i])

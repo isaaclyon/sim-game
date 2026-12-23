@@ -1,4 +1,5 @@
 //! Wider roads take ground up to their sidewalks (ADR 0079).
+mod joins;
 use super::*;
 use crate::frontage::kerb;
 use crate::geometry::{Point, dist, lerp, project};
@@ -90,6 +91,17 @@ fn upgrade(w: &mut World, raw: &[f32], class: RoadClass) -> usize {
     actual[0] as usize
 }
 
+fn compare_history(w: &World, redo: bool) {
+    let mut click = Vec::new();
+    w.write_clearance(&[120., 60.], RoadClass::Main, &mut click);
+    assert!(!click.is_empty());
+    let mut preview = Vec::new();
+    let hash = w.state_hash();
+    assert!(w.write_history_preview(redo, &mut Vec::new(), &mut Vec::new(), &mut preview));
+    assert_eq!(preview, click);
+    assert_eq!(w.state_hash(), hash);
+}
+
 #[test]
 fn click_and_draw_clear_both_sides_keep_roomy_yards_and_regrow_clear() {
     let mut w = town(RoadNetwork::generate_lattice(3, 3, 120.));
@@ -118,11 +130,13 @@ fn click_and_draw_clear_both_sides_keep_roomy_yards_and_regrow_clear() {
         assert_eq!(city.treasury.balance, funds);
         grow(city);
         assert!(standing(city).len() > narrow.len());
+        compare_history(city, true);
         assert!(city.apply(Command::Redo));
         check(city, 120., 60.);
         assert_eq!(standing(city), narrow);
         assert_eq!(upgrade(city, &[120., 60.], RoadClass::Street), 0);
         grow(city);
+        compare_history(city, false);
         assert!(city.apply(Command::Undo)); // back to wide
         check(city, 120., 60.);
         assert!(city.apply(Command::Redo));
@@ -350,7 +364,7 @@ fn opening_an_already_wide_city_or_editing_elsewhere_never_clears_old_overlaps()
 }
 
 #[test]
-fn joining_a_main_road_and_splitting_it_again_keeps_every_house_that_fits() {
+fn widening_up_to_a_main_road_keeps_every_house_that_fits() {
     let mut w = town(RoadNetwork::default());
     for (ax, ay, bx, by, class) in [
         (0., 0., 120., 0., RoadClass::Street),
@@ -386,12 +400,12 @@ fn joining_a_main_road_and_splitting_it_again_keeps_every_house_that_fits() {
     assert_eq!(upgrade(&mut w, &[60., 0.], RoadClass::Main), 0);
     assert_ne!(w.lots.outline(l), outline);
     check(&w, 60., 0.);
-    assert_eq!(w.roads.road_count(), 4);
+    assert_eq!(w.roads.road_count(), 5);
     assert!(w.apply(Command::Undo));
     assert_eq!(w.roads.road_count(), 5);
     assert_eq!(w.lots.outline(l), outline);
     assert!(w.apply(Command::Redo));
-    assert_eq!(w.roads.road_count(), 4);
+    assert_eq!(w.roads.road_count(), 5);
     assert_eq!(standing(&w), before);
     assert!(
         w.lots

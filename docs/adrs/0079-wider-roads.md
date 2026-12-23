@@ -4,6 +4,8 @@
 - Date: 2026-12-22
 - Supersedes: keeping every building on a class change in [0048](0048-drawing-over-roads-changes-their-class.md)
   and unrestricted upgrades past placed buildings in [0050](0050-click-to-change-road-class.md).
+  Also supersedes joining old pairs in [0040](0040-straight-joins.md) and running a second
+  join pass over restored records in [0051](0051-road-edit-history-revised.md).
 
 ## Context
 
@@ -18,7 +20,12 @@ Recutting whole blocks to a different width would evict even buildings with ampl
   building footprints. Use `frontage::kerb` for each road's half-width including sidewalk.
   Mask cells with centres under roads. The largest single piece without holes is buildable.
   Rebuild this view on load without touching standing buildings. A change of width alone
-  does not recut parcels, even if straight roads join.
+  does not recut parcels.
+- Join only newly formed two-road nodes after a build or bulldoze. An existing pair can
+  become the same class, but joining it might move a kerb on a slight bend, or change the
+  parcel cut even on a straight. Keep this pass-through node and its snap point. Extending
+  a road can still join the extension. Undo and redo replay the recorded joins directly:
+  a further join pass could erase the old node when undoing a side street.
 - Only widening clears existing footprints. Test for positive area in common, including
   beside other roads at junctions. Remove through ordinary demolition (0045); refuse the
   whole edit instead if a school, station, power or water site is hit. Bus stops follow the
@@ -27,7 +34,9 @@ Recutting whole blocks to a different width would evict even buildings with ampl
   of site blocking the widening. A draft adding legs as well previews their normal lot
   retirements on scratch roads and lots. Charges and upkeep are unchanged.
 - Undo refunds the edit, redo charges again (0051). Narrowing exposes the underlying paint again, not the
-  buildings lost. Widening again checks what stands there now.
+  buildings lost. Widening again checks what stands there now. Hover or focus shows
+  today's demolition count and footprints. A destructive keyboard shortcut takes a second
+  press, checked against the current count in the same worker turn as the edit.
 
 ## Consequences
 

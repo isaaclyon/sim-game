@@ -4,6 +4,7 @@
 import type { FromWorker, HistoryStatus, StepKind, ToWorker } from '../protocol';
 import { h, setTip, tooltip } from './dom';
 import { dollars } from './figures';
+import { demolitionText } from './hints';
 import { iconSvg } from './icons';
 
 /** What each step did, for "Undo: build road". */
@@ -33,7 +34,12 @@ const ACTIONS: Record<StepKind, string> = {
 type HistoryReply = Extract<FromWorker, { type: 'historyResult' | 'historyPreview' }>;
 
 export interface HistoryDrawing {
-  setHistoryPreview(remove: Float32Array, restore: Float32Array, ok: boolean): void;
+  setHistoryPreview(
+    remove: Float32Array,
+    restore: Float32Array,
+    ok: boolean,
+    clearance?: Float32Array,
+  ): void;
 }
 
 export class HistoryButtons {
@@ -46,6 +52,10 @@ export class HistoryButtons {
   private hovered: boolean | null = null;
   private revision = 0;
   private nextId = 0;
+  private keyId: number | null = null;
+  private confirm: { redo: boolean; count: number } | null = null;
+  private losses = 0;
+  private readonly prompt = h('div', { class: 'tip history-confirm', role: 'alert', hidden: true });
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: HistoryDrawing;
   private readonly done: () => void;
@@ -67,6 +77,9 @@ export class HistoryButtons {
       this.undoButton,
       this.redoButton,
     );
+    document.body.append(this.prompt);
+    for (const event of ['pointermove', 'pointerdown', 'wheel', 'blur'])
+      addEventListener(event, () => this.cancelKey(), true);
     this.set(null);
   }
 
@@ -74,11 +87,31 @@ export class HistoryButtons {
   set(status: HistoryStatus | null) {
     const was = this.status;
     this.status = status;
-    this.label(false, status?.undo ?? null, status?.undoRefund ?? null, true);
-    this.label(true, status?.redo ?? null, status?.redoCost ?? null, !!status?.redoAffordable);
     const same = (a: HistoryStatus | null, b: HistoryStatus | null) =>
       JSON.stringify(a) === JSON.stringify(b);
-    if (this.hovered !== null && !same(was, status)) this.preview(this.hovered);
+    this.labels();
+    if (!same(was, status)) {
+      this.cancelKey();
+      this.buildingsChanged();
+    }
+  }
+
+  private labels() {
+    const status = this.status;
+    this.label(false, status?.undo ?? null, status?.undoRefund ?? null, true);
+    this.label(true, status?.redo ?? null, status?.redoCost ?? null, !!status?.redoAffordable);
+  }
+
+  buildingsChanged() {
+    if (this.hovered !== null) this.preview(this.hovered);
+  }
+
+  cancelKey() {
+    this.keyId = null;
+    if (!this.confirm) return;
+    this.prompt.hidden = true;
+    this.confirm = null;
+    this.draw.setHistoryPreview(new Float32Array(), new Float32Array(), true);
   }
 
   receive(msg: HistoryReply) {
@@ -88,28 +121,45 @@ export class HistoryButtons {
       else button?.classList.add('refused');
       return;
     }
-    if (msg.revision !== this.revision || msg.redo !== this.hovered) return;
-    this.draw.setHistoryPreview(msg.remove, msg.restore, msg.ok);
+    const count = msg.clearance?.[0] ?? 0;
+    if (msg.keyId !== undefined) {
+      if (msg.keyId !== this.keyId) return;
+      this.confirm = { redo: msg.redo, count };
+      this.prompt.textContent = `Press again to demolish ${count} building${count === 1 ? '' : 's'}.`;
+      this.prompt.hidden = false;
+    } else {
+      if (this.confirm || msg.revision !== this.revision || msg.redo !== this.hovered) return;
+      this.losses = count;
+      this.labels();
+    }
+    this.draw.setHistoryPreview(msg.remove, msg.restore, msg.ok, msg.clearance);
   }
 
   /** Ctrl+Z (Cmd+Z) undoes, with Shift it redoes; true if the key was one of those. */
   key(e: KeyboardEvent): boolean {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'z') return false;
     e.preventDefault?.();
-    this.press(e.shiftKey);
+    if (!e.repeat) {
+      const confirmed = this.confirm?.redo === !!e.shiftKey ? this.confirm.count : 0;
+      this.cancelKey();
+      this.press(!!e.shiftKey, confirmed);
+    }
     return true;
   }
 
-  private press(redo: boolean) {
+  private press(redo: boolean, confirmed?: number) {
     const kind = redo ? this.status?.redo : this.status?.undo;
     if (!kind) return;
     const button = redo ? this.redoButton : this.undoButton;
     button.classList.remove('refused');
     this.pressed = button;
-    this.send({ type: redo ? 'redo' : 'undo', id: ++this.nextId });
+    const id = ++this.nextId;
+    this.keyId = confirmed !== undefined ? id : null;
+    this.send({ type: redo ? 'redo' : 'undo', id, confirmed });
   }
 
   private preview(redo: boolean | null) {
+    if (this.hovered !== redo) this.losses = 0;
     this.hovered = redo;
     this.revision++;
     if (redo === null) this.draw.setHistoryPreview(new Float32Array(), new Float32Array(), true);
@@ -157,6 +207,7 @@ export class HistoryButtons {
     if (b.disabled && this.hovered === redo) this.preview(null);
     b.classList.toggle('short', redo && kind !== null && !affordable);
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
+    if (this.hovered === redo && this.losses) tip += ` ${demolitionText(this.losses)}.`;
     setTip(b, tooltip(label, tip, key));
   }
 }

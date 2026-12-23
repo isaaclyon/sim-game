@@ -289,7 +289,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     showPoint(x, y) {
       previews.push({ type: 'showPoint', x, y });
     }
-    setHistoryPreview(remove, restore, ok) {
+    setHistoryPreview(remove, restore, ok, clearance) {
+      if (clearance) previews.push({ type: 'clearance', clearance });
       previews.push({ type: 'history', remove, restore, ok });
     }
     setPlantPreview(outline, ok) {

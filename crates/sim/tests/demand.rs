@@ -86,13 +86,15 @@ fn housing_without_jobs_stops_growing_until_jobs_arrive() {
         &[(300.0, 300.0), (420.0, 300.0)],
         Zone::CommercialLow,
     );
-    advance(&mut w, 60);
+    // A newly built home can absorb the extra demand before the minute is up.
+    let mut peak = before;
+    for _ in 0..60 {
+        advance(&mut w, 1);
+        peak = peak.max(w.stats().demand.residential);
+    }
     assert!(built(&w, [Zone::IndustrialLow; 2]) > 0);
     assert!(built(&w, [Zone::CommercialLow; 2]) > 0);
-    assert!(
-        w.stats().demand.residential > before,
-        "new jobs raise housing demand"
-    );
+    assert!(peak > before, "new jobs raise housing demand");
     advance(&mut w, 300);
     assert!(built(&w, HOMES) > homes, "new jobs pull in residents");
 }

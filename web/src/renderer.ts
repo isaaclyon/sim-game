@@ -440,10 +440,8 @@ export class Renderer {
   showVias = (on: boolean) => this.transit.showVias(on);
   setBusView = (on: boolean) => this.transit.setView(on);
 
-  /** See `ToolPreview.setHistory`; empty lists hide it (ADR 0051). */
-  setHistoryPreview(remove: Float32Array, restore: Float32Array, ok: boolean) {
-    this.tools.setHistory(remove, restore, ok);
-  }
+  setHistoryPreview = (...args: Parameters<ToolPreview['setHistory']>) =>
+    this.tools.setHistory(...args);
 
   /** See `ToolPreview.setPlant`. */
   setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);

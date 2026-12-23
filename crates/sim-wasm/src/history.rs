@@ -69,18 +69,24 @@ impl Sim {
         }
     }
 
-    /// `[ok, remove_floats, remove…, restore…]`: whether undo (or `redo`) would succeed, how
+    /// `[ok, remove_floats, restore_floats, remove…, restore…, clearance…]`: whether undo (or `redo`) would succeed, how
     /// many floats of removed records follow, then the removed and restored records, each
     /// `[n, x0, y0, …]`; see `World::write_history_preview`.
     pub fn history_preview(&mut self, redo: bool) -> Vec<f32> {
         let mut restore = Vec::new();
-        let ok = self
-            .world
-            .write_history_preview(redo, &mut self.buf, &mut restore);
-        let mut out = Vec::with_capacity(2 + self.buf.len() + restore.len());
-        out.extend([f32::from(u8::from(ok)), self.buf.len() as f32]);
+        let mut clearance = Vec::new();
+        let ok =
+            self.world
+                .write_history_preview(redo, &mut self.buf, &mut restore, &mut clearance);
+        let mut out = Vec::with_capacity(3 + self.buf.len() + restore.len() + clearance.len());
+        out.extend([
+            f32::from(u8::from(ok)),
+            self.buf.len() as f32,
+            restore.len() as f32,
+        ]);
         out.extend_from_slice(&self.buf);
         out.extend_from_slice(&restore);
+        out.extend(clearance);
         out
     }
 }

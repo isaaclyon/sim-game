@@ -125,3 +125,43 @@ test('a refused undo is marked, and hovering previews what would change', async 
   show(t, { ...NONE, undo: 'line', undoRefund: 10 });
   assert.equal(asks(), asked, 'a later step does not preview without a hover');
 });
+
+test('a destructive shortcut needs the same count twice, and moving cancels', async () => {
+  const t = await tools();
+  show(t, { ...NONE, redo: 'class', redoAffordable: true, redoCost: 200 });
+  const press = () => {
+    t.key('Z', { metaKey: true, shiftKey: true });
+    return last(t, 'redo');
+  };
+  const warn = (id, count) =>
+    t.reply({
+      type: 'historyPreview',
+      keyId: id,
+      revision: 0,
+      redo: true,
+      ok: true,
+      remove: new Float32Array(),
+      restore: new Float32Array(),
+      clearance: new Float32Array([count]),
+    });
+  assert.equal(press().confirmed, 0);
+  warn(1, 2);
+  assert.equal(press().confirmed, 2);
+  warn(2, 3);
+  t.event('pointermove');
+  assert.equal(press().confirmed, 0);
+  warn(3, 3);
+  assert.equal(press().confirmed, 3);
+  t.elements.redo.events.pointerenter();
+  const { revision } = last(t, 'previewHistory');
+  t.reply({
+    type: 'historyPreview',
+    revision,
+    redo: true,
+    ok: true,
+    remove: new Float32Array(),
+    restore: new Float32Array(),
+    clearance: new Float32Array([3]),
+  });
+  assert.match(t.elements.redo.getAttribute('data-tip'), /Demolishes 3 buildings/);
+});
