@@ -185,7 +185,8 @@ export class Renderer {
   }
 
   /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
-  setLand = (river: Float32Array) => (this.power.river = this.scenery.setRiver(river));
+  setLand = (river: Float32Array, edges: Float32Array) =>
+    (this.power.river = this.scenery.setRiver(river, edges));
 
   /** The bridges among the roads just set. */
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);

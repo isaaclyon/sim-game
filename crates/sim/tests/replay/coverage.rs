@@ -99,8 +99,13 @@ fn saved_sessions_cover_every_command_and_option() {
 
 #[test]
 fn saved_sessions_cover_every_kind_of_map() {
-    for start in ["\ngrid ", "\nmap ", "\nriver "] {
-        let used = |p| std::fs::read_to_string(p).is_ok_and(|text| text.contains(start));
-        assert!(super::logs().iter().any(used), "no session on `{start}`");
+    let starts: Vec<Start> = super::logs()
+        .iter()
+        .map(|p| std::fs::read_to_string(p).expect("readable log"))
+        .map(|text| CommandLog::parse(&text).expect("valid log").start)
+        .collect();
+    let every = MapKind::ALL.map(Start::Map);
+    for start in every.iter().chain(&[Start::Grid]) {
+        assert!(starts.contains(start), "no session on {start:?}");
     }
 }

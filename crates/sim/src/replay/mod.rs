@@ -30,8 +30,9 @@
 //! expect hash 0123456789abcdef population 12 buildings 30 trips 40
 //! ```
 //!
-//! The third line is `map cols rows` for an empty map the size of a `cols` × `rows` street
-//! grid, which is how the game starts, or `grid cols rows` for the generated street grid.
+//! The third line is how the world starts: `map cols rows` for an empty flat map the size of a
+//! `cols` × `rows` street grid; `river`, `wide-river`, `delta`, `confluence` or `river-bend` for
+//! one with the rivers the seed makes (ADR 0080); or `grid` for the generated street grid.
 //! Command lines start with their tick, which never decreases and never passes `end`.
 //! Coordinates are `f32` written in their shortest exact form, so they read back bit for bit.
 //! `roadgrid` is origin, unit axis, cell size, signed block counts and class (ADR 0049).
@@ -44,6 +45,7 @@ mod parse;
 
 use std::fmt::{self, Write};
 
+use crate::land::MapKind;
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
@@ -95,11 +97,20 @@ const ZONES: [(Zone, &str); 10] = [
 pub enum Start {
     /// `World::generate`: a jittered street grid. Tests and benchmarks.
     Grid,
-    /// `World::empty`: no roads. The game.
-    Map,
-    /// `World::river`: no roads, beside the river the seed makes (ADR 0074). The game.
-    River,
+    /// `World::on_map`: no roads, and the rivers the seed makes on this kind of map (ADR 0074,
+    /// 0080). The game.
+    Map(MapKind),
 }
+
+/// The word that starts a log on each kind of map.
+const MAPS: [(MapKind, &str); 6] = [
+    (MapKind::Flat, "map"),
+    (MapKind::River, "river"),
+    (MapKind::WideRiver, "wide-river"),
+    (MapKind::Delta, "delta"),
+    (MapKind::Confluence, "confluence"),
+    (MapKind::RiverBend, "river-bend"),
+];
 
 /// A session from a fresh world, as replayable commands.
 #[derive(Clone, Debug, PartialEq)]
@@ -166,18 +177,15 @@ impl CommandLog {
         }
     }
 
-    /// A log starting from an empty map, as the game does.
+    /// A log starting from an empty flat map.
     pub fn empty(seed: u64, cols: u32, rows: u32) -> Self {
-        Self {
-            start: Start::Map,
-            ..Self::new(seed, cols, rows)
-        }
+        Self::on_map(MapKind::Flat, seed, cols, rows)
     }
 
-    /// A log starting from an empty map with a river.
-    pub fn river(seed: u64, cols: u32, rows: u32) -> Self {
+    /// A log starting from an empty map of a kind, as the game does.
+    pub fn on_map(kind: MapKind, seed: u64, cols: u32, rows: u32) -> Self {
         Self {
-            start: Start::River,
+            start: Start::Map(kind),
             ..Self::new(seed, cols, rows)
         }
     }
@@ -190,8 +198,7 @@ impl CommandLog {
         };
         match self.start {
             Start::Grid => World::generate(cfg, self.cols, self.rows),
-            Start::Map => World::empty(cfg, self.cols, self.rows),
-            Start::River => World::river(cfg, self.cols, self.rows),
+            Start::Map(kind) => World::on_map(kind, cfg, self.cols, self.rows),
         }
     }
 
@@ -240,8 +247,7 @@ impl fmt::Display for CommandLog {
         writeln!(f, "seed {}", self.seed)?;
         let start = match self.start {
             Start::Grid => "grid",
-            Start::Map => "map",
-            Start::River => "river",
+            Start::Map(kind) => name(&MAPS, kind),
         };
         writeln!(f, "{start} {} {}", self.cols, self.rows)?;
         for (tick, cmd) in &self.commands {

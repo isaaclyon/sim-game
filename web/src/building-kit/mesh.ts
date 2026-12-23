@@ -320,10 +320,11 @@ export class MeshBuilder {
     this.triangle(i, k, l, first);
   }
 
-  /** An upward-facing polygon at height `y`, or at `y(p)` for sloped roof faces. */
-  poly(pts: Pt[], y: number | ((p: Pt) => number), col: THREE.Color) {
-    if (pts.length < 3) return;
-    const shape = pts.map((p) => new THREE.Vector2(p[0], p[1]));
+  /** An upward-facing polygon at height `y`, or at `y(p)` for sloped roof faces, open in `holes`. */
+  poly(outer: Pt[], y: number | ((p: Pt) => number), col: THREE.Color, holes: Pt[][] = []) {
+    if (outer.length < 3) return;
+    const vectors = (ring: Pt[]) => ring.map((p) => new THREE.Vector2(p[0], p[1]));
+    const pts = holes.length ? [...outer, ...holes.flat()] : outer;
     const h = typeof y === 'number' ? () => y : y;
     const corners = pts.map((p): V3 => [p[0], h(p), p[1]]);
     // Each corner's latest vertex and its packed normal, reused by triangles in the same plane.
@@ -336,7 +337,7 @@ export class MeshBuilder {
       }
       return vertex[i];
     };
-    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(shape, [])) {
+    for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(vectors(outer), holes.map(vectors))) {
       const side = this.facing(corners[a], corners[b], corners[c], UP);
       if (side === 0) continue;
       this.paint(col);
