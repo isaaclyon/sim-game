@@ -342,12 +342,13 @@ export class ToolPreview {
   }
 
   /** A transmission line: `ends` is `[ax, ay, aJoin, bx, by, bJoin]`, white markers where an
-   * end joins; empty draws a refused red line from `a` to `b`. `null` ends hide it. */
-  setLine(ends: Float32Array | null, a: Spot | null, b: Spot | null) {
+   * end joins; empty draws a refused red line from `a` to `b`, and `ok` false
+   * a red one the city cannot pay for. `null` ends hide it. */
+  setLine(ends: Float32Array | null, a: Spot | null, b: Spot | null, ok = true) {
     const markers: number[] = [];
     const colors: number[] = [];
     let line: number[] = [];
-    let color = PREVIEW_COLOR;
+    let color = ok ? PREVIEW_COLOR : PREVIEW_REFUSED_COLOR;
     if (ends && ends.length === 6) {
       line = [ends[0], ends[1], ends[3], ends[4]];
       for (const i of [0, 3]) {

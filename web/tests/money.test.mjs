@@ -66,7 +66,22 @@ const stats = {
   despawnedStuck: 0,
   pathsFailed: 0,
   despawnedByEdit: 0,
-  power: { supply: 0, starter: 150, used: 0, demand: 0, unpowered: 0, waiting: 0 },
+  power: {
+    supply: 0,
+    starter: 150,
+    used: 0,
+    demand: 0,
+    unpowered: 0,
+    waiting: 0,
+    stored: 0,
+    capacity: 0,
+    discharging: 0,
+    charging: 0,
+    reserve: 0,
+    lasts: 0,
+    batteriesShort: false,
+    fuel: 0,
+  },
   water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
   fire: {
     enabled: true,
@@ -129,7 +144,7 @@ test('the top bar shows the balance and net income with the grant, and turns red
   assert.match(el.money.attributes['aria-label'], /in debt/);
   assert.equal(el['money-title'].textContent, 'In debt');
   assert.equal(el['money-debt'].hidden, false);
-  assert.match(el['money-debt'].textContent, /No new roads/);
+  assert.match(el['money-debt'].textContent, /Nothing that costs money can be built/);
   t.pressId('money');
   assert.equal(el['money-panel'].hidden, true, 'a second click closes it');
 });

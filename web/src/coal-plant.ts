@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { PRESENT_DAY } from './building-kit/style.ts';
+import { lamp, lit, plantMaterial } from './plant-lights.ts';
 
 const brick = new THREE.Color(0x986750);
 const brickDark = new THREE.Color(0x765343);
@@ -16,7 +17,6 @@ const cream = new THREE.Color(0xe6ddc8);
 const yellow = new THREE.Color(0xd3a04b);
 const glass = new THREE.Color(PRESENT_DAY.glass);
 const asphalt = new THREE.Color(0x777973);
-const material = new THREE.MeshLambertMaterial({ vertexColors: true });
 let geometry: THREE.BufferGeometry | undefined;
 
 /** Where the chimney mouth is in the model's local frame (+z = front) at half size 22, so
@@ -26,7 +26,7 @@ export const COAL_CHIMNEY = { x: 13.4, z: -8.5, top: 42.3 };
 /** One shared mesh, not a draw call per window. Snapshot refreshes reuse its GPU buffers. */
 export function createCoalPlant(half: number): THREE.Mesh {
   geometry ??= buildGeometry();
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, plantMaterial);
   mesh.scale.set(half / 22, 1, half / 22);
   mesh.castShadow = mesh.receiveShadow = true;
   return mesh;
@@ -79,7 +79,10 @@ function hall(mb: MeshBuilder) {
     mb.box([x, 14.14], 0.87, 0.5, 13.5, 0.32, 0, brickDark);
   }
   for (const x of [-15, -11, -7, -3, 1, 5]) {
-    mb.box([x, 14.06], 6.2, 2.7, 5.6, 0.06, 0, glass);
+    // Not every bay is worked at night.
+    const pane = () => mb.box([x, 14.06], 6.2, 2.7, 5.6, 0.06, 0, glass);
+    if (x % 3) lit(mb, pane);
+    else pane();
     mb.box([x, 14.14], 6, 3, 0.25, 0.25, 0, concrete);
     mb.box([x, 14.14], 11.8, 3, 0.25, 0.25, 0, concrete);
     mb.box([x, 14.12], 6.2, 0.12, 5.6, 0.12, 0, cream);
@@ -98,7 +101,7 @@ function hall(mb: MeshBuilder) {
   // A lower control office gives the entrance a human scale.
   mb.box([14.6, 10.5], 0.22, 10, 5.2, 12, 0, concrete);
   mb.box([14.6, 10.5], 5.42, 10.5, 0.4, 12.5, 0, roof);
-  for (const x of [11.7, 14.5]) mb.box([x, 16.56], 2.4, 2, 1.8, 0.06, 0, glass);
+  for (const x of [11.7, 14.5]) lit(mb, () => mb.box([x, 16.56], 2.4, 2, 1.8, 0.06, 0, glass));
   mb.box([17.5, 16.56], 0.22, 1.8, 3.2, 0.06, 0, dark);
   mb.box([17.5, 17.2], 0.22, 2.4, 0.22, 1.3, 0, concrete);
 }
@@ -131,6 +134,7 @@ function chimney(mb: MeshBuilder) {
     mb.cylinder(c, lo, radius(lo), hi - lo, 16, colors[i], radius(hi));
   }
   mb.cylinder(c, 42, 2.12, COAL_CHIMNEY.top - 42, 16, dark);
+  lamp(mb, [c[0], c[1] + 2.1], 41);
   mb.cylinder(c, COAL_CHIMNEY.top + 0.01, 1.65, 0.015, 16, coal);
   // Inspection landing and ladder on the outside of the stack, not floating above its taper.
   mb.box([16.3, -8.5], 25.4, 2.1, 0.3, 2.6, 0, dark);

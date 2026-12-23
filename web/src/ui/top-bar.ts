@@ -4,6 +4,7 @@
 import { type CityStatus, Era, FIRE_STRIDE, type Stats } from '../protocol';
 import {
   anHour,
+  batteryText,
   clockText,
   demandFill,
   demandLabel,
@@ -14,6 +15,7 @@ import {
   populationRows,
   powerAdvice,
   powerFigures,
+  powerTitle,
   saveBadge,
   taxText,
   wantsText,
@@ -147,15 +149,21 @@ export class TopBar {
     const $ = this.byId;
     const p = s.power;
     const { available, short, warning, text } = powerFigures(p);
+    const [title, problem] = powerTitle(p);
     const waitingText = `${fmt(p.waiting)} ${p.waiting === 1 ? 'lot' : 'lots'} waiting for power`;
     put($('power-value'), text);
-    mark($('power'), 'warning', warning);
-    const why = short ? ', not enough power' : warning ? `, ${waitingText}` : '';
+    mark($('power'), 'warning', problem);
+    const lack = p.batteriesCharging && warning ? ', batteries are charging' : '';
+    const why = lack || (short ? ', not enough power' : warning ? `, ${waitingText}` : '');
     $('power').setAttribute('aria-label', `Power: ${text} of supply needed${why}`);
-    put($('power-title'), short ? 'Not enough power' : warning ? 'More power needed' : 'Power');
-    mark($('power-title'), 'problem', warning);
+    put($('power-title'), title);
+    mark($('power-title'), 'problem', problem);
     put($('power-needed'), fmt(p.demand));
     put($('power-available'), `${fmt(available)} (starter ${fmt(p.starter)})`);
+    for (const id of ['power-batteries', 'power-batteries-name']) show($(id), p.capacity > 0);
+    put($('power-batteries'), batteryText(p));
+    for (const id of ['power-fuel', 'power-fuel-name']) show($(id), p.fuel > 0);
+    put($('power-fuel'), `${dollars(p.fuel)} an hour`);
     const unpowered = $('power-unpowered');
     put(
       unpowered,

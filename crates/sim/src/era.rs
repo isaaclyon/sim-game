@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::zone::Zone;
 
@@ -42,6 +43,15 @@ impl Era {
             | RoadClass::Pedestrian
             | RoadClass::BikeLanes => Era::Town,
             RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => Era::Village,
+        }
+    }
+
+    /// The era that unlocks building plants of `kind`: nuclear waits for the town (ADR 0073).
+    pub fn of_plant(kind: PlantKind) -> Era {
+        if kind == PlantKind::Nuclear {
+            Era::Town
+        } else {
+            Era::Village
         }
     }
 }

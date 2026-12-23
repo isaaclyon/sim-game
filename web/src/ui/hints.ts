@@ -1,7 +1,16 @@
 // What the build strip's line of words says while a tool is in use (`hint-line.ts`).
-import { LandRefusal, type Price, type Prices, PUMP_OUTPUT, RoadClass, Zone } from '../protocol';
+import {
+  LandRefusal,
+  type PlantPrice,
+  type Price,
+  type Prices,
+  PUMP_OUTPUT,
+  RoadClass,
+  Zone,
+} from '../protocol';
 import type { Tool } from './catalog';
-import { dollars, fmt } from './figures';
+import { cents, dollars, fmt } from './figures';
+import { plantFacts, plantWords } from './plant-words';
 
 /** The sim's quote for the previewed road (ADR 0036), and how many existing roads it would
  * change to the drawn class (ADR 0048) and buildings it would cut off by car (ADR 0066). */
@@ -109,18 +118,27 @@ export function zoneHelp(zone: Zone) {
     : 'Click a block to fill it, or drag a rectangle.';
 }
 
-/** What an item costs, for its tooltip: build cost and upkeep, or Free; null for roads and
+/** Dollars with cents only where there are any: `$4`, `$0.04`. */
+const rate = (n: number) => (Number.isInteger(n) ? dollars(n) : cents(100 * n));
+
+/** What an item costs, for its card on the board: `$4,000`, or `$4 a metre`. */
+export const tagText = (price: Price) =>
+  price.perMetre ? `${rate(price.cost)} a metre` : dollars(price.cost);
+
+/** What an item costs, for its tooltip: build cost and upkeep; null for roads and
  * zones, whose cost depends on what is drawn. */
-export function priceText(price: Price | 'free' | null, tool?: Tool) {
+export function priceText(price: Price | null, tool?: Tool) {
   if (price === null) return null;
-  if (price === 'free') return 'Free.';
   if (tool?.kind === 'stop')
     return `Costs ${dollars(price.cost)} a stop, and ${dollars(price.upkeep)} an hour for a new line’s two buses.`;
-  return `Costs ${dollars(price.cost)} to build and ${dollars(price.upkeep)} an hour to keep.`;
+  if (price.perMetre)
+    return `Costs ${rate(price.cost)} a metre to build and ${rate(price.upkeep)} a metre an hour to keep.`;
+  const facts = 'capacity' in price ? ` ${plantWords(price as PlantPrice)}` : '';
+  return `Costs ${dollars(price.cost)} to build and ${dollars(price.upkeep)} an hour to keep.${facts}`;
 }
 
 /** The price of what an item builds; see `priceText`. */
-export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
+export function itemPrice(prices: Prices, tool: Tool): Price | null {
   switch (tool.kind) {
     case 'plant':
       return prices.plants[tool.plant];
@@ -133,7 +151,7 @@ export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
     case 'stop':
       return prices.stop;
     case 'line':
-      return 'free';
+      return prices.line;
     default:
       return null;
   }
@@ -142,14 +160,22 @@ export function itemPrice(prices: Prices, tool: Tool): Price | 'free' | null {
 /** `510 seats`. */
 export const seatsText = (seats: number) => `${fmt(seats)} seats`;
 
+/** What an item gives for its price: a school's seats, a plant's power; empty for the rest. */
+export function givesText(price: Price) {
+  if (price.seats) return seatsText(price.seats);
+  return 'capacity' in price ? plantFacts(price as PlantPrice) : '';
+}
+
 /** What to know about an item before placing it, for the strip: `$4,000, then $180 an hour`. */
-export function factsText(price: Price | 'free' | null, tool: Tool | null) {
+export function factsText(price: Price | null, tool: Tool | null) {
   if (price === null) return '';
-  if (price === 'free') return 'Free';
   if (tool?.kind === 'stop')
     return `${dollars(price.cost)} a stop, ${dollars(price.upkeep)} an hour a line`;
+  if (price.perMetre)
+    return `${rate(price.cost)} a metre, then ${rate(price.upkeep)} a metre an hour`;
   const cost = `${dollars(price.cost)}, then ${dollars(price.upkeep)} an hour`;
-  return price.seats ? `${seatsText(price.seats)}. ${cost}` : cost;
+  const gives = givesText(price);
+  return gives ? `${gives}. ${cost}` : cost;
 }
 
 /** Says so when the city cannot pay for a placement; its price is beside its name. */

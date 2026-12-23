@@ -128,10 +128,12 @@ the closure. A road edit that removes a lot removes its building immediately
 `G` cycles coal, solar and wind plants; `L` draws transmission lines; `O` toggles the power
 view. `P` continues to cycle the pollution views.
 
-Plants and transmission lines are free to build and maintain. Roads carry power; lines
-connect remote plants or separate road networks. Coal snaps beside a road, faces it and
-provides constant power and industrial jobs. Solar produces only in daylight. Wind output
-varies slowly. Staffing does not affect output. Each plant has a fixed connection point
+Lines cost $4 a metre and $0.04 a metre an hour; plants cost money to build and keep. A town
+grows only as far as its power lasts the night. Nuclear waits for the town era. Roads carry power; lines connect remote
+plants or separate road networks. Coal, gas and nuclear plants and batteries snap beside a road
+and face it. Coal, geothermal and nuclear give constant power, solar only in daylight, and wind
+varies slowly. Gas burns fuel only when the rest falls short. Batteries take what is spare and
+give it back when plants fall short (ADR 0073 says when to build which). Staffing does not affect output. Each plant has a fixed connection point
 behind it; lines also snap to roadsides and existing line ends.
 
 Starter power supports a small village. When it runs out, lots wait until a plant supplies
