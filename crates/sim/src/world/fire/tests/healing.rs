@@ -98,6 +98,13 @@ fn a_vacancy_heals_the_same_ground_as_building_the_road_before_growth() {
         vacant.lots = Default::default();
         vacant.update_lots(crate::world::zoning::Scope::Near(vacant.bounds()), true);
         assert_eq!(parcels(&w), parcels(&vacant), "{how}");
+        let version = w.lots.version;
+        for _ in 0..5 {
+            w.totals.tick += 1;
+            w.tick_closures();
+            w.tick_fire();
+        }
+        assert_eq!(w.lots.version, version);
         assert!(w.apply(Command::Undo));
         assert!(w.apply(Command::Redo));
     }

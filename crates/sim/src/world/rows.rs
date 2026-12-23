@@ -78,8 +78,8 @@ impl World {
     }
 
     /// Lots kept for their buildings (ADR 0086) leave bare strips. Called when buildings or
-    /// ruins on `emptied` lots have gone: cuts their blocks afresh, each if that puts more ground
-    /// in lots. Whatever still stands keeps its lot.
+    /// ruins on `emptied` lots have gone: cuts empty blocks afresh and occupied ones only
+    /// if that puts more ground in lots. Whatever still stands keeps its lot.
     pub(super) fn heal_lots(&mut self, emptied: &[LotId]) {
         self.refresh_blocks();
         let middle = |l: LotId| self.lots.cells(l).first().map(|&c| self.zones.centre(c));
@@ -115,7 +115,14 @@ impl World {
                 Some(&taken),
             );
             let same = |&l: &LotId| lots.active[l as usize] && lots.parcel(l) == now.parcel(l);
-            if changed && held(&lots) > held(now) && stand.iter().all(same) {
+            // Last vacancy: even equal coverage can leave a clipped house lot in place
+            // of several shops. Check only the affected block, not the whole city.
+            let empty = || {
+                now.active_in(|r| crate::block::contains_rect(self.blocks.rect(b), r, 0.5))
+                    .into_iter()
+                    .all(|l| taken(l).is_none())
+            };
+            if changed && (held(&lots) > held(now) || empty()) && stand.iter().all(same) {
                 healed = Some(lots);
             }
         }

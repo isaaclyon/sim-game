@@ -25,8 +25,9 @@ leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42
 - Every edit that can demolish shows what it would: roads, grids, widening, bulldozing a road, zoning, undo and redo. The
   preview runs the same recut on copies, so it cannot disagree (`tests/unshown.rs`).
 - Lots heal. Road and alley edits cut vacant lots afresh. When a building closes, is bulldozed or cleared for a wider
-  road or a placed piece, or a ruin goes, its block is cut again round the lots still in use. Keep this cut only if it
-  puts strictly more zone cells in lots and moves no lot with a building or ruin. A block is tried once per change,
+  road or a placed piece, or a ruin goes, its block is cut again round the lots still in use. Once empty, keep the fresh cut even if
+  it only replaces a clipped lot with several smaller ones. Otherwise require strictly more zone cells in lots
+  and no change to any lot with a building or ruin. A block is tried once per change,
   never on a timer. Trying on vacancy rather than on growth needs no saved record of previous tries.
 - We rejected giving each building the fresh lot under it. Fresh lots are spaced differently, so one can hold two
   buildings, and a building without a lot of its own cannot stand, not even to empty gradually.
