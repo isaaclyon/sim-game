@@ -87,7 +87,7 @@ impl World {
             &mut self.roads,
             &mut self.blocks,
             &self.zones,
-            (&self.land, &sites),
+            (&self.land, &sites, &self.crosswalks),
             rect,
             changed,
             |road, rest| {

@@ -24,6 +24,7 @@ export type Tool =
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
+  | { kind: 'crosswalk' }
   | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
@@ -47,6 +48,7 @@ export type Picture =
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
+  | { kind: 'crosswalk' }
   | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
@@ -409,10 +411,18 @@ export const CATEGORIES: Category[] = [
   {
     id: 'services',
     label: 'Services',
-    tip: 'Fire stations, schools, parks and plazas',
+    tip: 'Crosswalks, fire stations, schools, parks and plazas',
     icon: { kind: 'station' },
     figure: 'fire',
     items: [
+      {
+        id: 'crosswalk',
+        group: 'Safety',
+        label: 'Crosswalk',
+        tip: 'Push-button pedestrian signal between junctions.\n+ Lets people cross near their door\n− Stops traffic when someone calls',
+        picture: { kind: 'crosswalk' },
+        tool: { kind: 'crosswalk' },
+      },
       {
         id: 'fire-station',
         group: 'Safety',
@@ -468,7 +478,7 @@ export const BULLDOZE: Item = {
   id: 'bulldoze',
   group: 'Clear',
   label: 'Clear',
-  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, park, bus stop or ruins.',
+  tip: 'Remove a road, building, plant, power line, pump, water tower, fire station, school, park, crosswalk, bus stop or ruins.',
   key: 'B',
   picture: { kind: 'icon', name: 'bulldoze' },
   tool: { kind: 'bulldoze' },

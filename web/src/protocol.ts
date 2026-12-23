@@ -31,7 +31,7 @@ export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
 export * from './protocol-zoning.ts';
 
-/** `shown` holds the building footprints warned about: positive `clearance`, or `lost` on a grid. */
+/** `shown` holds the building and crossing footprints warned about: positive `clearance`, or `lost` on a grid. */
 type RoadClick = { id: number; shown?: Float32Array };
 
 export type ToWorker =
@@ -337,12 +337,10 @@ export type FromWorker =
    * `angles` is `[x, y, rx, ry, dx, dy]` per angle mark: a junction where the road's start (or,
    * when planned, its end) joins a road, the unit direction along the road measured from, and
    * along the new road, both away from the junction.
-   * `revision` echoes the construction stage so cancelled or previous-stage previews are discarded.
-   * `cost` is what building the guided road would charge in dollars, null when no road is
-   * planned (one point, a control point, or refused);
+   * A one-point footprint in `clearance` or `lost` identifies a crosswalk (also history).
+   * `cost` in dollars, null for one point, a control point or a refusal;
    * `affordable` is false when the city cannot pay it, and building would be refused (ADR 0036).
-   * `reclass` is `[n, x0, y0, …]` per existing road the build would change to the drawn class
-   * (ADR 0048): its centreline sample count, then the samples; empty when none would change.
+   * `reclass` is `[n, x0, y0, …]` per changing road's centreline (ADR 0048).
    */
   | {
       type: 'roadPreview';
@@ -371,7 +369,7 @@ export type FromWorker =
    * `roadPreview`'s stops; `dropped` is `[ax, ay, bx, by]` per lattice edge left out, `clearance`
    * the pieces in their way, coded as for a refused road (ADR 0085). `cost` is dollars, null for
    * nothing to build; `affordable` false means it would be refused for money.
-   * `clearance` has the pieces it goes around, `lost` the buildings it would demolish.
+   * `clearance` has the pieces it goes around, `lost` the buildings and crossings it would demolish.
    */
   | {
       type: 'gridPreview';
@@ -435,8 +433,8 @@ export type FromWorker =
       control?: [number, number];
     }
   /** Selected road's `[x, y]` centreline samples, or empty on a miss. Sim-owned hit testing.
-   * Stops, stations, schools, public spaces, plants, water pieces, buildings and ruins use a
-   * closed outline; a line uses its two ends. `clearance` has the buildings that would go with a
+   * Stops, crosswalks, stations, schools, public spaces, plants, water pieces, buildings and ruins use a
+   * closed outline; a line uses its two ends. `clearance` lists buildings and crossings lost with a
    * road, as in `roadPreview`. */
   | {
       type: 'bulldozePreview';
@@ -444,9 +442,8 @@ export type FromWorker =
       revision: number;
       clearance?: Float32Array;
     }
-  /** `[x, y]` centreline samples of the road `setRoadClass` would change, as for
-   * `bulldozePreview`; empty when it would change nothing (no road in reach, or already that
-   * class). `cost` is dollars, null when empty; `affordable` false means it would be refused
+  /** `[x, y]` centreline of the road `setRoadClass` would change; empty when nothing changes.
+   * `cost` is dollars, null when empty; `affordable` false means it would be refused
    * for money (ADR 0050). `from` is the road's class now, null when empty. */
   | {
       type: 'roadClassPreview';
@@ -479,6 +476,8 @@ export type FromWorker =
       type: 'frame';
       agents: Float32Array;
       signals: Float32Array;
+      /** [x, y, heading, half width, car green, walk] per mid-block crossing (ADR 0088). */
+      crosswalks: Float32Array;
       stats: Stats;
       history: HistoryStatus;
       tickMs: number;

@@ -61,8 +61,16 @@ impl World {
                 }
             }
         }
-        (!redo || self.history_view().redo_affordable)
-            && self.step_fits(gone, back, Some(clearance))
+        let ok = (!redo || self.history_view().redo_affordable)
+            && self.step_fits(gone, back, Some(clearance));
+        if ok {
+            for &r in gone {
+                if let Record::Crosswalk(p) = r {
+                    crate::world::crosswalk::write_loss(clearance, p);
+                }
+            }
+        }
+        ok
     }
 }
 
@@ -92,6 +100,18 @@ fn write_record(record: Record, out: &mut Vec<f32>) {
                 out.extend([p.0, p.1]);
             }
         }
+        Record::Crosswalk((x, y)) => out.extend([
+            x - 2.,
+            y - 2.,
+            x + 2.,
+            y - 2.,
+            x + 2.,
+            y + 2.,
+            x - 2.,
+            y + 2.,
+            x - 2.,
+            y - 2.,
+        ]),
         Record::Via { on, .. } => crate::world::transit::write_via(on, out),
         Record::LoopStop { on, front, .. } | Record::Stop { on, front, .. } => {
             crate::world::transit::write_stop_record(on, front, out);

@@ -1,0 +1,23 @@
+# Button crossings between homes and shops. Widen, clear and put one back.
+sim-game command log 1
+seed 24
+map 12 12
+0 unlock
+0 road 0 0 240 0 street
+0 road 0 120 240 120 street
+0 road 0 240 240 240 street
+0 road 0 0 0 240 street
+0 road 120 0 120 240 street
+0 road 240 0 240 240 street
+0 fill 60 60 residential-low
+0 fill 60 180 commercial-low
+0 fill 180 60 residential-low
+0 fill 180 180 industrial-low
+1 crosswalk 60 120
+1 crosswalk 180 120
+1 crosswalk 120 60
+50 class 180 120 main
+60 delete 180 120
+61 undo
+end 4200
+expect hash 50a106fd907236a8 population 55 buildings 28 trips 11

@@ -8,6 +8,7 @@ import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
 import { createBusStop } from '../bus-stop.ts';
 import { createCoalPlant } from '../coal-plant.ts';
+import { createCrosswalk } from '../crosswalk-layer.ts';
 import { createFireStation } from '../fire-station.ts';
 import { GROUND, ROADS, SIDEWALK, ZONE_OVERLAY } from '../palette.ts';
 import { createPark } from '../park-layer.ts';
@@ -225,6 +226,11 @@ export function pictureModel(p: Picture): THREE.Object3D {
       station.rotation.y = Math.PI;
       return station;
     }
+    case 'crosswalk':
+      return new THREE.Group().add(
+        roadModel(RoadClass.Street, 12),
+        createCrosswalk(4, true, false),
+      );
     case 'park':
       return createPark(p.park).rotateY(Math.PI);
     case 'school': {

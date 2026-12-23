@@ -111,6 +111,7 @@ pub enum Record {
         rows: u32,
         zone: Zone,
     },
+    Crosswalk(Point),
 }
 
 impl Record {
@@ -119,7 +120,7 @@ impl Record {
             Self::Road(r) => [r.a, r.b].into_iter().chain(r.control).collect(),
             Self::Line { a, b } => vec![a, b],
             Self::Zone { .. } => Vec::new(),
-            Self::Via { on, .. } => vec![on],
+            Self::Crosswalk(on) | Self::Via { on, .. } => vec![on],
             Self::LoopStop { on, front, .. } | Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
@@ -148,6 +149,7 @@ pub enum StepKind {
     Park(ParkKind),
     Zone,
     Unzone,
+    Crosswalk,
 }
 
 impl StepKind {
@@ -166,6 +168,7 @@ impl StepKind {
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
             Command::StartLoop { .. } | Command::PlaceStop { .. } => Self::Stop,
+            Command::PlaceCrosswalk { .. } => Self::Crosswalk,
             Command::PlaceVia { .. } => Self::Via,
             Command::ZoneSweep {
                 zone: Zone::None, ..

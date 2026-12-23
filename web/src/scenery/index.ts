@@ -1,7 +1,9 @@
 // Decorative land drawn under the city: ground, water, fields and trees. Wild scenery gives
 // way to roads, zones and lots as they appear; it never changes what the sim does (issue #27).
+
 import * as THREE from 'three';
 import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
+import { nearCrosswalk } from '../crosswalk-space.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from './clearance.ts';
 import { hills } from './hills.ts';
@@ -113,6 +115,11 @@ export class Scenery {
     this.trees?.update(this.wild, view);
   }
 
+  private sites: Float32Array = new Float32Array();
+  crossings(sites: Float32Array) {
+    this.sites = sites;
+    this.drawnRevision = -1;
+  }
   private reindex() {
     const c = this.clearance;
     if (this.drawnRevision === c.revision || !this.land || !this.trees || !this.fields) return;
@@ -130,7 +137,11 @@ export class Scenery {
         ...plantedTrees(c.segments),
         ...promenadeTrees(c.segments),
         ...streetTrees(c.segments, c),
-      ].filter(({ x, y }) => !this.river || this.river.distance(x, y) > BANK_MARGIN),
+      ].filter(
+        ({ x, y }) =>
+          (!this.river || this.river.distance(x, y) > BANK_MARGIN) &&
+          !nearCrosswalk(this.sites, x, y),
+      ),
       this.wild,
       open,
     );

@@ -47,6 +47,9 @@ impl World {
         if self.agents.state[a] != AgentState::Walking {
             return self.on_route(agent, at);
         }
+        if let Some(p) = self.sidewalk_pose(agent) {
+            return p;
+        }
         let [behind, u, v] = own(agent);
         let rides = self.agents.citizen[a].is_some_and(|c| self.citizens.bike_out[c as usize]);
         // Riders already draw up behind each other, and would have to race to catch up more.

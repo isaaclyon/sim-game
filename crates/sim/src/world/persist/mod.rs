@@ -33,7 +33,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 23 appends roadside public spaces (ADR 0082).
 /// Version 24 appends the road designs (ADR 0084).
 /// Version 25 appends two bytes of home condition per building ID (ADR 0087).
-pub const SAVE_VERSION: u32 = 25;
+/// Version 27 appends button signals and walks using them (ADR 0088).
+pub const SAVE_VERSION: u32 = 27;
+/// Never shipped: an early crosswalk preview built before home condition.
+const CROSSWALK_PREVIEW: u32 = 26;
 const NO_CARE: u32 = 24;
 /// Ends with the public spaces; no road designs.
 const DESIGNLESS: u32 = 23;
@@ -66,7 +69,7 @@ pub enum SaveError {
     Encode(String),
     /// The bytes do not start with the save format tag.
     NotASave,
-    /// A save of another schema version; this build reads versions 12 through `SAVE_VERSION`.
+    /// A save of another schema version; this build reads versions 12–25 and `SAVE_VERSION`.
     UnsupportedVersion(u32),
     /// The bytes end before the save does.
     Truncated,
@@ -83,7 +86,7 @@ impl fmt::Display for SaveError {
             Self::NotASave => write!(f, "not a city save"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "unsupported save version {v}; this build reads versions {DOLLAR_CARRY} through {SAVE_VERSION}"
+                "unsupported save version {v}; this build reads versions {DOLLAR_CARRY} through 25 and {SAVE_VERSION}"
             ),
             Self::Truncated => write!(f, "the save is truncated"),
             Self::Corrupt => write!(f, "the save is corrupt"),
@@ -125,6 +128,7 @@ impl World {
             &self.parks,
             &self.designs,
             &self.buildings.care,
+            &self.crosswalks,
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
@@ -152,7 +156,7 @@ impl World {
             return Err(SaveError::Truncated);
         }
         let version = u32::from_le_bytes(le(bytes, 8));
-        if !(DOLLAR_CARRY..=SAVE_VERSION).contains(&version) {
+        if version == CROSSWALK_PREVIEW || !(DOLLAR_CARRY..=SAVE_VERSION).contains(&version) {
             return Err(SaveError::UnsupportedVersion(version));
         }
         if bytes.len() < HEADER {
@@ -214,6 +218,9 @@ impl World {
         } else {
             world.buildings.care = vec![Default::default(); world.buildings.active.len()];
         }
+        if version > CROSSWALK_PREVIEW {
+            (world.crosswalks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -226,6 +233,7 @@ impl World {
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
+        world.validate_crosswalks().map_err(SaveError::Invalid)?;
         world.fit_shore();
         world.refit_schools();
         world.recount_offices();

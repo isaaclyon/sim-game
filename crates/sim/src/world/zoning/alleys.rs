@@ -6,6 +6,7 @@ use crate::geometry::Shape;
 use crate::land::Land;
 use crate::road::{RoadClass, RoadId, RoadNetwork};
 use crate::snap;
+use crate::world::crosswalk::Crosswalks;
 use crate::world::sites::{Ground, Sites};
 use crate::zone::{Zone, ZoneGrid};
 
@@ -34,12 +35,12 @@ pub(super) fn cut(
     roads: &mut RoadNetwork,
     blocks: &mut Blocks,
     zones: &ZoneGrid,
-    kept: (&Land, &Sites),
+    kept: (&Land, &Sites, &Crosswalks),
     rect: Rect,
     changed: &[u32],
     mut split: impl FnMut(RoadId, RoadId),
 ) -> Cuts {
-    let (land, sites) = kept;
+    let (land, sites, crossings) = kept;
     let mut out = Cuts::default();
     let mut cut: Vec<Rect> = Vec::new();
     for round in 0..ALLEY_ROUNDS {
@@ -86,7 +87,9 @@ pub(super) fn cut(
                 if land.refuses(roads, &plan).is_some() || land.bridged(roads, &plan) {
                     continue;
                 }
-                if !sites.under(&Ground::of(roads, &plan, class)).is_empty() {
+                if !crossings.clear_cut(&plan)
+                    || !sites.under(&Ground::of(roads, &plan, class)).is_empty()
+                {
                     continue;
                 }
                 snap::apply(roads, &plan, class, &mut split);

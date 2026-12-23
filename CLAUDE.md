@@ -76,7 +76,7 @@ report a small bug than wait for a polished one.
   for a fire station, school, public space, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
   0055, 0082); empty = no target. Stations, schools, public spaces, plants, lines, pumps and towers, buildings,
   then ruins win over roads.
-  Bus stops win over all of these (ADR 0069).
+  Bus stops, then crosswalks, win over all of these (ADRs 0069, 0088).
   Read-only. Road/lane IDs are never reused after deletion (ADR 0013). Lane counts include
   tombstone slots.
 - Road class clicks (ADR 0050): `setRoadClass` gives the road nearest `[x, y]` in bulldoze
@@ -98,6 +98,13 @@ report a small bug than wait for a polished one.
   upgrade preview's `segment` runs the way cars will go.
 - Signals: `[x, y, heading, state]` per signalised approach (`SIGNAL_STRIDE`), state 0 = red,
   1 = green, 2 = protected-left green.
+- Crosswalks (ADR 0088): `placeCrosswalk` and `previewCrosswalk` take a point (`crosswalk x y`
+  in command logs). `crosswalkPreview` answers with a closed `[x, y]` outline, revision and reason
+  (0 fits, 1 off road, 2 pedestrian street, 3 near junction/end, 4 bridge, 5 near crossing,
+  6 near stop, 7 money). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
+  per site. Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
+  history previews include each lost crosswalk as a one-point footprint (`1, x, y`) in the
+  `clearance` list (`lost` for grids). Count it in the total and `shown` guard like a building.
 - Road drafts: `previewRoad` and `buildRoad` send raw `[x, y, snap]` points (start, a curve's
   control, end); snap bits 1 = angle, 2 = guide lines, 4 = length. For a continuous curve,
   bit 8 on the start means the remaining records are end and the previous sim-guided control;

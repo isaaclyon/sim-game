@@ -284,6 +284,7 @@ impl World {
     pub(in crate::world) fn retry_citizen_trip(&mut self, c: CitizenId) {
         self.leave_transit(c);
         if let Some(a) = self.citizens.agent[c as usize] {
+            self.forget_walk(a);
             self.agents.state[a as usize] = AgentState::Dormant;
             self.agents.cleared[a as usize] = false;
             if let Some(node) = self.building_node(self.citizens.location[c as usize]) {

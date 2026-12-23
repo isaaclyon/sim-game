@@ -6,8 +6,8 @@ use super::*;
 const NO_BUSES: usize = 15;
 /// Bytes after those in a save for a flat map.
 const NO_LAND: usize = 3;
-/// Empty battery, via, line mode, five park and two design lists at the end of a save.
-const NO_STORES: usize = 10;
+/// Empty battery, via, line mode, five park, two design and two crosswalk lists at the end of a save.
+const NO_STORES: usize = 12;
 
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {

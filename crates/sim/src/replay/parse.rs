@@ -212,6 +212,10 @@ impl<'a> Line<'a> {
                 let kind = self.named(&WATER, "water kind")?;
                 Command::PlaceWater { kind, x, y }
             }
+            "crosswalk" => {
+                let [x, y] = self.coords()?;
+                Command::PlaceCrosswalk { x, y }
+            }
             "station" => {
                 let [x, y] = self.coords()?;
                 Command::PlaceStation { x, y }

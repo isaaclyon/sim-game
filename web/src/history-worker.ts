@@ -59,7 +59,7 @@ export function historyCommand(
   return ok;
 }
 
-/** Whether `losses` has a building that `shown` has not, both `[count, n, x0, y0, …]`. */
+/** Whether `losses` has a building or crossing that `shown` has not, both `[count, n, x0, y0, …]`. */
 export function unseen(losses: Float32Array, shown: Float32Array = new Float32Array()) {
   const seen = new Set(footprints(shown));
   return footprints(losses).some((b) => !seen.has(b));

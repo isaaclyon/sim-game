@@ -25,6 +25,18 @@ export class RoadSurface {
   /** What stands between the lanes of the player's own designs. */
   private readonly dividers = new DividerLayer();
 
+  private sites: Float32Array = new Float32Array();
+  /** Update scenery only when crossings move, not when a lamp changes. */
+  crossings(sites: Float32Array) {
+    if (
+      sites.length === this.sites.length &&
+      sites.every((v, i) => i % 6 >= 4 || v === this.sites[i])
+    )
+      return false;
+    this.sites = sites;
+    this.paintLanes();
+    return true;
+  }
   constructor() {
     this.group.add(this.dividers.group);
   }
@@ -33,8 +45,7 @@ export class RoadSurface {
   set(segments: Float32Array) {
     this.segments = segments;
     this.swap(this.sidewalks, buildRoadGeometry(segments, SIDEWALK_WIDTH));
-    this.swap(this.markings, buildRoadMarkings(segments));
-    this.dividers.set(segments);
+    this.paintLanes();
     this.paint();
   }
 
@@ -48,6 +59,11 @@ export class RoadSurface {
     if (era === this.era) return;
     this.era = era;
     this.paint();
+  }
+
+  private paintLanes() {
+    this.swap(this.markings, buildRoadMarkings(this.segments, this.sites));
+    this.dividers.set(this.segments, this.sites);
   }
 
   private paint() {

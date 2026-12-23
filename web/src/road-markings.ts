@@ -54,7 +54,10 @@ FILLS[StripKind.Trees] = new THREE.Color(MARKINGS.bed);
 FILLS[StripKind.Median] = FILLS[StripKind.Barrier] = new THREE.Color(MARKINGS.island);
 
 /** Paint quads from `[ax, ay, bx, by, class]` per segment, with vertex colours. */
-export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry {
+export function buildRoadMarkings(
+  segments: Float32Array,
+  sites?: Float32Array,
+): THREE.BufferGeometry {
   const positions: number[] = [];
   const indices: number[] = [];
   const rgb: number[] = [];
@@ -67,53 +70,59 @@ export function buildRoadMarkings(segments: Float32Array): THREE.BufferGeometry 
     for (let v = 0; v < 4; v++) rgb.push(color.r, color.g, color.b);
   };
 
-  traceRoads(segments, quad, ({ cls, start, chain, strip, solid, dashes }) => {
-    if (cls === PEDESTRIAN) {
-      for (const o of [-BAND_EDGE, BAND_EDGE]) solid(o, BAND, PAVING);
-      // From the band the last piece of a curve may have left unfinished.
-      for (let k = Math.ceil((start - BAND) / BAND_PERIOD); k * BAND_PERIOD < chain; k++) {
-        const s0 = k * BAND_PERIOD - start;
-        strip(s0, s0 + BAND, 0, 2 * BAND_EDGE, PAVING);
+  traceRoads(
+    segments,
+    quad,
+    ({ cls, start, chain, strip, solid, dashes }) => {
+      if (cls === PEDESTRIAN) {
+        for (const o of [-BAND_EDGE, BAND_EDGE]) solid(o, BAND, PAVING);
+        // From the band the last piece of a curve may have left unfinished.
+        for (let k = Math.ceil((start - BAND) / BAND_PERIOD); k * BAND_PERIOD < chain; k++) {
+          const s0 = k * BAND_PERIOD - start;
+          strip(s0, s0 + BAND, 0, 2 * BAND_EDGE, PAVING);
+        }
+        return;
       }
-      return;
-    }
-    const design = lookOf(cls);
-    if (design) {
-      for (const s of design.strips) {
-        const color = FILLS[s.kind];
-        const slack = divides(s.kind) ? 0 : 0.1;
-        if (color) solid((s.left + s.right) / 2, s.left - s.right - 2 * slack, color, slack === 0);
+      const design = lookOf(cls);
+      if (design) {
+        for (const s of design.strips) {
+          const color = FILLS[s.kind];
+          const slack = divides(s.kind) ? 0 : 0.1;
+          if (color)
+            solid((s.left + s.right) / 2, s.left - s.right - 2 * slack, color, slack === 0);
+        }
+        for (const { at, look, centre, beside } of paintLines(design)) {
+          const color = centre ? CENTRE : EDGE_PAINT;
+          if (look === 'dashed') dashes(at, color);
+          else
+            for (const o of look === 'double' ? [-DOUBLE_GAP, DOUBLE_GAP] : [0])
+              solid(at + o, LINE, color, beside);
+        }
+        return;
       }
-      for (const { at, look, centre, beside } of paintLines(design)) {
-        const color = centre ? CENTRE : EDGE_PAINT;
-        if (look === 'dashed') dashes(at, color);
-        else
-          for (const o of look === 'double' ? [-DOUBLE_GAP, DOUBLE_GAP] : [0])
-            solid(at + o, LINE, color, beside);
-      }
-      return;
-    }
 
-    if (cls === BUS_LANES)
-      for (const s of [-1, 1]) {
-        solid(s * BUS_LANE.centre, BUS_LANE.width, BUS);
-        solid(s * DIVIDER, LINE, EDGE_PAINT);
+      if (cls === BUS_LANES)
+        for (const s of [-1, 1]) {
+          solid(s * BUS_LANE.centre, BUS_LANE.width, BUS);
+          solid(s * DIVIDER, LINE, EDGE_PAINT);
+        }
+      if (isMain(cls)) {
+        for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) solid(o, LINE, CENTRE);
+        for (const o of [-EDGE, EDGE]) solid(o, EDGE_LINE, EDGE_PAINT);
       }
-    if (isMain(cls)) {
-      for (const o of [-DOUBLE_GAP, DOUBLE_GAP]) solid(o, LINE, CENTRE);
-      for (const o of [-EDGE, EDGE]) solid(o, EDGE_LINE, EDGE_PAINT);
-    }
-    if (cls === BIKE_LANES)
-      for (const s of [-1, 1]) {
-        solid(s * BIKE_LANE.centre, BIKE_LANE.width, BIKE);
-        solid(s * BIKE_EDGE, LINE, EDGE_PAINT);
+      if (cls === BIKE_LANES)
+        for (const s of [-1, 1]) {
+          solid(s * BIKE_LANE.centre, BIKE_LANE.width, BIKE);
+          solid(s * BIKE_EDGE, LINE, EDGE_PAINT);
+        }
+      if (cls === BUS_LANES) return;
+      for (const o of isMain(cls) ? [-DIVIDER, DIVIDER] : [0]) {
+        const color = isMain(cls) || isOneWay(cls) ? EDGE_PAINT : CENTRE;
+        dashes(o, color);
       }
-    if (cls === BUS_LANES) return;
-    for (const o of isMain(cls) ? [-DIVIDER, DIVIDER] : [0]) {
-      const color = isMain(cls) || isOneWay(cls) ? EDGE_PAINT : CENTRE;
-      dashes(o, color);
-    }
-  });
+    },
+    sites,
+  );
 
   paintCrossings(segments, quad);
   eachArrow(segments, PAINTED, (corners) => {

@@ -390,6 +390,10 @@ fn command_text(cmd: &Command) -> String {
             nums("water", &[x, y]);
             s + " " + name(&WATER, kind)
         }
+        Command::PlaceCrosswalk { x, y } => {
+            nums("crosswalk", &[x, y]);
+            s
+        }
         Command::PlaceStation { x, y } => {
             nums("station", &[x, y]);
             s

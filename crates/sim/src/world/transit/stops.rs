@@ -36,7 +36,8 @@ impl World {
     /// Whether `line` can have a new stop at the point: one could stand there, clear of others.
     fn stop_fits(&self, line: LineId, on: Point) -> bool {
         let t = &self.transit;
-        self.stop_stands(&self.roads, line, on, &[])
+        self.crosswalks.clear_stop(on)
+            && self.stop_stands(&self.roads, line, on, &[])
             && self.active_stops().all(|s| {
                 let gap = if t.via[s as usize] {
                     super::via::VIA_GAP
@@ -68,7 +69,7 @@ impl World {
             && route::stand(net, on, ON_ROAD).is_some()
     }
 
-    pub(super) fn active_stops(&self) -> impl Iterator<Item = StopId> + '_ {
+    pub(in crate::world) fn active_stops(&self) -> impl Iterator<Item = StopId> + '_ {
         let on = &self.transit.active;
         (0..on.len()).filter(|&s| on[s]).map(|s| s as StopId)
     }
@@ -277,7 +278,7 @@ impl World {
 
 impl Transit {
     /// The point on the kerb where stop `s` stands.
-    pub(super) fn kerb(&self, roads: &RoadNetwork, s: StopId) -> Point {
+    pub(in crate::world) fn kerb(&self, roads: &RoadNetwork, s: StopId) -> Point {
         let i = s as usize;
         let back = kerb_m(
             roads,

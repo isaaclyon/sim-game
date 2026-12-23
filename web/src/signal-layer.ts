@@ -7,6 +7,7 @@
 // Models face the direction of travel (+x); +z is the driver's left; they stand on y = 0.
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
+import { CrosswalkLayer } from './crosswalk-layer.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
 import { movedPosts } from './road-crossings.ts';
 
@@ -101,8 +102,10 @@ export class SignalLayer {
   /** `[sim x, sim y, x, y]` per signal. */
   private posts: number[][] = [];
 
+  private readonly crossings: CrosswalkLayer;
   constructor(scene: THREE.Object3D) {
     this.scene = scene;
+    this.crossings = new CrosswalkLayer(scene);
   }
 
   /** `segments` as for the roads: posts must keep off the asphalt of a road joining at a sharp
@@ -110,6 +113,7 @@ export class SignalLayer {
   setRoads(segments: Float32Array) {
     this.moved = movedPosts(segments, SIDE);
     this.posts = [];
+    this.crossings.setRoads(segments);
   }
 
   /** Where to draw signal `i`, worked out once for as long as the sim keeps it at `(x, y)`. */
@@ -122,7 +126,8 @@ export class SignalLayer {
   }
 
   /** `signals` is `[x, y, heading, state]` per signalised approach, at its stop line. */
-  draw(signals: Float32Array) {
+  draw(signals: Float32Array, crosswalks: Float32Array) {
+    this.crossings.draw(crosswalks);
     const count = signals.length / SIGNAL_STRIDE;
     this.poles = ensureInstances(this.scene, this.poles, count, POLE, this.poleMaterial);
     const kinds = Object.keys(LAMPS) as Lamp[];

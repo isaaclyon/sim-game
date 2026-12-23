@@ -5,8 +5,7 @@ use super::section::Side;
 use super::{LaneId, RoadClass, RoadNetwork, StripKind};
 
 /// What the tick loop asks of a lane for every car, packed in a byte, with how many tracks it has
-/// above the flags: derived from the road's
-/// class whenever that is set, and never saved.
+/// above the flags: derived from the road's class whenever that is set, and never saved.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) struct Uses(u8);
 

@@ -16,7 +16,7 @@ pub struct GridPreview {
     /// The first placed piece edges were left out for and every such footprint, as
     /// `World::write_clearance`; empty without one (ADR 0085).
     pub clearance: Vec<f32>,
-    /// The buildings its roads would demolish, `[count, n, x0, y0, …]`; empty for none.
+    /// The buildings and crossings its roads would demolish, `[count, n, x0, y0, …]`; empty for none.
     pub lost: Vec<f32>,
     /// Dollars, None when nothing would be built.
     pub cost: Option<i64>,
@@ -112,8 +112,12 @@ impl World {
         let mut clearance = Vec::new();
         p.in_the_way.write(&mut clearance);
         let mut lost = Vec::new();
-        if let Some(lots) = self.preview_recut(&p.plans, class) {
+        let (lots, crosswalks) = self.preview_recut(&p.plans, class);
+        if let Some(lots) = lots {
             self.write_losses(|_| false, |l| lots.contains(&l), &mut lost);
+        }
+        for p in crosswalks {
+            crate::world::crosswalk::write_loss(&mut lost, p);
         }
         Some(GridPreview {
             clearance,

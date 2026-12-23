@@ -118,7 +118,7 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   water.reset();
   overlays.reset();
   inspected = null;
-  post({ type: 'cityReset', speed, prices: readPrices() });
+  post({ type: 'cityReset', speed, prices: readPrices(next) });
   town.reset(next);
   designs.reset(next);
   sendEdits(next);
@@ -142,8 +142,13 @@ function sendFrame(s: Sim, perTick = 0) {
   frameDue = false;
   const agents = agentSnapshot(s);
   const signals = s.signal_snapshot();
-  const frame = { agents, signals, stats: readStats(s), history: readHistory(s) };
-  post({ type: 'frame', ...frame, tickMs: perTick }, [agents.buffer, signals.buffer]);
+  const crosswalks = s.crosswalk_snapshot();
+  const frame = { agents, signals, crosswalks, stats: readStats(s), history: readHistory(s) };
+  post({ type: 'frame', ...frame, tickMs: perTick }, [
+    agents.buffer,
+    signals.buffer,
+    crosswalks.buffer,
+  ]);
   sendCitizen(s);
   sendBuilding(s);
   sendStation(s);
@@ -355,6 +360,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'previewStop':
     case 'placeStation':
     case 'previewStation':
+    case 'placeCrosswalk':
+    case 'previewCrosswalk':
     case 'placePark':
     case 'previewPark':
     case 'placeSchool':

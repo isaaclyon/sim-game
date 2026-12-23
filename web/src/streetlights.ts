@@ -2,8 +2,10 @@
 // from the roads snapshot alone; the lamps glow and light a pool on the ground at night.
 //
 // Models stand on y = 0 with the arm along +x, toward the road; the scene reflects z.
+
 import * as THREE from 'three';
 import { dropArrayOnUpload, MeshBuilder } from './building-kit/mesh.ts';
+import { nearCrosswalk } from './crosswalk-space.ts';
 import { along, type Junction, junctions } from './road-junctions.ts';
 import { isMain, roadHalfWidth } from './road-widths.ts';
 import { PointTiles, type SceneDetail } from './scene-detail.ts';
@@ -223,6 +225,7 @@ export class StreetlightLayer {
   readonly group = new THREE.Group();
   private readonly batches: LampBatch[];
   private readonly cells = new PointTiles();
+  private sites: Float32Array = new Float32Array();
   private lamps: Float32Array = new Float32Array();
 
   constructor(material: THREE.Material) {
@@ -235,8 +238,21 @@ export class StreetlightLayer {
   set(segments: Float32Array, view?: SceneDetail) {
     const lamps = placeStreetlights(segments);
     this.lamps = lamps;
+    this.place(view);
+  }
+
+  /** Keep streetlights off the stripes, but don't rebuild them on a light change. */
+  crossings(sites: Float32Array, view: SceneDetail) {
+    this.sites = sites;
+    this.place(view);
+  }
+
+  private place(view?: SceneDetail) {
     this.cells.clear();
-    for (let i = 0; i < lamps.length; i += 3) this.cells.add(i, lamps[i], lamps[i + 1]);
+    const lamps = this.lamps;
+    for (let i = 0; i < lamps.length; i += 3)
+      if (!nearCrosswalk(this.sites, lamps[i], lamps[i + 1]))
+        this.cells.add(i, lamps[i], lamps[i + 1]);
     this.select(view);
   }
 

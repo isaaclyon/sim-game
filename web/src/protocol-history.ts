@@ -22,6 +22,7 @@ export type StepKind =
   | 'station'
   | 'primary'
   | 'high'
+  | 'crosswalk'
   | 'park'
   | 'stop'
   | 'via'
@@ -42,7 +43,7 @@ export interface HistoryStatus {
 }
 
 /** `shown` is the `clearance` list the player has been shown for this step, if any. The step is not
- * taken if it would demolish a building outside it: a `historyPreview` with `keyId` answers. */
+ * taken if it would demolish a building or crosswalk outside it: a `historyPreview` with `keyId` answers. */
 export type HistoryCommand =
   /** Takes back the newest undoable edit, refunding what it cost. Refused when nothing is
    * left to undo or what it would restore no longer fits. Answered with `historyResult`. */
