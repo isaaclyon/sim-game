@@ -101,7 +101,8 @@ fn the_first_out_reckon_with_the_rush_that_is_coming() {
     let mut ratios: Vec<f32> = cars.iter().map(|t| t.1 / t.0).collect();
     ratios.sort_by(f32::total_cmp);
     let median = ratios[ratios.len() / 2];
-    assert!((0.6..1.1).contains(&median), "{median}");
+    // Those who left earlier are on the road as well (ADR 0081): it takes a little longer.
+    assert!((0.6..1.2).contains(&median), "{median}");
     // The bus stands in that jam too, so hardly anyone takes it who would be quicker on foot.
     let late = buses.iter().filter(|t| t.1 > t.2).count();
     assert!(late <= 3, "{late} of {}", buses.len());
