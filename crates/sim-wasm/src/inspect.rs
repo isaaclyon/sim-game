@@ -85,6 +85,7 @@ pub struct BuildingView {
     pub payers: u32,
     /// A home's land value, 0 to 255, and its `sim::world::SITE_*` bits.
     pub land: Option<u8>,
+    pub condition: Option<u8>,
     pub site: Option<u16>,
     /// A school's budget (ADR 0056); `None` for anything else.
     pub budget: Option<BudgetView>,
@@ -110,6 +111,7 @@ impl Sim {
             pupils: school.map(|s| s.pupils),
             tax_cents: b.tax_cents,
             payers: b.payers,
+            condition: b.condition.map(|c| c as u8),
             land: b.land.map(|l| l.0),
             site: b.land.map(|l| l.1),
             budget: self.world.school_budget(id).map(BudgetView::from),

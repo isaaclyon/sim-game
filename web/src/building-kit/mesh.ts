@@ -76,6 +76,12 @@ export class MeshBuilder {
   private slots = new Int32Array(0);
   private capacity = 2 * 1024;
   private count = 0;
+  private shareFrom = 0;
+
+  /** Two homes may meet at a corner today but need different paint tomorrow. */
+  separateCorners() {
+    this.shareFrom = this.count;
+  }
   private positions = new Float32Array(this.capacity * 3);
   /** Positions as raw bits, compared and hashed exactly. */
   private bits = new Uint32Array(this.positions.buffer);
@@ -239,6 +245,7 @@ export class MeshBuilder {
     let s = this.hash(i) & mask;
     for (; slots[s] !== 0; s = (s + 1) & mask) {
       const j = slots[s] - 1;
+      if (j < this.shareFrom) continue;
       if (
         bits[j * 3] === bits[i * 3] &&
         bits[j * 3 + 1] === bits[i * 3 + 1] &&

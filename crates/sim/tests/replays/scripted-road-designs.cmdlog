@@ -30,4 +30,4 @@ map 12 12
 3600 redo
 5000 class 150 0 main
 end 9000
-expect hash 6bbd58f5fcfdf2af population 204 buildings 93 trips 61
+expect hash 8512117b636999f7 population 204 buildings 93 trips 61

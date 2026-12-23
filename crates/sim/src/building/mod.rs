@@ -4,6 +4,8 @@
 //! it only starts the building's gradual closure (ADR 0023). The bulldozer demolishes a building
 //! at once; a lot's replacement building gets a fresh design (ADR 0045).
 use serde::{Deserialize, Serialize};
+mod care;
+mod check;
 mod footprint;
 mod row;
 mod tower;
@@ -17,6 +19,8 @@ use crate::lot::{LotId, Lots};
 use crate::rng::Rng;
 use crate::road::RoadNetwork;
 use crate::zone::{Zone, ZoneGrid};
+pub use care::Condition;
+pub(crate) use care::{Care, Surroundings};
 pub(crate) use row::townhouse_floors;
 
 /// Height of a two-storey store, metres; one storey is 4 m less (ADR 0075).
@@ -64,6 +68,10 @@ pub struct Buildings {
     due: Vec<Option<(u64, Zone, Wait)>>,
     pending: BinaryHeap<Reverse<(u64, LotId)>>,
     pub version: u32,
+    #[serde(skip)]
+    pub(crate) care: Vec<Care>,
+    #[serde(skip)]
+    pub care_version: u32,
 }
 
 impl Buildings {
@@ -329,6 +337,7 @@ impl Buildings {
         self.roof.push(plan.roof);
         self.era.push(era);
         self.active.push(true);
+        self.care.push(Care::default());
         if self.outline_start.is_empty() {
             self.outline_start.push(0);
         }
@@ -353,6 +362,7 @@ impl Buildings {
         self.roof.push(0);
         self.era.push(era);
         self.active.push(true);
+        self.care.push(Care::default());
         if self.outline_start.is_empty() {
             self.outline_start.push(0);
         }
@@ -410,6 +420,7 @@ impl Buildings {
             mix(self.height[b].to_bits() as u64);
             mix(self.roof[b] as u64);
             mix(self.era[b] as u64);
+            mix(self.care[b].hash());
             let ring = self.footprint(b as BuildingId);
             mix(ring.len() as u64);
             for p in ring {
@@ -456,41 +467,4 @@ fn front_edge(ring: &[Point], facing: Point) -> usize {
         .filter(|&k| score(k, 2.0).is_finite())
         .or_else(|| best(0.0))
         .unwrap_or(0)
-}
-
-impl Buildings {
-    /// Internal consistency of loaded buildings (ADR 0033).
-    pub(crate) fn check(&self, lots: usize) -> crate::check::Check {
-        use crate::check::{below, csr, ensure, lens};
-        let n = self.active.len();
-        let fields = [
-            self.lot.len(),
-            self.zone.len(),
-            self.height.len(),
-            self.roof.len(),
-            self.era.len(),
-        ];
-        lens(&fields, n, "building fields")?;
-        csr(
-            &self.outline_start,
-            n,
-            self.outline.len(),
-            "building outlines",
-        )?;
-        below(
-            self.lot.iter().filter(|&&l| l != NO_LOT),
-            lots,
-            "building lots",
-        )?;
-        ensure(
-            self.owner.len() <= lots && self.due.len() == self.owner.len(),
-            "lot schedules",
-        )?;
-        below(self.owner.iter().flatten(), n, "lot owners")?;
-        below(
-            self.pending.iter().map(|Reverse((_, lot))| lot),
-            self.due.len(),
-            "pending lots",
-        )
-    }
 }

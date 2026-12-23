@@ -358,3 +358,28 @@ test('park edits reopen and close a gap in neighbouring yard scenery', () => {
   layer.update();
   assert.notEqual(during, layer.group.children[0]);
 });
+
+test('a garden change waits for frame budget and releases the old tile and blend materials', () => {
+  const clearance = new Clearance();
+  clearance.setLots(packedLots(lot));
+  const layer = new LotLayer(clearance);
+  const view = { level: () => 'near', canRefine: () => false };
+  const data = packedBuildings(building());
+  layer.setBuildings(data);
+  layer.update(view, 0);
+  const old = layer.group.children[0];
+  const settled = old.children[0].material;
+  layer.setBuildings(data, new Int8Array([-1]), true);
+  layer.update(view, 1);
+  assert.equal(layer.group.children.length, 1);
+  view.canRefine = () => true;
+  layer.update(view, 2);
+  assert.equal(layer.group.children.length, 2);
+  assert.notEqual(old.children[0].material, settled);
+  layer.update(view, 3);
+  assert.equal(layer.group.children.length, 2);
+  layer.update(view, 5);
+  assert.equal(layer.group.children.length, 1);
+  assert.equal(old.children.length, 0);
+  assert.equal(layer.group.children[0].children[0].material, settled);
+});

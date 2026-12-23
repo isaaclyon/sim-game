@@ -3,6 +3,7 @@
 // then joins its tile. The rise is display only: the sim placed the building whole (ADR 0027).
 import * as THREE from 'three';
 import type { Level, SceneDetail } from '../scene-detail.ts';
+import { Paint } from './condition.ts';
 import { buildBuildingGeometry } from './index.ts';
 import { dropArraysOnUpload } from './mesh.ts';
 import type { Pt } from './polygon.ts';
@@ -39,6 +40,7 @@ interface Rising {
 }
 
 interface Tile {
+  paint?: Paint;
   level: Level;
   extent: THREE.Box3;
   hash: number;
@@ -81,8 +83,10 @@ export class BuildingLayer {
   readonly group = new THREE.Group();
   private readonly tiles = new Map<string, Tile>();
   private readonly rising = new Map<number, Rising>();
+  private readonly care = new Map<number, number>();
+  private readonly changing = new Map<number, { from: number; to: number; start: number }>();
   private known = new Set<number>();
-  private last?: { data: Float32Array; ids: Uint32Array };
+  private last?: { data: Float32Array; ids: Uint32Array; looks: Int8Array };
 
   private readonly material: THREE.Material;
   private readonly style?: Style;
@@ -158,8 +162,27 @@ export class BuildingLayer {
    * Takes the whole `[zone, height, roof, front, era, n, x0, y0, …]` snapshot. With `now` (seconds),
    * IDs not seen in the previous snapshot rise from that time; without it they appear at once.
    */
-  update(data: Float32Array, ids: Uint32Array, now: number | null = null) {
-    this.last = { data, ids };
+  update(
+    data: Float32Array,
+    ids: Uint32Array,
+    now: number | null = null,
+    looks: Int8Array = new Int8Array(ids.length),
+  ) {
+    if (this.last?.looks !== looks) {
+      this.last = { data, ids, looks };
+      if (now === null) this.changing.clear();
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i];
+        const from = this.care.get(id) ?? 0;
+        const to = looks[i];
+        if (now !== null && this.known.has(id) && this.changing.get(id)?.to !== to && from !== to)
+          this.changing.set(id, { from, to, start: now });
+        else if (this.changing.get(id)?.to !== to) {
+          this.changing.delete(id);
+          this.care.set(id, to);
+        }
+      }
+    }
     const present = new Set(ids);
     for (const [id, r] of this.rising) if (!present.has(id)) this.settle(id, r);
     const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
@@ -227,7 +250,13 @@ export class BuildingLayer {
       this.tiles.set(key, next);
       this.draw(next, this.view?.level(extent, tile?.level) ?? 'near');
     }
+    for (const id of this.known)
+      if (!present.has(id)) {
+        this.changing.delete(id);
+        this.care.delete(id);
+      }
     this.known = present;
+    this.repaint();
   }
 
   select() {
@@ -251,22 +280,46 @@ export class BuildingLayer {
     const mesh = tile.mesh;
     mesh.geometry.dispose();
     tile.level = level;
+    tile.paint = undefined;
     mesh.visible = level !== 'out';
     if (level === 'out') {
       mesh.geometry = new THREE.BufferGeometry();
       tile.bounds = new Float32Array();
       return;
     }
+    const ends: number[] = [];
     mesh.geometry = buildBuildingGeometry(tile.records, this.style, {
+      ends,
       compact: true,
       far: level === 'far',
     });
     tile.bounds = drawnBounds(mesh.geometry);
     dropArraysOnUpload(mesh.geometry);
+    tile.paint = new Paint(mesh.geometry, ends);
+    this.tint(tile);
+  }
+
+  private tint(tile: Tile) {
+    if (tile.paint)
+      tile.ids.forEach((id, i) => {
+        tile.paint?.set(i, this.care.get(id) ?? 0);
+      });
+  }
+
+  private repaint() {
+    for (const tile of this.tiles.values()) this.tint(tile);
   }
 
   /** Advances rising buildings to `now` (seconds); true while any is still rising. */
   animate(now: number): boolean {
+    if (this.changing.size) {
+      for (const [id, { start, from, to }] of this.changing) {
+        const t = THREE.MathUtils.smoothstep(now - start, 0, 3);
+        this.care.set(id, from + (to - from) * t);
+        if (t === 1) this.changing.delete(id);
+      }
+      this.repaint();
+    }
     let settled = false;
     for (const [id, r] of this.rising) {
       const p = clamp01((now - r.start) / RISE_SECONDS);
@@ -288,7 +341,7 @@ export class BuildingLayer {
         );
       color.data.needsUpdate = true;
     }
-    if (settled && this.last) this.update(this.last.data, this.last.ids);
+    if (settled && this.last) this.update(this.last.data, this.last.ids, null, this.last.looks);
     return this.rising.size > 0;
   }
 

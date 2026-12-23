@@ -18,6 +18,7 @@ import { AgentLayer } from './agent-layer';
 import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BridgeLayer } from './bridge-layer.ts';
+import { homeMaterial, study } from './building-kit/condition.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
 import { bearing, configureCamera, followPoint, frameMap, KeyCamera, limitTilt } from './camera';
 import { carPosition, nearestCar } from './car-pick';
@@ -31,7 +32,7 @@ import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
@@ -74,7 +75,7 @@ export class Renderer {
   private readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
-    compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour)),
+    homeMaterial(compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour))),
     undefined,
     this.detail,
   );
@@ -183,15 +184,14 @@ export class Renderer {
   /** The bridges among the roads just set. */
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
-  /**
-   * Sim-owned footprints, heights and fronts; only changed tiles are rebuilt. With `rise`, new
-   * building IDs rise from the ground; a city's first snapshot should appear at once.
-   */
-  setBuildings(data: Float32Array, ids: Uint32Array, rise = false) {
+  /** Only new IDs rise, never a city's first snapshot. */
+  setBuildings(message: BuildingMessage, rise: boolean) {
+    const { data, ids, looks, paintOnly } = message;
     const from = rise && !reducedMotion() ? seconds() : null;
-    this.buildings.update(data, ids, from);
-    this.smoke.update(data, ids, from);
-    this.lotScenery.setBuildings(data);
+    const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
+    this.buildings.update(data, ids, from, shown);
+    if (!paintOnly) this.smoke.update(data, ids, from);
+    this.lotScenery.setBuildings(data, shown, from !== null);
   }
 
   /** `signals` is `[x, y, heading, state]` per signalised approach; see `SignalLayer`. */
@@ -491,7 +491,7 @@ export class Renderer {
     this.detail.update(this.scene, this.camera, this.lighting.sun, innerHeight);
     this.scenery.update(this.detail);
     this.buildings.select();
-    this.lotScenery.update(this.detail);
+    this.lotScenery.update(this.detail, now);
     this.streetlights.update(this.lighting.streetlights.value, this.detail);
     this.renderer.render(this.scene, this.camera);
     return moved;

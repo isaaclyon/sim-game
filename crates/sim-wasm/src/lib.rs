@@ -217,6 +217,15 @@ impl Sim {
         self.world.buildings.active_buildings().collect()
     }
 
+    /// One condition per packed building, in `building_ids` order (ADR 0087).
+    pub fn home_looks(&self) -> Vec<i8> {
+        self.world.buildings.home_looks()
+    }
+
+    pub fn care_version(&self) -> u32 {
+        self.world.buildings.care_version
+    }
+
     pub fn buildings_version(&self) -> u32 {
         self.world.buildings.version
     }

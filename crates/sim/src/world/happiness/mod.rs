@@ -2,6 +2,7 @@
 //! It steers residential demand, sends households that stay miserable out of the city, and
 //! paints a mood byte per pollution cell for the overlay.
 
+mod appearance;
 mod mood;
 #[cfg(test)]
 mod tests;
@@ -139,6 +140,7 @@ impl World {
     /// Every resident's mood into the average, complaint counts and cell bytes, then move-outs.
     pub(super) fn update_happiness(&mut self) {
         let mut homes = vec![None; self.buildings.active.len()];
+        let mut residents = vec![(0u32, 0u32); homes.len()];
         let cell_count = self.pollution.len();
         let (mut sum, mut count) = (vec![0u32; cell_count], vec![0u32; cell_count]);
         let mut complaints = [0u32; COMPLAINTS];
@@ -161,6 +163,8 @@ impl World {
                 }
             }
             let n = members.len() as u32;
+            residents[b as usize].0 += moods;
+            residents[b as usize].1 += n;
             total += u64::from(moods);
             people += u64::from(n);
             if let Some(cell) = home.cell {
@@ -169,6 +173,7 @@ impl World {
             }
             means.push((hh, moods / n));
         }
+        self.tend_homes(&residents, &homes);
         let cells: Vec<u8> = sum
             .iter()
             .zip(&count)

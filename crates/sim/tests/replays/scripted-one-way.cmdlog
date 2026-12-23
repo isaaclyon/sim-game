@@ -11,4 +11,4 @@ grid 4 4
 600 undo
 900 road 740 -40 740 -200 oneway
 end 3000
-expect hash 4ed65c18e05d6657 population 28 buildings 10 trips 184
+expect hash e0bc72f49791ff87 population 28 buildings 10 trips 184

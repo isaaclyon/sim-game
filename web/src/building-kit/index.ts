@@ -13,7 +13,7 @@ import { PRESENT_DAY, type Style, VILLAGE } from './style.ts';
 export function buildBuildingGeometry(
   data: Float32Array,
   style: Style = PRESENT_DAY,
-  options?: { compact?: boolean; far?: boolean },
+  options?: { compact?: boolean; far?: boolean; ends?: number[] },
 ): THREE.BufferGeometry {
   const mb = new MeshBuilder(options);
   const groups: { start: number; count: number }[] = [];
@@ -28,6 +28,10 @@ export function buildBuildingGeometry(
     // The sim sends counter-clockwise rings; reversing would move the front edge.
     if (ring.length >= 3 && ring === ccw(ring))
       building(mb, { zone, height, roof, front, era, ring }, era === Era.Village ? VILLAGE : style);
+    if (options?.ends) {
+      options.ends.push(mb.vertexCount);
+      mb.separateCorners();
+    }
     groups.push({ start, count: mb.indexCount - start });
   }
   const geometry = mb.geometry();

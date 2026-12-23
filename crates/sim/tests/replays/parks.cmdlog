@@ -12,4 +12,4 @@ map 20 20
 120 redo
 130 undo
 end 200
-expect hash ad19e53a9b526d9a population 0 buildings 4 trips 0
+expect hash b3ffaa46f7c7bdb6 population 0 buildings 4 trips 0

@@ -111,6 +111,7 @@ export function readBuilding(s: Sim, id: number): Building | null {
     pupils: v.pupils ?? null,
     taxCents: v.tax_cents,
     payers: v.payers,
+    condition: v.condition ?? null,
     land: v.land ?? null,
     site: v.site ?? 0,
     budget: v.budget ? readBudget(v.budget) : null,

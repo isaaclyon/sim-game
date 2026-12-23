@@ -90,6 +90,7 @@ pub struct BuildingInfo {
     pub payers: u32,
     /// A home's land value, `0..=255`, and its `SITE_*` bits now; None for the rest.
     pub land: Option<(u8, u16)>,
+    pub condition: Option<crate::building::Condition>,
 }
 
 impl World {
@@ -128,6 +129,7 @@ impl World {
             tax_cents,
             payers,
             land: self.home_site(b),
+            condition: zone.is_home().then_some(self.buildings.care[i].condition),
         })
     }
 

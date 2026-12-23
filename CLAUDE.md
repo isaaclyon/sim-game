@@ -159,7 +159,10 @@ report a small bug than wait for a polished one.
   write, not stored or hashed (ADR 0027).
   Zone is the building's original use; 7 = primary school, 8 = high school are placed
   schools (ADR 0055), which the page draws from `schools` instead. The worker sends a parallel `ids: Uint32Array`, one
-  stable building ID per packed record in the same message (ADR 0029). Sent whole when the buildings version changes,
+  stable building ID per packed record in the same message (ADR 0029), and parallel `looks: Int8Array`
+  (-1 run-down, 0 ordinary or not a home, 1 well kept, ADR 0087). `paintOnly` means only the looks
+  changed. The card gets `condition` (0 ordinary, 1 well kept, 2–6 run-down after no power, no water,
+  dirty air, noise or unhappy residents respectively, null for non-homes). Sent whole on look or buildings version changes,
   including growth, closure removals (ADR 0023)
   and removals from paused road edits. Growth snapshots are capped at four
   per real second; start, edits and pause flush immediately.
