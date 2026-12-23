@@ -163,6 +163,31 @@ impl Pathfinder {
         found
     }
 
+    /// Seconds a car takes along `path`, from `start` metres along its first lane to `end` along
+    /// its last, as the queues are now: what `find` adds up, without a driver's tastes.
+    pub fn drive_s(
+        &mut self,
+        net: &RoadNetwork,
+        crawl: impl Fn(LaneId) -> f32,
+        path: &[LaneId],
+        start: f32,
+        end: f32,
+    ) -> f32 {
+        self.turns.sync(net);
+        let mut time = 0.0;
+        for (i, &lane) in path.iter().enumerate() {
+            let l = lane as usize;
+            let from = if i == 0 { start } else { 0.0 };
+            let last = i + 1 == path.len();
+            let to = if last { end } else { net.lane_len[l] };
+            time += (to - from).max(0.0) / net.lane_speed[l] * crawl(lane);
+            if !last {
+                time += self.turns.wait(lane) + self.turns.turn(lane, path[i + 1]);
+            }
+        }
+        time
+    }
+
     /// Writes the shortest walk by distance from `from` to `to` into `out`, over every road in
     /// either direction (sidewalks run both ways). Returns false if `to` is unreachable.
     pub fn find_walk(

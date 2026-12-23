@@ -158,6 +158,9 @@ function trip(c: Citizen): TripPlate | null {
   };
 }
 
+/** The way of going that `Citizen.quickerThan` names. */
+const WAYS = ['', 'walking', 'cycling', 'driving'];
+
 /** The card for a citizen: who they are, the trip they are on, then their life in town. */
 export function citizenCard(c: Citizen): Card {
   const facts: [string, string][] = [];
@@ -165,6 +168,8 @@ export function citizenCard(c: Citizen): Card {
   if (c.resident) {
     if (!under) facts.push(['Now', doing(c)]);
     if (c.bus) facts.push(['Bus', lineName(c.busLine)]);
+    // What they expected when they set out: a jam can still prove them wrong.
+    if (c.quickerThan) facts.push(['Why', `Should be quicker than ${WAYS[c.quickerThan]}`]);
     facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
     else

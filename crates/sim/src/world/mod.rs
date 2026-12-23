@@ -16,6 +16,7 @@ mod grid;
 mod happiness;
 mod history;
 mod inspect;
+mod modes;
 mod money;
 mod name;
 mod one_way;
@@ -28,6 +29,7 @@ mod residents;
 mod river;
 mod roads;
 mod rows;
+mod rush;
 mod school;
 mod snapshot;
 mod stats;
@@ -72,6 +74,7 @@ pub use history::{
     History, HistoryView, MAX_RECORDS, MAX_STEPS, Record, RoadRecord, Step, StepKind,
 };
 pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
+pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
@@ -216,6 +219,13 @@ pub struct World {
     /// Bus lines, buses and riders (ADR 0069). Saved after the rest.
     #[serde(skip)]
     pub transit: Transit,
+    /// Per citizen: which way they reckon to be quicker than on this trip, for their card.
+    /// Forgotten on a load, as nothing else reads it.
+    #[serde(skip)]
+    quicker: Vec<Option<Way>>,
+    /// What the drive to work is like at this hour, worked out when someone asks.
+    #[serde(skip)]
+    rush: rush::Rush,
     /// The river and the ground beside it (ADR 0074). Saved after the rest.
     #[serde(skip)]
     pub land: Land,
@@ -237,6 +247,8 @@ impl World {
             schools: Schools::default(),
             name: String::new(),
             transit: Transit::default(),
+            quicker: Vec::new(),
+            rush: rush::Rush::default(),
             land: Land::default(),
             shore: Vec::new(),
             #[cfg(test)]

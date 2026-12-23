@@ -52,6 +52,9 @@ pub struct CitizenView {
     /// its line.
     pub bus: u8,
     pub bus_line: u32,
+    /// `sim::world::Way` they reckoned to be quicker than by going as they do (ADR 0072): 1 =
+    /// walking, 2 = cycling, 3 = driving, 0 = nothing to say.
+    pub quicker_than: u8,
     /// Share of the trip under way behind them, 0 to 1, and clock minutes left on a clear road;
     /// undefined before it sets off (ADR 0061).
     pub trip_done: Option<f32>,
@@ -166,6 +169,7 @@ impl Sim {
             riding: c.riding,
             bus: c.bus.map_or(0, |b| b.0 as u8),
             bus_line: c.bus.map_or(0, |b| b.1),
+            quicker_than: c.quicker_than.map_or(0, |w| w as u8),
             trip_done: c.trip.map(|t| t.done),
             trip_minutes: c.trip.map(|t| t.minutes_left),
         })

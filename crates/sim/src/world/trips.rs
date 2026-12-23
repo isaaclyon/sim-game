@@ -4,6 +4,7 @@ use std::cmp::Reverse;
 
 use super::World;
 use crate::agents::{AgentId, AgentState};
+use crate::citizen::CitizenId;
 use crate::junction::{TRACK_PATIENCE_S, Verdict};
 use crate::path::{Blocked, queue_delay};
 use crate::road::{LaneId, RoadId};
@@ -139,14 +140,7 @@ impl World {
             if let Some(c) = self.agents.citizen[a] {
                 let i = c as usize;
                 if !self.citizens.car_out[i] {
-                    if self.plan_walk(agent, c, None) {
-                        self.totals.paths_found += 1;
-                        self.walking.push(agent);
-                    } else {
-                        self.totals.paths_failed += 1;
-                        self.shun_buses(c);
-                        self.retry_citizen_trip(c);
-                    }
+                    self.set_out_on_foot(agent, c);
                     continue;
                 }
                 let from = self.building_node(self.citizens.location[i]);
@@ -175,8 +169,15 @@ impl World {
                 to,
                 &mut path,
             ) && !path.is_empty();
-            self.agents.path[a] = path;
             self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
+            // How long the drive takes is known now: they may go another way after all.
+            let route = found.then_some(&path[..]);
+            let leaves = (self.agents.citizen[a]).filter(|&c| self.leaves_car(c, route));
+            if let Some(c) = leaves {
+                self.set_out_on_foot(agent, c);
+                continue;
+            }
+            self.agents.path[a] = path;
             if found {
                 self.totals.paths_found += 1;
                 self.agents.path_idx[a] = 0;
@@ -195,6 +196,18 @@ impl World {
                 }
                 self.park(agent, RETRY_AFTER_S);
             }
+        }
+    }
+
+    /// Sends `c`, in slot `agent`, on their way on foot or by bike, perhaps to a stop.
+    fn set_out_on_foot(&mut self, agent: AgentId, c: CitizenId) {
+        if self.plan_walk(agent, c, None) {
+            self.totals.paths_found += 1;
+            self.walking.push(agent);
+        } else {
+            self.totals.paths_failed += 1;
+            self.shun_buses(c);
+            self.retry_citizen_trip(c);
         }
     }
 

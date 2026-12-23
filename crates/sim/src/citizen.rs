@@ -5,6 +5,9 @@ use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
 
+/// When people leave for work, clock seconds since midnight.
+pub(crate) const LEAVES: std::ops::Range<u32> = 7 * 3600..9 * 3600;
+
 pub type CitizenId = u32;
 pub type HouseholdId = u32;
 pub type HomeId = u32;
@@ -112,7 +115,8 @@ impl Citizens {
         self.agent.push(None);
         self.due.push(u64::MAX);
         self.job_due.push(u64::MAX);
-        self.departure.push(7 * 3600 + rng.below(2 * 3600));
+        self.departure
+            .push(LEAVES.start + rng.below(LEAVES.end - LEAVES.start));
         self.work_duration
             .push((6 * 3600 + rng.below(3 * 3600)) / CLOCK_SECONDS_PER_SIM_SECOND as u32);
         self.owns_car.push(false);

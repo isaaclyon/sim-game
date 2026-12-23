@@ -6,6 +6,7 @@
 //! stops, and worked out again whenever either changes.
 
 mod bus;
+mod live;
 mod ride;
 mod route;
 mod spacing;
@@ -67,7 +68,7 @@ pub(super) struct Bus {
 
 /// A citizen's trip by bus, from choosing it until they get off.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub(super) struct Ride {
+pub(in crate::world) struct Ride {
     pub(super) line: LineId,
     pub(super) from: StopId,
     pub(super) to: StopId,
@@ -119,6 +120,9 @@ pub struct Transit {
     /// older ones counting less. Only its card reads this.
     #[serde(skip)]
     timed: Vec<[f32; 2]>,
+    /// Per line: its round as it is driven now, for people choosing how to go.
+    #[serde(skip)]
+    live: Vec<live::Live>,
     /// Per agent: whether it is a bus.
     #[serde(skip)]
     is_bus: Vec<bool>,
