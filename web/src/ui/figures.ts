@@ -1,15 +1,16 @@
 // Words and numbers for the top bar, its detail panels and the debug panel. Display only: every
 // figure comes from the sim's stats or the worker's save status.
-import type {
-  CityStatus,
-  Complaint,
-  Demand,
-  EducationStats,
-  FireStats,
-  HappinessStats,
-  PowerStats,
-  Stats,
-  WaterStats,
+import {
+  type CityStatus,
+  type Complaint,
+  type Demand,
+  type EducationStats,
+  Era,
+  type FireStats,
+  type HappinessStats,
+  type PowerStats,
+  type Stats,
+  type WaterStats,
 } from '../protocol.ts';
 
 export const fmt = (n: number) => n.toLocaleString('en-US');
@@ -93,34 +94,47 @@ export function populationRows(s: Stats): Record<string, string> {
 }
 
 /** Power needed against power available (ADR 0041), whether the town is short, and whether
- * to warn: also while lots wait for power to grow. */
+ * to warn: also while lots wait for power to grow. Batteries count for what they could give
+ * every hour until morning. */
 export function powerFigures(p: PowerStats) {
-  const available = p.supply + p.discharging + p.starter;
-  const short = p.demand > available;
+  const available = p.supply + Math.max(p.reserve, p.discharging) + p.starter;
+  const short = p.demand > p.supply + p.discharging + p.starter;
   const warning = short || p.waiting > 0;
   const share = available > 0 ? Math.round(percent(p.demand, available)) : p.demand > 0 ? null : 0;
   return { available, short, warning, text: share === null ? 'No power' : `${fmt(share)}%` };
 }
 
-/** One line on what to do about power. */
+/** Batteries below this share of what they hold are called empty: a few units stay in them,
+ * too little for the next building. */
+const EMPTY = 0.02;
+
+/** One line on what to do about power. The sim says whether batteries or plants are missing. */
 export function powerAdvice(p: PowerStats) {
-  if (powerFigures(p).short && p.capacity && !p.stored)
-    return 'The batteries are empty. Build another plant, or more batteries if they fill by day.';
+  const lacking = p.unpowered > 0 || powerFigures(p).short;
+  if (lacking && p.batteriesShort)
+    return 'Solar and wind give too little at night. Build batteries to keep what they spare by day.';
+  if (lacking && p.capacity && p.stored < p.capacity * EMPTY)
+    return 'The batteries are empty, and the plants give too little to fill them. Build another plant.';
   if (powerFigures(p).short) return 'Build a plant, or join a grid to one with a power line.';
   if (p.unpowered)
     return 'Some buildings are on a grid without enough power. Join it to a powered road with a power line.';
+  if (p.waiting && p.batteriesShort)
+    return 'New buildings need power that lasts the night. Build a battery.';
   if (p.waiting) return 'New buildings need more power to grow. Build a plant.';
   if (p.discharging) return 'Every building has power. Batteries are helping.';
   return 'Every building has power.';
 }
 
-/** How full the town's batteries are and what they do (ADR 0073): `62% full, charging`. */
+/** `about 6 h`, `under an hour`. */
+export const hoursText = (n: number) => (n < 1 ? 'under an hour' : `about ${fmt(Math.round(n))} h`);
+
+/** How full the town's batteries are and what they do (ADR 0073): `62% full, giving 350,
+ * about 9 h left`. */
 export function batteryText(p: PowerStats) {
-  const does = p.discharging ? ', giving' : p.charging ? ', charging' : '';
-  return `${Math.floor(percent(p.stored, p.capacity))}% full${does} ${fmt(p.discharging || p.charging || 0)}`.replace(
-    / 0$/,
-    '',
-  );
+  const full = `${Math.floor(percent(p.stored, p.capacity))}% full`;
+  if (p.discharging)
+    return `${full}, giving ${fmt(p.discharging)}, ${hoursText(p.lasts / 60)} left`;
+  return p.charging ? `${full}, charging ${fmt(p.charging)}` : full;
 }
 
 /** Water use against pump output (ADR 0052); short when a dense building is dry. */
@@ -178,7 +192,12 @@ export function demandFill(people: number): number {
 }
 
 /** What each kind of demand asks for, on the blue sign. */
-const WANTS = { residential: 'homes', commercial: 'shops', industrial: 'industry' };
+const WANTS = {
+  residential: 'homes',
+  commercial: 'shops',
+  offices: 'offices',
+  industrial: 'industry',
+};
 /** Less demand than this, in people, is not worth asking for. */
 const WANTED = 10;
 
@@ -194,8 +213,9 @@ export function wantsText(s: Pick<Stats, 'demand' | 'population'>): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-export function demandLabel(demand: Demand) {
-  const parts = (['residential', 'commercial', 'industrial'] as const).map(
+export function demandLabel({ demand, era }: Pick<Stats, 'demand' | 'era'>) {
+  const offices = era === Era.Village ? [] : (['offices'] as const);
+  const parts = (['residential', 'commercial', ...offices, 'industrial'] as const).map(
     (use) => `${use} ${demand[use] > 0 ? '+' : ''}${demand[use]}`,
   );
   return `demand: ${parts.join(', ')}`;

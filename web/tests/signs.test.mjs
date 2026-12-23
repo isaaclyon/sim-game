@@ -17,7 +17,7 @@ const stats = {
   unemploymentPercent: 0,
   era: 0,
   townPopulation: 1500,
-  demand: { residential: 0, commercial: 0, industrial: 0 },
+  demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
   power: {
     supply: 0,
     starter: 150,
@@ -29,6 +29,9 @@ const stats = {
     capacity: 0,
     discharging: 0,
     charging: 0,
+    reserve: 0,
+    lasts: 0,
+    batteriesShort: false,
     fuel: 0,
   },
   water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
@@ -122,6 +125,23 @@ test('signs say what the town lacks, point the way, and lead there and to its bo
   t.pressId('signs-setting');
   t.frame();
   assert.deepEqual(signs(t), [], 'and they can be turned off');
+});
+
+test('a town that lacks only batteries is sent to the battery, not to a plant', async () => {
+  const t = await tools();
+  const needs = (id) => !t.elements[id].querySelector('.diamond').hidden;
+  for (const [need, words] of [
+    [Need.BatteriesToGrow, 'Batteries190 lots wait for power at night'],
+    [Need.Batteries, 'Dark at night190 buildings need batteries'],
+  ]) {
+    t.reply({ type: 'advice', signs: [advice(need, 190, null)] });
+    frame(t);
+    assert.deepEqual(signs(t), [words]);
+    assert.ok(needs('battery') && !needs('plant-solar') && !needs('plant-coal'));
+  }
+  t.reply({ type: 'advice', signs: [advice(Need.PowerToGrow, 190, null)] });
+  frame(t);
+  assert.ok(!needs('battery') && needs('plant-solar'));
 });
 
 test('the welcome sign ticks off the first jobs and marks a sample street', async () => {

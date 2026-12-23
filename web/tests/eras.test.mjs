@@ -48,6 +48,19 @@ test('a village marks main roads and dense zones locked, with the residents stil
   }
 });
 
+test('a village waits for the town before it builds a nuclear plant', async () => {
+  const t = await tools();
+  frame(t, Era.Village, 300);
+  const locked = (id) => t.elements[id].getAttribute('aria-disabled') === 'true';
+  assert.ok(locked('plant-nuclear') && !locked('plant-coal') && !locked('battery'));
+  assert.equal(price(t, 'plant-nuclear').textContent, 'In the town era');
+  t.pressId('category-power');
+  t.build('plant-nuclear');
+  assert.equal(hint(t), 'Nuclear plant. Unlocks in the town era, 1,200 more residents needed.');
+  frame(t, Era.Town, 1500);
+  assert.ok(!locked('plant-nuclear'));
+});
+
 test('locked tools are refused with a hint, by key or by the menu', async () => {
   const t = await tools();
   frame(t, Era.Village, 1499);

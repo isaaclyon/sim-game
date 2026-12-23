@@ -11,7 +11,7 @@ const plant = (
   tip: string,
 ): Item => ({
   id,
-  group: kind === PlantKind.Battery ? 'Storage' : 'Plants',
+  group: kind === PlantKind.Battery ? 'Storage and lines' : 'Plants',
   label,
   tip,
   key,
@@ -25,14 +25,14 @@ export const PLANT_ITEMS: Item[] = [
     'Coal plant',
     PlantKind.Coal,
     'G',
-    `Burns coal beside a road, day and night.\n+ Best for a big town with an empty edge: the cheapest power there is\n− Very dirty: homes near it lose the most value`,
+    `Burns coal beside a road, day and night.\n+ Best for a big town with an empty edge: much power for little money\n− Very dirty: homes near it lose the most value`,
   ),
   plant(
     'plant-solar',
     'Solar farm',
     PlantKind.Solar,
     'G twice',
-    `Panels in the sun.\n+ Best with land to spare: with batteries, a small town’s cheapest power over a month\n− Nothing at night, and takes the most land`,
+    `Panels in the sun.\n+ Best with land to spare: with batteries, a small town’s cheapest power\n− Nothing at night, and takes the most land`,
   ),
   plant(
     'plant-wind',
@@ -46,7 +46,7 @@ export const PLANT_ITEMS: Item[] = [
     'Gas plant',
     PlantKind.Gas,
     undefined,
-    `Burns gas only when the rest falls short.\n+ Best for a lot of power now with little money, or as backup for solar\n− Fuel makes it dear over time, and it dirties the air a little`,
+    `Burns gas only when the rest falls short.\n+ Best for a lot of power now with little money\n− Fuel makes it dear over time, and it dirties the air a little`,
   ),
   plant(
     'plant-geothermal',
@@ -67,6 +67,6 @@ export const PLANT_ITEMS: Item[] = [
     'Battery',
     PlantKind.Battery,
     undefined,
-    `Keeps spare power for later. Makes none.\n+ Best with solar or wind: fills when they give too much, and carries the night\n− No help to plants that run all night`,
+    `Keeps spare power for later. Makes none.\n+ Best with solar or wind: fills when they give too much, and carries the night\n− No help to plants that run all night. Your town grows only as far as they last until morning`,
   ),
 ];

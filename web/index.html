@@ -121,6 +121,7 @@
       <div id="demand" class="demand" role="img" aria-label="demand">
         <span>Homes</span><span class="track"><span class="fill residential" id="demand-residential"></span></span>
         <span>Shops</span><span class="track"><span class="fill commercial" id="demand-commercial"></span></span>
+        <span id="demand-offices-row" class="row" hidden><span>Offices</span><span class="track"><span class="fill offices" id="demand-offices"></span></span></span>
         <span>Industry</span><span class="track"><span class="fill industrial" id="demand-industrial"></span></span>
       </div>
       <p class="advice">Bars to the right mean people want more. Bars to the left mean there is enough already.</p>
@@ -139,8 +140,8 @@
       <div class="meter" aria-hidden="true"><span id="power-meter-fill" class="meter-fill"></span><span id="power-meter-over" class="meter-over"></span><span id="power-meter-mark" class="meter-mark"></span></div>
       <dl class="rows">
         <dt data-tip="Needed&#10;What everything standing would use now.">Needed</dt><dd id="power-needed">0</dd>
-        <dt data-tip="Available&#10;What connected plants and batteries can give now, plus the starter power every town has.">Available</dt><dd id="power-available">0</dd>
-        <dt id="power-batteries-name" data-tip="Batteries&#10;How full they are together, and what they give or take now." hidden>Batteries</dt><dd id="power-batteries" hidden></dd>
+        <dt data-tip="Available&#10;What connected plants can give now and batteries can give every hour until morning, plus the starter power every town has.">Available</dt><dd id="power-available">0</dd>
+        <dt id="power-batteries-name" data-tip="Batteries&#10;How full they are together, what they give or take now, and how long until the first ones run out." hidden>Batteries</dt><dd id="power-batteries" hidden></dd>
         <dt id="power-fuel-name" data-tip="Gas fuel&#10;What gas plants burn now. They run only when the rest falls short." hidden>Gas fuel</dt><dd id="power-fuel" hidden></dd>
       </dl>
       <p id="power-unpowered" hidden></p>

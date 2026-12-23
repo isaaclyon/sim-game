@@ -168,6 +168,12 @@ impl History {
         self.redo.last()
     }
 
+    /// Makes the newest undo step one from before its edit cost money.
+    #[cfg(test)]
+    pub(in crate::world) fn newest_was_free(&mut self) {
+        self.undo.last_mut().unwrap().cost = 0;
+    }
+
     pub fn len(&self) -> (usize, usize) {
         (self.undo.len(), self.redo.len())
     }

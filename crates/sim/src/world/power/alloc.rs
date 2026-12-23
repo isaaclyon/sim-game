@@ -2,15 +2,18 @@
 //! stand, until one does not fit. Then each grid serves the rest oldest first until one does not
 //! fit; that building and every newer one on the grid are unpowered. A grid serves from its
 //! plants, then its batteries, then gas (`power::flow`, ADR 0073).
+//!
+//! New buildings fill only what the grid gives day and night (`flow::steady_use`), so no town
+//! grows by noon's sun into dark nights.
 
 use serde::{Deserialize, Serialize};
 
 use super::super::World;
 use super::super::residents::{capacity, ring_area};
-use crate::building::BuildingId;
-use crate::clock::clock_seconds;
+use crate::building::{BuildingId, Wait};
+use crate::clock::{clock_at, clock_seconds};
 use crate::lot::LotId;
-use crate::power::flow::{Flow, Pool, STEPS_PER_HOUR, steady_use};
+use crate::power::flow::{Flow, Pool, STEPS_PER_HOUR, Steady, steady_use, until_morning};
 use crate::power::{OUTPUT_STEP_S, PlantKind, STARTER_POWER, grid};
 use crate::zone::Zone;
 
@@ -38,6 +41,17 @@ pub struct PowerStats {
     pub discharging: u32,
     #[serde(skip)]
     pub charging: u32,
+    /// What batteries could give each hour until morning, on grids that count for `supply`.
+    #[serde(skip)]
+    pub reserve: u32,
+    /// Clock minutes until the first grid that draws on its batteries has none left at this
+    /// rate; 0 while none does.
+    #[serde(skip)]
+    pub lasts: u32,
+    /// Whether batteries, not plants, are what most dark buildings lack; with none dark, what
+    /// most waiting lots lack.
+    #[serde(skip)]
+    pub batteries_short: bool,
     /// Fuel burned now, dollars per clock hour.
     #[serde(skip)]
     pub fuel: u32,
@@ -56,8 +70,8 @@ pub(in crate::world) struct PowerCache {
     pub(super) powered: Vec<bool>,
     /// Per grid: what it has for this step, and what is left after the oldest buildings.
     pub(super) pool: Vec<Pool>,
-    /// Per grid: the use new buildings may fill where batteries stand (`flow::steady_use`).
-    steady: Vec<Option<u32>>,
+    /// Per grid: what it can carry day and night, which new buildings may fill.
+    steady: Vec<Steady>,
     pub(super) left: Vec<u32>,
     open: Vec<bool>,
     starter_left: u32,
@@ -227,8 +241,8 @@ impl World {
         c.pool[g].meet(c.pool[g].total() - c.left[g])
     }
 
-    /// Whether a lot's planned building would be powered, and from where. Where batteries
-    /// stand, it must also fit what the grid carries through a night (ADR 0073).
+    /// Whether a lot's planned building would be powered, and from where. It must also fit what
+    /// the grid carries through a night (ADR 0073).
     pub(in crate::world) fn power_for(&mut self, lot: LotId, demand: u32) -> Option<Source> {
         self.ensure_power();
         self.power_source(demand, self.lot_grid(lot))
@@ -237,7 +251,7 @@ impl World {
                 Source::Grid(g) => {
                     let c = &self.power_cache;
                     let used = c.pool[g as usize].total() - c.left[g as usize];
-                    c.steady[g as usize].is_none_or(|most| used + demand <= most)
+                    used + demand <= c.steady[g as usize].most
                 }
             })
     }
@@ -271,17 +285,24 @@ impl World {
             ..Default::default()
         };
         let mut served = vec![false; c.pool.len()];
+        let mut demand = vec![0; c.pool.len()];
+        let mut dark = vec![0; c.pool.len()];
         for b in self.buildings.active_buildings() {
             let i = b as usize;
-            if let Some(g) = c.grid.get(i).and_then(|&g| served.get_mut(g as usize)) {
-                *g = true;
-            }
+            let g = c.grid.get(i).map_or(usize::MAX, |&g| g as usize);
             let d = c.demand.get(i).copied().unwrap_or(0);
+            if g < served.len() {
+                served[g] = true;
+                demand[g] += d;
+            }
             s.demand += d;
             if c.powered.get(i) == Some(&true) {
                 s.used += d;
             } else {
                 s.unpowered += 1;
+                if g < dark.len() {
+                    dark[g] += 1;
+                }
             }
         }
         s.supply = (c.pool.iter().zip(&served))
@@ -295,13 +316,34 @@ impl World {
         s.stored /= STEPS_PER_HOUR;
         s.capacity /= STEPS_PER_HOUR;
         let room = self.battery_room();
+        let clock = clock_at(self.totals.tick, self.cfg.dt);
         for (g, room) in room.into_iter().enumerate() {
             let f = self.grid_flow(g);
             s.discharging += f.from_batteries;
             s.charging += f.spare.min(room);
+            if served[g] {
+                s.reserve += until_morning(c.pool[g].stored, clock.second_of_day);
+            }
+            if let Some(steps) = c.pool[g].stored.checked_div(f.from_batteries) {
+                let minutes = (steps * 60 / STEPS_PER_HOUR).max(1);
+                s.lasts = if s.lasts == 0 {
+                    minutes
+                } else {
+                    s.lasts.min(minutes)
+                };
+            }
         }
         s.fuel = (self.fuel_cents() / 100) as u32;
         s.waiting = self.buildings.waiting_for_power();
+        // Whether more batteries are what a building or lot on this grid lacks.
+        let lacks = |g: usize| (c.steady.get(g)).is_some_and(|s| s.batteries_short(demand[g]));
+        s.batteries_short = if s.unpowered > 0 {
+            let dark = dark.iter().enumerate().filter(|&(g, _)| lacks(g));
+            2 * dark.map(|(_, n)| n).sum::<u32>() > s.unpowered
+        } else {
+            let lots = self.buildings.lots_waiting(Wait::Power);
+            2 * lots.filter(|&l| lacks(self.lot_grid(l) as usize)).count() as u32 > s.waiting
+        };
         s
     }
 }

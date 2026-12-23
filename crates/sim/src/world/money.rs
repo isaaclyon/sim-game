@@ -1,6 +1,6 @@
 //! Money (ADR 0036): the city's balance, what roads and utilities cost to build and keep, the
 //! taxes adults and filled jobs pay (ADR 0060; see `taxes`), and a flat grant every city receives. Power plants,
-//! pumps and towers cost money since ADR 0052; power lines stay free.
+//! pumps and towers cost money since ADR 0052, power lines since ADR 0073.
 //!
 //! Amounts are whole dollars in `i64`. Rates are per clock hour and settle every clock minute;
 //! the fraction of a dollar left over carries to the next minute, so nothing is lost to
@@ -77,6 +77,22 @@ pub fn plant_price(kind: PlantKind) -> (i64, i64) {
     }
 }
 
+/// Dollars per metre of power line to build, and per clock hour to keep: just under a village's
+/// street, which carries power too, in either era (ADR 0073).
+pub const LINE_RATES: (f64, f64) = (4.0, 0.04);
+
+/// What a power line of `metres` costs to build.
+pub(super) fn line_cost(metres: f32) -> i64 {
+    (f64::from(metres) * LINE_RATES.0).round() as i64
+}
+
+/// Upkeep per clock hour of every standing power line.
+pub(super) fn line_upkeep(power: &Power) -> i64 {
+    let ends = power.active_lines().map(|l| power.line(l));
+    let metres: f64 = ends.map(|(a, b)| f64::from(dist(a, b))).sum();
+    (metres * LINE_RATES.1).round() as i64
+}
+
 /// What a pump or water tower costs to build, and its upkeep per clock hour (ADR 0052).
 pub fn water_price(kind: WaterKind) -> (i64, i64) {
     match kind {
@@ -87,7 +103,7 @@ pub fn water_price(kind: WaterKind) -> (i64, i64) {
 
 /// Build cost and upkeep per clock hour of each placeable the build menu sells, in this
 /// order: pump, water tower, fire station, primary school, high school, bus stop, then every
-/// plant by `PlantKind`. Lines are free. A school's upkeep is for the seat blocks it opens with.
+/// plant by `PlantKind`. Lines are priced by the metre (`LINE_RATES`). A school's upkeep is for the seat blocks it opens with.
 pub fn price_list() -> Vec<(i64, i64)> {
     use super::fire::{STATION_COST, TRUCK_UPKEEP, TRUCKS_PER_STATION};
     use super::school::{START_BLOCKS, SchoolKind};
@@ -105,7 +121,7 @@ pub fn price_list() -> Vec<(i64, i64)> {
     out
 }
 
-/// Upkeep per clock hour of every standing plant, pump and tower.
+/// Upkeep per clock hour of every standing plant, power line, pump and tower.
 fn utility_upkeep(power: &Power, water: &Water) -> i64 {
     let plants: i64 = power
         .active_plants()
@@ -115,7 +131,7 @@ fn utility_upkeep(power: &Power, water: &Water) -> i64 {
         .active_pieces()
         .map(|p| water_price(water.kind[p as usize]).1)
         .sum();
-    plants + pieces
+    plants + line_upkeep(power) + pieces
 }
 
 /// The city's money as the HUD shows it. Rates are dollars per clock hour.
@@ -134,7 +150,7 @@ pub struct Money {
     pub grant: i64,
     /// Upkeep of roads, fire stations, schools and buses.
     pub upkeep: i64,
-    /// Upkeep of plants, pumps and towers, and the fuel gas plants burn now (ADR 0073).
+    /// Upkeep of plants, power lines, pumps and towers, and the fuel gas plants burn now (ADR 0073).
     pub utilities: i64,
 }
 
@@ -150,7 +166,7 @@ pub(super) struct Treasury {
     /// they change.
     #[serde(skip)]
     pub(super) upkeep: i64,
-    /// Utility upkeep per clock hour; derived like `upkeep` from plants, pumps and towers.
+    /// Utility upkeep per clock hour; derived like `upkeep` from plants, lines, pumps and towers.
     #[serde(skip)]
     pub(super) utilities: i64,
 }

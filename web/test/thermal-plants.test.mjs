@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { createCoalPlant } from '../src/coal-plant.ts';
+import { plantNight } from '../src/plant-lights.ts';
 import { PowerLayer } from '../src/power-layer.ts';
 import { PlantKind } from '../src/protocol.ts';
 import { SmokeLayer } from '../src/smoke-layer.ts';
-import { createThermalPlant, THERMAL_HALF, VENTS } from '../src/thermal-plants.ts';
+import { createCharge, createThermalPlant, THERMAL_HALF, VENTS } from '../src/thermal-plants.ts';
 
 const KINDS = [PlantKind.Gas, PlantKind.Geothermal, PlantKind.Nuclear, PlantKind.Battery];
 const none = new Float32Array();
@@ -34,6 +36,23 @@ test('a battery shows how full it is', () => {
   };
   assert.ok(Math.abs(strip(1).scale.x - 2 * strip(0.5).scale.x) < 1e-6);
   assert.equal(strip(0).visible, false);
+});
+
+test('the charge strip and a few windows glow at night', () => {
+  const glow = (mesh) => {
+    const at = mesh.geometry.getAttribute('nightEmission');
+    let most = 0;
+    for (let i = 0; at && i < at.count; i++) most = Math.max(most, at.getX(i), at.getY(i));
+    return most;
+  };
+  assert.ok(glow(createCharge(1)) > 0.5);
+  for (const kind of [PlantKind.Gas, PlantKind.Geothermal, PlantKind.Nuclear])
+    assert.ok(glow(createThermalPlant(kind, 10)) > 0.5, `${kind}`);
+  assert.ok(glow(createCoalPlant(22)) > 0.5);
+  const layer = new PowerLayer();
+  layer.animate(0, 0.8);
+  assert.equal(plantNight.value, 0.8);
+  layer.animate(0, 0);
 });
 
 test('gas smokes only while it burns fuel, and cooling towers always steam', () => {

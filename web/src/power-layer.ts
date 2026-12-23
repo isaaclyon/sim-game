@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createCoalPlant } from './coal-plant.ts';
 import { NetworkTint, type Site } from './network-tint.ts';
+import { plantNight } from './plant-lights.ts';
 import type { Spot } from './problem-badges.ts';
 import { PLANT_STRIDE, PlantKind } from './protocol.ts';
 import { createSolarPlant } from './solar-plant.ts';
@@ -90,7 +91,9 @@ export class PowerLayer {
     this.tint.show(on);
   }
 
-  animate(seconds: number) {
+  /** `night` is 0 by day to 1. */
+  animate(seconds: number, night = 0) {
+    plantNight.value = night;
     for (const { rotor, output } of this.rotors)
       rotor.rotation.z = seconds * output * ROTOR_SPEED * Math.PI * 2;
   }

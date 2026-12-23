@@ -4,7 +4,7 @@
 
 mod fleet;
 
-use Place::{Edge, Homes};
+use Place::{Edge, Far, Homes};
 use fleet::{Fleet, Place, cheapest};
 use sim::power::PlantKind::{self, Battery, Coal, Gas, Geothermal, Nuclear, Solar, Wind};
 
@@ -44,7 +44,7 @@ fn gas_is_for_much_power_now_with_little_money() {
     assert_eq!(best(3_000, Edge, 3), [Gas]);
     let build = |k| cheapest(&[k], 3_000, Edge, 3).unwrap().build;
     for k in [Coal, Geothermal, Nuclear, Wind] {
-        assert!(build(Gas) * 3 < build(k), "{k:?}");
+        assert!(build(Gas) * 5 < build(k) * 2, "{k:?}");
     }
     assert!(total(&[Gas], 3_000, Edge, 30) > total(&[Coal], 3_000, Edge, 30));
 }
@@ -77,12 +77,12 @@ fn nuclear_is_for_a_city_with_homes_all_round() {
 
 #[test]
 fn solar_with_batteries_is_for_a_small_town_that_plans_ahead() {
-    for demand in [500, 1_000] {
-        assert_eq!(best(demand, Edge, 30), [Solar, Battery]);
+    for (demand, days) in [(500, 10), (1_000, 10), (500, 30), (1_000, 30)] {
+        assert_eq!(best(demand, Edge, days), [Solar, Battery]);
     }
-    assert_ne!(best(500, Edge, 10), [Solar, Battery]);
+    assert_ne!(best(1_000, Edge, 3), [Solar, Battery], "gas is quicker");
     assert_ne!(
-        best(500, Homes, 30),
+        best(1_000, Homes, 30),
         [Solar, Battery],
         "it takes the most land"
     );
@@ -103,9 +103,19 @@ fn batteries_are_for_solar_and_wind_only() {
 }
 
 #[test]
+fn a_longer_line_turns_a_town_from_coal_far_out_to_geothermal_among_its_homes() {
+    let coal = |place| total(&[Coal], 4_500, place, 30);
+    let geothermal = total(&[Geothermal], 4_500, Homes, 30);
+    assert!(coal(Edge) < geothermal);
+    assert!(coal(Far) > geothermal);
+    // A big town still pays for the longest line.
+    assert!(total(&[Coal], 9_000, Far, 30) < total(&[Nuclear], 9_000, Homes, 30));
+}
+
+#[test]
 #[allow(clippy::print_stdout)] // The table is what it is for.
 fn table() {
-    for (place, days) in [(Edge, 3), (Edge, 10), (Edge, 30), (Homes, 10), (Homes, 30)] {
+    for (place, days) in [(Edge, 3), (Edge, 10), (Edge, 30), (Far, 10), (Far, 30), (Homes, 10), (Homes, 30)] {
         println!(
             "{place:?}, {days} days: dollars per 1,000 units for an hour, all night; build price; m2"
         );

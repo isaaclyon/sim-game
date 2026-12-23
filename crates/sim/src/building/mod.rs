@@ -5,6 +5,7 @@
 //! at once; a lot's replacement building gets a fresh design (ADR 0045).
 use serde::{Deserialize, Serialize};
 mod footprint;
+mod tower;
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;
@@ -16,6 +17,8 @@ use crate::rng::Rng;
 use crate::road::RoadNetwork;
 use crate::zone::{Zone, ZoneGrid};
 
+/// Height of a two-storey store, metres; one storey is 4 m less (ADR 0075).
+pub(crate) const STORE_MAX_HEIGHT: f32 = 9.0;
 pub type BuildingId = u32;
 
 /// The lot of a service building (a school, ADR 0055): it stands on no lot, so growth,
@@ -43,7 +46,8 @@ pub struct Buildings {
     pub lot: Vec<LotId>,
     pub zone: Vec<Zone>,
     pub height: Vec<f32>,
-    /// Stable palette choice; zero outside industry.
+    /// Stable palette choice for industry. Zero elsewhere, but for the mark of an office that
+    /// was a store tower (`tower`), which is not drawn.
     pub roof: Vec<u8>,
     /// The city's era when the building went up; kept for life, looks only (ADR 0059).
     pub era: Vec<Era>,
@@ -99,6 +103,9 @@ impl Buildings {
                 continue;
             }
             let zone = lots.zone(l as LotId, zones);
+            if tower::ends_towers(zone) {
+                self.forget_tower(l);
+            }
             if zone == Zone::None {
                 self.due[l] = None;
             } else if self.due[l].is_none_or(|(_, old, _)| old != zone) {
@@ -138,6 +145,23 @@ impl Buildings {
         dt: f32,
         seed: u64,
     ) -> bool {
+        let removed = self.burn(building, lots, zones, tick, dt, seed);
+        if removed {
+            self.forget_tower(self.lot[building as usize] as usize);
+        }
+        removed
+    }
+
+    /// As `remove`, for a building lost to fire: a store tower's lot remembers it.
+    pub(crate) fn burn(
+        &mut self,
+        building: BuildingId,
+        lots: &Lots,
+        zones: &ZoneGrid,
+        tick: u64,
+        dt: f32,
+        seed: u64,
+    ) -> bool {
         let b = building as usize;
         let l = self.lot[b] as usize;
         if !self.active[b] || self.lot[b] == NO_LOT || self.owner[l] != Some(building) {
@@ -146,6 +170,9 @@ impl Buildings {
         self.active[b] = false;
         self.version = self.version.wrapping_add(1);
         let zone = lots.zone(l as LotId, zones);
+        if tower::ends_towers(zone) {
+            self.forget_tower(l);
+        }
         if lots.active[l] && zone != Zone::None {
             self.schedule(l, zone, tick, dt, seed);
         }
@@ -198,11 +225,14 @@ impl Buildings {
     }
 
     fn waiting_for(&self, reason: Wait) -> u32 {
-        self.due
-            .iter()
-            .flatten()
-            .filter(|(_, _, why)| *why == reason)
-            .count() as u32
+        self.lots_waiting(reason).count() as u32
+    }
+
+    /// The lots whose most recent growth check failed for `reason`.
+    pub(crate) fn lots_waiting(&self, reason: Wait) -> impl Iterator<Item = LotId> + '_ {
+        (self.due.iter().enumerate())
+            .filter(move |(_, due)| due.is_some_and(|(_, _, why)| why == reason))
+            .map(|(lot, _)| lot as LotId)
     }
 
     /// The building a lot that `next_due` returned would get; `None` if nothing fits.
@@ -224,7 +254,9 @@ impl Buildings {
         let mut rng = Rng::new(seed.wrapping_add(lot as u64) ^ previous);
         // The first draw sets growth time; use the next so height is independent.
         rng.next_u64();
-        let height = match zone {
+        // A burnt store tower returns on the whole lot, as tall as it was.
+        let tower = self.burnt_tower(lot, zone);
+        let mut height = match zone {
             Zone::ResidentialLow => 3.0 * (1 + rng.below(2)) as f32,
             Zone::ResidentialHigh => 3.0 * (4 + rng.below(5)) as f32,
             Zone::CommercialLow => {
@@ -234,7 +266,9 @@ impl Buildings {
                     4.0
                 }
             }
-            Zone::CommercialHigh => 4.0 * (3 + rng.below(5)) as f32,
+            // One or two tall shop floors (ADR 0075); cities saved before then have towers.
+            Zone::CommercialHigh => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
+            Zone::Office => 4.0 * (3 + rng.below(5)) as f32,
             // Shops, then three to six floors of flats.
             Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
             Zone::IndustrialLow | Zone::IndustrialHigh => {
@@ -259,9 +293,14 @@ impl Buildings {
         let roof = if matches!(zone, Zone::IndustrialLow | Zone::IndustrialHigh) {
             rng.below(4) as u8
         } else {
-            0
+            tower.map_or(0, |_| tower::tower_roof(zone))
         };
-        let ring = footprint::make(lots, lot, roads, zone, &mut rng)?;
+        if let Some(b) = tower {
+            height = self.height[b as usize];
+        }
+        // Offices have the shape store towers had.
+        let shape = tower.map_or(zone, |_| Zone::Office);
+        let ring = footprint::make(lots, lot, roads, shape, &mut rng)?;
         Some(Plan {
             lot,
             zone,
@@ -344,7 +383,7 @@ impl Buildings {
             out.extend([
                 self.zone[i] as u8 as f32,
                 self.height[i],
-                self.roof[i] as f32,
+                tower::drawn_roof(self.zone[i], self.roof[i]),
                 front as f32,
                 self.era[i] as u8 as f32,
                 ring.len() as f32,

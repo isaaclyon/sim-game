@@ -349,10 +349,10 @@ fn lines_snap_to_plant_terminals_and_the_sidewalk_facing_them() {
     // Anywhere on or near the turbine joins its terminal; near the street joins its sidewalk
     // on the side the line comes from.
     w.write_line_preview(503.0, 62.0, 358.0, 60.0, &mut ends);
-    assert_eq!(ends, [terminal.0, terminal.1, 1.0, 365.0, 60.0, 1.0]);
+    assert_eq!(ends[..6], [terminal.0, terminal.1, 1.0, 365.0, 60.0, 1.0]);
     w.write_line_preview(450.0, 60.0, 440.0, 60.0, &mut ends);
     assert_eq!(
-        ends,
+        ends[..6],
         [450.0, 60.0, 0.0, 440.0, 60.0, 0.0],
         "free ends stay put"
     );
@@ -400,7 +400,7 @@ fn powered_homes_still_wait_for_the_land_value_threshold() {
 }
 
 #[test]
-fn plants_cost_money_and_upkeep_but_lines_and_bulldozing_are_free() {
+fn plants_and_lines_cost_money_and_upkeep_but_bulldozing_is_free() {
     use crate::world::plant_price;
     let mut w = lattice();
     let start = w.money();
@@ -420,7 +420,10 @@ fn plants_cost_money_and_upkeep_but_lines_and_bulldozing_are_free() {
     }
     assert_eq!(w.money().upkeep, start.upkeep, "road upkeep is separate");
     assert!(line(&mut w, (500.0, 60.0), (362.0, 60.0)));
-    assert_eq!(w.money().balance, balance, "lines are free");
+    // 87 m from the turbine's terminal to the coal plant's.
+    balance -= 349;
+    assert_eq!(w.money().balance, balance, "a line costs $4 a metre");
+    assert_eq!(w.money().utilities, utilities + 3, "and $0.04 an hour");
     for (x, y) in [(450.0, 60.0), (500.0, 60.0), (500.0, 180.0), COAL] {
         assert!(w.apply(Command::DeleteRoad { x, y }));
         assert_eq!(w.money().balance, balance, "power demolition is free");

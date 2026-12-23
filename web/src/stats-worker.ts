@@ -18,7 +18,9 @@ export function readPrices(): Prices {
   const facts = Sim.plant_facts();
   const seats = Sim.school_seats();
   const at = (i: number): Price => ({ cost: d[2 * i], upkeep: d[2 * i + 1] });
+  const [cost, upkeep] = Sim.line_rates();
   return {
+    line: { cost, upkeep, perMetre: true },
     water: [at(0), at(1)],
     station: at(2),
     schools: [at(3), at(4)].map((price, i) => ({ ...price, seats: seats[i] })),
@@ -61,6 +63,7 @@ export function readStats(s: Sim): Stats {
       residential: st.demand_residential,
       commercial: st.demand_commercial,
       industrial: st.demand_industrial,
+      offices: st.demand_offices,
     },
     power: {
       supply: st.power_supply,
@@ -73,6 +76,9 @@ export function readStats(s: Sim): Stats {
       capacity: st.power_capacity,
       discharging: st.power_discharging,
       charging: st.power_charging,
+      reserve: st.power_reserve,
+      lasts: st.power_lasts,
+      batteriesShort: st.power_batteries_short,
       fuel: st.power_fuel,
     },
     water: {

@@ -39,7 +39,12 @@ impl Sim {
         self.buf.clone()
     }
 
-    /// `[ax, ay, a_join, bx, by, b_join]`; see `World::write_line_preview`.
+    /// `[build, upkeep]` of a power line, dollars per metre; see `sim::world::LINE_RATES`.
+    pub fn line_rates() -> Vec<f64> {
+        vec![sim::world::LINE_RATES.0, sim::world::LINE_RATES.1]
+    }
+
+    /// `[ax, ay, a_join, bx, by, b_join, length, cost, affordable]`; see `World::write_line_preview`.
     pub fn line_preview(&mut self, ax: f32, ay: f32, bx: f32, by: f32) -> Vec<f32> {
         self.world.write_line_preview(ax, ay, bx, by, &mut self.buf);
         self.buf.clone()

@@ -1,7 +1,9 @@
 //! What the frontend draws for power, and the previews of power tools. Read-only.
 
 use super::super::World;
+use super::super::money::line_cost;
 use super::End;
+use crate::geometry::dist;
 use crate::power::{Footprint, PlantKind};
 
 /// Floats per plant in `write_plant_snapshot`.
@@ -95,10 +97,13 @@ impl World {
 
     /// `[ok, affordable, x0, y0, …]` (see `push_placement`) for a plant of `kind` asked for
     /// here, then the footprint it would take (`plant_spot`, snapped beside a road if it needs one)
-    /// as a closed ring.
+    /// as a closed ring. Empty off the map or before the kind's era.
     pub fn write_plant_preview(&self, kind: PlantKind, x: f32, y: f32, out: &mut Vec<f32>) {
         out.clear();
-        let Some(at) = self.plant_spot(kind, x, y) else {
+        let Some(at) = self
+            .plant_spot(kind, x, y)
+            .filter(|_| self.allows_plant(kind))
+        else {
             return;
         };
         let fits = self.plant_fits(kind, x, y);
@@ -106,14 +111,19 @@ impl World {
         push_ring(at, out);
     }
 
-    /// `[ax, ay, a_join, bx, by, b_join]` for the line `BuildLine` would build, join 1 where an
-    /// end meets a line, plant or road and 0 where it stands free; empty if refused.
+    /// `[ax, ay, a_join, bx, by, b_join, length, cost, affordable]` for the line `BuildLine` would build, join 1 where an
+    /// end meets a line, plant or road and 0 where it stands free, then its length in metres,
+    /// what it costs and 1 if the city can pay, else 0; empty if refused for its place.
     pub fn write_line_preview(&self, ax: f32, ay: f32, bx: f32, by: f32, out: &mut Vec<f32>) {
         out.clear();
         if let Some(ends) = self.plan_line(ax, ay, bx, by) {
             for (p, end) in ends {
                 out.extend([p.0, p.1, f32::from(u8::from(end == End::Joined))]);
             }
+            let metres = dist(ends[0].0, ends[1].0);
+            let cost = line_cost(metres);
+            let affordable = f32::from(u8::from(self.can_afford(cost)));
+            out.extend([metres, cost as f32, affordable]);
         }
     }
 

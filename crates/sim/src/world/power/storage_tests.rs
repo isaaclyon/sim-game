@@ -3,6 +3,7 @@
 use super::super::World;
 use crate::clock::clock_seconds;
 use crate::power::{OUTPUT_STEP_S, PlantKind};
+use crate::world::advice::Need;
 use crate::{Command, Config, Zone};
 
 const FULL: u32 = 48_000;
@@ -46,13 +47,18 @@ fn place(w: &mut World, kind: PlantKind, x: f32, y: f32) {
 
 /// Solar farms joined to the east road, `n` of them.
 fn solar(w: &mut World, n: u32) {
+    solar_beside(w, n, 360.0);
+}
+
+/// The same beside the road along `road`.
+fn solar_beside(w: &mut World, n: u32, road: f32) {
     for k in 0..n {
-        let (x, y) = (420.0 + 40.0 * k as f32, 60.0);
+        let (x, y) = (road + 60.0 + 40.0 * k as f32, 60.0);
         place(w, PlantKind::Solar, x, y);
         assert!(w.apply(Command::BuildLine {
             ax: x,
             ay: y,
-            bx: 362.0,
+            bx: road + 2.0,
             by: y,
         }));
     }
@@ -203,11 +209,98 @@ fn growth_on_batteries_stops_at_what_lasts_the_night() {
     let c = &w.power_cache;
     let g = c.grid[w.buildings.active_buildings().last().unwrap() as usize] as usize;
     let used = c.pool[g].total() - c.left[g];
-    // 14 hours from two batteries of 8,000, less than the sun's average of 1,332.
+    // 14 hours from two batteries of 8,000, less than the sun's 1,280 with enough of them.
     let most = 16_000 / 14;
     assert!(used < most && c.left[g] > 2 * most, "{used}");
     assert!(w.power_for(lot, most - used).is_some());
     assert!(w.power_for(lot, most - used + 1).is_none());
+}
+
+/// A town that lives by day on `n` solar farms and has lots left to fill, with power counting
+/// from the start.
+fn growing(n: u32, batteries: u32) -> World {
+    let mut w = World::new(
+        Config::default(),
+        crate::road::RoadNetwork::generate_lattice(7, 4, 120.0),
+        crate::rng::Rng::new(1),
+    );
+    w.add_funds_for_bench(1_000_000);
+    for i in 0..18 {
+        let zone = if i % 3 == 2 {
+            Zone::IndustrialLow
+        } else {
+            Zone::ResidentialLow
+        };
+        let (x, y) = (60.0 + 120.0 * (i % 6) as f32, 60.0 + 120.0 * (i / 6) as f32);
+        assert!(w.apply(Command::FillBlock { x, y, zone }));
+    }
+    solar_beside(&mut w, n, 720.0);
+    for k in 0..batteries {
+        place(&mut w, PlantKind::Battery, 730.0, 140.0 + 15.0 * k as f32);
+    }
+    for hour in [5, 12, 5, 12] {
+        until_hour(&mut w, hour);
+    }
+    w
+}
+
+fn needs(w: &World) -> Vec<Need> {
+    let power = |n: &Need| {
+        use Need::{Batteries, BatteriesToGrow, Power, PowerToGrow};
+        [Power, PowerToGrow, Batteries, BatteriesToGrow].contains(n)
+    };
+    w.advice().iter().map(|a| a.need).filter(power).collect()
+}
+
+#[test]
+fn a_solar_town_is_told_to_build_batteries_and_the_first_one_never_costs_it_growth() {
+    let without = growing(2, 0);
+    let s = without.power_stats();
+    assert!(s.waiting > 0 && s.batteries_short, "{s:?}");
+    assert_eq!(needs(&without), [Need::BatteriesToGrow]);
+
+    let with = growing(2, 1);
+    let t = with.power_stats();
+    assert!(t.demand > s.demand, "{t:?} after {s:?}");
+    assert_eq!(needs(&with), [Need::BatteriesToGrow], "one is not enough");
+
+    // Neither grew by noon's sun into a dark night.
+    for mut w in [without, with] {
+        until_hour(&mut w, 23);
+        assert_eq!(w.power_stats().unpowered, 0, "{:?}", w.power_stats());
+    }
+}
+
+#[test]
+fn a_town_with_batteries_to_spare_is_told_to_build_plants() {
+    let mut w = growing(1, 4);
+    let s = w.power_stats();
+    assert!(s.waiting > 0 && !s.batteries_short, "{s:?}");
+    assert_eq!(needs(&w), [Need::PowerToGrow]);
+    // Dark buildings on a grid of batteries alone lack plants, not batteries.
+    let farm = w.power.footprint(0).centre;
+    assert!(w.apply(Command::DeleteRoad {
+        x: farm.0,
+        y: farm.1
+    }));
+    until_hour(&mut w, 11);
+    assert!(w.power_stats().unpowered > 0);
+    assert_eq!(needs(&w), [Need::Power]);
+}
+
+#[test]
+fn stats_say_what_batteries_could_give_and_how_long_they_last() {
+    let mut w = town();
+    place(&mut w, PlantKind::Battery, 375.0, 160.0);
+    w.power.plant_level[0] = FULL;
+    w.power_cache.key = None;
+    until_hour(&mut w, 1);
+    let s = w.power_stats();
+    let hours = 6;
+    assert!(s.reserve > s.discharging, "{s:?}");
+    assert!(s.reserve.abs_diff(s.stored / hours) <= s.reserve / 50, "{s:?}");
+    let lasts = s.stored * 60 / s.discharging;
+    assert!(s.lasts.abs_diff(lasts) <= 10, "{lasts}: {s:?}");
 }
 
 #[test]

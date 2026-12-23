@@ -69,7 +69,7 @@ pub use history::{
     History, HistoryView, MAX_RECORDS, MAX_STEPS, Record, RoadRecord, Step, StepKind,
 };
 pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
-pub use money::{GRANT, Money, START_FUNDS, plant_price, price_list, water_price};
+pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use persist::{SAVE_VERSION, SaveError};

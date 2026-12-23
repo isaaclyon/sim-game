@@ -118,6 +118,12 @@
   align-items: center;
   gap: 9px 16px;
 }
+.demand .row {
+  display: contents;
+}
+.demand .row[hidden] {
+  display: none;
+}
 .demand .track {
   position: relative;
   height: 16px;
@@ -149,6 +155,9 @@
 }
 .demand .fill.industrial {
   background: var(--industrial);
+}
+.demand .fill.offices {
+  background: var(--offices);
 }
 .demand .fill.surplus {
   background: #9fb4cb;

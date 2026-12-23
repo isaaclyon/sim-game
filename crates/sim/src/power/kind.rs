@@ -88,12 +88,13 @@ impl PlantKind {
         }
     }
 
-    /// What it gives on average over many days, burning as much fuel as it can.
-    pub fn average(self) -> u32 {
+    /// What it can be counted on for with enough batteries.
+    pub fn with_batteries(self) -> u32 {
         match self {
-            // The mean of the parabola in `output`, over a day that is half night.
-            Self::Solar => self.peak() / 3,
-            Self::Wind => self.peak() * 3 / 5,
+            // Just below its mean of a third, so that batteries run down still refill.
+            Self::Solar => self.peak() * 8 / 25,
+            // Below its mean of 3/5: at the mean, calm spells would empty any battery in time.
+            Self::Wind => self.peak() / 2,
             _ => self.peak(),
         }
     }

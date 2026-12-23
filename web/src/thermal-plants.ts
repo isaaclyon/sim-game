@@ -2,6 +2,7 @@
 // plant. Local +z is the front. Visual detail only: the sim owns footprints, output and charge.
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
+import { lamp, lit, plantMaterial } from './plant-lights.ts';
 import { PlantKind } from './protocol.ts';
 
 const concrete = new THREE.Color(0xc3baa7);
@@ -18,7 +19,8 @@ const yellow = new THREE.Color(0xd3a04b);
 const pipe = new THREE.Color(0xb9c2c2);
 const glass = new THREE.Color(0x8fb4c4);
 const green = new THREE.Color(0x3fae5a);
-const material = new THREE.MeshLambertMaterial({ vertexColors: true });
+/** A battery's strip at night. */
+const STRIP = new THREE.Color(0.12, 0.75, 0.3);
 
 export type ThermalKind = Exclude<PlantKind, 0 | 1 | 2>;
 /** The half size each model is drawn at; the sim's footprint scales it. */
@@ -59,7 +61,7 @@ export function createThermalPlant(kind: ThermalKind, half: number): THREE.Mesh 
     geometry = mb.geometry();
     geometries.set(kind, geometry);
   }
-  const mesh = new THREE.Mesh(geometry, material);
+  const mesh = new THREE.Mesh(geometry, plantMaterial);
   const s = half / THERMAL_HALF[kind];
   mesh.scale.set(s, 1, s);
   mesh.castShadow = mesh.receiveShadow = true;
@@ -71,10 +73,10 @@ export function createCharge(charge: number): THREE.Mesh {
   if (!gauge) {
     const mb = new MeshBuilder();
     // Its left end is the origin, so scaling x fills it from there.
-    mb.box([0.5, 0], 0, 1, 0.12, 1.5, 0, green);
+    lit(mb, () => mb.box([0.5, 0], 0, 1, 0.12, 1.5, 0, green), STRIP);
     gauge = mb.geometry();
   }
-  const mesh = new THREE.Mesh(gauge, material);
+  const mesh = new THREE.Mesh(gauge, plantMaterial);
   mesh.position.set(-4.4, 3.72, 0);
   mesh.scale.x = Math.max(8.8 * charge, 0.001);
   mesh.visible = charge > 0;
@@ -86,7 +88,7 @@ function gas(mb: MeshBuilder) {
   mb.box([0, 0], 0.18, 26.6, 0.04, 26.6, 0, asphalt);
   mb.box([-2, 4], 0.22, 19, 7.5, 10, 0, cream);
   mb.box([-2, 4], 7.72, 19.6, 0.4, 10.6, 0, roof);
-  mb.box([-2, 9.03], 5, 17, 1.4, 0.06, 0, glass);
+  lit(mb, () => mb.box([-2, 9.03], 5, 17, 1.4, 0.06, 0, glass));
   mb.box([-2, 9.04], 2.6, 19, 0.7, 0.05, 0, blue);
   for (const x of [-8, 3]) mb.box([x, 9.06], 0.22, 3.2, 4, 0.08, 0, dark);
   for (const x of [-7, -2, 3]) mb.box([x, 4], 8.12, 2.2, 1, 3.4, 0, steel);
@@ -95,6 +97,7 @@ function gas(mb: MeshBuilder) {
     mb.cylinder([x, z], 0.22, 1.7, top - 3.2, 14, pale, 1.3);
     mb.cylinder([x, z], top - 3, 1.36, 2, 14, red, 1.3);
     mb.cylinder([x, z], top - 1, 1.4, 1, 14, dark);
+    lamp(mb, [x, z + 1.5], top - 0.8);
   }
   mb.cylinder([9.2, -5.5], 0.22, 3.6, 6, 18, white);
   mb.cylinder([9.2, -5.5], 6.22, 3.6, 1, 18, white, 1);
@@ -118,7 +121,7 @@ function geothermal(mb: MeshBuilder) {
     5.5,
     blue,
   );
-  mb.box([-3.5, 9.53], 2.4, 9, 1.2, 0.06, 0, glass);
+  lit(mb, () => mb.box([-3.5, 9.53], 2.4, 9, 1.2, 0.06, 0, glass));
   mb.box([2, 9.54], 0.18, 1.8, 2.8, 0.06, 0, dark);
   // Air coolers: fans in a raised deck.
   mb.box([-3.5, -5], 3.2, 14, 1, 6.4, 0, steel);
@@ -161,6 +164,7 @@ function nuclear(mb: MeshBuilder) {
       mb.cylinder([x, z], lo, r, hi - lo, 28, white, top);
     }
     mb.cylinder([x, z], 46.01, 9.3, 0.02, 28, dark);
+    for (const side of [-10.2, 10.2]) lamp(mb, [x, z + side], 45, 0.9);
   }
   mb.cylinder([-18, 14], 0.22, 9.5, 15, 24, pale);
   // The dome, in shrinking rings.
@@ -180,7 +184,7 @@ function nuclear(mb: MeshBuilder) {
   mb.cylinder([-18, 14], 13, 9.6, 0.7, 24, red);
   mb.box([12, 16], 0.22, 38, 11, 17, 0, cream);
   mb.box([12, 16], 11.22, 39, 0.6, 18, 0, roof);
-  mb.box([12, 24.53], 7, 35, 2, 0.06, 0, glass);
+  lit(mb, () => mb.box([12, 24.53], 7, 35, 2, 0.06, 0, glass));
   mb.box([12, 24.54], 3.8, 38, 0.8, 0.05, 0, blue);
   for (const x of [0, 8, 16, 24]) mb.box([x, 16], 11.82, 3, 1.5, 6, 0, steel);
   mb.box([-5.5, 14], 0.22, 5, 8, 8, 0, steel);

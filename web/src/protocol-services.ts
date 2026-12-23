@@ -34,6 +34,8 @@ export interface Price {
   upkeep: number;
   /** Seats a new school opens with; absent for anything else. */
   seats?: number;
+  /** True for a power line, whose dollars are for each metre. */
+  perMetre?: boolean;
 }
 
 /** What a plant kind gives and does to its neighbours, from the sim (ADR 0073), with its price. */
@@ -51,11 +53,12 @@ export interface PlantPrice extends Price {
   fuel: number;
 }
 
-/** Prices of what the build menu sells besides roads, which are quoted while drawn. Power
- * lines are free. */
+/** Prices of what the build menu sells besides roads, which are quoted while drawn. */
 export interface Prices {
   /** By `PlantKind`. */
   plants: PlantPrice[];
+  /** A power line, for each metre (ADR 0073). */
+  line: Price;
   /** By `WaterKind`. */
   water: Price[];
   station: Price;
@@ -115,6 +118,12 @@ export interface PowerStats {
   /** What batteries give now, and what charges them. */
   discharging: number;
   charging: number;
+  /** What batteries could give each hour until morning. */
+  reserve: number;
+  /** Clock minutes until the first grid drawing on batteries has none left; 0 = none does. */
+  lasts: number;
+  /** Whether batteries, not plants, are what most dark buildings, or else waiting lots, lack. */
+  batteriesShort: boolean;
   /** Fuel burned now, dollars per clock hour; part of `utilities`. */
   fuel: number;
 }
@@ -233,8 +242,16 @@ export type ServiceMessage =
    * empty where no road is in reach; `ok` and `affordable` as for `waterPreview`. */
   | PlacementPreview<'schoolPreview'>
   /** `[ax, ay, aJoin, bx, by, bJoin]`, join 1 where an end meets a line, plant or road and 0
-   * where it stands free; empty means refused. */
-  | { type: 'linePreview'; ends: Float32Array; revision: number };
+   * where it stands free; empty means refused for its place. `length` is metres and `cost` what
+   * it would charge; `affordable` false means it would be refused for money (ADR 0073). */
+  | {
+      type: 'linePreview';
+      ends: Float32Array;
+      length: number;
+      cost: number;
+      affordable: boolean;
+      revision: number;
+    };
 
 /** Where a plant, pump, tower, station or school asked about would stand, and whether it would. */
 export interface PlacementPreview<T> {

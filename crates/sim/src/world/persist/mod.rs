@@ -185,6 +185,7 @@ impl World {
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
         world.refit_schools();
+        world.recount_offices();
         world.agents.look_ahead_all();
         world
             .lots

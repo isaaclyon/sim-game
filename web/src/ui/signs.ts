@@ -39,6 +39,20 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     category: 'power',
     items: PLANTS,
   },
+  [Need.Batteries]: {
+    icon: 'bolt',
+    title: 'Dark at night',
+    who: ['building needs a battery', 'buildings need batteries'],
+    category: 'power',
+    items: ['battery'],
+  },
+  [Need.BatteriesToGrow]: {
+    icon: 'bolt',
+    title: 'Batteries',
+    who: ['lot waits for power at night', 'lots wait for power at night'],
+    category: 'power',
+    items: ['battery'],
+  },
   [Need.Water]: {
     icon: 'drop',
     title: 'No water',
@@ -93,7 +107,7 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     title: 'Work',
     who: ['adult has no job', 'adults have no job'],
     category: 'zones',
-    items: ['small-shops', 'stores', 'light-industry', 'heavy-industry'],
+    items: ['small-shops', 'stores', 'offices', 'light-industry', 'heavy-industry'],
   },
 };
 

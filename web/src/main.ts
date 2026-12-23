@@ -284,7 +284,7 @@ let pointer: { clientX: number; clientY: number } | null = null;
 function hover(e: { clientX: number; clientY: number }) {
   pointer = e;
   if (zoning.zone !== null) return zoning.hover(renderer.pick(e.clientX, e.clientY));
-  if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY));
+  if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.hover(renderer.pick(e.clientX, e.clientY));

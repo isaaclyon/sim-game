@@ -15,10 +15,9 @@ import {
   unlockEra,
 } from './catalog';
 import { h, press, setTip, tooltip } from './dom';
-import { dollars } from './figures';
 import { Find } from './find';
 import type { HintLine } from './hint-line';
-import { factsText, givesText, itemPrice, lockedText, priceText } from './hints';
+import { factsText, givesText, itemPrice, lockedText, priceText, tagText } from './hints';
 import { OptionStrip } from './option-strip';
 import type { Popovers } from './popover';
 import { roadLanes } from './road-lanes';
@@ -343,12 +342,12 @@ export class BuildMenu {
       const [more, short] = locked
         ? [lockedText(this.needed), 'In the town era']
         : price
-          ? [priceText(price, item.tool), price === 'free' ? 'Free' : dollars(price.cost)]
+          ? [priceText(price, item.tool), tagText(price)]
           : ['', ''];
       const tip = tooltip(item.label, `${item.tip}${more && `\n${more}`}`, item.key);
       setTip(button, tip);
       if (tag) tag.textContent = short;
-      const gives = !locked && price && price !== 'free' ? givesText(price) : '';
+      const gives = !locked && price ? givesText(price) : '';
       if (gives) tag?.append(h('span', { class: 'gives' }, gives));
       this.strip.describe(item, tip, locked, locked ? short : factsText(price, item.tool));
     }

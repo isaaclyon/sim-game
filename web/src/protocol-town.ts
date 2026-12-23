@@ -13,6 +13,9 @@ export const Need = {
   Jobs: 8,
   /** Buildings one-way streets leave without a way in or out by car (ADR 0066). */
   CarAccess: 9,
+  /** `Power` and `PowerToGrow` where only batteries are missing (ADR 0073). */
+  Batteries: 10,
+  BatteriesToGrow: 11,
 } as const;
 export type Need = (typeof Need)[keyof typeof Need];
 

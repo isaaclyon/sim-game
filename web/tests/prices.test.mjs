@@ -18,7 +18,11 @@ test('items that place things show their price on the card and in the tooltip', 
   );
   assert.equal(tag(t.elements['water-tower']).textContent, '$4,000');
   assert.equal(tag(t.elements['fire-station']).textContent, '$6,000');
-  assert.equal(tag(t.elements['power-line']).textContent, 'Free');
+  assert.equal(tag(t.elements['power-line']).textContent, '$4 a metre');
+  assert.match(
+    t.elements['power-line'].getAttribute('data-tip'),
+    /Costs \$4 a metre to build and \$0\.04 a metre an hour to keep\./,
+  );
   assert.equal(tag(t.elements.street).textContent, '', 'roads are quoted while drawn');
 });
 

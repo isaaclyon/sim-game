@@ -1,14 +1,16 @@
 //! What a set of plants costs a town that needs the same power every hour of the day.
 
 use sim::power::PlantKind::{self, Battery, Coal, Gas, Solar, Wind};
-use sim::power::flow::{Pool, STEPS_PER_HOUR};
-use sim::world::plant_price;
+use sim::power::flow::{Pool, STEPS_PER_HOUR, steady_use};
+use sim::world::{LINE_RATES, plant_price};
 
 /// Where the plants stand.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Place {
-    /// Open land away from homes, joined by a power line.
+    /// Open land beyond the reach of dirt, joined by 500 m of power line.
     Edge,
+    /// The same, joined by 2 km.
+    Far,
     /// Among homes.
     Homes,
 }
@@ -53,17 +55,22 @@ impl Fleet {
 }
 
 /// Days simulated to see whether the fleet lasts, and the towns' seeds (each has its wind).
-const DAYS: u64 = 8;
-const SEEDS: [u64; 3] = [1, 2, 3];
+const DAYS: u64 = 60;
+const SEEDS: std::ops::Range<u64> = 1..9;
 
 /// Mean gas burned for `demand`, or None when any step falls short. Batteries start full
-/// at dawn and must not run down over the days.
+/// at dawn.
 fn burned(plants: &[(PlantKind, u32)], demand: u32) -> Option<f64> {
     let sum = |f: &dyn Fn(PlantKind) -> u32| plants.iter().map(|&(k, n)| f(k) * n).sum::<u32>();
     let (capacity, gas) = (
         sum(&PlantKind::capacity),
         sum(&|k| if k == Gas { k.peak() } else { 0 }),
     );
+    // The sim must let a town grow to the demand.
+    let each = |&(k, n): &(PlantKind, u32)| std::iter::repeat_n(k, n as usize);
+    if steady_use(plants.iter().flat_map(each)).most < demand {
+        return None;
+    }
     let (mut fuel, mut steps) = (0u64, 0u64);
     for seed in SEEDS {
         let mut stored = capacity;
@@ -81,10 +88,6 @@ fn burned(plants: &[(PlantKind, u32)], demand: u32) -> Option<f64> {
             stored = (stored - flow.from_batteries + flow.spare).min(capacity);
             fuel += u64::from(flow.from_gas);
             steps += 1;
-        }
-        // It must end as full as a steady town needs, not live off its first charge.
-        if stored < capacity / 3 {
-            return None;
         }
     }
     Some(fuel as f64 / steps as f64)
@@ -104,7 +107,13 @@ fn price(plants: &[(PlantKind, u32)], demand: u32, place: Place, days: u32) -> O
             hourly += n * harm(k);
         }
     }
-    let mut hourly = hourly as f64 + fuel * Gas.fuel_cents() as f64 / 100.0;
+    let metres = match place {
+        Place::Edge => 500.0,
+        Place::Far => 2_000.0,
+        Place::Homes => 0.0,
+    };
+    let build = build + (LINE_RATES.0 * metres) as i64;
+    let mut hourly = hourly as f64 + LINE_RATES.1 * metres + fuel * Gas.fuel_cents() as f64 / 100.0;
     if place == Place::Homes {
         hourly += land * LAND / 1000.0;
     }
@@ -120,7 +129,7 @@ fn price(plants: &[(PlantKind, u32)], demand: u32, place: Place, days: u32) -> O
 pub fn cheapest(way: &[PlantKind], demand: u32, place: Place, days: u32) -> Option<Fleet> {
     // More than its average needs, for solar and wind; whole plants for the rest.
     let most = |k: PlantKind| match k {
-        Solar | Battery => demand / 400 + 2,
+        Solar | Battery => demand / 300 + 2,
         Wind => demand / 190 + 2,
         _ => demand.div_ceil(k.peak()),
     };

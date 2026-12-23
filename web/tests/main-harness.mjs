@@ -23,6 +23,7 @@ export const PRICES = {
     plantPrice(100000, 160, { most: 20000, night: 20000, least: 20000 }),
     plantPrice(3000, 5, { capacity: 8000 }),
   ],
+  line: { cost: 4, upkeep: 0.04, perMetre: true },
   water: [
     { cost: 6000, upkeep: 40 },
     { cost: 4000, upkeep: 20 },
@@ -285,8 +286,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setPlantPreview(outline, ok) {
       previews.push({ type: 'plant', outline, ok });
     }
-    setLinePreview(ends, a, b) {
-      previews.push({ type: 'line', ends, a, b });
+    setLinePreview(ends, a, b, ok) {
+      previews.push({ type: 'line', ends, a, b, ok });
     }
     setPollutionView(view) {
       previews.push({ type: 'pollutionView', view });

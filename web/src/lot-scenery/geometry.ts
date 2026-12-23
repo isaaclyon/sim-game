@@ -27,7 +27,8 @@ export function lotGeometry(
   roads: Clearance,
   surface = mb,
 ) {
-  if (b.zone === Zone.Mixed) return commercialGeometry(mb, surface, lot, b, roads);
+  if (b.zone === Zone.Mixed || b.zone === Zone.Office)
+    return commercialGeometry(mb, surface, lot, b, roads);
   if (b.zone >= 5) return industrialGeometry(mb, surface, lot, b, roads);
   if (b.zone >= 3) return commercialGeometry(mb, surface, lot, b, roads);
   const rand = seeded(b.ring);

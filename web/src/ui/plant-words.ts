@@ -2,7 +2,7 @@
 // comes from the sim's `PlantPrice` or `Plant`.
 import { type Plant, PlantKind, type PlantPrice } from '../protocol.ts';
 import type { Card } from './cards.ts';
-import { dollars, fmt } from './figures.ts';
+import { dollars, fmt, hoursText } from './figures.ts';
 
 export const PLANT_NAMES: Record<PlantKind, string> = {
   [PlantKind.Coal]: 'Coal plant',
@@ -51,7 +51,6 @@ export function plantWords(p: PlantPrice): string {
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const hours = (n: number) => (n < 1 ? 'under an hour' : `about ${fmt(Math.round(n))} h`);
 
 /** The card for a plant or battery: what it gives now, and what it costs its town. */
 export function plantCard(p: Plant, facts: PlantPrice): Card {
@@ -62,9 +61,9 @@ export function plantCard(p: Plant, facts: PlantPrice): Card {
     rows.push(['Holds', `${fmt(p.stored)} of ${fmt(facts.capacity)}`]);
     if (p.output < 0) {
       const left = facts.capacity - p.stored;
-      rows.push(['Charging', fmt(-p.output)], ['Full in', hours(left / -p.output)]);
+      rows.push(['Charging', fmt(-p.output)], ['Full in', hoursText(left / -p.output)]);
     } else if (p.output > 0)
-      rows.push(['Giving', fmt(p.output)], ['Empty in', hours(p.stored / p.output)]);
+      rows.push(['Giving', fmt(p.output)], ['Empty in', hoursText(p.stored / p.output)]);
   } else {
     rows.push(['Gives', capital(gives(facts))]);
     rows.push(['Air', airWord(facts)], ['Noise', noiseWord(facts)]);

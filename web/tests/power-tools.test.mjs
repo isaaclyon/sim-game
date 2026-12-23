@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PLANT_STRIDE, PlantKind } from '../src/protocol.ts';
-import { tools } from './main-harness.mjs';
+import { PRICES, tools } from './main-harness.mjs';
 import { coalSpot, worker } from './worker-harness.mjs';
 
 const last = (t, type) => t.messages.findLast((m) => m.type === type);
@@ -60,8 +60,12 @@ test('a line starts on click, follows the sim preview, and chains from the snapp
   t.reply({
     type: 'linePreview',
     ends: new Float32Array([0, 0, 1, 98, 0, 1]),
+    ...{ length: 98, cost: 392, affordable: true },
     revision: ask.revision,
   });
+  const readout = t.elements['road-readout'];
+  assert.equal(readout.hidden, false);
+  assert.equal(readout.textContent, '98 m$392', 'length and price before the second click');
   assert.equal(t.previews.findLast((p) => p.type === 'line').ends.length, 6);
   t.click(100, 0);
   assert.deepEqual(
@@ -88,6 +92,42 @@ test('a line starts on click, follows the sim preview, and chains from the snapp
   assert.match(t.elements['build-hint'].textContent, /Cannot build a line there/);
   t.click(200, 0, 2);
   assert.ok(!pressed(t, 'power-line'), 'right-click stops');
+});
+
+test('a line the city cannot pay for says so and is not built', async () => {
+  const t = await tools();
+  t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
+  t.key('l');
+  assert.match(t.elements['strip-current'].textContent, /\$4 a metre, then \$0\.04 an hour/);
+  t.click(0, 0);
+  t.move(100, 0);
+  for (const affordable of [false, true]) {
+    const { revision } = last(t, 'previewLine');
+    const ends = new Float32Array([0, 0, 0, 100, 0, 0]);
+    t.reply({ type: 'linePreview', ends, length: 100, cost: 400, affordable, revision });
+    t.move(100, 0);
+    const again = last(t, 'previewLine');
+    t.reply({
+      type: 'linePreview',
+      ends,
+      length: 100,
+      cost: 400,
+      affordable,
+      ...{ revision: again.revision },
+    });
+    if (affordable) continue;
+    assert.match(t.elements['road-readout'].textContent, /Not enough money: \$400/);
+    assert.equal(t.previews.findLast((p) => p.type === 'line').ok, false);
+    t.click(100, 0);
+    assert.equal(last(t, 'buildLine'), undefined);
+    assert.match(
+      t.elements['build-hint'].textContent,
+      /^Not enough money: \$400\. Click the line end/,
+    );
+    t.move(100, 0);
+  }
+  t.click(100, 0);
+  assert.ok(last(t, 'buildLine'), 'and is once it can pay');
 });
 
 test('power snapshots reach the renderer and O toggles the power view', async () => {
@@ -188,8 +228,13 @@ test('the worker places plants and lines, answers previews and reports power', a
   assert.deepEqual([...preview.ends.subarray(0, 2)], [...power.plants.subarray(6, 8)]);
   await w.send({ type: 'buildLine', ...line });
   assert.equal(last(w, 'power').lines.length, 4);
-  assert.equal(last(w, 'frame').stats.balance, balance - 20_000, 'lines remain free');
-  assert.equal(last(w, 'frame').stats.utilities, utilities + 120, 'lines add no upkeep');
+  assert.equal(last(w, 'frame').stats.balance, balance - 20_000 - preview.cost, 'a line costs');
+  assert.equal(preview.cost, Math.round(4 * preview.length), '$4 a metre (ADR 0073)');
+  assert.equal(
+    last(w, 'frame').stats.utilities,
+    utilities + 120 + Math.round(0.04 * preview.length),
+    'and upkeep',
+  );
   const [ax, ay, bx, by] = last(w, 'power').lines;
   await w.send({ type: 'deleteRoad', x: (ax + bx) / 2, y: (ay + by) / 2 + 1 });
   assert.equal(last(w, 'power').lines.length, 0, 'bulldozing takes the line first');

@@ -32,7 +32,7 @@ test('lighting receives sim snapshot time and never advances from animation fram
       despawnedStuck: 0,
       pathsFailed: 0,
       despawnedByEdit: 0,
-      demand: { residential: 0, commercial: 0, industrial: 0 },
+      demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
       power: {
         supply: 0,
         starter: 150,
@@ -44,6 +44,9 @@ test('lighting receives sim snapshot time and never advances from animation fram
         capacity: 0,
         discharging: 0,
         charging: 0,
+        reserve: 0,
+        lasts: 0,
+        batteriesShort: false,
         fuel: 0,
       },
       water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },

@@ -16,7 +16,7 @@ const STATS = {
   children: 0,
   unemployed: 0,
   unemploymentPercent: 0,
-  demand: { residential: 0, commercial: 0, industrial: 0 },
+  demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
   power: {
     supply: 0,
     starter: 150,
@@ -28,6 +28,9 @@ const STATS = {
     capacity: 0,
     discharging: 0,
     charging: 0,
+    reserve: 0,
+    lasts: 0,
+    batteriesShort: false,
     fuel: 0,
   },
   water: { supply: 2000, used: 1000, demand: 1000, stored: 0, capacity: 0, dry: 0, waiting: 0 },

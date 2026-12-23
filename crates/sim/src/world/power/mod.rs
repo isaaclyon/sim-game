@@ -9,6 +9,8 @@
 mod alloc;
 mod info;
 mod snapshot;
+#[cfg(test)]
+mod line_tests;
 mod storage;
 #[cfg(test)]
 mod storage_tests;
@@ -16,7 +18,7 @@ mod storage_tests;
 mod tests;
 
 use super::World;
-use super::money::plant_price;
+use super::money::{line_cost, plant_price};
 use crate::block::Rect;
 use crate::building::BuildingId;
 use crate::frontage::frontage;
@@ -199,17 +201,20 @@ impl World {
             self.snap_line_end(ax, ay, (bx, by)),
             self.snap_line_end(bx, by, (ax, ay)),
         ];
-        (dist(ends[0].0, ends[1].0) >= 4.0).then_some(ends)
+        self.power.line_fits(ends[0].0, ends[1].0).then_some(ends)
     }
 
-    /// Builds a transmission line, removing the buildings whose footprints it crosses.
+    /// Builds a transmission line, removing the buildings whose footprints it crosses. Refused
+    /// when the city cannot pay for it (ADR 0073).
     pub(super) fn build_line(&mut self, ax: f32, ay: f32, bx: f32, by: f32) -> bool {
         let Some([(a, _), (b, _)]) = self.plan_line(ax, ay, bx, by) else {
             return false;
         };
-        if !self.power.add_line(a, b) {
+        let cost = line_cost(dist(a, b));
+        if !self.can_afford(cost) || !self.power.add_line(a, b) {
             return false;
         }
+        self.treasury.balance -= cost;
         self.clear_buildings(|ring| segment_hits_ring(a, b, ring));
         true
     }

@@ -76,13 +76,14 @@ const PLANTS: [(PlantKind, &str); 7] = [
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
 const WATER: [(WaterKind, &str); 2] = [(WaterKind::Pump, "pump"), (WaterKind::Tower, "tower")];
-const ZONES: [(Zone, &str); 8] = [
+const ZONES: [(Zone, &str); 9] = [
     (Zone::None, "none"),
     (Zone::ResidentialLow, "residential-low"),
     (Zone::ResidentialHigh, "residential-high"),
     (Zone::CommercialLow, "commercial-low"),
     (Zone::CommercialHigh, "commercial-high"),
     (Zone::Mixed, "mixed"),
+    (Zone::Office, "offices"),
     (Zone::IndustrialLow, "industrial-low"),
     (Zone::IndustrialHigh, "industrial-high"),
 ];

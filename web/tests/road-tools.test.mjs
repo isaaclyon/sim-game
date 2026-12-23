@@ -34,7 +34,7 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
     children: 0,
     unemployed: 56,
     unemploymentPercent: 4.538087,
-    demand: { residential: 0, commercial: 0, industrial: 0 },
+    demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
     power: {
       supply: 0,
       starter: 150,
@@ -46,6 +46,9 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
       capacity: 0,
       discharging: 0,
       charging: 0,
+      reserve: 0,
+      lasts: 0,
+      batteriesShort: false,
       fuel: 0,
     },
     water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
@@ -134,6 +137,16 @@ test('toolbar shortcuts leave modified, repeated and native control keys alone',
   assert.equal(t.elements.straight.attributes['aria-pressed'], 'false');
 });
 
+test('J picks the offices brush and puts it away again', async () => {
+  const t = await tools();
+  t.key('j');
+  assert.equal(t.pans.at(-1), false);
+  t.key('j');
+  assert.equal(t.pans.at(-1), true, 'dragging pans again');
+  t.key('j');
+  assert.equal(t.pans.at(-1), false);
+});
+
 test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing', async () => {
   const t = await tools();
   t.key('v');
@@ -144,6 +157,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   for (const [key, zones] of [
     ['z', [Zone.ResidentialLow, Zone.ResidentialHigh]],
     ['x', [Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed]],
+    ['j', [Zone.Office]],
     ['c', [Zone.IndustrialLow, Zone.IndustrialHigh]],
   ]) {
     t.key(key);
@@ -186,7 +200,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   t.key('b');
   assert.equal(t.pans.at(-1), true);
   const zoneItems = t.elements['items-zones'].querySelectorAll('button');
-  assert.equal(zoneItems.length, 8);
+  assert.equal(zoneItems.length, 9);
   assert.ok(zoneItems.every((b) => b.attributes['aria-pressed'] === 'false'));
   t.click(100, 50);
   assert.equal(t.messages.at(-1).type, 'deleteRoad');

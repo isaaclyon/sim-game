@@ -52,13 +52,42 @@ test('a battery card says what it holds and how long it lasts', () => {
 });
 
 test('batteries count toward what is available, and the panel says how they stand', () => {
-  const p = { supply: 0, starter: 150, used: 500, demand: 500, unpowered: 0, waiting: 0 };
-  const helping = { ...p, stored: 4000, capacity: 8000, discharging: 350, charging: 0, fuel: 0 };
+  const p = {
+    ...{ supply: 0, starter: 150, used: 500, demand: 500, unpowered: 0, waiting: 0 },
+    ...{ reserve: 0, lasts: 0, batteriesShort: false },
+  };
+  const helping = {
+    ...p,
+    stored: 4000,
+    capacity: 8000,
+    discharging: 350,
+    charging: 0,
+    fuel: 0,
+    lasts: 540,
+  };
   assert.equal(powerFigures(helping).short, false);
-  assert.equal(batteryText(helping), '50% full, giving 350');
+  assert.equal(batteryText(helping), '50% full, giving 350, about 9 h left');
   assert.equal(batteryText({ ...helping, discharging: 0 }), '50% full');
-  const empty = { ...helping, stored: 0, discharging: 0, unpowered: 3 };
-  assert.match(powerAdvice(empty), /batteries are empty/);
+  // What they could give until morning shows how comfortable the night is.
+  assert.deepEqual(
+    [350, 850].map((reserve) => powerFigures({ ...helping, reserve }).text),
+    ['100%', '50%'],
+  );
+  // A drained grid keeps a few units, too little for the next building.
+  const empty = { ...helping, stored: 40, discharging: 4, unpowered: 3 };
+  assert.match(powerAdvice(empty), /batteries are empty.*Build another plant/);
+  assert.doesNotMatch(powerAdvice({ ...empty, stored: 2000 }), /empty/);
+});
+
+test('the advice follows what the sim says is missing', () => {
+  const p = {
+    ...{ supply: 8000, starter: 150, used: 700, demand: 700, unpowered: 0, waiting: 190 },
+    ...{ stored: 8000, capacity: 8000, discharging: 0, charging: 0, fuel: 0 },
+    ...{ reserve: 571, lasts: 0, batteriesShort: true },
+  };
+  assert.match(powerAdvice(p), /Build a battery/);
+  assert.match(powerAdvice({ ...p, batteriesShort: false }), /Build a plant/);
+  assert.match(powerAdvice({ ...p, unpowered: 9 }), /Build batteries/);
 });
 
 test('a click on a plant shows its card, and the sim answers for it', async () => {

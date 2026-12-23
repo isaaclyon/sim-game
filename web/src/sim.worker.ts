@@ -381,8 +381,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     }
     case 'previewLine': {
-      const ends = sim?.line_preview(msg.ax, msg.ay, msg.bx, msg.by) ?? new Float32Array();
-      post({ type: 'linePreview', ends, revision: msg.revision }, [ends.buffer]);
+      const data = sim?.line_preview(msg.ax, msg.ay, msg.bx, msg.by) ?? new Float32Array();
+      const ends = data.slice(0, 6);
+      const [length = 0, cost = 0, pays = 1] = data.subarray(6);
+      const quote = { length, cost, affordable: pays === 1 };
+      post({ type: 'linePreview', ends, ...quote, revision: msg.revision }, [ends.buffer]);
       break;
     }
     case 'paintZone':
