@@ -17,17 +17,21 @@ export function readPrices(): Prices {
   const d = Sim.prices();
   const facts = Sim.plant_facts();
   const seats = Sim.school_seats();
+  const [inland, river, towerCapacity, nightHours] = Sim.utility_facts();
   const at = (i: number): Price => ({ cost: d[2 * i], upkeep: d[2 * i + 1] });
   const [cost, upkeep] = Sim.line_rates();
   return {
     line: { cost, upkeep, perMetre: true },
-    water: [at(0), at(1)],
+    water: [
+      { ...at(0), pump: { inland, river } },
+      { ...at(1), towerCapacity },
+    ],
     station: at(2),
     schools: [at(3), at(4)].map((price, i) => ({ ...price, seats: seats[i] })),
     stop: at(5),
     plants: Object.values(PlantKind).map((kind) => {
       const [most, night, least, capacity, air, noise, fuel] = facts.subarray(7 * kind);
-      return { ...at(6 + kind), most, night, least, capacity, air, noise, fuel };
+      return { ...at(6 + kind), most, night, least, capacity, air, noise, fuel, nightHours };
     }),
   };
 }

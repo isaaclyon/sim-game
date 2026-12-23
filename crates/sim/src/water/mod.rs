@@ -10,11 +10,11 @@ use crate::power::Footprint;
 pub type PieceId = u32;
 
 /// What a pump gives on clean ground each update, in the units of a building's water use.
-pub const PUMP_OUTPUT: u32 = 2_000;
+pub const PUMP_OUTPUT: u32 = 6_000;
 /// What a pump by the river gives on clean ground (ADR 0074).
-pub const RIVER_PUMP_OUTPUT: u32 = 3_000;
+pub const RIVER_PUMP_OUTPUT: u32 = PUMP_OUTPUT * 3 / 2;
 /// What a tower holds when full: units of water, one unit serves one unit of use for one update.
-pub const TOWER_CAPACITY: u32 = 20_000;
+pub const TOWER_CAPACITY: u32 = PUMP_OUTPUT * 10;
 /// Clock seconds between water updates: towers fill or drain and dry buildings lose people.
 pub const STEP_S: u64 = 600;
 /// A dry dense building keeps everyone this long, clock seconds.
