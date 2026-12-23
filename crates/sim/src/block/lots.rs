@@ -117,31 +117,36 @@ fn dry_part(span: (f32, f32), dry: impl Fn(f32) -> bool) -> Option<(f32, f32)> {
 }
 
 /// A cut lot's outline: `ring` without spikes, never crossing itself.
-fn tidy(ring: &Ring) -> Ring {
-    /// Edges this short, metres, can hide the tip of a long thin tail from `despike`.
-    const SPECK: f32 = 0.1;
+pub(super) fn tidy(ring: &Ring) -> Ring {
+    /// Edges shorter than these, metres, can hide the tip of a long thin tail from `despike`.
+    const SPECKS: [f32; 3] = [0.1, 0.5, 1.5];
     /// Cosine of the sharpest corner left alone, about 4°.
     const NEEDLE_COS: f32 = 0.998;
+    let needle = |o: &[Point]| {
+        let n = o.len();
+        (0..n).any(|i| {
+            let a = unit(sub(o[(i + n - 1) % n], o[i]));
+            let b = unit(sub(o[(i + 1) % n], o[i]));
+            a.0 * b.0 + a.1 * b.1 > NEEDLE_COS
+        })
+    };
+    let parts = |o: &[Point]| poly::union(&[poly::ring(o.iter().copied())], &[]);
     let mut outline = despike(ring.iter().map(|&q| poly::to_point(q)).collect());
-    let n = outline.len();
-    let needle = (0..n).any(|i| {
-        let (a, b) = (
-            unit(sub(outline[(i + n - 1) % n], outline[i])),
-            unit(sub(outline[(i + 1) % n], outline[i])),
-        );
-        a.0 * b.0 + a.1 * b.1 > NEEDLE_COS
-    });
-    let mut parts = poly::union(&[poly::ring(outline.iter().copied())], &[]);
-    if needle || parts.len() > 1 {
-        outline.dedup_by(|b, a| (b.0 - a.0).hypot(b.1 - a.1) < SPECK);
-        outline = despike(outline);
-        parts = poly::union(&[poly::ring(outline.iter().copied())], &[]);
+    for speck in SPECKS {
+        if !needle(&outline) && parts(&outline).len() == 1 {
+            return poly::ring(outline);
+        }
+        let mut less = outline.clone();
+        less.dedup_by(|b, a| (b.0 - a.0).hypot(b.1 - a.1) < speck);
+        less = despike(less);
+        if less.len() < 3 {
+            break;
+        }
+        outline = less;
     }
-    if parts.len() > 1 {
-        parts.sort_by(|a, b| poly::area(&b[0]).total_cmp(&poly::area(&a[0])));
-        return parts.swap_remove(0).swap_remove(0);
-    }
-    poly::ring(outline)
+    (parts(&outline).into_iter().map(|mut a| a.swap_remove(0)))
+        .max_by(|a, b| poly::area(a).total_cmp(&poly::area(b)))
+        .unwrap_or_else(|| poly::ring(outline))
 }
 
 /// How many of `ids` are strips joined together, or parts of one.
@@ -325,7 +330,8 @@ impl Blocks {
             }
         }
         // Small pieces join a lot, retrying those that only touch other small pieces. When
-        // none can join, the biggest left (such as a whole tiny block) becomes a lot itself.
+        // none can join, the biggest left (such as a whole tiny block) becomes a lot itself,
+        // unless nothing could stand on it.
         while !slivers.is_empty() {
             let before = slivers.len();
             slivers.retain(|s| !join(&mut lots, &s.ring));
@@ -335,7 +341,10 @@ impl Blocks {
                         poly::area(&slivers[a].ring).total_cmp(&poly::area(&slivers[b].ring))
                     })
                     .unwrap_or(0);
-                lots.push(slivers.remove(big));
+                let sliver = slivers.remove(big);
+                if even || lots.is_empty() || poly::area(&sliver.ring) >= MIN_LOT_AREA / 2.0 {
+                    lots.push(sliver);
+                }
             }
         }
         // Too little street at the bank for a lot: the land goes with a neighbour's, if any.

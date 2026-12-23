@@ -1,5 +1,5 @@
 //! Combine residential/industrial strips or reconstruct existing lots (ADR 0019, ADR 0043).
-use super::lots::Piece;
+use super::lots::{Piece, tidy};
 use crate::lot::{LotId, Lots};
 use crate::poly;
 use crate::rng::Rng;
@@ -92,7 +92,7 @@ pub(super) fn coalesce(pieces: Vec<Piece>, grid: &ZoneGrid, lots: &Lots) -> Vec<
                 break;
             }
             let next = input.next().unwrap();
-            p.ring = joined[0].remove(0);
+            p.ring = tidy(&joined[0].remove(0));
             p.rect = poly::bounds(&p.ring);
             p.span = span;
             p.cells.extend(next.cells);

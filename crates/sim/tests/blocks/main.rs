@@ -4,6 +4,7 @@ mod alleys;
 mod designs;
 mod fill;
 mod industrial;
+mod layouts;
 mod lots;
 mod residential;
 mod sweep;

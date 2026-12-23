@@ -11,4 +11,4 @@ grid 6 6
 2 water 420 305 pump
 4000 fill 180 60 residential-high
 end 9000
-expect hash 059a14a5ba1e5dda population 714 buildings 45 trips 268
+expect hash 9839f2b66efa3855 population 805 buildings 50 trips 330

@@ -15,4 +15,4 @@ confluence 60 60
 600 road 4470 5740 4570 5740 street
 600 fill 4520 5670 residential-low
 end 24000
-expect hash 26bf1a089a65dd48 population 63 buildings 31 trips 85
+expect hash d2989d3c7bd4329d population 48 buildings 25 trips 58
