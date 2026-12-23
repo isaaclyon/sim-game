@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { WATER_PIECE_STRIDE, WaterKind } from '../src/protocol.ts';
-import { tools } from './main-harness.mjs';
+import { PRICES, tools } from './main-harness.mjs';
 import { pumpSpot, worker } from './worker-harness.mjs';
 
 const last = (t, type) => t.messages.findLast((m) => m.type === type);
@@ -84,6 +84,12 @@ function show(t, water) {
 test('the Water category places pumps and towers the sim was asked about', async () => {
   const t = await tools();
   const view = () => t.previews.findLast((p) => p.type === 'waterView')?.on ?? false;
+  t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
+  assert.match(
+    t.elements['water-pump'].getAttribute('data-tip'),
+    /6,000 on clean ground, 9,000 by the river/,
+  );
+  assert.match(t.elements['water-tower'].getAttribute('data-tip'), /Holds up to 60,000/);
   t.pressId('category-water');
   t.build('water-pump');
   assert.ok(pressed(t, 'water-pump'));

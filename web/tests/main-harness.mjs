@@ -11,6 +11,7 @@ import { FakeElement, fakeDocument } from './fake-dom.mjs';
 /** A price list like the sim's, for `cityReset` replies. */
 const plantPrice = (cost, upkeep, facts) => ({
   ...{ cost, upkeep, most: 0, night: 0, least: 0, capacity: 0, air: 0, noise: 0, fuel: 0 },
+  nightHours: 14,
   ...facts,
 });
 export const PRICES = {
@@ -32,8 +33,8 @@ export const PRICES = {
   ],
   line: { cost: 4, upkeep: 0.04, perMetre: true },
   water: [
-    { cost: 6000, upkeep: 40 },
-    { cost: 4000, upkeep: 20 },
+    { cost: 6000, upkeep: 40, pump: { inland: 6000, river: 9000 } },
+    { cost: 4000, upkeep: 20, towerCapacity: 60000 },
   ],
   station: { cost: 6000, upkeep: 360 },
   schools: [

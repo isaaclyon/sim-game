@@ -92,8 +92,8 @@ fn a_town_dark_for_batteries_that_come_back_empty_is_told_to_wait() {
 #[test]
 fn starter_power_does_not_hide_that_batteries_are_the_limit() {
     let mut w = growing(1, 1);
-    // Model a farm with just 115 more to spare than one battery carries. The
-    // whole town draws more than that farm can give, but the grid alone does not.
+    // The real farm's 2,560 exceeds even 2,285 + 150, so forgetting to subtract starter
+    // power would go unnoticed. Put the ceiling between grid and whole-town demand.
     w.power_cache.steady[0].with_batteries = 2_400;
     let s = w.power_stats();
     assert!(s.demand > 2_400 && s.waiting > 0, "{s:?}");

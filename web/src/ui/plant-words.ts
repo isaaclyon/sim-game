@@ -16,8 +16,6 @@ export const PLANT_NAMES: Record<PlantKind, string> = {
 
 /** Air worse than this, in a factory's units, is called very dirty. */
 const VERY_DIRTY = 2;
-/** The hours a battery is quoted for: about how long solar gives too little. */
-const NIGHT_HOURS = 14;
 
 const airWord = (p: PlantPrice) =>
   p.air >= VERY_DIRTY ? 'Very dirty' : p.air > 0 ? 'A little dirty' : 'Clean';
@@ -43,7 +41,7 @@ export function plantFacts(p: PlantPrice): string {
 /** Its output and what it does to its neighbours, for tooltips and hints. */
 export function plantWords(p: PlantPrice): string {
   if (p.capacity)
-    return `Holds ${fmt(p.capacity)}: ${fmt(Math.floor(p.capacity / NIGHT_HOURS))} an hour through a ${NIGHT_HOURS}-hour night.`;
+    return `Holds ${fmt(p.capacity)}: ${fmt(Math.floor(p.capacity / p.nightHours))} an hour through a ${p.nightHours}-hour night.`;
   const fuel = p.fuel ? ` Fuel costs ${dollars(p.fuel)} an hour per 100.` : '';
   const dirt =
     p.air || p.noise ? `${airWord(p)} air${p.noise ? ', some noise' : ''}.` : 'Clean and quiet.';

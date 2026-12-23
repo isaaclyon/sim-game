@@ -102,7 +102,10 @@ test('a click on a plant shows its card, and the sim answers for it', async () =
   const t = await worker(0, 3);
   t.ready();
   await t.init;
-  const prices = last(t, 'cityReset').prices.plants;
+  const { plants: prices, water } = last(t, 'cityReset').prices;
+  assert.equal(prices[PlantKind.Battery].nightHours, 14);
+  assert.deepEqual({ ...water[0].pump }, { inland: 6000, river: 9000 });
+  assert.equal(water[1].towerCapacity, 60000);
   assert.equal(prices.length, 7);
   assert.ok(prices[PlantKind.Gas].fuel > 0 && prices[PlantKind.Battery].capacity > 0);
   await t.send({ type: 'placePlant', kind: PlantKind.Geothermal, x: -200, y: -200 });

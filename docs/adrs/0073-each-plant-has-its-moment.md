@@ -45,7 +45,7 @@ towns' winds. "Edge" is open land beyond the dirt, joined by 500 m of line; "far
 | Coal | 36,000 at the edge, 10 and 30 days | 6,000 at the edge; 12,000 among homes; 12,000 at the edge over 30 days, to geothermal |
 | Solar with batteries | 2,000 and 4,000 at the edge, 10 and 30 days | 4,000 at the edge over 3 days, to gas; 4,000 among homes over 30, to geothermal |
 | Wind | 800 at the edge, 10 days, and among homes | 12,000, over twice the cost of coal |
-| Gas | 12,000 at the edge, 3 days | the same over 30 days, to coal; never the cheapest beside solar or wind for a month |
+| Gas | 12,000 at the edge, 3 days | the same over 30 days, to coal head to head (geothermal is cheapest overall); never the cheapest beside solar or wind for a month |
 | Geothermal | 6,000 and 12,000 among homes | 2,000 among homes; 36,000 at the edge |
 | Nuclear | 72,000 among homes | 36,000 among homes; 72,000 at the edge over 10 days |
 | Batteries | 4,000 from wind, with two batteries | 12,000 beside coal, where they only cost |

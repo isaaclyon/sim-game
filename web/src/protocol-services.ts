@@ -34,6 +34,10 @@ export interface Price {
   upkeep: number;
   /** Seats a new school opens with; absent for anything else. */
   seats?: number;
+  /** Clean-ground output at each kind of site, only for a pump (ADR 0074). */
+  pump?: { inland: number; river: number };
+  /** Water stored when full, only for a tower (ADR 0052). */
+  towerCapacity?: number;
   /** True for a power line, whose dollars are for each metre. */
   perMetre?: boolean;
 }
@@ -46,6 +50,8 @@ export interface PlantPrice extends Price {
   least: number;
   /** What a battery holds, in units for an hour; 0 for plants. */
   capacity: number;
+  /** Hours a battery must last to carry a night (ADR 0073). */
+  nightHours: number;
   /** Pollution it gives off, in a factory's units; 0 is clean, or quiet. */
   air: number;
   noise: number;
@@ -274,8 +280,6 @@ export type ServiceMessage =
    * refused it, for its price if `affordable` is false. */
   | { type: 'lineBuilt'; id: number; end: [number, number] | null; affordable: boolean };
 
-/** What a pump gives away from the river, on clean ground: the sim's `PUMP_OUTPUT`. */
-export const PUMP_OUTPUT = 6000;
 export interface WaterPreview extends PlacementPreview<'waterPreview'> {
   output: number;
 }

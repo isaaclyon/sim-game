@@ -183,7 +183,9 @@ report a small bug than wait for a polished one.
   when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
   home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
   for pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses), then
-  every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order. `inspectPlant` selects
+  every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order.
+  `Sim.utility_facts` adds `[inland pump output, river pump output, tower capacity, battery night hours]`
+  to the worker’s `cityReset` prices (both pump outputs on clean ground). `inspectPlant` selects
   the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
 - Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
