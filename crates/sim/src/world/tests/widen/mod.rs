@@ -256,9 +256,10 @@ fn a_placed_site_refuses_both_tools_but_a_stop_moves_with_its_kerb() {
         let draft = [0., 0., 0., 120., 0., 0.];
         let mut out = Vec::new();
         w.write_clearance(&[60., 0.], RoadClass::Main, &mut out);
-        assert_eq!(out, [code]);
+        assert_eq!(out[..2], [code, 4.]);
+        assert_eq!(out.len(), 10);
         w.write_clearance(&draft, RoadClass::Main, &mut out);
-        assert_eq!(out, [code]);
+        assert_eq!(out[..2], [code, 4.]);
         assert!(!w.apply(change(60., 0., RoadClass::Main)));
         assert!(!w.apply(w.draft_command(&draft, RoadClass::Main).unwrap()));
         assert_eq!(before, w.save().unwrap());

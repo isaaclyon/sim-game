@@ -76,7 +76,11 @@ impl World {
             return false;
         }
         let (width, only_class) = roads::widths(remove, restore);
-        if width.blocked(self).is_some() {
+        let blockers = roads::sites_covered(self.sites(), remove, restore);
+        if !blockers.is_empty() {
+            if let Some(out) = preview {
+                blockers.write(out);
+            }
             return false;
         }
         if let Some(out) = preview {

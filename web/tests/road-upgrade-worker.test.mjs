@@ -94,9 +94,9 @@ test('a pump blocks a wider road in both previews and on both clicks (ADR 0079)'
   await w.send({ type: 'placeWater', kind: 0, x: -900, y: -995 });
   const road = { x: -900, y: -1000, class: 1 };
   await w.send({ type: 'previewRoadClass', ...road, revision: 1 });
-  assert.deepEqual([...w.messages.at(-1).clearance], [-2]);
+  assert.deepEqual([...w.messages.at(-1).clearance.slice(0, 2)], [-2, 4]);
   await w.send({ type: 'previewRoad', points, plan: true, class: 1, revision: 2 });
-  assert.deepEqual([...w.messages.at(-1).clearance], [-2]);
+  assert.deepEqual([...w.messages.at(-1).clearance.slice(0, 2)], [-2, 4]);
   const frames = w.messages.length;
   await w.send({ type: 'setRoadClass', ...road });
   await w.send({ type: 'buildRoad', points, id: 2, class: 1 });
@@ -105,4 +105,37 @@ test('a pump blocks a wider road in both previews and on both clicks (ADR 0079)'
     w.messages.slice(frames).some((m) => m.type === 'roads'),
     false,
   );
+});
+
+test('a pump blocks a new road and a grid street, and nothing beside it (ADR 0085)', async () => {
+  const w = await worker(0);
+  w.ready();
+  await w.init;
+  await w.send({ type: 'setSpeed', speed: 0 });
+  const front = [-1000, -1000, 0, -800, -1000, 0];
+  await w.send({ type: 'buildRoad', id: 1, points: front, class: 0 });
+  await w.send({ type: 'placeWater', kind: 0, x: -900, y: -990 });
+  const through = [-900, -1000, 0, -900, -880, 0];
+  await w.send({ type: 'previewRoad', points: through, plan: true, class: 0, revision: 1 });
+  const said = w.messages.at(-1);
+  assert.ok(said.stops.length > 0, 'the road is still drawn');
+  assert.deepEqual([...said.clearance.slice(0, 2)], [-2, 4]);
+  assert.equal(said.clearance.length, 10);
+  await w.send({ type: 'buildRoad', points: through, id: 2, class: 0 });
+  assert.equal(w.messages.at(-1).success, false);
+
+  // A street is 6 m to the outside of its sidewalk.
+  const wall = Math.max(...said.clearance.filter((_, i) => i >= 2 && i % 2 === 0));
+  const beside = [wall + 6, -1000, 0, wall + 6, -940, 0];
+  await w.send({ type: 'previewRoad', points: beside, plan: true, class: 0, revision: 3 });
+  assert.equal(w.messages.at(-1).clearance, undefined);
+
+  const edge = [-1060, -1080, 0, -980, -1080, 0];
+  const grid = { class: 0, cell: 80, points: edge, cursor: [-820, -920] };
+  await w.send({ type: 'previewGrid', revision: 2, ...grid });
+  const plan = w.messages.at(-1);
+  assert.deepEqual([...plan.clearance], [...said.clearance]);
+  assert.ok(plan.dropped.length > 0 && plan.dropped.length % 4 === 0);
+  await w.send({ type: 'buildGrid', id: 3, ...grid });
+  assert.equal(w.messages.at(-1).success, true, 'the rest builds');
 });

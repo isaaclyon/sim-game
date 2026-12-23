@@ -189,7 +189,7 @@ test('both tools warn about lost buildings; a placed site refuses the widening (
   t.move(20, 1);
   t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance });
   assert.match(sign.textContent, /Demolishes 1 building$/);
-  assert.deepEqual(t.previews.at(-1), { type: 'clearance', clearance });
+  assert.deepEqual(t.previews.at(-1), { type: 'clearance', clearance, refused: false });
   t.move(55, 1);
   t.reply({ ...answer, revision: t.messages.at(-1).revision, clearance: new Float32Array([-4]) });
   assert.match(sign.textContent, /school is in the way/);
@@ -218,6 +218,41 @@ test('both tools warn about lost buildings; a placed site refuses the widening (
   assert.match(sign.textContent, /Demolishes 1 building$/);
   assert.deepEqual(
     t.previews.findLast((p) => p.type === 'clearance'),
-    { type: 'clearance', clearance },
+    { type: 'clearance', clearance, refused: false },
   );
+});
+
+test('a placed piece refuses a new road before and after the click (ADR 0085)', async () => {
+  const t = await tools();
+  t.pressId('category-roads');
+  t.build('street');
+  t.pressId('straight');
+  t.click(0, 0);
+  t.move(100, 0);
+  const clearance = new Float32Array([-3, 4, 40, -9, 60, -9, 60, 9, 40, 9]);
+  const answer = {
+    type: 'roadPreview',
+    stops: new Float32Array([0, 0, 0, 100, 0, 0]),
+    points: new Float32Array([0, 0, 100, 0]),
+    guides: new Float32Array(),
+    angles: new Float32Array(),
+    length: 100,
+    angle: Number.NaN,
+    cost: 1000,
+    affordable: false,
+    reclass: new Float32Array(),
+    clearance,
+  };
+  t.reply({ ...answer, revision: t.messages.at(-1).revision });
+  const sign = t.elements['road-readout'];
+  assert.equal(sign.textContent, 'A fire station is in the way', 'before the price');
+  assert.deepEqual(
+    t.previews.findLast((p) => p.type === 'clearance'),
+    { type: 'clearance', clearance, refused: true },
+    'the station is shown and the road drawn red',
+  );
+  t.click(100, 0);
+  const { id } = t.messages.at(-1);
+  t.reply({ type: 'buildResult', id, success: false, end: null });
+  assert.match(hint(t), /^A fire station is in the way\./);
 });
