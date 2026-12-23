@@ -82,14 +82,18 @@ on foot. In the town of 19,000 only 3 a day do, so its figures for the bus rest 
 the same towns without lines, people without a car going over 600 m take 0.60 to 0.66 of their
 walking time home instead of 0.73 to 0.84 (busy and jammed towns), and a ride home saves 320 to 380
 seconds. To work, 56% ride in the quiet town and 29% in the busy one of 9,000, but 3% or fewer in
-the larger ones, and the lines change nothing there. The cause is the road, not the wait or the
-fares: a bus stands in the same queues as the cars, and on foot people pass them. A ride is given no
-bonus for this. It takes a way past the queue, which makes bus lanes worth building.
+the larger ones, where the lines make the way to work no shorter. A bus stands in the same queues as
+the cars, and on foot people pass them: before the rush was reckoned with, morning riders in the town
+of 19,000 spent more than half their trip on a bus in traffic. A ride is given no bonus for this. It
+takes a way past the queue, which makes bus lanes worth building.
+
+With lines, people without a car also go about 5 to 10% farther in the three largest towns, so
+their mean trip is no shorter there: 795 seconds against 803, 823 against 797 and 794 against 785.
 
 **Far fewer owners ride**, for the same reason. In a jam they go by bike or on foot instead.
 
-**Bike lanes get owners out of the car.** With lanes on every street, 38%, 43% and 41% of their trips
-in the three busy towns are by bike, against 24%, 27% and 27% without. With no limit on the ride
+**Bike lanes get owners out of the car.** With lanes on every street, 38%, 42% and 41% of their trips
+in the three busy towns are by bike, against 24%, 28% and 27% without. With no limit on the ride
 lanes added only 3 to 7 points in the two larger ones.
 
 Rejected: the traffic flow that pollution saves as the forecast. It follows the cars three clock
@@ -99,4 +103,7 @@ Also rejected: a fixed factor on the rush for buses. It did worse than looking a
 The rush is one figure for the whole town, and only the one to work: nobody foresees a jam at
 another time of day, or that one road is worse than the rest.
 
-COST
+`traffic_bench` has no residents and is unchanged (within 0.05% of instructions, default and
+`--scale la`). A day in a whole town takes 27% more instructions than `main` in the busy one of
+13,000 and 17% more in the jammed one. Asking about the rush was about 5% of the busy town's time;
+much of the rest is more people on foot and on bikes at crossings.

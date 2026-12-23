@@ -83,7 +83,7 @@ impl World {
             // Nobody notes how they went. Those who never ride and live too far off to walk
             // drove, unless it took them as long as walking does.
             let home = self.home_building(i as CitizenId);
-            if self.walkable(home, job, c.walk_limit[i]) || self.ride_limit(i as CitizenId) > 0.0 {
+            if self.ride_limit(i as CitizenId) > 0.0 || self.walkable(home, job, c.walk_limit[i]) {
                 continue;
             }
             let time = f32::from(minutes) * 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
