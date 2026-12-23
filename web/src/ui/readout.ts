@@ -1,9 +1,10 @@
 // The small sign beside the cursor while drawing roads: how long and how much, or what an
 // upgrade turns into what.
 import { RoadClass } from '../protocol';
+import { isDesign } from '../road-designs';
 import { h } from './dom';
 import { dollars } from './figures';
-import { blocked, bridgeText, type Quote, quoteText, ROAD_NAMES, roadWarning } from './hints';
+import { blocked, bridgeText, type Quote, quoteText, roadName, roadWarning } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
@@ -53,7 +54,10 @@ export class Readout {
   /** Both roads as their lanes, an arrow between, and the price of the change. */
   upgrade(at: Screen, from: RoadClass, to: RoadClass, quote: Quote) {
     const oneWay: RoadClass[] = [RoadClass.OneWay, RoadClass.OneWayBack];
-    const turned = to === RoadClass.OneWay && oneWay.includes(from);
+    const same = isDesign(to) && from >> 1 === to >> 1;
+    const turned = same || (to === RoadClass.OneWay && oneWay.includes(from));
+    // A design and the same one turned round are numbered next to each other.
+    const becomes = same ? from ^ 1 : to;
     const free = turned ? 'Turn it round' : 'Free to change';
     const change = quote?.cost ? `${dollars(quote.cost)} to change` : free;
     const price = quote?.affordable === false ? quoteText(quote) : change;
@@ -63,9 +67,9 @@ export class Readout {
     this.set(`${from}|${to}|${price}|${warning}`, () => {
       const arrow = h('span', { 'aria-hidden': 'true' });
       arrow.innerHTML = iconSvg('next');
-      const road = (c: RoadClass) => h('span', {}, roadLanes(c), h('small', {}, ROAD_NAMES[c]));
+      const road = (c: RoadClass) => h('span', {}, roadLanes(c), h('small', {}, roadName(c)));
       return [
-        h('span', { class: 'change' }, road(from), arrow, road(to)),
+        h('span', { class: 'change' }, road(from), arrow, road(becomes)),
         h('span', {}, h('b', {}, price)),
         ...caution(warning),
       ];

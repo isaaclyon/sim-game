@@ -41,7 +41,7 @@ impl World {
         for road in self.roads.active_roads() {
             spans.clear();
             self.land.write_bridges(self.roads.shape(road), &mut spans);
-            let class = f32::from(self.roads.road_class(road) as u8);
+            let class = self.roads.road_class(road).code() as f32;
             for [a, b] in &spans {
                 out.extend([a.0, a.1, b.0, b.1, class]);
             }
@@ -81,7 +81,7 @@ impl World {
                 }
                 out[1] = (metres * land::build_rate(class)).round() as f32;
                 for [a, b] in spans {
-                    out.extend([a.0, a.1, b.0, b.1, f32::from(class as u8)]);
+                    out.extend([a.0, a.1, b.0, b.1, class.code() as f32]);
                 }
             }
             Err(why) => out[0] = why.map_or(0.0, |why| f32::from(why as u8)),

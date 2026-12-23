@@ -40,6 +40,15 @@ report a small bug than wait for a polished one.
   `scripts/line-limit.mjs` enforces it and skips generated WASM bindings, dependencies and docs.
 
 ## Snapshot formats
+- Road designs (ADR 0084): a player's road is class 16 + 2 × its design's number, + 1 if it runs against
+  the way it was designed (only the sim picks that one), in every message that carries a class. Look one up with
+  `lookOf` (`web/src/road-designs.ts`); never compare a class to a preset to learn its width or lanes.
+  `designs` carries `layouts`, `[main, hidden, n, then kind, back, width per strip]` per design from left to
+  right along the road (width in decimetres), and `names`; sent after `cityReset`, before `roads`, and on change.
+  `presetDesigns` carries the presets' lanes and the strip widths. `quoteDesign` answers `designQuote`
+  (`fault`, `strip`, price, `Note` bits), `saveDesign` answers `designSaved` with the class to draw with,
+  `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
+  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, then `design0` as a road's class.
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn

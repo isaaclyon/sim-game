@@ -1,5 +1,13 @@
 // What the build strip's line of words says while a tool is in use (`hint-line.ts`).
-import { LandRefusal, type PlantPrice, type Price, type Prices, RoadClass } from '../protocol';
+import {
+  LandRefusal,
+  type PlantPrice,
+  type Preset,
+  type Price,
+  type Prices,
+  RoadClass,
+} from '../protocol';
+import { designOf, isDesign, lookOf } from '../road-designs';
 import { BUS_HINT } from './bus-buttons';
 import type { Tool } from './catalog';
 import { cents, dollars, fmt } from './figures';
@@ -29,7 +37,7 @@ export const LAND_REFUSALS: Record<LandRefusal, string> = {
 };
 
 /** What each road class is called on signs. */
-export const ROAD_NAMES: Record<RoadClass, string> = {
+const ROAD_NAMES: Record<Preset, string> = {
   [RoadClass.Street]: 'Street',
   [RoadClass.Main]: 'Main road',
   [RoadClass.Alley]: 'Alley',
@@ -40,6 +48,13 @@ export const ROAD_NAMES: Record<RoadClass, string> = {
   [RoadClass.BikeLanes]: 'Street with bike lanes',
   [RoadClass.BusLanes]: 'Bus lane road',
 };
+export const roadName = (road: RoadClass): string =>
+  designOf(road)?.name ?? ROAD_NAMES[road as Preset] ?? 'Road';
+/** The same inside a sentence; the player's own names keep their capitals. */
+const roadInText = (road: RoadClass) =>
+  isDesign(road) ? `“${roadName(road)}”` : roadName(road).toLowerCase();
+/** Giving a road this class again turns it round, as its two directions differ. */
+const turns = (road: RoadClass) => road === RoadClass.OneWay || !!lookOf(road)?.uneven;
 
 /** Names the roads a draft would change to its class; drawing a main road only upgrades. */
 function changeText(quote: Quote, road: RoadClass) {
@@ -47,7 +62,7 @@ function changeText(quote: Quote, road: RoadClass) {
   if (!n) return '';
   const roads = n === 1 ? '1 road' : `${n} roads`;
   const verb = road === RoadClass.Main ? 'Upgrades' : 'Changes';
-  return `${verb} ${roads} to ${ROAD_NAMES[road].toLowerCase()}.`;
+  return `${verb} ${roads} to ${roadInText(road)}.`;
 }
 
 /** The price alone, for the sign by the cursor: `$1,280`, or that the city is short. */
@@ -126,8 +141,11 @@ export function roadHelp(
 ): Hint {
   if (tool === 'bulldoze') return ['', 'Click a highlighted road, building or power piece.'];
   if (tool === 'upgrade') {
-    const again = road === RoadClass.OneWay ? ', again to turn it round' : '';
-    return ['', `Click a road to make it a ${ROAD_NAMES[road].toLowerCase()}${again}.`];
+    const again = turns(road) ? ', again to turn it round' : '';
+    return [
+      '',
+      `Click a road to make it ${isDesign(road) ? '' : 'a '}${roadInText(road)}${again}.`,
+    ];
   }
   // The sign by the cursor already says what the river refuses.
   const problem = land

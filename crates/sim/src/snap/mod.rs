@@ -204,14 +204,10 @@ pub(crate) fn plan(net: &RoadNetwork, mut shape: Shape, class: Option<RoadClass>
 
 /// A plan that only follows `road` from end to end, giving it `class` in place (ADR 0050):
 /// what drawing a road of that class exactly over it plans under ADR 0048. None if the road
-/// already has that class, but a one-way street asked for again is turned round.
+/// already has that class, but one with two different sides asked for again is turned round.
 pub(crate) fn reclass_plan(net: &RoadNetwork, road: RoadId, class: RoadClass) -> Option<Plan> {
     let now = net.road_class(road);
-    let class = if class.is_one_way() && now == class {
-        class.flipped()
-    } else {
-        class
-    };
+    let class = if now == class { class.flipped() } else { class };
     if now == class {
         return None;
     }

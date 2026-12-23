@@ -42,6 +42,8 @@ const LANE_ANGLE: f32 = 0.2;
 /// circle matters.
 const OUTER_ANGLE: f32 = 0.25;
 const INNER_ANGLE: f32 = 0.1;
+/// The same per metre a lane of the player's own design lies from the middle (ADR 0084).
+const ANGLE_PER_M: f32 = 0.055;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
 #[repr(u8)]
@@ -194,7 +196,9 @@ impl Junctions {
             .collect();
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
         let side = |l: usize| {
-            if net.lane_class(l as LaneId).is_main() {
+            if let Some((d, back)) = net.lane_design(l as LaneId) {
+                ANGLE_PER_M * d.track_m(back, false)
+            } else if net.lane_class(l as LaneId).is_main() {
                 OUTER_ANGLE
             } else {
                 LANE_ANGLE

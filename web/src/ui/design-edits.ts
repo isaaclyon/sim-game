@@ -1,0 +1,167 @@
+// What the road design screen does to a layout, and the words for what the sim says of it
+// (ADR 0084). The sim decides what is a road; here a new strip only goes where it usually fits.
+import {
+  type DesignQuote,
+  Fault,
+  type Layout,
+  Note,
+  type Strip,
+  StripKind,
+} from '../protocol-designs.ts';
+import { divides } from '../road-designs.ts';
+
+export const STRIP_NAMES = ['Car', 'Bus', 'Bike', 'Trees', 'Median', 'Barrier'];
+const LANES: StripKind[] = [StripKind.Car, StripKind.Bus, StripKind.Bike];
+
+const lastIndex = (strips: Strip[], test: (s: Strip) => boolean) =>
+  strips.reduce((last, s, i) => (test(s) ? i : last), -1);
+
+/** Where a strip goes: lanes on the side of their direction, buses outside cars and bikes
+ * outside both; what stands between lanes right of the strip `at`, or between the directions. */
+export function placeFor(strips: Strip[], strip: Strip, at: number | null): number {
+  const outward = (s: Strip) => LANES.indexOf(s.kind);
+  const firstOn = strips.findIndex((s) => !divides(s.kind) && !s.back);
+  const lastBack = lastIndex(strips, (s) => !divides(s.kind) && s.back);
+  if (divides(strip.kind)) {
+    if (at !== null) return at + 1;
+    return lastBack >= 0 ? lastBack + 1 : Math.max(firstOn, 0);
+  }
+  if (strip.back) {
+    const beside = strips.findIndex((s) => s.back && outward(s) <= outward(strip));
+    if (beside >= 0) return beside;
+    return lastBack >= 0 ? lastBack + 1 : 0;
+  }
+  const beside = lastIndex(
+    strips,
+    (s) => !divides(s.kind) && !s.back && outward(s) <= outward(strip),
+  );
+  if (beside >= 0) return beside + 1;
+  return firstOn >= 0 ? firstOn : strips.length;
+}
+
+/** Adds a strip where it belongs; the new list and the strip's place in it. */
+export function insert(strips: Strip[], strip: Strip, at: number | null): [Strip[], number] {
+  const place = placeFor(strips, strip, at);
+  return [[...strips.slice(0, place), strip, ...strips.slice(place)], place];
+}
+
+/** Decimetres between the pavements of the widest road, as the sim has it. */
+const ROOM = 120;
+
+/** Takes what does not fit out of the widest strips, none below its `usual` width, so one more
+ * strip needs no narrowing by hand. */
+export function makeRoom(strips: Strip[], usual: (kind: StripKind) => number, step: number) {
+  const out = strips.map((s) => ({ ...s }));
+  let over = out.reduce((sum, s) => sum + s.width, 0) - ROOM;
+  while (over > 0) {
+    const roomy = out.filter((s) => s.width - step >= usual(s.kind));
+    if (!roomy.length) break;
+    roomy.reduce((a, b) => (b.width > a.width ? b : a)).width -= step;
+    over -= step;
+  }
+  return out;
+}
+
+/** The direction with the fewest lanes of a kind, for the next one; along the road in a tie. */
+export function barer(strips: Strip[], kind: StripKind): boolean {
+  const count = (back: boolean) => strips.filter((s) => s.kind === kind && s.back === back).length;
+  return count(true) < count(false);
+}
+
+/** Moves the strip at `from` to `to`, both kept on the road. */
+export function move(strips: Strip[], from: number, to: number): [Strip[], number] {
+  const out = [...strips];
+  const place = Math.min(Math.max(to, 0), strips.length - 1);
+  const [strip] = out.splice(from, 1);
+  out.splice(place, 0, strip);
+  return [out, place];
+}
+
+/** Turns a lane to go the other way, on that side of the road. */
+export function flip(strips: Strip[], at: number): [Strip[], number] {
+  const strip = { ...strips[at], back: !strips[at].back };
+  return insert(
+    strips.filter((_, i) => i !== at),
+    strip,
+    null,
+  );
+}
+
+export const sameLayout = (a: Layout, b: Layout) =>
+  a.main === b.main && JSON.stringify(a.strips) === JSON.stringify(b.strips);
+
+/** A name for a road nobody named, such as `Main road 2+1, bus`. */
+export function plainName({ main, strips }: Layout): string {
+  const lanes = (back: boolean) =>
+    strips.filter((s) => s.kind <= StripKind.Bus && s.back === back).length;
+  const has = (kind: StripKind) => strips.some((s) => s.kind === kind);
+  const [on, back] = [lanes(false), lanes(true)];
+  if (!on && !back) return main ? 'New main road' : 'New street';
+  const ways = on && back ? `${on}+${back}` : `one-way ${on + back}`;
+  const extra = has(StripKind.Bus)
+    ? ', bus'
+    : has(StripKind.Bike)
+      ? ', bikes'
+      : has(StripKind.Trees)
+        ? ', trees'
+        : '';
+  return `${main ? 'Main' : 'Street'} ${ways}${extra}`;
+}
+
+/** `name`, or the first of `name 2`, `name 3`… that no design has. */
+export function freeName(name: string, taken: string[]): string {
+  if (!taken.includes(name)) return name;
+  let n = 2;
+  while (taken.includes(`${name.slice(0, 20)} ${n}`)) n++;
+  return `${name.slice(0, 20)} ${n}`;
+}
+
+const metres = (m: number) => `${Math.round(m * 10) / 10}`;
+
+/** Why a design is no road; empty when it is one. */
+export function faultText({ fault, width, room }: DesignQuote): string {
+  switch (fault) {
+    case Fault.None:
+      return '';
+    case Fault.NoCars:
+      return 'A road needs a lane for cars';
+    case Fault.TooWide:
+      return `Too wide: ${metres(width)} of ${metres(room)} m. Narrow a strip or take one out`;
+    case Fault.TooManyLanes:
+      return 'Two lanes for cars and buses each way at most';
+    case Fault.Crossed:
+      return 'Traffic keeps right: this lane is on the wrong side';
+    case Fault.BusAlone:
+      return 'A bus lane needs a lane for cars going the same way';
+    case Fault.BusInside:
+      return 'The bus lane must be outside the lane for cars';
+    case Fault.BikeInside:
+      return 'The bike lane must be outside the other lanes';
+    case Fault.TwoBikeLanes:
+      return 'One bike lane each way at most';
+    case Fault.StripWidth:
+      return 'This strip is too narrow or too wide';
+    case Fault.TooManyStrips:
+      return 'Too many strips: 16 at most';
+    case Fault.TooManyDesigns:
+      return 'This town has as many road designs as it can keep';
+  }
+}
+
+/** What to know before building it: a `+ ` or `− ` line each, or plain. */
+export function noteLines({ notes }: DesignQuote): string[] {
+  const lines: [number, string][] = [
+    [Note.Buses, '+ Buses and fire trucks pass the queue in their own lane'],
+    [Note.Trees, '+ Trees soak up noise and make the land beside the road worth more'],
+    [Note.OneWay, '− Cars go one way only'],
+    [Note.SingleFile, '− Where there is one lane for cars, all wait behind one that turns'],
+    [Note.BikesOneSide, '− Riders have a lane one way only'],
+    [Note.Wide, '− As wide as a main road: replacing a street can demolish buildings beside it'],
+    [
+      Note.Uneven,
+      'Its sides differ: draw it the way ↑ points, or use Upgrade on it again to turn it round',
+    ],
+    [Note.Looks, 'Medians and barriers change only how the road looks'],
+  ];
+  return lines.filter(([bit]) => notes & bit).map(([, text]) => text);
+}

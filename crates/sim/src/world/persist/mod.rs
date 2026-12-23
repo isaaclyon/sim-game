@@ -31,7 +31,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// version 21 ends with what batteries hold (ADR 0073).
 /// Version 22 appends bus via flags and line modes in ID order (ADR 0078).
 /// Version 23 appends roadside public spaces (ADR 0082).
-pub const SAVE_VERSION: u32 = 23;
+/// Version 24 appends the road designs (ADR 0084).
+pub const SAVE_VERSION: u32 = 24;
+/// Ends with the public spaces; no road designs.
+const DESIGNLESS: u32 = 23;
 const NO_PARKS: u32 = 22;
 const NO_VIAS: u32 = 21;
 /// Ends with the land; no batteries.
@@ -118,6 +121,7 @@ impl World {
             &self.transit.via,
             &self.transit.looping,
             &self.parks,
+            &self.designs,
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
@@ -199,12 +203,16 @@ impl World {
         if version > NO_PARKS {
             (world.parks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        if version > DESIGNLESS {
+            (world.designs, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
         if version == DOLLAR_CARRY {
             world.treasury.carry = world.treasury.carry.saturating_mul(100);
         }
+        world.resolve_designs().map_err(SaveError::Invalid)?;
         world.restore_budgets(trucks).map_err(SaveError::Invalid)?;
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;

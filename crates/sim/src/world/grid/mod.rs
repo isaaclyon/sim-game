@@ -196,7 +196,7 @@ pub(crate) fn plan(
                 ends = moved_to;
             }
         }
-        if class.is_one_way() && e.back {
+        if class.flipped() != class && e.back {
             ends.swap(0, 1);
         }
         // 3. Planned like a hand-drawn road; followed roads keep their class.

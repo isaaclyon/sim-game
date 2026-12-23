@@ -61,7 +61,9 @@ pub struct Along {
 
 impl Along {
     pub fn driving(net: &RoadNetwork, track: Track) -> Self {
+        let own = net.lane_design(track.lane);
         let side = match (net.has_inner(track.lane), track.inner) {
+            (inner, wants) if let Some((d, back)) = own => d.track_m(back, inner && wants),
             (false, _) if net.lane_class(track.lane) == RoadClass::BikeLanes => NARROW_OFFSET,
             (false, _) => LANE_OFFSET,
             // Both lanes of a one-way street go its way, one each side of its centreline.
@@ -82,6 +84,7 @@ impl Along {
         let side = match net.lane_class(lane) {
             RoadClass::Main | RoadClass::BusLanes => MAIN_BIKE_OFFSET,
             RoadClass::Pedestrian => 1.0,
+            RoadClass::Custom(d) => d.rider_m(!lane.is_multiple_of(2)),
             _ => BIKE_OFFSET,
         };
         Self {
@@ -97,6 +100,7 @@ impl Along {
         let side = match net.lane_class(lane) {
             RoadClass::Main | RoadClass::BusLanes => MAIN_SIDEWALK_OFFSET,
             RoadClass::Pedestrian => 1.4 + (who % 7) as f32 * 0.6,
+            RoadClass::Custom(d) => d.walker_m(),
             _ => SIDEWALK_OFFSET,
         };
         Self {

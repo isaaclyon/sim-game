@@ -13,6 +13,7 @@ import { HistoryButtons } from './ui/history-buttons';
 import { NewTown, randomSeed } from './ui/new-town';
 import { Notices } from './ui/notices';
 import { Popovers } from './ui/popover';
+import { RoadDesigner } from './ui/road-designer';
 import { Tips } from './ui/tips';
 import { TopBar } from './ui/top-bar';
 import { renameable } from './ui/town-name';
@@ -40,7 +41,10 @@ const menu = new BuildMenu(
   CATEGORIES,
   BULLDOZE,
   {
-    pick: (item) => tools.use(item?.tool ?? null),
+    pick: (item) => {
+      if (item?.tool.kind === 'design' && !tools.locked(item.tool)) designer.open();
+      else tools.use(item?.tool ?? null);
+    },
     option: (option) => tools.option(option.action),
   },
   popovers,
@@ -51,8 +55,20 @@ const tools = new Toolbox(
   renderer,
   { hint: menu.hint, readout: byId('road-readout') },
   views,
-  () => menu.show(tools.selection),
+  () => {
+    if (tools.active) designer.close();
+    menu.show(tools.selection);
+  },
 );
+const designer = new RoadDesigner(send, {
+  draw: (roadClass) => tools.use({ kind: 'road', roadClass }),
+  listed: () => menu.setOwnRoads(),
+  opened() {
+    tools.use(null);
+    menu.closeCategory();
+    popovers.close();
+  },
+});
 const { roads, zoning, power, fire, schools, stops } = tools;
 const undoRedo = new HistoryButtons(menu.bar, send, renderer, () => tools.dropDrafts());
 const topBar = new TopBar(byId, popovers, {
@@ -129,6 +145,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     topBar.setFires(msg.fires);
     notices.setFires(msg.fires);
   } else if (msg.type === 'power') guide.setPlants(msg.plants);
+  if (designer.receive(msg)) return;
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
   if (msg.type === 'cityStatus') {
     cityControls.receive(msg);
@@ -378,13 +395,14 @@ addEventListener('focusin', (e) => {
 /** Esc closes an open panel first, then puts the tool away, closes the item row, and last
  * closes the inspector. */
 function cancel() {
-  if (popovers.close() || tools.cancel() || menu.closeCategory()) return;
+  if (popovers.close() || designer.close() || tools.cancel() || menu.closeCategory()) return;
   inspector.select(null);
 }
 
 addEventListener('keydown', (e) => {
   // Undo and redo work in any tool, but not while typing.
-  if (!(e.target as HTMLElement | null)?.closest?.(TEXT_ENTRY) && undoRedo.key(e)) return;
+  if (!(e.target as HTMLElement | null)?.closest?.(TEXT_ENTRY))
+    if (designer.undoKey(e) || undoRedo.key(e)) return;
   if (!['Meta', 'Control', 'Shift'].includes(e.key)) undoRedo.cancelKey();
   // Holding Shift places road points freely (no angle, guide or length snapping).
   if (e.key === 'Shift') roads.setShift(true);
@@ -397,9 +415,10 @@ addEventListener('keydown', (e) => {
   const target = e.target as HTMLElement | null;
   if (target?.closest(TEXT_ENTRY)) {
     // Esc still closes the panel holding the field, such as the ☰ menu's share link.
-    if (e.key === 'Escape') popovers.close();
+    if (e.key === 'Escape') popovers.close() || designer.close();
     return;
   }
+  if (designer.key(e)) return;
   const cameraKey = e.key.toLowerCase();
   if (Object.hasOwn(CAMERA_KEYS, cameraKey)) {
     if (!ignoredCameraKeys.has(cameraKey)) heldCameraKeys.add(cameraKey);

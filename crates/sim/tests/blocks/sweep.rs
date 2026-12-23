@@ -80,7 +80,7 @@ fn cells(w: &World, runs: &[f32]) -> BTreeSet<(u32, u8)> {
 }
 
 /// Sweeps, checking that exactly the previewed cells and buildings change.
-fn sweep_as_shown(w: &mut World, pick: Pick, path: &Path, zone: Zone) -> [Vec<f32>; 5] {
+pub fn sweep_as_shown(w: &mut World, pick: Pick, path: &Path, zone: Zone) -> [Vec<f32>; 5] {
     let shown = preview(w, pick, path, zone);
     let before = w.zones.cells.clone();
     let seen = w.visible_zones();
@@ -127,7 +127,7 @@ fn sweep_as_shown(w: &mut World, pick: Pick, path: &Path, zone: Zone) -> [Vec<f3
 }
 
 /// No standing lot has cells of two zones.
-fn check_one_zone(w: &World, name: &str) {
+pub fn check_one_zone(w: &World, name: &str) {
     for lot in w.lots.active_lots() {
         let zones: BTreeSet<_> = (w.lots.cells(lot).iter())
             .map(|&c| w.zones.cells[c as usize])

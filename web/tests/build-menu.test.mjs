@@ -231,7 +231,7 @@ test('every control has an accessible name, is a native control, and shows its p
       assert.ok(b.querySelector('.lanes, img, svg'), `${b.id} is a picture`);
       continue;
     }
-    if (b.closest('#items-roads')) {
+    if (b.closest('#items-roads') && b.id !== 'design-road') {
       assert.ok(b.querySelector('.lanes'), `${b.id} shows its lanes`);
       continue;
     }

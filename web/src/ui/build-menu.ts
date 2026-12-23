@@ -12,16 +12,17 @@ import {
   pictureKey,
   type RoadMode,
   type Tool,
-  unlockEra,
 } from './catalog';
 import { h, press, setTip, tooltip } from './dom';
-import { Find } from './find';
+import { Find, type Findable } from './find';
 import type { HintLine } from './hint-line';
 import { factsText, givesText, itemPrice, lockedText, priceText, tagText } from './hints';
 import { OptionStrip } from './option-strip';
+import { OWN_ROADS, ownRoads } from './own-roads';
 import type { Popovers } from './popover';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
+import { unlockEra } from './unlocks';
 
 /** What is in use, for marking the selected buttons. */
 export interface Selection {
@@ -90,6 +91,8 @@ export class BuildMenu {
   private urls = new Map<string, string>();
   private readonly strip: OptionStrip;
   private readonly find: Find;
+  /** Everything `find` looks through. */
+  private readonly findable: Findable[];
   private prices: Prices | null = null;
   private era: Era | null = null;
   private needed = 0;
@@ -114,8 +117,9 @@ export class BuildMenu {
       art: (item) => this.art(item),
     });
     this.hint = this.strip.hint;
-    const find = this.categories.flatMap((c) => c.items.map((i): [Item, string] => [i, c.label]));
-    this.find = new Find([...find, [bulldoze, 'Bulldozer']], popovers, (item) => {
+    this.findable = this.categories.flatMap((c) => c.items.map((i): Findable => [i, c.label]));
+    this.findable.push([bulldoze, 'Bulldozer']);
+    this.find = new Find(this.findable, popovers, (item) => {
       if (!sameTool(item.tool, this.selection.tool)) actions.pick(item);
     });
     this.bar = h(
@@ -345,6 +349,29 @@ export class BuildMenu {
     this.describe();
   }
 
+  /** Puts the city's own road designs on the road board, in the strip and in Find. */
+  setOwnRoads() {
+    const c = this.categories.find((x) => x.items.some((i) => i.group === OWN_ROADS));
+    const holder = c && this.boards.get(c.id)?.querySelector<HTMLElement>('.own-roads');
+    if (!c || !holder) return;
+    const mine = (item: Item) => item.group === OWN_ROADS;
+    const swap = <T>(list: T[], item: (entry: T) => Item, fresh: T[]) =>
+      list.splice(0, list.length, ...list.filter((entry) => !mine(item(entry))), ...fresh);
+    swap(c.items, (i) => i, ownRoads());
+    swap(
+      this.findable,
+      ([i]) => i,
+      c.items.filter(mine).map((i): Findable => [i, c.label]),
+    );
+    swap(this.items, (b) => b.item, []);
+    const gone = this.images.filter(([, img]) => holder.contains(img));
+    this.images.splice(0, this.images.length, ...this.images.filter((i) => !gone.includes(i)));
+    holder.replaceChildren(...c.items.filter(mine).map((i) => this.itemButton(i)));
+    for (const [picture, img] of this.images) showPicture(img, this.urls.get(pictureKey(picture)));
+    this.describe();
+    this.render();
+  }
+
   /** Marks the items the city's era has not unlocked (ADR 0059), with the residents still
    * needed in their tooltips. They stay focusable; picking one shows why it is refused. */
   setEra(era: Era, needed: number) {
@@ -404,7 +431,11 @@ export class BuildMenu {
         'section',
         { class: 'group', 'aria-label': name },
         h('h2', {}, name, this.needMark(items)),
-        h('div', { class: 'items' }, ...items.map((i) => this.itemButton(i))),
+        h(
+          'div',
+          { class: name === OWN_ROADS ? 'items own-roads' : 'items' },
+          ...items.map((i) => this.itemButton(i)),
+        ),
       );
     });
     board.append(h('div', { class: 'groups' }, ...groups));

@@ -2,8 +2,10 @@
 
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
+import { DesignSender } from './designs-worker';
 import { gridPreview, rawDraft, roadPreview, warnings } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
+import type { Inspected } from './inspect-worker';
 import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
 import { LandSender } from './land-worker';
 import { OverlaySender } from './overlay-worker';
@@ -27,10 +29,6 @@ let buildingsVersion = -1;
 let buildingsSentAt = -Infinity;
 let pollutionVersion = -1;
 let pollutionSentAt = -Infinity;
-/** One inspector subject. Citizens persist even while their travel slot is hidden. */
-type Inspected =
-  | { selection: number; kind: 'citizen' | 'building' | 'line'; id: number }
-  | { selection: number; kind: 'station' | 'plant'; x: number; y: number };
 let inspected: Inspected | null = null;
 /** Full meshes are expensive; faster simulation must not flood the main thread. */
 const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
@@ -83,6 +81,7 @@ const water = new WaterSender(post);
 const zoning = new ZoneSender(post);
 const overlays = new OverlaySender(post);
 const town = new TownSender(post);
+const designs = new DesignSender(post);
 
 /** After an edit: zoning can add alleys, and road edits can recut lots (ADR 0016). */
 function sendEdits(s: Sim) {
@@ -115,6 +114,7 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   inspected = null;
   post({ type: 'cityReset', speed, prices: readPrices() });
   town.reset(next);
+  designs.reset(next);
   sendEdits(next);
 });
 let started = false;
@@ -273,6 +273,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     case 'renameTown':
       if (cities.ready && sim && town.rename(sim, msg.name)) cities.changed();
+      break;
+    case 'quoteDesign':
+    case 'saveDesign':
+    case 'hideDesign':
+      if (cities.ready && sim && designs.receive(sim, msg)) cities.changed();
       break;
     case 'spawn':
       if (cities.ready && sim?.spawn_agents(msg.count)) cities.changed();

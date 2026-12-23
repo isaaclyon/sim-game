@@ -12,11 +12,14 @@ use crate::rng::Rng;
 
 mod check;
 mod class;
+pub mod design;
 mod join;
+mod lanes;
 mod reach;
 
-pub use class::{ALLEY_SPEED, MAIN_SPEED, RoadClass, STREET_SPEED};
+pub use class::{ALLEY_SPEED, CUSTOM_CODE, MAIN_SPEED, RoadClass, STREET_SPEED};
 use class::{OVERSHOOT, SLOWEST_ENTRY};
+pub use design::{Design, Layout, Strip, StripKind};
 
 pub type NodeId = u32;
 pub type LaneId = u32;
@@ -195,26 +198,6 @@ impl RoadNetwork {
         } else {
             class.flipped()
         }
-    }
-
-    /// Whether cars may use `lane`; walkers always may.
-    pub fn drives(&self, lane: LaneId) -> bool {
-        !matches!(
-            self.class_along(lane),
-            RoadClass::OneWayBack | RoadClass::Pedestrian
-        )
-    }
-
-    /// Whether `lane` has an inner track left of its outer one: beside the centre line of a
-    /// main road, or the left lane of a one-way street.
-    pub fn has_inner(&self, lane: LaneId) -> bool {
-        let class = self.class_along(lane);
-        class.is_main() || class == RoadClass::OneWay
-    }
-
-    /// Whether the outer track of `lane` is for buses and fire trucks (ADR 0077).
-    pub fn keeps_kerb(&self, lane: LaneId) -> bool {
-        self.lane_class(lane) == RoadClass::BusLanes
     }
 
     /// Whether any active road is a main road.

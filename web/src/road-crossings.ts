@@ -4,6 +4,9 @@
 // from the roads alone.
 import * as THREE from 'three';
 import { MARKINGS } from './palette.ts';
+import { StripKind } from './protocol-designs.ts';
+import { oneWay } from './road-arrows.ts';
+import { arriving, lookOf } from './road-designs.ts';
 import {
   type Arm,
   along,
@@ -13,12 +16,10 @@ import {
   type Pt,
   WALK_OFFSET,
 } from './road-junctions.ts';
-import { isMain } from './road-widths.ts';
+import { beyond, isMain } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
-const ONE_WAY = 4;
-const ONE_WAY_BACK = 5;
 const PEDESTRIAN = 6;
 const BIKE_LANES = 7;
 
@@ -78,8 +79,10 @@ function stopLine(j: Junction, a: Arm, o: number): number {
 }
 
 /** How far out a crosswalk is, `o` metres left of the middle of its road. */
-const walkLine = (a: Arm, [right, left]: [number, number], o: number) =>
-  mix(right, left, (o + a.half + WALK_OFFSET) / (2 * (a.half + WALK_OFFSET)));
+const walkLine = (a: Arm, [right, left]: [number, number], o: number) => {
+  const side = beyond(a.cls, WALK_OFFSET);
+  return mix(right, left, (o + side) / (2 * side));
+};
 
 /** How far from the junction the line `o` metres left of arm `a` stops. */
 export function trim(j: Junction, a: Arm, o: number): number {
@@ -93,6 +96,13 @@ export function trim(j: Junction, a: Arm, o: number): number {
   if (passes(left)) return o > 0.5 ? 0 : right.start;
   if (passes(right)) return o < -0.5 ? 0 : left.start;
   return mix(right.start, left.start, (o + a.half) / (2 * a.half));
+}
+
+/** How far from the junction what stands between lanes stops: clear of every way across. */
+export function mouth(j: Junction, a: Arm): number {
+  if (j.walks && drives(a)) return trim(j, a, 0);
+  const { left, right } = sides(j, a);
+  return Math.max(left.open ? 0 : left.start, right.open ? 0 : right.start);
 }
 
 /** The arm of the same class that runs straight on from this one, if any. */
@@ -115,10 +125,22 @@ function crosswalk(j: Junction, a: Arm): [number, number] | null {
 
 /** Whether cars drive up `a` toward the junction. */
 function arrives(a: Arm): boolean {
-  if (a.cls !== ONE_WAY && a.cls !== ONE_WAY_BACK) return drives(a);
-  return (a.cls === ONE_WAY) !== a.pieces[0].outward;
+  const way = oneWay(a.cls);
+  return way ? way > 0 !== a.pieces[0].outward : drives(a);
 }
-const oneWay = (a: Arm) => a.cls === ONE_WAY || a.cls === ONE_WAY_BACK;
+
+/** The stretch a stop line covers and the lines between the lanes behind it, metres left. */
+function waits(a: Arm): { span: [number, number]; between: number[] } {
+  const look = lookOf(a.cls);
+  if (!look)
+    return {
+      span: [oneWay(a.cls) ? 0.4 - a.half : 0.3, a.half - 0.4],
+      between: isMain(a.cls) ? [DIVIDER] : oneWay(a.cls) ? [0] : [],
+    };
+  const lanes = arriving(look, a.pieces[0].outward, [StripKind.Car, StripKind.Bus, StripKind.Bike]);
+  const between = lanes.slice(1).map(([lo]) => lo);
+  return { span: [lanes[0][0] + 0.3, lanes[lanes.length - 1][1] - 0.3], between };
+}
 
 /** Signal posts that would stand on the asphalt, `[x, y, new x, new y]` each. The sim puts every
  * post 8 m from the junction and `side` metres right of its road, but where another road joins
@@ -148,11 +170,14 @@ export function paintCrossings(segments: Float32Array, quad: Quad) {
       const near = plaza ? null : crosswalk(j, a);
       if (near) bars(a, near, quad);
       if (!arrives(a) || stop(0) * 2 > a.length) continue;
-      const [lo, hi] = [oneWay(a) ? 0.4 - a.half : 0.3, a.half - 0.4];
+      const {
+        span: [lo, hi],
+        between,
+      } = waits(a);
       if (lit) {
         across(a, stop(lo), stop(hi), lo, hi, STOP_WIDTH, quad);
-        const o = isMain(a.cls) ? DIVIDER : oneWay(a) ? 0 : null;
-        if (o !== null) lengthwise(a, stop(o), Math.min(stop(o) + SOLID, a.length / 2), o, quad);
+        for (const o of between)
+          lengthwise(a, stop(o), Math.min(stop(o) + SOLID, a.length / 2), o, quad);
       } else if (!isMain(a.cls) && a.cls !== ALLEY && j.arms.some((b) => isMain(b.cls))) {
         const at = (o: number) => Math.max(stop(o), trim(j, a, o) + 0.2);
         for (let o = lo; o + GIVE_WAY.dash <= hi + 0.01; o += GIVE_WAY.period)
@@ -230,18 +255,29 @@ function paintPlaza(j: Junction, quad: Quad): boolean {
   return true;
 }
 
+/** The middle of the bike lane that comes up arm `a`, or leaves by it; null for none. */
+function bikeLane(a: Arm, comes: boolean): number | null {
+  if (a.cls === BIKE_LANES) return comes ? BIKE.centre : -BIKE.centre;
+  const look = lookOf(a.cls);
+  const outward = a.pieces[0].outward === comes;
+  const lane = look && arriving(look, outward, [StripKind.Bike])[0];
+  return lane ? ((comes ? 1 : -1) * (lane[0] + lane[1])) / 2 : null;
+}
+
 /** Green dashes joining the bike lanes of a street that runs straight through. */
 function carryBikes(j: Junction, crossed: boolean, quad: Quad) {
   for (const a of j.arms) {
-    const b = a.cls === BIKE_LANES ? carriesOn(j, a) : undefined;
-    if (!b) continue;
+    const from = bikeLane(a, true);
+    const b = from === null ? undefined : carriesOn(j, a);
+    const to = b ? bikeLane(b, false) : null;
+    if (!b || from === null || to === null) continue;
     // Each arm paints the side its own cars come up on.
     const inner = (arm: Arm, o: number) => {
       const walk = crossed ? crosswalk(j, arm) : null;
       return walk ? Math.min(...walk) - WALK_IN - 0.2 : trim(j, arm, o);
     };
-    const p = along(a, inner(a, BIKE.centre), BIKE.centre);
-    const q = along(b, inner(b, -BIKE.centre), -BIKE.centre);
+    const p = along(a, inner(a, from), from);
+    const q = along(b, inner(b, to), to);
     const [dx, dz] = [q[0] - p[0], q[1] - p[1]];
     const length = Math.hypot(dx, dz);
     const [ux, uz] = [dx / length, dz / length];

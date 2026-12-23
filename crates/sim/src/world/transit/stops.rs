@@ -16,9 +16,8 @@ const STOP_GAP: f32 = 12.0;
 const PICK: f32 = 5.5;
 /// A stop this near the place its road has for it stays where it is, metres.
 const STAYS: f32 = 0.5;
-/// How far the kerb is from the middle of a road, metres.
+/// How far the kerb is from the middle of a street, metres.
 const KERB: f32 = 4.0;
-const MAIN_KERB: f32 = 6.0;
 /// The most stops a line can have.
 const MAX_STOPS: usize = 32;
 
@@ -291,8 +290,8 @@ impl Transit {
 /// How far the kerb of `road` is from its middle.
 pub(super) fn kerb_m(roads: &RoadNetwork, road: Option<RoadId>) -> f32 {
     match road {
-        Some(r) if roads.road_class(r).is_main() => MAIN_KERB,
-        _ => KERB,
+        Some(r) => roads.road_class(r).half_m(),
+        None => KERB,
     }
 }
 
