@@ -711,9 +711,12 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
   they hop across that lane without looking (ADR 0089). It needs a way over from the kerb that waits for a gap.
 - Now and then a car's side brushes a rider going the same way. Riders without a bike lane keep 0.9 m from the middle of the
   car lane, so on a bend, or where cars and riders close up from a road with a bike lane onto a side without one, the two
-  touch. Worst in towns full of bends and of designs with a bike lane one way only: two to three times the overlaps of a
-  bike lane at the kerb (ADR 0089). Buses, being wider, do it far more: 1,300 to 1,600 overlaps in 40,000 ticks where
+  touch. With a bike lane one way only, towns have about as many overlaps as with one at the kerb, and a road of
+  right-angled bends has more (ADR 0089). Buses, being wider, do it far more: 1,300 to 1,600 overlaps in 40,000 ticks where
   such designs alternate with streets, and 662 to 815 on ordinary main roads.
+- Riders can pass through a car that has stopped across the bike lane where two roads meet, when the road ahead is full.
+  Worst under heavy traffic on right-angled bends where a design with its bike lanes in the middle alternates with a main
+  road: 77 times in 40,000 ticks (ADR 0089).
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
 - In a city from before ADR 0085, undo cannot bring back a bulldozed road that lay under a placed piece.
