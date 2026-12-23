@@ -41,7 +41,7 @@ half full until 16:00 and it had no visible end.
   Someone choosing a car for work now counts the worst rush of the next six clock hours. That overstates
   the drive on purpose: real drives took 0.25 to 0.33 of what they were reckoned at. In three test towns over three
   days it cut drives to work by 6% and the time cars stand still by 28%, and the number of drivers stayed within a
-  quarter from day to day. `transit/tests/rush.rs` checks that. Its other test, of how long drives take, covers only the
+  quarter from day to day. `transit/tests/rush.rs` checks two of them. Its other test, of how long drives take, covers only the
   rush of the moment.
 - **Only the way to work reckons with the rush to work.** ADR 0072 judged every bus by how long those
   leaving for work now took last time. In the evening nobody left, so riders home went by the traffic

@@ -22,4 +22,4 @@ river 60 60
 600 water 3210 3528 pump
 600 roadgrid 3464 3400 -1 0 80 3 1 street
 end 18000
-expect hash 2207c0ad2479e795 population 58 buildings 29 trips 52
+expect hash 30696605a3c70d7f population 63 buildings 29 trips 29

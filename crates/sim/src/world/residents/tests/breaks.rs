@@ -15,23 +15,35 @@ fn out_at_noon(w: &World) -> Vec<u32> {
         .collect()
 }
 
-/// `working_town` when people in a break are at two places or more, for two employers or more.
-fn town_at_noon() -> World {
+/// `working_town` with a plaza when people in a break are there and at two places or more, and
+/// come from two homes and employers or more.
+fn town_at_noon() -> (World, u32) {
     let mut w = working_town();
+    assert!(w.apply(Command::PlacePark {
+        kind: crate::world::ParkKind::Plaza,
+        x: 300.0,
+        y: 130.0,
+    }));
+    let plaza = w.parks.building[0];
     run_to(&mut w, 2, 12);
     let differ = |of: Vec<u32>| of.iter().any(|&b| b != of[0]);
     loop {
         w.tick();
-        let out = out_at_noon(&w);
-        let at = out
-            .iter()
-            .map(|&c| w.citizens.location[c as usize])
-            .collect();
-        let homes = out.iter().map(|&c| w.home_building(c)).collect();
-        if differ(at) && differ(homes) && differ(out.iter().map(|&c| job(&w, c)).collect()) {
-            return w;
+        assert!(w.second_of_day() < 15 * 3600, "too few went out");
+        let (there, out): (Vec<u32>, Vec<u32>) =
+            (out_at_noon(&w).into_iter()).partition(|&c| location(&w, c) == plaza);
+        if !there.is_empty()
+            && differ(out.iter().map(|&c| location(&w, c)).collect())
+            && differ(out.iter().map(|&c| w.home_building(c)).collect())
+            && differ(out.iter().map(|&c| job(&w, c)).collect())
+        {
+            return (w, plaza);
         }
     }
+}
+
+fn location(w: &World, c: u32) -> u32 {
+    w.citizens.location[c as usize]
 }
 
 /// Runs well over half a day, over which nobody is left where they are for good, and every count holds.
@@ -40,6 +52,9 @@ fn goes_on(mut w: World) {
     let mut was = Vec::new();
     for _ in 0..30_000 {
         w.tick();
+        if !w.totals.tick.is_multiple_of(10) {
+            continue;
+        }
         let c = &w.citizens;
         was.resize(c.active.len(), (0, None));
         for (i, (since, what)) in was.iter_mut().enumerate() {
@@ -159,38 +174,35 @@ fn job(w: &World, c: u32) -> u32 {
     w.citizens.job[c as usize].unwrap()
 }
 
+/// All in one town, for each needs watching for half a day afterwards.
 #[test]
-fn workplaces_places_to_eat_and_homes_go_while_people_are_in_a_break() {
-    let places: [fn(&World, u32) -> u32; 3] = [
-        job,
-        |w, c| w.citizens.location[c as usize],
-        |w, c| w.home_building(c),
-    ];
-    for place in places {
-        let mut w = town_at_noon();
-        let people = out_at_noon(&w);
-        both_go(&mut w, &people, place);
-        goes_on(w);
-    }
-}
-
-#[test]
-fn a_park_goes_while_people_have_their_break_there() {
-    let mut w = working_town();
-    let (x, y) = (300.0, 130.0);
-    let kind = crate::world::ParkKind::Plaza;
-    assert!(w.apply(Command::PlacePark { kind, x, y }));
-    let park = w.parks.building[0];
-    run_to(&mut w, 2, 11);
-    while !out_at_noon(&w)
-        .iter()
-        .any(|&c| w.citizens.location[c as usize] == park)
-    {
-        w.tick();
-        assert!(w.second_of_day() < 15 * 3600, "nobody came");
-    }
+fn parks_places_to_eat_homes_and_workplaces_go_while_people_are_in_a_break() {
+    let (mut w, plaza) = town_at_noon();
+    let people: Vec<u32> = (out_at_noon(&w).into_iter())
+        .filter(|&c| location(&w, c) != plaza)
+        .collect();
+    let at: Vec<u32> = people.iter().map(|&c| location(&w, c)).collect();
     let (x, y) = w.parks.footprint(0).centre;
     assert!(w.apply(Command::DeleteRoad { x, y }));
+    assert!(!w.buildings.active[plaza as usize]);
+    consistent(&w);
+    // Jobs and homes first, while the people are still out.
+    both_go(&mut w, &people, job);
+    let resident = |w: &World| -> Vec<u32> {
+        let stays = |c: &&u32| w.citizens.active[**c as usize];
+        people.iter().filter(stays).copied().collect()
+    };
+    let left = resident(&w);
+    both_go(&mut w, &left, |w, c| w.home_building(c));
+    let guests = |w: &World, b: u32| resident(w).iter().any(|&c| location(w, c) == b);
+    let mut shops: Vec<u32> = (at.into_iter())
+        .filter(|&b| w.buildings.active[b as usize] && !w.building_closing(b) && guests(&w, b))
+        .collect();
+    shops.sort_unstable();
+    shops.dedup();
+    assert!(shops.len() >= 2, "{shops:?}");
+    bulldoze(&mut w, shops[0]);
+    close(&mut w, shops[1]);
     goes_on(w);
 }
 

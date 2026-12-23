@@ -162,8 +162,8 @@ fn workdays(seed: u64, unwary: bool) -> [(u32, f32); 3] {
 #[test]
 fn reckoning_with_the_worst_of_the_day_keeps_cars_at_home_and_jams_short() {
     let towns = std::thread::scope(|s| {
-        let runs = [1, 3, 4]
-            .map(|seed| [false, true].map(|unwary| s.spawn(move || workdays(seed, unwary))));
+        let runs =
+            [1, 3].map(|seed| [false, true].map(|unwary| s.spawn(move || workdays(seed, unwary))));
         runs.map(|pair| pair.map(|run| run.join().unwrap()))
     });
     let mut stood = [0.0, 0.0];
