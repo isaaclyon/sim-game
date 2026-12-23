@@ -22,7 +22,7 @@ test('normal worker frames report residents separately from cars', async () => {
 // Through the homes themselves: a road behind them takes none (ADR 0086). Snap flags 0 keep the
 // drawn points exactly where they are (ADR 0038).
 const BUILDS = {
-  buildRoad: [60, -100, 0, 60, 350, 0],
+  buildRoad: [75, -100, 0, 75, 350, 0],
   buildCurve: [60, -100, 0, 80, 125, 0, 60, 350, 0],
 };
 for (const type of ['buildRoad', 'buildCurve', 'deleteRoad', 'buildGrid', 'setRoadClass']) {
@@ -38,8 +38,8 @@ for (const type of ['buildRoad', 'buildCurve', 'deleteRoad', 'buildGrid', 'setRo
     assert.ok(before.stats.population > 0);
     const frames = w.messages.filter((msg) => msg.type === 'frame').length;
     const roads = w.messages.findLast((msg) => msg.type === 'roads').segments;
-    // Road 6 is a street with a home within reach of bus lanes.
-    const i = type === 'setRoadClass' ? 30 : 0;
+    // Road 3 is a street with a home within reach of bus lanes.
+    const i = type === 'setRoadClass' ? 15 : 0;
     const at = { x: (roads[i] + roads[i + 2]) / 2, y: (roads[i + 1] + roads[i + 3]) / 2 };
     const click = {
       deleteRoad: { type, ...at },
