@@ -20,7 +20,7 @@ impl World {
             return false;
         }
         self.refresh_blocks();
-        let cells = self.lots.parcel_cells(lot);
+        let cells = self.lots.cells(lot);
         let Some(block) = (cells.first()).and_then(|&c| self.blocks.at(self.zones.centre(c)))
         else {
             return false;

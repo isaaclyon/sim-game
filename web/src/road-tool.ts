@@ -195,6 +195,11 @@ export class RoadTool {
     this.updateHelp();
   }
 
+  /** A building can grow or go while the cursor stays still. */
+  buildingsChanged() {
+    if (this.mode === 'upgrade' || this.quote?.changes) this.ask();
+  }
+
   /** Roads changed: ask again about the cursor, which may now be over something else. */
   roadsChanged() {
     if (!this.cursor) return;

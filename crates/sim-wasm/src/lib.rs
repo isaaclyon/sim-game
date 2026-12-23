@@ -235,10 +235,7 @@ impl Sim {
     }
 
     pub fn zones_version(&self) -> u32 {
-        self.world
-            .zones
-            .version
-            .wrapping_add(self.world.roads.version)
+        self.world.zones.version
     }
 
     /// One byte per zone cell, row-major from the grid origin; see `zone_layout`.

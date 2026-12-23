@@ -73,13 +73,16 @@ export function blocked(quote: Quote) {
   return piece ? `A ${piece} is in the way` : '';
 }
 
-/** Warns that a one-way street would strand buildings; it can be built all the same. */
-export function cutOffText(quote: Quote) {
+/** Changes worth a warning diamond even when the road can be built. */
+export function roadWarning(quote: Quote) {
   const gone = quote?.clearance ?? 0;
-  if (gone > 0) return `Demolishes ${gone} building${gone === 1 ? '' : 's'}`;
   const n = quote?.cutOff ?? 0;
-  if (!n) return '';
-  return `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car`;
+  return [
+    gone > 0 ? `Demolishes ${gone} building${gone === 1 ? '' : 's'}` : '',
+    n ? `${n === 1 ? '1 building' : `${n} buildings`} would have no way in or out by car` : '',
+  ]
+    .filter(Boolean)
+    .join('. ');
 }
 
 const STAGES = {

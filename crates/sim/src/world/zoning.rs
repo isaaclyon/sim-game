@@ -165,7 +165,7 @@ impl World {
             scope,
             retire,
         );
-        if self.lots.fit(&self.roads, &self.zones) || changed {
+        if self.lots.fit(&self.roads) || changed {
             self.lots.version = self.lots.version.wrapping_add(1);
         }
     }

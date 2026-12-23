@@ -5,7 +5,7 @@ use i_overlay::mesh::int::outline::offset::IntOutlineOffset;
 use i_overlay::mesh::int::style::IntOutlineStyle;
 
 use crate::block::ROAD_HALF_WIDTH;
-use crate::frontage::{kerb, street_band};
+use crate::frontage::kerb;
 use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly::{self, Area, Ring};
@@ -25,10 +25,13 @@ pub(super) fn make(
     rng: &mut Rng,
 ) -> Option<Vec<Point>> {
     let l = lot as usize;
-    let land = poly::ring(lots.outline(lot).iter().copied());
+    // Every lot already excludes all nearby roads, including sidewalks (ADR 0079).
+    let clear = poly::ring(lots.outline(lot).iter().copied());
+    if poly::area(&clear) < MIN_FOOTPRINT {
+        return None;
+    }
     let facing = (lots.facing_x[l], lots.facing_y[l]);
     let front = (lots.front_x[l], lots.front_y[l]);
-    // Also cover lots supplied directly, without the derived buildable outline.
     let road = lots.road[l];
     let (a, b) = roads.road_ends(road);
     let nearby: BTreeSet<_> = [a, b]
@@ -37,15 +40,6 @@ pub(super) fn make(
         .map(|&lane| lane / 2)
         .chain([road])
         .collect();
-    let mut streets = Vec::new();
-    for &r in &nearby {
-        let width = kerb(roads.road_class(r));
-        for (_, a, _, b) in roads.shape(r).segments() {
-            streets.push(street_band(a, b, width));
-        }
-    }
-    // Party walls stay on lot boundaries; only edges near streets recede.
-    let clear = largest(poly::subtract(std::slice::from_ref(&land), &streets))?;
     let ring = match zone {
         Zone::ResidentialLow => road_box(
             &clear,
@@ -210,6 +204,7 @@ mod tests {
             },
             [0.0, 0.0, 100.0, 100.0],
         );
+        lots.fit(&roads);
         (lots, roads)
     }
 
@@ -341,12 +336,13 @@ mod tests {
 
     #[test]
     fn dense_buildings_clear_the_wider_main_road_surface() {
-        let (lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
+        let (mut lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
         let mut roads = RoadNetwork::default();
         let a = roads.add_node(0.0, 0.0);
         let b = roads.add_node(100.0, 0.0);
         roads.add_road(a, b, RoadClass::Main);
         roads.rebuild_adjacency();
+        lots.fit(&roads);
         let ring = make(&lots, 0, &roads, Zone::CommercialHigh, &mut Rng::new(1)).unwrap();
         assert!(
             ring.iter().all(|p| p.1 >= 8.0),
@@ -356,7 +352,7 @@ mod tests {
 
     #[test]
     fn corner_houses_clear_a_main_road_beside_the_lot() {
-        let (lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
+        let (mut lots, _) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
         let mut roads = RoadNetwork::default();
         let a = roads.add_node(6.0, 0.0);
         let b = roads.add_node(100.0, 0.0);
@@ -364,6 +360,7 @@ mod tests {
         roads.add_road(a, b, RoadClass::Street);
         roads.add_road(a, c, RoadClass::Main);
         roads.rebuild_adjacency();
+        lots.fit(&roads);
         let ring = make(&lots, 0, &roads, Zone::ResidentialLow, &mut Rng::new(1)).unwrap();
         assert!(
             ring.iter().all(|p| p.0 >= 14.0),

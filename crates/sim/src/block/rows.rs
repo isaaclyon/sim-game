@@ -209,7 +209,7 @@ impl Blocks {
                 lots.road[l as usize] == q.road && dist(at, front) < 0.5
             };
             match owners.iter().find(same) {
-                Some(&l) => q.cells = lots.parcel_cells(l).to_vec(),
+                Some(&l) => q.cells = lots.cells(l).to_vec(),
                 None => fresh.push(k),
             }
         }

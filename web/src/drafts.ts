@@ -12,8 +12,11 @@ export function rawDraft(msg: { points: number[]; reach?: number }) {
   return new Float32Array(msg.reach === undefined ? msg.points : [...msg.points, msg.reach]);
 }
 
-/** A preview's `cutOff`, left out when the draft strands nobody (ADR 0066). */
-export const found = (cutOff?: Float32Array) => (cutOff?.length ? { cutOff } : {});
+/** Leave empty warnings out of preview replies (ADRs 0066, 0079). */
+export const warnings = (cutOff?: Float32Array, clearance?: Float32Array) => ({
+  ...(cutOff?.length ? { cutOff } : {}),
+  ...(clearance?.length ? { clearance } : {}),
+});
 
 /** Answers `previewRoad`: `[n, m, length, angle, k, r]`, guided points, guide lines, angle
  * marks, `r` floats of roads the draft would change to its class, then stops. */
@@ -33,21 +36,14 @@ export function roadPreview(
   // What the guided road would charge (ADR 0036); nothing when no road is planned.
   const cost = msg.plan && stops.length > 0 ? (sim?.draft_cost(raw, msg.class) ?? null) : null;
   const affordable = cost !== null && !!sim?.can_afford(cost);
-  const cutOff = cost === null ? {} : found(sim?.draft_cut_off(raw, msg.class));
+  const cutOff = cost === null ? undefined : sim?.draft_cut_off(raw, msg.class);
   const clearance = reclass.length ? sim?.road_clearance(raw, msg.class) : undefined;
   const land = bridgeDraft(msg.plan ? sim : undefined, raw, msg.class);
   return {
     msg: {
       type: 'roadPreview',
       ...{ revision: msg.revision, stops, points, guides, angles, length, angle },
-      ...{
-        cost,
-        affordable,
-        reclass,
-        land,
-        ...cutOff,
-        ...(clearance?.length ? { clearance } : {}),
-      },
+      ...{ cost, affordable, reclass, land, ...warnings(cutOff, clearance) },
     },
     transfer: [
       stops.buffer,

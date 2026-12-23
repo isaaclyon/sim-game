@@ -199,6 +199,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.setBuildings(msg.data, msg.ids, buildingsSeen);
     buildingsSeen = true;
     sound.setBuildings(msg.data);
+    roads.buildingsChanged();
   } else if (msg.type === 'citizen') {
     inspector.receive(msg.selection, msg.citizen);
   } else if (msg.type === 'building') {

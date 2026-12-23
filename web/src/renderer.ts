@@ -395,7 +395,7 @@ export class Renderer {
     this.tools.setUpgrade(segment, ok, roadClass);
   }
 
-  /** Marks roads the preview would cut off by car (`roadPreview`'s `cutOff`); call it last. */
+  /** Mark roads cut off by car and buildings to demolish. Call last. */
   setCutOff = (cutOff?: Float32Array, clearance?: Float32Array) =>
     this.tools.setCutOff(cutOff, clearance);
 

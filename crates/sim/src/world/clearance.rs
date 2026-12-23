@@ -22,12 +22,18 @@ impl Clearance {
     }
 
     fn hits(&self, points: &[Point]) -> bool {
-        let land = poly::ring(points.iter().copied());
-        let rect = poly::bounds(&land);
+        let rect = points
+            .iter()
+            .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, &(x, y)| {
+                [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+            });
         self.0.iter().any(|(b, band)| {
             intersects(*b, rect)
-                && !poly::intersect(std::slice::from_ref(&land), std::slice::from_ref(band))
-                    .is_empty()
+                && !poly::intersect(
+                    &[poly::ring(points.iter().copied())],
+                    std::slice::from_ref(band),
+                )
+                .is_empty()
         })
     }
 

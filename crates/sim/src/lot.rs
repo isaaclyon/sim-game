@@ -106,7 +106,7 @@ pub struct Lots {
     owner: Owners,
     /// The usable part, derived from the saved parcel and today's road widths (ADR 0079).
     #[serde(skip)]
-    usable: Vec<clearance::Site>,
+    usable: Vec<Vec<Point>>,
     /// Bumped on every change so the frontend knows when to redraw.
     pub version: u32,
 }
@@ -136,14 +136,9 @@ impl Lots {
             .filter_map(|(l, &on)| on.then_some(l as LotId))
     }
 
-    /// Row-major zone cell indices of `lot`, ascending.
+    /// Painted cells assigned to this parcel. A road can mask the paint without changing
+    /// its vote: widening must not rezone standing buildings or break a shared row (0076).
     pub fn cells(&self, lot: LotId) -> &[u32] {
-        self.usable
-            .get(lot as usize)
-            .map_or_else(|| self.parcel_cells(lot), |s| &s.cells)
-    }
-
-    pub(crate) fn parcel_cells(&self, lot: LotId) -> &[u32] {
         let l = lot as usize;
         &self.cells[self.cell_start[l] as usize..self.cell_start[l + 1] as usize]
     }
@@ -152,10 +147,11 @@ impl Lots {
     pub fn outline(&self, lot: LotId) -> &[Point] {
         self.usable
             .get(lot as usize)
-            .map_or_else(|| self.parcel(lot), |s| &s.outline)
+            .map_or_else(|| self.parcel(lot), Vec::as_slice)
     }
 
-    fn parcel(&self, lot: LotId) -> &[Point] {
+    /// The saved lot before roads take their share (ADR 0079).
+    pub fn parcel(&self, lot: LotId) -> &[Point] {
         let l = lot as usize;
         &self.outline[self.outline_start[l] as usize..self.outline_start[l + 1] as usize]
     }
@@ -199,7 +195,7 @@ impl Lots {
         // The front is measured along the road, so a joined road (ADR 0040) moves it by rounding.
         (self.road[l] == plan.road
             && same((self.front_x[l], self.front_y[l]), plan.front)
-            && self.parcel_cells(lot) == plan.cells
+            && self.cells(lot) == plan.cells
             && old.len() == plan.outline.len()
             && old.iter().zip(&plan.outline).all(|(&a, &b)| same(a, b)))
         .then_some(lot)
@@ -291,7 +287,7 @@ impl Lots {
         ensure(dense == (legacy && !self.is_empty()), "cell owners")?;
         let mut owners = Owners::default();
         for lot in self.active_lots() {
-            for &cell in self.parcel_cells(lot) {
+            for &cell in self.cells(lot) {
                 let c = cell as usize;
                 ensure(owners.get(c) == NO_LOT, "overlapping lots")?;
                 owners.set(c, lot);

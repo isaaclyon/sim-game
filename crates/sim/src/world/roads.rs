@@ -150,7 +150,7 @@ impl World {
     }
 
     pub(super) fn refit_lots(&mut self) {
-        if self.lots.fit(&self.roads, &self.zones) {
+        if self.lots.fit(&self.roads) {
             self.lots.version = self.lots.version.wrapping_add(1);
         }
     }

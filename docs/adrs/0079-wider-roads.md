@@ -26,7 +26,7 @@ Recutting whole blocks to a different width would evict even buildings with ampl
 - Both click and drawing previews carry the demolition count and footprints, or the kind
   of site blocking the widening. A draft adding legs as well previews their normal lot
   retirements on scratch roads and lots. Charges and upkeep are unchanged.
-- Undo and redo are edits (0051). Narrowing exposes the underlying paint again, not the
+- Undo refunds the edit, redo charges again (0051). Narrowing exposes the underlying paint again, not the
   buildings lost. Widening again checks what stands there now.
 
 ## Consequences
