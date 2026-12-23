@@ -248,6 +248,29 @@ impl ZoneGrid {
         Zone::from_u8(self.cells[index as usize]).unwrap_or(Zone::None)
     }
 
+    /// `[x0, y0, x1, y1, zone]` per run of `cells` side by side with one zone now.
+    pub(crate) fn runs(&self, cells: &[u32]) -> Vec<f32> {
+        let half = ZONE_CELL / 2.0;
+        let row = |c: u32| c / self.cols;
+        let mut out: Vec<f32> = Vec::new();
+        let mut last = None;
+        for &c in cells {
+            let (x, y) = self.centre(c);
+            let zone = self.cells[c as usize];
+            let joins = last.is_some_and(|l: u32| {
+                l + 1 == c && row(l) == row(c) && self.cells[l as usize] == zone
+            });
+            if joins {
+                let end = out.len() - 3;
+                out[end] = x + half;
+            } else {
+                out.extend([x - half, y - half, x + half, y + half, zone.into()]);
+            }
+            last = Some(c);
+        }
+        out
+    }
+
     /// `[origin_x, origin_y, cell_size, cols, rows]`.
     pub fn layout(&self) -> [f32; 5] {
         [

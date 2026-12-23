@@ -2,7 +2,7 @@
 //! every piece's active flag before the edit, then compare. IDs are append-only and node
 //! positions never change, so a road whose record differs was changed by this edit.
 
-use super::{Record, RoadRecord};
+use super::{Record, RoadRecord, zones};
 use crate::road::RoadId;
 use crate::world::World;
 
@@ -16,6 +16,8 @@ pub(in crate::world) struct Capture {
     schools: Vec<bool>,
     /// Each bus line's stops in order.
     bus_lines: Vec<Vec<u32>>,
+    /// The zone cells, only for a zoning step: other edits' effects on them are not undone.
+    zones: Option<Vec<u8>>,
     balance: i64,
 }
 
@@ -40,8 +42,13 @@ impl Capture {
             parks: w.parks.active.clone(),
             schools: w.schools.active.clone(),
             bus_lines: w.transit.lines.clone(),
+            zones: None,
             balance: w.treasury.balance,
         }
+    }
+
+    pub(super) fn with_zones(&mut self, w: &World) {
+        self.zones = Some(w.zones.cells.clone());
     }
 
     pub(in crate::world) fn diff(&self, w: &World) -> Change {
@@ -125,6 +132,11 @@ impl Capture {
         };
         change.before.extend(stops(&self.bus_lines, &t.lines));
         change.after.extend(stops(&t.lines, &self.bus_lines));
+        if let Some(old) = &self.zones {
+            let (before, after) = zones::diff(old, &w.zones);
+            change.before.extend(before);
+            change.after.extend(after);
+        }
         change
     }
 }

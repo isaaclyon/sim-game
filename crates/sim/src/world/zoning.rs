@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 
 use super::World;
 use crate::block::{self, Blocks, Rect};
-use crate::lot::Lots;
+use crate::lot::{LotId, Lots};
 use crate::road::RoadId;
 use crate::zone::Zone;
 
@@ -17,13 +17,17 @@ pub(super) enum Scope<'a> {
     Near(Rect),
     /// Blocks inside one of these blocks' bounds: the pieces of blocks just divided by alleys.
     Inside(&'a [Rect]),
+    /// The same for blocks made whole again, never retiring these lots.
+    Whole(&'a [Rect], &'a BTreeSet<LotId>),
 }
 
 impl Scope<'_> {
     fn has(&self, block: Rect) -> bool {
         match self {
             Scope::Near(area) => block::intersects(block, *area),
-            Scope::Inside(blocks) => blocks.iter().any(|&b| block::contains_rect(b, block, 0.5)),
+            Scope::Inside(blocks) | Scope::Whole(blocks, _) => {
+                blocks.iter().any(|&b| block::contains_rect(b, block, 0.5))
+            }
         }
     }
 }
@@ -133,8 +137,8 @@ impl World {
     }
 }
 
-/// Lots facing a road that was `split` move to the piece in front of them.
-fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) {
+/// Lots facing a road that was `split`, or joined again, move to the piece in front of them.
+pub(super) fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) {
     for lot in lots.active_lots().collect::<Vec<_>>() {
         let l = lot as usize;
         if split.contains(&lots.road[l])
@@ -156,7 +160,11 @@ pub(super) fn recut(
     retire: bool,
 ) -> bool {
     let old = if retire {
-        lots.active_in(|r| scope.has(r))
+        let mut old = lots.active_in(|r| scope.has(r));
+        if let Scope::Whole(_, keep) = scope {
+            old.retain(|lot| !keep.contains(lot));
+        }
+        old
     } else {
         Vec::new()
     };

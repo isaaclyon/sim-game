@@ -13,10 +13,11 @@ export class Demolition extends THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasic
     this.visible = false;
   }
 
-  show(clearance?: Float32Array) {
+  /** `zoning`: in the zone tool's red, as its amber means a building that only empties (ADR 0083). */
+  show(clearance?: Float32Array, zoning = false) {
     this.visible = (clearance?.length ?? 0) > 1;
     if (!this.visible || !clearance) return;
-    const color = clearance[0] < 0 ? REFUSED : WARNING;
+    const color = clearance[0] < 0 || zoning ? REFUSED : WARNING;
     const faces = new Triangles();
     for (let i = 1; i < clearance.length; i += 1 + 2 * clearance[i])
       faces.ring(clearance, i + 1, clearance[i], color);

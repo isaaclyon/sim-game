@@ -2,7 +2,7 @@
 // that carry them. Re-exported from `protocol.ts`.
 
 /** What a step did, from the sim's `StepKind`: a road, curve, grid, class change or bulldoze,
- * or the plant, line, pump, tower, station, school or bus stop placed. */
+ * the plant, line, pump, tower, station, school or bus stop placed, or land zoned or unzoned. */
 export type StepKind =
   | 'road'
   | 'curve'
@@ -24,7 +24,9 @@ export type StepKind =
   | 'high'
   | 'park'
   | 'stop'
-  | 'via';
+  | 'via'
+  | 'zone'
+  | 'unzone';
 
 /** What the undo and redo buttons show, from the sim. Read-only. */
 export interface HistoryStatus {
@@ -61,6 +63,10 @@ export type HistoryMessage =
       ok: boolean;
       remove: Float32Array;
       restore: Float32Array;
+      /** Ground that would change, `[x0, y0, x1, y1, zone]` per run of cells, zone = what it would get. */
+      zones?: Float32Array;
+      /** `[height, n, x0, y0, …]` per building that would then empty and close (ADR 0023). */
+      closing?: Float32Array;
       /** Same current losses or refusal as roadPreview (0079, 0085); keyId asks for confirmation. */
       clearance?: Float32Array;
       keyId?: number;

@@ -242,6 +242,9 @@ report a small bug than wait for a polished one.
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
   `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station/school/public space outline or line's two
   ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
+  A `sweepZone` that changed something is a step too (kinds `zone`, `unzone`): the preview's `zones` is
+  `[x0, y0, x1, y1, zone]` per run of cells that would change, with the zone it would get, and
+  `closing` `[height, n, x0, y0, …]` per building that would empty and close.
   Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
   with `keyId` instead of applying a different positive demolition count (ADR 0079).
 - Citizen inspection: `inspect` names a car or walker by its agent snapshot index; the worker maps it once

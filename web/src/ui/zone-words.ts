@@ -42,12 +42,13 @@ export function zoneHelp(zone: Zone, by: ZonePick) {
 }
 
 /** Buildings in a `[height, n, x0, y0, …]` list. */
-function count(list: Float32Array) {
+export function countBuildings(list: Float32Array = new Float32Array()) {
   let n = 0;
   for (let i = 0; i < list.length; i += 2 + 2 * list[i + 1]) n++;
   return n;
 }
 const buildings = (n: number) => (n === 1 ? '1 building' : `${n} buildings`);
+export const emptying = (n: number) => `${buildings(n)} will empty and close.`;
 
 /** Why a release zoned nothing, or a drag picks up nothing more; empty if neither. */
 export function zoneRefusal(demolished: number, full: boolean) {
@@ -64,10 +65,10 @@ export function zoneNews(preview: ZonePreview | null, zone: Zone, by: ZonePick) 
     if (!preview.changes.length)
       return zone === Zone.None ? 'Nothing zoned here.' : 'Already zoned.';
   }
-  const [emptied, lost] = [count(preview.closing), count(preview.gone)];
+  const [emptied, lost] = [countBuildings(preview.closing), countBuildings(preview.gone)];
   const news = [];
   if (preview.roads.length)
     news.push(`Cuts a way into the middle${lost ? `, demolishing ${buildings(lost)}` : ''}.`);
-  if (emptied) news.push(`${buildings(emptied)} will empty and close.`);
+  if (emptied) news.push(emptying(emptied));
   return news.join(' ');
 }

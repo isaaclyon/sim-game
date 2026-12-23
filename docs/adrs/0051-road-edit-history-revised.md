@@ -1,6 +1,6 @@
 # 0051. Edit history records before-and-after shapes and replays them as new edits
 
-- Status: Join pass superseded by [0079](0079-wider-roads.md); otherwise accepted; amended 2026-11-07; implemented (M4.5 slice 5)
+- Status: Join pass superseded by [0079](0079-wider-roads.md); otherwise accepted; amended 2026-11-07 and for zoning (last section); implemented (M4.5 slice 5)
 - Date: 2026-11-06
 - Supersedes: [0039](0039-road-edit-history.md)
 - Extends: [0013](0013-road-deletion-tombstones.md), [0033](0033-single-city-state-saves.md),
@@ -267,3 +267,25 @@ from coming back.
 Measured with 60 random edits, each undone and made again, in 1,000 towns on flat land: refused in 132 cases in the
 first 400 towns before, in none of 1,000 after, nor in 1,000 with a river. In about 1 town in 100 a road comes
 back in two pieces at an unused node it passes. In 2 of the 2,000 a bus line lost a stop.
+
+## Amended: zoning is a step
+
+Zoning clicks and drags (`ZoneSweep`, ADR 0083) are easy to get wrong and could only be put right by hand. Where this
+section and the text above disagree, this section wins.
+
+- **Scope.** Each release that changed ground is one step, `Zone` or `Unzone`, and clears the redo list like any edit. The
+  older `FillBlock` and `PaintZone`, which only old command logs use, stay out.
+- **Record.** `Zone { cell, cols, rows, zone }`: a rectangle of zone cells and what they were or became. Only cells that
+  changed are recorded. A map's zone grid never changes size, so cell numbers stay good. Alleys and connector streets
+  the release cut are road records of the same step.
+- **Ground.** Undo and redo set exactly those cells. Unlike roads, a redo step keeps the ground the player's own edit
+  named, not what undo found: a piece placed since and undone leaves its cells unzoned, and redo zones them again.
+- **Lots.** Undo and redo never cut new alleys. As when the release cut its own, only the block the alleys divide is cut into
+  lots again; lots across the street stay with their buildings.
+  When alleys go, a building facing a street that stays keeps its lot, though a fresh cut would make it deeper.
+- **Buildings.** One still emptying stays if its old zone returns. One that has closed does not come back. One that grew in the
+  new zone empties and closes like any building whose zone changed (ADR 0023). One on an alley
+  undo takes away is demolished at once, as is one whose lot a redone alley breaks.
+- **Asking first.** Hovering a button shows the ground in the zone it would get and counts the buildings that would empty. The
+  shortcut asks for a second press only when buildings would be demolished at once, as for roads (ADR 0079).
+- **Saves.** The record and the step kinds are appended to their lists, so older saves read unchanged and the save version stays.

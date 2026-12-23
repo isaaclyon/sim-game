@@ -6,6 +6,7 @@ import { h, setTip, tooltip } from './dom';
 import { dollars } from './figures';
 import { blocked, demolitionText } from './hints';
 import { iconSvg } from './icons';
+import { countBuildings, emptying } from './zone-words';
 
 /** What each step did, for "Undo: build road". */
 const ACTIONS: Record<StepKind, string> = {
@@ -30,6 +31,8 @@ const ACTIONS: Record<StepKind, string> = {
   high: 'place high school',
   stop: 'place bus stop',
   via: 'add bus route point',
+  zone: 'zone land',
+  unzone: 'unzone land',
 };
 
 type HistoryReply = Extract<FromWorker, { type: 'historyResult' | 'historyPreview' }>;
@@ -40,6 +43,8 @@ export interface HistoryDrawing {
     restore: Float32Array,
     ok: boolean,
     clearance?: Float32Array,
+    zones?: Float32Array,
+    closing?: Float32Array,
   ): void;
 }
 
@@ -56,6 +61,7 @@ export class HistoryButtons {
   private keyId: number | null = null;
   private confirm: { redo: boolean; count: number } | null = null;
   private losses = 0;
+  private closing = 0;
   private readonly prompt = h('div', { class: 'tip history-confirm', role: 'alert', hidden: true });
   private readonly send: (msg: ToWorker) => void;
   private readonly draw: HistoryDrawing;
@@ -135,9 +141,17 @@ export class HistoryButtons {
     } else {
       if (this.confirm || msg.revision !== this.revision || msg.redo !== this.hovered) return;
       this.losses = count;
+      this.closing = countBuildings(msg.closing);
       this.labels();
     }
-    this.draw.setHistoryPreview(msg.remove, msg.restore, msg.ok, msg.clearance);
+    this.draw.setHistoryPreview(
+      msg.remove,
+      msg.restore,
+      msg.ok,
+      msg.clearance,
+      msg.zones,
+      msg.closing,
+    );
   }
 
   /** Ctrl+Z (Cmd+Z) undoes, with Shift it redoes; true if the key was one of those. */
@@ -164,7 +178,7 @@ export class HistoryButtons {
   }
 
   private preview(redo: boolean | null) {
-    if (this.hovered !== redo) this.losses = 0;
+    if (this.hovered !== redo) this.losses = this.closing = 0;
     this.hovered = redo;
     this.revision++;
     if (redo === null) this.draw.setHistoryPreview(new Float32Array(), new Float32Array(), true);
@@ -198,7 +212,7 @@ export class HistoryButtons {
     const name = redo ? 'Redo' : 'Undo';
     const key = redo ? 'Ctrl+Shift+Z' : 'Ctrl+Z';
     let label = `Nothing to ${name.toLowerCase()}`;
-    let tip = redo ? 'Edits you undo can be made again.' : 'Road and building edits you make.';
+    let tip = redo ? 'Edits you undo can be made again.' : 'Roads, zones and pieces you place.';
     if (kind) {
       label = `${name}: ${ACTIONS[kind]}`;
       tip = !money
@@ -214,6 +228,7 @@ export class HistoryButtons {
     if (b.getAttribute('aria-label') !== label) b.setAttribute('aria-label', label);
     if (this.hovered === redo && this.losses)
       tip += ` ${blocked({ clearance: this.losses }) || demolitionText(this.losses)}.`;
+    if (this.hovered === redo && this.closing) tip += ` ${emptying(this.closing)}`;
     setTip(b, tooltip(label, tip, key));
   }
 }

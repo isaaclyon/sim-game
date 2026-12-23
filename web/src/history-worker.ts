@@ -28,16 +28,18 @@ export function historyCommand(
   if (msg.type === 'previewHistory' || msg.confirmed !== undefined) {
     const hover = msg.type === 'previewHistory';
     const redo = hover ? msg.redo : msg.type === 'redo';
-    const data = s?.history_preview(redo) ?? new Float32Array(3);
-    const split = 3 + data[1];
-    const end = split + data[2];
-    const count = data[end] ?? 0;
+    // `[ok, four list lengths, the lists, clearance…]`.
+    const data = s?.history_preview(redo) ?? new Float32Array(5);
+    let at = 5;
+    const [remove, restore, zones, closing] = [...data.subarray(1, 5)].map((n) => {
+      at += n;
+      return data.slice(at - n, at);
+    });
+    const count = data[at] ?? 0;
     // Check and execute in one worker turn. A tick between two presses can change the loss.
     // Below 0 a placed piece is in the way (ADR 0085): the answer says which.
     if (hover || (count !== 0 && count !== msg.confirmed)) {
-      const remove = data.slice(3, split),
-        restore = data.slice(split, end),
-        clearance = data.slice(end);
+      const clearance = data.slice(at);
       post(
         {
           type: 'historyPreview',
@@ -45,10 +47,12 @@ export function historyCommand(
           ok: data[0] === 1,
           remove,
           restore,
+          zones,
+          closing,
           clearance,
           ...(hover ? { revision: msg.revision } : { revision: 0, keyId: msg.id }),
         },
-        [remove.buffer, restore.buffer, clearance.buffer],
+        [remove, restore, zones, closing, clearance].map((l) => l.buffer),
       );
       return false;
     }

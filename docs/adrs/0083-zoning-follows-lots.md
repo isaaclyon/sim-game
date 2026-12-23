@@ -44,6 +44,6 @@ owner wanted drags that snap to blocks, and blocks that are half shops, half hom
 
 ## Consequences
 
-- The save layout is unchanged. Zoning is still not an undo step (ADR 0051).
+- The save layout is unchanged. Each release is an undo step (ADR 0051, amended).
 - What a side means follows how lots are cut. Changing ADR 0018's strips changes what a saved `zone side`
   or `zone lot` line selects.

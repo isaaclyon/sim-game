@@ -50,7 +50,7 @@ impl World {
         self.happiness
             .check(self.households.active.len(), self.pollution.len())?;
         self.junctions.check(&self.roads)?;
-        self.history.check()?;
+        self.history.check(&self.zones)?;
         self.traffic
             .check(self.roads.lane_count(), self.agents.len())?;
         self.check_agents()?;

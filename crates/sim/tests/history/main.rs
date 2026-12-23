@@ -3,6 +3,7 @@
 mod pieces;
 mod roads;
 mod view;
+mod zoning;
 
 use sim::road::RoadClass;
 use sim::{Command, Config, Era, World};
@@ -83,7 +84,7 @@ fn history_survives_a_save_and_load() {
 }
 
 #[test]
-fn a_new_edit_clears_redo_but_zoning_does_not() {
+fn a_new_edit_clears_redo_but_old_zone_commands_do_not() {
     let mut w = empty();
     assert!(street(&mut w, (0.0, 0.0), (200.0, 0.0)));
     assert!(street(&mut w, (0.0, 100.0), (200.0, 100.0)));

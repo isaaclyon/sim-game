@@ -311,7 +311,7 @@ grid tool, upgrade and undo land in the new interface.
    ([ADR 0050](adrs/0050-click-to-change-road-class.md)).
 5. **Undo and redo — implemented; awaiting the browser check.** For every placeable built with a build tool: roads (including grids and
    class changes), power plants and lines, pumps, towers and fire stations, and their
-   bulldozing; not zone painting, demolished buildings or cleared ruins. Many steps, Ctrl+Z and
+   bulldozing, and zoning; not demolished buildings or cleared ruins. Many steps, Ctrl+Z and
    Ctrl+Shift+Z. A whole continuous curve chain is one step. Undo refunds what the edit
    charged; redo charges it again and is refused if the city cannot pay. Undo removes what an
    edit added and restores what it removed, as a new edit with new IDs; buildings it cleared

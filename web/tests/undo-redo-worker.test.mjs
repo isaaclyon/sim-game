@@ -68,6 +68,10 @@ test('the worker requires a fresh confirmation when more buildings grow', async 
         1,
         0,
         0,
+        5,
+        8,
+        ...[0, 0, 8, 8, 1],
+        ...[6, 3, 0, 0, 4, 0, 4, 4],
         count,
         ...Array(Math.max(count, 0)).fill([3, 1, 1, 3, 1, 3, 3]).flat(),
       ]),
@@ -81,6 +85,8 @@ test('the worker requires a fresh confirmation when more buildings grow', async 
     historyCommand(sim, { type: 'redo', id, confirmed }, true, (m) => replies.push(m));
   assert.equal(press(1, 0), false);
   assert.equal(replies.at(-1).keyId, 1);
+  assert.deepEqual([...replies.at(-1).zones], [0, 0, 8, 8, 1]);
+  assert.deepEqual([...replies.at(-1).closing], [6, 3, 0, 0, 4, 0, 4, 4]);
   count = 2;
   assert.equal(press(2, 1), false);
   assert.equal(replies.at(-1).clearance[0], 2);

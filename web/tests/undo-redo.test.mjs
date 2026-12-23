@@ -166,6 +166,29 @@ test('a destructive shortcut needs the same count twice, and moving cancels', as
   assert.match(t.elements.redo.getAttribute('data-tip'), /Demolishes 3 buildings/);
 });
 
+test('undoing a zone says which buildings will empty, and needs no second press', async () => {
+  const t = await tools();
+  show(t, { ...NONE, undo: 'zone', undoRefund: 0 });
+  assert.equal(t.elements.undo.attributes['aria-label'], 'Undo: zone land');
+  t.elements.undo.events.pointerenter();
+  t.reply({
+    type: 'historyPreview',
+    revision: last(t, 'previewHistory').revision,
+    redo: false,
+    ok: true,
+    remove: new Float32Array(),
+    restore: new Float32Array(),
+    zones: new Float32Array([0, 0, 8, 8, 0]),
+    closing: new Float32Array([6, 3, 0, 0, 4, 0, 4, 4, 6, 3, 9, 0, 13, 0, 13, 4]),
+    clearance: new Float32Array(),
+  });
+  assert.match(t.elements.undo.getAttribute('data-tip'), /2 buildings will empty and close\./);
+  t.key('z', { ctrlKey: true });
+  t.reply({ type: 'historyResult', id: last(t, 'undo').id, ok: true });
+  show(t, { ...NONE, undo: 'unzone', undoRefund: 0 });
+  assert.equal(t.elements.undo.attributes['aria-label'], 'Undo: unzone land');
+});
+
 test('a redo a placed piece stops says so on hover and on the shortcut (ADR 0085)', async () => {
   const t = await tools();
   show(t, { ...NONE, redo: 'road', redoAffordable: true, redoCost: 200 });

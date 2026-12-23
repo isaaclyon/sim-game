@@ -90,6 +90,23 @@ export class ZonePreviewLayer {
     buildings.upload(this.buildings);
     for (const m of [this.ground, this.stripes, this.edges, this.buildings]) m.visible = true;
   }
+
+  /** What undo or redo would do to zoned ground: each run in the colour it would get, red for
+   * none, and the buildings that would then empty. */
+  setHistory(zones: Float32Array = new Float32Array(), closing: Float32Array = new Float32Array()) {
+    this.group.visible = zones.length > 0;
+    if (!this.group.visible) return;
+    const [ground, buildings] = [new Triangles(), new Triangles()];
+    for (let i = 0; i < zones.length; i += 5) {
+      const [x0, y0, x1, y1, zone] = zones.subarray(i, i + 5);
+      quad(ground, [x0, y0, x1, y0, x1, y1, x0, y1], COLORS[zone] ?? WHITE);
+    }
+    roofs(buildings, closing, CLOSING);
+    ground.upload(this.ground);
+    buildings.upload(this.buildings);
+    this.stripes.visible = this.edges.visible = false;
+    this.ground.visible = this.buildings.visible = true;
+  }
 }
 
 /** Two triangles over `[x, y]` × 4. */

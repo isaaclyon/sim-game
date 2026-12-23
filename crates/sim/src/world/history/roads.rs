@@ -73,6 +73,18 @@ pub(super) fn sites_covered(sites: Sites, remove: &[Record], restore: &[Record])
     sites.under(&ground(restore)).clear_of(&ground(remove))
 }
 
+/// The middle of each road in `list` that runs along none of `others`: for a zoning step, the
+/// alleys it cut and not the streets they split.
+pub(super) fn alone(list: &[Record], others: &[Record]) -> Vec<Point> {
+    let others = roads(others);
+    let on = |p| {
+        let mut shapes = others.iter().map(|r| r.shape());
+        shapes.any(|s| dist(s.point(s.nearest(p)), p) < EXACT_EPS)
+    };
+    let middles = roads(list).into_iter().map(|r| r.shape().point(0.5));
+    middles.filter(|&p| !on(p)).collect()
+}
+
 /// The area the road records in both lists cover, if any.
 pub(super) fn area(remove: &[Record], restore: &[Record]) -> Option<Rect> {
     roads(remove)

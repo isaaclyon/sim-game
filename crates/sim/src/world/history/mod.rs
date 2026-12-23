@@ -1,5 +1,5 @@
 //! Edit history (ADR 0051): undo and redo for roads, power plants and lines, pumps, towers,
-//! fire stations and schools. A step records what an edit removed (`before`) and added (`after`) as shapes
+//! fire stations, schools and zoning. A step records what an edit removed (`before`) and added (`after`) as shapes
 //! and footprints, never IDs; undo and redo replay them as new edits with new IDs.
 
 mod apply;
@@ -7,6 +7,7 @@ mod capture;
 mod pieces;
 mod roads;
 mod view;
+mod zones;
 
 use serde::{Deserialize, Serialize};
 
@@ -16,6 +17,7 @@ use crate::geometry::{Point, Shape};
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
+use crate::zone::{Zone, ZoneGrid};
 
 pub(super) use capture::Capture;
 pub use view::HistoryView;
@@ -102,6 +104,13 @@ pub enum Record {
         centre: Point,
         front: Point,
     },
+    /// A rectangle of zone cells with one zone (ADR 0083), by its first cell in the grid.
+    Zone {
+        cell: u32,
+        cols: u32,
+        rows: u32,
+        zone: Zone,
+    },
 }
 
 impl Record {
@@ -109,6 +118,7 @@ impl Record {
         match *self {
             Self::Road(r) => [r.a, r.b].into_iter().chain(r.control).collect(),
             Self::Line { a, b } => vec![a, b],
+            Self::Zone { .. } => Vec::new(),
             Self::Via { on, .. } => vec![on],
             Self::LoopStop { on, front, .. } | Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
@@ -136,6 +146,8 @@ pub enum StepKind {
     Stop,
     Via,
     Park(ParkKind),
+    Zone,
+    Unzone,
 }
 
 impl StepKind {
@@ -155,6 +167,10 @@ impl StepKind {
             Command::PlaceSchool { kind, .. } => Self::School(kind),
             Command::StartLoop { .. } | Command::PlaceStop { .. } => Self::Stop,
             Command::PlaceVia { .. } => Self::Via,
+            Command::ZoneSweep {
+                zone: Zone::None, ..
+            } => Self::Unzone,
+            Command::ZoneSweep { .. } => Self::Zone,
             _ => return None,
         })
     }
@@ -221,7 +237,7 @@ impl History {
         }
     }
 
-    pub(crate) fn check(&self) -> Check {
+    pub(crate) fn check(&self, grid: &ZoneGrid) -> Check {
         let steps = || self.undo.iter().chain(&self.redo);
         let records: usize = steps().map(|s| s.before.len() + s.after.len()).sum();
         ensure(
@@ -230,6 +246,9 @@ impl History {
         )?;
         ensure(
             steps().all(|s| s.cost >= 0)
+                && steps()
+                    .flat_map(|s| s.before.iter().chain(&s.after))
+                    .all(|r| zones::valid(r, grid))
                 && steps()
                     .flat_map(|s| s.before.iter().chain(&s.after))
                     .flat_map(Record::points)
@@ -248,7 +267,12 @@ impl World {
 
     /// What a history command needs captured before it runs, or None for other commands.
     pub(super) fn before_command(&self, cmd: &Command) -> Option<(StepKind, Capture)> {
-        StepKind::of(cmd).map(|kind| (kind, Capture::of(self)))
+        let kind = StepKind::of(cmd)?;
+        let mut capture = Capture::of(self);
+        if matches!(kind, StepKind::Zone | StepKind::Unzone) {
+            capture.with_zones(self);
+        }
+        Some((kind, capture))
     }
 
     /// Records a successful command. A history command that changed placeables makes a step,
@@ -314,6 +338,10 @@ mod tests {
         }
     }
 
+    fn grid() -> ZoneGrid {
+        ZoneGrid::covering([0.0; 4])
+    }
+
     fn sizes(steps: &[Step]) -> Vec<usize> {
         steps.iter().map(|s| s.before.len()).collect()
     }
@@ -328,7 +356,7 @@ mod tests {
             (sizes(&h.undo), sizes(&h.redo)),
             (vec![], vec![3_000, 3_001])
         );
-        assert!(h.check().is_ok());
+        assert!(h.check(&grid()).is_ok());
     }
 
     #[test]
@@ -346,6 +374,6 @@ mod tests {
         // A newest step past the cap on its own is dropped too, so the save still loads.
         let mut h = history(&[10, MAX_RECORDS + 1], &[]);
         h.trim(false);
-        assert!(h.undo.is_empty() && h.check().is_ok());
+        assert!(h.undo.is_empty() && h.check(&grid()).is_ok());
     }
 }

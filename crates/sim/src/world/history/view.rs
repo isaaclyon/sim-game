@@ -42,25 +42,42 @@ impl World {
         clearance.clear();
         remove.clear();
         restore.clear();
-        let step = if redo {
-            self.history.redo_step()
-        } else {
-            self.history.undo_step()
-        };
-        let Some(step) = step else {
+        let Some((gone, back)) = self.next_step(redo) else {
             return false;
         };
-        let (gone, back) = if redo {
-            (&step.before, &step.after)
-        } else {
-            (&step.after, &step.before)
-        };
-        for (list, out) in [(gone, &mut *remove), (back, &mut *restore)] {
+        // Zoning is shown by `write_zone_history_preview`; here only its alleys, not the streets
+        // they split.
+        let zoning = |list: &[Record]| list.iter().any(|r| matches!(r, Record::Zone { .. }));
+        let zoning = zoning(gone) || zoning(back);
+        for (list, others, out) in [(gone, back, &mut *remove), (back, gone, &mut *restore)] {
             for &r in list {
-                write_record(r, out);
+                let shown = match r {
+                    Record::Zone { .. } => false,
+                    Record::Road(_) => !zoning || !super::roads::alone(&[r], others).is_empty(),
+                    _ => true,
+                };
+                if shown {
+                    write_record(r, out);
+                }
             }
         }
-        (!redo || self.can_afford(step.cost)) && self.step_fits(gone, back, Some(clearance))
+        (!redo || self.history_view().redo_affordable)
+            && self.step_fits(gone, back, Some(clearance))
+    }
+}
+
+impl World {
+    /// The records undo (or `redo`) would remove and restore, if there is a step.
+    pub(super) fn next_step(&self, redo: bool) -> Option<(&[Record], &[Record])> {
+        if redo {
+            self.history
+                .redo_step()
+                .map(|s| (&s.before[..], &s.after[..]))
+        } else {
+            self.history
+                .undo_step()
+                .map(|s| (&s.after[..], &s.before[..]))
+        }
     }
 }
 
