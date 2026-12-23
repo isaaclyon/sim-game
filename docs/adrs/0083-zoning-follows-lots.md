@@ -24,11 +24,17 @@ owner wanted drags that snap to blocks, and blocks that are half shops, half hom
 - **Side picks also take cells near a street that no strip holds**, such as inside a tight curve, so nothing
   is left over. The middle of a deep block, beyond a lot's reach, is zoned by a block pick only, which may cut
   alleys.
-- **A drag passes over roads**: following one does not pick both its sides. A click on one picks what is
+- **A drag passes over roads**, out to the kerb of each at its own width: following one does not pick both its sides. A click on one picks what is
   beside it.
 - **`area` stays, as a rectangle of cells.** It is the only way to zone land that no streets enclose yet.
 - **The preview runs the same selection as the command** and lists the ground that changes with its zone now,
   buildings that would close (ADR 0023), roads that would be cut and buildings those would demolish.
+- **The release sends the path the preview showed**, even if the drag ends where it began. The page drops
+  points that lie within a metre of the line without them, and stops at 8,000 points with a message.
+- **A release never demolishes what was not shown.** The preview is asked again whenever lots, zones or
+  buildings change. The release sends the demolitions on screen, and the worker compares them with the
+  sim's answer in the same turn as the edit. If any are new it zones nothing and says how many. Buildings
+  that would only close empty gradually, so for those the refresh is enough.
 - **Zoned land is coloured by lot outline**, with the colour of the paint, whatever stands there. Grid cells show
   only where there is no zoned lot, and never where they would stick out of a lot over unzoned ground.
 - **Ground a wider road took** (ADR 0079) is left out of the preview. Its paint is still set, so it matches

@@ -16,13 +16,17 @@ export type ZonePick = (typeof ZonePick)[keyof typeof ZonePick];
 
 export type ZoningCommand =
   /** Zones all that a drag along `path`, `[x0, y0, x1, y1, …]`, passes over, in one step. One
-   * point is a click; an area's corners are the path's ends. `Zone.None` unzones. */
-  | { type: 'sweepZone'; pick: ZonePick; path: number[]; zone: Zone }
+   * point is a click; an area's corners are the path's ends. `Zone.None` unzones. `gone` is
+   * the preview's list on screen: if any other building would be demolished, nothing is zoned
+   * and the answer is `zoneRefused`. */
+  | { type: 'sweepZone'; pick: ZonePick; path: number[]; zone: Zone; gone?: Float32Array }
   /** Asks what `sweepZone` would change. Answered with `zonePreview`. */
   | { type: 'previewZones'; pick: ZonePick; path: number[]; zone: Zone; revision: number };
 
 export type ZoningMessage =
   | ZonePreview
+  /** A `sweepZone` zoned nothing: it would demolish this many buildings, not all of them shown. */
+  | { type: 'zoneRefused'; demolished: number }
   /** What to colour as zoned, after `zones` or `lots` changed: a `Zone` per lot, in the order of
    * `lots`, and the `zones` cells to colour where no zoned lot is. */
   | { type: 'zoneColors'; loose: Uint8Array; lots: Uint8Array };

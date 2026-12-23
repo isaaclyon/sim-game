@@ -327,6 +327,43 @@ fn a_drag_along_a_road_picks_nothing_on_its_far_side() {
 }
 
 #[test]
+fn walking_a_road_of_any_width_picks_only_the_side_it_starts_on() {
+    use RoadClass::*;
+    for class in [
+        Street, Main, Alley, TreeLined, OneWay, Pedestrian, BikeLanes, BusLanes,
+    ] {
+        let mut w = empty();
+        rect(&mut w, 0., 0., 200., 160.);
+        road(&mut w, 0., 80., 200., 80.);
+        if class != Street {
+            let (x, y) = (100., 80.);
+            assert!(w.apply(Command::SetRoadClass { x, y, class }));
+        }
+        let kerb = if matches!(class, Main | BusLanes) {
+            8.
+        } else {
+            6.
+        };
+        for side in [1., -1.] {
+            let at = |off: f32| 80. + side * off;
+            let on = kerb - 0.5;
+            let walk = [(30., at(on)), (100., at(-on)), (170., at(on))];
+            let over = [(100., at(on)), (100., at(-kerb - 1.))];
+            for pick in [Pick::Block, Pick::Side, Pick::Lot] {
+                let shown = preview(&mut w, pick, &walk, Zone::ResidentialLow);
+                let ys = rings(&shown[0]).into_iter().flat_map(|r| r.chunks(2));
+                assert!(ys.clone().count() > 0);
+                for p in ys {
+                    assert!(side * (p[1] - 80.) > 0., "{class:?} {pick:?}: far side");
+                }
+                let both = preview(&mut w, pick, &over, Zone::ResidentialLow);
+                assert_eq!(rings(&both[0]).len(), 2, "{class:?} {pick:?}: crossed");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_block_half_shops_half_homes_grows_both_and_unzones_by_side() {
     let mut w = town();
     sweep_as_shown(&mut w, Pick::Side, &[(180., 130.)], Zone::CommercialLow);

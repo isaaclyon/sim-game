@@ -24,7 +24,7 @@ import { CATEGORIES, type OptionAction, type RoadMode, type Tool, unlockEra } fr
 import type { HintLine } from './ui/hint-line';
 import { lockedText } from './ui/hints';
 import type { Views } from './ui/views';
-import { zoneHelp, zoneNews } from './ui/zone-words';
+import { zoneHelp, zoneNews, zoneRefusal } from './ui/zone-words';
 import { ZoneTool } from './zone-tool';
 
 export class Toolbox {
@@ -222,8 +222,10 @@ export class Toolbox {
   }
 
   private sayZoning(preview: ZonePreview | null) {
-    const { zone, pick } = this.zoning;
-    if (zone !== null) this.hint.say(zoneNews(preview, zone, pick), zoneHelp(zone, pick));
+    const { zone, pick, refused, full } = this.zoning;
+    if (zone === null) return;
+    const news = zoneRefusal(refused, full) || zoneNews(preview, zone, pick);
+    this.hint.say(news, zoneHelp(zone, pick));
   }
 
   /** The tool keys: R, V, B, M, Z, X, J, C, U, K, G, L and H. False for any other key. */

@@ -131,3 +131,57 @@ test('the strip says what a release would do besides', async () => {
   );
   assert.match(say({ changes }), /^Zones whole blocks/);
 });
+
+test('a drag out and back zones what its preview showed; a shaky click only its block', async () => {
+  const t = await tools();
+  t.key('z');
+  t.down(10, 20);
+  t.move(200, 20);
+  t.move(12, 20);
+  t.reply(answer(t.messages.findLast((m) => m.type === 'previewZones')));
+  const asked = t.messages.findLast((m) => m.type === 'previewZones');
+  t.up(12, 20);
+  assert.deepEqual([...swept(t).at(-1).path], [...asked.path]);
+  assert.deepEqual([...asked.path], [10, 20, 200, 20, 12, 20]);
+  t.down(10, 20);
+  t.move(13, 20);
+  t.up(12, 21);
+  assert.deepEqual([...swept(t).at(-1).path], [10, 20]);
+});
+
+test('growth refreshes a held drag, and the release says which demolitions it showed', async () => {
+  const t = await tools();
+  t.key('z');
+  t.down(10, 20);
+  t.move(200, 20);
+  const asked = () => t.messages.filter((m) => m.type === 'previewZones');
+  const settle = (lists = {}) => {
+    const n = asked().length;
+    t.reply({ ...answer(asked().at(-1)), ...lists });
+    if (asked().length > n) settle(lists);
+  };
+  settle();
+  const grown = [
+    { type: 'buildings', data: new Float32Array(), ids: new Uint32Array() },
+    { type: 'zoneColors', loose: new Uint8Array(), lots: new Uint8Array() },
+  ];
+  const gone = new Float32Array([9, 3, 0, 0, 8, 0, 8, 8]);
+  for (const msg of grown) {
+    const before = asked().length;
+    t.reply(msg);
+    assert.equal(asked().length, before + 1, msg.type);
+    assert.deepEqual([...asked().at(-1).path], [10, 20, 200, 20]);
+    settle({ gone });
+  }
+  t.up(200, 20);
+  assert.deepEqual([...swept(t).at(-1).gone], [...gone]);
+
+  t.reply({ type: 'zoneRefused', demolished: 20 });
+  const hint = () => t.elements['build-hint'].textContent;
+  assert.match(hint(), /^Not zoned: it would now demolish 20 buildings\./);
+  settle({ gone });
+  assert.match(hint(), /^Not zoned/, 'the next preview does not hide why');
+  t.down(10, 20);
+  settle({ gone });
+  assert.doesNotMatch(hint(), /Not zoned/);
+});

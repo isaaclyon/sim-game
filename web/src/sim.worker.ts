@@ -13,7 +13,7 @@ import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
-import { previewZones, ZoneSender } from './zoning-worker';
+import { previewZones, sweepZones, ZoneSender } from './zoning-worker';
 
 /** If the sim falls this far behind, drop the backlog instead of spiralling. */
 const MAX_TICKS_PER_STEP = 20;
@@ -88,7 +88,7 @@ const town = new TownSender(post);
 function sendEdits(s: Sim) {
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
-  zoning.sendIfChanged(s);
+  zoning.sendIfChanged(s, true);
   sendBuildingsIfChanged(s, true);
   power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
@@ -202,6 +202,7 @@ function step() {
       lastTickMs = (performance.now() - t0) / n;
       frameDue = true;
       land.sendIfChanged(sim);
+      zoning.sendIfChanged(sim);
       sendBuildingsIfChanged(sim);
       power.sendIfChanged(sim);
       water.sendIfChanged(sim);
@@ -260,6 +261,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       if (!cities.ready) break;
       speed = msg.speed;
       if (speed === 0 && sim) {
+        zoning.sendIfChanged(sim, true);
         sendBuildingsIfChanged(sim, true);
         power.sendIfChanged(sim, true);
         water.sendIfChanged(sim, true);
@@ -384,7 +386,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       }
       break;
     case 'sweepZone':
-      if (cities.ready && sim?.sweep_zone(msg.pick, new Float32Array(msg.path), msg.zone)) {
+      if (cities.ready && sim && sweepZones(sim, msg, post)) {
         cities.changed();
         sendEdits(sim);
       }

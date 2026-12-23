@@ -125,6 +125,8 @@ report a small bug than wait for a polished one.
   `roads` `[ax, ay, bx, by]` per alley it would cut. Read-only. Outlines and `changes` leave out ground under roads (ADR 0079).
   `zoneColors` follows `zones` or `lots`, what to colour as zoned: `lots`, a zone byte per lot in the order of
   `lots`, and `loose`, the `zones` cells to colour around them. Display only.
+  `sweepZone` carries `gone`, the preview's list on screen; if other buildings would be demolished it zones
+  nothing and answers `zoneRefused` with `demolished`, how many.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
   4×4 zone cells sharing the zone origin (ADR 0037). A parallel `mood` array has one byte per

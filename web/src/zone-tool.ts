@@ -2,6 +2,7 @@
 // sim picks the blocks, sides and lots. The build menu owns the buttons.
 import type { Vector3 } from 'three';
 import { type ToWorker, type Zone, ZonePick, type ZonePreview } from './protocol';
+import { ZonePath } from './zone-path';
 
 interface Drawing {
   setZonePreview(preview: ZonePreview | null, zone: Zone): void;
@@ -9,8 +10,6 @@ interface Drawing {
   setZoningVisible(visible: boolean): void;
 }
 
-/** Metres the cursor moves before a drag's path gets another point. */
-const PATH_STEP = 2;
 const PICKS = [ZonePick.Block, ZonePick.Side, ZonePick.Lot, ZonePick.Area];
 
 export class ZoneTool {
@@ -19,12 +18,17 @@ export class ZoneTool {
   /** Hears each new answer about what a click or release would do; null when there is none. */
   onPreview: (preview: ZonePreview | null) => void = () => {};
   private brush: Zone | null = null;
-  /** `[x, y, …]` of the drag under way. */
-  private path: number[] | null = null;
+  /** The drag under way. */
+  private path: ZonePath | null = null;
+  /** What is on screen. */
+  private shown: ZonePreview | null = null;
+  /** Buildings the last release would have demolished without having shown them; 0 if none. */
+  refused = 0;
   /** The drag was dropped, but its button is still down. */
   private dropped = false;
   private cursor: Vector3 | null = null;
-  private keyPanned = false;
+  /** The camera moved under a held drag, so the ground did too. */
+  private panned = false;
   // One question in flight, about the latest cursor position only.
   private wanted = false;
   private inFlight = false;
@@ -44,6 +48,7 @@ export class ZoneTool {
   set(zone: Zone | null) {
     this.brush = zone;
     this.path = null;
+    this.refused = 0;
     this.hide();
     this.draw.setLeftDragPans(zone === null);
     this.draw.setZoningVisible(zone !== null);
@@ -66,10 +71,16 @@ export class ZoneTool {
     this.set(null);
   }
 
+  /** The drag has gone on as long as it can. */
+  get full() {
+    return this.path?.full ?? false;
+  }
+
   press(point: Vector3 | null) {
-    this.path = point && [point.x, point.z];
+    this.path = point && new ZonePath(point.x, point.z);
     this.dropped = false;
-    this.keyPanned = false;
+    this.panned = false;
+    this.refused = 0;
     this.cursor = point;
     this.revision++;
     this.refresh();
@@ -84,17 +95,16 @@ export class ZoneTool {
     return true;
   }
 
-  /** The button came up. Returns whether it belonged to a drag, dropped or not. */
-  release(still: boolean, end: Vector3 | null): boolean {
+  /** The button came up. Returns whether it belonged to a drag, dropped or not. `moved`: the
+   * hand has moved more than a click's worth since the press. */
+  release(end: Vector3 | null, moved: boolean): boolean {
+    this.extend(end, moved);
     const { path, brush: zone, dropped } = this;
     this.dropped = false;
     this.path = null;
-    if (path && zone !== null) {
-      // A click is about the point pressed, however much the hand shook.
-      if (still && !this.keyPanned) path.length = 2;
-      else if (end) path.push(end.x, end.z);
-      if (this.pick !== ZonePick.Area || path.length > 2)
-        this.send({ type: 'sweepZone', pick: this.pick, path, zone });
+    if (path && zone !== null && (this.pick !== ZonePick.Area || path.length > 1)) {
+      const gone = this.shown?.gone;
+      this.send({ type: 'sweepZone', pick: this.pick, path: path.flat(), zone, gone });
     }
     this.hide();
     // The preview returns once the edit has been answered.
@@ -103,38 +113,44 @@ export class ZoneTool {
     return path !== null || dropped;
   }
 
-  hover(point: Vector3 | null) {
+  hover(point: Vector3 | null, moved: boolean) {
     if (this.brush === null || this.dropped) return;
-    const { path } = this;
-    if (path && point) {
-      const n = path.length;
-      if (Math.hypot(point.x - path[n - 2], point.z - path[n - 1]) < PATH_STEP) return;
-      // An area needs only its corners.
-      if (this.pick === ZonePick.Area) path.length = 2;
-      path.push(point.x, point.z);
-    }
-    if (path && !point) return;
+    this.extend(point, moved);
+    if (this.path && !point) return;
     this.cursor = point;
     if (point) this.refresh();
     else this.hide();
+  }
+
+  /** A click is about the point pressed, however much the hand shook. */
+  private extend(point: Vector3 | null, moved: boolean) {
+    if (point && (moved || this.panned))
+      this.path?.extend(point.x, point.z, this.pick === ZonePick.Area);
+  }
+
+  cameraMoved() {
+    this.panned = true;
   }
 
   leave() {
     if (!this.path) this.hide();
   }
 
-  cameraMoved() {
-    if (this.path) this.keyPanned = true;
+  /** Growth and edits change what the highlighted ground, or a held drag, would do. */
+  cityChanged() {
+    this.refresh();
   }
 
-  /** Road edits can change blocks, including alleys added after zoning. */
-  roadsChanged() {
-    this.refresh();
+  /** The release would have demolished buildings it had not shown, so it zoned nothing. */
+  refuse(demolished: number) {
+    this.refused = demolished;
+    this.onPreview(this.shown);
   }
 
   receive(msg: ZonePreview) {
     this.inFlight = false;
     if (msg.revision === this.revision && this.brush !== null && this.cursor) {
+      this.shown = msg;
       this.draw.setZonePreview(msg, this.brush);
       this.onPreview(msg);
     }
@@ -154,7 +170,7 @@ export class ZoneTool {
     this.send({
       type: 'previewZones',
       pick: this.pick,
-      path: this.path ? [...this.path] : [this.cursor.x, this.cursor.z],
+      path: this.path?.flat() ?? [this.cursor.x, this.cursor.z],
       zone: this.brush,
       revision: this.revision,
     });
@@ -164,6 +180,7 @@ export class ZoneTool {
     this.revision++;
     this.cursor = null;
     this.wanted = false;
+    this.shown = null;
     this.draw.setZonePreview(null, 0);
     this.onPreview(null);
   }

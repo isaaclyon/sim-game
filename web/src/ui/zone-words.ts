@@ -49,6 +49,13 @@ function count(list: Float32Array) {
 }
 const buildings = (n: number) => (n === 1 ? '1 building' : `${n} buildings`);
 
+/** Why a release zoned nothing, or a drag picks up nothing more; empty if neither. */
+export function zoneRefusal(demolished: number, full: boolean) {
+  if (demolished)
+    return `Not zoned: it would now demolish ${buildings(demolished)}. Zone it again to go ahead.`;
+  return full ? 'This drag is as long as it can be. Release to zone it.' : '';
+}
+
 /** What a click or release would do beyond colouring the highlighted ground. */
 export function zoneNews(preview: ZonePreview | null, zone: Zone, by: ZonePick) {
   if (!preview) return '';

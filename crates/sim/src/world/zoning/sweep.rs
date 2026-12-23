@@ -59,6 +59,7 @@ impl World {
             return out;
         }
         self.refresh_blocks();
+        let streets = Streets::near(&self.roads, bounds(path));
         // The picks in each block: none in particular for whole blocks, else its units.
         let mut picked: BTreeMap<usize, (Vec<Unit>, BTreeSet<usize>)> = BTreeMap::new();
         for (k, p) in along(path).enumerate() {
@@ -68,10 +69,11 @@ impl World {
             // A click on the road picks what is beside it. A drag passes over roads: following
             // one must not pick both its sides.
             let first = k == 0;
+            if !first && streets.cover(p) {
+                continue;
+            }
             if pick == Pick::Block {
-                if !picked.contains_key(&b) && (first || !self.blocks.on_road(b, p)) {
-                    picked.insert(b, Default::default());
-                }
+                picked.entry(b).or_default();
                 continue;
             }
             self.blocks.survey(b, &self.zones, &self.land);
@@ -274,6 +276,13 @@ impl World {
         });
         (gone.collect(), lines)
     }
+}
+
+fn bounds(path: &[Point]) -> Rect {
+    path.iter()
+        .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, &(x, y)| {
+            [b[0].min(x), b[1].min(y), b[2].max(x), b[3].max(y)]
+        })
 }
 
 /// The path's first point, then points at most `STEP` apart to its end.

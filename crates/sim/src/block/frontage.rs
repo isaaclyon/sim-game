@@ -103,15 +103,6 @@ impl Blocks {
         &self.ground[&i]
     }
 
-    /// Whether `p` is under a road of block `i`.
-    pub(crate) fn on_road(&self, i: usize, p: Point) -> bool {
-        self.ring_lanes(i).iter().any(|&l| {
-            self.road_points(l / 2)
-                .windows(2)
-                .any(|w| dist(lerp(w[0], w[1], project(w[0], w[1], p)), p) < super::ROAD_HALF_WIDTH)
-        })
-    }
-
     fn ring_lanes(&self, i: usize) -> &[LaneId] {
         &self.lanes[self.lane_start[i] as usize..self.lane_start[i + 1] as usize]
     }

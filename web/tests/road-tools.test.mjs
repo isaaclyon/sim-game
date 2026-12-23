@@ -170,7 +170,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
       t.up(50, 60);
       const paint = t.messages.findLast((m) => m.type === 'sweepZone');
       assert.equal(paint.zone, expected);
-      assert.deepEqual([...paint.path], [10, 20, 50, 60, 50, 60]);
+      assert.deepEqual([...paint.path], [10, 20, 50, 60]);
     }
   }
   t.reply(answer(old, [0, 0, 200, 0], [0, 0, 0, 200, 0, 0]));
