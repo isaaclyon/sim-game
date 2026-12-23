@@ -49,7 +49,11 @@ beyond 150 m nothing that shows. The clean ones cost nothing anywhere. Gas gives
 noise. Like coal's, it does not follow output.
 
 **How a grid is served.** Each output step (ten clock minutes) a grid uses what its plants give
-unasked, then its batteries, then gas. What is spare charges its batteries. Batteries share like
+unasked, then its batteries, then gas. What is spare charges its batteries. A grid that uses more than its gas and
+steady plants give needs its batteries every night: there they keep 14 hours of the difference back, and gas
+not needed now fills them that far. At first batteries always went first, so by midnight gas was alone, and a town with
+two farms, four batteries and a gas plant could grow no further (1,002 people) than on gas alone (1,001). Now the three
+add up. Nothing is lost in a battery, so the town burns no more gas for it. Batteries share like
 plants: every one on a grid serves all of it, the oldest first, and none serves another grid. They
 lose nothing, and have no limit on how fast they fill or drain. Fuel is paid only for what is burned.
 
@@ -61,6 +65,26 @@ carries 640, a turbine with one carries 500. Solar counts just below its mean so
 Wind counts at 500 of 1,000, below its mean of 600: hourly wind is random, and at the mean
 batteries of any size run empty in time. At 600, five turbines and six batteries were dark for 62
 hours in 60 days. At 500, seven mixes in 30 towns' winds were never short in 120 days.
+
+**Buildings draw half a unit for each place** (a resident place or a job; an industrial job counts as two),
+rounded up per building. They drew a whole unit at first, by their room and not by who is in: a village house has
+room for six or seven and holds two or three, so a small town drew 3 units for each resident, and 976 people
+could barely live on two farms, four batteries and a gas plant. Now it is about 1.5 in a small town and 1 in a dense
+city, workplaces included. Counting who is really in would make every move of a resident a change of power.
+Halving the use kept the plants as they compare with each other in the tables above; each now carries twice the town.
+Piped water still counts every place whole.
+
+| 12 days in, two seeds, room to grow | People before | People now |
+|---|---|---|
+| 2 solar, 4 batteries | 512 to 627 | 930 to 1,001 |
+| the same and gas, village | 1,002 to 1,010 | 1,624 to 1,747 (every lot built) |
+| the same and gas, town | 1,025 to 1,027 | 2,800 to 2,808 |
+| gas alone, town | 1,001 to 1,038 | 2,011 to 2,025 |
+| 5 wind, 5 batteries | 992 to 1,008 | 1,462 to 1,674 |
+| geothermal | 628 to 712 | 997 to 1,037 |
+| coal, town | 3,039 to 3,162 | 4,603 to 5,183 (every lot built) |
+
+The tips on the board say how many people each plant is enough for, at 1.5 units each.
 
 **Batteries come empty, so growth also waits for them to charge.** The limit above is what a grid
 carries once its batteries have settled. At first it was the only limit, and a town that built batteries

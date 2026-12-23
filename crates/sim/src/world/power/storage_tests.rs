@@ -69,7 +69,7 @@ fn a_battery_fills_by_day_and_keeps_a_solar_town_lit_at_night() {
     let (mut with, mut without) = (town(), town());
     for w in [&mut with, &mut without] {
         let demand = w.power_stats().demand;
-        assert!((200..1_200).contains(&demand), "{demand}");
+        assert!((100..600).contains(&demand), "{demand}");
         solar(w, 2);
     }
     for y in [160.0, 190.0] {
@@ -225,11 +225,12 @@ pub(super) fn growing(n: u32, batteries: u32) -> World {
         crate::rng::Rng::new(1),
     );
     w.add_funds_for_bench(1_000_000);
+    assert!(w.apply(Command::UnlockAll));
     for i in 0..18 {
         let zone = if i % 3 == 2 {
             Zone::IndustrialLow
         } else {
-            Zone::ResidentialLow
+            Zone::Townhouse
         };
         let (x, y) = (60.0 + 120.0 * (i % 6) as f32, 60.0 + 120.0 * (i / 6) as f32);
         assert!(w.apply(Command::FillBlock { x, y, zone }));
@@ -277,6 +278,20 @@ fn a_solar_town_is_told_to_build_batteries_and_the_first_one_never_costs_it_grow
         until_hour(&mut w, 23);
         assert_eq!(w.power_stats().unpowered, 0, "{:?}", w.power_stats());
     }
+}
+
+/// Batteries once emptied before gas started, so a night came down to the gas alone and the
+/// farms and batteries beside it let nothing more grow.
+#[test]
+fn sun_and_batteries_carry_more_people_beside_a_gas_plant() {
+    let grown = |farms, batteries| {
+        let mut w = growing(farms, batteries);
+        place(&mut w, PlantKind::Gas, 750.0, 300.0);
+        until_hour(&mut w, 12);
+        *w.power_cache.now.iter().max().unwrap()
+    };
+    assert_eq!(grown(0, 0), 3_000);
+    assert_eq!(grown(2, 4), 3_000 + 1_280);
 }
 
 #[test]
