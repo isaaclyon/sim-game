@@ -5,6 +5,7 @@ mod driving;
 mod editing;
 mod four_lane;
 mod giving_way;
+mod lane_uses;
 mod mixed_use;
 mod offices;
 mod one_way;
