@@ -107,9 +107,10 @@ impl World {
             let len = self.roads.lane_len[lane as usize];
             let samples = (len / ROAD_SAMPLE_M).ceil().max(1.0);
             let cars = flow / samples;
-            let noise = match self.roads.road_class(r as u32) {
-                RoadClass::TreeLined => CAR_NOISE * TREE_NOISE,
-                _ => CAR_NOISE,
+            let noise = match self.roads.road_class(r as u32).tree_rows() {
+                0 => CAR_NOISE,
+                1 => CAR_NOISE * (1.0 + TREE_NOISE) / 2.0,
+                _ => CAR_NOISE * TREE_NOISE,
             };
             for k in 0..samples as u32 {
                 let d = (k as f32 + 0.5) * len / samples;
@@ -132,10 +133,12 @@ impl World {
     pub(super) fn street_boosts(&self) -> Vec<f32> {
         let mut most = vec![0.0f32; self.pollution.len()];
         for lot in self.lots.active_lots() {
-            let boost = match self.lot_street(lot) {
-                RoadClass::TreeLined => TREE_BOOST,
-                RoadClass::Pedestrian => PEDESTRIAN_BOOST,
-                _ => continue,
+            let street = self.lot_street(lot);
+            let boost = match street.tree_rows() {
+                0 if street == RoadClass::Pedestrian => PEDESTRIAN_BOOST,
+                0 => continue,
+                1 => TREE_BOOST / 2.0,
+                _ => TREE_BOOST,
             };
             for &cell in self.lots.cells(lot) {
                 let c = self.pollution.cell_of_zone_cell(cell, self.zones.cols);

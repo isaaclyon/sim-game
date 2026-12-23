@@ -98,12 +98,12 @@ impl World {
         } else {
             self.roads.lane_len[lane] - at
         };
-        metres * self.roads.road_class(road).felt()
+        metres * self.roads.felt(lane as LaneId)
     }
 
     /// How long a way feels from `start` on its first lane to `end` on its last, metres.
     pub(super) fn felt_length(&self, path: &[LaneId], start: f32, end: f32) -> f32 {
-        let felt = |lane: LaneId| self.roads.lane_class(lane).felt();
+        let felt = |lane: LaneId| self.roads.felt(lane);
         let len = |lane: LaneId| self.roads.lane_len[lane as usize];
         let (first, last) = (path[0], path[path.len() - 1]);
         let whole: f32 = path.iter().map(|&l| len(l) * felt(l)).sum();

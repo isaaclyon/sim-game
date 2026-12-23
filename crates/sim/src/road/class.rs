@@ -1,5 +1,6 @@
-//! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068, 0070).
+//! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068, 0070, 0084).
 
+use super::design::{Design, NARROW_KERB, WIDE_KERB};
 use serde::{Deserialize, Serialize};
 
 /// Street speed limit, m/s (50 km/h).
@@ -31,7 +32,13 @@ pub enum RoadClass {
     BikeLanes = 7,
     /// A main road whose lanes beside the kerb are for buses and fire trucks (ADR 0077).
     BusLanes = 8,
+    /// Composed by the player from lanes (ADR 0084).
+    Custom(Design) = 9,
 }
+
+/// A design's number as the page and snapshots know it: this, plus twice its layout, plus one
+/// if the road runs against the layout.
+pub const CUSTOM_CODE: u32 = 16;
 
 impl RoadClass {
     pub fn from_u8(v: u8) -> Option<Self> {
@@ -49,14 +56,72 @@ impl RoadClass {
         }
     }
 
+    /// Its number in snapshots.
+    pub fn code(self) -> u32 {
+        match self {
+            Self::Street => 0,
+            Self::Main => 1,
+            Self::Alley => 2,
+            Self::TreeLined => 3,
+            Self::OneWay => 4,
+            Self::OneWayBack => 5,
+            Self::Pedestrian => 6,
+            Self::BikeLanes => 7,
+            Self::BusLanes => 8,
+            Self::Custom(d) => CUSTOM_CODE + 2 * u32::from(d.layout) + u32::from(d.reversed),
+        }
+    }
+
     /// Whether it is a main road, bus lanes or not: four lanes wide, fast, and with lights and
     /// right of way at junctions.
     pub fn is_main(self) -> bool {
-        matches!(self, Self::Main | Self::BusLanes)
+        match self {
+            Self::Custom(d) => d.main(),
+            _ => matches!(self, Self::Main | Self::BusLanes),
+        }
     }
 
     pub fn is_one_way(self) -> bool {
-        matches!(self, Self::OneWay | Self::OneWayBack)
+        match self {
+            Self::Custom(d) => d.one_way(),
+            _ => matches!(self, Self::OneWay | Self::OneWayBack),
+        }
+    }
+
+    /// Whether it runs against how it was drawn: only the sim gives a road such a class.
+    pub fn runs_back(self) -> bool {
+        match self {
+            Self::Custom(d) => d.reversed,
+            _ => self == Self::OneWayBack,
+        }
+    }
+
+    /// From a road's middle to the outer edge of its pavement, metres. Matches the page's road
+    /// and pavement widths (`road-widths.ts`).
+    pub fn kerb(self) -> f32 {
+        let wide = match self {
+            Self::Custom(d) => d.wide(),
+            _ => self.is_main(),
+        };
+        if wide { WIDE_KERB } else { NARROW_KERB }
+    }
+
+    /// From a road's middle to the edge of its asphalt, metres.
+    pub fn half_m(self) -> f32 {
+        match self {
+            Self::Custom(d) => d.half_m(),
+            _ if self.is_main() => 6.0,
+            _ => 4.0,
+        }
+    }
+
+    /// Rows of trees along it, up to two; each does half of what a tree-lined street's do.
+    pub fn tree_rows(self) -> u8 {
+        match self {
+            Self::TreeLined => 2,
+            Self::Custom(d) => d.trees(),
+            _ => 0,
+        }
     }
 
     /// Whether cars may not use one or both of its lanes.
@@ -69,6 +134,7 @@ impl RoadClass {
         match self {
             Self::OneWay => Self::OneWayBack,
             Self::OneWayBack => Self::OneWay,
+            Self::Custom(d) => Self::Custom(d.turned()),
             _ => self,
         }
     }
@@ -81,6 +147,9 @@ impl RoadClass {
             Self::Alley | Self::TreeLined | Self::Pedestrian => 1.5,
             Self::Street | Self::OneWay | Self::OneWayBack => 2.0,
             Self::Main | Self::BusLanes => 4.0,
+            // Its bike lanes may lie on one side only: `RoadNetwork::felt`.
+            Self::Custom(d) if d.main() => 4.0,
+            Self::Custom(_) => 2.0,
         }
     }
 
@@ -91,6 +160,8 @@ impl RoadClass {
             }
             Self::Main | Self::BusLanes => MAIN_SPEED,
             Self::Alley | Self::Pedestrian => ALLEY_SPEED,
+            Self::Custom(d) if d.main() => MAIN_SPEED,
+            Self::Custom(_) => STREET_SPEED,
         }
     }
 }

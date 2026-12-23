@@ -1,0 +1,77 @@
+//! The player's own road designs (ADR 0084): type conversion only.
+
+use sim::Command;
+use sim::road::{CUSTOM_CODE, Layout, RoadClass};
+use wasm_bindgen::prelude::*;
+
+use crate::Sim;
+
+/// `[main, hidden, n, then kind, back, width per strip]`.
+fn pack(out: &mut Vec<u8>, layout: &Layout, hidden: bool) {
+    out.extend([u8::from(layout.main), u8::from(hidden)]);
+    out.push(layout.strips.len() as u8);
+    for s in &layout.strips {
+        out.extend([s.kind as u8, u8::from(s.back), s.width]);
+    }
+}
+
+#[wasm_bindgen]
+impl Sim {
+    /// What the sim makes of a layout of `[kind, back, width]` per strip:
+    /// `[fault, strip, width, room, price, upkeep, notes]`, where fault 0 = none, strip -1 =
+    /// none, room is what fits between the pavements at most, price and upkeep are per metre
+    /// (0 with a fault) and notes are `Layout::notes`. See `World::design_quote`.
+    pub fn design_quote(&self, main: bool, strips: &[u8]) -> Vec<f32> {
+        Layout::from_flat(main, strips).map_or_else(Vec::new, |l| self.world.design_quote(&l))
+    }
+
+    /// Keeps a design under this name and lists it; the class roads are built to it with, or
+    /// undefined if it is no road. A layout the city has already only takes the name.
+    pub fn save_design(&mut self, name: &str, main: bool, strips: &[u8]) -> Option<u32> {
+        let layout = Layout::from_flat(main, strips)?;
+        if self.world.design_number(&layout).is_none() {
+            let layout = layout.clone();
+            self.apply(Command::DefineRoad { layout });
+        }
+        let number = self.world.design_number(&layout)?;
+        self.world.label_design(number, name, false);
+        Some(CUSTOM_CODE + 2 * u32::from(number))
+    }
+
+    /// Takes a design off the road board; roads built to it stand.
+    pub fn hide_design(&mut self, class: u32) -> bool {
+        let number = class.checked_sub(CUSTOM_CODE).map_or(u32::MAX, |c| c / 2);
+        let label = self.world.designs().nth(number as usize);
+        let Some(name) = label.map(|(_, label)| label.name.clone()) else {
+            return false;
+        };
+        self.world.label_design(number as u16, &name, true)
+    }
+
+    /// Every design by number: `[main, hidden, n, then kind, back, width per strip]`.
+    pub fn designs(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for (layout, label) in self.world.designs() {
+            pack(&mut out, layout, label.hidden);
+        }
+        out
+    }
+
+    pub fn design_names(&self) -> Vec<String> {
+        (self.world.designs().map(|(_, label)| label.name.clone())).collect()
+    }
+
+    pub fn designs_version(&self) -> u32 {
+        self.world.designs_version()
+    }
+
+    /// The lanes of a preset class packed as `designs` packs them, to start a design from;
+    /// empty for one without.
+    pub fn preset_design(class: u8) -> Vec<u8> {
+        let mut out = Vec::new();
+        if let Some(l) = RoadClass::from_u8(class).and_then(Layout::of_preset) {
+            pack(&mut out, &l, false);
+        }
+        out
+    }
+}

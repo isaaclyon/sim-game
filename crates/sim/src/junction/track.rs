@@ -1,6 +1,6 @@
 //! Which track of a main road a car takes, and where tracks meet the junction (ADR 0064).
 
-use super::{INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, wrap};
+use super::{ANGLE_PER_M, INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
@@ -16,7 +16,9 @@ impl Junctions {
     pub(crate) fn measure_tracks(&mut self, net: &RoadNetwork) {
         self.inner_shift = (0..net.lane_count() as LaneId)
             .map(|l| {
-                if net.lane_class(l).is_one_way() {
+                if let Some((d, back)) = net.lane_design(l) {
+                    ANGLE_PER_M * (d.track_m(back, false) - d.track_m(back, true))
+                } else if net.lane_class(l).is_one_way() {
                     2.0 * LANE_ANGLE
                 } else {
                     OUTER_ANGLE - INNER_ANGLE

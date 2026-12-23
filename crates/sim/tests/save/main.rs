@@ -1,7 +1,7 @@
 //! Full-state saves (ADR 0033): a loaded world matches the saved one and evolves identically.
 mod rejects;
 
-use sim::road::RoadClass;
+use sim::road::{Layout, RoadClass};
 use sim::{Command, Config, World, Zone};
 
 fn advance(w: &mut World, seconds: u32) {
@@ -328,4 +328,19 @@ fn an_out_and_back_line_can_be_extended_after_migration() {
     advance(&mut w, 500);
     advance(&mut loaded, 500);
     assert_eq!(w.state_hash(), loaded.state_hash());
+}
+
+/// Version 22 is from before road designs; its busy town goes on, and can have some.
+#[test]
+fn a_town_from_before_road_designs_can_make_one() {
+    let mut w = World::load(include_bytes!("v22.city")).unwrap();
+    assert_eq!(w.designs().count(), 0);
+    assert!(w.stats().population > 0);
+    let layout = Layout::of_preset(RoadClass::Main).unwrap();
+    assert!(w.apply(Command::UnlockAll));
+    assert!(w.apply(Command::DefineRoad { layout }));
+    advance(&mut w, 100);
+    let loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.designs().count(), 1);
+    assert_eq!(loaded.state_hash(), w.state_hash());
 }

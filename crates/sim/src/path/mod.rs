@@ -55,7 +55,7 @@ impl Costs<'_> {
         match self.mode {
             Mode::Drive => {}
             Mode::Walk => return self.net.lane_len[l],
-            Mode::Ride(_) => return self.net.lane_len[l] * self.net.lane_class(lane).felt(),
+            Mode::Ride(_) => return self.net.lane_len[l] * self.net.felt(lane),
         }
         let mut time = self.net.lane_len[l] / self.net.lane_speed[l];
         time *= cost::dislike(self.net.lane_class(lane));

@@ -9,16 +9,7 @@ use crate::road::{RoadClass, RoadId, RoadNetwork};
 /// Distance from a road's centreline to the outer edge of its sidewalk, metres. Matches the
 /// frontend's road and sidewalk widths (`road-geometry.ts`, `renderer.ts`).
 pub fn kerb(class: RoadClass) -> f32 {
-    match class {
-        RoadClass::Main | RoadClass::BusLanes => 8.0,
-        RoadClass::Street
-        | RoadClass::Alley
-        | RoadClass::TreeLined
-        | RoadClass::OneWay
-        | RoadClass::OneWayBack
-        | RoadClass::Pedestrian
-        | RoadClass::BikeLanes => 6.0,
-    }
+    class.kerb()
 }
 
 /// A strip of road including its ends, on the same fixed grid as lots and buildings.

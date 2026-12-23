@@ -1,0 +1,137 @@
+use super::*;
+use crate::road::{RoadClass, RoadNetwork};
+
+/// `c` car, `b` bus, `k` bike, `t` trees, `m` median; capitals run back. Widths in decimetres.
+fn layout(main: bool, strips: &str) -> Layout {
+    let strips = strips.split_whitespace().map(|w| {
+        let c = w.chars().next().unwrap();
+        let kind = match c.to_ascii_lowercase() {
+            'c' => StripKind::Car,
+            'b' => StripKind::Bus,
+            'k' => StripKind::Bike,
+            't' => StripKind::Trees,
+            'm' => StripKind::Median,
+            _ => StripKind::Barrier,
+        };
+        Strip {
+            kind,
+            back: c.is_ascii_uppercase(),
+            width: w[1..].parse().unwrap(),
+        }
+    });
+    Layout {
+        main,
+        strips: strips.collect(),
+    }
+}
+
+fn road(class: RoadClass) -> RoadNetwork {
+    let mut net = RoadNetwork::default();
+    let a = net.add_node(0.0, 0.0);
+    let b = net.add_node(100.0, 0.0);
+    net.add_road(a, b, class);
+    net
+}
+
+/// The presets are cases of the same rules: a design with a preset's lanes acts and costs the
+/// same.
+#[test]
+fn a_design_with_a_presets_lanes_is_that_preset() {
+    use crate::junction::Along;
+    use crate::traffic::Track;
+    for (preset, price) in [
+        (RoadClass::Street, 10.0),
+        (RoadClass::Main, 25.0),
+        (RoadClass::BusLanes, 30.0),
+        (RoadClass::OneWay, 12.0),
+        (RoadClass::BikeLanes, 14.0),
+    ] {
+        let l = Layout::of_preset(preset).unwrap();
+        assert_eq!(l.check(), Ok(()), "{preset:?}");
+        let design = RoadClass::Custom(l.design(0));
+        let (was, now) = (road(preset), road(design));
+        assert_eq!(l.design(0).price(), price, "{preset:?}");
+        assert_eq!(design.speed(), preset.speed());
+        assert_eq!(design.kerb(), preset.kerb());
+        assert_eq!(design.half_m(), preset.half_m());
+        assert_eq!(design.is_main(), preset.is_main());
+        assert_eq!(design.closes_lanes(), preset.closes_lanes());
+        for lane in [0, 1] {
+            assert_eq!(now.drives(lane), was.drives(lane));
+            assert_eq!(now.has_inner(lane), was.has_inner(lane));
+            assert_eq!(now.keeps_kerb(lane), was.keeps_kerb(lane));
+            assert_eq!(now.felt(lane), was.felt(lane));
+            assert_eq!(
+                Along::walking(&now, lane, 0).side,
+                Along::walking(&was, lane, 0).side
+            );
+            let rider = Along::riding(&now, lane).side - Along::riding(&was, lane).side;
+            assert!(rider.abs() < 0.11, "{preset:?}: {rider}");
+            if was.drives(lane) {
+                for t in Track::of(&was, lane) {
+                    let cars = Along::driving(&now, t).side - Along::driving(&was, t).side;
+                    assert!(cars.abs() < 0.01, "{preset:?}: {cars}");
+                }
+            }
+        }
+    }
+    let trees = Layout::of_preset(RoadClass::TreeLined).unwrap().design(0);
+    assert_eq!(trees.price(), 16.0);
+    assert_eq!(
+        RoadClass::Custom(trees).tree_rows(),
+        RoadClass::TreeLined.tree_rows()
+    );
+}
+
+#[test]
+fn an_uneven_design_has_its_own_lanes_each_way_and_turns_round() {
+    // One lane back, a median, two on: the divide lies left of the middle.
+    let l = layout(true, "C30 m10 c30 b30 k14");
+    assert_eq!(l.check(), Ok(()));
+    let class = RoadClass::Custom(l.design(3));
+    let net = road(class);
+    assert!(!net.has_inner(1) && net.has_inner(0));
+    assert!(net.keeps_kerb(0) && !net.keeps_kerb(1));
+    let RoadClass::Custom(d) = class else {
+        unreachable!()
+    };
+    assert_eq!(
+        [d.track_m(false, true), d.track_m(false, false)],
+        [-0.2, 2.8]
+    );
+    assert_eq!(d.track_m(true, false), 4.2);
+    assert_eq!(d.rider_m(false), 5.0);
+    // Riders the other way keep to the edge of the lane there.
+    assert_eq!(d.rider_m(true), 5.2);
+    let turned = class.flipped();
+    assert_ne!(turned, class);
+    assert_eq!(turned.flipped(), class);
+    assert_eq!(turned.code(), class.code() + 1);
+    let net = road(turned);
+    assert!(net.has_inner(1) && !net.has_inner(0) && net.keeps_kerb(1));
+    let even = RoadClass::Custom(layout(false, "k14 C30 t10 c30 k14").design(0));
+    assert_ne!(even.flipped(), even, "both bike lanes run on");
+    let even = RoadClass::Custom(layout(false, "K14 C30 t10 c30 k14").design(0));
+    assert_eq!(even.flipped(), even);
+}
+
+#[test]
+fn roads_nobody_could_drive_are_refused_with_the_strip_at_fault() {
+    for (strips, fault, at) in [
+        ("", Fault::NoCars, None),
+        ("K14 k14 t10", Fault::NoCars, None),
+        ("C40 C40 c40 c40", Fault::TooWide, None),
+        ("c30 c30 c30", Fault::TooManyLanes, Some(2)),
+        ("c30 C30", Fault::Crossed, Some(1)),
+        ("k14 C30 c30", Fault::Crossed, Some(1)),
+        ("B30 c30", Fault::BusAlone, Some(0)),
+        ("C30 b30 c30", Fault::BusAlone, Some(1)),
+        ("C30 c30 b30 c30", Fault::TooManyLanes, Some(3)),
+        ("C30 c30 k14 k14", Fault::TwoBikeLanes, Some(3)),
+        ("C30 K14 c30", Fault::BikeInside, Some(0)),
+        ("C22 c30", Fault::StripWidth, Some(0)),
+        ("C31 c30", Fault::StripWidth, Some(0)),
+    ] {
+        assert_eq!(layout(false, strips).check(), Err((fault, at)), "{strips}");
+    }
+}

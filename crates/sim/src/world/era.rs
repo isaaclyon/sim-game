@@ -24,7 +24,7 @@ impl World {
 
     /// Whether the city's era allows building roads of `class`.
     pub fn allows_road(&self, class: RoadClass) -> bool {
-        class != RoadClass::OneWayBack && Era::of_road(class) <= self.era
+        !class.runs_back() && Era::of_road(class) <= self.era && self.designs.knows(class)
     }
 
     /// Whether the city's era allows painting `zone`. School kinds are never painted.
@@ -49,6 +49,7 @@ impl World {
                 self.allows_zone(zone)
             }
             Command::PlacePlant { kind, .. } => self.allows_plant(kind),
+            Command::DefineRoad { .. } => self.era >= Era::Town,
             Command::StartLoop { .. } | Command::PlaceStop { .. } | Command::PlaceVia { .. } => {
                 self.era >= Era::Town
             }

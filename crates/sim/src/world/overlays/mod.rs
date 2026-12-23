@@ -46,7 +46,7 @@ impl World {
             let Some(jam) = self.road_jam(road) else {
                 continue;
             };
-            let class = self.roads.road_class(road) as u8 as f32;
+            let class = self.roads.road_class(road).code() as f32;
             for (_, a, _, b) in self.roads.shape(road).segments() {
                 out.extend([a.0, a.1, b.0, b.1, class, road as f32, jam]);
             }

@@ -15,6 +15,8 @@
 //! 133 undo
 //! 134 redo
 //! 135 class 60 20 main
+//! 136 design street <car30 trees14 car30> bike14>
+//! 137 class 60 20 design0
 //! 138 roadgrid 0 0 1 0 80 3 -2 street
 //! 140 delete 60 20
 //! 150 paint 0 0 100 100 residential-low
@@ -40,6 +42,7 @@
 //! `unlock` starts a playtest city with everything unlocked and paid for.
 //! `expect` is optional: what the replay must reach at `end`.
 
+mod design;
 mod parse;
 
 use std::fmt::{self, Write};
@@ -267,6 +270,14 @@ fn name<T: PartialEq + Copy>(table: &[(T, &'static str)], value: T) -> &'static 
         .expect("every value is named")
 }
 
+/// `design3` is the fourth design the log defines.
+fn class_name(class: RoadClass) -> String {
+    match class {
+        RoadClass::Custom(d) => format!("{}{}", design::WORD, d.layout),
+        _ => name(&CLASSES, class).to_owned(),
+    }
+}
+
 fn command_text(cmd: &Command) -> String {
     let mut s = String::new();
     let mut nums = |word: &str, values: &[f32]| {
@@ -285,7 +296,7 @@ fn command_text(cmd: &Command) -> String {
             class,
         } => {
             nums("road", &[ax, ay, bx, by]);
-            s + " " + name(&CLASSES, class)
+            s + " " + &class_name(class)
         }
         Command::BuildCurve {
             ax,
@@ -298,7 +309,7 @@ fn command_text(cmd: &Command) -> String {
             chain,
         } => {
             nums("curve", &[ax, ay, cx, cy, bx, by]);
-            s + " " + name(&CLASSES, class) + if chain { " chain" } else { "" }
+            s + " " + &class_name(class) + if chain { " chain" } else { "" }
         }
         Command::BuildGrid {
             ox,
@@ -311,11 +322,12 @@ fn command_text(cmd: &Command) -> String {
             class,
         } => {
             nums("roadgrid", &[ox, oy, ux, uy, cell]);
-            format!("{s} {cols} {rows} {}", name(&CLASSES, class))
+            format!("{s} {cols} {rows} {}", class_name(class))
         }
+        Command::DefineRoad { ref layout } => design::text(layout),
         Command::SetRoadClass { x, y, class } => {
             nums("class", &[x, y]);
-            s + " " + name(&CLASSES, class)
+            s + " " + &class_name(class)
         }
         Command::DeleteRoad { x, y } => {
             nums("delete", &[x, y]);
