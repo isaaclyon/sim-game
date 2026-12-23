@@ -449,6 +449,19 @@ assigned automatically. Designs are saved with the city.
 | 12 | Bus lanes and stops inside the road | Needs 8. Risky |
 | 13 | Freeways | Own ADR |
 
+Stages 1 to 4 are built; 3 and 4 await the browser playtest.
+
+Before stage 6, these places still assume two tracks:
+
+- `world/snapshot.rs`, the hash: `track << 1 | next_track << 2` mixes up track 2 and next track 1.
+- `junction/track.rs`, `wanted_track`: a car keeps its own number without asking `open_to`, so one on track 0
+  could pick the bus lane of a road with a bus lane and two car lanes. Straight on may pick any track, a sweep of two.
+- `junction/movement.rs`: “who keeps their track goes first” lets neither of two cars yield when one goes from 0 to 1 and
+  the other from 2 to 1. Right on red is only for track 0.
+- `junction/track.rs`: the presets shift every inner track by the same amount, so 1 and 2 would share a path; a car that gives up
+  waiting takes the first clear track from the kerb, not the nearest.
+- `junction/track.rs` and `persist/tracks.rs` save only whether a car is on track 1.
+
 Stages 1, 2, 6, 9, 10 and 11 change the same traffic code, so they go one after another. Split
 `web/src/ui/road-designer.ts` before it grows.
 
@@ -694,6 +707,8 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
   `closing` list, rather than keep cells across the road (ADR 0086).
 - Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
+- Riders set out and arrive in the middle of a block straight in their lane. Where a bike lane has a car lane outside it,
+  they hop across that lane without looking (ADR 0089). It needs a way over from the kerb that waits for a gap.
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
 - In a city from before ADR 0085, undo cannot bring back a bulldozed road that lay under a placed piece.

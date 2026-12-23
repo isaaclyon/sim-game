@@ -11,7 +11,7 @@ import { beyond, isMain, roadHalfWidth } from './road-widths.ts';
 const ALLEY = 2;
 const PEDESTRIAN = 6;
 
-/** People walk this far outside the asphalt (`SIDEWALK_OFFSET` in the sim). */
+/** People walk this far outside the asphalt. */
 export const WALK_OFFSET = 1;
 /** How far out a junction may reach along a road, metres. */
 const REACH = 45;

@@ -267,3 +267,39 @@ fn riders_spread_out_and_never_dart_through_a_junction() {
     }
     assert!(seen > 1_000, "{seen}");
 }
+
+/// A car that turned left off a street is taken to have come from its innermost track, also once
+/// that street has more tracks than when the city was loaded.
+#[test]
+fn a_loaded_car_came_from_the_innermost_track_of_a_road_widened_since() {
+    let mut w = small_world(5);
+    w.spawn_agents(400);
+    let turned_left = |w: &World| {
+        (0..w.agents.len()).find_map(|a| {
+            let (path, k) = (&w.agents.path[a], w.agents.path_idx[a] as usize);
+            let last = *path.get(k.checked_sub(1)?)?;
+            let new = w.agents.state[a] == AgentState::Driving && w.agents.pos[a] < 6.0;
+            let left = w.junctions.turn(last, path[k]) == crate::junction::Turn::Left;
+            (new && left && last / 2 != path[k] / 2 && w.roads.tracks(last) == 1)
+                .then_some((a, last))
+        })
+    };
+    let mut found = None;
+    for _ in 0..5_000 {
+        w.tick();
+        found = turned_left(&w);
+        if found.is_some() {
+            break;
+        }
+    }
+    let (a, last) = found.expect("a car turns left off a street");
+    let mut w = World::load(&w.save().unwrap()).unwrap();
+    let (x, y) = w
+        .roads
+        .lane_point(last, w.roads.lane_len[last as usize] / 2.0, 0.0);
+    let class = RoadClass::Main;
+    assert!(w.apply(Command::SetRoadClass { x, y, class }));
+    assert_eq!(w.roads.tracks(last), 2);
+    let from = Track::within(&w.roads, last, w.agents.came_track[a]);
+    assert_eq!(from.index, 1);
+}

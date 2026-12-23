@@ -1,7 +1,7 @@
 use super::*;
 use crate::road::{RoadClass, RoadNetwork};
 
-/// `c` car, `b` bus, `k` bike, `t` trees, `m` median; capitals run back. Widths in decimetres.
+/// `c` car, `b` bus, `k` bike, `t` trees, `m` median, `s` sidewalk; capitals run back. Widths in decimetres.
 fn layout(main: bool, strips: &str) -> Layout {
     let strips = strips.split_whitespace().map(|w| {
         let c = w.chars().next().unwrap();
@@ -11,6 +11,7 @@ fn layout(main: bool, strips: &str) -> Layout {
             'k' => StripKind::Bike,
             't' => StripKind::Trees,
             'm' => StripKind::Median,
+            's' => StripKind::Sidewalk,
             _ => StripKind::Barrier,
         };
         Strip {
@@ -147,7 +148,42 @@ fn roads_nobody_could_drive_are_refused_with_the_strip_at_fault() {
         ("C30 c30 k14 k14", Fault::TwoBikeLanes, Some(3)),
         ("C22 c30", Fault::StripWidth, Some(0)),
         ("C31 c30", Fault::StripWidth, Some(0)),
+        ("s20 C30 c30", Fault::WalkPlace, Some(2)),
+        ("C30 s20 c30", Fault::WalkPlace, Some(0)),
+        ("s20 C30 s20 c30 s20", Fault::WalkPlace, Some(2)),
+        ("s20", Fault::WalkPlace, Some(0)),
+        ("s20 s20", Fault::NoCars, None),
+        ("s18 C30 c30 s20", Fault::StripWidth, Some(0)),
+        ("s20 C30 c30 s52", Fault::WalkTooWide, Some(3)),
     ] {
         assert_eq!(layout(false, strips).check(), Err((fault, at)), "{strips}");
     }
+}
+
+/// Sidewalks move nothing between them, whichever way the road runs.
+#[test]
+fn sidewalks_have_widths_of_their_own() {
+    let plain = *layout(true, "C28 K14 c30").design(0).section();
+    let l = layout(true, "s20 C28 K14 c30 s44");
+    assert_eq!(l.check(), Ok(()));
+    let class = RoadClass::Custom(l.design(0));
+    let section = class.section();
+    assert_eq!(section.half_m(), plain.half_m());
+    // The ground goes by the wider side.
+    assert_eq!(section.kerb_m(), 8.0);
+    assert_eq!([true, false].map(|b| class.side(b).edge_cm()), [560, 800]);
+    let turned = class.flipped();
+    assert_eq!([true, false].map(|b| turned.side(b).edge_cm()), [800, 560]);
+    for (side, was) in section.sides.iter().zip(&plain.sides) {
+        assert_eq!(side.tracks(), was.tracks());
+        assert_eq!(
+            (side.rider_m(), side.bike_inside),
+            (was.rider_m(), was.bike_inside)
+        );
+    }
+    assert!(section.sides[1].bike_inside && !section.sides[0].bike_inside);
+    // $2.50 a metre for each beyond the usual two.
+    let price = |s: &str| layout(true, s).design(0).price();
+    assert_eq!(price("s20 C28 c30 s20"), price("C28 c30"));
+    assert_eq!(price("s20 C28 c30 s44"), price("C28 c30") + 6.0);
 }

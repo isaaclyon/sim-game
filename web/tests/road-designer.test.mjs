@@ -11,10 +11,12 @@ import {
   move,
   plainName,
   sameLayout,
+  withoutWalks,
+  withWalks,
 } from '../src/ui/design-edits.ts';
 import { tools } from './main-harness.mjs';
 
-const { Car, Bus, Bike, Trees, Barrier } = StripKind;
+const { Car, Bus, Bike, Trees, Barrier, Sidewalk } = StripKind;
 const strip = (kind, back = false, width = 30) => ({ kind, back, width });
 const street = [strip(Car, true, 40), strip(Car, false, 40)];
 /** Kinds left to right, `<` for lanes that run back. */
@@ -58,6 +60,25 @@ test('lanes wider than usual give way to a new strip, and none is squeezed below
   assert.deepEqual(makeRoom([...full, strip(Trees, false, 14)], usual, 2).slice(0, 4), full);
 });
 
+test('lanes stay between the sidewalks, which give way when the road fills up', () => {
+  const walked = withWalks(street, 40);
+  assert.equal(said(walked), '6 <0 0 6');
+  assert.equal(withWalks(walked, 20), walked, 'they keep their widths');
+  assert.deepEqual(withoutWalks(walked), street);
+  assert.equal(said(insert(walked, strip(Trees), 3)[0]), '6 <0 0 3 6');
+  assert.equal(said(insert(walked, strip(Bike, true), null)[0]), '6 <2 <0 0 6');
+  assert.equal(said(move(walked, 1, 0)[0]), said(walked));
+  assert.equal(said(move(walked, 2, 9)[0]), said(walked));
+  assert.equal(move(walked, 0, 2)[0], walked, 'a sidewalk stays where it is');
+  const usual = (kind) => (kind === Sidewalk ? 20 : 30);
+  const fuller = makeRoom([...walked.slice(0, 3), strip(Car), walked[3]], usual, 2);
+  // 11 m of lanes leave 2.5 m on either side.
+  assert.deepEqual(
+    fuller.map((s) => s.width),
+    [24, 40, 40, 30, 24],
+  );
+});
+
 test('names say what a road has and never repeat', () => {
   assert.equal(plainName({ main: true, strips: [...street, strip(Bus)] }), 'Main 2+1, bus');
   assert.equal(plainName({ main: false, strips: [strip(Car)] }), 'Street one-way 1');
@@ -80,14 +101,14 @@ const pack = (main, hidden, strips) =>
   ]);
 
 /** The street and its bus lane as the sim lays them out, centimetres. */
-const sections = new Int16Array([550, 800, 3, -550, -150, 250]);
-const presetSections = new Int16Array([400, 600, 0]);
+const sections = new Int16Array([550, 800, 800, 3, -550, -150, 250]);
+const presetSections = new Int16Array([400, 600, 600, 0]);
 
 test('a design is composed, refused, saved and drawn, and stands on the road board', async () => {
   const t = await tools();
   const layouts = [pack(0, 0, street), ...Array(8).fill(new Uint8Array())];
   const widths = new Uint8Array([
-    28, 30, 50, 28, 30, 40, 10, 14, 24, 10, 14, 40, 6, 10, 40, 4, 4, 10,
+    28, 30, 50, 28, 30, 40, 10, 14, 24, 10, 14, 40, 6, 10, 40, 4, 4, 10, 20, 20, 60,
   ]);
   t.reply({ type: 'presetDesigns', layouts, widths, sections: presetSections });
   t.pressId('category-roads');
@@ -139,7 +160,7 @@ test('starting again keeps a typed name, one step takes it back, and Enter in th
   t.reply({
     type: 'presetDesigns',
     layouts,
-    widths: new Uint8Array(18).fill(30),
+    widths: new Uint8Array(21).fill(30),
     sections: presetSections,
   });
   t.pressId('category-roads');

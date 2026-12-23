@@ -4,7 +4,7 @@
 use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::junction::{Along, Control, Curve, Turn, Way};
-use crate::road::LaneId;
+use crate::road::{LaneId, MAX_TRACKS};
 use crate::traffic::Track;
 
 impl World {
@@ -87,13 +87,14 @@ impl World {
     }
 
     /// Guesses which track each car left its last lane from, after a load: only drawing asks, and
-    /// only for its first few metres, so it is not saved. Left turns leave from the innermost.
+    /// only for its first few metres, so it is not saved. Left turns leave from the innermost,
+    /// which drawing works out, as the road may yet be given more tracks.
     pub(super) fn guess_came_track(&mut self) {
         for a in 0..self.agents.len() {
             let (path, idx) = (&self.agents.path[a], self.agents.path_idx[a] as usize);
             if self.agents.state[a] == AgentState::Driving && (1..path.len()).contains(&idx) {
                 self.agents.came_track[a] = match self.junctions.turn(path[idx - 1], path[idx]) {
-                    Turn::Left => self.roads.tracks(path[idx - 1]) - 1,
+                    Turn::Left => MAX_TRACKS as u8 - 1,
                     Turn::Right => 0,
                     Turn::Straight => self.agents.on_track[a],
                 };

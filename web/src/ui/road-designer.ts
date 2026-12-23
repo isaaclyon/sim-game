@@ -476,8 +476,9 @@ export class RoadDesigner {
     if (!q) return;
     this.pave();
     const metres = (m: number) => `${Math.round(m * 10) / 10}`;
-    for (const el of this.road.querySelectorAll('.walk small'))
-      el.textContent = `${metres(q.pavement)} m`;
+    for (const el of this.road.querySelectorAll('.walk'))
+      for (const label of el.querySelectorAll('small'))
+        label.textContent = `${metres(q.pavement)} m`;
     this.width.textContent = `${metres(q.width)} of ${metres(q.room)} m between the pavements. ↑ is the way you draw it.`;
     const refused = faultText(q);
     this.fault.hidden = !refused;

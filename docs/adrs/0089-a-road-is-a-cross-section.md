@@ -20,7 +20,7 @@ junction to junction, and walkers have no side of the road.
 ## Decision
 
 - **A road stays one `RoadId` with lanes `2k` and `2k + 1`.** A design stays an ordered list of strips that is
-  never altered. Sidewalks and platforms will become strips too; a layout without them keeps today's pavements.
+  never altered. Sidewalks are strips and platforms will be; a layout without them keeps today's pavements.
 - **A lane has numbered tracks, 0 nearest its kerb, counting inward.** Cars keep their track between junctions, and
   order is still by lane, then track.
 - **One derived cross-section per road** gives each track's offset, kind and group, where riders and walkers
@@ -31,6 +31,23 @@ junction to junction, and walkers have no side of the road.
 - **Each later stage gets its own rules** when it is built: turn lanes that begin partway, cars that stop at a
   door, walkers with a side, stops that name their track, junctions sized from their arms. Freeways get their
   own ADR.
+
+### Bike lanes anywhere and sidewalks with a width (stages 3 and 4)
+
+- **A bike lane may stand anywhere among its direction's lanes**: at the kerb, between car lanes or beside
+  the median. One each way. Riders ride down the middle of it.
+- **Where a bike lane has car lanes outside it, right of way goes by paths, not by roads crossed.** A turning car
+  waits for riders already crossing its way, whether their lane is on its right or its left. A rider at the line
+  waits for a car that is already turning or due first. A right turn never meets a bike lane on its left. Cars from the
+  side street follow the same rule. At a light riders go with the traffic beside them, and turn left in two steps by the
+  far corner, as before. Roads with their bike lanes at the kerb keep the rules they had.
+- **A sidewalk is a strip**, 2 to 6 m, one at each end or none at all. Without them the road has the usual 2 m
+  on both sides. People spread over a wider one. It does not make them faster yet.
+- **The limits stay**: 12 m between the sidewalks, two lanes each way. The road's ground is the same on both sides and set by
+  the wider sidewalk, so a street with one can take a main road's ground, and an upgrade to it can demolish buildings,
+  with the usual warning. Beside the narrower one lies grass.
+- **Saves are version 28**, laid out like 27, so that older builds refuse a city that may hold a sidewalk strip as
+  newer than themselves. `tests/save/v27.city`, saved by the build before this, keeps older cities honest.
 
 ## Open for the owner
 
@@ -44,7 +61,7 @@ junction to junction, and walkers have no side of the road.
 ## Consequences
 
 - Numbered tracks and the cross-section change no town, replay, save or snapshot. Saves keep writing the
-  second track as ADR 0064 laid it out; the version rises with the first stage that saves more.
+  second track as ADR 0064 laid it out; the layout changes with the first stage that saves more.
 - More tracks and wider roads cost time at junctions. Each stage compares instruction counts on `traffic_bench`
   at the default size and at LA scale, and only towns that build such roads should pay.
 

@@ -40,7 +40,7 @@ test('the stripes cut each kind of divider and keep trees clear across two road 
     setDesigns({
       layouts: new Uint8Array([0, 0, 3, StripKind.Car, 1, 30, kind, 0, 14, StripKind.Car, 0, 30]),
       names: [''],
-      sections: new Int16Array([370, 600, 3, -370, -70, 70]),
+      sections: new Int16Array([370, 600, 600, 3, -370, -70, 70]),
     });
     const segments = new Float32Array([0, 0, 60, 0, 16, 60, 0, 120, 2, 16]);
     const positions = buildDividers(segments, site).getAttribute('position');

@@ -201,3 +201,39 @@ fn a_bus_stopping_before_the_light_does_not_ask_for_green() {
     agents.look_ahead_all();
     assert!(asks(&agents), "its stop is past the light");
 }
+
+/// Cars give way to a rider whose way through the junction theirs crosses, whichever side of them
+/// the bike lane is on. Those beside the rider drive on.
+#[test]
+fn cars_give_way_across_a_bike_lane_inside_the_road() {
+    // A car lane, a bike lane and a median, then the same the other way round.
+    let strips = [[0, 1, 30], [2, 1, 14], [4, 0, 10], [2, 0, 14], [0, 0, 30]];
+    let layout = crate::road::Layout::from_flat(true, strips.as_flattened()).unwrap();
+    let class = Some(RoadClass::Custom(layout.design(0)));
+    let (net, mut j) = junction([class; 4]);
+    let verdict = |j: &Junctions, a, b| j.yield_to_riders(&net, Track::kerb(a), Track::kerb(b));
+    j.clear_arms();
+    assert_eq!(verdict(&j, IN_S, OUT_E), None, "nobody rides");
+    let leg = j.ride(&net, IN_S, OUT_N, false);
+    j.take_arms(&net, leg);
+    assert_eq!(
+        verdict(&j, IN_S, OUT_E),
+        None,
+        "a right turn leaves them on its left"
+    );
+    assert_eq!(verdict(&j, IN_S, OUT_W), Some(Verdict::Wait), "a left turn");
+    assert_eq!(
+        verdict(&j, IN_W, OUT_N),
+        Some(Verdict::Wait),
+        "onto their road"
+    );
+    assert_eq!(
+        verdict(&j, IN_W, OUT_E),
+        Some(Verdict::Red),
+        "across their road"
+    );
+    assert_eq!(verdict(&j, IN_S, OUT_N), None, "beside them");
+    assert_eq!(verdict(&j, IN_N, OUT_S), None, "the other way");
+    j.clear_arms();
+    assert_eq!(verdict(&j, IN_S, OUT_W), None, "they are gone");
+}

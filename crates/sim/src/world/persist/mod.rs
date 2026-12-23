@@ -34,7 +34,9 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 24 appends the road designs (ADR 0084).
 /// Version 25 appends two bytes of home condition per building ID (ADR 0087).
 /// Version 27 appends button signals and walks using them (ADR 0088).
-pub const SAVE_VERSION: u32 = 27;
+/// Version 28 is laid out like 27; its road designs may have sidewalks, which older builds
+/// cannot read (ADR 0089).
+pub const SAVE_VERSION: u32 = 28;
 /// Never shipped: an early crosswalk preview built before home condition.
 const CROSSWALK_PREVIEW: u32 = 26;
 const NO_CARE: u32 = 24;
@@ -69,7 +71,7 @@ pub enum SaveError {
     Encode(String),
     /// The bytes do not start with the save format tag.
     NotASave,
-    /// A save of another schema version; this build reads versions 12–25 and `SAVE_VERSION`.
+    /// A save of another schema version; this build reads versions 12–`SAVE_VERSION` but 26.
     UnsupportedVersion(u32),
     /// The bytes end before the save does.
     Truncated,
@@ -86,7 +88,7 @@ impl fmt::Display for SaveError {
             Self::NotASave => write!(f, "not a city save"),
             Self::UnsupportedVersion(v) => write!(
                 f,
-                "unsupported save version {v}; this build reads versions {DOLLAR_CARRY} through 25 and {SAVE_VERSION}"
+                "unsupported save version {v}; this build reads versions {DOLLAR_CARRY} to {SAVE_VERSION}, except {CROSSWALK_PREVIEW}"
             ),
             Self::Truncated => write!(f, "the save is truncated"),
             Self::Corrupt => write!(f, "the save is corrupt"),

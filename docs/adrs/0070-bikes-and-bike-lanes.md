@@ -33,6 +33,11 @@ they build, without a cycling policy or a second network to draw.
 - **Saves are version 19**, with the list of who is out by bike at the end. Older saves have none.
   `tests/save/v18.city`, saved by the build before this, keeps that honest.
 
+## Amendment: bike lanes inside the road (ADR 0089)
+
+In a road of the player's own design the bike lane can have car lanes outside it. At junctions such riders and
+turning cars do see each other, and one waits for the other. Along the road, and wherever riders keep to the kerb, nothing changes.
+
 ## Consequences
 
 In a test town with work 600 to 700 m away, bike lanes everywhere give clearly more trips to work

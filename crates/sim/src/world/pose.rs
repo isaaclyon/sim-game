@@ -57,8 +57,10 @@ impl World {
         let [x, y, heading] = self.on_route(agent, at - trail);
         if rides {
             let class = self.roads.lane_class(self.agents.lane[a]);
-            let tight = class.is_main() || matches!(class, RoadClass::Custom(_));
-            // Beside a main road's lanes and in a narrow bike lane there is only room towards the kerb.
+            let inside = self.roads.side(self.agents.lane[a]).bike_inside;
+            let tight = (class.is_main() || matches!(class, RoadClass::Custom(_))) && !inside;
+            // Beside a main road's lanes and in a narrow bike lane there is only room towards the
+            // kerb; one with cars on both sides is ridden down the middle.
             let side = if tight { u } else { u * 2.0 - 1.0 } * RIDER_BESIDE;
             let (x, y) = (x + heading.sin() * side, y - heading.cos() * side);
             let Some((node, share)) = self.at_corner(agent) else {

@@ -94,7 +94,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0086](0086-a-building-keeps-a-lot-that-still-fits.md) | A building keeps its lot while the lot still fits between the roads | Accepted; implemented |
 | [0087](0087-homes-show-their-condition.md) | Homes show their condition | Accepted; implemented |
 | [0088](0088-push-button-crosswalks.md) | Push-button crosswalks between junctions | Accepted; implemented |
-| [0089](0089-a-road-is-a-cross-section.md) | A road is a cross-section whose strips are obeyed, with numbered tracks | Proposed; being built in stages |
+| [0089](0089-a-road-is-a-cross-section.md) | A road is a cross-section whose strips are obeyed, with numbered tracks | Proposed; stages 1 to 4 built |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

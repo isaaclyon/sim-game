@@ -386,3 +386,21 @@ fn homes_with_condition_before_crosswalks() {
         w.state_hash()
     );
 }
+
+/// Written by 8843ba1 on main, before sidewalks in road designs (ADR 0089): a design with a bike
+/// lane at the kerb, a button crosswalk, and cars and people out.
+#[test]
+fn road_designs_before_sidewalks() {
+    let mut w = World::load(include_bytes!("v27.city")).unwrap();
+    assert_eq!(w.state_hash(), 11_163_232_876_948_475_137);
+    assert_eq!((w.designs().count(), w.crosswalk_snapshot().len()), (1, 6));
+    let strips = [[6, 0, 20], [0, 1, 28], [2, 0, 14], [0, 0, 28], [6, 0, 30]];
+    let layout = Layout::from_flat(false, strips.as_flattened()).unwrap();
+    assert!(w.apply(Command::DefineRoad { layout }));
+    advance(&mut w, 100);
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.designs().count(), 2);
+    advance(&mut w, 100);
+    advance(&mut loaded, 100);
+    assert_eq!(loaded.state_hash(), w.state_hash());
+}

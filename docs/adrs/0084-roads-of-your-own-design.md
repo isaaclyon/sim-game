@@ -33,6 +33,11 @@ themselves: uneven lanes, a bus lane one way, trees or a barrier between the dir
   (`design` in command logs) adds one; roads then ask for `design0`, `design1`. Names, and whether a design is on the road
   board, are saved but never hashed, like the town's name. A city without designs hashes as before.
 
+## Amendment: bike lanes anywhere, and sidewalks (ADR 0089)
+
+A bike lane may now stand inside the cars' lanes, and a layout may name its own sidewalks as its first and last
+strips. A layout without them is the road it always was. Each half metre of sidewalk beyond 2 m costs $1.25 a metre of road.
+
 ## Consequences
 
 Snapshots carry a design as class 16 + 2 × number, plus 1 if turned round, so every reader of `class` has to look it
