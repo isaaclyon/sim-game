@@ -7,7 +7,10 @@
 //! its inputs change and kept current between ticks, so a loaded world reads the same.
 
 mod alloc;
+#[cfg(test)]
+mod charging_tests;
 mod info;
+mod lack;
 #[cfg(test)]
 mod line_tests;
 mod snapshot;

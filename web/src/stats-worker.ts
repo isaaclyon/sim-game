@@ -79,6 +79,7 @@ export function readStats(s: Sim): Stats {
       reserve: st.power_reserve,
       lasts: st.power_lasts,
       batteriesShort: st.power_batteries_short,
+      batteriesCharging: st.power_batteries_charging,
       fuel: st.power_fuel,
     },
     water: {

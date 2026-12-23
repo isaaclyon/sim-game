@@ -46,6 +46,8 @@ const ramp = (a: number, mid: number, b: number) => [a, mix(a, mid, 0.5), mid, m
 const PALE = 0xdfe6d2;
 const fade = (c: number) => ramp(PALE, mix(PALE, c, 0.5), c);
 const RED = '#d6333a';
+/** Buildings without power, whatever would light them. */
+const DARK = [Need.Power, Need.Batteries, Need.Charging];
 
 export const VIEW_KEYS: Record<ViewId, ViewKey> = {
   land: {
@@ -99,7 +101,7 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     },
     about:
       'Power, water, quiet, clean air, a job and a short commute. People who stay miserable leave.',
-    needs: [Need.Power, Need.Water, Need.FireStation, Need.Jobs],
+    needs: [...DARK, Need.Water, Need.FireStation, Need.Jobs],
   },
   schools: {
     label: 'Schools',
@@ -158,7 +160,7 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     swatches: [[RED, 'No power']],
     about:
       'Every other colour is one grid. Buildings of the same colour share their plants. The green strip on a battery shows how full it is.',
-    needs: [Need.Power, Need.PowerToGrow],
+    needs: [...DARK, Need.PowerToGrow, Need.BatteriesToGrow, Need.ChargingToGrow],
     key: 'O',
   },
   water: {
@@ -190,7 +192,7 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
       [css(SERVICES.without), 'More are missing'],
     ],
     about: 'Fire cover counts once the town is big enough for fires.',
-    needs: [Need.Power, Need.Water, Need.FireStation],
+    needs: [...DARK, Need.Water, Need.FireStation],
   },
 };
 

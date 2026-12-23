@@ -2,6 +2,7 @@
 //! grids, supply and which buildings are powered are derived from it (`grid`, `world::power`).
 
 pub mod flow;
+pub mod forecast;
 mod geom;
 pub mod grid;
 mod kind;

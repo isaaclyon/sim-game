@@ -18,7 +18,7 @@ interface NeedSign {
   title: string;
   /** Who is affected, after the number: one, then many. */
   who: [string, string];
-  /** The board that answers it, and the items there. */
+  /** The board that answers it, and the items there; none when there is nothing to build. */
   category: string;
   items: string[];
 }
@@ -52,6 +52,20 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     who: ['lot waits for power at night', 'lots wait for power at night'],
     category: 'power',
     items: ['battery'],
+  },
+  [Need.Charging]: {
+    icon: 'bolt',
+    title: 'Batteries are charging',
+    who: ['building is dark until they fill', 'buildings are dark until they fill'],
+    category: 'power',
+    items: [],
+  },
+  [Need.ChargingToGrow]: {
+    icon: 'bolt',
+    title: 'Batteries are charging',
+    who: ['lot waits for them to fill', 'lots wait for them to fill'],
+    category: 'power',
+    items: [],
   },
   [Need.Water]: {
     icon: 'drop',

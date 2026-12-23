@@ -223,6 +223,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     stats = msg.stats;
     tickMs = msg.tickMs;
     renderer.setTime(stats.secondOfDay);
+    power.setBalance(stats.balance);
     renderer.setEra(stats.era);
     // Nothing is locked in a town, so its menu needs no update as people come and go.
     const village = stats.era === Era.Village;

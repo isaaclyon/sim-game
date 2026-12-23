@@ -56,15 +56,29 @@ lose nothing, and have no limit on how fast they fill or drain. Fuel is paid onl
 **New buildings fill only what lasts the night.** That is what the plants never fall below (wind 200,
 solar nothing, gas its full 3,000), plus what solar and wind can fill batteries with, as far as the
 batteries last 14 hours. This holds with or without batteries, so a town no longer grows by noon's
-sun into dark nights, and its first battery always lets it grow further. One farm with two batteries
+sun into dark nights, and its first battery lets it grow further once it has charged. One farm with two batteries
 carries 640, a turbine with one carries 500. Solar counts just below its mean so that drained batteries refill.
 Wind counts at 500 of 1,000, below its mean of 600: hourly wind is random, and at the mean
 batteries of any size run empty in time. At 600, five turbines and six batteries were dark for 62
 hours in 60 days. At 500, seven mixes in 30 towns' winds were never short in 120 days.
 
-**The sim says what is missing.** Per grid it knows whether more batteries, or only more plants, would
-light the dark buildings or let the waiting lots build. The panel, the sign on the left and the mark
-on the board follow it (`Need` 10 and 11 are batteries).
+**Batteries come empty, so growth also waits for them to charge.** The limit above is what a grid
+carries once its batteries have settled. At first it was the only limit, and a town that built batteries
+in the afternoon grew at once and was dark that night: 11 hours for four farms and four batteries
+built at 15:00, 13 at 17:00. Now new buildings may also fill only what lasts through the next 48 hours, given what the batteries
+hold and what sun and wind will bring (`power::forecast`). Both follow from the seed and the clock, so
+the forecast is exact and nothing is saved for it. Built at 9:00, 12:00, 15:00, 17:00 or 21:00, over
+five mixes and three seeds, batteries left no building dark in four days. Batteries that stand from the start
+cost little growth: over six seeds, solar towns had the same people after ten days with and without the
+forecast, and wind towns 2 to 3% fewer. Batteries added at 15:00 to a town on solar alone gave 7 to 10% fewer people after ten days than when the town
+grew at once into the dark, and as many as batteries that stood from the start. A cap on stored
+charge alone would also hold back a morning whose sun is sure to fill them.
+
+**The sim says what is missing.** Per grid it knows whether more batteries, more plants or only time
+would light the dark buildings or let the waiting lots build. It compares what the grid's buildings draw
+from it, without starter power, so it never names a plant where a battery is the limit. The panel, the
+sign on the left and the mark on the board follow it. `Need` 10 and 11 are batteries; 12 and 13 say
+"Batteries are charging", and mark nothing to buy.
 
 **Power lines cost $4 a metre and $0.04 a metre an hour**, in both eras. A bare road carries power
 too: a town's street costs $10 and $0.10, a village's half that, so a line is always the cheaper way

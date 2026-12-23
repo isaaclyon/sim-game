@@ -51,6 +51,9 @@ pub enum Need {
     /// through the night are what is missing (ADR 0073).
     Batteries = 10,
     BatteriesToGrow = 11,
+    /// The same where nothing is missing: batteries that stand only have to charge.
+    Charging = 12,
+    ChargingToGrow = 13,
 }
 
 /// One sign: how many are affected in the city, how many of them around `at`, and where the
@@ -129,7 +132,9 @@ impl World {
         }
         let supply = self.power_stats();
         let (power, water) = (supply.waiting, self.water_stats().waiting);
-        let (lit, grow) = if supply.batteries_short {
+        let (lit, grow) = if supply.batteries_charging {
+            (Need::Charging, Need::ChargingToGrow)
+        } else if supply.batteries_short {
             (Need::Batteries, Need::BatteriesToGrow)
         } else {
             (Need::Power, Need::PowerToGrow)
@@ -143,7 +148,9 @@ impl World {
         stranded.sign(Need::CarAccess, 1, &mut out);
         dark.sign(lit, 1, &mut out);
         dry.sign(Need::Water, 1, &mut out);
-        if !any_dark && power > 0 {
+        // Lots that only wait for batteries to charge ask for nothing, so they go last.
+        let wait = grow == Need::ChargingToGrow;
+        if !any_dark && power > 0 && !wait {
             out.push(nowhere(grow, power));
         }
         if !any_dry && water > 0 {
@@ -154,6 +161,9 @@ impl World {
         let jobless = adults - self.residents.employed;
         if jobless >= MIN_JOBLESS && jobless * 100 >= adults * MIN_JOBLESS_PERCENT {
             out.push(nowhere(Need::Jobs, jobless));
+        }
+        if !any_dark && power > 0 && wait {
+            out.push(nowhere(grow, power));
         }
         out
     }

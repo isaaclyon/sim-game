@@ -70,11 +70,12 @@ test('a line starts on click, follows the sim preview, and chains from the snapp
   t.click(100, 0);
   assert.deepEqual(
     { ...last(t, 'buildLine') },
-    { type: 'buildLine', ax: 0, ay: 0, bx: 100, by: 0 },
+    { type: 'buildLine', ax: 0, ay: 0, bx: 100, by: 0, id: 1 },
   );
-  const pending = last(t, 'previewLine');
   t.move(200, 0);
-  t.reply({ type: 'linePreview', ends: new Float32Array(), revision: pending.revision });
+  t.click(200, 0);
+  assert.equal(last(t, 'buildLine').id, 1, 'the next span waits for the sim');
+  t.reply({ type: 'lineBuilt', id: 1, end: [98, 0], affordable: true });
   const next = last(t, 'previewLine');
   assert.deepEqual(
     [next.ax, next.ay],
@@ -131,6 +132,79 @@ test('a line the city cannot pay for says so and is not built', async () => {
   }
   t.click(100, 0);
   assert.ok(last(t, 'buildLine'), 'and is once it can pay');
+});
+
+/** A line tool with a $400 span planned from 0 to 100 m and the cursor resting on its end. */
+async function planned(affordable, balance) {
+  const t = await tools();
+  t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
+  t.key('l');
+  t.click(0, 0);
+  t.move(100, 0);
+  const asks = () => t.messages.filter((m) => m.type === 'previewLine').length;
+  const answer = (ok) => {
+    const { revision } = last(t, 'previewLine');
+    const ends = new Float32Array([0, 0, 0, 100, 0, 0]);
+    t.reply({ type: 'linePreview', ends, length: 100, cost: 400, affordable: ok, revision });
+  };
+  const money = (n) => frame(t, { balance: n });
+  answer(affordable);
+  answer(affordable);
+  money(balance);
+  return { t, asks, answer, money };
+}
+
+function frame(t, stats) {
+  t.reply({
+    type: 'frame',
+    agents: new Float32Array(),
+    signals: new Float32Array(),
+    tickMs: 0,
+    stats: { secondOfDay: 0, population: 0, era: 1, townPopulation: 1500, ...stats },
+  });
+}
+
+test('a line’s price check follows the balance while the cursor rests', async () => {
+  const { t, asks, answer, money } = await planned(false, 300);
+  const before = asks();
+  money(399);
+  assert.equal(asks(), before, 'nothing has changed');
+  money(400);
+  assert.equal(asks(), before + 1, 'the sim is asked again');
+  answer(true);
+  assert.equal(t.elements['road-readout'].textContent, '100 m$400');
+  t.click(100, 0);
+  assert.ok(last(t, 'buildLine'), 'the first click builds');
+});
+
+test('a line stops looking affordable when the money goes', async () => {
+  const { t, asks, answer, money } = await planned(true, 500);
+  const before = asks();
+  money(399);
+  assert.equal(asks(), before + 1);
+  answer(false);
+  assert.match(t.elements['road-readout'].textContent, /Not enough money: \$400/);
+});
+
+test('the line tool never chains from an end the sim refused', async () => {
+  const { t, answer } = await planned(true, 500);
+  t.click(100, 0);
+  const { id } = last(t, 'buildLine');
+  t.move(200, 0);
+  t.reply({ type: 'lineBuilt', id, end: null, affordable: false });
+  assert.equal(last(t, 'previewLine').ax, 0, 'still from the old start');
+  answer(false);
+  assert.match(t.elements['build-hint'].textContent, /^Not enough money: \$400/);
+  // An answer for a line drawn before the tool was put away starts nothing.
+  const other = await planned(true, 500);
+  other.t.click(100, 0);
+  other.t.key('Escape');
+  other.t.key('l');
+  other.t.click(300, 0);
+  const late = last(other.t, 'buildLine').id;
+  other.t.reply({ type: 'lineBuilt', id: late, end: [100, 0], affordable: true });
+  other.t.move(400, 0);
+  assert.equal(last(other.t, 'previewLine').ax, 300);
 });
 
 test('power snapshots reach the renderer and O toggles the power view', async () => {
@@ -229,7 +303,11 @@ test('the worker places plants and lines, answers previews and reports power', a
     'joins the plant',
   );
   assert.deepEqual([...preview.ends.subarray(0, 2)], [...power.plants.subarray(6, 8)]);
-  await w.send({ type: 'buildLine', ...line });
+  await w.send({ type: 'buildLine', ...line, id: 5 });
+  const { id, end } = last(w, 'lineBuilt');
+  assert.deepEqual([id, ...end], [5, ...preview.ends.subarray(3, 5)], 'ends where planned');
+  await w.send({ type: 'buildLine', ...line, id: 6 });
+  assert.equal(last(w, 'lineBuilt').end, null, 'a duplicate is refused');
   assert.equal(last(w, 'power').lines.length, 4);
   assert.equal(last(w, 'frame').stats.balance, balance - 20_000 - preview.cost, 'a line costs');
   assert.equal(preview.cost, Math.round(4 * preview.length), '$4 a metre (ADR 0073)');

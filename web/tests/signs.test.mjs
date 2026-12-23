@@ -139,9 +139,29 @@ test('a town that lacks only batteries is sent to the battery, not to a plant', 
     assert.deepEqual(signs(t), [words]);
     assert.ok(needs('battery') && !needs('plant-solar') && !needs('plant-coal'));
   }
+  // Batteries that only have to charge: a sign, and nothing on the board to buy.
+  for (const [need, words] of [
+    [Need.ChargingToGrow, '190 lots wait for them to fill'],
+    [Need.Charging, '190 buildings are dark until they fill'],
+  ]) {
+    t.reply({ type: 'advice', signs: [advice(need, 190, null)] });
+    frame(t);
+    assert.deepEqual(signs(t), [`Batteries are charging${words}`]);
+    assert.ok(!needs('battery') && !needs('plant-solar') && !needs('category-power'));
+  }
   t.reply({ type: 'advice', signs: [advice(Need.PowerToGrow, 190, null)] });
   frame(t);
   assert.ok(!needs('battery') && needs('plant-solar'));
+});
+
+test('a plant the village has not unlocked is not marked as the answer', async () => {
+  const t = await tools();
+  const needs = (id) => !t.elements[id].querySelector('.diamond').hidden;
+  frame(t, { era: 0, townPopulation: 1500 });
+  t.reply({ type: 'advice', signs: [advice(Need.PowerToGrow, 12, null)] });
+  assert.ok(needs('plant-solar') && needs('category-power') && !needs('plant-nuclear'));
+  frame(t, { era: 1, townPopulation: 1500 });
+  assert.ok(needs('plant-nuclear'), 'until the town era');
 });
 
 test('the welcome sign ticks off the first jobs and marks a sample street', async () => {

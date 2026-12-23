@@ -31,7 +31,7 @@ fn town() -> World {
 }
 
 /// Ticks to the next time the clock shows `hour`.
-fn until_hour(w: &mut World, hour: u32) {
+pub(super) fn until_hour(w: &mut World, hour: u32) {
     loop {
         w.tick();
         let s = clock_seconds(w.totals.tick, w.cfg.dt) % 86_400;
@@ -41,7 +41,7 @@ fn until_hour(w: &mut World, hour: u32) {
     }
 }
 
-fn place(w: &mut World, kind: PlantKind, x: f32, y: f32) {
+pub(super) fn place(w: &mut World, kind: PlantKind, x: f32, y: f32) {
     assert!(w.apply(Command::PlacePlant { kind, x, y }), "{kind:?}");
 }
 
@@ -218,7 +218,7 @@ fn growth_on_batteries_stops_at_what_lasts_the_night() {
 
 /// A town that lives by day on `n` solar farms and has lots left to fill, with power counting
 /// from the start.
-fn growing(n: u32, batteries: u32) -> World {
+pub(super) fn growing(n: u32, batteries: u32) -> World {
     let mut w = World::new(
         Config::default(),
         crate::road::RoadNetwork::generate_lattice(7, 4, 120.0),
@@ -244,10 +244,18 @@ fn growing(n: u32, batteries: u32) -> World {
     w
 }
 
-fn needs(w: &World) -> Vec<Need> {
+pub(super) fn needs(w: &World) -> Vec<Need> {
     let power = |n: &Need| {
-        use Need::{Batteries, BatteriesToGrow, Power, PowerToGrow};
-        [Power, PowerToGrow, Batteries, BatteriesToGrow].contains(n)
+        use Need::{Batteries, BatteriesToGrow, Charging, ChargingToGrow, Power, PowerToGrow};
+        [
+            Power,
+            PowerToGrow,
+            Batteries,
+            BatteriesToGrow,
+            Charging,
+            ChargingToGrow,
+        ]
+        .contains(n)
     };
     w.advice().iter().map(|a| a.need).filter(power).collect()
 }

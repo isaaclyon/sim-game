@@ -128,11 +128,13 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   or who is powered change; growth is capped like buildings. Plant preview: closed `[x, y]`
   footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `ends` `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
   plant or road; empty = refused for its place; plus `length`, `cost` and `affordable` (lines cost
-  by the metre, ADR 0073; WASM appends the three to `ends`; `Sim.line_rates` prices them). Bulldoze removes a fire station, else a school, else a
+  by the metre, ADR 0073; WASM appends the three to `ends`; `Sim.line_rates` prices them). `buildLine` carries an `id` and answers `lineBuilt` with
+  the `end` the next line starts from, null = refused, for its price if `affordable` is false. Bulldoze removes a fire station, else a school, else a
   plant, else a line, else a pump or tower, else a building, else ruins, else a road. Placing
   a plant or line is refused when the city cannot pay (ADR 0052, 0073). Frames carry `power` stats;
   `reserve` is what batteries could give each hour until morning, `lasts` the minutes until the first
-  run out, `batteriesShort` whether batteries, not plants, are missing.
+  run out, `batteriesShort` whether batteries, not plants, are missing,
+  `batteriesCharging` whether nothing is: those that stand only have to charge (`Need` 12 and 13).
 - Water (ADR 0052): networks follow roads, derived with power's road grids, no pipe tool.
   `placeWater`/`previewWater` take `kind` 0 = pump, 1 = tower and a point; the piece snaps
   beside the nearest road facing it, refused off roads, over other pieces or when unaffordable.

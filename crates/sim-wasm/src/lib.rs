@@ -64,6 +64,7 @@ pub struct SimStats {
     pub power_reserve: u32,
     pub power_lasts: u32,
     pub power_batteries_short: bool,
+    pub power_batteries_charging: bool,
     pub power_fuel: u32,
     /// Water (ADR 0052): pump output now, use of watered and of all dense buildings, tower
     /// storage and capacity, dry dense buildings and lots waiting for water.
@@ -331,6 +332,7 @@ impl Sim {
             power_reserve: s.power.reserve,
             power_lasts: s.power.lasts,
             power_batteries_short: s.power.batteries_short,
+            power_batteries_charging: s.power.batteries_charging,
             power_fuel: s.power.fuel,
             water_supply: s.water.supply,
             water_used: s.water.used,

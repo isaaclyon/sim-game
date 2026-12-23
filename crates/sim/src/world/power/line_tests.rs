@@ -109,7 +109,8 @@ fn a_line_that_was_free_gives_nothing_back() {
     assert_eq!(w.money().balance, start);
 }
 
-/// Over the river a line is one span between poles on land, charged by its length like any other.
+/// A line may cross the river if both its ends stand on land (ADR 0074). The poles the game draws
+/// between them may stand in the water. It is charged by its length like any other.
 #[test]
 fn a_line_over_the_river_is_charged_by_its_length() {
     let mut w = World::river(

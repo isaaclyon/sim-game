@@ -108,9 +108,25 @@ export function powerFigures(p: PowerStats) {
  * too little for the next building. */
 const EMPTY = 0.02;
 
+const CHARGING = 'Batteries fill when sun and wind give more than the town uses.';
+
+/** The panel's heading, and whether it warns of a problem: batteries that charge while every
+ * building is lit are none. */
+export function powerTitle(p: PowerStats): [title: string, problem: boolean] {
+  const { short, warning } = powerFigures(p);
+  if (p.batteriesCharging && warning) return ['Batteries are charging', p.unpowered > 0];
+  return [short ? 'Not enough power' : warning ? 'More power needed' : 'Power', warning];
+}
+
 /** One line on what to do about power. The sim says whether batteries or plants are missing. */
 export function powerAdvice(p: PowerStats) {
   const lacking = p.unpowered > 0 || powerFigures(p).short;
+  if (p.batteriesCharging && (lacking || p.waiting))
+    return `${CHARGING} ${
+      p.unpowered
+        ? 'Dark buildings get power as they do'
+        : 'New buildings wait until they can last the night'
+    }. There is nothing to build.`;
   if (lacking && p.batteriesShort)
     return 'Solar and wind give too little at night. Build batteries to keep what they spare by day.';
   if (lacking && p.capacity && p.stored < p.capacity * EMPTY)

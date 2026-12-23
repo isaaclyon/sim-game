@@ -96,8 +96,9 @@ export type PlantCommand =
    * the city cannot pay (ADR 0052). */
   | { type: 'placePlant'; kind: PlantKind; x: number; y: number }
   /** Draws a transmission line; each end snaps to a line end, a plant's terminal, or the
-   * sidewalk of a road in reach on the side facing the other end (ADR 0042). */
-  | { type: 'buildLine'; ax: number; ay: number; bx: number; by: number }
+   * sidewalk of a road in reach on the side facing the other end (ADR 0042). Answered with
+   * `lineBuilt`, echoing `id`. */
+  | { type: 'buildLine'; ax: number; ay: number; bx: number; by: number; id: number }
   /** Asks whether a plant fits here. Answered with `plantPreview`. */
   | { type: 'previewPlant'; kind: PlantKind; x: number; y: number; revision: number }
   /** Selects the plant or battery under the point (ADR 0073). Answered with `plant`. */
@@ -138,6 +139,8 @@ export interface PowerStats {
   lasts: number;
   /** Whether batteries, not plants, are what most dark buildings, or else waiting lots, lack. */
   batteriesShort: boolean;
+  /** Whether they lack nothing to buy: the batteries there are only have to charge. */
+  batteriesCharging: boolean;
   /** Fuel burned now, dollars per clock hour; part of `utilities`. */
   fuel: number;
 }
@@ -266,7 +269,10 @@ export type ServiceMessage =
       cost: number;
       affordable: boolean;
       revision: number;
-    };
+    }
+  /** Where the line asked for by `buildLine` ends, for the next one to start; null when the sim
+   * refused it, for its price if `affordable` is false. */
+  | { type: 'lineBuilt'; id: number; end: [number, number] | null; affordable: boolean };
 
 /** What a pump gives away from the river, on clean ground: the sim's `PUMP_OUTPUT`. */
 export const PUMP_OUTPUT = 2000;

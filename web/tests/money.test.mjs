@@ -144,7 +144,7 @@ test('the top bar shows the balance and net income with the grant, and turns red
   assert.match(el.money.attributes['aria-label'], /in debt/);
   assert.equal(el['money-title'].textContent, 'In debt');
   assert.equal(el['money-debt'].hidden, false);
-  assert.match(el['money-debt'].textContent, /No new roads/);
+  assert.match(el['money-debt'].textContent, /Nothing that costs money can be built/);
   t.pressId('money');
   assert.equal(el['money-panel'].hidden, true, 'a second click closes it');
 });

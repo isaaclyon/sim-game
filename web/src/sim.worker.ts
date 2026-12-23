@@ -8,7 +8,7 @@ import { readBuilding, readCitizen, readLine, readPlant, readStation } from './i
 import { LandSender } from './land-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
-import { PowerSender } from './power-worker';
+import { buildLine, PowerSender, previewLine } from './power-worker';
 import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
@@ -328,16 +328,19 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     case 'placePlant':
     case 'placeWater':
-    case 'buildLine':
       if (
         cities.ready &&
         sim &&
         (msg.type === 'placePlant'
           ? sim.place_plant(msg.kind, msg.x, msg.y)
-          : msg.type === 'placeWater'
-            ? sim.place_water(msg.kind, msg.x, msg.y)
-            : sim.build_line(msg.ax, msg.ay, msg.bx, msg.by))
+          : sim.place_water(msg.kind, msg.x, msg.y))
       ) {
+        cities.changed();
+        sendEdits(sim);
+      }
+      break;
+    case 'buildLine':
+      if (buildLine(sim, msg, cities.ready, post) && sim) {
         cities.changed();
         sendEdits(sim);
       }
@@ -380,14 +383,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       );
       break;
     }
-    case 'previewLine': {
-      const data = sim?.line_preview(msg.ax, msg.ay, msg.bx, msg.by) ?? new Float32Array();
-      const ends = data.slice(0, 6);
-      const [length = 0, cost = 0, pays = 1] = data.subarray(6);
-      const quote = { length, cost, affordable: pays === 1 };
-      post({ type: 'linePreview', ends, ...quote, revision: msg.revision }, [ends.buffer]);
+    case 'previewLine':
+      previewLine(sim, msg, post);
       break;
-    }
     case 'paintZone':
       if (cities.ready && sim?.paint_zone(msg.ax, msg.ay, msg.bx, msg.by, msg.zone)) {
         cities.changed();

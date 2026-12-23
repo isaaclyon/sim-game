@@ -58,9 +58,10 @@ pub struct Steady {
 }
 
 impl Steady {
-    /// Whether batteries, and no plant, are what a grid using `demand` lacks.
-    pub fn batteries_short(self, demand: u32) -> bool {
-        self.most < self.with_batteries && demand < self.with_batteries
+    /// Whether batteries, and no plant, are what a grid lacks to carry `drawn`, the use its
+    /// buildings draw from it. Starter power is not the grid's and must be left out.
+    pub fn batteries_short(self, drawn: u32) -> bool {
+        self.most < self.with_batteries && drawn < self.with_batteries
     }
 }
 

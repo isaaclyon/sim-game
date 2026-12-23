@@ -16,6 +16,9 @@ export const Need = {
   /** `Power` and `PowerToGrow` where only batteries are missing (ADR 0073). */
   Batteries: 10,
   BatteriesToGrow: 11,
+  /** The same where nothing is missing: the batteries only have to charge. */
+  Charging: 12,
+  ChargingToGrow: 13,
 } as const;
 export type Need = (typeof Need)[keyof typeof Need];
 

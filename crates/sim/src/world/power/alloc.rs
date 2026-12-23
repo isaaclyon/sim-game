@@ -3,17 +3,19 @@
 //! fit; that building and every newer one on the grid are unpowered. A grid serves from its
 //! plants, then its batteries, then gas (`power::flow`, ADR 0073).
 //!
-//! New buildings fill only what the grid gives day and night (`flow::steady_use`), so no town
-//! grows by noon's sun into dark nights.
+//! New buildings fill only what the grid gives day and night (`flow::steady_use`), and no more
+//! than what its batteries hold and will gain carries through the coming nights
+//! (`power::forecast`), so no town grows by noon's sun into dark nights.
 
 use serde::{Deserialize, Serialize};
 
 use super::super::World;
 use super::super::residents::{capacity, ring_area};
-use crate::building::{BuildingId, Wait};
+use crate::building::BuildingId;
 use crate::clock::{clock_at, clock_seconds};
 use crate::lot::LotId;
 use crate::power::flow::{Flow, Pool, STEPS_PER_HOUR, Steady, steady_use, until_morning};
+use crate::power::forecast::{Mix, Weather};
 use crate::power::{OUTPUT_STEP_S, PlantKind, STARTER_POWER, grid};
 use crate::zone::Zone;
 
@@ -52,6 +54,10 @@ pub struct PowerStats {
     /// most waiting lots lack.
     #[serde(skip)]
     pub batteries_short: bool,
+    /// Whether they lack nothing to buy: the batteries there are only have to charge. Never
+    /// true together with `batteries_short`.
+    #[serde(skip)]
+    pub batteries_charging: bool,
     /// Fuel burned now, dollars per clock hour.
     #[serde(skip)]
     pub fuel: u32,
@@ -70,8 +76,11 @@ pub(in crate::world) struct PowerCache {
     pub(super) powered: Vec<bool>,
     /// Per grid: what it has for this step, and what is left after the oldest buildings.
     pub(super) pool: Vec<Pool>,
-    /// Per grid: what it can carry day and night, which new buildings may fill.
-    steady: Vec<Steady>,
+    /// Per grid: what it can carry day and night once its batteries have settled, and the part
+    /// of it that lasts from now on. New buildings may fill that part.
+    pub(super) steady: Vec<Steady>,
+    pub(super) now: Vec<u32>,
+    weather: Weather,
     pub(super) left: Vec<u32>,
     open: Vec<bool>,
     starter_left: u32,
@@ -127,7 +136,7 @@ impl World {
         nodes.get(node).copied().unwrap_or(u32::MAX)
     }
 
-    fn lot_grid(&self, lot: LotId) -> u32 {
+    pub(super) fn lot_grid(&self, lot: LotId) -> u32 {
         self.lot_network(lot, &self.power_cache.grids.node)
     }
 
@@ -169,6 +178,7 @@ impl World {
         cache.output = vec![0; self.power.plant_active.len()];
         cache.pool = vec![Pool::default(); cache.grids.count];
         let mut kinds = vec![Vec::new(); cache.grids.count];
+        let mut mixes = vec![Mix::default(); cache.grids.count];
         for p in self.power.active_plants() {
             let i = p as usize;
             let kind = self.power.plant_kind[i];
@@ -182,10 +192,17 @@ impl World {
                 pool.gas += kind.peak();
             }
             kinds[g].push(kind);
+            mixes[g].add(kind, self.power.plant_level[i]);
         }
         cache.steady = kinds
             .iter()
             .map(|k| steady_use(k.iter().copied()))
+            .collect();
+        if mixes.iter().any(|m| m.capacity > 0) {
+            cache.weather.look(self.cfg.seed, step);
+        }
+        cache.now = (mixes.iter().zip(&cache.steady))
+            .map(|(mix, steady)| mix.most(&cache.weather, steady.most))
             .collect();
         cache.left = cache.pool.iter().map(|p| p.total()).collect();
         cache.open = vec![true; cache.grids.count];
@@ -235,23 +252,25 @@ impl World {
         c.powered[b] = source.is_some();
     }
 
+    /// What grid `g` serves this step, without starter power.
+    pub(super) fn grid_use(&self, g: usize) -> u32 {
+        self.power_cache.pool[g].total() - self.power_cache.left[g]
+    }
+
     /// How grid `g` meets its use this step.
     pub(super) fn grid_flow(&self, g: usize) -> Flow {
-        let c = &self.power_cache;
-        c.pool[g].meet(c.pool[g].total() - c.left[g])
+        self.power_cache.pool[g].meet(self.grid_use(g))
     }
 
     /// Whether a lot's planned building would be powered, and from where. It must also fit what
-    /// the grid carries through a night (ADR 0073).
+    /// the grid carries through the coming nights (ADR 0073).
     pub(in crate::world) fn power_for(&mut self, lot: LotId, demand: u32) -> Option<Source> {
         self.ensure_power();
         self.power_source(demand, self.lot_grid(lot))
             .filter(|&source| match source {
                 Source::Starter => true,
                 Source::Grid(g) => {
-                    let c = &self.power_cache;
-                    let used = c.pool[g as usize].total() - c.left[g as usize];
-                    used + demand <= c.steady[g as usize].most
+                    self.grid_use(g as usize) + demand <= self.power_cache.now[g as usize]
                 }
             })
     }
@@ -285,24 +304,18 @@ impl World {
             ..Default::default()
         };
         let mut served = vec![false; c.pool.len()];
-        let mut demand = vec![0; c.pool.len()];
-        let mut dark = vec![0; c.pool.len()];
         for b in self.buildings.active_buildings() {
             let i = b as usize;
             let g = c.grid.get(i).map_or(usize::MAX, |&g| g as usize);
             let d = c.demand.get(i).copied().unwrap_or(0);
             if g < served.len() {
                 served[g] = true;
-                demand[g] += d;
             }
             s.demand += d;
             if c.powered.get(i) == Some(&true) {
                 s.used += d;
             } else {
                 s.unpowered += 1;
-                if g < dark.len() {
-                    dark[g] += 1;
-                }
             }
         }
         s.supply = (c.pool.iter().zip(&served))
@@ -335,15 +348,7 @@ impl World {
         }
         s.fuel = (self.fuel_cents() / 100) as u32;
         s.waiting = self.buildings.waiting_for_power();
-        // Whether more batteries are what a building or lot on this grid lacks.
-        let lacks = |g: usize| (c.steady.get(g)).is_some_and(|s| s.batteries_short(demand[g]));
-        s.batteries_short = if s.unpowered > 0 {
-            let dark = dark.iter().enumerate().filter(|&(g, _)| lacks(g));
-            2 * dark.map(|(_, n)| n).sum::<u32>() > s.unpowered
-        } else {
-            let lots = self.buildings.lots_waiting(Wait::Power);
-            2 * lots.filter(|&l| lacks(self.lot_grid(l) as usize)).count() as u32 > s.waiting
-        };
+        self.say_lack(&mut s);
         s
     }
 }

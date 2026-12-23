@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { PlantKind } from '../src/protocol.ts';
-import { batteryText, powerAdvice, powerFigures } from '../src/ui/figures.ts';
+import { batteryText, powerAdvice, powerFigures, powerTitle } from '../src/ui/figures.ts';
 import { plantCard, plantWords } from '../src/ui/plant-words.ts';
 import { PRICES, tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
@@ -88,6 +88,14 @@ test('the advice follows what the sim says is missing', () => {
   assert.match(powerAdvice(p), /Build a battery/);
   assert.match(powerAdvice({ ...p, batteriesShort: false }), /Build a plant/);
   assert.match(powerAdvice({ ...p, unpowered: 9 }), /Build batteries/);
+  assert.deepEqual(powerTitle(p), ['More power needed', true]);
+  const charging = { ...p, stored: 0, batteriesShort: false, batteriesCharging: true };
+  for (const unpowered of [0, 9]) {
+    const now = { ...charging, unpowered };
+    assert.deepEqual(powerTitle(now), ['Batteries are charging', unpowered > 0]);
+    assert.match(powerAdvice(now), /Batteries fill when .* There is nothing to build\./);
+    assert.doesNotMatch(powerAdvice(now), /Build/);
+  }
 });
 
 test('a click on a plant shows its card, and the sim answers for it', async () => {
