@@ -113,7 +113,8 @@ fn someone_who_lives_over_their_shop_goes_to_work_without_a_trip_outside() {
         w.tick();
         let i = c as usize;
         let at_work = w.citizens.activity[i] == crate::citizen::Activity::Work;
-        if at_work {
+        // Out for lunch is another matter.
+        if at_work && !w.on_break(c) {
             worked = true;
             assert_eq!(w.citizens.location[i], home);
             assert!(w.citizens.destination[i].is_none(), "nowhere to go");

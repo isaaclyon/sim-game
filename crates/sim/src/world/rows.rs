@@ -105,10 +105,12 @@ impl World {
         for b in blocks {
             let now = healed.as_ref().unwrap_or(&self.lots);
             let mut lots = now.clone();
+            // The last vacancy: nothing of how the block was cut around its buildings stays.
             let site = (&self.zones, &self.land, self.cfg.seed);
-            let gone = |l| taken(l).is_none();
-            let renewed =
-                super::zoning::renew_vacant(&mut lots, &self.blocks, b, site, |l| !gone(l));
+            let empty = super::zoning::renew_vacant(&mut lots, &self.blocks, b, site, false, |l| {
+                taken(l).is_some()
+            })
+            .is_some();
             let changed = super::zoning::recut(
                 &mut lots,
                 &self.blocks,
@@ -119,17 +121,7 @@ impl World {
                 Some(&taken),
             );
             let same = |&l: &LotId| lots.active[l as usize] && lots.parcel(l) == now.parcel(l);
-            // Last vacancy: even equal coverage can leave a clipped house lot in place
-            // of several shops. Check only the affected block, not the whole city.
-            let empty = || {
-                now.active_in(|r| crate::block::contains_rect(self.blocks.rect(b), r, 0.5))
-                    .into_iter()
-                    .all(|l| taken(l).is_none())
-            };
-            if (changed || renewed)
-                && (held(&lots) > held(now) || empty())
-                && stand.iter().all(same)
-            {
+            if (empty || changed && held(&lots) > held(now)) && stand.iter().all(same) {
                 healed = Some(lots);
             }
         }

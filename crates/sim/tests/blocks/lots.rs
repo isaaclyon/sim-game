@@ -172,10 +172,10 @@ fn lots_from_facing_roads_meet_on_one_line_without_slivers() {
     assert_eq!(unlotted(&w), 0, "every zoned cell has a lot");
 }
 
-/// A perfect commercial lattice: every block is cut the same way, into rectangles facing
-/// two of its sides, with no alleys.
+/// A perfect commercial lattice: every block is cut into rectangles with no alleys, but not
+/// each the same way (ADR 0090).
 #[test]
-fn a_perfect_commercial_grid_cuts_every_block_the_same_way() {
+fn a_perfect_commercial_grid_cuts_blocks_in_many_ways() {
     let cfg = Config::default();
     let spacing = cfg.grid_spacing;
     let n = 5;
@@ -228,8 +228,8 @@ fn a_perfect_commercial_grid_cuts_every_block_the_same_way() {
     for b in &mut blocks {
         b.sort();
     }
-    assert_eq!(blocks[0].len(), 14, "7 lots on each of two sides");
-    for (i, b) in blocks.iter().enumerate() {
-        assert_eq!(b, &blocks[0], "block {i} is cut differently from block 0");
-    }
+    assert!(blocks.iter().all(|b| (12..=22).contains(&b.len())));
+    blocks.sort();
+    blocks.dedup();
+    assert!(blocks.len() > 14, "{} of 16 blocks differ", blocks.len());
 }

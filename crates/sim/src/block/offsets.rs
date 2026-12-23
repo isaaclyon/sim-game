@@ -1,7 +1,7 @@
 //! How far back from each road side its lots reach, and where they divide along it.
 
 use super::layout::Stretch;
-use super::{Blocks, LOT_REACH, LOT_WIDTH, ROAD_HALF_WIDTH, cross, left_of, sub, unit};
+use super::{Blocks, LOT_WIDTH, ROAD_HALF_WIDTH, cross, left_of, sub, unit};
 use crate::geometry::{Point, dist, lerp, project};
 use crate::poly::{self, Ring};
 use crate::rng::mix;
@@ -47,7 +47,7 @@ impl Blocks {
     /// Offsets back from `lane`'s side of its road: `(arc, point, unit direction, depth)` at
     /// the road's ends, its samples, `marks` and every `BACK_STEP` between, in order
     /// along the road. Each goes back as far as its land is nearer this road than any other
-    /// (so lots from facing roads meet on one line), at most `LOT_REACH` from its road, and
+    /// (so lots from facing roads meet on one line), at most `most` metres from its road, and
     /// stops where it first crosses another offset of the same side, so lots on curves come
     /// to a point instead of folding over each other.
     pub(super) fn offsets(
@@ -56,6 +56,7 @@ impl Blocks {
         roads: &[RoadId],
         marks: &[f32],
         flanks: &[LaneId],
+        most: f32,
     ) -> Vec<(f32, Point, Point, f32)> {
         let road = lane / 2;
         let left = lane.is_multiple_of(2);
@@ -111,7 +112,7 @@ impl Blocks {
             .map(|(s, p, m)| {
                 let m_len = m.0.hypot(m.1);
                 let u = (m.0 / m_len, m.1 / m_len);
-                let reach = LOT_REACH * m_len;
+                let reach = most * m_len;
                 (s, p, u, self.nearer(roads, p, u, 1.0 / m_len).min(reach))
             })
             .collect();

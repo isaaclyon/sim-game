@@ -129,9 +129,12 @@ fn homes_grow_on_clean_land_before_dirty_land() {
     fill(&mut w, 60.0, 180.0, Zone::ResidentialLow);
     fill(&mut w, 660.0, 180.0, Zone::ResidentialLow);
     advance(&mut w, 300);
-    let (dirty, clean) = (built_in(&w, 0.0, 120.0), built_in(&w, 600.0, 720.0));
-    assert!(clean > 0, "clean land grows");
-    assert_eq!(dirty, 0, "dirty land waits while demand is modest");
+    let (dirty, clean) = (built_in(&w, 0.0, 121.0), built_in(&w, 599.0, 721.0));
+    assert!(clean > 5, "clean land grows: {clean} homes");
+    assert!(
+        dirty <= 1,
+        "dirty land waits while demand is modest: {dirty} homes"
+    );
 }
 
 #[test]

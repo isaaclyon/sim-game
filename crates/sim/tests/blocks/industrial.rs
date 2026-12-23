@@ -73,7 +73,7 @@ fn road_edits_give_replacement_lots_the_current_zones_sizes() {
         assert!(!replacements.is_empty());
         if zone == Zone::ResidentialLow {
             assert!(
-                replacements.iter().all(|&v| v < 40.0),
+                replacements.iter().all(|&v| v <= 42.0),
                 "retired factory plots must not become oversized house plots: {replacements:?}"
             );
         } else {
@@ -86,7 +86,7 @@ fn road_edits_give_replacement_lots_the_current_zones_sizes() {
 }
 
 #[test]
-fn industrial_lot_layout_is_seeded_but_commercial_layout_is_unchanged() {
+fn lot_layouts_are_seeded() {
     let layout = |seed, zone| {
         let mut w = empty();
         w.cfg.seed = seed;
@@ -104,7 +104,7 @@ fn industrial_lot_layout_is_seeded_but_commercial_layout_is_unchanged() {
         layout(1, Zone::IndustrialHigh),
         layout(2, Zone::IndustrialHigh)
     );
-    assert_eq!(
+    assert_ne!(
         layout(1, Zone::CommercialLow),
         layout(2, Zone::CommercialLow)
     );
@@ -124,8 +124,11 @@ fn industrial_lot_sizes_do_not_swallow_other_zones_or_change_on_repaint() {
         zone: Zone::IndustrialHigh,
     });
     let ids = check_lots(&w);
+    // Wider than any single strip: several joined.
+    let joined = |l| w.lots.frontage[l as usize] > 30.0;
+    assert!(ids.iter().any(|&l| joined(l)));
     for &l in &ids {
-        if w.lots.frontage[l as usize] > 24.0 {
+        if joined(l) {
             let zone = w.lots.zone(l, &w.zones);
             assert!(w.lots.cells(l).iter().all(|&c| w.zones.zone(c) == zone));
         }

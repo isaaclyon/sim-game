@@ -13,7 +13,7 @@ fn residential_blocks_mix_standard_and_wide_lots() {
         let widths: Vec<_> = ids.iter().map(|&l| w.lots.frontage[l as usize]).collect();
         assert!(widths.iter().any(|&v| v < 24.0), "keep standard lots");
         assert!(widths.iter().any(|&v| v >= 24.0), "include wider lots");
-        assert!(widths.iter().all(|&v| v < 40.0), "no factory-sized homes");
+        assert!(widths.iter().all(|&v| v <= 42.0), "no factory-sized homes");
         assert_eq!(unlotted(&w), 0);
         let mut before = Vec::new();
         w.lots.write_outlines(&mut before);

@@ -3,9 +3,10 @@
 use std::collections::BTreeSet;
 
 use super::grouping;
+use super::layout::MIN_STRIP;
 use super::{
-    Blocks, LotPlan, MAX_GAP_AREA, MIN_LOT_AREA, ROAD_HALF_WIDTH, Rect, contains_rect, cross,
-    intersects, left_of, sub, unit,
+    Blocks, LOT_REACH, LotPlan, MAX_GAP_AREA, MIN_LOT_AREA, ROAD_HALF_WIDTH, Rect, contains_rect,
+    cross, intersects, left_of, sub, unit,
 };
 use crate::geometry::Point;
 use crate::land::Land;
@@ -97,6 +98,50 @@ fn despike(mut ring: Vec<Point>) -> Vec<Point> {
         }
     }
     ring
+}
+
+/// The dry end of a strip of road `span` whose middle is over the river, to the metre.
+fn dry_part(span: (f32, f32), dry: impl Fn(f32) -> bool) -> Option<(f32, f32)> {
+    let steps = (span.1 - span.0) as u32;
+    let run = |from: f32, way: f32| {
+        let n = (0..=steps).take_while(|&k| dry(from + way * k as f32));
+        n.last().unwrap_or(0) as f32
+    };
+    let (start, end) = (run(span.0, 1.0), run(span.1, -1.0));
+    let part = if start >= end {
+        (span.0, span.0 + start)
+    } else {
+        (span.1 - end, span.1)
+    };
+    (part.1 > part.0).then_some(part)
+}
+
+/// A cut lot's outline: `ring` without spikes, never crossing itself.
+fn tidy(ring: &Ring) -> Ring {
+    /// Edges this short, metres, can hide the tip of a long thin tail from `despike`.
+    const SPECK: f32 = 0.1;
+    /// Cosine of the sharpest corner left alone, about 4°.
+    const NEEDLE_COS: f32 = 0.998;
+    let mut outline = despike(ring.iter().map(|&q| poly::to_point(q)).collect());
+    let n = outline.len();
+    let needle = (0..n).any(|i| {
+        let (a, b) = (
+            unit(sub(outline[(i + n - 1) % n], outline[i])),
+            unit(sub(outline[(i + 1) % n], outline[i])),
+        );
+        a.0 * b.0 + a.1 * b.1 > NEEDLE_COS
+    });
+    let mut parts = poly::union(&[poly::ring(outline.iter().copied())], &[]);
+    if needle || parts.len() > 1 {
+        outline.dedup_by(|b, a| (b.0 - a.0).hypot(b.1 - a.1) < SPECK);
+        outline = despike(outline);
+        parts = poly::union(&[poly::ring(outline.iter().copied())], &[]);
+    }
+    if parts.len() > 1 {
+        parts.sort_by(|a, b| poly::area(&b[0]).total_cmp(&poly::area(&a[0])));
+        return parts.swap_remove(0).swap_remove(0);
+    }
+    poly::ring(outline)
 }
 
 /// How many of `ids` are strips joined together, or parts of one.
@@ -194,6 +239,13 @@ impl Blocks {
             r.dedup();
             r
         };
+        // The widest four-sided blocks leave a strip a few metres wide down the middle that is out
+        // of reach, too narrow to be the block's interior.
+        let reach = if flanks.is_empty() || even {
+            LOT_REACH
+        } else {
+            LOT_REACH + ROAD_HALF_WIDTH
+        };
         let stretches = if even {
             self.even_stretches(&lanes, &flanks)
         } else {
@@ -201,6 +253,7 @@ impl Blocks {
         };
         let mut lots: Vec<Piece> = Vec::new();
         let mut slivers: Vec<Piece> = Vec::new();
+        let mut bank: Vec<Ring> = Vec::new();
         for on_lane in stretches.chunk_by(|a, b| a.lane == b.lane) {
             let lane = on_lane[0].lane;
             let road = lane / 2;
@@ -213,12 +266,21 @@ impl Blocks {
             let offsets = if on_lane.iter().all(|s| s.land.is_some()) {
                 Vec::new()
             } else {
-                self.offsets(lane, &rivals, &marks, &flanks)
+                self.offsets(lane, &rivals, &marks, &flanks, reach)
             };
             for s in on_lane {
-                // Nothing fronts a bridge (ADR 0074).
-                let (front, _) = self.point_at(road, (s.span.0 + s.span.1) / 2.0);
-                if ground.needs_bridge(front) {
+                // Nothing fronts a bridge (ADR 0074): a strip at the bank is cut off there.
+                let dry = |s: f32| !ground.needs_bridge(self.point_at(road, s).0);
+                let mut span = s.span;
+                let mut fronts = dry((span.0 + span.1) / 2.0);
+                if !fronts && !even {
+                    if let Some(bank) = dry_part(span, dry) {
+                        fronts = bank.1 - bank.0 >= MIN_STRIP;
+                        span = bank;
+                    } else {
+                        continue;
+                    }
+                } else if !fronts {
                     continue;
                 }
                 let ribbon = match &s.land {
@@ -245,14 +307,16 @@ impl Blocks {
                     let piece = Piece {
                         road,
                         left: lane.is_multiple_of(2),
-                        span: s.span,
+                        span,
                         ring,
                         rect,
                         cells: Vec::new(),
                         part: s.part,
                         roll: s.roll,
                     };
-                    if big {
+                    if !fronts {
+                        bank.push(piece.ring);
+                    } else if big {
                         lots.push(piece);
                     } else {
                         slivers.push(piece);
@@ -274,6 +338,10 @@ impl Blocks {
                 lots.push(slivers.remove(big));
             }
         }
+        // Too little street at the bank for a lot: the land goes with a neighbour's, if any.
+        for ring in &bank {
+            join(&mut lots, ring);
+        }
         // Gaps the lots leave, such as inside curves, join a lot too unless they are big
         // enough to be the block's interior.
         let all: Vec<Ring> = lots.iter().map(|p| p.ring.clone()).collect();
@@ -284,13 +352,13 @@ impl Blocks {
         }
         let mut claimed = BTreeSet::new();
         for p in &mut lots {
-            let outline = despike(p.ring.iter().map(|&q| poly::to_point(q)).collect());
+            p.ring = tidy(&p.ring);
+            let outline: Vec<Point> = p.ring.iter().map(|&q| poly::to_point(q)).collect();
             p.cells = grid
                 .cells_in(p.rect)
                 .filter(|&c| poly::contains(&outline, grid.centre(c)) && claimed.insert(c))
                 .collect();
             p.cells.sort_unstable();
-            p.ring = poly::ring(outline);
         }
         lots
     }

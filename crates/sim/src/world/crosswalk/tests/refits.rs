@@ -56,8 +56,8 @@ fn sweep(w: &World, x: f32, y: f32) {
 #[test]
 fn edits_before_during_and_after_a_crossing_reload() {
     let mut w = walking_town();
-    let (mut approaching, mut crossing) = (false, false);
-    for _ in 0..2995 {
+    let (mut approaching, mut crossing, mut past) = (false, false, false);
+    for _ in 0..12_000 {
         w.tick();
         if !approaching && let Some(&id) = w.crosswalks.walks.keys().next() {
             let road = w.agents.lane[id as usize] / 2;
@@ -70,11 +70,23 @@ fn edits_before_during_and_after_a_crossing_reload() {
             crossing = true;
             sweep(&w, s.on.0, s.on.1);
         }
+        // Splitting a road some walker took in reverse and has left again used to leave the save
+        // with a stale, out-of-bounds leg.
+        if !past {
+            let left = |s: &&Site| {
+                (0..w.agents.path.len()).any(|a| {
+                    w.agents.path_idx[a] > 0
+                        && (w.agents.path[a].first()).is_some_and(|&l| l == 2 * s.road + 1)
+                })
+            };
+            if let Some(s) = w.crosswalks.sites.iter().find(left) {
+                past = true;
+                sweep(&w, s.on.0, s.on.1);
+            }
+        }
+        if approaching && crossing && past {
+            return;
+        }
     }
-    assert!(approaching && crossing);
-    // Seed 24, tick 2995: walker 0 took reverse lane 57 past (180,360). Splitting
-    // it at (210,360) used to leave the save with a stale, out-of-bounds leg.
-    assert_eq!(w.agents.path[0][0], 57);
-    assert!(w.agents.path_idx[0] > 0);
-    sweep(&w, 180., 360.);
+    panic!("approaching {approaching}, crossing {crossing}, past {past}");
 }

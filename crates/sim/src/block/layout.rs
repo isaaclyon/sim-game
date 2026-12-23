@@ -32,7 +32,7 @@ const JITTER: f32 = 0.08;
 const MIN_BETWEEN: f32 = 24.0;
 const MIN_END: f32 = 15.0;
 /// No strip is narrower where its street has room: more than any townhouse lot (ADR 0076).
-const MIN_STRIP: f32 = 12.5;
+pub(super) const MIN_STRIP: f32 = 12.5;
 /// Where strips on the outside of a corner or a bend would be drawn narrower than this share of
 /// what they were meant to be, there is one fewer.
 const LEAST_SCALE: f32 = 0.8;

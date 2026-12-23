@@ -110,14 +110,14 @@ impl World {
             return;
         }
         self.refresh_blocks();
+        // Empty blocks cut before blocks varied (ADR 0090) are cut afresh.
         let mut renewed = false;
         if retire {
-            for b in 0..self.blocks.len() {
-                if scope.has(self.blocks.rect(b)) {
-                    let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
-                    let site = (&self.zones, &self.land, self.cfg.seed);
-                    renewed |= renew_vacant(&mut self.lots, &self.blocks, b, site, taken);
-                }
+            let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
+            let site = (&self.zones, &self.land, self.cfg.seed);
+            for b in (0..self.blocks.len()).filter(|&b| scope.has(self.blocks.rect(b))) {
+                renewed |= renew_vacant(&mut self.lots, &self.blocks, b, site, true, taken)
+                    .unwrap_or(false);
             }
         }
         let built = self.buildings.clear_of(&self.roads);
@@ -156,29 +156,43 @@ impl World {
     }
 }
 
-/// Retires the lots of block `b` if they date from before blocks varied (ADR 0090) and nothing
-/// stands on any, so the block is cut afresh.
+/// If nothing stands in block `b`, retires its lots that a fresh cut would not make, for `recut`
+/// to replace. The others stay, with what they remember. None if something stands, or
+/// `only_even` is set and the block was not cut before blocks varied (ADR 0090).
 pub(super) fn renew_vacant(
     lots: &mut Lots,
     blocks: &Blocks,
     b: usize,
-    (zones, land, seed): (&crate::zone::ZoneGrid, &crate::land::Land, u64),
+    site: (&crate::zone::ZoneGrid, &crate::land::Land, u64),
+    only_even: bool,
     taken: impl Fn(LotId) -> bool,
-) -> bool {
+) -> Option<bool> {
+    let (zones, land, seed) = site;
     let own: BTreeSet<LotId> = (blocks.cells(b, zones).iter())
         .filter_map(|c| lots.owner(c.index))
         .collect();
-    let site = CutSite {
+    if own.is_empty() || own.iter().any(|&l| taken(l)) {
+        return None;
+    }
+    let cut_site = |lots| CutSite {
         zones,
         land,
         lots,
         seed,
     };
-    if own.is_empty() || own.iter().any(|&l| taken(l)) || !blocks.is_even(b, site) {
-        return false;
+    if only_even && !blocks.is_even(b, cut_site(&*lots)) {
+        return None;
     }
-    own.into_iter().for_each(|l| lots.retire(l));
-    true
+    let mut bare = lots.clone();
+    own.iter().for_each(|&l| bare.retire(l));
+    let fresh = blocks.cut(b, cut_site(&bare));
+    let stay: BTreeSet<LotId> = fresh.iter().filter_map(|p| lots.matching(p)).collect();
+    let mut changed = false;
+    for &l in own.difference(&stay) {
+        lots.retire(l);
+        changed = true;
+    }
+    Some(changed)
 }
 
 /// Lots facing a road that was `split`, or joined again, move to the piece in front of them.
