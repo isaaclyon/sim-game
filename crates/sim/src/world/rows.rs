@@ -13,7 +13,7 @@ const NARROW: f32 = 11.9;
 
 impl World {
     /// Called when `lot` is due to build. True if it has gone, for new lots in its place, or
-    /// has to wait for neighbours that are still closing before they can.
+    /// has to wait because townhouses still hold the narrow lots of its strip.
     pub(super) fn lot_waits_for_shape(&mut self, lot: LotId, zone: Zone) -> bool {
         let narrow = self.lots.frontage[lot as usize] < NARROW;
         if narrow == (zone == Zone::Townhouse) {
@@ -31,9 +31,6 @@ impl World {
             // One of several houses in its strip: the strip is cut whole once all are gone.
             let [strip] = &strips[..] else { return false };
             let zoned = |&&c: &&u32| self.zones.zone(c) != Zone::None;
-            if strip.row || 2 * strip.cells.iter().filter(zoned).count() < strip.cells.len() {
-                return false;
-            }
             let mut row: Vec<LotId> = (strip.cells.iter())
                 .filter_map(|&c| self.lots.owner(c))
                 .collect();
@@ -42,18 +39,15 @@ impl World {
             if row.len() < 2 {
                 return false;
             }
-            for &l in &row {
-                let standing = self.buildings.on_lot(l);
-                if standing.is_some_and(|b| !self.building_closing(b)) {
-                    // A house that stays keeps its strip in narrow lots.
-                    return false;
-                }
-                if standing.is_some() || self.fire.ruined(l) {
-                    let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
-                    self.buildings
-                        .defer(lot, zone, tick, dt, seed, Wait::Demand);
-                    return true;
-                }
+            // A house that stays keeps its strip in narrow lots, and so does a strip still
+            // mostly painted for houses. Anything else would be one window wide there.
+            let mostly_bare = 2 * strip.cells.iter().filter(zoned).count() < strip.cells.len();
+            let taken = |&l: &LotId| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
+            if strip.row || mostly_bare || row.iter().any(taken) {
+                let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
+                self.buildings
+                    .defer(lot, zone, tick, dt, seed, Wait::Demand);
+                return true;
             }
             row
         } else {

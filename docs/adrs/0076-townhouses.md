@@ -20,11 +20,15 @@ owner asked for brownstones: narrow houses, wall to wall along the street.
 - **Lots are cut again when their use changes.** Only townhouses want narrow lots. Once land is empty and
   due to build, lots that do not suit their zone are replaced by ones that do. Standing buildings keep
   their lots, and a strip keeps its narrow lots while any house in it stands.
+  Nothing but a townhouse builds on such a lot: it would be a tower one window wide. So painting part of a
+  row for another use leaves up to one strip of it empty.
 - **Three or four floors.** Three are one home. Four are two homes of two floors. A person has 30 m².
 - **No piped water**, like houses. Power is one unit a person, like every home.
-- **They want good land.** Clean, empty land is worth 128 of 255, and that is enough for houses and
-  apartments. Townhouses ask for 166, which takes shops, a school or trees nearby. On poorer land they
-  wait for more demand, so houses and apartments fill first there.
+- **They fill last on dull land.** Clean, empty land is worth 128 of 255, and that is enough for houses and
+  apartments. Townhouses wait there for 8 people more of demand, falling to none at 166, which takes
+  shops, a school or trees nearby. It stays under 10, the demand at which the page says the town wants
+  homes. A first version waited for 34, and a town could ask for homes for good while painted
+  townhouse lots stood empty.
 - **They wait for the town era**, like dense zones, so a village stays houses.
 - **They share the homes demand** with the other home zones. The paint decides what grows where.
 - **The save layout is unchanged** (version 20). Existing cities have no such zone and play on as they
@@ -55,6 +59,11 @@ A town of 8 by 8 blocks after 12 days with real demand, mean of four seeds:
 | Balance gained | $5.18M | $5.21M | $5.00M | $2.29M |
 | Water asked for | 19,402 | 18,180 | 18,230 | 6,110 |
 | Homes with a shop in reach | 100% | 100% | 100% | 100% |
+
+The table is from the first version, which asked for more demand on dull land (above). A smaller town with
+five blocks of homes, light industry and coal power, 48,000 ticks, three seeds: 372 to 398 people live in
+townhouses there without shops and 599 to 663 with one block of them, against 119 to 153 in houses. Homes demand
+ends under 10 each time, so the page does not ask for more.
 
 Between the first three columns, differences are no larger than those between seeds. The same town with
 only houses holds about 1,150 people, is happier (64) and slowly loses money.

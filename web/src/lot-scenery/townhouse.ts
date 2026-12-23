@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { type Building, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { depthBehind } from '../building-kit/parts.ts';
-import { along, clip, edge, type Pt } from '../building-kit/polygon.ts';
+import { along, clip, edge, obb, type Pt } from '../building-kit/polygon.ts';
+import { roofed, roofPlanes } from '../building-kit/roof.ts';
 import { STOOP, STOOP_WIDTH, stoopAt } from '../building-kit/townhouses.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { behindPavement } from './boundary.ts';
@@ -17,6 +18,9 @@ const paving = new THREE.Color(0xc3b8a6);
 const flags = new THREE.Color(0xb4a996);
 const iron = new THREE.Color(0x33373a);
 const timber = new THREE.Color(0x9b7f5c);
+/** Sheds: darker than the fence they stand by, under a roof that shows from above. */
+const shed = new THREE.Color(0x7d6a55);
+const shingles = new THREE.Color(0x8d8f8c);
 const board = new THREE.Color(0xa88c68);
 const soil = new THREE.Color(0x76644c);
 const greens = [0x56794d, 0x668a55, 0x4c7049];
@@ -120,8 +124,7 @@ export function townhouseGeometry(
     const c = rectangle(rear, rear.L * 0.3, deep - 1.9, 2, 1.7);
     if (rand() < 0.35)
       place(c, () => {
-        mb.prism(c, 0, 2, timber, true);
-        mb.prism(rectangle(rear, rear.L * 0.3, deep - 1.9, 2.3, 2), 2, 2.12, iron, true);
+        roofed(mb, c, 0, roofPlanes('gable', obb(c), 1.8, 30), shed, shingles, 0.15);
       });
   }
   for (let out = 6; out < deep - 1.5; out += 4 + 4 * rand()) {

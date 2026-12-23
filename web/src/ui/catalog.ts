@@ -301,7 +301,7 @@ export const CATEGORIES: Category[] = [
         'Townhouses',
         Zone.Townhouse,
         'Z twice',
-        `Narrow houses side by side along the street.\n+ A block has room for five times as many people as houses, with no piped water\n− Want good land, near shops, schools or trees`,
+        `Narrow houses side by side along the street.\n+ A block has room for five times as many people as houses, with no piped water\n− Fill in last on land with no shops, schools or trees nearby`,
       ),
       zone(
         'Homes',
@@ -309,7 +309,7 @@ export const CATEGORIES: Category[] = [
         'Apartments',
         Zone.ResidentialHigh,
         'Z 3 times',
-        `Flats on four to eight floors.\n+ A block houses nine times as many people as townhouses\n− Need piped water and far more power`,
+        `Flats on four to eight floors.\n+ A block has room for nine times as many people as townhouses\n− Need piped water and far more power`,
       ),
       zone(
         'Shops',

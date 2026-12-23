@@ -33,8 +33,12 @@ const COAL_NOISE: f32 = 1.0;
 /// to 0 for clean land with nothing nearby, and for anything better. Industry ignores land value.
 const RESIDENTIAL_LAND_PEOPLE: i32 = 150;
 const COMMERCIAL_LAND_PEOPLE: i32 = 30;
-/// Land value, `0..=255`, from which townhouses need no more demand than anything else.
+/// Land value, `0..=255`, from which townhouses need no more demand than anything else, and the
+/// people they wait for on clean land with nothing nearby. That is below the demand at which the
+/// page says the town wants homes (`WANTED` in `figures.ts`), or it would ask for homes that
+/// never come.
 const TOWNHOUSE_LAND: i32 = 166;
+const TOWNHOUSE_PEOPLE: i32 = 8;
 
 impl World {
     /// Air, ground, noise and land value at `(x, y)`, or `None` off the grid. Read-only.
@@ -204,8 +208,7 @@ impl World {
 
     /// Demand a due lot's use needs before it builds: 0 on clean land, more as land value
     /// falls below that (ADR 0037, 0060). Mean land value over the lot's zone cells.
-    /// Townhouses ask for better land than clean and empty: shops, a school or trees nearby
-    /// (ADR 0076).
+    /// Townhouses fill last on land with no shops, school or trees nearby (ADR 0076).
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
             Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed => {
@@ -214,12 +217,14 @@ impl World {
             Zone::CommercialLow | Zone::CommercialHigh | Zone::Office => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };
-        let base = if zone == Zone::Townhouse {
-            TOWNHOUSE_LAND
+        let (base, land) = (i32::from(LAND_BASE_BYTE), i32::from(self.lot_land(lot)));
+        let dull = if zone == Zone::Townhouse {
+            let better = TOWNHOUSE_LAND - base;
+            (TOWNHOUSE_LAND - land).clamp(0, better) * TOWNHOUSE_PEOPLE / better
         } else {
-            i32::from(LAND_BASE_BYTE)
+            0
         };
-        (base - i32::from(self.lot_land(lot))).max(0) * people / base
+        (base - land).max(0) * people / base + dull
     }
 
     /// Mean land value over `lot`'s cells, `0..=255`.

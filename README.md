@@ -105,7 +105,7 @@ pitched roofs, and occasional attached pairs. Most shops keep side gaps and rear
 Stores are one or two floors along the street with a yard behind.
 Townhouses ([ADR 0076](docs/adrs/0076-townhouses.md)) stand wall to wall in rows, three or four floors
 high, each on its own narrow lot with a stoop, a railed front area and a back garden. They come with the
-town, need no piped water and wait for good land: near shops, a school or trees.
+town, need no piped water and fill in last where no shops, school or trees are near.
 Apartments and offices follow lot shapes and share side walls
 ([ADR 0031](docs/adrs/0031-small-low-density-shops.md)). Newly zoned industrial land mixes small workshop lots, wider
 warehouses and occasional factory-sized sites, with varied hall sizes, heights, yards and roof

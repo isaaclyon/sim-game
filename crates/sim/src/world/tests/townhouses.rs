@@ -169,6 +169,35 @@ fn repainting_cuts_the_land_again_once_the_buildings_have_gone() {
     assert!(standing(&w).len() >= 6);
 }
 
+/// A strip half in townhouses keeps its narrow lots, which would make a tower one window wide.
+#[test]
+fn nothing_else_builds_on_lots_one_house_wide() {
+    for zone in [
+        Zone::ResidentialHigh,
+        Zone::ResidentialLow,
+        Zone::CommercialLow,
+    ] {
+        let mut w = block();
+        fill(&mut w, Zone::Townhouse);
+        run(&mut w, 1_500);
+        assert!(w.apply(Command::PaintZone {
+            ax: 0.0,
+            ay: 0.0,
+            bx: 53.0,
+            by: 120.0,
+            zone
+        }));
+        run(&mut w, 12_000);
+        let b = &w.buildings;
+        let of = |z| (standing(&w).into_iter()).filter(move |&i| b.zone[i as usize] == z);
+        let front = |i: u32| w.lots.frontage[b.lot[i as usize] as usize];
+        let slabs: Vec<f32> = of(zone).map(front).filter(|&f| f < 9.0).collect();
+        assert!(slabs.is_empty(), "{zone:?} {slabs:?}");
+        assert!(of(zone).count() >= 2, "the rest of the land is used");
+        assert!(of(Zone::Townhouse).count() >= 12);
+    }
+}
+
 #[test]
 fn painting_back_before_they_leave_keeps_the_row() {
     let mut w = block();
@@ -250,7 +279,8 @@ fn they_want_better_land_than_houses_do() {
     run(&mut w, 1_500);
     assert_eq!(wanted(&w, Zone::ResidentialLow), (0, 0));
     let (_, plain) = wanted(&w, Zone::Townhouse);
-    assert!((20..60).contains(&plain), "{plain} people");
+    // Fewer than the 10 from which the page says the town wants homes.
+    assert!((5..10).contains(&plain), "{plain} people");
     // Shops on the next block and trees along the street settle it.
     assert!(w.apply(Command::FillBlock {
         x: 180.0,
