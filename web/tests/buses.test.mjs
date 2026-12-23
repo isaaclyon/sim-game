@@ -43,6 +43,7 @@ test('a line is drawn, run, given buses and taken away through the worker', asyn
 
   await w.send({ type: 'inspectStop', x, y, selection: 1 });
   const { line } = last(w, 'line');
+  assert.equal(line.looping, true);
   assert.deepEqual([line.line, line.stops, line.runs, line.budget.units], [0, 2, true, 2]);
   await w.send({ type: 'setUnits', x: line.at[0], y: line.at[1], units: 4 });
   assert.equal(last(w, 'line').line.budget.units, 4, 'answered at once while paused');
@@ -92,7 +93,7 @@ test('the tool adds stop after stop to one line until Esc ends it', async () => 
   const { t, over, hint } = await drawing();
   assert.equal(t.previews.findLast((p) => p.type === 'busView').on, true, 'lines show');
   over(10, 20);
-  assert.match(hint(), /^Click beside a road to start a line/);
+  assert.match(hint(), /^Click beside a road to start a loop/);
   assert.match(t.elements['strip-current'].textContent, /\$500 a stop, \$180 an hour a line/);
   t.click(10, 20);
   assert.deepEqual({ ...last(t, 'placeStop') }, { type: 'placeStop', line: null, x: 10, y: 20 });
@@ -126,6 +127,7 @@ const line = {
   budget: { units: 2, min: 1, max: 6, upkeep: 180, unitUpkeep: 90, jobs: 0 },
   stops: 5,
   runs: true,
+  looping: true,
   round: 62.4,
   every: 31.2,
   waiting: 12,
@@ -145,6 +147,7 @@ test('a stop shows its line on the card, with buses to give it', async () => {
   const card = t.card();
   assert.match(card, /^Bus line 2$/m);
   assert.match(card, /^31 aboard, 12 waiting$/m);
+  assert.match(card, /^Route: One-way loop$/m);
   assert.match(card, /^A bus every: 31 min$/m);
   assert.match(card, /^Yesterday: 1,310$/m);
   assert.equal(t.previews.findLast((p) => p.type === 'pickedLine').line, 1);

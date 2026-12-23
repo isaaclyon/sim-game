@@ -36,6 +36,8 @@ pub struct LineInfo {
     pub line: LineId,
     pub budget: Budget,
     pub stops: u32,
+    /// Calls in one direction only, including a legacy line guided by vias.
+    pub looping: bool,
     /// Whether buses can go round: it has two stops, and roads joining them both ways.
     pub runs: bool,
     /// Clock minutes a round trip takes, as its buses have fared lately, and between buses.
@@ -216,6 +218,7 @@ impl World {
             },
             stops: stops.len() as u32,
             runs: trip.is_some(),
+            looping: t.is_loop(line),
             at: t.kerb(&self.roads, stops[0]),
             round,
             every: round / units as f32,

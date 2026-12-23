@@ -13,6 +13,8 @@ export interface BusLine {
   /** Its buses. */
   budget: Budget;
   stops: number;
+  /** One call per stop per round; false for older out-and-back service. */
+  looping: boolean;
   /** Whether its buses can go round: two stops, and roads joining them both ways. */
   runs: boolean;
   /** Clock minutes the round trip takes, as its buses have fared lately, and between buses. */
@@ -32,7 +34,7 @@ export const BusLeg = { None: 0, ToStop: 1, Waiting: 2, Aboard: 3 } as const;
 export type BusLeg = (typeof BusLeg)[keyof typeof BusLeg];
 
 export type TransitCommand =
-  /** Adds a stop to the end of `line`, or starts a new line with it (null), beside the nearest
+  /** Adds a stop to the end of `line`, or starts a new loop with it (null), beside the nearest
    * road. `via` adds a pass-through point instead. A stop click resumes its line, or finishes
    * the line in hand if this is its first stop. Answered with
    * `stopPlaced`. */

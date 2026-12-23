@@ -99,6 +99,9 @@ pub struct Transit {
     /// Pass-through points share stop IDs, never queues or calls. Saved after the world.
     #[serde(skip)]
     pub(super) via: Vec<bool>,
+    /// Per line: a one-direction loop even without vias. Saved after the via flags.
+    #[serde(skip)]
+    pub(super) looping: Vec<bool>,
     /// People waiting at each stop, first come first.
     waiting: Vec<Vec<CitizenId>>,
     buses: Vec<Bus>,
@@ -176,11 +179,22 @@ impl Transit {
                 on: self.point(s),
             };
         }
-        super::Record::Stop {
-            line,
-            index,
-            on: self.point(s),
-            front: (self.fx[s as usize], self.fy[s as usize]),
+        let on = self.point(s);
+        let front = (self.fx[s as usize], self.fy[s as usize]);
+        if self.looping[line as usize] {
+            super::Record::LoopStop {
+                line,
+                index,
+                on,
+                front,
+            }
+        } else {
+            super::Record::Stop {
+                line,
+                index,
+                on,
+                front,
+            }
         }
     }
 
@@ -209,6 +223,9 @@ impl Transit {
         }
         let pair = |a: f32, b: f32| u64::from(a.to_bits()) << 32 | u64::from(b.to_bits());
         for (l, stops) in self.lines.iter().enumerate() {
+            if self.looping[l] {
+                mix(u64::MAX - 1);
+            }
             mix(u64::from(self.units[l]) << 32 | stops.len() as u64);
             stops.iter().for_each(|&s| mix(u64::from(s)));
             mix(u64::from(self.boarded[l][0]) << 32 | u64::from(self.boarded[l][1]));
@@ -247,7 +264,7 @@ impl Transit {
     pub(super) fn check(&self, agents: &Agents, citizens: usize) -> Check {
         let (lines, stops) = (self.lines.len(), self.active.len());
         lens(
-            &[self.units.len(), self.boarded.len()],
+            &[self.units.len(), self.boarded.len(), self.looping.len()],
             lines,
             "line fields",
         )?;

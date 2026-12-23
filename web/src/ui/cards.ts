@@ -354,7 +354,10 @@ export function lineCard(l: BusLine): Card {
     : l.stops < 2
       ? 'Needs a second stop before buses run'
       : 'No way for buses between its stops and back';
-  const facts: [string, string][] = [['Stops', fmt(l.stops)]];
+  const facts: [string, string][] = [
+    ['Stops', fmt(l.stops)],
+    ['Route', l.looping ? 'One-way loop' : 'Out and back'],
+  ];
   if (l.runs) facts.push(['Once round', minutes(l.round)], ['A bus every', minutes(l.every)]);
   facts.push(['Got on today', fmt(l.today)], ['Yesterday', fmt(l.yesterday)]);
   return {

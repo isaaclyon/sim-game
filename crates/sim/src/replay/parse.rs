@@ -125,7 +125,12 @@ impl<'a> Line<'a> {
             "stop" => {
                 let [x, y] = self.coords()?;
                 let line = self.number("line")?;
-                Command::PlaceStop { line, x, y }
+                if self.words.clone().next() == Some("loop") {
+                    self.words.next();
+                    Command::StartLoop { line, x, y }
+                } else {
+                    Command::PlaceStop { line, x, y }
+                }
             }
             "class" => {
                 let [x, y] = self.coords()?;

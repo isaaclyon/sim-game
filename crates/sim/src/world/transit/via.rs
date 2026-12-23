@@ -21,6 +21,11 @@ impl Transit {
         line.iter().copied().filter(|&s| !self.via[s as usize])
     }
 
+    pub(super) fn is_loop(&self, line: LineId) -> bool {
+        let l = line as usize;
+        self.looping[l] || self.lines[l].iter().any(|&s| self.via[s as usize])
+    }
+
     /// Rotate past any leading vias left after removing the original first stop.
     pub(super) fn plan(
         &self,
@@ -30,7 +35,7 @@ impl Transit {
     ) -> Option<Loop> {
         let first = self.stations(line).next()?;
         let mut points = self.standing(line);
-        let mut direct = line.iter().any(|&s| self.via[s as usize]);
+        let mut direct = self.is_loop(self.line_of(first));
         if let Some((at, via)) = extra {
             direct |= via;
             points.push((StopId::MAX, at));
@@ -45,7 +50,10 @@ impl Transit {
         let Some(raw) = self.plan(net, line, None) else {
             // A road change elsewhere can isolate a via. Keep serving the stops if possible.
             let stops: Vec<_> = self.stations(line).collect();
-            return round_trip(net, &self.standing(&stops), false);
+            if stops.len() == line.len() {
+                return None;
+            }
+            return round_trip(net, &self.standing(&stops), true);
         };
         if raw.visits.iter().all(|v| !self.via[v.stop as usize]) {
             return Some(raw);

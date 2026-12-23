@@ -77,8 +77,8 @@ export function readPlant(s: Sim, x: number, y: number): Plant | null {
 export function readLine(s: Sim, id: number): BusLine | null {
   const v = s.line_info(id);
   if (!v) return null;
-  const { line, stops, runs, round, every, waiting, aboard, today, yesterday } = v;
-  const counts = { line, stops, runs, round, every, waiting, aboard, today, yesterday };
+  const { line, stops, runs, looping, round, every, waiting, aboard, today, yesterday } = v;
+  const counts = { line, stops, runs, looping, round, every, waiting, aboard, today, yesterday };
   const out: BusLine = { ...counts, budget: readBudget(v.budget), at: [v.x, v.y] };
   v.free();
   return out;

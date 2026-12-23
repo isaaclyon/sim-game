@@ -355,6 +355,10 @@ fn command_text(cmd: &Command) -> String {
             nums("via", &[x, y]);
             s + &format!(" {line}")
         }
+        Command::StartLoop { line, x, y } => {
+            nums("stop", &[x, y]);
+            s + &format!(" {line} loop")
+        }
         Command::PlaceStop { line, x, y } => {
             nums("stop", &[x, y]);
             s + &format!(" {line}")

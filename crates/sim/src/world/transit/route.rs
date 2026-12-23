@@ -363,6 +363,8 @@ fn guided_round(net: &RoadNetwork, points: &[PointOnRoad]) -> Option<Loop> {
 impl Transit {
     /// Works out where stops meet the roads, and every line's round trip.
     pub(super) fn derive(&mut self, net: &RoadNetwork) {
+        // An edit can change both the visits and their order within the same tick.
+        self.live.clear();
         self.at = (0..self.active.len())
             .map(|s| {
                 if !self.active[s] {

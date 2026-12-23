@@ -38,7 +38,11 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             centre,
             front,
         } => (centre, front, kind.half_size()),
-        Record::Road(_) | Record::Line { .. } | Record::Via { .. } | Record::Stop { .. } => {
+        Record::Road(_)
+        | Record::Line { .. }
+        | Record::Via { .. }
+        | Record::LoopStop { .. }
+        | Record::Stop { .. } => {
             return None;
         }
     };
@@ -95,7 +99,9 @@ impl World {
                         .map(Piece::School)
                 }
                 Record::Via { line, index, on } => self.via_like(line, index, on).map(Piece::Stop),
-                Record::Stop { line, on, .. } => self.stop_like(line, on).map(Piece::Stop),
+                Record::LoopStop { line, on, .. } | Record::Stop { line, on, .. } => {
+                    self.stop_like(line, on).map(Piece::Stop)
+                }
             };
             found.push(piece?);
         }
@@ -123,7 +129,9 @@ impl World {
                 (line as usize) < self.transit.lines.len()
                     && (with_roads || crate::world::transit::via_at(net, on).is_some())
             }
-            Record::Stop { line, on, .. } => with_roads || self.stop_stands(net, line, on, &stops),
+            Record::LoopStop { line, on, .. } | Record::Stop { line, on, .. } => {
+                with_roads || self.stop_stands(net, line, on, &stops)
+            }
             Record::Plant { .. }
             | Record::Water { .. }
             | Record::Station { .. }
@@ -154,7 +162,13 @@ impl World {
                     self.add_stop(line, index as usize, on, (0., 0.), true);
                 }
             }
-            Record::Stop {
+            Record::LoopStop {
+                line,
+                index,
+                on,
+                front,
+            }
+            | Record::Stop {
                 line,
                 index,
                 on,
@@ -162,6 +176,7 @@ impl World {
             } => {
                 if self.stop_stands(&self.roads, line, on, &[]) {
                     self.add_stop(line, index as usize, on, front, false);
+                    self.transit.looping[line as usize] = matches!(record, Record::LoopStop { .. });
                 }
             }
             Record::Line { a, b } => {

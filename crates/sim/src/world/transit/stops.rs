@@ -74,9 +74,34 @@ impl World {
         (0..on.len()).filter(|&s| on[s]).map(|s| s as StopId)
     }
 
+    /// The current tool starts loops. Picking up a line never changes its saved mode.
+    pub fn stop_command(&self, line: LineId, x: f32, y: f32) -> crate::Command {
+        if self
+            .transit
+            .lines
+            .get(line as usize)
+            .is_none_or(Vec::is_empty)
+        {
+            crate::Command::StartLoop { line, x, y }
+        } else {
+            crate::Command::PlaceStop { line, x, y }
+        }
+    }
+
     /// Adds a stop to the end of `line`, or starts it with this one. Refused where it does not
     /// fit or when the city cannot pay.
-    pub(in crate::world) fn place_stop(&mut self, line: LineId, x: f32, y: f32) -> bool {
+    pub(in crate::world) fn place_stop(
+        &mut self,
+        line: LineId,
+        x: f32,
+        y: f32,
+        start_loop: bool,
+    ) -> bool {
+        let l = line as usize;
+        let end = self.transit.lines.get(l).map_or(0, Vec::len);
+        if start_loop && end != 0 {
+            return false;
+        }
         let Some(f) = self.stop_spot(line, x, y) else {
             return false;
         };
@@ -84,8 +109,7 @@ impl World {
             return false;
         }
         self.treasury.balance -= STOP_COST;
-        let l = line as usize;
-        let end = self.transit.lines.get(l).map_or(0, Vec::len);
+
         if end == 0 && l < self.transit.units.len() {
             // A line given up and begun again.
             self.transit.units[l] = START_BUSES;
@@ -95,6 +119,9 @@ impl World {
             }
         }
         self.add_stop(line, end, f.on, f.front, false);
+        if end == 0 {
+            self.transit.looping[l] = start_loop;
+        }
         true
     }
 
@@ -110,6 +137,7 @@ impl World {
         let t = &mut self.transit;
         if line as usize == t.lines.len() {
             t.lines.push(Vec::new());
+            t.looping.push(false);
             t.units.push(START_BUSES);
             t.boarded.push([0; 2]);
         }

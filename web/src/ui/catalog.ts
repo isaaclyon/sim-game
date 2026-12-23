@@ -460,7 +460,7 @@ export const CATEGORIES: Category[] = [
         id: 'bus-line',
         group: 'Buses',
         label: 'Bus line',
-        tip: `Click beside a road to start a line. ${BUS_HINT}`,
+        tip: `Click beside a road to start a loop. ${BUS_HINT}`,
         picture: { kind: 'stop' },
         tool: { kind: 'stop' },
       },

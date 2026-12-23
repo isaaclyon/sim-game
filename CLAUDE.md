@@ -188,7 +188,9 @@ report a small bug than wait for a polished one.
   primary and high school open with (ADR 0055).
 - Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
   `via: true` adds a pass-through point instead (`stop x y line` or `via x y line` in logs).
-  At an existing stop take up its line, or finish if it's the first on the line in hand.
+  New lines start with `stop x y line loop` and serve each stop once per round. Older lines
+  keep out-and-back service even when extended, except while they have vias. `BusLine.looping`
+  reports the effective mode. At an existing stop take up its line, or finish if it's the first on the line in hand.
   `stopPlaced` answers with the line (null = refused) and `finished`. `stopPreview` carries a
   closed `[x, y]` outline, `ok`, `affordable`, `joins`, `closes`, `unreachable` and `way`:
   `[x, y]` samples of the proposed round, new leg from `start` to `end` (exclusive) in floats.

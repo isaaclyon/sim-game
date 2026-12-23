@@ -13,6 +13,7 @@ pub struct LineView {
     pub line: u32,
     pub budget: BudgetView,
     pub stops: u32,
+    pub looping: bool,
     pub runs: bool,
     pub round: f32,
     pub every: f32,
@@ -28,7 +29,7 @@ pub struct LineView {
 impl Sim {
     /// Adds a stop to the end of `line`, beside the nearest road. False if refused.
     pub fn place_stop(&mut self, line: u32, x: f32, y: f32) -> bool {
-        self.apply(Command::PlaceStop { line, x, y })
+        self.apply(self.world.stop_command(line, x, y))
     }
 
     pub fn place_via(&mut self, line: u32, x: f32, y: f32) -> bool {
@@ -86,6 +87,7 @@ impl Sim {
             line: l.line,
             budget: l.budget.into(),
             stops: l.stops,
+            looping: l.looping,
             runs: l.runs,
             round: l.round,
             every: l.every,
