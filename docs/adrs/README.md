@@ -92,6 +92,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0084](0084-roads-of-your-own-design.md) | A player's road is a list of lanes the city keeps, and the road names it by number | Accepted; implemented |
 | [0085](0085-roads-keep-off-placed-pieces.md) | Roads keep off placed pieces | Accepted; implemented |
 | [0086](0086-a-building-keeps-a-lot-that-still-fits.md) | A building keeps its lot while the lot still fits between the roads | Accepted; implemented |
+| [0089](0089-a-road-is-a-cross-section.md) | A road is a cross-section whose strips are obeyed, with numbered tracks | Proposed; being built in stages |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

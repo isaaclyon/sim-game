@@ -429,21 +429,32 @@ assigned automatically. Designs are saved with the city.
 1. **Builder screen** ([ADR 0084](adrs/0084-roads-of-your-own-design.md)). “Design a road” on the road
    board arranges lanes within today's widths, at most two each way. Barriers and medians are
    for looks only. Built.
-2. **A third lane in one direction.** Three lanes into town and one out at 3 m each fit today's 12 m.
-   - First, replace the inner/outer flag with a track number. Keep the limit at two.
-     Replays must match. Compare instruction counts on `traffic_bench` at both the default
-     size and `--scale la`. Merge this alone.
-   - Then allow three. Start with lane choice and merging at junctions where three lanes
-     meet two or one.
-
-   Places to check: `MAX_LANES` in `road/design.rs`, `Track` and queues in `traffic.rs`,
-   `inner`, `next_inner` and `came_inner` in `agents.rs`, `junction/track.rs`, `movement.rs`,
-   `driving.rs`, `trips.rs` and `pose.rs`. Changing saved tracks in `persist/tracks.rs` needs
-   a new save version. The `Uses` byte per lane in `road/lanes.rs` has four spare bits.
+2. **Fuller roads**, in the stages below ([ADR 0089](adrs/0089-a-road-is-a-cross-section.md)). Each merges alone.
 3. **Updating built roads.** Editing a design makes a new one and leaves built roads alone. Offer a
    separate, paid update for roads using the old design.
-4. **Wider roads** than today's main road.
-5. **Traffic effects**, such as medians that block turns.
+
+| Stage | The player gets | Watch for |
+|---|---|---|
+| 1 | Nothing: a track number replaces outer and inner, still two at most | Replays match; instruction counts within 1% |
+| 2 | Nothing: one derived cross-section for the sim and the drawing | The same |
+| 3 | Bike lanes between car lanes | Drawing at junctions |
+| 4 | Sidewalks that can be widened | Lots lost on upgrade; save version |
+| 5 | Crowded sidewalks slow people, wide ones help | Commutes in dense towns |
+| 6 | A third lane one way: three in and one out at 3 m fit today's 12 m | Merging where three meet two or one; save version. Risky |
+| 7 | Avenues: roads wider than today's main road | Junctions sized from their arms, short blocks. Risky |
+| 8 | Walkers on a side of the road, who cross in stages | Builds on crosswalks (ADR 0088). Risky |
+| 9 | Barriers that work: side lanes keep to their turns and change only at junctions | Stranded cars. Risky |
+| 10 | Side streets: cars pull up at doors | Blocked queues. Risky |
+| 11 | Turn lanes near junctions, automatic first | Full turn lanes |
+| 12 | Bus lanes and stops inside the road | Needs 8. Risky |
+| 13 | Freeways | Own ADR |
+
+Stages 1, 2, 6, 9, 10 and 11 change the same traffic code, so they go one after another. Split
+`web/src/ui/road-designer.ts` before it grows.
+
+**Owner decisions still open** (recommendations in ADR 0089): whether barriers already built start working,
+whether cars stop at doors on side-street roads, a maximum width of about 30 m, and crowded sidewalks that slow people without
+a hard limit.
 
 ## M5 – A game loop
 
