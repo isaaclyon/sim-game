@@ -84,9 +84,31 @@ impl Zone {
     }
 }
 
+/// What a zoning click or drag picks (ADR 0083).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Pick {
+    /// Whole blocks.
+    Block = 0,
+    /// Every lot facing one street side of a block.
+    Side = 1,
+    /// Single lots, or where none stand yet, the strips they will be cut from.
+    Lot = 2,
+    /// Every cell of the rectangle between the ends of the path, for land no streets enclose.
+    Area = 3,
+}
+
+impl Pick {
+    pub fn from_u8(v: u8) -> Option<Pick> {
+        [Pick::Block, Pick::Side, Pick::Lot, Pick::Area]
+            .get(v as usize)
+            .copied()
+    }
+}
+
 /// A fixed, row-major grid of zone cells. Cell `(c, r)` covers
 /// `[x0 + c * ZONE_CELL, x0 + (c + 1) * ZONE_CELL)` and likewise in y.
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct ZoneGrid {
     pub x0: f32,
     pub y0: f32,

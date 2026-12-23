@@ -3,13 +3,13 @@
 use std::collections::BTreeSet;
 
 use super::World;
-use crate::block::{self, Blocks, Cell, LOT_REACH, MIN_DEEP_CELLS, Rect};
+use crate::block::{self, Blocks, Rect};
 use crate::lot::Lots;
-use crate::road::{RoadClass, RoadId};
+use crate::road::RoadId;
 use crate::zone::Zone;
 
-/// Rounds of alley cuts one zoning command may make; each round can halve a deep block.
-const ALLEY_ROUNDS: u32 = 6;
+mod alleys;
+mod sweep;
 
 /// Which blocks a lot update looks at, by bounding box.
 pub(super) enum Scope<'a> {
@@ -38,7 +38,10 @@ impl World {
         let Some(b) = self.blocks.at((x, y)) else {
             return false;
         };
-        let cells: Vec<u32> = self.dry_cells(b).iter().map(|c| c.index).collect();
+        let cells: Vec<u32> = alleys::dry_cells(&self.blocks, b, &self.zones, &self.land)
+            .iter()
+            .map(|c| c.index)
+            .collect();
         let changed = self.zones.set(&cells, zone);
         if changed.is_empty() {
             return false;
@@ -57,13 +60,6 @@ impl World {
         !changed.is_empty()
     }
 
-    /// Block `b`'s cells out of the river, where nothing can be zoned (ADR 0074).
-    fn dry_cells(&self, b: usize) -> Vec<Cell> {
-        let mut cells = self.blocks.cells(b, &self.zones);
-        cells.retain(|c| !self.land.in_river(c.at));
-        cells
-    }
-
     /// After a zoning command changed cells: alleys for deep blocks, then lots for newly zoned
     /// blocks. `changed` holds the cells whose zone changed, ascending; `rect` bounds them.
     pub(super) fn after_zoning(&mut self, rect: Rect, changed: &[u32]) {
@@ -72,80 +68,35 @@ impl World {
             // Lots across the street from an alley keep their ids; the road they front was
             // only split, so they move to the piece in front of them.
             self.refresh_blocks();
-            for lot in self.lots.active_lots().collect::<Vec<_>>() {
-                let l = lot as usize;
-                if split.contains(&self.lots.road[l])
-                    && let Some(road) = self
-                        .blocks
-                        .road_at((self.lots.front_x[l], self.lots.front_y[l]))
-                {
-                    self.lots.road[l] = road;
-                }
-            }
+            follow_splits(&mut self.lots, &self.blocks, &split);
             self.update_lots(Scope::Inside(&divided), true);
         }
         self.update_lots(Scope::Near(rect), false);
     }
 
-    /// Cuts blocks near `rect` that have enough zoned cells out of a road's reach, some of them
-    /// just changed, with alleys or connector streets; then the pieces, for a few rounds.
-    /// Returns the bounds of the blocks it divided and the roads it split.
+    /// Cuts deep blocks near `rect` open (`alleys::cut`). Returns the bounds of the blocks it
+    /// divided and the roads it split.
     fn add_alleys(&mut self, rect: Rect, changed: &[u32]) -> (Vec<Rect>, Vec<RoadId>) {
-        let mut divided = Vec::new();
+        self.refresh_blocks();
         let mut split = Vec::new();
-        let mut cut: Vec<Rect> = Vec::new();
-        for round in 0..ALLEY_ROUNDS {
-            self.refresh_blocks();
-            let mut plans = Vec::new();
-            for b in 0..self.blocks.len() {
-                let br = self.blocks.rect(b);
-                let eligible = if round == 0 {
-                    block::intersects(br, rect)
-                } else {
-                    cut.iter().any(|&r| block::contains_rect(r, br, 0.5))
-                };
-                if !eligible {
-                    continue;
-                }
-                let cells = self.dry_cells(b);
-                let deep: Vec<u32> = cells
-                    .iter()
-                    .filter(|c| c.dist > LOT_REACH && self.zones.zone(c.index) != Zone::None)
-                    .map(|c| c.index)
-                    .collect();
-                if deep.len() < MIN_DEEP_CELLS
-                    || (round == 0 && !deep.iter().any(|c| changed.binary_search(c).is_ok()))
-                {
-                    continue;
-                }
-                plans.push((br, self.blocks.cuts(b, &cells, &self.zones)));
-            }
-            cut.clear();
-            for (br, options) in plans {
-                for (shape, alley) in options {
-                    let class = if alley {
-                        RoadClass::Alley
-                    } else {
-                        RoadClass::Street
-                    };
-                    if self.add_road(shape, class, &mut split).is_some() {
-                        if round == 0 {
-                            divided.push(br);
-                        }
-                        cut.push(br);
-                        break;
-                    }
-                }
-            }
-            if cut.is_empty() {
-                break;
-            }
-        }
-        if !divided.is_empty() {
+        let junctions = &mut self.junctions;
+        let cuts = alleys::cut(
+            &mut self.roads,
+            &mut self.blocks,
+            &self.zones,
+            &self.land,
+            rect,
+            changed,
+            |road, rest| {
+                junctions.remap_split(road, rest);
+                split.push(road);
+            },
+        );
+        if !cuts.divided.is_empty() {
             self.sync_roads();
             self.remove_cars_using(&split);
         }
-        (divided, split)
+        (cuts.divided, split)
     }
 
     /// Recuts lots in the blocks of `scope` (ADR 0016, ADR 0018). With `retire`, after a road
@@ -226,5 +177,17 @@ impl World {
         self.roads.rebuild_adjacency();
         self.blocks = Blocks::find(&self.roads);
         self.blocks_version = Some(self.roads.version);
+    }
+}
+
+/// Lots facing a road that was `split` move to the piece in front of them.
+fn follow_splits(lots: &mut Lots, blocks: &Blocks, split: &[RoadId]) {
+    for lot in lots.active_lots().collect::<Vec<_>>() {
+        let l = lot as usize;
+        if split.contains(&lots.road[l])
+            && let Some(road) = blocks.road_at((lots.front_x[l], lots.front_y[l]))
+        {
+            lots.road[l] = road;
+        }
     }
 }

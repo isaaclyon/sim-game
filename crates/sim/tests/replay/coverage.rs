@@ -6,13 +6,14 @@ use std::collections::BTreeSet;
 
 use sim::Command;
 use sim::CommandLog;
+use sim::Pick;
 use sim::Zone;
 use sim::power::PlantKind;
 use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 21] = [
+const KINDS: [&str; 22] = [
     "spawn",
     "road",
     "curve",
@@ -34,6 +35,7 @@ const KINDS: [&str; 21] = [
     "stop",
     "via",
     "stop loop",
+    "zone",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -61,6 +63,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceStop { .. } => (18, None),
         Command::PlaceVia { .. } => (19, None),
         Command::StartLoop { .. } => (20, None),
+        Command::ZoneSweep { pick, .. } => (21, Some(format!("pick {pick:?}"))),
     }
 }
 
@@ -72,6 +75,7 @@ fn every_option() -> BTreeSet<String> {
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Zone::from_u8(v).map(|k| format!("{k:?}"))));
+    out.extend(all(&|v| Pick::from_u8(v).map(|k| format!("pick {k:?}"))));
     out.extend(all(&|v| RoadClass::from_u8(v).map(|k| format!("{k:?}"))));
     // The sim's own name for a one-way street turned round; no command asks for it.
     out.remove("OneWayBack");

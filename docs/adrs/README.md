@@ -84,6 +84,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0076](0076-townhouses.md) | Townhouses are a zone of narrow lots, one house to each | Accepted; implemented |
 | [0077](0077-bus-lanes-are-a-main-road.md) | A road with bus lanes is a main road whose kerb lanes cars keep out of | Accepted; implemented |
 | [0078](0078-bus-route-points.md) | New bus lines loop and can pass through a road without stopping | Accepted; implemented |
+| [0083](0083-zoning-follows-lots.md) | Zoning picks blocks, street sides and lots, never free-hand shapes | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

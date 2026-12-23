@@ -19,7 +19,7 @@ use crate::zone::ZoneGrid;
 const SPIKE_COS: f32 = 0.985;
 const SPIKE_AREA: f32 = 2.0;
 /// Cosine of the largest turn, 30°, between pieces of one straight block side.
-const STRAIGHT_COS: f32 = 0.866;
+pub(super) const STRAIGHT_COS: f32 = 0.866;
 /// Cosine of the largest turn away from 90°, 30°, at a corner of a rectangle-like block.
 const RIGHT_COS: f32 = 0.5;
 

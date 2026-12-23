@@ -209,7 +209,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     inspector.receivePlant(msg.selection, msg.plant);
   } else if (msg.type === 'line') {
     inspector.receiveLine(msg.selection, msg.line);
-  } else if (msg.type === 'blockPreview') {
+  } else if (msg.type === 'zonePreview') {
     zoning.receive(msg);
   } else if (msg.type === 'historyResult' || msg.type === 'historyPreview') {
     undoRedo.receive(msg);
@@ -267,8 +267,9 @@ canvas.addEventListener('pointerup', (e) => {
   // Treat it as a click only if the pointer barely moved, so panning still works.
   const still = Math.hypot(e.clientX - downX, e.clientY - downY) <= 4;
   if (zoning.zone !== null) {
-    if (e.button === 2) return tools.use(null);
-    return zoning.release(e.button, still, renderer.pick(e.clientX, e.clientY));
+    if (!zoning.release(still, renderer.pick(e.clientX, e.clientY)) && e.button === 2)
+      tools.use(null);
+    return;
   }
   if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
@@ -306,7 +307,11 @@ function hover(e: { clientX: number; clientY: number }) {
   if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
   if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
 }
-canvas.addEventListener('pointermove', hover);
+canvas.addEventListener('pointermove', (e) => {
+  // A right press while the left button zones arrives as a move; it drops the drag.
+  if (e.button !== 2 || !zoning.cancelDrag()) hover(e);
+});
+canvas.addEventListener('pointercancel', () => zoning.cancelDrag());
 canvas.addEventListener('pointerleave', (e) => {
   pointer = null;
   viewKey.hover(null, e);

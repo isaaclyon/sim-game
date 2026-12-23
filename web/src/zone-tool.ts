@@ -1,21 +1,33 @@
-// Zoning interactions only: the sim owns block outlines and the cells painted by commands.
-// The build menu owns the zone buttons.
+// Zoning interactions only (ADR 0083): collects a drag's path and asks what it would change. The
+// sim picks the blocks, sides and lots. The build menu owns the buttons.
 import type { Vector3 } from 'three';
-import type { FromWorker, ToWorker, Zone } from './protocol';
+import { type FromWorker, type ToWorker, type Zone, ZonePick } from './protocol';
+
+export type ZonePreview = Extract<FromWorker, { type: 'zonePreview' }>;
 
 interface Drawing {
-  setZoneDrag(a: Vector3 | null, b: Vector3 | null, zone: number): void;
-  setBlockOutline(outline: Float32Array, zone: number): void;
+  setZonePreview(preview: ZonePreview | null, zone: Zone): void;
   setLeftDragPans(pans: boolean): void;
   setZoningVisible(visible: boolean): void;
 }
 
+/** Metres the cursor moves before a drag's path gets another point. */
+const PATH_STEP = 2;
+const PICKS = [ZonePick.Block, ZonePick.Side, ZonePick.Lot, ZonePick.Area];
+
 export class ZoneTool {
+  /** What a click or drag picks; kept while other tools are in use. */
+  pick: ZonePick = ZonePick.Block;
+  /** Hears each new answer about what a click or release would do; null when there is none. */
+  onPreview: (preview: ZonePreview | null) => void = () => {};
   private brush: Zone | null = null;
-  private start: Vector3 | null = null;
+  /** `[x, y, …]` of the drag under way. */
+  private path: number[] | null = null;
+  /** The drag was dropped, but its button is still down. */
+  private dropped = false;
   private cursor: Vector3 | null = null;
   private keyPanned = false;
-  // One block question in flight, about the latest cursor position only.
+  // One question in flight, about the latest cursor position only.
   private wanted = false;
   private inFlight = false;
   private revision = 0;
@@ -33,10 +45,21 @@ export class ZoneTool {
 
   set(zone: Zone | null) {
     this.brush = zone;
-    this.start = null;
-    this.hideOutline();
+    this.path = null;
+    this.hide();
     this.draw.setLeftDragPans(zone === null);
     this.draw.setZoningVisible(zone !== null);
+  }
+
+  /** Picks by `pick` from here on, a drag under way included. */
+  setPick(pick: ZonePick) {
+    this.pick = pick;
+    this.revision++;
+    this.refresh();
+  }
+
+  nextPick() {
+    this.setPick(PICKS[(this.pick + 1) % PICKS.length]);
   }
 
   /** City replacement also releases the old city's pending request. */
@@ -46,74 +69,104 @@ export class ZoneTool {
   }
 
   press(point: Vector3 | null) {
-    this.start = point;
+    this.path = point && [point.x, point.z];
+    this.dropped = false;
     this.keyPanned = false;
+    this.cursor = point;
     this.revision++;
+    this.refresh();
   }
 
-  release(button: number, still: boolean, end: Vector3 | null) {
-    const zone = this.brush;
-    if (button === 0 && this.start && end && zone !== null) {
-      const a = this.start;
-      // A click fills a block; pointer or keyboard-camera movement paints a rectangle.
-      if (!this.keyPanned && still) this.send({ type: 'fillBlock', x: end.x, y: end.z, zone });
-      else this.send({ type: 'paintZone', ax: a.x, ay: a.z, bx: end.x, by: end.z, zone });
+  /** Drops the drag under way, changing nothing; false if there is none. */
+  cancelDrag(): boolean {
+    if (!this.path) return false;
+    this.path = null;
+    this.dropped = true;
+    this.hide();
+    return true;
+  }
+
+  /** The button came up. Returns whether it belonged to a drag, dropped or not. */
+  release(still: boolean, end: Vector3 | null): boolean {
+    const { path, brush: zone, dropped } = this;
+    this.dropped = false;
+    this.path = null;
+    if (path && zone !== null) {
+      // A click is about the point pressed, however much the hand shook.
+      if (still && !this.keyPanned) path.length = 2;
+      else if (end) path.push(end.x, end.z);
+      if (this.pick !== ZonePick.Area || path.length > 2)
+        this.send({ type: 'sweepZone', pick: this.pick, path, zone });
     }
-    this.start = null;
-    this.draw.setZoneDrag(null, null, 0);
-    // The outline returns on the next move or when the edit's roads arrive.
+    this.hide();
+    // The preview returns once the edit has been answered.
     this.cursor = end;
-    this.wanted = true;
+    this.refresh();
+    return path !== null || dropped;
   }
 
   hover(point: Vector3 | null) {
-    if (this.brush === null) return;
-    if (this.start) this.draw.setZoneDrag(this.start, point, this.brush);
-    else {
-      this.cursor = point;
-      this.wanted = true;
-      this.ask();
+    if (this.brush === null || this.dropped) return;
+    const { path } = this;
+    if (path && point) {
+      const n = path.length;
+      if (Math.hypot(point.x - path[n - 2], point.z - path[n - 1]) < PATH_STEP) return;
+      // An area needs only its corners.
+      if (this.pick === ZonePick.Area) path.length = 2;
+      path.push(point.x, point.z);
     }
+    if (path && !point) return;
+    this.cursor = point;
+    if (point) this.refresh();
+    else this.hide();
   }
 
   leave() {
-    if (!this.start) this.hideOutline();
+    if (!this.path) this.hide();
   }
 
   cameraMoved() {
-    if (this.start) this.keyPanned = true;
+    if (this.path) this.keyPanned = true;
   }
 
   /** Road edits can change blocks, including alleys added after zoning. */
   roadsChanged() {
+    this.refresh();
+  }
+
+  receive(msg: ZonePreview) {
+    this.inFlight = false;
+    if (msg.revision === this.revision && this.brush !== null && this.cursor) {
+      this.draw.setZonePreview(msg, this.brush);
+      this.onPreview(msg);
+    }
+    this.ask();
+  }
+
+  private refresh() {
     if (!this.cursor) return;
     this.wanted = true;
     this.ask();
   }
 
-  receive(msg: Extract<FromWorker, { type: 'blockPreview' }>) {
-    this.inFlight = false;
-    if (msg.revision === this.revision && this.brush !== null && !this.start && this.cursor)
-      this.draw.setBlockOutline(msg.outline, this.brush);
-    this.ask();
-  }
-
   private ask() {
-    if (!this.wanted || this.inFlight || !this.cursor || this.brush === null || this.start) return;
+    if (!this.wanted || this.inFlight || !this.cursor || this.brush === null) return;
     this.wanted = false;
     this.inFlight = true;
     this.send({
-      type: 'previewBlock',
-      x: this.cursor.x,
-      y: this.cursor.z,
+      type: 'previewZones',
+      pick: this.pick,
+      path: this.path ? [...this.path] : [this.cursor.x, this.cursor.z],
+      zone: this.brush,
       revision: this.revision,
     });
   }
 
-  private hideOutline() {
+  private hide() {
     this.revision++;
     this.cursor = null;
     this.wanted = false;
-    this.draw.setZoneDrag(null, null, 0);
+    this.draw.setZonePreview(null, 0);
+    this.onPreview(null);
   }
 }

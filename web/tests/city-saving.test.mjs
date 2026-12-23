@@ -52,7 +52,7 @@ test('autosave includes paused edits, skips unchanged worlds, and ignores previe
   t.advance(60000);
   await t.settled();
   assert.equal(store.writes, 1);
-  await t.send({ type: 'previewBlock', x: 20, y: 20, revision: 1 });
+  await t.send({ type: 'previewZones', pick: 0, path: [20, 20], zone: 1, revision: 1 });
   t.advance(60000);
   await t.settled();
   assert.equal(store.writes, 1);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { tools } from './main-harness.mjs';
+import { tools, zonePreview } from './main-harness.mjs';
 
 /** Runs one frame `ms` after the previous one; returns the keys' [right, forward, turn] ask. */
 function step(t, ms) {
@@ -139,10 +139,10 @@ test('panning works paused and with tools, and keeps tool previews under the cur
   t.key('z');
   t.move(20, 20);
   const block = t.messages.at(-1);
-  t.reply({ type: 'blockPreview', revision: block.revision, outline: new Float32Array() });
+  t.reply(zonePreview(block));
   t.clock.cameraMoved = true;
   step(t, 16);
-  assert.equal(t.messages.at(-1).type, 'previewBlock', 'the zone brush outline follows too');
+  assert.equal(t.messages.at(-1).type, 'previewZones', 'the zone brush outline follows too');
   assert.notEqual(t.messages.at(-1), block);
   t.canvas.events.pointerleave();
   const left = t.messages.length;
@@ -150,19 +150,20 @@ test('panning works paused and with tools, and keeps tool previews under the cur
   assert.equal(t.messages.length, left, 'nothing to refresh once the cursor leaves');
 });
 
-test('keyboard panning during a zone press paints the rectangle it shows', async () => {
+test('keyboard panning during a zone press makes it a drag', async () => {
   const t = await tools();
   t.key('z');
+  const swept = () => [...t.messages.findLast((m) => m.type === 'sweepZone').path];
   t.down(10, 10);
-  t.up(10, 10);
-  assert.equal(t.messages.at(-1).type, 'fillBlock', 'a still click fills the block');
+  t.up(12, 10);
+  assert.deepEqual(swept(), [10, 10], 'a shaky click is about the point pressed');
   t.down(10, 10);
   t.key('q');
   step(t, 16);
   t.keyup('q');
-  t.up(10, 10);
-  assert.equal(t.messages.at(-1).type, 'paintZone', 'the camera moved, so it was a drag');
+  t.up(12, 10);
+  assert.deepEqual(swept().slice(-2), [12, 10], 'the camera moved, so it was a drag');
   t.down(10, 10);
-  t.up(10, 10);
-  assert.equal(t.messages.at(-1).type, 'fillBlock', 'the next still click fills again');
+  t.up(12, 10);
+  assert.deepEqual(swept(), [10, 10], 'the next still click is a click again');
 });

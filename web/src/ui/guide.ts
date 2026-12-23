@@ -24,7 +24,7 @@ const STEPS: Step[] = [
   },
   {
     text: 'Zone houses along it',
-    how: 'Pick Houses, then click a block or drag beside the street.',
+    how: 'Enclose a block with streets, pick Houses and click it.',
     category: 'zones',
   },
   {

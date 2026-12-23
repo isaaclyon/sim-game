@@ -400,6 +400,7 @@ impl World {
                 zone,
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
+            Command::ZoneSweep { pick, path, zone } => self.zone_sweep(pick, &path, zone),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceVia { line, x, y } => self.place_via(line, x, y),
             Command::StartLoop { line, x, y } => self.place_stop(line, x, y, true),

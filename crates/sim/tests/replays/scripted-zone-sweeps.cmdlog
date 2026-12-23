@@ -1,0 +1,13 @@
+# Scripted: blocks swept in one drag, a block split into shops and homes by street side, one lot repainted, a side unzoned and an area painted on open land (ADR 0083).
+sim-game command log 1
+seed 7
+map 10 10
+1 roadgrid 0 0 1 0 120 3 2 street
+2 zone block residential-low 60 60 300 60
+3 zone side commercial-low 60 130 300 130
+4 zone side residential-low 60 230 300 230
+5 zone area industrial-low 400 0 500 80
+2000 zone lot commercial-low 60 220
+2500 zone side none 180 10
+end 4000
+expect hash c5d5512f8e600916 population 73 buildings 42 trips 3

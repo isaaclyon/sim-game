@@ -36,4 +36,4 @@ pub use world::{
     Command, Config, FIRE_STRIDE, FireStats, PLANT_STRIDE, PowerStats, STATION_STRIDE, SaveError,
     Stats, WATER_PIECE_STRIDE, WaterStats, World,
 };
-pub use zone::Zone;
+pub use zone::{Pick, Zone};

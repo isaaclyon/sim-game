@@ -1,0 +1,38 @@
+# 0083. Zoning picks blocks, street sides and lots, never free-hand shapes
+
+- Status: Accepted; implemented
+- Date: 2026-12-23
+- Extends: [0014](0014-zone-grid.md), [0016](0016-blocks-lots-and-alleys.md), [0018](0018-lots-cut-along-roads.md)
+  and [0034](0034-command-log-replay-tests.md)
+
+## Context
+
+A click zoned a whole block, but a drag painted a rectangle that ignored blocks and cut lots in two. The
+owner wanted drags that snap to blocks, and blocks that are half shops, half homes.
+
+## Decision
+
+- **One command, `ZoneSweep { pick, path, zone }`** (`zone` in command logs), sent on release. `pick` says what
+  the path selects: `block`, `side`, `lot` or `area`. One point is a click. The path is looked at every 4 m,
+  so a fast drag skips nothing. No zone unzones.
+- **The unit is the strip lots are cut from** (ADR 0018). Every block has these strips before it is zoned, so
+  a side or a lot can be picked on bare land. Strips that a standing lot joins are picked together, with all
+  of that lot's cells. So no lot can get two zones.
+- **A street side** is the strips facing one run of street, up to a corner of more than 30° or a dead end.
+  A strip has one front, so a corner lot belongs to one side. The two short ends of a plain block have no
+  strips of their own (ADR 0018); their corner lots belong to the long sides.
+- **Side picks also take cells near a street that no strip holds**, such as inside a tight curve, so nothing
+  is left over. The middle of a deep block, beyond a lot's reach, is zoned by a block pick only, which may cut
+  alleys.
+- **A drag passes over roads**: following one does not pick both its sides. A click on one picks what is
+  beside it.
+- **`area` stays, as a rectangle of cells.** It is the only way to zone land that no streets enclose yet.
+- **The preview runs the same selection as the command** and lists the ground that changes with its zone now,
+  buildings that would close (ADR 0023), roads that would be cut and buildings those would demolish.
+- `PaintZone` and `FillBlock` stay for saved command logs and tests. The page no longer sends them.
+
+## Consequences
+
+- The save layout is unchanged. Zoning is still not an undo step (ADR 0051).
+- What a side means follows how lots are cut. Changing ADR 0018's strips changes what a saved `zone side`
+  or `zone lot` line selects.

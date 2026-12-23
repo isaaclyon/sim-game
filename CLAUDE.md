@@ -113,6 +113,12 @@ report a small bug than wait for a polished one.
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
   9 = flats over shops (ADR 0067), 10 = offices (ADR 0075), 11 = townhouses (ADR 0076); 7 and 8 are placed schools, never painted.
   Sent whole when the zone grid's version changes.
+- Zoning (ADR 0083): `sweepZone` zones all that a drag's `path` (`[x0, y0, …]`; one point = a click)
+  passes over, as one `ZoneSweep` command (`zone block|side|lot|area <zone> x y …` in command logs).
+  `previewZones` answers `zonePreview` from the same sim function: `outlines` `[n, x0, y0, …]` per thing
+  picked, `changes` `[x0, y0, x1, y1, zone]` per run of cells with the zone they have now, `closing` and
+  `gone` `[height, n, x0, y0, …]` per building that would empty or be demolished at once, and
+  `roads` `[ax, ay, bx, by]` per alley it would cut. Read-only.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
   4×4 zone cells sharing the zone origin (ADR 0037). A parallel `mood` array has one byte per

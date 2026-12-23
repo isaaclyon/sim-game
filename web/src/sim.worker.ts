@@ -13,6 +13,7 @@ import type { FromWorker, RoadClass, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
+import { previewZones } from './zoning-worker';
 
 /** If the sim falls this far behind, drop the backlog instead of spiralling. */
 const MAX_TICKS_PER_STEP = 20;
@@ -398,11 +399,15 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         sendEdits(sim);
       }
       break;
-    case 'previewBlock': {
-      const outline = sim?.block_preview(msg.x, msg.y) ?? new Float32Array();
-      post({ type: 'blockPreview', outline, revision: msg.revision }, [outline.buffer]);
+    case 'sweepZone':
+      if (cities.ready && sim?.sweep_zone(msg.pick, new Float32Array(msg.path), msg.zone)) {
+        cities.changed();
+        sendEdits(sim);
+      }
       break;
-    }
+    case 'previewZones':
+      previewZones(sim, msg, post);
+      break;
     case 'previewBulldoze': {
       const segment = sim?.bulldoze_preview(msg.x, msg.y) ?? new Float32Array();
       post({ type: 'bulldozePreview', segment, revision: msg.revision }, [segment.buffer]);

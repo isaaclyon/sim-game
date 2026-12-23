@@ -42,9 +42,14 @@ impl Buildings {
         }
     }
 
+    /// Whether `switch_tower` would keep the building and change its use.
+    pub(crate) fn switches_tower(&self, b: BuildingId, zone: Zone) -> bool {
+        keeps_towers(zone) && self.zone[b as usize] != zone && self.is_tower(b)
+    }
+
     /// Switches a tower to the use its lot is now zoned for; true if that changed it.
     pub(crate) fn switch_tower(&mut self, b: BuildingId, zone: Zone) -> bool {
-        if !keeps_towers(zone) || self.zone[b as usize] == zone || !self.is_tower(b) {
+        if !self.switches_tower(b, zone) {
             return false;
         }
         self.zone[b as usize] = zone;

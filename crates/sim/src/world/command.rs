@@ -4,7 +4,7 @@ use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
 use crate::world::SchoolKind;
-use crate::zone::Zone;
+use crate::zone::{Pick, Zone};
 
 /// Player actions. Everything that changes the world from outside goes through `World::apply`,
 /// so the seed plus a command log is enough to replay a session (`crate::replay`, ADR 0034).
@@ -155,6 +155,13 @@ pub enum Command {
     FillBlock {
         x: f32,
         y: f32,
+        zone: Zone,
+    },
+    /// Zones every block, street side or lot a drag along `path` passes over, or the area
+    /// between its ends, in one step; a path of one point is a click (ADR 0083). `Zone::None` unzones.
+    ZoneSweep {
+        pick: Pick,
+        path: Vec<(f32, f32)>,
         zone: Zone,
     },
 }

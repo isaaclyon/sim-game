@@ -62,7 +62,7 @@ test('guided roads, plants and zones own their clicks and discard old tool previ
   t.key('z');
   assert.ok(!pressed(t, 'power-line'));
   t.click(50, 50);
-  assert.equal(t.messages.at(-1).type, 'fillBlock');
+  assert.deepEqual([...last(t, 'sweepZone').path], [50, 50]);
 });
 
 test('replacing a city cancels power construction and ignores its in-flight preview', async () => {

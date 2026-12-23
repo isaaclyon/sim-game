@@ -1,9 +1,8 @@
 // What a tool would do, drawn over the city: a road-wide translucent ribbon along its centre
-// line, snap markers, and the zone brush outline. The sim decides every shape; this module only
+// line and snap markers. The sim decides every shape; this module only
 // draws its answers, and lets snap markers glide between answers instead of jumping.
 import * as THREE from 'three';
 import type { Spot } from './power-tools.ts';
-import { Zone } from './protocol.ts';
 import { DRAFTED, eachArrow } from './road-arrows.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 
@@ -17,19 +16,6 @@ const RECLASS_COLOR = JOIN_COLORS[2] as THREE.Color;
 /** The hover marker before a road has a start: new ends get one too, so the start is visible. */
 const JOIN_MARKER = [PREVIEW_COLOR, JOIN_COLORS[1], JOIN_COLORS[2]];
 const MARKER_PX = 10;
-/** Bright versions for the drag outline, which must stand out. */
-const ZONE_OUTLINE: Record<number, number> = {
-  [Zone.None]: 0xe5484d,
-  [Zone.ResidentialLow]: 0x7bd88f,
-  [Zone.Townhouse]: 0x58b84a,
-  [Zone.ResidentialHigh]: 0x2e9e4f,
-  [Zone.CommercialLow]: 0x6fb3ff,
-  [Zone.CommercialHigh]: 0x2f6fd0,
-  [Zone.IndustrialLow]: 0xf2c94c,
-  [Zone.IndustrialHigh]: 0xd9822b,
-  [Zone.Mixed]: 0x3fd6cd,
-  [Zone.Office]: 0xb768e6,
-};
 /** Markers close this share of the remaining distance in 1/`GLIDE_RATE` seconds (about 63 %). */
 const GLIDE_RATE = 30;
 const GUIDE_COLOR = 0xc9d4df;
@@ -68,7 +54,6 @@ export class ToolPreview {
   readonly historyRemove: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   readonly historyRestore: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   readonly markers: THREE.Points;
-  readonly zoneDrag: THREE.LineLoop;
   /** Dashed guide lines a drawn point snapped to, from each line's origin to the point. */
   readonly guides: THREE.LineSegments<THREE.BufferGeometry, THREE.LineDashedMaterial>;
   /** Lattice edges a grid leaves out. */
@@ -105,8 +90,6 @@ export class ToolPreview {
       new THREE.BufferGeometry(),
       new THREE.PointsMaterial({ size: MARKER_PX, sizeAttenuation: false, vertexColors: true }),
     );
-    this.zoneDrag = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial());
-    this.zoneDrag.visible = false;
     this.guides = new THREE.LineSegments(
       new THREE.BufferGeometry(),
       new THREE.LineDashedMaterial({ color: GUIDE_COLOR, dashSize: 4, gapSize: 3 }),
@@ -147,7 +130,6 @@ export class ToolPreview {
       this.historyRemove,
       this.historyRestore,
       this.markers,
-      this.zoneDrag,
       this.guides,
       this.dropped,
     ];
@@ -365,19 +347,6 @@ export class ToolPreview {
     this.setMarkers(markers, colors);
   }
 
-  /** Outlines the rectangle the zone brush would paint from `a` to `b`; `null` hides it. */
-  setZoneDrag(a: THREE.Vector3 | null, b: THREE.Vector3 | null, zone: number) {
-    this.zoneDrag.visible = !!(a && b);
-    if (!a || !b) return;
-    this.setZoneLoop([a.x, a.z, b.x, a.z, b.x, b.z, a.x, b.z], zone);
-  }
-
-  /** Outlines the block the zone brush would fill: `[x, y]` per sample, closed; empty hides it. */
-  setBlockOutline(outline: Float32Array, zone: number) {
-    this.setZoneLoop([...outline], zone);
-    this.zoneDrag.visible = outline.length > 4;
-  }
-
   /** Glides markers toward their targets over `seconds`; `glide` false jumps straight there. */
   update(seconds: number, glide: boolean) {
     const position = this.markers.geometry.getAttribute('position') as
@@ -445,14 +414,6 @@ export class ToolPreview {
     geom.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     this.markers.geometry.dispose();
     this.markers.geometry = geom;
-  }
-
-  private setZoneLoop(xy: number[], zone: number) {
-    const points = [];
-    for (let i = 0; i < xy.length; i += 2) points.push(new THREE.Vector3(xy[i], LINE_Y, xy[i + 1]));
-    this.zoneDrag.geometry.dispose();
-    this.zoneDrag.geometry = new THREE.BufferGeometry().setFromPoints(points);
-    (this.zoneDrag.material as THREE.LineBasicMaterial).color.set(ZONE_OUTLINE[zone] ?? 0xffffff);
   }
 }
 
