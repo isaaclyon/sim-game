@@ -2,10 +2,13 @@
 //! IDs: the other side of a corner, a dead end and the inside of a bend all matter.
 use super::World;
 use crate::block::{Rect, intersects};
+use crate::building::Buildings;
 use crate::frontage::{kerb, street_band};
 use crate::geometry::{Point, Shape};
+use crate::lot::LotId;
+use crate::lot::clearance::Streets;
 use crate::poly::{self, Ring};
-use crate::road::RoadClass;
+use crate::road::{RoadClass, RoadNetwork};
 use crate::snap::Plan;
 use crate::zone::{ZONE_CELL, Zone};
 
@@ -41,6 +44,19 @@ impl Clearance {
     pub(super) fn clear(&self, w: &mut World) {
         if !self.0.is_empty() {
             w.clear_buildings(|ring| self.hits(ring));
+        }
+    }
+}
+
+impl Buildings {
+    /// Whether a lot has a building, out of every road up to the outside of its sidewalks.
+    pub(crate) fn clear_of<'a>(&'a self, roads: &'a RoadNetwork) -> impl Fn(LotId) -> bool + 'a {
+        |lot| {
+            self.on_lot(lot).is_some_and(|b| {
+                let ring = self.footprint(b);
+                let (area, left) = Streets::left(roads, ring);
+                area - left < 0.5
+            })
         }
     }
 }

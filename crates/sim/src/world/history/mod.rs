@@ -246,9 +246,7 @@ impl History {
         )?;
         ensure(
             steps().all(|s| s.cost >= 0)
-                && steps()
-                    .flat_map(|s| s.before.iter().chain(&s.after))
-                    .all(|r| zones::valid(r, grid))
+                && zones::valid(steps().flat_map(|s| [&s.before[..], &s.after[..]]), grid)
                 && steps()
                     .flat_map(|s| s.before.iter().chain(&s.after))
                     .flat_map(Record::points)

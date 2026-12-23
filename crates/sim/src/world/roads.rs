@@ -188,7 +188,7 @@ impl World {
             &self.land,
             self.cfg.seed,
             Scope::Near(area(plan)),
-            true,
+            Some(&self.buildings.clear_of(&roads)),
         );
         Some(lots)
     }

@@ -280,12 +280,11 @@ section and the text above disagree, this section wins.
   the release cut are road records of the same step.
 - **Ground.** Undo and redo set exactly those cells. Unlike roads, a redo step keeps the ground the player's own edit
   named, not what undo found: a piece placed since and undone leaves its cells unzoned, and redo zones them again.
-- **Lots.** Undo and redo never cut new alleys. As when the release cut its own, only the block the alleys divide is cut into
-  lots again; lots across the street stay with their buildings.
-  When alleys go, a building facing a street that stays keeps its lot, though a fresh cut would make it deeper.
+- **Lots.** Undo and redo never cut new alleys. A building keeps its lot while that still fits between the roads (ADR 0086).
 - **Buildings.** One still emptying stays if its old zone returns. One that has closed does not come back. One that grew in the
-  new zone empties and closes like any building whose zone changed (ADR 0023). One on an alley
-  undo takes away is demolished at once, as is one whose lot a redone alley breaks.
-- **Asking first.** Hovering a button shows the ground in the zone it would get and counts the buildings that would empty. The
-  shortcut asks for a second press only when buildings would be demolished at once, as for roads (ADR 0079).
+  new zone empties and closes like any building whose zone changed (ADR 0023). One facing an alley
+  that undo takes away is demolished at once, as is one whose lot a redone alley crosses.
+- **Asking first.** Hovering a button shows the ground in the zone it would get and counts the buildings that would empty. For
+  every kind of step, a click or shortcut that would demolish a building at once is taken only if the page has shown that
+  building for this step; otherwise it shows them and waits for the next press. This replaces the count in ADR 0079.
 - **Saves.** The record and the step kinds are appended to their lists, so older saves read unchanged and the save version stays.

@@ -302,3 +302,146 @@ fn a_random_session_undoes_to_nothing_and_redoes_to_the_same_city() {
         World::load(&w.save().unwrap()).unwrap();
     }
 }
+
+/// A deep block of homes with the alleys its zoning cut, beside a block of shops.
+fn town(sides_first: bool) -> World {
+    let mut w = empty();
+    w.add_funds_for_bench(100_000_000);
+    w.apply(Command::SetFires { on: false });
+    block(&mut w, 0., 0., 300., 240.);
+    block(&mut w, 300., 0., 120., 240.);
+    assert!(sweep(&mut w, Pick::Block, &[(360., 120.)], SHOPS));
+    if sides_first {
+        for at in [(150., 10.), (150., 230.), (10., 120.), (290., 120.)] {
+            assert!(sweep(&mut w, Pick::Side, &[at], HOUSES));
+        }
+    }
+    assert!(sweep(&mut w, Pick::Block, &[(100., 100.)], HOUSES));
+    grow(&mut w, 6000);
+    w
+}
+
+fn widen(w: &mut World, (x, y): (f32, f32), class: RoadClass) {
+    let (stood, mut lost) = (standing(w).len(), Vec::new());
+    w.write_clearance(&[x, y], class, &mut lost);
+    if w.apply(Command::SetRoadClass { x, y, class }) {
+        let count = lost.first().copied().unwrap_or(0.) as usize;
+        assert_eq!(stood - standing(w).len(), count, "widening at {x} {y}");
+    }
+}
+
+#[test]
+fn a_street_built_elsewhere_after_an_undo_takes_no_buildings() {
+    for (sides_first, back) in [(false, false), (false, true), (true, false), (true, true)] {
+        for (a, b) in [
+            ((0., 0.), (-150., -150.)),
+            ((300., 240.), (300., 360.)),
+            ((110., 0.), (110., -120.)),
+            ((420., 100.), (540., 100.)),
+        ] {
+            let mut w = town(sides_first);
+            if back {
+                as_shown(&mut w, true);
+                // With only the block zoned, its homes are due to empty.
+                grow(&mut w, if sides_first { 1000 } else { 0 });
+            }
+            let mut w = World::load(&w.save().unwrap()).unwrap();
+            for class in [RoadClass::Main, RoadClass::Street] {
+                widen(&mut w, (150., 0.), class);
+            }
+            let stood = standing(&w);
+            assert!(stood.len() > 10);
+            assert!(street(&mut w, a, b));
+            assert_eq!(standing(&w), stood, "{sides_first} {back} {a:?}");
+        }
+    }
+}
+
+/// Square metres that belong to more than one lot, on a 1 m lattice.
+fn shared_ground(w: &World) -> usize {
+    let mut seen = BTreeSet::new();
+    let mut twice = 0;
+    for l in w.lots.active_lots() {
+        let ring = w.lots.outline(l);
+        let span = |of: fn(&(f32, f32)) -> f32| {
+            let low = ring.iter().map(of).fold(f32::MAX, f32::min);
+            low as i32..ring.iter().map(of).fold(f32::MIN, f32::max) as i32 + 1
+        };
+        for (x, y) in span(|p| p.0).flat_map(|x| span(|p| p.1).map(move |y| (x, y))) {
+            let p = (x as f32 + 0.37, y as f32 + 0.41);
+            let edges = ring.iter().zip(ring.iter().cycle().skip(1));
+            let crossed = edges.filter(|(a, b)| {
+                (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) * (b.0 - a.0) / (b.1 - a.1)
+            });
+            twice += usize::from(crossed.count() % 2 == 1 && !seen.insert((x, y)));
+        }
+    }
+    twice
+}
+
+#[test]
+fn no_edit_takes_a_building_its_preview_did_not_show() {
+    let corners = [
+        (0., 0.),
+        (300., 0.),
+        (420., 0.),
+        (300., 240.),
+        (0., 240.),
+        (110., 0.),
+        (420., 100.),
+        (200., 240.),
+        (0., 90.),
+    ];
+    for seed in 0..6u32 {
+        let mut x = seed.wrapping_mul(2_654_435_761) ^ 0x51f1_5eed;
+        let mut below = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            x as usize % n
+        };
+        let mut w = town(seed % 2 == 0);
+        for _ in 0..14 {
+            let a: (f32, f32) = corners[below(9)];
+            match below(8) {
+                0 | 1 if w.history().len().0 > 9 => as_shown(&mut w, true),
+                2 if w.history().len().1 > 0 => as_shown(&mut w, false),
+                3 | 4 => {
+                    // Away from both blocks.
+                    let far = 60. + below(80) as f32;
+                    let out = |v: f32, end: f32| match v {
+                        0. => -far,
+                        _ if v == end => end + far,
+                        _ => v,
+                    };
+                    let stood = standing(&w);
+                    street(&mut w, a, (out(a.0, 420.), out(a.1, 240.)));
+                    assert_eq!(standing(&w), stood, "seed {seed}, street from {a:?}");
+                }
+                5 | 6 => {
+                    let along = a.1 == 0. || a.1 == 240.;
+                    let at = if along {
+                        (a.0 + 20., a.1)
+                    } else {
+                        (a.0, a.1 + 20.)
+                    };
+                    let class = [RoadClass::Main, RoadClass::Street][below(2)];
+                    widen(&mut w, at, class);
+                }
+                _ => {
+                    let at = (below(420) as f32, below(240) as f32);
+                    let zone = [HOUSES, SHOPS, Zone::None][below(3)];
+                    let pick = [Pick::Block, Pick::Side, Pick::Lot][below(3)];
+                    sweep(&mut w, pick, &[at], zone);
+                }
+            }
+            let stood = standing(&w);
+            w = World::load(&w.save().unwrap()).unwrap();
+            assert_eq!(standing(&w), stood);
+            assert_eq!(shared_ground(&w), 0, "seed {seed}");
+            if below(3) == 0 {
+                grow(&mut w, 600);
+            }
+        }
+    }
+}

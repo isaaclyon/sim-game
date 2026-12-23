@@ -1,10 +1,11 @@
 //! Zoning commands and the alleys and lots that follow them.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::World;
 use crate::block::{self, Blocks, Rect};
 use crate::lot::{LotId, Lots};
+use crate::poly;
 use crate::road::RoadId;
 use crate::zone::Zone;
 
@@ -17,17 +18,13 @@ pub(super) enum Scope<'a> {
     Near(Rect),
     /// Blocks inside one of these blocks' bounds: the pieces of blocks just divided by alleys.
     Inside(&'a [Rect]),
-    /// The same for blocks made whole again, never retiring these lots.
-    Whole(&'a [Rect], &'a BTreeSet<LotId>),
 }
 
 impl Scope<'_> {
     fn has(&self, block: Rect) -> bool {
         match self {
             Scope::Near(area) => block::intersects(block, *area),
-            Scope::Inside(blocks) | Scope::Whole(blocks, _) => {
-                blocks.iter().any(|&b| block::contains_rect(b, block, 0.5))
-            }
+            Scope::Inside(blocks) => blocks.iter().any(|&b| block::contains_rect(b, block, 0.5)),
         }
     }
 }
@@ -112,6 +109,7 @@ impl World {
             return;
         }
         self.refresh_blocks();
+        let built = self.buildings.clear_of(&self.roads);
         let changed = recut(
             &mut self.lots,
             &self.blocks,
@@ -119,7 +117,7 @@ impl World {
             &self.land,
             self.cfg.seed,
             scope,
-            retire,
+            retire.then_some(&built),
         );
         if self.lots.fit(&self.roads) || changed {
             self.lots.version = self.lots.version.wrapping_add(1);
@@ -157,17 +155,9 @@ pub(super) fn recut(
     land: &crate::land::Land,
     seed: u64,
     scope: Scope,
-    retire: bool,
+    retire: Option<&dyn Fn(LotId) -> bool>,
 ) -> bool {
-    let old = if retire {
-        let mut old = lots.active_in(|r| scope.has(r));
-        if let Scope::Whole(_, keep) = scope {
-            old.retain(|lot| !keep.contains(lot));
-        }
-        old
-    } else {
-        Vec::new()
-    };
+    let old = lots.active_in(|r| scope.has(r));
     let cut = |lots: &Lots| {
         let mut plans = Vec::new();
         for b in 0..blocks.len() {
@@ -199,11 +189,36 @@ pub(super) fn recut(
         }
     }
     let mut changed = false;
+    let mut odd = Vec::new();
+    let mut ground = BTreeMap::new();
     for lot in old {
-        if !kept.contains(&lot) {
-            lots.retire(lot);
-            changed = true;
+        if kept.contains(&lot) {
+            continue;
         }
+        // A building's lot stays as it is while it still fits between the roads.
+        let keeps = match retire {
+            None => true,
+            Some(built) => {
+                built(lot) && {
+                    let at = blocks.at(zones.centre(lots.cells(lot)[0]));
+                    let road = at.and_then(|b| {
+                        let open = ground.entry(b).or_insert_with(|| blocks.open_land(b, land));
+                        Some((b, blocks.fits(lots.site(lot), open)?))
+                    });
+                    if let Some((b, road)) = road {
+                        lots.road[lot as usize] = road;
+                        lots.set_block(lot, blocks.rect(b));
+                    }
+                    road.is_some()
+                }
+            }
+        };
+        if keeps {
+            odd.push(poly::ring(lots.parcel(lot).iter().copied()));
+            continue;
+        }
+        lots.retire(lot);
+        changed = true;
     }
     if changed {
         // Reconstruction only preserves matching IDs. Once changed lots release their
@@ -216,7 +231,12 @@ pub(super) fn recut(
             .iter()
             .filter(|&&c| zones.zone(c) != Zone::None)
             .count();
-        if zoned > 0 && 2 * zoned >= plan.cells.len() {
+        let clear = |plan: &block::LotPlan| {
+            let ring = [poly::ring(plan.outline.iter().copied())];
+            let shared = |o: &poly::Ring| poly::intersect(&ring, std::slice::from_ref(o));
+            odd.iter().all(|o| poly::total(&shared(o)) < 1.0)
+        };
+        if zoned > 0 && 2 * zoned >= plan.cells.len() && clear(&plan) {
             changed |= lots.push(plan, br);
         }
     }

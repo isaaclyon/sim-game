@@ -1,0 +1,33 @@
+# 0086. A building keeps its lot while the lot still fits between the roads
+
+- Status: Accepted; implemented
+- Date: 2026-12-23
+- Supersedes: retiring every lot that a recut no longer matches, in [0016](0016-zones-blocks-and-lots.md)
+- Extends: [0018](0018-lots-cut-along-roads.md), [0051](0051-road-edit-history-revised.md), [0079](0079-wider-roads.md)
+
+## Context
+
+A road edit cuts the blocks near it into lots again, and retired every old lot the new cut did not match exactly,
+with its building. Lots can differ from a fresh cut without anything being wrong with them. Alleys that zoning cut split
+the streets around a block, so a fresh cut on the far side spaces its lots differently; undoing that zoning makes the block's
+lots deeper. The next road built anywhere near then demolished them, and no preview said so: in a test town a street
+leading away from the block took 19 of 25 homes after an undo, and 4 of 42 with no undo at all.
+
+## Decision
+
+- A recut keeps a lot it does not match if the lot has a building, its front point is still on a road, its parcel still
+  lies on its block's open land, and the building is clear of every road up to the outside of its sidewalks. The lot takes
+  the ID of the road now in front of it. Any other unmatched lot is retired, as before.
+- New lots are not added where they would overlap a lot that stays, by polygon and not only by cell.
+- So cutting twice is the same as cutting once: a building an edit leaves standing is not lost to a later edit
+  that does not reach its lot. Undo and redo of zoning need no rule of their own.
+- We rejected giving each building the fresh lot under it. Fresh lots are spaced differently, so one can hold two
+  buildings, and a building without a lot of its own cannot stand, not even to empty gradually.
+
+## Consequences
+
+- Road edits demolish fewer buildings everywhere, not only after an undo. A building goes when a road takes its
+  ground or the road it faces is gone.
+- A kept lot can be shallower than a fresh one, with bare ground behind it, or beside it where no new lot fits, until its
+  building goes and a road nearby changes.
+- Saves are unchanged. Replays change where a road edit used to retire such lots.

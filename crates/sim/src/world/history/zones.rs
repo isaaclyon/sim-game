@@ -52,24 +52,43 @@ pub(super) fn diff(old: &[u8], grid: &ZoneGrid) -> (Vec<Record>, Vec<Record>) {
     (one(old), one(&grid.cells))
 }
 
-/// Whether a loaded record lies on the grid and names a zone that can be painted.
-pub(super) fn valid(record: &Record, grid: &ZoneGrid) -> bool {
-    match *record {
-        Record::Zone {
-            cell,
-            cols,
-            rows,
-            zone,
-        } => {
-            cols > 0
+/// Whether the loaded records of each side of a step lie on the grid, name zones that can be
+/// painted and never cover a cell twice, so replaying a side costs one pass of the grid at most.
+pub(super) fn valid<'a>(sides: impl Iterator<Item = &'a [Record]>, grid: &ZoneGrid) -> bool {
+    // The last side that covered each cell, from 1.
+    let mut covered = Vec::new();
+    for (side, records) in (1u32..).zip(sides) {
+        for record in records {
+            let Record::Zone {
+                cell,
+                cols,
+                rows,
+                zone,
+            } = *record
+            else {
+                continue;
+            };
+            let on_grid = cols > 0
                 && rows > 0
                 && !zone.is_service()
                 && cell < grid.cols * grid.rows
                 && cols <= grid.cols - cell % grid.cols
-                && rows <= grid.rows - cell / grid.cols
+                && rows <= grid.rows - cell / grid.cols;
+            if !on_grid {
+                return false;
+            }
+            covered.resize(grid.cells.len(), 0);
+            for row in 0..rows {
+                let from = (cell + row * grid.cols) as usize;
+                for c in &mut covered[from..from + cols as usize] {
+                    if std::mem::replace(c, side) == side {
+                        return false;
+                    }
+                }
+            }
         }
-        _ => true,
     }
+    true
 }
 
 /// Makes the ground in `records` what they say. Returns the cells that changed, ascending.
@@ -188,7 +207,13 @@ mod tests {
             zone,
         };
         let (cols, rows) = (grid.cols, grid.rows);
-        assert!(valid(&record(0, cols, rows, Zone::Office), &grid));
+        let ok = |sides: &[&[Record]]| valid(sides.iter().copied(), &grid);
+        let whole = [record(0, cols, rows, Zone::Office)];
+        assert!(ok(&[&whole, &whole]));
+        let beside = [record(0, 2, 2, Zone::Office), record(2, 2, 2, Zone::Mixed)];
+        assert!(ok(&[&beside]));
+        let over = [beside[0], record(cols + 1, 2, 2, Zone::Mixed)];
+        assert!(!ok(&[&over]), "overlapping");
         for bad in [
             record(0, 0, 1, Zone::Office),
             record(1, cols, 1, Zone::Office),
@@ -197,7 +222,7 @@ mod tests {
             record(0, u32::MAX, u32::MAX, Zone::Office),
             record(0, 1, 1, Zone::PrimarySchool),
         ] {
-            assert!(!valid(&bad, &grid), "{bad:?}");
+            assert!(!ok(&[&[bad]]), "{bad:?}");
         }
     }
 }

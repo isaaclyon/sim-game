@@ -1,9 +1,7 @@
 //! Undo and redo (ADR 0051): apply a step backwards or forwards as a new edit, all or nothing.
 
-use std::collections::BTreeSet;
-
 use super::{Capture, Record, Step, roads, zones};
-use crate::block::{Blocks, contains_rect};
+use crate::block::{Blocks, union};
 use crate::lot::Lots;
 use crate::world::World;
 use crate::world::zoning::{self, Scope};
@@ -125,56 +123,21 @@ impl World {
         if only_class || self.lots.is_empty() {
             return None;
         }
+        let rect = zones::area(&self.zones, restore).map_or(rect, |r| union(r, rect));
         let mut net = self.roads.clone();
+        roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {})?;
         net.rebuild_adjacency();
-        let old = Blocks::find(&net);
-        let mut changed = Vec::new();
-        let split = &mut |road, _| changed.push(road);
-        let removed = roads::replay(&mut net, &self.land, remove, restore, split)?;
-        changed.extend(removed);
-        net.rebuild_adjacency();
-        let new = Blocks::find(&net);
-        let mut lots = self.lots.clone();
         let mut grid = self.zones.clone();
         zones::set(&mut grid, restore);
-        let ground = zones::area(&grid, restore).is_some();
-        // As when the drag cut its alleys: lots across the street from one stay, and only
-        // the block it divides is cut again (`World::after_zoning`).
-        let divided: Vec<_> = [(remove, restore, &new), (restore, remove, &old)]
-            .into_iter()
-            .flat_map(|(cut, rest, blocks)| {
-                let at = roads::alone(cut, rest).into_iter();
-                at.filter_map(|p| blocks.at(p)).map(|b| blocks.rect(b))
-            })
-            .collect();
-        let mut keep = BTreeSet::new();
-        let scope = if ground {
-            zoning::follow_splits(&mut lots, &new, &changed);
-            // Without its alleys the block's lots would reach further back. Buildings on a street
-            // that stays keep the lot they have, and only those on the alleys go at once.
-            let undivided = !roads::alone(remove, restore).is_empty();
-            for &whole in divided.iter().filter(|_| undivided) {
-                for lot in lots.active_in(|r| contains_rect(whole, r, 0.5)) {
-                    if self.buildings.on_lot(lot).is_some()
-                        && net.is_road_active(lots.road[lot as usize])
-                    {
-                        lots.set_block(lot, whole);
-                        keep.insert(lot);
-                    }
-                }
-            }
-            Scope::Whole(&divided, &keep)
-        } else {
-            Scope::Near(rect)
-        };
+        let mut lots = self.lots.clone();
         zoning::recut(
             &mut lots,
-            &new,
+            &Blocks::find(&net),
             &grid,
             &self.land,
             self.cfg.seed,
-            scope,
-            true,
+            Scope::Near(rect),
+            Some(&self.buildings.clear_of(&net)),
         );
         Some(lots)
     }
@@ -187,7 +150,6 @@ impl World {
         }
         let pieces = self.find_pieces(remove).expect("checked by step_fits");
         let zoning = zones::area(&self.zones, restore);
-        let lots = zoning.and_then(|_| self.lots_after(remove, restore));
         // Zoning never cuts new alleys here: the ones it cut are road records.
         zones::set(&mut self.zones, restore);
         if let Some(rect) = roads::area(remove, restore) {
@@ -227,15 +189,11 @@ impl World {
                     }
                 }
                 self.refit_lots();
-            } else if zoning.is_none() {
+            } else {
+                let rect = zoning.map_or(rect, |r| union(r, rect));
                 self.update_lots(Scope::Near(rect), true);
             }
-        }
-        if let Some(lots) = lots {
-            self.lots = lots;
-            self.lots.version = self.lots.version.wrapping_add(1);
-        }
-        if let Some(rect) = zoning {
+        } else if let Some(rect) = zoning {
             self.update_lots(Scope::Near(rect), false);
         }
         for piece in pieces {

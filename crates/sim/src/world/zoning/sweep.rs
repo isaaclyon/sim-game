@@ -250,7 +250,16 @@ impl World {
         super::follow_splits(&mut lots, &blocks, &split);
         let seed = self.cfg.seed;
         let scope = Scope::Inside(&cuts.divided);
-        super::recut(&mut lots, &blocks, &zones, &self.land, seed, scope, true);
+        let built = self.buildings.clear_of(&roads);
+        super::recut(
+            &mut lots,
+            &blocks,
+            &zones,
+            &self.land,
+            seed,
+            scope,
+            Some(&built),
+        );
         let gone = (self.buildings.active_buildings()).filter(|&b| {
             let lot = self.buildings.lot[b as usize];
             lot != NO_LOT && !lots.active[lot as usize]

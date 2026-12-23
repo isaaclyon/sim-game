@@ -245,8 +245,8 @@ report a small bug than wait for a polished one.
   A `sweepZone` that changed something is a step too (kinds `zone`, `unzone`): the preview's `zones` is
   `[x0, y0, x1, y1, zone]` per run of cells that would change, with the zone it would get, and
   `closing` `[height, n, x0, y0, …]` per building that would empty and close.
-  Keyboard `undo`/`redo` send `confirmed` (0 at first); the worker replies `historyPreview`
-  with `keyId` instead of applying a different positive demolition count (ADR 0079).
+  `undo`/`redo` send `shown`, the `clearance` list on show; the worker replies `historyPreview`
+  with `keyId` instead of demolishing a building outside it (ADR 0051).
 - Citizen inspection: `inspect` names a car or walker by its agent snapshot index; the worker maps it once
   to a citizen and answers `citizen` for that one citizen only, at once and after every frame
   and edit while selected (ADR 0022). Read-only, not hashed; names are derived from the seed and

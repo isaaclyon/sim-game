@@ -184,6 +184,12 @@ impl Lots {
             .collect()
     }
 
+    /// The parcel and the point on the road it faces.
+    pub(crate) fn site(&self, lot: LotId) -> (&[Point], Point) {
+        let l = lot as usize;
+        (self.parcel(lot), (self.front_x[l], self.front_y[l]))
+    }
+
     pub(crate) fn set_block(&mut self, lot: LotId, block: Rect) {
         self.block[lot as usize] = block;
     }

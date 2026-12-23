@@ -31,6 +31,15 @@ impl Streets {
         Self { bands, span }
     }
 
+    /// The area of `ring`, and of what the streets leave of it.
+    pub(crate) fn left(roads: &RoadNetwork, ring: &[(f32, f32)]) -> (f32, f32) {
+        let ring = poly::ring(ring.iter().copied());
+        let streets = Self::near(roads, poly::bounds(&ring));
+        let bands: Vec<Ring> = streets.bands.into_iter().map(|(_, band)| band).collect();
+        let area = poly::area(&ring);
+        (area, poly::total(&poly::subtract(&[ring], &bands)))
+    }
+
     pub(crate) fn cover(&self, p: (f32, f32)) -> bool {
         let start = (self.bands).partition_point(|(b, _)| b[0] + self.span < p.0);
         let end = self.bands.partition_point(|(b, _)| b[0] <= p.0);

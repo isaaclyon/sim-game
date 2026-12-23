@@ -41,14 +41,15 @@ export interface HistoryStatus {
   redoAffordable: boolean;
 }
 
-/** Keyboard shortcuts send the number the player confirmed, zero on first press. */
+/** `shown` is the `clearance` list the player has been shown for this step, if any. The step is not
+ * taken if it would demolish a building outside it: a `historyPreview` with `keyId` answers. */
 export type HistoryCommand =
   /** Takes back the newest undoable edit, refunding what it cost. Refused when nothing is
    * left to undo or what it would restore no longer fits. Answered with `historyResult`. */
-  | { type: 'undo'; id: number; confirmed?: number }
+  | { type: 'undo'; id: number; shown?: Float32Array }
   /** Makes the newest undone edit again, charging what it cost. Refused when it no longer fits
    * or the city cannot pay. Answered with `historyResult`. */
-  | { type: 'redo'; id: number; confirmed?: number }
+  | { type: 'redo'; id: number; shown?: Float32Array }
   /** Asks what undo (or `redo`) would change. Answered with `historyPreview`. */
   | { type: 'previewHistory'; redo: boolean; revision: number };
 
