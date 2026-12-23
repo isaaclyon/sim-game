@@ -1,8 +1,9 @@
 // Citizen and building inspector: one selected subject, with sim-owned live counts and facts,
 // shown as a card beside where it was picked and marked on the map (ADR 0022, 0029, 0061).
-import type { Building, BusLine, Citizen, Station, ToWorker } from './protocol';
+import type { Building, BusLine, Citizen, Plant, Prices, Station, ToWorker } from './protocol';
 import { CardView } from './ui/card-view';
 import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
+import { plantCard } from './ui/plant-words';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
@@ -26,6 +27,8 @@ type Subject =
   | { kind: 'building'; id: number; visit: boolean }
   /** A fire station, by a point on its site. */
   | { kind: 'station'; x: number; y: number }
+  /** A plant or battery, by a point on its footprint. */
+  | { kind: 'plant'; x: number; y: number }
   /** A bus line, and the bus it was picked by, if any. */
   | { kind: 'line'; agent: number | null };
 
@@ -55,6 +58,8 @@ export class Inspector {
   private middle: { x: number; y: number } | null = null;
   /** Where the pointer picked the subject; null keeps the card where it is. */
   private picked: { x: number; y: number } | null = null;
+  /** The sim's prices and plant facts; null until the first city starts. */
+  prices: Prices | null = null;
   private readonly send: (msg: ToWorker) => void;
   private readonly view: InspectorView;
   private readonly card: CardView;
@@ -133,7 +138,7 @@ export class Inspector {
     this.picked = at ?? null;
     this.setFollow(false);
     this.followButton.hidden = this.homeButton.hidden =
-      subject?.kind === 'building' || subject?.kind === 'station';
+      subject?.kind === 'building' || subject?.kind === 'station' || subject?.kind === 'plant';
     this.view.highlight(NONE);
     this.view.showLine(null);
     this.card.hide();
@@ -171,6 +176,20 @@ export class Inspector {
     this.draw(stationCard(station));
   }
 
+  /** Selects the plant or battery whose footprint holds a ground point. */
+  selectPlant(x: number, y: number, at?: { x: number; y: number }) {
+    this.start({ kind: 'plant', x, y }, at);
+    this.send({ type: 'inspectPlant', x, y, selection: this.selection });
+  }
+
+  /** A `plant` reply from the worker; null once it is gone. */
+  receivePlant(selection: number, plant: Plant | null) {
+    if (selection !== this.selection || this.subject?.kind !== 'plant') return;
+    if (!plant) return this.select(null);
+    this.view.highlight(plant.ground);
+    if (this.prices) this.draw(plantCard(plant, this.prices.plants[plant.kind]));
+  }
+
   /** Selects the bus line whose stop is at a ground point. */
   selectStop(x: number, y: number, at?: { x: number; y: number }) {
     this.start({ kind: 'line', agent: null }, at);
@@ -197,7 +216,7 @@ export class Inspector {
   /** A `citizen` reply from the worker; null for a car without a resident. */
   receive(selection: number, citizen: Citizen | null) {
     if (selection !== this.selection || !this.subject || this.subject.kind === 'building') return;
-    if (this.subject.kind === 'station' || this.subject.kind === 'line') return;
+    if (['station', 'line', 'plant'].includes(this.subject.kind)) return;
     if (!citizen) {
       this.subject = null;
       this.citizen = null;

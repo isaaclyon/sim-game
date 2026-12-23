@@ -15,10 +15,9 @@ import {
   unlockEra,
 } from './catalog';
 import { h, press, setTip, tooltip } from './dom';
-import { dollars } from './figures';
 import { Find } from './find';
 import type { HintLine } from './hint-line';
-import { factsText, itemPrice, lockedText, priceText, seatsText } from './hints';
+import { factsText, givesText, itemPrice, lockedText, priceText, tagText } from './hints';
 import { OptionStrip } from './option-strip';
 import type { Popovers } from './popover';
 import { roadLanes } from './road-lanes';
@@ -84,6 +83,8 @@ export class BuildMenu {
   private prices: Prices | null = null;
   private era: Era | null = null;
   private needed = 0;
+  /** The items that answer what the town lacks. */
+  private lacking = new Set<string>();
 
   constructor(
     root: HTMLElement,
@@ -176,6 +177,17 @@ export class BuildMenu {
 
   /** Marks the items, groups and categories that answer what the town lacks (ADR 0061). */
   setNeeds(ids: Set<string>) {
+    this.lacking = ids;
+    this.markNeeds();
+  }
+
+  /** An item its era still locks is no answer, so it goes unmarked. */
+  private markNeeds() {
+    const ids = new Set(
+      this.items
+        .filter(({ item }) => this.lacking.has(item.id) && !this.locked(item))
+        .map(({ item }) => item.id),
+    );
     const mark = (el: HTMLElement, on: boolean) => {
       if (el.hidden === on) el.hidden = !on;
     };
@@ -329,27 +341,32 @@ export class BuildMenu {
         if (item.picture.kind === 'road')
           button.querySelector('.frame')?.replaceChildren(this.art(item));
       this.strip.repaint();
+      this.markNeeds();
     }
     this.describe();
+  }
+
+  private locked(item: Item) {
+    return this.era !== null && unlockEra(item.tool) > this.era;
   }
 
   /** Each item's tooltip and price line from the last prices and era. */
   private describe() {
     for (const { item, button, price: tag } of this.items) {
-      const locked = this.era !== null && unlockEra(item.tool) > this.era;
+      const locked = this.locked(item);
       const price = this.prices && itemPrice(this.prices, item.tool);
       if (locked) button.setAttribute('aria-disabled', 'true');
       else button.removeAttribute('aria-disabled');
       const [more, short] = locked
         ? [lockedText(this.needed), 'In the town era']
         : price
-          ? [priceText(price, item.tool), price === 'free' ? 'Free' : dollars(price.cost)]
+          ? [priceText(price, item.tool), tagText(price)]
           : ['', ''];
       const tip = tooltip(item.label, `${item.tip}${more && `\n${more}`}`, item.key);
       setTip(button, tip);
       if (tag) tag.textContent = short;
-      if (!locked && price && price !== 'free' && price.seats)
-        tag?.append(h('span', { class: 'seats' }, seatsText(price.seats)));
+      const gives = !locked && price ? givesText(price) : '';
+      if (gives) tag?.append(h('span', { class: 'gives' }, gives));
       this.strip.describe(item, tip, locked, locked ? short : factsText(price, item.tool));
     }
   }

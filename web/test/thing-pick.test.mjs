@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { FireLayer } from '../src/fire-layer.ts';
+import { PowerLayer } from '../src/power-layer.ts';
 import { createSimScene } from '../src/scene.ts';
 import { SchoolLayer } from '../src/school-layer.ts';
 import { schoolAt } from '../src/school-view.ts';
@@ -25,7 +26,9 @@ function setup(wall = null) {
   schools.set(new Float32Array([1, 0, 100, 18, 0, 1]));
   const transit = new TransitLayer();
   transit.set(new Float32Array([200, 0, 0, 1, 2]), none);
-  scene.add(fire.group, schools.group, transit.group);
+  const power = new PowerLayer();
+  power.set(new Float32Array([3, 300, 0, 14, 0, 1, 300, -16, 0, -1, 0]), none, none);
+  scene.add(fire.group, schools.group, transit.group, power.group);
   scene.updateMatrixWorld(true);
   const view = new Float32Array([0, 100, 18, 0, 1, 1, 120, 0, 31]);
   return (from, to) => {
@@ -43,6 +46,8 @@ function setup(wall = null) {
       schoolAt: (x, y) => schoolAt(view, x, y),
       stationAt: (x, y) => fire.at(x, y),
       stopAt: (x, y) => transit.at(x, y),
+      plants: power.plants,
+      plantAt: (x, y) => power.at(x, y),
     });
   };
 }
@@ -69,4 +74,12 @@ test('a bus stop is picked by its shelter or its pavement, but not from the road
   assert.deepEqual(click([200, 8, 30], [200, 2.5, -2.1]), { kind: 'stop', x: 200, y: 0 });
   assert.equal(click([198, 60, -1], [198, 0, -1.1]).kind, 'stop');
   assert.equal(click([200, 60, 3], [200, 0, 3.1]), null);
+});
+
+test('a click picks a plant by its roof or its yard, but not by the pole beside it', () => {
+  const click = setup();
+  const plant = { kind: 'plant', x: 300, y: 0 };
+  assert.deepEqual(click([300, 14, 80], [300, 5, 4]), plant);
+  assert.equal(click([312, 60, 12], [312, 0, 12.1]).kind, 'plant');
+  assert.equal(click([300, 14, -80], [300, 13, -16]), null);
 });

@@ -9,12 +9,21 @@ import { FakeElement, fakeDocument } from './fake-dom.mjs';
 // Exercise main.ts's event handlers without a WebGL context or a running clock. `catalog`, if
 // given, may change the build menu's list (`src/ui/catalog.ts`) before the menu is built.
 /** A price list like the sim's, for `cityReset` replies. */
+const plantPrice = (cost, upkeep, facts) => ({
+  ...{ cost, upkeep, most: 0, night: 0, least: 0, capacity: 0, air: 0, noise: 0, fuel: 0 },
+  ...facts,
+});
 export const PRICES = {
   plants: [
-    { cost: 20000, upkeep: 120 },
-    { cost: 12000, upkeep: 40 },
-    { cost: 4000, upkeep: 15 },
+    plantPrice(20000, 120, { most: 9000, night: 9000, least: 9000, air: 4, noise: 1 }),
+    plantPrice(4000, 5, { most: 1600 }),
+    plantPrice(4000, 15, { most: 900, night: 900, least: 200 }),
+    plantPrice(6000, 15, { most: 3000, night: 3000, air: 1, noise: 0.5, fuel: 8 }),
+    plantPrice(22000, 15, { most: 1500, night: 1500, least: 1500 }),
+    plantPrice(100000, 160, { most: 20000, night: 20000, least: 20000 }),
+    plantPrice(3000, 5, { capacity: 8000 }),
   ],
+  line: { cost: 4, upkeep: 0.04, perMetre: true },
   water: [
     { cost: 6000, upkeep: 40 },
     { cost: 4000, upkeep: 20 },
@@ -283,8 +292,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setPlantPreview(outline, ok) {
       previews.push({ type: 'plant', outline, ok });
     }
-    setLinePreview(ends, a, b) {
-      previews.push({ type: 'line', ends, a, b });
+    setLinePreview(ends, a, b, ok) {
+      previews.push({ type: 'line', ends, a, b, ok });
     }
     setPollutionView(view) {
       previews.push({ type: 'pollutionView', view });

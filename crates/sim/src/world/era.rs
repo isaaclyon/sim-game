@@ -2,6 +2,7 @@
 
 use super::{Command, World};
 use crate::era::{Era, TOWN_POPULATION};
+use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::zone::Zone;
 
@@ -31,6 +32,11 @@ impl World {
         !zone.is_school() && Era::of_zone(zone) <= self.era
     }
 
+    /// Whether the city's era allows building plants of `kind`.
+    pub fn allows_plant(&self, kind: PlantKind) -> bool {
+        Era::of_plant(kind) <= self.era
+    }
+
     /// False for a command that builds something the city's era has not unlocked. Undo and
     /// redo pass: history only holds edits made in an era already reached.
     pub(super) fn allows(&self, cmd: &Command) -> bool {
@@ -42,6 +48,7 @@ impl World {
             Command::PaintZone { zone, .. } | Command::FillBlock { zone, .. } => {
                 self.allows_zone(zone)
             }
+            Command::PlacePlant { kind, .. } => self.allows_plant(kind),
             Command::PlaceStop { .. } => self.era >= Era::Town,
             _ => true,
         }

@@ -44,7 +44,7 @@ so utilities never touch the budget (ADR 0036).
   closes or removes a building. The dry-since tick per building is saved and hashed.
 - **Money.** Pumps and towers have build costs and upkeep per clock hour, and placing one is
   refused when the city cannot pay, like roads. In the same change power plants get build
-  costs and upkeep (superseding "plants are free" in ADR 0041); power lines stay free. The
+  costs and upkeep (superseding "plants are free" in ADR 0041); power lines stay free (amended 2026-12-22: ADR 0073 prices them by the metre). The
   money panel lists utility upkeep beside road upkeep. Exact prices are tuning values.
 - **Bulldoze and undo.** Bulldoze removes pumps and towers like plants. They are placeables
   under the edit history of [0051](0051-road-edit-history-revised.md) once that lands.

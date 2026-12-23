@@ -110,10 +110,10 @@
         <dt data-tip="Job taxes&#10;What filled jobs pay.">Job taxes</dt><dd id="money-job-taxes">+$0/h</dd>
         <dt data-tip="Grant&#10;A flat sum every town gets.">Grant</dt><dd id="money-grant">+$0/h</dd>
         <dt data-tip="Roads and services&#10;Keeping up roads, fire stations, schools and buses.">Roads and services</dt><dd id="money-upkeep">-$0/h</dd>
-        <dt data-tip="Power and water&#10;Running plants, pumps and towers.">Power and water</dt><dd id="money-utilities">-$0/h</dd>
+        <dt data-tip="Power and water&#10;Running plants, power lines, pumps and towers.">Power and water</dt><dd id="money-utilities">-$0/h</dd>
         <dt class="total" data-tip="Net&#10;What the balance gains or loses each hour.">Net</dt><dd id="money-net" class="total">+$0/h</dd>
       </dl>
-      <p id="money-debt" class="warning" hidden>The town is in debt. No new roads until the balance is above zero.</p>
+      <p id="money-debt" class="warning" hidden>The town is in debt. Nothing that costs money can be built until the balance is above zero.</p>
     </section>
 
     <section id="wants-panel" class="sign info panel" aria-label="What the town wants" hidden>
@@ -140,7 +140,9 @@
       <div class="meter" aria-hidden="true"><span id="power-meter-fill" class="meter-fill"></span><span id="power-meter-over" class="meter-over"></span><span id="power-meter-mark" class="meter-mark"></span></div>
       <dl class="rows">
         <dt data-tip="Needed&#10;What everything standing would use now.">Needed</dt><dd id="power-needed">0</dd>
-        <dt data-tip="Available&#10;What connected plants give now, plus the starter power every town has.">Available</dt><dd id="power-available">0</dd>
+        <dt data-tip="Available&#10;What connected plants can give now and batteries can give every hour until morning, plus the starter power every town has.">Available</dt><dd id="power-available">0</dd>
+        <dt id="power-batteries-name" data-tip="Batteries&#10;How full they are together, what they give or take now, and how long until the first ones run out." hidden>Batteries</dt><dd id="power-batteries" hidden></dd>
+        <dt id="power-fuel-name" data-tip="Gas fuel&#10;What gas plants burn now. They run only when the rest falls short." hidden>Gas fuel</dt><dd id="power-fuel" hidden></dd>
       </dl>
       <p id="power-unpowered" hidden></p>
       <p id="power-waiting" hidden></p>

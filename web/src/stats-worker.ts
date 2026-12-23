@@ -1,20 +1,34 @@
 // The sim's figures for the frame's `stats`: the worker converts names, nothing more.
 import { readFireStats } from './fire-worker';
 import { Sim } from './pkg/sim_wasm';
-import type { EducationStats, HappinessStats, Price, Prices, Stats } from './protocol';
+import {
+  type EducationStats,
+  type HappinessStats,
+  PlantKind,
+  type Price,
+  type Prices,
+  type Stats,
+} from './protocol';
 
-/** The sim's price list (`Sim.prices`): `[cost, upkeep]` for coal, solar, wind, pump, tower
- * fire station, primary school, high school, and a bus stop with its line's first buses. */
+/** The sim's price list (`Sim.prices`): `[cost, upkeep]` for pump, tower, fire station,
+ * primary school, high school, a bus stop with its line's first buses, then every plant by
+ * kind, whose `Sim.plant_facts` follow the same order. */
 export function readPrices(): Prices {
   const d = Sim.prices();
+  const facts = Sim.plant_facts();
   const seats = Sim.school_seats();
   const at = (i: number): Price => ({ cost: d[2 * i], upkeep: d[2 * i + 1] });
+  const [cost, upkeep] = Sim.line_rates();
   return {
-    plants: [at(0), at(1), at(2)],
-    water: [at(3), at(4)],
-    station: at(5),
-    schools: [at(6), at(7)].map((price, i) => ({ ...price, seats: seats[i] })),
-    stop: at(8),
+    line: { cost, upkeep, perMetre: true },
+    water: [at(0), at(1)],
+    station: at(2),
+    schools: [at(3), at(4)].map((price, i) => ({ ...price, seats: seats[i] })),
+    stop: at(5),
+    plants: Object.values(PlantKind).map((kind) => {
+      const [most, night, least, capacity, air, noise, fuel] = facts.subarray(7 * kind);
+      return { ...at(6 + kind), most, night, least, capacity, air, noise, fuel };
+    }),
   };
 }
 
@@ -58,6 +72,15 @@ export function readStats(s: Sim): Stats {
       demand: st.power_demand,
       unpowered: st.power_unpowered,
       waiting: st.power_waiting,
+      stored: st.power_stored,
+      capacity: st.power_capacity,
+      discharging: st.power_discharging,
+      charging: st.power_charging,
+      reserve: st.power_reserve,
+      lasts: st.power_lasts,
+      batteriesShort: st.power_batteries_short,
+      batteriesCharging: st.power_batteries_charging,
+      fuel: st.power_fuel,
     },
     water: {
       supply: st.water_supply,

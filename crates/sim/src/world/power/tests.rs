@@ -155,11 +155,11 @@ fn an_off_road_plant_powers_the_town_only_through_a_line() {
     assert!(plant(&mut w, PlantKind::Wind, 500.0, 60.0));
     let mut grids = Vec::new();
     w.write_plant_snapshot(&mut grids);
-    let alone = grids[super::PLANT_STRIDE - 1];
+    let alone = grids[super::PLANT_STRIDE - 2];
     assert!(line(&mut w, (500.0, 60.0), (362.0, 60.0)), "plant to road");
     w.write_plant_snapshot(&mut grids);
     assert_ne!(
-        grids[super::PLANT_STRIDE - 1],
+        grids[super::PLANT_STRIDE - 2],
         alone,
         "the plant joined the road grid"
     );
@@ -349,17 +349,17 @@ fn lines_snap_to_plant_terminals_and_the_sidewalk_facing_them() {
     // Anywhere on or near the turbine joins its terminal; near the street joins its sidewalk
     // on the side the line comes from.
     w.write_line_preview(503.0, 62.0, 358.0, 60.0, &mut ends);
-    assert_eq!(ends, [terminal.0, terminal.1, 1.0, 365.0, 60.0, 1.0]);
+    assert_eq!(ends[..6], [terminal.0, terminal.1, 1.0, 365.0, 60.0, 1.0]);
     w.write_line_preview(450.0, 60.0, 440.0, 60.0, &mut ends);
     assert_eq!(
-        ends,
+        ends[..6],
         [450.0, 60.0, 0.0, 440.0, 60.0, 0.0],
         "free ends stay put"
     );
     assert!(line(&mut w, (503.0, 62.0), (358.0, 60.0)));
     let mut plants = Vec::new();
     w.write_plant_snapshot(&mut plants);
-    let grid = plants[super::PLANT_STRIDE - 1];
+    let grid = plants[super::PLANT_STRIDE - 2];
     assert_eq!(
         w.power_cache.grids.node[0] as f32, grid,
         "the road grid reaches the turbine"
@@ -380,7 +380,7 @@ fn powered_homes_still_wait_for_the_land_value_threshold() {
     w.pollution.derive(&w.pollution.sources());
     let lot = w.lots.active_lots().next().unwrap();
     assert!(w.land_threshold(lot, Zone::ResidentialLow) > w.demand().residential);
-    assert!(w.power_cache.supply.iter().sum::<u32>() > STARTER_POWER);
+    assert!(w.power_cache.pool.iter().map(|p| p.run).sum::<u32>() > STARTER_POWER);
     advance(&mut w, 300);
     assert_eq!(w.buildings.active_buildings().count(), 0);
     assert_eq!(
@@ -397,36 +397,6 @@ fn powered_homes_still_wait_for_the_land_value_threshold() {
             .active_buildings()
             .all(|b| w.building_powered(b))
     );
-}
-
-#[test]
-fn plants_cost_money_and_upkeep_but_lines_and_bulldozing_are_free() {
-    use crate::world::plant_price;
-    let mut w = lattice();
-    let start = w.money();
-    let mut balance = start.balance;
-    let mut utilities = 0;
-    for (kind, x, y) in [
-        (PlantKind::Coal, COAL.0, COAL.1),
-        (PlantKind::Wind, 500.0, 60.0),
-        (PlantKind::Solar, 500.0, 180.0),
-    ] {
-        assert!(plant(&mut w, kind, x, y));
-        let (cost, upkeep) = plant_price(kind);
-        balance -= cost;
-        utilities += upkeep;
-        assert_eq!(w.money().balance, balance, "{kind:?} costs {cost}");
-        assert_eq!(w.money().utilities, utilities);
-    }
-    assert_eq!(w.money().upkeep, start.upkeep, "road upkeep is separate");
-    assert!(line(&mut w, (500.0, 60.0), (362.0, 60.0)));
-    assert_eq!(w.money().balance, balance, "lines are free");
-    for (x, y) in [(450.0, 60.0), (500.0, 60.0), (500.0, 180.0), COAL] {
-        assert!(w.apply(Command::DeleteRoad { x, y }));
-        assert_eq!(w.money().balance, balance, "power demolition is free");
-    }
-    assert_eq!(w.money().utilities, 0, "upkeep ends with the plant");
-    assert_eq!(w.power.active_plants().count(), 0);
 }
 
 #[test]

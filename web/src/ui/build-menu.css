@@ -176,7 +176,7 @@
   font-weight: 600;
   color: var(--soft);
 }
-.item .seats {
+.item .gives {
   display: block;
 }
 .item[aria-pressed="true"] .price {

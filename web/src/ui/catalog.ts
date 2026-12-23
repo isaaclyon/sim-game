@@ -4,6 +4,7 @@
 import { ZONE_OVERLAY } from '../palette';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { IconName } from './icons';
+import { PLANT_ITEMS } from './plant-items';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
  * change their class. */
@@ -49,6 +50,7 @@ export type Picture =
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
   if (tool?.kind === 'stop') return Era.Town;
+  if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
   const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay, RoadClass.Pedestrian];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
   const later: Zone[] = [
@@ -133,15 +135,6 @@ const gridCell = (cell: number): Option => ({
   tip: `Lay the grid in ${cell} m blocks.`,
   group: 'Block size',
   action: { kind: 'gridCell', cell },
-});
-const plant = (id: string, label: string, kind: PlantKind, key: string, tip: string): Item => ({
-  id,
-  group: 'Plants',
-  label,
-  tip,
-  key,
-  picture: { kind: 'plant', plant: kind },
-  tool: { kind: 'plant', plant: kind },
 });
 
 const water = (group: string, id: string, label: string, kind: WaterKind, tip: string): Item => ({
@@ -376,14 +369,12 @@ export const CATEGORIES: Category[] = [
     icon: { kind: 'icon', name: 'power' },
     figure: 'power',
     items: [
-      plant('plant-coal', 'Coal plant', PlantKind.Coal, 'G', 'Steady power; stands beside a road.'),
-      plant('plant-solar', 'Solar farm', PlantKind.Solar, 'G twice', 'Power by day only.'),
-      plant('plant-wind', 'Wind turbine', PlantKind.Wind, 'G three times', 'Power with the wind.'),
+      ...PLANT_ITEMS,
       {
         id: 'power-line',
-        group: 'Lines',
+        group: 'Storage and lines',
         label: 'Power line',
-        tip: 'Joins a plant to a road, or one road network to another.',
+        tip: `Joins a plant to a road, or one road network to another.\n+ Cheaper than a street, which carries power too\n− Every metre costs money to build and to keep`,
         key: 'L',
         picture: { kind: 'line' },
         tool: { kind: 'line' },

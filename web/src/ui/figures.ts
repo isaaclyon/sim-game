@@ -11,7 +11,7 @@ import {
   type PowerStats,
   type Stats,
   type WaterStats,
-} from '../protocol';
+} from '../protocol.ts';
 
 export const fmt = (n: number) => n.toLocaleString('en-US');
 /** Whole dollars with the sign in front: `$1,234`, `-$56`. */
@@ -94,22 +94,63 @@ export function populationRows(s: Stats): Record<string, string> {
 }
 
 /** Power needed against power available (ADR 0041), whether the town is short, and whether
- * to warn: also while lots wait for power to grow. */
+ * to warn: also while lots wait for power to grow. Batteries count for what they could give
+ * every hour until morning. */
 export function powerFigures(p: PowerStats) {
-  const available = p.supply + p.starter;
-  const short = p.demand > available;
+  const available = p.supply + Math.max(p.reserve, p.discharging) + p.starter;
+  const short = p.demand > p.supply + p.discharging + p.starter;
   const warning = short || p.waiting > 0;
   const share = available > 0 ? Math.round(percent(p.demand, available)) : p.demand > 0 ? null : 0;
   return { available, short, warning, text: share === null ? 'No power' : `${fmt(share)}%` };
 }
 
-/** One line on what to do about power. */
+/** Batteries below this share of what they hold are called empty: a few units stay in them,
+ * too little for the next building. */
+const EMPTY = 0.02;
+
+const CHARGING = 'Batteries fill when sun and wind give more than the town uses.';
+
+/** The panel's heading, and whether it warns of a problem: batteries that charge while every
+ * building is lit are none. */
+export function powerTitle(p: PowerStats): [title: string, problem: boolean] {
+  const { short, warning } = powerFigures(p);
+  if (p.batteriesCharging && warning) return ['Batteries are charging', p.unpowered > 0];
+  return [short ? 'Not enough power' : warning ? 'More power needed' : 'Power', warning];
+}
+
+/** One line on what to do about power. The sim says whether batteries or plants are missing. */
 export function powerAdvice(p: PowerStats) {
+  const lacking = p.unpowered > 0 || powerFigures(p).short;
+  if (p.batteriesCharging && (lacking || p.waiting))
+    return `${CHARGING} ${
+      p.unpowered
+        ? 'Dark buildings get power as they do'
+        : 'New buildings wait until they can last the night'
+    }. There is nothing to build.`;
+  if (lacking && p.batteriesShort)
+    return 'Solar and wind give too little at night. Build batteries to keep what they spare by day.';
+  if (lacking && p.capacity && p.stored < p.capacity * EMPTY)
+    return 'The batteries are empty, and the plants give too little to fill them. Build another plant.';
   if (powerFigures(p).short) return 'Build a plant, or join a grid to one with a power line.';
   if (p.unpowered)
     return 'Some buildings are on a grid without enough power. Join it to a powered road with a power line.';
+  if (p.waiting && p.batteriesShort)
+    return 'New buildings need power that lasts the night. Build a battery.';
   if (p.waiting) return 'New buildings need more power to grow. Build a plant.';
+  if (p.discharging) return 'Every building has power. Batteries are helping.';
   return 'Every building has power.';
+}
+
+/** `about 6 h`, `under an hour`. */
+export const hoursText = (n: number) => (n < 1 ? 'under an hour' : `about ${fmt(Math.round(n))} h`);
+
+/** How full the town's batteries are and what they do (ADR 0073): `62% full, giving 350,
+ * about 9 h left`. */
+export function batteryText(p: PowerStats) {
+  const full = `${Math.floor(percent(p.stored, p.capacity))}% full`;
+  if (p.discharging)
+    return `${full}, giving ${fmt(p.discharging)}, ${hoursText(p.lasts / 60)} left`;
+  return p.charging ? `${full}, charging ${fmt(p.charging)}` : full;
 }
 
 /** Water use against pump output (ADR 0052); short when a dense building is dry. */

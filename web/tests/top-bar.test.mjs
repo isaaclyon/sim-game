@@ -12,7 +12,22 @@ const STATS = {
   unemployed: 56,
   unemploymentPercent: 4.538087,
   demand: { residential: 60, commercial: 0, offices: 0, industrial: -60 },
-  power: { supply: 0, starter: 150, used: 0, demand: 120, unpowered: 0, waiting: 0 },
+  power: {
+    supply: 0,
+    starter: 150,
+    used: 0,
+    demand: 120,
+    unpowered: 0,
+    waiting: 0,
+    stored: 0,
+    capacity: 0,
+    discharging: 0,
+    charging: 0,
+    reserve: 0,
+    lasts: 0,
+    batteriesShort: false,
+    fuel: 0,
+  },
   water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
   fire: {
     enabled: true,
@@ -167,7 +182,22 @@ test('power turns red when the town needs more than it has, and its panel says w
   t.pressId('power');
   assert.equal(el['power-title'].textContent, 'Power');
   show(t, {
-    power: { supply: 0, starter: 150, used: 150, demand: 300, unpowered: 4, waiting: 1 },
+    power: {
+      supply: 0,
+      starter: 150,
+      used: 150,
+      demand: 300,
+      unpowered: 4,
+      waiting: 1,
+      stored: 0,
+      capacity: 0,
+      discharging: 0,
+      charging: 0,
+      reserve: 0,
+      lasts: 0,
+      batteriesShort: false,
+      fuel: 0,
+    },
   });
   assert.equal(el['power-value'].textContent, '200%');
   assert.equal(el.power.classList.contains('warning'), true);
@@ -184,7 +214,22 @@ test('power turns red while lots wait for power, even with supply to spare', asy
   const t = await tools();
   const { elements: el } = t;
   show(t, {
-    power: { supply: 100, starter: 150, used: 248, demand: 248, unpowered: 0, waiting: 3 },
+    power: {
+      supply: 100,
+      starter: 150,
+      used: 248,
+      demand: 248,
+      unpowered: 0,
+      waiting: 3,
+      stored: 0,
+      capacity: 0,
+      discharging: 0,
+      charging: 0,
+      reserve: 0,
+      lasts: 0,
+      batteriesShort: false,
+      fuel: 0,
+    },
   });
   assert.equal(el['power-value'].textContent, '99%');
   assert.equal(el.power.classList.contains('warning'), true);
@@ -195,7 +240,22 @@ test('power turns red while lots wait for power, even with supply to spare', asy
   assert.equal(el['power-title'].classList.contains('problem'), true);
   assert.match(el['power-advice'].textContent, /need more power to grow/);
   show(t, {
-    power: { supply: 100, starter: 150, used: 248, demand: 248, unpowered: 0, waiting: 0 },
+    power: {
+      supply: 100,
+      starter: 150,
+      used: 248,
+      demand: 248,
+      unpowered: 0,
+      waiting: 0,
+      stored: 0,
+      capacity: 0,
+      discharging: 0,
+      charging: 0,
+      reserve: 0,
+      lasts: 0,
+      batteriesShort: false,
+      fuel: 0,
+    },
   });
   assert.equal(el.power.classList.contains('warning'), false);
   assert.equal(el['power-title'].textContent, 'Power');

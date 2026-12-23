@@ -56,7 +56,7 @@ export class Toolbox {
     this.changed = changed;
     this.roads = new RoadTool(send, renderer, { help: el.hint, readout: el.readout });
     this.zoning = new ZoneTool(send, renderer);
-    this.power = new PowerTools(send, renderer, el.hint, () => this.use(null));
+    this.power = new PowerTools(send, renderer, el, () => this.use(null));
     this.fire = new FireTools(send, renderer, el.hint, () => this.use(null));
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
     this.stops = new StopTools(send, renderer, el.hint, () => this.use(null));

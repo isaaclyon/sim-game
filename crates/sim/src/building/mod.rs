@@ -233,11 +233,14 @@ impl Buildings {
     }
 
     fn waiting_for(&self, reason: Wait) -> u32 {
-        self.due
-            .iter()
-            .flatten()
-            .filter(|(_, _, why)| *why == reason)
-            .count() as u32
+        self.lots_waiting(reason).count() as u32
+    }
+
+    /// The lots whose most recent growth check failed for `reason`.
+    pub(crate) fn lots_waiting(&self, reason: Wait) -> impl Iterator<Item = LotId> + '_ {
+        (self.due.iter().enumerate())
+            .filter(move |(_, due)| due.is_some_and(|(_, _, why)| why == reason))
+            .map(|(lot, _)| lot as LotId)
     }
 
     /// The building a lot that `next_due` returned would get; `None` if nothing fits.

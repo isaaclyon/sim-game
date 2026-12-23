@@ -1,11 +1,10 @@
-//! Feeds the pollution grid from industry, coal plants (ADR 0044) and traffic, and lets land
+//! Feeds the pollution grid from industry, power plants (ADR 0044, 0073) and traffic, and lets land
 //! value hold back growth (ADR 0037).
 
 use super::World;
 use crate::building::BuildingId;
 use crate::lot::LotId;
 use crate::pollution::{GroundSource, LAND_BASE_BYTE, PollutionSample, Sources, UPDATE_S};
-use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::zone::Zone;
 
@@ -26,9 +25,6 @@ pub(super) const PEDESTRIAN_BOOST: f32 = 0.08;
 const FACTORY_AIR: f32 = 1.0;
 const FACTORY_NOISE: f32 = 0.5;
 const HIGH_DENSITY: f32 = 1.5;
-/// Emission of one coal plant: more smoke than the biggest factory, less noise.
-const COAL_AIR: f32 = 4.0;
-const COAL_NOISE: f32 = 1.0;
 /// Demand, in people, a lot with no land value needs before it builds; scaled down linearly
 /// to 0 for clean land with nothing nearby, and for anything better. Industry ignores land value.
 const RESIDENTIAL_LAND_PEOPLE: i32 = 150;
@@ -77,9 +73,10 @@ impl World {
             self.factory_sources(b, &mut src);
         }
         for p in self.power.active_plants() {
-            if self.power.plant_kind[p as usize] == PlantKind::Coal {
-                let at = self.power.footprint(p).bounds();
-                self.area_sources(at, COAL_AIR, COAL_NOISE, &mut src);
+            let (air, noise) = self.power.plant_kind[p as usize].emission();
+            let at = self.power.footprint(p).bounds();
+            if air > 0.0 {
+                self.area_sources(at, air, noise, &mut src);
             }
         }
         self.fire_boost(&mut src);

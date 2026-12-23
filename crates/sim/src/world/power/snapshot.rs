@@ -1,11 +1,13 @@
 //! What the frontend draws for power, and the previews of power tools. Read-only.
 
 use super::super::World;
+use super::super::money::line_cost;
 use super::End;
+use crate::geometry::dist;
 use crate::power::{Footprint, PlantKind};
 
 /// Floats per plant in `write_plant_snapshot`.
-pub const PLANT_STRIDE: usize = 10;
+pub const PLANT_STRIDE: usize = 11;
 
 impl World {
     /// Changes whenever plants, lines, grids or the allocation may have changed.
@@ -13,19 +15,22 @@ impl World {
         self.power_cache.version
     }
 
-    /// `[kind, x, y, half_size, front_x, front_y, terminal_x, terminal_y, output, grid]` per
-    /// active plant in ID order, not indexed by ID. Kind is 0 = coal, 1 = solar, 2 = wind; the
-    /// front is the unit direction the plant faces (toward its road for coal); the terminal is
-    /// where lines join it; output is what it produces now.
+    /// `[kind, x, y, half_size, front_x, front_y, terminal_x, terminal_y, output, grid,
+    /// charge]` per active plant in ID order, not indexed by ID. Kind is `PlantKind`; the front
+    /// is the unit direction the plant faces (toward its road if it stands at one); the terminal
+    /// is where lines join it; output is what it gives now, below 0 for a battery that charges;
+    /// charge is how full a battery is, 0 to 1.
     pub fn write_plant_snapshot(&self, out: &mut Vec<f32>) {
         out.clear();
         let c = &self.power_cache;
+        let flows = self.plant_flows();
         for p in self.power.active_plants() {
             let i = p as usize;
+            let kind = self.power.plant_kind[i];
             let at = self.power.footprint(p);
             let terminal = self.power.terminal(p);
             out.extend([
-                self.power.plant_kind[i] as u8 as f32,
+                kind as u8 as f32,
                 at.centre.0,
                 at.centre.1,
                 at.half,
@@ -33,8 +38,9 @@ impl World {
                 at.front.1,
                 terminal.0,
                 terminal.1,
-                c.output.get(i).copied().unwrap_or(0) as f32,
+                flows.get(i).copied().unwrap_or(0) as f32,
                 c.grids.piece.get(i).copied().unwrap_or(u32::MAX) as f32,
+                self.power.plant_level[i] as f32 / kind.capacity().max(1) as f32,
             ]);
         }
     }
@@ -90,11 +96,14 @@ impl World {
     }
 
     /// `[ok, affordable, x0, y0, …]` (see `push_placement`) for a plant of `kind` asked for
-    /// here, then the footprint it would take (`plant_spot`, snapped beside a road for coal)
-    /// as a closed ring.
+    /// here, then the footprint it would take (`plant_spot`, snapped beside a road if it needs one)
+    /// as a closed ring. Empty off the map or before the kind's era.
     pub fn write_plant_preview(&self, kind: PlantKind, x: f32, y: f32, out: &mut Vec<f32>) {
         out.clear();
-        let Some(at) = self.plant_spot(kind, x, y) else {
+        let Some(at) = self
+            .plant_spot(kind, x, y)
+            .filter(|_| self.allows_plant(kind))
+        else {
             return;
         };
         let fits = self.plant_fits(kind, x, y);
@@ -102,14 +111,19 @@ impl World {
         push_ring(at, out);
     }
 
-    /// `[ax, ay, a_join, bx, by, b_join]` for the line `BuildLine` would build, join 1 where an
-    /// end meets a line, plant or road and 0 where it stands free; empty if refused.
+    /// `[ax, ay, a_join, bx, by, b_join, length, cost, affordable]` for the line `BuildLine` would build, join 1 where an
+    /// end meets a line, plant or road and 0 where it stands free, then its length in metres,
+    /// what it costs and 1 if the city can pay, else 0; empty if refused for its place.
     pub fn write_line_preview(&self, ax: f32, ay: f32, bx: f32, by: f32, out: &mut Vec<f32>) {
         out.clear();
         if let Some(ends) = self.plan_line(ax, ay, bx, by) {
             for (p, end) in ends {
                 out.extend([p.0, p.1, f32::from(u8::from(end == End::Joined))]);
             }
+            let metres = dist(ends[0].0, ends[1].0);
+            let cost = line_cost(metres);
+            let affordable = f32::from(u8::from(self.can_afford(cost)));
+            out.extend([metres, cost as f32, affordable]);
         }
     }
 

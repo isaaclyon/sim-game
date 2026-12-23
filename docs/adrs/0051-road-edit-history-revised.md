@@ -28,7 +28,7 @@ city, but left the record format, money and grouping open. Since then:
 - **Grid tool (0049, accepted, not built).** `BuildGrid { ox, oy, ux, uy, cell, cols, rows,
   class }`, logged as `roadgrid`, builds up to 840 edges and is one undo step.
 - **Money (0036).** Builds are all or nothing on cost; bulldozing is free and refunds nothing.
-  Plants and lines are free (0041).
+  Plants and lines are free (0041). (Amended 2026-12-22: both cost money, ADR 0052 and 0073.)
 - **Power (0041, 0042, 0045).** `PlacePlant` places a plant at a snapped footprint (centre,
   front, kind), unzones the cells under it and removes the buildings it covers. `BuildLine`
   snaps both ends and removes buildings its corridor crosses. Grids are derived from roads,

@@ -4,14 +4,17 @@
 // views.
 import { type FromWorker, PlantKind, type Prices, type ToWorker, type WaterKind } from './protocol';
 import type { HintLine } from './ui/hint-line';
-import { pumpText, shortText } from './ui/hints';
+import { pumpText, type Quote, quoteText, shortText } from './ui/hints';
+import { PLANT_NAMES } from './ui/plant-words';
+import { Readout, type Screen } from './ui/readout';
 
-const PLANT_NAMES = ['Coal plant', 'Solar farm', 'Wind turbine'];
-const PLANT_HELP = [
-  'Coal must stand beside a road.',
-  'Join it to a road with a power line (L).',
-  'Join it to a road with a power line (L).',
-];
+const LINE_HELP = 'Join it to a road with a power line (L).';
+/** What each plant needs besides a click; the rest snap beside a road. */
+const PLANT_HELP: Partial<Record<PlantKind, string>> = {
+  [PlantKind.Solar]: LINE_HELP,
+  [PlantKind.Wind]: LINE_HELP,
+  [PlantKind.Geothermal]: LINE_HELP,
+};
 /** Water tools by `WaterKind`. */
 export const WATER_TOOLS = ['pump', 'tower'] as const;
 export type WaterTool = (typeof WATER_TOOLS)[number];
@@ -39,7 +42,8 @@ export interface Spot {
 /** What the tools draw on; `Renderer` implements it. */
 export interface PowerView {
   setPlantPreview(outline: Float32Array, ok: boolean): void;
-  setLinePreview(ends: Float32Array | null, a: Spot | null, b: Spot | null): void;
+  /** `ok` false: the city cannot pay for it. */
+  setLinePreview(ends: Float32Array | null, a: Spot | null, b: Spot | null, ok?: boolean): void;
   setPower(plants: Float32Array, lines: Float32Array, buildings: Float32Array): void;
   setWater(pieces: Float32Array, buildings: Float32Array): void;
 }
@@ -52,9 +56,17 @@ export class PowerTools {
   private wanted = false;
   private inFlight = false;
   private revision = 0;
+  /** The line sent to the sim and not answered yet: clicks and previews wait for its end. */
+  private building: number | null = null;
+  private lastBuild = 0;
   /** The sim's latest line answer, so a click can chain from the snapped end. */
   private ends: Float32Array | null = null;
   private refused = false;
+  /** What the previewed line costs; null while none is planned. */
+  private quote: Quote = null;
+  private screen: Screen | null = null;
+  /** The sign by the cursor, with a line's length and price. */
+  private readonly readout: Readout;
   /** The latest placement preview said the city cannot pay. */
   private short = false;
   /** What the pump under the cursor would give; 0 when that is nothing to tell. */
@@ -69,10 +81,16 @@ export class PowerTools {
   /** Puts every tool away, as a right-click does. */
   private readonly stop: () => void;
 
-  constructor(send: (msg: ToWorker) => void, draw: PowerView, help: HintLine, stop: () => void) {
+  constructor(
+    send: (msg: ToWorker) => void,
+    draw: PowerView,
+    el: { hint: HintLine; readout: HTMLElement },
+    stop: () => void,
+  ) {
     this.send = send;
     this.draw = draw;
-    this.help = help;
+    this.help = el.hint;
+    this.readout = new Readout(el.readout);
     this.stop = stop;
   }
 
@@ -84,21 +102,19 @@ export class PowerTools {
   set(tool: PlacementTool | null) {
     const was = this.tool;
     this.tool = tool;
-    this.start = this.ends = null;
+    this.start = this.ends = this.building = null;
     this.refused = this.inFlight = this.short = false;
     this.output = 0;
     this.clearPreview();
     if (tool !== null || was !== null) this.showHelp();
   }
 
-  /** The tool G picks next: coal, solar, wind, then none. */
+  /** The tool G picks next: coal, solar, wind, then none. The others are on the board. */
   nextPlant(): PlantKind | null {
     const t = this.tool;
-    return typeof t !== 'number'
-      ? PlantKind.Coal
-      : t === PlantKind.Wind
-        ? null
-        : ((t + 1) as PlantKind);
+    if (t === PlantKind.Wind) return null;
+    if (t === PlantKind.Coal) return PlantKind.Solar;
+    return t === PlantKind.Solar ? PlantKind.Wind : PlantKind.Coal;
   }
 
   /** A pointer release on the canvas while a power tool is on. */
@@ -109,18 +125,20 @@ export class PowerTools {
 
   private click(p: Spot) {
     const t = this.tool;
-    if (t === null) return;
+    if (t === null || this.building !== null) return;
     if (isWater(t)) {
       this.send({ type: 'placeWater', kind: waterKind(t), x: p.x, y: p.z });
     } else if (t !== 'line') {
       this.send({ type: 'placePlant', kind: t, x: p.x, y: p.z });
     } else if (!this.start) {
       this.start = p;
+    } else if (this.ends?.length === 6 && this.quote?.affordable === false) {
+      this.short = true;
+      return this.showHelp();
     } else if (this.ends && this.ends.length === 6) {
       const a = this.start;
-      this.send({ type: 'buildLine', ax: a.x, ay: a.z, bx: p.x, by: p.z });
-      // Chain from where the sim put this end, as the road tool does.
-      this.start = { x: this.ends[3], z: this.ends[4] };
+      this.building = ++this.lastBuild;
+      this.send({ type: 'buildLine', ax: a.x, ay: a.z, bx: p.x, by: p.z, id: this.building });
     } else {
       this.refused = true;
     }
@@ -132,8 +150,19 @@ export class PowerTools {
   }
 
   /** The cursor is over `p`, or off the ground. */
-  hover(p: Spot | null) {
+  hover(p: Spot | null, screen: Screen | null = this.screen) {
+    this.screen = screen;
     this.at = p;
+    this.wanted = true;
+    this.ask();
+  }
+
+  /** The sim's balance, with every frame. When it passes the price under a resting cursor, the
+   * sim is asked again, so the sign says what a click would do now. */
+  setBalance(balance: number) {
+    const cost = this.tool === 'line' ? this.quote?.cost : this.price()?.cost;
+    const pays = this.tool === 'line' ? this.quote?.affordable : !this.short;
+    if (this.tool === null || !this.at || cost == null || balance >= cost === pays) return;
     this.wanted = true;
     this.ask();
   }
@@ -143,7 +172,7 @@ export class PowerTools {
     msg: FromWorker,
   ): msg is Extract<
     FromWorker,
-    { type: 'power' | 'water' | 'plantPreview' | 'waterPreview' | 'linePreview' }
+    { type: 'power' | 'water' | 'plantPreview' | 'waterPreview' | 'linePreview' | 'lineBuilt' }
   > {
     if (msg.type === 'power') {
       this.draw.setPower(msg.plants, msg.lines, msg.buildings);
@@ -151,6 +180,10 @@ export class PowerTools {
     }
     if (msg.type === 'water') {
       this.draw.setWater(msg.pieces, msg.buildings);
+      return true;
+    }
+    if (msg.type === 'lineBuilt') {
+      this.lineBuilt(msg);
       return true;
     }
     const placed = msg.type === 'plantPreview' || msg.type === 'waterPreview';
@@ -170,17 +203,53 @@ export class PowerTools {
       }
       if (msg.type === 'linePreview' && this.tool === 'line') {
         this.ends = msg.ends;
-        this.draw.setLinePreview(msg.ends, this.start, this.at);
+        this.showLine(msg);
       }
     }
     this.ask();
     return true;
   }
 
+  /** Chains from where the sim put the end, as the road tool does; from the old start if it
+   * refused the line, as when the money went a moment before the click. */
+  private lineBuilt(msg: Extract<FromWorker, { type: 'lineBuilt' }>) {
+    // Put away or started again meanwhile: the line asked for then is over.
+    if (msg.id !== this.building) return;
+    this.building = null;
+    if (msg.end) this.start = { x: msg.end[0], z: msg.end[1] };
+    else if (msg.affordable) this.refused = true;
+    else {
+      this.short = true;
+      if (this.quote) this.quote.affordable = false;
+    }
+    this.showHelp();
+    this.hover(this.at);
+  }
+
+  private showLine(msg: Extract<FromWorker, { type: 'linePreview' }>) {
+    const planned = msg.ends.length === 6;
+    this.quote = planned ? { cost: msg.cost, affordable: msg.affordable } : null;
+    this.draw.setLinePreview(msg.ends, this.start, this.at, msg.affordable);
+    if (planned && this.screen)
+      this.readout.show(
+        this.screen,
+        `${Math.round(msg.length)} m`,
+        quoteText(this.quote),
+        this.quote,
+      );
+    else this.readout.hide();
+    if (planned && (this.refused || this.short)) {
+      this.refused = false;
+      this.short = !msg.affordable;
+      this.showHelp();
+    }
+  }
+
   private ask() {
     const [t, p, a] = [this.tool, this.at, this.start];
     if (!this.wanted || this.inFlight || t === null) return;
     if (!p) return this.clearPreview();
+    if (this.building !== null) return;
     this.wanted = false;
     if (t === 'line' && !a) {
       this.draw.setLinePreview(null, null, null);
@@ -201,8 +270,17 @@ export class PowerTools {
   private clearPreview() {
     this.revision++;
     this.wanted = false;
+    this.quote = null;
+    this.readout.hide();
     this.draw.setPlantPreview(new Float32Array(), true);
     this.draw.setLinePreview(null, null, null);
+  }
+
+  /** The sim's price of the plant or water piece in hand. */
+  private price() {
+    const t = this.tool;
+    if (t === null || t === 'line') return undefined;
+    return isWater(t) ? this.prices?.water[waterKind(t)] : this.prices?.plants[t];
   }
 
   private showHelp() {
@@ -212,12 +290,18 @@ export class PowerTools {
       const how = this.start
         ? 'Click the line end.'
         : 'Click where the line starts: a plant, road or line.';
-      return this.help.say(this.refused ? 'Cannot build a line there.' : '', how);
+      const news = this.refused
+        ? 'Cannot build a line there.'
+        : this.short
+          ? `${quoteText(this.quote)}.`
+          : '';
+      return this.help.say(news, how);
     }
-    const [name, price, how] = isWater(t)
-      ? [WATER_NAMES[t], this.prices?.water[waterKind(t)], WATER_HELP[t]]
-      : [PLANT_NAMES[t], this.prices?.plants[t], `Click to place. ${PLANT_HELP[t]}`];
-    const news = shortText(name, price, !this.short) || (t === 'pump' ? pumpText(this.output) : '');
+    const [name, how] = isWater(t)
+      ? [WATER_NAMES[t], WATER_HELP[t]]
+      : [PLANT_NAMES[t], `Click to place. ${PLANT_HELP[t] ?? 'It stands beside a road.'}`];
+    const news =
+      shortText(name, this.price(), !this.short) || (t === 'pump' ? pumpText(this.output) : '');
     this.help.say(news, how);
   }
 }

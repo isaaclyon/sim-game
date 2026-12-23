@@ -37,7 +37,7 @@ test('the coal model fits its reserved land and remains inexpensive to draw', ()
 
 test('repeated power updates reuse coal geometry and preserve road orientation and terminal', () => {
   const layer = new PowerLayer();
-  const snapshot = new Float32Array([PlantKind.Coal, 100, 200, 22, -1, 0, 124, 200, 3000, 0]);
+  const snapshot = new Float32Array([PlantKind.Coal, 100, 200, 22, -1, 0, 124, 200, 3000, 0, 0]);
   const empty = new Float32Array();
   const coalMesh = () => {
     let found;
@@ -54,7 +54,7 @@ test('repeated power updates reuse coal geometry and preserve road orientation a
   layer.group.updateMatrixWorld(true);
   const front = new THREE.Vector3(0, 0, 22).applyMatrix4(first.matrixWorld);
   assert.ok(front.distanceTo(new THREE.Vector3(78, 0, 200)) < 1e-5, 'front faces the road');
-  const terminal = layer.group.children[0].children[1];
+  const terminal = layer.group.children[1].children[0];
   assert.equal(terminal.position.x, 124);
   assert.equal(terminal.position.z, 200);
   layer.set(snapshot, empty, empty);

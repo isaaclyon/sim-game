@@ -8,7 +8,7 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 impl Sim {
-    /// `kind` is 0 = coal, 1 = solar, 2 = wind (ADR 0041). Unknown values build nothing.
+    /// `kind` is a `PlantKind` (ADR 0041, 0073). Unknown values build nothing.
     pub fn place_plant(&mut self, kind: u8, x: f32, y: f32) -> bool {
         let Some(kind) = PlantKind::from_u8(kind) else {
             return false;
@@ -17,8 +17,8 @@ impl Sim {
     }
 
     /// `[cost, upkeep]` per placeable, in dollars and dollars per clock hour, in
-    /// `sim::world::price_list` order: coal, solar, wind, pump, tower, fire station, primary
-    /// school, high school, bus stop with its line's first buses.
+    /// `sim::world::price_list` order: pump, tower, fire station, primary school, high
+    /// school, bus stop with its line's first buses, then every plant by kind.
     pub fn prices() -> Vec<f64> {
         sim::world::price_list()
             .into_iter()
@@ -39,7 +39,12 @@ impl Sim {
         self.buf.clone()
     }
 
-    /// `[ax, ay, a_join, bx, by, b_join]`; see `World::write_line_preview`.
+    /// `[build, upkeep]` of a power line, dollars per metre; see `sim::world::LINE_RATES`.
+    pub fn line_rates() -> Vec<f64> {
+        vec![sim::world::LINE_RATES.0, sim::world::LINE_RATES.1]
+    }
+
+    /// `[ax, ay, a_join, bx, by, b_join, length, cost, affordable]`; see `World::write_line_preview`.
     pub fn line_preview(&mut self, ax: f32, ay: f32, bx: f32, by: f32) -> Vec<f32> {
         self.world.write_line_preview(ax, ay, bx, by, &mut self.buf);
         self.buf.clone()
@@ -49,8 +54,8 @@ impl Sim {
         self.world.power_version()
     }
 
-    /// `[kind, x, y, half_size, front_x, front_y, terminal_x, terminal_y, output, grid]` per
-    /// plant; see `World::write_plant_snapshot`.
+    /// `[kind, x, y, half_size, front_x, front_y, terminal_x, terminal_y, output, grid,
+    /// charge]` per plant; see `World::write_plant_snapshot`.
     pub fn plant_snapshot(&mut self) -> Vec<f32> {
         self.world.write_plant_snapshot(&mut self.buf);
         self.buf.clone()

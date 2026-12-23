@@ -2,14 +2,14 @@
 // thread only sends commands and draws snapshots.
 
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
-import type { Building, Citizen, Station } from './protocol-inspect.ts';
+import type { Building, Citizen, Plant, Station } from './protocol-inspect.ts';
 import type { BridgeDraft, LandCommand, LandMessage } from './protocol-land.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type {
   EducationStats,
   FireStats,
   HappinessStats,
-  PlantKind,
+  PlantCommand,
   PowerStats,
   Prices,
   SchoolCommand,
@@ -31,6 +31,7 @@ export * from './protocol-transit.ts';
 export type ToWorker =
   | HistoryCommand
   | LandCommand
+  | PlantCommand
   | SchoolCommand
   | TownCommand
   | TransitCommand
@@ -85,16 +86,9 @@ export type ToWorker =
    * line, else the pump or tower under the point (ADR 0052), else the building under the point
    * (ADR 0045), else ruins (ADR 0053), else the nearest road. */
   | { type: 'deleteRoad'; x: number; y: number }
-  /** Places a power plant at the point: coal snaps beside the nearest road and faces it, others
-   * centre on the point (ADR 0041, 0042). Refused, changing nothing, when it does not fit or
-   * the city cannot pay (ADR 0052). */
-  | { type: 'placePlant'; kind: PlantKind; x: number; y: number }
   /** Places a pump or water tower beside the nearest road, facing it (ADR 0052). Refused,
    * changing nothing, away from roads, over other pieces, or when the city cannot pay. */
   | { type: 'placeWater'; kind: WaterKind; x: number; y: number }
-  /** Draws a transmission line; each end snaps to a line end, a plant's terminal, or the
-   * sidewalk of a road in reach on the side facing the other end (ADR 0042). */
-  | { type: 'buildLine'; ax: number; ay: number; bx: number; by: number }
   /** Places a fire station beside the nearest road, facing it (ADR 0053). Refused away from
    * roads, over roads, plants and stations, and when the city cannot pay. */
   | { type: 'placeStation'; x: number; y: number }
@@ -102,8 +96,6 @@ export type ToWorker =
   | { type: 'previewStation'; x: number; y: number; revision: number }
   /** Turns this city's fires on or off; off puts out every fire burning now (ADR 0053). */
   | { type: 'setFires'; on: boolean }
-  /** Asks whether a plant fits here. Answered with `plantPreview`. */
-  | { type: 'previewPlant'; kind: PlantKind; x: number; y: number; revision: number }
   /** Asks whether a pump or tower fits here. Answered with `waterPreview`. */
   | { type: 'previewWater'; kind: WaterKind; x: number; y: number; revision: number }
   /** Asks where a line would go. Answered with `linePreview`. */
@@ -482,6 +474,8 @@ export type FromWorker =
   | { type: 'building'; selection: number; building: Building | null }
   /** Selected fire station, or null once it is gone. Answers inspectStation. */
   | { type: 'station'; selection: number; station: Station | null }
+  /** Selected plant or battery, or null once it is gone. Answers inspectPlant. */
+  | { type: 'plant'; selection: number; plant: Plant | null }
   /**
    * `agents` is `[x, y, heading, speedRatio, kind]` per agent id (`AGENT_STRIDE`); speedRatio
    * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053).

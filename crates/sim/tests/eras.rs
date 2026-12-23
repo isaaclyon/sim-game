@@ -49,6 +49,30 @@ fn a_new_city_is_a_village_and_a_generated_grid_a_town() {
 }
 
 #[test]
+fn a_nuclear_plant_waits_for_the_town() {
+    use sim::power::PlantKind;
+    let mut w = village();
+    w.add_funds_for_bench(1_000_000);
+    hamlet(&mut w);
+    let (x, y) = (120.0, 180.0);
+    let kind = PlantKind::Nuclear;
+    let (hash, mut out) = (w.state_hash(), Vec::new());
+    assert!(!w.apply(Command::PlacePlant { kind, x, y }));
+    assert_eq!(w.state_hash(), hash, "a refusal changes nothing");
+    w.write_plant_preview(kind, x, y, &mut out);
+    assert!(out.is_empty(), "the preview plans nothing");
+    assert!(w.apply(Command::PlacePlant {
+        kind: PlantKind::Gas,
+        x: 120.0,
+        y: -30.0
+    }));
+    assert!(w.apply(Command::UnlockAll));
+    w.write_plant_preview(kind, x, y, &mut out);
+    assert_eq!(out[..2], [1.0, 1.0]);
+    assert!(w.apply(Command::PlacePlant { kind, x, y }));
+}
+
+#[test]
 fn a_village_refuses_main_roads_and_dense_zones_and_changes_nothing() {
     let mut w = village();
     hamlet(&mut w);

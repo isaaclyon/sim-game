@@ -1,4 +1,4 @@
-// What stands under a click: a building, school, fire station or bus stop (ADR 0029, 0056, 0069). The model
+// What stands under a click: a building, school, fire station, plant or bus stop (ADR 0029, 0056, 0069, 0073). The model
 // nearest the camera wins; a click on the open ground of a school's or station's site counts too.
 import type * as THREE from 'three';
 import { STATION_STRIDE } from './protocol.ts';
@@ -8,6 +8,8 @@ export type Thing =
   | { kind: 'building'; id: number }
   /** A point on the station's site, which is how the sim is asked about it. */
   | { kind: 'station'; x: number; y: number }
+  /** A power plant or battery, asked about the same way. */
+  | { kind: 'plant'; x: number; y: number }
   /** A bus stop, asked about the same way. */
   | { kind: 'stop'; x: number; y: number };
 
@@ -17,10 +19,12 @@ export interface PickLayers {
   schools: THREE.Object3D;
   stations: THREE.Object3D;
   stops: THREE.Object3D;
+  plants: THREE.Object3D;
   /** The school whose site holds a ground point. */
   schoolAt(x: number, y: number): number | null;
   stationAt(x: number, y: number): boolean;
   stopAt(x: number, y: number): boolean;
+  plantAt(x: number, y: number): boolean;
 }
 
 /** The middle and distance of the nearest of `group`'s models the ray hits. */
@@ -45,24 +49,31 @@ export function thingUnder(
   const school = nearest(ray, on.schools);
   const station = nearest(ray, on.stations);
   const stop = nearest(ray, on.stops);
-  const hits = [building, school, station, stop];
+  const plant = nearest(ray, on.plants);
+  const hits = [building, school, station, stop, plant];
   const first = Math.min(...hits.map((h) => h?.distance ?? Infinity));
   if (stop && stop.distance === first) return { kind: 'stop', x: stop.x, y: stop.y };
+  if (plant && plant.distance === first) return { kind: 'plant', x: plant.x, y: plant.y };
   if (station && station.distance === first) return { kind: 'station', x: station.x, y: station.y };
   const id =
     school && school.distance === first ? on.schoolAt(school.x, school.y) : (building?.id ?? null);
   if (id !== null) return { kind: 'building', id };
   if (!ground) return null;
   if (on.stopAt(ground.x, ground.z)) return { kind: 'stop', x: ground.x, y: ground.z };
+  if (on.plantAt(ground.x, ground.z)) return { kind: 'plant', x: ground.x, y: ground.z };
   const site = on.schoolAt(ground.x, ground.z);
   if (site !== null) return { kind: 'building', id: site };
   return on.stationAt(ground.x, ground.z) ? { kind: 'station', x: ground.x, y: ground.z } : null;
 }
 
 /** Whether a site in the sim's `stations` snapshot, a square facing its road, holds (x, y). */
-export function onStation(stations: Float32Array, x: number, y: number): boolean {
-  for (let i = 0; i < stations.length; i += STATION_STRIDE) {
-    const [cx, cy, half, fx, fy] = stations.subarray(i, i + STATION_STRIDE);
+export const onStation = (stations: Float32Array, x: number, y: number) =>
+  onSite(stations, STATION_STRIDE, 0, x, y);
+
+/** The same for any snapshot with `[x, y, halfSize, frontX, frontY]` at `offset` per record. */
+export function onSite(sites: Float32Array, stride: number, offset: number, x: number, y: number) {
+  for (let i = offset; i < sites.length; i += stride) {
+    const [cx, cy, half, fx, fy] = sites.subarray(i, i + 5);
     const [dx, dy] = [x - cx, y - cy];
     if (Math.max(Math.abs(dx * fx + dy * fy), Math.abs(dx * fy - dy * fx)) <= half) return true;
   }
