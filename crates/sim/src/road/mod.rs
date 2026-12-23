@@ -36,6 +36,9 @@ pub struct RoadNetwork {
     pub lane_speed: Vec<f32>,
     // Per road. Straight roads need no distance table.
     class: Vec<RoadClass>,
+    /// Per lane, from its road's class.
+    #[serde(skip)]
+    lane_uses: Vec<lanes::Uses>,
     control: Vec<Option<Point>>,
     lengths: Vec<Vec<f32>>,
     // CSR adjacency: lanes leaving node n are out_lanes[out_start[n]..out_start[n + 1]].
@@ -154,6 +157,7 @@ impl RoadNetwork {
             .copied()
             .unwrap_or_else(|| self.distance(a, b));
         self.class.push(class);
+        self.lane_uses.extend(lanes::Uses::of(class));
         self.control.push(control);
         self.lengths.push(lengths);
         self.road_active.push(true);
@@ -180,6 +184,7 @@ impl RoadNetwork {
             return;
         }
         self.class[r] = class;
+        self.lane_uses[2 * r..2 * r + 2].copy_from_slice(&lanes::Uses::of(class));
         self.lane_speed[2 * r] = class.speed();
         self.lane_speed[2 * r + 1] = class.speed();
         self.adjacency_dirty = true;

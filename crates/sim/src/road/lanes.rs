@@ -8,7 +8,52 @@ fn back(lane: LaneId) -> bool {
     !lane.is_multiple_of(2)
 }
 
+/// What the tick loop asks of a lane for every car, packed in a byte: derived from the road's
+/// class whenever that is set, and never saved.
+#[derive(Clone, Copy)]
+pub(super) struct Uses(u8);
+
+impl Uses {
+    const DRIVES: u8 = 1;
+    const INNER: u8 = 2;
+    const KERB: u8 = 4;
+    const DESIGN: u8 = 8;
+
+    /// Of a road's lane `2k`, then `2k + 1`.
+    pub(super) fn of(class: RoadClass) -> [Self; 2] {
+        [false, true].map(|back| {
+            let (drives, inner, kerb, design) = if let RoadClass::Custom(d) = class {
+                (d.drives(back), d.has_inner(back), d.keeps_kerb(back), true)
+            } else {
+                let along = if back { class.flipped() } else { class };
+                (
+                    !matches!(along, RoadClass::OneWayBack | RoadClass::Pedestrian),
+                    along.is_main() || along == RoadClass::OneWay,
+                    along == RoadClass::BusLanes,
+                    false,
+                )
+            };
+            let bit = |on: bool, bit: u8| if on { bit } else { 0 };
+            Self(
+                bit(drives, Self::DRIVES)
+                    | bit(inner, Self::INNER)
+                    | bit(kerb, Self::KERB)
+                    | bit(design, Self::DESIGN),
+            )
+        })
+    }
+}
+
 impl RoadNetwork {
+    fn uses(&self, lane: LaneId, bit: u8) -> bool {
+        self.lane_uses[lane as usize].0 & bit != 0
+    }
+
+    /// Whether the player made the design of `lane`'s road.
+    pub(crate) fn is_design(&self, lane: LaneId) -> bool {
+        self.uses(lane, Uses::DESIGN)
+    }
+
     /// The design `lane`'s road was built to, if the player made it.
     pub(crate) fn lane_design(&self, lane: LaneId) -> Option<(&Design, bool)> {
         match &self.class[lane as usize / 2] {
@@ -19,31 +64,18 @@ impl RoadNetwork {
 
     /// Whether cars may use `lane`; walkers always may.
     pub fn drives(&self, lane: LaneId) -> bool {
-        if let Some((d, back)) = self.lane_design(lane) {
-            return d.drives(back);
-        }
-        !matches!(
-            self.class_along(lane),
-            RoadClass::OneWayBack | RoadClass::Pedestrian
-        )
+        self.uses(lane, Uses::DRIVES)
     }
 
     /// Whether `lane` has an inner track left of its outer one: beside the centre line of a
     /// main road, or the left lane of a one-way street.
     pub fn has_inner(&self, lane: LaneId) -> bool {
-        if let Some((d, back)) = self.lane_design(lane) {
-            return d.has_inner(back);
-        }
-        let class = self.class_along(lane);
-        class.is_main() || class == RoadClass::OneWay
+        self.uses(lane, Uses::INNER)
     }
 
     /// Whether the outer track of `lane` is for buses and fire trucks (ADR 0077).
     pub fn keeps_kerb(&self, lane: LaneId) -> bool {
-        if let Some((d, back)) = self.lane_design(lane) {
-            return d.keeps_kerb(back);
-        }
-        self.lane_class(lane) == RoadClass::BusLanes
+        self.uses(lane, Uses::KERB)
     }
 
     /// How long a metre of `lane` feels on a bike (`RoadClass::felt`). A design's bike lane
@@ -55,9 +87,12 @@ impl RoadNetwork {
         }
     }
 
-    /// Looks up every design's layout again after a load; false if one names none.
+    /// Looks up every design's layout again after a load, and what each lane is for; false if a
+    /// road names no design.
     pub(crate) fn resolve_designs(&mut self, layouts: &[Layout]) -> bool {
-        self.class.iter_mut().all(|c| c.resolve(layouts))
+        let known = self.class.iter_mut().all(|c| c.resolve(layouts));
+        self.lane_uses = self.class.iter().flat_map(|&c| Uses::of(c)).collect();
+        known
     }
 }
 
