@@ -5,7 +5,7 @@ import type { CityStatus, ToWorker } from './protocol';
 
 type Options = Extract<ToWorker, { type: 'init' }>;
 /** What a fresh city stands on (ADR 0074). */
-type Place = Pick<Options, 'seed' | 'river'>;
+type Place = Pick<Options, 'seed' | 'map'>;
 const AUTOSAVE_MS = 60_000;
 
 export class CitySession {
@@ -81,15 +81,11 @@ export class CitySession {
     return loading;
   }
 
-  private create({ seed, river }: Place) {
+  private create({ seed, map }: Place) {
     const options = this.options;
     if (!options) throw new Error('The game is still starting.');
     const { cols, rows } = options;
-    const sim = options.grid
-      ? new Sim(seed, cols, rows)
-      : river
-        ? Sim.river(seed, cols, rows)
-        : Sim.empty(seed, cols, rows);
+    const sim = options.grid ? new Sim(seed, cols, rows) : Sim.on_map(map ?? 0, seed, cols, rows);
     sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
     if (options.test) sim.unlock_all();
     if (options.agents > 0) sim.spawn_agents(options.agents);

@@ -3,7 +3,7 @@
 
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
 import type { Building, Citizen, Plant, Station } from './protocol-inspect.ts';
-import type { BridgeDraft, LandCommand, LandMessage } from './protocol-land.ts';
+import type { BridgeDraft, LandCommand, LandMessage, MapKind } from './protocol-land.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type {
   EducationStats,
@@ -36,7 +36,7 @@ export type ToWorker =
   | TransitCommand
   /**
    * `grid` starts on the generated `cols` × `rows` street grid (tests and benchmarks); false
-   * starts on an empty map of that size, as the game does, with a river if `river`. `test` opens the playtest city, saved
+   * starts on an empty map of that size, as the game does, of the kind `map` says (absent = flat). `test` opens the playtest city, saved
    * apart from the player's own, with everything unlocked and paid for.
    */
   | {
@@ -46,7 +46,7 @@ export type ToWorker =
       rows: number;
       agents: number;
       grid: boolean;
-      river?: boolean;
+      map?: MapKind;
       test?: boolean;
     }
   | { type: 'setSpeed'; speed: number }

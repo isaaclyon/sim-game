@@ -238,13 +238,13 @@ pub(super) fn parse(text: &str) -> Result<CommandLog, LogError> {
     let mut grid = next("map")?;
     let start = match grid.word("map")? {
         "grid" => Start::Grid,
-        "map" => Start::Map,
-        "river" => Start::River,
-        other => {
-            return grid.fail(format!(
-                "expected `river`, `map` or `grid`, found `{other}`"
-            ));
-        }
+        other => match super::MAPS.iter().find(|(_, word)| *word == other) {
+            Some(&(kind, _)) => Start::Map(kind),
+            None => {
+                let words = super::MAPS.map(|(_, word)| format!("`{word}`")).join(", ");
+                return grid.fail(format!("expected {words} or `grid`, found `{other}`"));
+            }
+        },
     };
     let (cols, rows) = (grid.number("column count")?, grid.number("row count")?);
     grid.done()?;
