@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { BRIDGES } from './palette.ts';
 import { BRIDGE_STRIDE } from './protocol-land.ts';
-import { roadHalfWidth } from './road-widths.ts';
+import { roadKerb } from './road-widths.ts';
 import type { Clearance } from './scenery/clearance.ts';
 import { IN_RIVER, WATER_Y } from './scenery/river-bed.ts';
 
@@ -35,7 +35,7 @@ class Span {
   constructor(data: Float32Array, i: number) {
     const [ax, ay, bx, by, cls] = data.subarray(i, i + BRIDGE_STRIDE);
     this.length = Math.hypot(bx - ax, by - ay);
-    this.half = roadHalfWidth(cls) + SIDEWALK;
+    this.half = roadKerb(cls);
     this.a = [ax, ay];
     this.u = [(bx - ax) / this.length, (by - ay) / this.length];
   }

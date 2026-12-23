@@ -5,6 +5,7 @@ import { dropArrayOnUpload } from '../building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from '../instances.ts';
 import { TREES } from '../palette.ts';
 import { roadEnds } from '../road-bends.ts';
+import { bedTrees } from '../road-dividers.ts';
 import { roadHalfWidth } from '../road-widths.ts';
 import { CELL, PointTiles, type SceneDetail } from '../scene-detail.ts';
 import { Uprights, uprightPoses } from '../upright.ts';
@@ -136,6 +137,13 @@ export function avenueTrees(segments: Float32Array, clearance: Clearance): Tree[
   }
   return out;
 }
+
+/** In the planted beds of the player's road designs (ADR 0084). */
+export const plantedTrees = (segments: Float32Array): Tree[] =>
+  bedTrees(segments).map(([x, y]) => {
+    const scale = 0.75 + hash2(Math.round(y), Math.round(x)) * 0.25;
+    return { x, y, kind: 'street', scale };
+  });
 
 /** One tree every 15 m along streets and main roads that front residential or commercial zones. */
 export function streetTrees(segments: Float32Array, clearance: Clearance): Tree[] {

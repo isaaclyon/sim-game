@@ -1,6 +1,7 @@
 // A road drawn as its lanes, seen from above, for the roads board and the upgrade sign. Each
 // class is one entry here; a new road type adds its own strips.
-import { RoadClass } from '../protocol';
+import { type Preset, RoadClass, StripKind } from '../protocol';
+import { type Look, lookOf } from '../road-designs';
 import { h } from './dom';
 
 /** Strips from one side of the road to the other: `kerb` a sidewalk, `lane` plain asphalt,
@@ -19,7 +20,7 @@ type Strip =
   | 'walk'
   | 'bike'
   | 'bus';
-const LANES: Record<RoadClass, Strip[]> = {
+const LANES: Record<Preset, Strip[]> = {
   [RoadClass.Street]: ['kerb', 'lane', 'line', 'kerb'],
   [RoadClass.Main]: ['kerb', 'lane', 'line', 'middle', 'line', 'kerb'],
   [RoadClass.Alley]: ['lane'],
@@ -31,11 +32,34 @@ const LANES: Record<RoadClass, Strip[]> = {
   [RoadClass.BusLanes]: ['kerb', 'bus', 'lane', 'middle', 'bus', 'kerb'],
 };
 
+const KINDS = ['car', 'own-bus', 'own-bike', 'bed', 'median', 'barrier'];
+
+/** A design's strips, as wide as they are on the ground, each lane with its arrow. */
+function designLanes({ strips, half, kerb }: Look): HTMLElement {
+  const wide = (metres: number) => `flex: ${metres} 1 0`;
+  const walk = () => h('i', { class: 'own-kerb', style: wide(kerb - half) });
+  const cells = strips.map((s, i) => {
+    const before = strips[i - 1];
+    const lane = s.kind <= StripKind.Bike;
+    const parted = lane && before && before.kind <= StripKind.Bike;
+    const line = !parted ? '' : before.back !== s.back ? ' middle' : ' line';
+    const way = s.kind === StripKind.Car || s.kind === StripKind.Bus ? ' go' : '';
+    const back = way && s.back ? ' back' : '';
+    return h('i', {
+      class: `${KINDS[s.kind]}${line}${way}${back}`,
+      style: wide(s.left - s.right),
+    });
+  });
+  return h('span', { class: 'lanes own', 'aria-hidden': 'true' }, walk(), ...cells, walk());
+}
+
 export function roadLanes(roadClass: RoadClass, dirt = false): HTMLElement {
+  const design = lookOf(roadClass);
+  if (design) return designLanes(design);
   const alley = roadClass === RoadClass.Alley ? ' alley' : '';
   return h(
     'span',
     { class: `lanes${alley}${dirt ? ' dirt' : ''}`, 'aria-hidden': 'true' },
-    ...LANES[roadClass].map((strip) => h('i', { class: strip })),
+    ...LANES[roadClass as Preset].map((strip) => h('i', { class: strip })),
   );
 }

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { dropArraysOnUpload } from './building-kit/mesh.ts';
 import { DIRT_ROADS, ROADS, SIDEWALK, VERGE } from './palette.ts';
 import { Era } from './protocol.ts';
+import { DividerLayer } from './road-dividers.ts';
 import { buildRoadGeometry } from './road-geometry.ts';
 import { buildRoadMarkings } from './road-markings.ts';
 
@@ -21,11 +22,19 @@ export class RoadSurface {
   private readonly roads = this.layer(new THREE.MeshLambertMaterial({ vertexColors: true }), 4);
   private readonly markings = this.layer(new THREE.MeshLambertMaterial({ vertexColors: true }), 5);
 
+  /** What stands between the lanes of the player's own designs. */
+  private readonly dividers = new DividerLayer();
+
+  constructor() {
+    this.group.add(this.dividers.group);
+  }
+
   /** `segments` is `[ax, ay, bx, by, class]` per active rendered segment. */
   set(segments: Float32Array) {
     this.segments = segments;
     this.swap(this.sidewalks, buildRoadGeometry(segments, SIDEWALK_WIDTH));
     this.swap(this.markings, buildRoadMarkings(segments));
+    this.dividers.set(segments);
     this.paint();
   }
 
@@ -45,7 +54,7 @@ export class RoadSurface {
     const village = this.era === Era.Village;
     this.swap(this.roads, buildRoadGeometry(this.segments, 0, village ? DIRT : ASPHALT));
     this.sidewalkMaterial.color.set(village ? VERGE : SIDEWALK);
-    this.markings.visible = !village;
+    this.markings.visible = this.dividers.group.visible = !village;
   }
 
   private swap(mesh: THREE.Mesh, geometry: THREE.BufferGeometry) {

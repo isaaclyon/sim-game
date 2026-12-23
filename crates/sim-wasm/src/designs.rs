@@ -1,7 +1,7 @@
 //! The player's own road designs (ADR 0084): type conversion only.
 
 use sim::Command;
-use sim::road::{CUSTOM_CODE, Layout, RoadClass};
+use sim::road::{CUSTOM_CODE, Layout, RoadClass, StripKind};
 use wasm_bindgen::prelude::*;
 
 use crate::Sim;
@@ -63,6 +63,11 @@ impl Sim {
 
     pub fn designs_version(&self) -> u32 {
         self.world.designs_version()
+    }
+
+    /// `[narrowest, usual, widest]` decimetres per kind of strip.
+    pub fn strip_widths() -> Vec<u8> {
+        StripKind::ALL.iter().flat_map(|k| k.widths()).collect()
     }
 
     /// The lanes of a preset class packed as `designs` packs them, to start a design from;

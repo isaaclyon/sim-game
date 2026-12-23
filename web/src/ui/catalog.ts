@@ -4,6 +4,7 @@
 
 import { ZONE_OVERLAY } from '../palette';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import { isDesign, listedDesigns } from '../road-designs';
 import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
 import { PLANT_ITEMS } from './plant-items';
@@ -23,6 +24,8 @@ export type Tool =
   | { kind: 'school'; school: SchoolKind }
   /** Draws a bus line stop by stop (ADR 0069). */
   | { kind: 'stop' }
+  /** Opens the screen for composing a road (`road-designer.ts`). */
+  | { kind: 'design' }
   | { kind: 'bulldoze' };
 
 /** What an option changes on the tool in use. */
@@ -44,14 +47,15 @@ export type Picture =
   | { kind: 'bus' }
   | {
       kind: 'icon';
-      name: 'roads' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
+      name: 'roads' | 'design' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
     };
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
  * streets, bike and bus lanes, buses, townhouses and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
-  if (tool?.kind === 'stop') return Era.Town;
+  if (tool?.kind === 'stop' || tool?.kind === 'design') return Era.Town;
+  if (tool?.kind === 'road' && isDesign(tool.roadClass)) return Era.Town;
   if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
   const big: RoadClass[] = [
     RoadClass.Main,
@@ -163,6 +167,31 @@ const school = (id: string, label: string, kind: SchoolKind, tip: string): Item 
   tool: { kind: 'school', school: kind },
 });
 
+/** The group on the road board for the player's own designs (ADR 0084). */
+export const OWN_ROADS = 'My roads';
+const DESIGN_ROAD: Item = {
+  id: 'design-road',
+  group: OWN_ROADS,
+  label: 'Design a road',
+  tip: 'Put lanes, bus and bike lanes, trees and medians side by side as you like.',
+  picture: { kind: 'icon', name: 'design' },
+  tool: { kind: 'design' },
+};
+/** What that group holds: the city's designs, then the way to make one. */
+export const ownRoads = (): Item[] => [
+  ...listedDesigns().map(
+    ([roadClass, { name }]): Item => ({
+      id: `own-road-${roadClass}`,
+      group: OWN_ROADS,
+      label: name,
+      tip: 'Your design. Change it with “Design a road”.',
+      picture: { kind: 'road', roadClass },
+      tool: { kind: 'road', roadClass },
+    }),
+  ),
+  DESIGN_ROAD,
+];
+
 export const CATEGORIES: Category[] = [
   {
     id: 'roads',
@@ -227,6 +256,7 @@ export const CATEGORIES: Category[] = [
         picture: { kind: 'road', roadClass: RoadClass.BusLanes },
         tool: { kind: 'road', roadClass: RoadClass.BusLanes },
       },
+      DESIGN_ROAD,
     ],
     options: [
       {

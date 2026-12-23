@@ -235,6 +235,7 @@ export function pictureModel(p: Picture): THREE.Object3D {
       return busModel();
     case 'icon':
       if (p.name === 'roads') return roadModel(RoadClass.Street, 20);
+      if (p.name === 'design') return roadModel(RoadClass.BusLanes, 20);
       if (p.name === 'zones') return zonesIcon();
       if (p.name === 'power') return powerIcon();
       if (p.name === 'water') return waterIcon();

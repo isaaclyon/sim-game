@@ -1,6 +1,7 @@
 // Messages between the main thread and the sim worker. The worker owns the sim; the main
 // thread only sends commands and draws snapshots.
 
+import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
 import type { Building, Citizen, Plant, Station } from './protocol-inspect.ts';
 import type { BridgeDraft, LandCommand, LandMessage } from './protocol-land.ts';
@@ -20,6 +21,7 @@ import type {
 import type { TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 
+export * from './protocol-designs.ts';
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-land.ts';
@@ -29,6 +31,7 @@ export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
 
 export type ToWorker =
+  | DesignCommand
   | HistoryCommand
   | LandCommand
   | PlantCommand
@@ -179,27 +182,6 @@ export type ToWorker =
   | { type: 'setUnits'; x: number; y: number; units: number }
   /** A `frame`'s agents the page no longer draws, transferred back for the worker to refill. */
   | { type: 'spareAgents'; agents: Float32Array };
-
-/** Road classes, matching the sim's `RoadClass` (ADR 0017). Main roads carry long
- * trips; the sim lays alleys to reach deep lots; tree-lined streets are quieter and raise land
- * value beside them (ADR 0062). */
-export const RoadClass = {
-  Street: 0,
-  Main: 1,
-  Alley: 2,
-  TreeLined: 3,
-  /** Cars go one way, in the order its points are drawn or listed (ADR 0066). */
-  OneWay: 4,
-  /** The same, against the order of its points in `roads`; only the sim makes these. */
-  OneWayBack: 5,
-  /** No cars, for people on foot (ADR 0068). */
-  Pedestrian: 6,
-  /** A bike lane along each side (ADR 0070). */
-  BikeLanes: 7,
-  /** A main road whose kerb lanes are for buses (ADR 0077). */
-  BusLanes: 8,
-} as const;
-export type RoadClass = (typeof RoadClass)[keyof typeof RoadClass];
 
 /** Drawing guide flags, matching `sim::guide` (ADR 0038). Joining roads is always on. */
 export const Snap = {
@@ -440,6 +422,7 @@ export type FromWorker =
    */
   | { type: 'buildings'; data: Float32Array; ids: Uint32Array }
   | ServiceMessage
+  | DesignMessage
   | HistoryMessage
   | LandMessage
   | OverlayMessage
