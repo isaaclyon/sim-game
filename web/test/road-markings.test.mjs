@@ -59,8 +59,8 @@ test('bike lanes run unbroken along both sides, inside the kerb', () => {
 
 test('bus lanes run unbroken beside the kerbs, behind solid lines', () => {
   const q = quads([[0, 0, 100, 0, 8]]);
-  assert.deepEqual(lanesAt(q), lanesAt(quads([[0, 0, 100, 0, MAIN]])).flatMap((o) =>
-    Math.abs(o) > 5 ? [o] : []).concat([-4.3, -3, -0.2, 0.2, 3, 4.4]).sort((a, b) => a - b));
+  assert.deepEqual(lanesAt(q), [-5.8, -4.3, -3, -0.2, 0.2, 3, 4.4, 5.8]);
+  for (const m of q) assert.ok(m.x0 === 0 && m.x1 === 100, 'solid the whole way');
 });
 
 test('dashes keep their rhythm across the samples of one curve', () => {
