@@ -31,7 +31,7 @@ owner asked for brownstones: narrow houses, wall to wall along the street.
   townhouse lots stood empty.
 - **They wait for the town era**, like dense zones, so a village stays houses.
 - **They share the homes demand** with the other home zones. The paint decides what grows where.
-- **The save layout is unchanged** (version 20). Existing cities have no such zone and play on as they
+- **The save layout is unchanged.** Existing cities have no such zone and play on as they
   were. A build from before this change refuses a city with townhouses in it.
 
 ## Measurements
