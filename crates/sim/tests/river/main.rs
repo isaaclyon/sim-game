@@ -1,6 +1,7 @@
 //! A river to build beside (ADR 0074): bridges, and everything else keeping off it.
 mod bridges;
 mod keeps_off;
+mod kinds;
 mod riverside;
 mod saves;
 

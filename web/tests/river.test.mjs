@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LandRefusal, RoadClass } from '../src/protocol.ts';
+import { LandRefusal, MapKind, RoadClass } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
@@ -11,7 +11,7 @@ async function beside(seed) {
   const w = await worker(0, 60, undefined, false, true);
   w.ready();
   await w.init;
-  await w.send({ type: 'newCity', river: true, seed });
+  await w.send({ type: 'newCity', map: MapKind.River, seed });
   await w.send({ type: 'setSpeed', speed: 0 });
   const { river } = latest(w, 'land');
   const [x0, y0, x1, y1] = latest(w, 'roads').bounds;
@@ -33,14 +33,14 @@ test('the river comes once a city, before its roads, and a flat map has none', a
   const reset = order.lastIndexOf('cityReset');
   assert.ok(order.indexOf('land', reset) < order.indexOf('roads', reset));
   assert.ok(latest(w, 'land').river.length > 1000);
-  await w.send({ type: 'previewRiver', seed: 3 });
-  const preview = latest(w, 'riverPreview');
+  await w.send({ type: 'previewMap', map: MapKind.River, seed: 3 });
+  const preview = latest(w, 'mapPreview');
   assert.deepEqual(
     [...preview.river],
     [...latest(w, 'land').river],
     'the picture shows this river',
   );
-  await w.send({ type: 'newCity', river: false, seed: 3 });
+  await w.send({ type: 'newCity', map: MapKind.Flat, seed: 3 });
   assert.equal(latest(w, 'land').river.length, 0);
 });
 
@@ -71,12 +71,16 @@ test('a draft over the river shows its bridge and price, and the build charges i
 test('a first visit asks for a river', async () => {
   const t = await tools();
   assert.equal(t.messages[0].type, 'init');
-  assert.equal(t.messages[0].river, true);
+  assert.equal(t.messages[0].map, MapKind.River);
 });
 
 test('the sign by the cursor prices the bridge, or says why there cannot be one', async () => {
   const t = await tools();
-  t.reply({ type: 'land', river: new Float32Array([3, 0, 0, 9, 0, 9, 9]) });
+  t.reply({
+    type: 'land',
+    river: new Float32Array([3, 0, 0, 9, 0, 9, 9]),
+    edges: new Float32Array([0, 0, 9, 9]),
+  });
   assert.equal(t.previews.at(-1).river.length, 7);
   t.key('r');
   t.click(0, 0);

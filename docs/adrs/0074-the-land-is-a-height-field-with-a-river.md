@@ -1,6 +1,6 @@
 # 0074. The land is a saved height field, and the first thing in it is a river
 
-- Status: Accepted
+- Status: Accepted; amended by [0080](0080-kinds-of-map.md) (more kinds of map)
 - Date: 2026-12-22
 - Extends: [0033](0033-single-city-state-saves.md),
   [0034](0034-command-log-replay-tests.md), [0036](0036-money-build-costs-taxes-upkeep.md) and

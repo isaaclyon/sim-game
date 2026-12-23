@@ -6,6 +6,7 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ### Added
 
+- **Six kinds of map:** Start a town on a river, a wide river, a delta, the point where two rivers meet, a river bend with islands, or flat land. Each card shows the map you will get, and Another map draws a new one.
 - **Road signs:** The whole interface is redrawn as road signs. Boards group what you can build and fold to a strip while you build, roads show their lanes, and `/` finds anything by name.
 - **What to do next:** A new town's welcome sign walks through the first street, homes, work, and power. Later, arrow signs say what the town lacks and point the way there.
 - **Families:** Houses are named after the family that lives there. Pick a person from the card to see their trip, job, and mood, and jump back to their home.

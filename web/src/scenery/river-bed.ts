@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
 import { WATER } from '../palette.ts';
-import type { Bank, River } from './river.ts';
+import type { Bank } from './banks.ts';
+import type { River } from './river.ts';
 
 /** The water's surface, metres below the ground. */
 export const WATER_Y = -4;
@@ -84,7 +85,7 @@ function band(
 
 /** The whole river at height `y`, for `reach` metres past the map. */
 function surface(mb: MeshBuilder, river: River, reach: number, y: number, color: THREE.Color) {
-  for (const ring of river.rings) mb.poly(ring, y, color);
+  for (const { outer, islands } of river.waters()) mb.poly(outer, y, color, islands);
   for (const [low, high] of river.beyond(reach))
     for (let i = 0; i + 1 < low.length; i++)
       mb.quad(

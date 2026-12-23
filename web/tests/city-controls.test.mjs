@@ -52,36 +52,45 @@ test('a new town is chosen by its map and starts only from its own button', asyn
   assert.equal(panel.hidden, true);
   button.onclick();
   assert.equal(panel.hidden, false);
-  const first = t.messages.at(-1);
-  assert.equal(first.type, 'previewRiver', 'choosing starts nothing');
-  const [river, flat] = t.elements['new-town-maps'].children;
-  assert.deepEqual(
-    [river, flat].map((c) => c.attributes['aria-pressed']),
-    ['true', 'false'],
+  const kinds = [1, 2, 3, 4, 5, 0];
+  const asked = t.messages.slice(-5);
+  assert.ok(
+    asked.every((m, i) => m.type === 'previewMap' && m.map === kinds[i]),
+    'every map but the flat one has a picture, and choosing starts nothing',
   );
+  const cards = t.elements['new-town-maps'].children;
+  const pressed = () => kinds.filter((_, i) => cards[i].attributes['aria-pressed'] === 'true');
+  assert.deepEqual(pressed(), [1]);
 
-  const reply = { type: 'riverPreview', bounds: [0, 0, 4000, 4000] };
+  const reply = { type: 'mapPreview', bounds: [0, 0, 4000, 4000] };
   const ys = [1000, 1500, 2000, 2500, 3000];
   const banks = [...ys.map((y) => [2400, y]), ...ys.reverse().map((y) => [2300, y])];
-  const ring = new Float32Array([banks.length, ...banks.flat()]);
-  const picture = () => river.children[0].querySelector('path')?.getAttribute('d') ?? '';
-  t.reply({ ...reply, seed: first.seed + 1, river: ring });
-  assert.equal(picture(), '', 'an answer about another river is not shown');
-  t.reply({ ...reply, seed: first.seed, river: ring });
-  assert.match(picture(), /^M/);
+  const river = new Float32Array([banks.length, ...banks.flat()]);
+  const picture = (i) => cards[i].children[0].querySelector('path')?.getAttribute('d') ?? '';
+  t.reply({ ...reply, map: 3, seed: asked[2].seed + 1, river });
+  assert.equal(picture(2), '', 'an answer about another map is not shown');
+  t.reply({ ...reply, map: 3, seed: asked[2].seed, river });
+  assert.match(picture(2), /^M/);
+  assert.equal(picture(0), '');
 
-  t.elements['new-river'].onclick();
+  cards[2].onclick();
+  assert.deepEqual(pressed(), [3]);
+  t.elements['another-map'].onclick();
   const second = t.messages.at(-1);
-  assert.equal(second.type, 'previewRiver');
-  assert.notEqual(second.seed, first.seed);
+  assert.deepEqual([second.type, second.map], ['previewMap', 3]);
+  assert.notEqual(second.seed, asked[2].seed);
   t.elements['new-town-start'].onclick();
-  assert.deepEqual({ ...t.messages.at(-1) }, { type: 'newCity', river: true, seed: second.seed });
+  assert.deepEqual({ ...t.messages.at(-1) }, { type: 'newCity', map: 3, seed: second.seed });
   assert.equal(panel.hidden, true);
 
+  const before = t.messages.length;
   button.onclick();
-  flat.onclick();
+  assert.equal(t.messages.length, before + 1, 'only the map used up is asked for again');
+  assert.deepEqual(pressed(), [3]);
+  cards[5].onclick();
+  assert.equal(t.elements['another-map'].disabled, true);
   t.elements['new-town-start'].onclick();
-  assert.equal(t.messages.at(-1).river, false);
+  assert.equal(t.messages.at(-1).map, 0);
 });
 
 test('city reset clears tools, follow and interpolation, and synchronizes pause controls', async () => {
