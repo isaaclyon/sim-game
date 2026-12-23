@@ -7,6 +7,10 @@ use crate::geometry::{Point, dist};
 use crate::road::{RoadId, RoadNetwork};
 use crate::world::World;
 
+/// Keep a pass-through mark clear of other marks so each can be bulldozed.
+pub(super) const VIA_GAP: f32 = 6.0;
+const MAX_VIAS: usize = 64;
+
 pub(in crate::world) fn via_at(net: &RoadNetwork, on: Point) -> Option<(RoadId, f32)> {
     let road = frontage(net, on, ON_ROAD)?.road;
     (net.drives(2 * road) || net.drives(2 * road + 1)).then(|| (road, net.road_offset(road, on)))
@@ -37,9 +41,7 @@ impl Transit {
     }
 
     pub(super) fn service(&self, net: &RoadNetwork, line: &[StopId]) -> Option<Loop> {
-        if self.stations(line).nth(1).is_none() {
-            return None;
-        }
+        self.stations(line).nth(1)?;
         let Some(raw) = self.plan(net, line, None) else {
             // A road change elsewhere can isolate a via. Keep serving the stops if possible.
             let stops: Vec<_> = self.stations(line).collect();
@@ -69,13 +71,13 @@ impl World {
     pub(super) fn via_spot(&self, line: LineId, x: f32, y: f32) -> Option<Point> {
         let t = &self.transit;
         let points = t.lines.get(line as usize)?;
-        if points.is_empty() || points.iter().filter(|&&s| t.via[s as usize]).count() >= 64 {
+        if points.is_empty() || points.iter().filter(|&&s| t.via[s as usize]).count() >= MAX_VIAS {
             return None;
         }
         let on = frontage(&self.roads, (x, y), super::stops::STOP_REACH)?.on;
         via_at(&self.roads, on)?;
         self.active_stops()
-            .all(|s| dist(t.point(s), on) >= 6.)
+            .all(|s| dist(t.point(s), on) >= VIA_GAP)
             .then_some(on)
     }
 

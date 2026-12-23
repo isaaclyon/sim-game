@@ -213,3 +213,47 @@ test('lines sharing a road are drawn side by side', () => {
     'to the right of the way they run',
   );
 });
+
+test('a via has a preview, never starts service alone, and closes at the first stop', async () => {
+  const w = await worker(0, 6);
+  w.ready();
+  await w.init;
+  await w.send({ type: 'setSpeed', speed: 0 });
+  const first = { x: 50, y: 95 };
+  await w.send({ type: 'placeStop', line: null, ...first });
+  const via = { x: 150, y: 240, line: 0, via: true };
+  await w.send({ type: 'previewStop', revision: 12, ...via });
+  const { way, start, end } = last(w, 'stopPreview');
+  assert.equal(start, 0);
+  assert.ok(end > 0 && end < way.length);
+  await w.send({ type: 'placeStop', ...via });
+  const { routes, stops, vias } = last(w, 'transit');
+  assert.equal(stops.length, 5);
+  first.x = stops[0];
+  first.y = stops[1];
+  assert.equal(vias.length, 3);
+  assert.deepEqual(Array.from(routes.slice(2)), Array.from(way));
+  assert.equal(last(w, 'frame').history.undo, 'via');
+  await w.send({ type: 'placeStop', line: 0, x: 450, y: 95 });
+  await w.send({ type: 'previewStop', line: 0, revision: 13, ...first });
+  assert.equal(last(w, 'stopPreview').closes, true);
+  await w.send({ type: 'placeStop', line: 0, ...first });
+  assert.equal(last(w, 'stopPlaced').finished, true);
+  await w.send({ type: 'placeStop', line: null, ...first });
+  assert.equal(last(w, 'stopPlaced').finished, false);
+});
+
+test('right drag returning to its starting point is not a via', async () => {
+  const { t } = await drawing();
+  t.click(10, 20);
+  t.reply({ type: 'stopPlaced', line: 2 });
+  const before = last(t, 'placeStop');
+  const e = { clientX: 90, clientY: 20, button: 2 };
+  t.canvas.events.pointerdown(e);
+  t.move(130, 40);
+  t.move(90, 20);
+  t.canvas.events.pointerup(e);
+  assert.equal(last(t, 'placeStop'), before);
+  t.click(90, 20, 2);
+  assert.equal(last(t, 'placeStop').via, true);
+});

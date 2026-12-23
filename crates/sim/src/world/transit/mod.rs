@@ -288,11 +288,16 @@ impl Transit {
         for r in self.rides.iter().flatten() {
             below([&r.line], lines, "ride lines")?;
             below([&r.from, &r.to], stops, "ride stops")?;
+            ensure(
+                !self.via[r.from as usize] && !self.via[r.to as usize],
+                "ride at a via",
+            )?;
         }
         for b in &self.buses {
             below([&b.agent], agents.len(), "bus agents")?;
             below([&b.line], lines, "bus lines")?;
             below([&b.stop], stops, "bus stops")?;
+            ensure(!self.via[b.stop as usize], "bus at a via")?;
             let state = agents.state[b.agent as usize];
             ensure(
                 match b.task {
@@ -307,6 +312,13 @@ impl Transit {
         }
         // Everyone at a stop or on a bus is there once, and nobody is without being listed.
         let mut seen = vec![false; citizens];
+        ensure(
+            self.waiting
+                .iter()
+                .zip(&self.via)
+                .all(|(q, &v)| !v || q.is_empty()),
+            "waiting at a via",
+        )?;
         let queues = (self.waiting.iter()).map(|q| (q, AgentState::AtStop));
         let loads = (self.buses.iter()).map(|b| (&b.aboard, AgentState::Riding));
         for (list, state) in queues.chain(loads) {

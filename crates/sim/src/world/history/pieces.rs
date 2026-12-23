@@ -119,8 +119,9 @@ impl World {
             Record::Road(_) => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
             // Roads come back without a stop that no longer stands, not the other way round.
-            Record::Via { on, .. } => {
-                with_roads || crate::world::transit::via_at(net, on).is_some()
+            Record::Via { line, on, .. } => {
+                (line as usize) < self.transit.lines.len()
+                    && (with_roads || crate::world::transit::via_at(net, on).is_some())
             }
             Record::Stop { line, on, .. } => with_roads || self.stop_stands(net, line, on, &stops),
             Record::Plant { .. }

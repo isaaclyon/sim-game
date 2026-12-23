@@ -1,7 +1,7 @@
 // Bus lines (ADR 0078). The sim plans a closed route after each click.
 import type { Spot } from './power-tools';
 import type { FromWorker, Prices, ToWorker } from './protocol';
-import { VIA_BUTTON } from './ui/bus-buttons';
+import { BUS_HINT, VIA_BUTTON } from './ui/bus-buttons';
 import type { HintLine } from './ui/hint-line';
 import { lineName, stopHelp } from './ui/hints';
 
@@ -26,6 +26,7 @@ export class StopTools {
   private inFlight = false;
   private placing = false;
   private revision = 0;
+  private refused = false;
   private held = false;
   private short = false;
   private joins: number | null = null;
@@ -47,7 +48,7 @@ export class StopTools {
   set(on: boolean) {
     const was = this.active;
     this.active = on;
-    this.held = this.inFlight = this.placing = this.short = false;
+    this.refused = this.held = this.inFlight = this.placing = this.short = false;
     this.joins = null;
     this.setLine(null);
     this.clearPreview();
@@ -85,6 +86,7 @@ export class StopTools {
 
   /** The cursor is over `p`, or off the ground. */
   hover(p: Spot | null) {
+    this.refused = false;
     this.at = p;
     this.wanted = true;
     this.ask();
@@ -114,6 +116,7 @@ export class StopTools {
       this.revision++;
       this.inFlight = false;
       this.hover(this.at);
+      this.refused = msg.line === null;
       return true;
     }
     if (msg.type !== 'stopPreview') return false;
@@ -123,14 +126,10 @@ export class StopTools {
       this.draw.transit.preview(msg.way, msg.start, msg.end);
       this.short = !msg.affordable;
       this.joins = msg.joins;
-      if (msg.closes) this.help.say('Click to finish the line.');
+      if (msg.closes) this.help.say('Click to finish the line.', BUS_HINT);
       else if (msg.unreachable) this.help.say('No bus route there and back.');
-      else if (!msg.ok && msg.affordable && this.line !== null)
-        this.help.say(
-          this.held
-            ? 'Choose a road away from other points.'
-            : 'Choose a road with room for a stop.',
-        );
+      else if (msg.affordable && (this.refused || (!msg.ok && this.held)))
+        this.help.say('Choose a road buses can use, away from other points.');
       else this.showHelp();
     }
     this.ask();

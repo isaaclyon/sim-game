@@ -33,7 +33,8 @@ export type BusLeg = (typeof BusLeg)[keyof typeof BusLeg];
 
 export type TransitCommand =
   /** Adds a stop to the end of `line`, or starts a new line with it (null), beside the nearest
-   * road. At a stop that stands there already it only takes up that stop's line. Answered with
+   * road. `via` adds a pass-through point instead. A stop click resumes its line, or finishes
+   * the line in hand if this is its first stop. Answered with
    * `stopPlaced`. */
   | { type: 'placeStop'; via?: boolean; line: number | null; x: number; y: number }
   /** Asks where a stop asked for here would stand. Answered with `stopPreview`. */
@@ -56,7 +57,7 @@ export type TransitMessage =
    * is `[line, n, x0, y0, …]` per round, including one still being drawn. `vias` is `[line,x,y]` per pass-through point.
    */
   | { type: 'transit'; stops: Float32Array; routes: Float32Array; vias: Float32Array }
-  /** `line` is the line being drawn now; null when the stop was refused. */
+  /** `line` is the line being drawn now; null when placement was refused. `finished` puts the line down. */
   | { type: 'stopPlaced'; finished: boolean; line: number | null }
   /** `outline`, `ok` and `affordable` as for `waterPreview`; `joins` is the line of the stop
    * under the cursor. `closes` if it's the first on this line. `way` is `[x,y]` around the

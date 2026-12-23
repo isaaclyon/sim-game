@@ -121,6 +121,7 @@ pub enum StepKind {
     Station,
     School(SchoolKind),
     Stop,
+    Via,
 }
 
 impl StepKind {
@@ -137,7 +138,8 @@ impl StepKind {
             Command::PlaceWater { kind, .. } => Self::Water(kind),
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
-            Command::PlaceStop { .. } | Command::PlaceVia { .. } => Self::Stop,
+            Command::PlaceStop { .. } => Self::Stop,
+            Command::PlaceVia { .. } => Self::Via,
             _ => return None,
         })
     }

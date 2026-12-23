@@ -40,7 +40,7 @@ impl World {
         self.stop_stands(&self.roads, line, on, &[])
             && self.active_stops().all(|s| {
                 let gap = if t.via[s as usize] {
-                    6.0
+                    super::via::VIA_GAP
                 } else if t.line_of[s as usize] == line {
                     LINE_GAP
                 } else {

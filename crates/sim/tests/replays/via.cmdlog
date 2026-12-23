@@ -1,0 +1,13 @@
+# A one-way detour and a pass-through point on the return journey.
+sim-game command log 1
+seed 23
+grid 6 4
+0 class 180 240 oneway
+0 stop 60 115 0
+0 via 180 240 0
+0 stop 420 115 0
+0 via 300 0 0
+50 undo
+100 redo
+end 1000
+expect hash 5296aa0e2fc0100c population 0 buildings 0 trips 0

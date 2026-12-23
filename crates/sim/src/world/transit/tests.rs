@@ -3,6 +3,7 @@ mod lanes;
 mod modes;
 mod rush;
 mod spacing;
+mod via;
 
 use super::*;
 use crate::geometry::{Point, dist};
