@@ -3,7 +3,7 @@
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
-import { gridPreview, rawDraft, roadPreview, warnings } from './drafts';
+import { gridPreview, pointPreview, rawDraft, retryRoad, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import type { Inspected } from './inspect-worker';
 import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
@@ -11,7 +11,7 @@ import { LandSender } from './land-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
 import { buildLine, PowerSender, previewLine } from './power-worker';
-import type { FromWorker, RoadClass, ToWorker } from './protocol';
+import type { FromWorker, ToWorker } from './protocol';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
@@ -283,6 +283,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       if (cities.ready && sim?.spawn_agents(msg.count)) cities.changed();
       break;
     case 'buildRoad': {
+      if (sim && cities.ready && retryRoad(sim, msg, post)) break;
       // Capture the sim-guided control before the build changes the network.
       const draft =
         msg.chain && sim && cities.ready ? sim.road_draft(rawDraft(msg), false, msg.class) : null;
@@ -305,6 +306,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     }
     case 'setRoadClass':
     case 'deleteRoad':
+      if (sim && cities.ready && retryRoad(sim, msg, post)) break;
       if (
         cities.ready &&
         sim &&
@@ -399,26 +401,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'previewZones':
       previewZones(sim, msg, post);
       break;
-    case 'previewBulldoze': {
-      const segment = sim?.bulldoze_preview(msg.x, msg.y) ?? new Float32Array();
-      const clearance = sim?.bulldoze_losses(msg.x, msg.y);
-      const reply = { type: 'bulldozePreview', segment, revision: msg.revision } as const;
-      post({ ...reply, ...warnings(undefined, clearance) }, [segment.buffer]);
-      break;
-    }
+    case 'previewBulldoze':
     case 'previewRoadClass': {
-      const segment = sim?.class_preview(msg.x, msg.y, msg.class) ?? new Float32Array();
-      const cost = segment.length > 0 ? (sim?.class_cost(msg.x, msg.y, msg.class) ?? null) : null;
-      const affordable = cost !== null && !!sim?.can_afford(cost);
-      const from = (sim?.class_from(msg.x, msg.y, msg.class) ?? null) as RoadClass | null;
-      const { x, y, revision } = msg;
-      const news = warnings(
-        sim?.class_cut_off(x, y, msg.class),
-        sim?.road_clearance([x, y], msg.class),
-      );
-      post({ type: 'roadClassPreview', segment, from, cost, affordable, revision, ...news }, [
-        segment.buffer,
-      ]);
+      const answer = pointPreview(sim, msg);
+      post(answer.msg, answer.transfer);
       break;
     }
     case 'previewRoad':
@@ -428,6 +414,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     }
     case 'buildGrid': {
+      if (sim && cities.ready && retryRoad(sim, msg, post)) break;
       const cursor = new Float32Array(msg.cursor ?? []);
       const points = rawDraft(msg);
       const success =

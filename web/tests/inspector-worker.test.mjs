@@ -86,10 +86,16 @@ test('a paused sim still answers selections and edits', async () => {
   await w.send({ type: 'inspect', agent, selection: 1 });
   assert.equal(replies(w).at(-1).citizen.agent, agent);
   const roads = w.messages.findLast((msg) => msg.type === 'roads').segments;
-  await w.send({
-    type: 'deleteRoad',
+  const at = {
     x: (roads[0] + roads[2]) / 2,
     y: (roads[1] + roads[3]) / 2,
+  };
+  await w.send({ type: 'previewBulldoze', revision: 1, ...at });
+  await w.send({
+    type: 'deleteRoad',
+    id: 1,
+    ...at,
+    shown: w.messages.findLast((m) => m.type === 'bulldozePreview').clearance,
   });
   assert.equal(w.messages.at(-2).type, 'frame');
   assert.equal(w.messages.at(-1).type, 'citizen', 'details refresh after a paused edit');

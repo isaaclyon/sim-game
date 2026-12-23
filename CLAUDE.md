@@ -85,6 +85,9 @@ report a small bug than wait for a polished one.
   way (-1 power, -2 water, -3 fire station, -4 school, -5 public space) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
   refused the same way, and `World::sites` is the one list of pieces (ADR 0085). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
+  `buildRoad`, `buildGrid`, `setRoadClass` and `deleteRoad` send an `id` and `shown`, the positive
+  `clearance` (`lost` for grids) on screen. For a loss outside it, the worker makes no edit and sends
+  `buildResult` with `retry: true`, followed by the fresh preview with revision `id`.
 - One-way streets (ADR 0066): asking for the class a one-way road already has turns it round.
   `roadPreview` and `roadClassPreview` carry `cutOff` when a one-way or pedestrian draft would leave buildings
   without a way in or out by car: how many, then `[n, x0, y0, …]` per road they stand on. The

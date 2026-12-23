@@ -60,7 +60,7 @@ export function historyCommand(
 }
 
 /** Whether `losses` has a building that `shown` has not, both `[count, n, x0, y0, …]`. */
-function unseen(losses: Float32Array, shown: Float32Array = new Float32Array()) {
+export function unseen(losses: Float32Array, shown: Float32Array = new Float32Array()) {
   const seen = new Set(footprints(shown));
   return footprints(losses).some((b) => !seen.has(b));
 }

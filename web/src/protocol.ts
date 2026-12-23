@@ -31,6 +31,9 @@ export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
 export * from './protocol-zoning.ts';
 
+/** `shown` holds the building footprints warned about: positive `clearance`, or `lost` on a grid. */
+type RoadClick = { id: number; shown?: Float32Array };
+
 export type ToWorker =
   | DesignCommand
   | HistoryCommand
@@ -71,25 +74,29 @@ export type ToWorker =
   | { type: 'spawn'; count: number }
   /** Builds the road through guided `points` and `reach`, as in `previewRoad`. `chain` requests
    * the sim-guided control of a successful curve in `buildResult`, for its next continuation. */
-  | {
+  | (RoadClick & {
       type: 'buildRoad';
-      id: number;
       points: number[];
       reach?: number;
       class: RoadClass;
       chain?: boolean;
-    }
+    })
   /** Gives the road nearest the point, in bulldoze reach, `class` in place, as drawing over
    * the whole road would (ADR 0048, 0050). Refused for a road already of `class` or when the
    * city cannot pay. */
-  | { type: 'setRoadClass'; x: number; y: number; class: RoadClass }
+  | (RoadClick & {
+      type: 'setRoadClass';
+      x: number;
+      y: number;
+      class: RoadClass;
+    })
   /** Asks which road `setRoadClass` would change and for what. Answered with
    * `roadClassPreview`. Changes nothing. */
   | { type: 'previewRoadClass'; x: number; y: number; class: RoadClass; revision: number }
   /** Removes the bus stop (ADR 0069), fire station, school, public space or plant under the point, else the nearest
    * line, else the pump or tower under the point (ADR 0052), else the building under the point
    * (ADR 0045), else ruins (ADR 0053), else the nearest road. */
-  | { type: 'deleteRoad'; x: number; y: number }
+  | (RoadClick & { type: 'deleteRoad'; x: number; y: number })
   /** Places a pump or water tower beside the nearest road, facing it (ADR 0052). Refused,
    * changing nothing, away from roads, over other pieces, or when the city cannot pay. */
   | { type: 'placeWater'; kind: WaterKind; x: number; y: number }
@@ -149,15 +156,14 @@ export type ToWorker =
     }
   /** Builds the grid `previewGrid` with the same fields shows, all or nothing; answered with
    * `buildResult` (`end` null). */
-  | {
+  | (RoadClick & {
       type: 'buildGrid';
-      id: number;
       class: RoadClass;
       cell: number;
       points: number[];
       reach?: number;
       cursor?: [number, number];
-    }
+    })
   /**
    * Selects the resident who owns agent `agent` (a car or walker, an index into the `frame`
    * agents snapshot) for
@@ -433,6 +439,8 @@ export type FromWorker =
   /** `end` is the built road's guided end, where a chained road starts; null when refused. */
   | {
       type: 'buildResult';
+      /** Unshown losses: no edit. A fresh preview follows with revision `id`. */
+      retry?: boolean;
       id: number;
       success: boolean;
       end: [number, number] | null;

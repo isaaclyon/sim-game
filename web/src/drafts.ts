@@ -1,8 +1,9 @@
 // Turns the sim's packed road and grid drafts into preview messages (ADR 0038, 0049). Worker
 // side: only unpacks the WASM answers; the sim guides, plans and prices.
+import { unseen } from './history-worker';
 import { bridgeDraft } from './land-worker';
 import type { Sim } from './pkg/sim_wasm';
-import type { FromWorker, ToWorker } from './protocol';
+import type { FromWorker, RoadClass, ToWorker } from './protocol';
 
 type Answer = { msg: FromWorker; transfer: Transferable[] };
 
@@ -91,4 +92,63 @@ export function gridPreview(
     },
     transfer: [points.buffer, guides.buffer, angles.buffer, roads.buffer, dropped.buffer],
   };
+}
+
+export function pointPreview(
+  sim: Sim | undefined,
+  msg: Extract<ToWorker, { type: 'previewBulldoze' | 'previewRoadClass' }>,
+): Answer {
+  const { x, y, revision } = msg;
+  if (msg.type === 'previewBulldoze') {
+    const segment = sim?.bulldoze_preview(x, y) ?? new Float32Array();
+    const clearance = sim?.bulldoze_losses(x, y);
+    return {
+      msg: { type: 'bulldozePreview', segment, revision, ...warnings(undefined, clearance) },
+      transfer: [segment.buffer],
+    };
+  }
+  const segment = sim?.class_preview(x, y, msg.class) ?? new Float32Array();
+  const cost = segment.length > 0 ? (sim?.class_cost(x, y, msg.class) ?? null) : null;
+  const affordable = cost !== null && !!sim?.can_afford(cost);
+  const from = (sim?.class_from(x, y, msg.class) ?? null) as RoadClass | null;
+  const news = warnings(
+    sim?.class_cut_off(x, y, msg.class),
+    sim?.road_clearance([x, y], msg.class),
+  );
+  return {
+    msg: { type: 'roadClassPreview', segment, from, cost, affordable, revision, ...news },
+    transfer: [segment.buffer],
+  };
+}
+
+/** Check in the same worker turn as the build. A stale warning keeps the draft in hand. */
+export function retryRoad(
+  sim: Sim,
+  msg: Extract<ToWorker, { type: 'buildRoad' | 'buildGrid' | 'deleteRoad' | 'setRoadClass' }>,
+  post: (m: FromWorker, transfer?: Transferable[]) => void,
+) {
+  const revision = msg.id;
+  const missing = (list?: Float32Array) => list && list[0] > 0 && unseen(list, msg.shown);
+  let answer: Answer;
+  switch (msg.type) {
+    case 'buildGrid':
+      answer = gridPreview(sim, { ...msg, type: 'previewGrid', revision });
+      if (answer.msg.type !== 'gridPreview' || !missing(answer.msg.lost)) return false;
+      break;
+    case 'buildRoad':
+      if (!missing(sim.road_clearance(rawDraft(msg), msg.class))) return false;
+      answer = roadPreview(sim, { ...msg, type: 'previewRoad', plan: true, revision });
+      break;
+    case 'deleteRoad':
+      if (!missing(sim.bulldoze_losses(msg.x, msg.y))) return false;
+      answer = pointPreview(sim, { ...msg, type: 'previewBulldoze', revision });
+      break;
+    case 'setRoadClass':
+      if (!missing(sim.road_clearance([msg.x, msg.y], msg.class))) return false;
+      answer = pointPreview(sim, { ...msg, type: 'previewRoadClass', revision });
+      break;
+  }
+  post({ type: 'buildResult', id: revision, success: false, end: null, retry: true });
+  post(answer.msg, answer.transfer);
+  return true;
 }
