@@ -256,3 +256,22 @@ fn a_road_an_alley_split_since_is_still_undone_and_redone() {
         "it comes back split where the alley meets it"
     );
 }
+
+/// Two streets leaving a junction at a narrow angle pass the check for new roads whole. Cut
+/// into pieces by a third they fail it, so making the third again was refused for good.
+#[test]
+fn roads_at_a_narrow_angle_come_back_in_pieces() {
+    let mut w = empty();
+    assert!(street(&mut w, (0.0, 0.0), (300.0, 0.0)));
+    assert!(street(&mut w, (0.0, 0.0), (300.0, 50.0)));
+    let before = roads(&w);
+    assert!(street(&mut w, (90.0, -60.0), (90.0, 80.0)));
+    let after = roads(&w);
+    assert_eq!(after.len(), 7, "both are cut");
+    for _ in 0..2 {
+        assert!(undo(&mut w));
+        assert_eq!(roads(&w), before);
+        assert!(redo(&mut w), "it stood there a moment ago");
+        assert_eq!(roads(&w), after);
+    }
+}

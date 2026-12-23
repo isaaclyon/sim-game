@@ -99,8 +99,7 @@ impl World {
         Some(found)
     }
 
-    /// Whether each piece in `restore` fits where it stood once the roads are `net`, by the
-    /// checks placing it by hand passes, with the pieces `going` removed. Money is the caller's.
+    /// Whether each piece in `restore` fits where it stood once the roads are `net`, with the pieces `going` removed. Money is the caller's.
     pub(super) fn pieces_fit(
         &self,
         net: &RoadNetwork,
@@ -112,17 +111,17 @@ impl World {
             _ => None,
         };
         let stops: Vec<u32> = going.iter().filter_map(stop).collect();
+        let with_roads = restore.iter().any(|r| matches!(r, Record::Road(_)));
         restore.iter().all(|&record| match record {
             Record::Road(_) => true,
             Record::Line { a, b } => self.power.line_fits(a, b),
-            Record::Stop { line, on, .. } => self.stop_fits(net, line, on, &stops),
-            Record::Plant { kind, .. } => {
-                let at = footprint(record).expect("a plant has a footprint");
-                self.spot_fits_on(net, at, kind.beside_road())
-            }
-            Record::Water { .. } | Record::Station { .. } | Record::School { .. } => {
-                let at = footprint(record).expect("a roadside piece has a footprint");
-                self.spot_fits_on(net, at, true)
+            // Roads come back without a stop that no longer stands, not the other way round.
+            Record::Stop { line, on, .. } => with_roads || self.stop_stands(net, line, on, &stops),
+            Record::Plant { .. }
+            | Record::Water { .. }
+            | Record::Station { .. }
+            | Record::School { .. } => {
+                self.spot_refits(net, footprint(record).expect("a piece has a footprint"))
             }
         })
     }
@@ -148,7 +147,11 @@ impl World {
                 index,
                 on,
                 front,
-            } => self.add_stop(line, index as usize, on, front),
+            } => {
+                if self.stop_stands(&self.roads, line, on, &[]) {
+                    self.add_stop(line, index as usize, on, front);
+                }
+            }
             Record::Line { a, b } => {
                 if self.power.add_line(a, b) {
                     self.clear_buildings(|ring| segment_hits_ring(a, b, ring));
