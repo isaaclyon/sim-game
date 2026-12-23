@@ -49,6 +49,8 @@ despawns, and the road tool feels good with snapping, curves and bulldozing.
 
 ## M2 – A city that grows (playable toy)
 
+- Zoning controls are in: paint a block, one side of a road, a lot or an area
+  ([ADR 0083](adrs/0083-zoning-follows-lots.md)).
 - Zoning brush: residential, commercial and industrial, each with a low- and high-density
   brush (houses vs. apartments, corner shops vs. stores). You choose density; it doesn't creep
   up on its own. Zones live on a fixed grid ([ADR 0014](adrs/0014-zone-grid.md)).
@@ -419,7 +421,7 @@ roads move here from M7; highways and interchanges stay there.
 Done when: a jammed main road clears after an upgrade, and a player picks a street type for
 what will stand beside it.
 
-### Road builder – first version built, awaiting the browser playtest
+### Road builder – first version done
 
 Design roads in the town era. Every road has pavements on both sides. Turn lanes are
 assigned automatically. Designs are saved with the city.
@@ -427,7 +429,17 @@ assigned automatically. Designs are saved with the city.
 1. **Builder screen** ([ADR 0084](adrs/0084-roads-of-your-own-design.md)). “Design a road” on the road
    board arranges lanes within today's widths, at most two each way. Barriers and medians are
    for looks only. Built.
-2. **A third lane in one direction**, so a road can carry three lanes into town and one out.
+2. **A third lane in one direction.** Three lanes into town and one out at 3 m each fit today's 12 m.
+   - First, replace the inner/outer flag with a track number. Keep the limit at two.
+     Replays must match. Compare instruction counts on `traffic_bench` at both the default
+     size and `--scale la`. Merge this alone.
+   - Then allow three. Start with lane choice and merging at junctions where three lanes
+     meet two or one.
+
+   Places to check: `MAX_LANES` in `road/design.rs`, `Track` and queues in `traffic.rs`,
+   `inner`, `next_inner` and `came_inner` in `agents.rs`, `junction/track.rs`, `movement.rs`,
+   `driving.rs`, `trips.rs` and `pose.rs`. Changing saved tracks in `persist/tracks.rs` needs
+   a new save version. The `Uses` byte per lane in `road/lanes.rs` has four spare bits.
 3. **Updating built roads.** Editing a design makes a new one and leaves built roads alone. Offer a
    separate, paid update for roads using the old design.
 4. **Wider roads** than today's main road.
@@ -582,7 +594,9 @@ Goals and consequences, kept light so they don't crowd out building.
   happiness come later (ADR 0056, slice 3).
   Done when: cutting power to a district turns its homes red in the happiness view, residential
   demand falls, and some of those households move out until power returns.
-- **Homes show how their area is doing**, after parks and daily life merge. Two steps:
+- **Parks and daily life** are in ([ADR 0082](adrs/0082-public-spaces.md),
+  [ADR 0081](adrs/0081-shifts-and-outings.md)). Still to draw: visitors inside parks.
+- **Homes show how their area is doing**, in progress. Two steps:
   1. Looks only. Homes slowly shift between run-down, ordinary and well kept, neighbours at
      different times. It takes dirty air, noise, unhappy residents or a power cut to run a home
      down, not cheap land alone. Homes can always recover; no abandonment. Shops and offices later.
@@ -618,7 +632,7 @@ The village becomes a town, with councilors as an optional helper for players wh
   Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.
 - **Gradual redevelopment.** Village buildings stay until demand replaces them with town-era
   ones. Mark buildings or areas as heritage to protect them.
-- **Larger services**, after parks and river maps merge. Proposed to the owner; details open.
+- **Larger services.** Proposed to the owner; details open.
   The town era unlocks a large pump, a pumping station that must stand on the riverbank and
   gives the most water, and a large fire station that starts with 6 engines and can go beyond
   today's limit of 6. Large schools follow.
@@ -629,10 +643,10 @@ The village becomes a town, with councilors as an optional helper for players wh
   roads can have bus lanes ([ADR 0077](adrs/0077-bus-lanes-are-a-main-road.md)). Transfers are not in.
 - **Land that shapes the town.** A river to build beside, dear bridges and a riverside worth
   having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
-  [exploration](explorations/terrain.md)). Six kinds of map to start on, from a wide river to a delta
-  ([ADR 0080](adrs/0080-kinds-of-map.md)). Hills come after the road builder, with slopes that cost
-  money and speed and views worth paying for. Then a river that carries dirt downstream, followed
-  by maps with lakes and coast. Editing the land stays out until those are in.
+  [exploration](explorations/terrain.md)). Six map types are in, from a wide river to a delta
+  ([ADR 0080](adrs/0080-kinds-of-map.md)). Add a coast map. Hills come after the road builder,
+  with slopes that cost money and speed and views worth paying for. Then a river that carries
+  dirt downstream, followed by lakes. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
   roads and zones inside it over time. Their plans show as ghosts as they build; you can
@@ -658,6 +672,7 @@ Done when: the game is on Steam.
 
 Found in testing, not yet reported from play. Fixed when they bother someone, or when a change is in the area.
 
+- Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
