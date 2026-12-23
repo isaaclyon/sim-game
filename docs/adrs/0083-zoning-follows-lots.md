@@ -1,7 +1,7 @@
 # 0083. Zoning picks blocks, street sides and lots, never free-hand shapes
 
 - Status: Accepted; implemented
-- Date: 2026-12-23
+- Date: 2026-12-22
 - Extends: [0014](0014-zone-grid.md), [0016](0016-blocks-lots-and-alleys.md), [0018](0018-lots-cut-along-roads.md)
   and [0034](0034-command-log-replay-tests.md)
 
