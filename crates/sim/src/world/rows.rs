@@ -27,7 +27,7 @@ impl World {
         else {
             return false;
         };
-        let mut strips = self.blocks.strips(block, &self.zones, &self.land);
+        let mut strips = self.blocks.strips(block, self.cut_site());
         strips.retain(|s| s.cells.iter().any(|&c| self.lots.owner(c) == Some(lot)));
         let gone = if narrow {
             // One of several houses in its strip: the strip is cut whole once all are gone.
@@ -105,6 +105,10 @@ impl World {
         for b in blocks {
             let now = healed.as_ref().unwrap_or(&self.lots);
             let mut lots = now.clone();
+            let site = (&self.zones, &self.land, self.cfg.seed);
+            let gone = |l| taken(l).is_none();
+            let renewed =
+                super::zoning::renew_vacant(&mut lots, &self.blocks, b, site, |l| !gone(l));
             let changed = super::zoning::recut(
                 &mut lots,
                 &self.blocks,
@@ -122,7 +126,10 @@ impl World {
                     .into_iter()
                     .all(|l| taken(l).is_none())
             };
-            if changed && (held(&lots) > held(now) || empty()) && stand.iter().all(same) {
+            if (changed || renewed)
+                && (held(&lots) > held(now) || empty())
+                && stand.iter().all(same)
+            {
                 healed = Some(lots);
             }
         }

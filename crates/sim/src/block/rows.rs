@@ -2,13 +2,12 @@
 
 use super::{Blocks, LOT_WIDTH, LotPlan, dist, left_of, lerp, sub, unit};
 use crate::geometry::{Point, project};
-use crate::land::Land;
 use crate::lot::Lots;
 use crate::poly::{self, Ring};
 use crate::road::RoadId;
 use crate::zone::{Zone, ZoneGrid};
 
-use super::lots::Piece;
+use super::lots::{CutSite, Piece};
 
 /// From the road's centre line to a townhouse's front wall, metres: room for the pavement of any
 /// road class, a front area and the stoop.
@@ -78,9 +77,10 @@ impl Blocks {
     }
 
     /// The strips of block `i`, for telling whether its lots still suit their zone.
-    pub(crate) fn strips(&self, i: usize, grid: &ZoneGrid, ground: &Land) -> Vec<Strip> {
+    pub(crate) fn strips(&self, i: usize, site: CutSite) -> Vec<Strip> {
         let roads = self.roads_near(self.rect[i]);
-        self.pieces(i, &roads, grid, ground)
+        let grid = site.zones;
+        self.pieces(i, &roads, site)
             .into_iter()
             .map(|p| Strip {
                 row: wants_row(&p, grid) && self.row(&p, &roads, grid).len() > 1,
@@ -100,6 +100,8 @@ impl Blocks {
                 ring: p.ring.clone(),
                 rect: p.rect,
                 cells: p.cells.clone(),
+                part: p.part,
+                roll: p.roll,
             }]
         };
         let ground = self.house_ground(piece, roads);
@@ -157,6 +159,8 @@ impl Blocks {
                 rect: poly::bounds(&ring),
                 ring,
                 cells: cells.next().unwrap_or_default(),
+                part: piece.part,
+                roll: piece.roll,
             });
         }
         out

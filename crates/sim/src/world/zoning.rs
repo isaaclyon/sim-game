@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::World;
-use crate::block::{self, Blocks, Rect};
+use crate::block::{self, Blocks, CutSite, Rect};
 use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly;
@@ -110,6 +110,16 @@ impl World {
             return;
         }
         self.refresh_blocks();
+        let mut renewed = false;
+        if retire {
+            for b in 0..self.blocks.len() {
+                if scope.has(self.blocks.rect(b)) {
+                    let taken = |l| self.buildings.on_lot(l).is_some() || self.fire.ruined(l);
+                    let site = (&self.zones, &self.land, self.cfg.seed);
+                    renewed |= renew_vacant(&mut self.lots, &self.blocks, b, site, taken);
+                }
+            }
+        }
         let built = self.buildings.clear_of(&self.roads);
         let changed = recut(
             &mut self.lots,
@@ -120,8 +130,18 @@ impl World {
             scope,
             retire.then_some(&built),
         );
-        if self.lots.fit(&self.roads) || changed {
+        if self.lots.fit(&self.roads) || changed || renewed {
             self.lots.version = self.lots.version.wrapping_add(1);
+        }
+    }
+
+    /// What decides how blocks are cut into lots now.
+    pub(super) fn cut_site(&self) -> CutSite<'_> {
+        CutSite {
+            zones: &self.zones,
+            land: &self.land,
+            lots: &self.lots,
+            seed: self.cfg.seed,
         }
     }
 
@@ -134,6 +154,31 @@ impl World {
         self.blocks = Blocks::find(&self.roads);
         self.blocks_version = Some(self.roads.version);
     }
+}
+
+/// Retires the lots of block `b` if they date from before blocks varied (ADR 0090) and nothing
+/// stands on any, so the block is cut afresh.
+pub(super) fn renew_vacant(
+    lots: &mut Lots,
+    blocks: &Blocks,
+    b: usize,
+    (zones, land, seed): (&crate::zone::ZoneGrid, &crate::land::Land, u64),
+    taken: impl Fn(LotId) -> bool,
+) -> bool {
+    let own: BTreeSet<LotId> = (blocks.cells(b, zones).iter())
+        .filter_map(|c| lots.owner(c.index))
+        .collect();
+    let site = CutSite {
+        zones,
+        land,
+        lots,
+        seed,
+    };
+    if own.is_empty() || own.iter().any(|&l| taken(l)) || !blocks.is_even(b, site) {
+        return false;
+    }
+    own.into_iter().for_each(|l| lots.retire(l));
+    true
 }
 
 /// Lots facing a road that was `split`, or joined again, move to the piece in front of them.
@@ -168,6 +213,12 @@ fn plans(
     seed: u64,
     include: impl Fn(Rect) -> bool,
 ) -> Vec<(block::LotPlan, Rect)> {
+    let site = CutSite {
+        zones,
+        land,
+        lots,
+        seed,
+    };
     let mut plans = Vec::new();
     for b in 0..blocks.len() {
         let br = blocks.rect(b);
@@ -179,12 +230,7 @@ fn plans(
         if !has_lots && cells.iter().all(|c| zones.zone(c.index) == Zone::None) {
             continue;
         }
-        plans.extend(
-            blocks
-                .cut(b, zones, land, lots, seed)
-                .into_iter()
-                .map(|plan| (plan, br)),
-        );
+        plans.extend(blocks.cut(b, site).into_iter().map(|plan| (plan, br)));
     }
     plans
 }

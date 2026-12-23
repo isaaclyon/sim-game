@@ -4,13 +4,11 @@
 
 use std::collections::BTreeMap;
 
-use super::lots::STRAIGHT_COS;
-use super::{Blocks, Cell, LOT_REACH, contains_rect, sub, unit};
+use super::lots::CutSite;
+use super::{Blocks, Cell, LOT_REACH, contains_rect};
 use crate::geometry::{Point, dist, lerp, project};
-use crate::land::Land;
 use crate::poly;
 use crate::road::LaneId;
-use crate::zone::ZoneGrid;
 
 /// One strip of land along a road.
 pub(crate) struct Front {
@@ -25,11 +23,13 @@ pub(crate) struct Front {
     pub beyond: Vec<u32>,
 }
 
-/// What can be zoned in a block, kept until the roads change.
+/// What can be zoned in a block, kept until the roads or lots change.
 pub(crate) struct Ground {
     /// Every cell off the roads and out of the river.
     pub cells: Vec<Cell>,
     pub fronts: Vec<Front>,
+    /// The version of the lots it was worked out round.
+    lots: u32,
 }
 
 impl Ground {
@@ -60,8 +60,9 @@ impl Ground {
 
 impl Blocks {
     /// Works block `i`'s ground out, unless it is known already.
-    pub(crate) fn survey(&mut self, i: usize, grid: &ZoneGrid, land: &Land) {
-        if self.ground.contains_key(&i) {
+    pub(crate) fn survey(&mut self, i: usize, site: CutSite) {
+        let (grid, land) = (site.zones, site.land);
+        if (self.ground.get(&i)).is_some_and(|g| g.lots == site.lots.version) {
             return;
         }
         let mut cells = self.cells(i, grid);
@@ -69,7 +70,7 @@ impl Blocks {
         let sides = self.sides(i);
         let roads = self.roads_near(self.rect[i]);
         let fronts: Vec<Front> = self
-            .pieces(i, &roads, grid, land)
+            .pieces(i, &roads, site)
             .into_iter()
             .map(|p| {
                 let lane = 2 * p.road + LaneId::from(!p.left);
@@ -85,7 +86,11 @@ impl Blocks {
             .collect();
         let mut taken: Vec<u32> = fronts.iter().flat_map(|f| f.cells.clone()).collect();
         taken.sort_unstable();
-        let mut ground = Ground { cells, fronts };
+        let mut ground = Ground {
+            cells,
+            fronts,
+            lots: site.lots.version,
+        };
         for k in 0..ground.cells.len() {
             let c = ground.cells[k];
             if c.dist <= LOT_REACH
@@ -103,10 +108,6 @@ impl Blocks {
         &self.ground[&i]
     }
 
-    fn ring_lanes(&self, i: usize) -> &[LaneId] {
-        &self.lanes[self.lane_start[i] as usize..self.lane_start[i + 1] as usize]
-    }
-
     /// Per lane facing block `i`, its street side. A side runs on through junctions and curves
     /// and ends at a corner, where the street turns more than 30° at once, or at a dead end.
     fn sides(&self, i: usize) -> BTreeMap<LaneId, LaneId> {
@@ -122,35 +123,10 @@ impl Blocks {
     }
 
     fn join_sides(&self, face: &[LaneId], out: &mut BTreeMap<LaneId, LaneId>) {
-        let n = face.len();
-        let ends: Vec<(Point, Point)> = face
-            .iter()
-            .map(|&l| {
-                let p = self.lane_points(l);
-                let k = p.len();
-                (unit(sub(p[1], p[0])), unit(sub(p[k - 1], p[k - 2])))
-            })
-            .collect();
-        let corner = |j: usize| {
-            let (a, b) = (ends[(j + n - 1) % n].1, ends[j].0);
-            a.0 * b.0 + a.1 * b.1 < STRAIGHT_COS
-        };
-        // Without a corner the street goes all the way round.
-        let first = (0..n).find(|&j| corner(j)).unwrap_or(0);
-        let mut run = Vec::new();
-        for k in 0..n {
-            let j = (first + k) % n;
-            if k > 0 && corner(j) {
-                name_side(&mut run, out);
+        for run in self.runs(face) {
+            if let Some(&side) = run.iter().min() {
+                out.extend(run.into_iter().map(|l| (l, side)));
             }
-            run.push(face[j]);
         }
-        name_side(&mut run, out);
-    }
-}
-
-fn name_side(run: &mut Vec<LaneId>, out: &mut BTreeMap<LaneId, LaneId>) {
-    if let Some(&side) = run.iter().min() {
-        out.extend(run.drain(..).map(|l| (l, side)));
     }
 }

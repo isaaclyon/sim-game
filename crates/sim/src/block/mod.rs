@@ -7,6 +7,7 @@ mod alleys;
 mod faces;
 mod frontage;
 mod grouping;
+mod layout;
 mod lots;
 mod offsets;
 mod query;
@@ -17,13 +18,14 @@ use std::collections::BTreeMap;
 use crate::geometry::{Point, Shape, dist, lerp};
 use crate::road::{LaneId, RoadId};
 pub(crate) use frontage::Front;
+pub(crate) use lots::CutSite;
 pub(crate) use rows::{ROW_DEPTH, ROW_SETBACK, Strip};
 
 /// Half a road's width: cells whose centre is closer to a centreline are under the road.
 pub const ROAD_HALF_WIDTH: f32 = 4.0;
 /// Cells farther than this from every road centreline are a block's interior and get no lot.
 pub const LOT_REACH: f32 = 64.0;
-/// Target frontage of one lot along its road, metres.
+/// Usual frontage of one lot along its road, metres: strips vary around it (ADR 0090).
 pub const LOT_WIDTH: f32 = 16.0;
 /// Smaller pieces of land, square metres, such as the corner triangles left where two roads'
 /// lots meet, join a neighbouring lot. About 40% of a typical 16 m by 30 m lot.

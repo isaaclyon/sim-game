@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::{Scope, World, alleys};
-use crate::block::{Blocks, Front, Rect, union};
+use crate::block::{Blocks, CutSite, Front, Rect, union};
 use crate::building::{BuildingId, NO_LOT};
 use crate::geometry::{Point, dist, lerp};
 use crate::lot::Lots;
@@ -76,7 +76,13 @@ impl World {
                 picked.entry(b).or_default();
                 continue;
             }
-            self.blocks.survey(b, &self.zones, &self.land);
+            let site = CutSite {
+                zones: &self.zones,
+                land: &self.land,
+                lots: &self.lots,
+                seed: self.cfg.seed,
+            };
+            self.blocks.survey(b, site);
             let Some(front) = self.blocks.ground(b).front_at(p, first) else {
                 continue;
             };
@@ -97,7 +103,13 @@ impl World {
             let br = self.blocks.rect(b);
             out.rect = Some(out.rect.map_or(br, |r| union(r, br)));
             if pick == Pick::Block {
-                self.blocks.survey(b, &self.zones, &self.land);
+                let site = CutSite {
+                    zones: &self.zones,
+                    land: &self.land,
+                    lots: &self.lots,
+                    seed: self.cfg.seed,
+                };
+                self.blocks.survey(b, site);
                 (out.cells).extend(self.blocks.ground(b).cells.iter().map(|c| c.index));
                 out.outlines.push(self.blocks.outline(b).to_vec());
             }
