@@ -57,7 +57,13 @@ test("a city's first zones and buildings appear at once; later snapshots flash a
   const t = await tools();
   const latest = (type) => t.previews.findLast((p) => p.type === type);
   const zones = { type: 'zones', cells: new Uint8Array([1]), layout: [0, 0, 8, 1, 1] };
-  const buildings = { type: 'buildings', data: new Float32Array(), ids: new Uint32Array() };
+  const buildings = {
+    type: 'buildings',
+    data: new Float32Array(),
+    ids: new Uint32Array(),
+    looks: new Int8Array(),
+    paintOnly: false,
+  };
   t.reply(zones);
   t.reply(buildings);
   assert.equal(latest('zones').flash, false);

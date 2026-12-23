@@ -219,7 +219,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     bearing(x, y) {
       return { distance: Math.hypot(x, y), degrees: 90 };
     }
-    setBuildings(_data, _ids, rise) {
+    setBuildings(_message, rise) {
       previews.push({ type: 'buildings', rise });
     }
     listener() {
