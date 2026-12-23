@@ -3,17 +3,23 @@
 // everything drawn from `[ax, ay, bx, by, class]` can look a class up. Display only.
 //
 // Offsets are metres left of the middle, looking along the road, as everywhere in road paint.
-import { type Layout, type Strip, StripKind } from './protocol-designs.ts';
+import { type DesignMessage, type Layout, type Strip, StripKind } from './protocol-designs.ts';
 
 /** Classes from here on are designs: this, plus twice the number, plus 1 when turned round. */
 export const DESIGNS = 16;
-/** From the middle to the outer edge of the pavement: of a street and of a main road. */
-const KERBS = [6, 8];
-const NARROW = 8;
+
+/** How a road lies on the ground: metres from its middle to the edges of the asphalt and of the
+ * pavement, and to the left edge of each strip. */
+export interface Section {
+  half: number;
+  kerb: number;
+  lefts: number[];
+}
 
 export interface Design extends Layout {
   name: string;
   hidden: boolean;
+  section: Section;
 }
 
 /** A strip on the ground: `left` and `right` edges, and whether traffic on it runs back. */
@@ -39,26 +45,44 @@ export interface Look {
 
 export const divides = (kind: StripKind) => kind >= StripKind.Trees;
 
+let presets: Section[] = [];
 let designs: Design[] = [];
 let looks: (Look | undefined)[] = [];
 
-/** Reads `[main, hidden, n, then kind, back, width per strip]` per design. */
-export function unpackDesigns(data: Uint8Array, names: string[] = []): Design[] {
-  const out: Design[] = [];
+/** Reads `[main, hidden, n, then kind, back, width per strip]` per layout. */
+export function unpackLayouts(data: Uint8Array): (Layout & { hidden: boolean })[] {
+  const out: (Layout & { hidden: boolean })[] = [];
   for (let i = 0; i < data.length; i += 3 + 3 * data[i + 2]) {
     const strips = Array.from({ length: data[i + 2] }, (_, k): Strip => {
       const [kind, back, width] = data.subarray(i + 3 + 3 * k, i + 6 + 3 * k);
       return { kind: kind as StripKind, back: back === 1, width };
     });
-    const name = names[out.length] ?? '';
-    out.push({ main: data[i] === 1, hidden: data[i + 1] === 1, name, strips });
+    out.push({ main: data[i] === 1, hidden: data[i + 1] === 1, strips });
   }
   return out;
 }
 
-export function setDesigns(list: Design[]) {
-  designs = list;
+/** Reads `[half, kerb, n, then left per strip]` per road, centimetres right of its middle. */
+function unpackSections(data: Int16Array): Section[] {
+  const out: Section[] = [];
+  for (let i = 0; i < data.length; i += 3 + data[i + 2]) {
+    const lefts = [...data.subarray(i + 3, i + 3 + data[i + 2])].map((cm) => (0 - cm) / 100);
+    out.push({ half: data[i] / 100, kerb: data[i + 1] / 100, lefts });
+  }
+  return out;
+}
+
+type Sent<T> = Omit<Extract<DesignMessage, { type: T }>, 'type'>;
+
+export function setDesigns({ layouts, names, sections }: Sent<'designs'>) {
+  const laid = unpackSections(sections);
+  designs = unpackLayouts(layouts).map((l, i) => ({ ...l, name: names[i], section: laid[i] }));
   looks = [];
+}
+
+/** The presets' sections, by class. They arrive with every city, before its roads. */
+export function setPresets(sections: Int16Array) {
+  presets = unpackSections(sections);
 }
 
 export const isDesign = (cls: number) => cls >= DESIGNS;
@@ -69,24 +93,25 @@ export const listedDesigns = (): [number, Design][] =>
   designs.map((d, i): [number, Design] => [DESIGNS + 2 * i, d]).filter(([, d]) => !d.hidden);
 
 /** The same road seen from its other end. */
-export const turnedRound = (strips: Strip[]): Strip[] =>
+const turnedRound = (strips: Strip[]): Strip[] =>
   [...strips].reverse().map((s) => ({ ...s, back: !divides(s.kind) && !s.back }));
 
-/** How a layout lies on the ground. */
-export function layOut({ main, strips }: Layout): Look {
-  const width = strips.reduce((sum, s) => sum + s.width, 0) / 10;
-  let left = width / 2;
-  const laid = strips.map((s): Laid => {
-    const strip = { kind: s.kind, back: s.back, left, right: left - s.width / 10 };
-    left = strip.right;
-    return strip;
+/** How a design lies on the ground along a road, or along one that runs against it. */
+export function layOut({ main, strips, section }: Design, turned = false): Look {
+  const { half, kerb, lefts } = section;
+  let laid = strips.map(({ kind, back, width }, i): Laid => {
+    return { kind, back, left: lefts[i], right: lefts[i] - width / 10 };
   });
-  const driven = strips.filter((s) => s.kind === StripKind.Car || s.kind === StripKind.Bus);
+  if (turned)
+    laid = laid.reverse().map(({ kind, back, left, right }) => {
+      return { kind, back: !divides(kind) && !back, left: 0 - right, right: 0 - left };
+    });
+  const driven = laid.filter((s) => s.kind === StripKind.Car || s.kind === StripKind.Bus);
   const [back, on] = [driven.some((s) => s.back), driven.some((s) => !s.back)];
   const way = back === on ? 0 : on ? 1 : -1;
   const key = (list: Strip[]) => list.map((s) => `${s.kind}${s.back}${s.width}`).join();
   const uneven = key(strips) !== key(turnedRound(strips));
-  return { main, half: width / 2, kerb: KERBS[width > NARROW ? 1 : 0], way, uneven, strips: laid };
+  return { main, half, kerb, way, uneven, strips: laid };
 }
 
 /** How roads of a class lie on the ground; undefined for a preset. */
@@ -94,10 +119,11 @@ export function lookOf(cls: number): Look | undefined {
   if (cls < DESIGNS) return undefined;
   const at = cls - DESIGNS;
   const design = designOf(cls);
-  if (!looks[at] && design)
-    looks[at] = layOut(at & 1 ? { ...design, strips: turnedRound(design.strips) } : design);
+  if (!looks[at] && design) looks[at] = layOut(design, (at & 1) === 1);
   return looks[at];
 }
+
+export const sectionOf = (cls: number): Section | Look | undefined => lookOf(cls) ?? presets[cls];
 
 /** What is painted where two strips meet: one line, two, or none where something stands. */
 export interface Line {

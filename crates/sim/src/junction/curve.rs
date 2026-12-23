@@ -12,19 +12,6 @@ use super::radius;
 use crate::road::{LaneId, RoadClass, RoadNetwork};
 use crate::traffic::Track;
 
-/// Distance from a road's centreline to the middle of each lane, metres.
-const LANE_OFFSET: f32 = 2.0;
-/// The same for a main road's outer and inner tracks (ADR 0064).
-const OUTER_OFFSET: f32 = 4.5;
-const INNER_OFFSET: f32 = 1.5;
-/// Beside bike lanes the lanes for cars are narrower (ADR 0070).
-const NARROW_OFFSET: f32 = 1.4;
-/// Bikes keep this far right of the centreline, inside the kerb.
-const BIKE_OFFSET: f32 = 3.45;
-const MAIN_BIKE_OFFSET: f32 = 5.5;
-/// Walkers keep this far right of the centreline, just off the asphalt; wider on main roads.
-const SIDEWALK_OFFSET: f32 = 5.0;
-const MAIN_SIDEWALK_OFFSET: f32 = 7.0;
 /// How hard drivers take a corner, m/s² sideways.
 const CORNERING: f32 = 4.0;
 /// Nobody crawls round a corner slower than this, m/s.
@@ -61,35 +48,18 @@ pub struct Along {
 
 impl Along {
     pub fn driving(net: &RoadNetwork, track: Track) -> Self {
-        let own = net.lane_design(track.lane);
-        let side = match (net.tracks(track.lane) > 1, track.index > 0) {
-            _ if let Some((d, back)) = own => d.track_m(back, track.index),
-            (false, _) if net.lane_class(track.lane) == RoadClass::BikeLanes => NARROW_OFFSET,
-            (false, _) => LANE_OFFSET,
-            // Both lanes of a one-way street go its way, one each side of its centreline.
-            (true, false) if net.lane_class(track.lane).is_one_way() => LANE_OFFSET,
-            (true, true) if net.lane_class(track.lane).is_one_way() => -LANE_OFFSET,
-            (true, false) => OUTER_OFFSET,
-            (true, true) => INNER_OFFSET,
-        };
         Self {
             lane: track.lane,
-            side,
+            side: net.side(track.lane).track_m(track.index),
             radius: TIGHTEST,
         }
     }
 
     /// On a bike (ADR 0070).
     pub fn riding(net: &RoadNetwork, lane: LaneId) -> Self {
-        let side = match net.lane_class(lane) {
-            RoadClass::Main | RoadClass::BusLanes => MAIN_BIKE_OFFSET,
-            RoadClass::Pedestrian => 1.0,
-            RoadClass::Custom(d) => d.rider_m(!lane.is_multiple_of(2)),
-            _ => BIKE_OFFSET,
-        };
         Self {
             lane,
-            side,
+            side: net.side(lane).rider_m(),
             radius: 0.0,
         }
     }
@@ -98,10 +68,8 @@ impl Along {
     /// over their half (ADR 0068).
     pub fn walking(net: &RoadNetwork, lane: LaneId, who: u32) -> Self {
         let side = match net.lane_class(lane) {
-            RoadClass::Main | RoadClass::BusLanes => MAIN_SIDEWALK_OFFSET,
             RoadClass::Pedestrian => 1.4 + (who % 7) as f32 * 0.6,
-            RoadClass::Custom(d) => d.walker_m(),
-            _ => SIDEWALK_OFFSET,
+            class => class.section().walker_m(),
         };
         Self {
             lane,

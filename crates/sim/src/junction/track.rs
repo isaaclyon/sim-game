@@ -15,8 +15,9 @@ impl Junctions {
     /// Works out how far apart each lane's tracks meet the junction. Call after a load.
     pub(crate) fn measure_tracks(&mut self, net: &RoadNetwork) {
         let shift = |l: LaneId, index: u8| {
-            if let Some((d, back)) = net.lane_design(l) {
-                ANGLE_PER_M * (d.track_m(back, 0) - d.track_m(back, index))
+            if net.is_design(l) {
+                let side = net.side(l);
+                ANGLE_PER_M * (side.track_m(0) - side.track_m(index))
             } else if net.lane_class(l).is_one_way() {
                 2.0 * LANE_ANGLE
             } else {

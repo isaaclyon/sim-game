@@ -1,12 +1,8 @@
 //! What each lane of a road is for (ADR 0064, 0066, 0077, 0084).
 
 use super::design::Layout;
-use super::{Design, LaneId, RoadClass, RoadNetwork};
-
-/// Whether `lane` is its road's lane `2k + 1`.
-fn back(lane: LaneId) -> bool {
-    !lane.is_multiple_of(2)
-}
+use super::section::Side;
+use super::{LaneId, RoadClass, RoadNetwork, StripKind};
 
 /// What the tick loop asks of a lane for every car, packed in a byte, with how many tracks it has
 /// above the flags: derived from the road's
@@ -22,24 +18,16 @@ impl Uses {
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
+        let design = matches!(class, RoadClass::Custom(_));
         [false, true].map(|back| {
-            let (drives, tracks, kerb, design) = if let RoadClass::Custom(d) = class {
-                (d.drives(back), d.tracks(back), d.keeps_kerb(back), true)
-            } else {
-                let along = if back { class.flipped() } else { class };
-                (
-                    !matches!(along, RoadClass::OneWayBack | RoadClass::Pedestrian),
-                    1 + u8::from(along.is_main() || along == RoadClass::OneWay),
-                    along == RoadClass::BusLanes,
-                    false,
-                )
-            };
+            let tracks = class.side(back).tracks();
+            let kerb = tracks.first().is_some_and(|t| t.kind == StripKind::Bus);
             let bit = |on: bool, bit: u8| if on { bit } else { 0 };
             Self(
-                bit(drives, Self::DRIVES)
+                bit(!tracks.is_empty(), Self::DRIVES)
                     | bit(kerb, Self::KERB)
                     | bit(design, Self::DESIGN)
-                    | tracks << Self::FLAGS,
+                    | (tracks.len().max(1) as u8) << Self::FLAGS,
             )
         })
     }
@@ -61,12 +49,9 @@ impl RoadNetwork {
         self.uses(lane, Uses::DESIGN)
     }
 
-    /// The design `lane`'s road was built to, if the player made it.
-    pub(crate) fn lane_design(&self, lane: LaneId) -> Option<(&Design, bool)> {
-        match &self.class[lane as usize / 2] {
-            RoadClass::Custom(d) => Some((d, back(lane))),
-            _ => None,
-        }
+    /// What goes along `lane`, and where.
+    pub fn side(&self, lane: LaneId) -> &Side {
+        self.class[lane as usize / 2].side(!lane.is_multiple_of(2))
     }
 
     /// Whether cars may use `lane`; walkers always may.
@@ -88,9 +73,10 @@ impl RoadNetwork {
     /// How long a metre of `lane` feels on a bike (`RoadClass::felt`). A design's bike lane
     /// counts only for its own direction.
     pub fn felt(&self, lane: LaneId) -> f32 {
-        match self.lane_design(lane) {
-            Some((d, back)) if d.has_bike_lane(back) => RoadClass::BikeLanes.felt(),
-            _ => self.lane_class(lane).felt(),
+        if self.side(lane).bike_lane {
+            RoadClass::BikeLanes.felt()
+        } else {
+            self.lane_class(lane).felt()
         }
     }
 

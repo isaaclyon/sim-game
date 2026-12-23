@@ -96,9 +96,9 @@ impl World {
         (full && self.design_number(layout).is_none()).then_some((Fault::Full, None))
     }
 
-    /// `[fault, strip, width, room, price, upkeep, notes]` for the page: what is wrong and where
+    /// `[fault, strip, width, room, price, upkeep, notes, pavement]` for the page: what is wrong and where
     /// (0 and -1 for nothing), metres between the pavements and the most that fit, dollars per
-    /// metre to build and per clock hour, and `Layout::notes`.
+    /// metre to build and per clock hour, `Layout::notes`, and metres of pavement on each side.
     pub fn design_quote(&self, layout: &Layout) -> Vec<f32> {
         let layout = layout.clone().tidied();
         let fault = self.design_fault(&layout);
@@ -116,6 +116,7 @@ impl World {
             price,
             price / 100.0,
             f32::from(notes),
+            layout.pavement_m(),
         ]
     }
 

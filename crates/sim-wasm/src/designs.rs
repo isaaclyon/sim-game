@@ -1,10 +1,18 @@
 //! The player's own road designs (ADR 0084): type conversion only.
 
 use sim::Command;
-use sim::road::{CUSTOM_CODE, Layout, RoadClass, StripKind};
+use sim::road::{CUSTOM_CODE, Layout, RoadClass, Strip, StripKind};
 use wasm_bindgen::prelude::*;
 
 use crate::Sim;
+
+/// `[half, kerb, n, then left per strip]` in centimetres: from the middle to the edges of the
+/// asphalt and of the pavement, and each strip's left edge, right of the middle.
+fn lay(out: &mut Vec<i16>, class: RoadClass, strips: &[(Strip, i16)]) {
+    out.extend(class.section().edges_cm());
+    out.push(strips.len() as i16);
+    out.extend(strips.iter().map(|&(_, left)| 10 * left));
+}
 
 /// `[main, hidden, n, then kind, back, width per strip]`.
 fn pack(out: &mut Vec<u8>, layout: &Layout, hidden: bool) {
@@ -18,9 +26,9 @@ fn pack(out: &mut Vec<u8>, layout: &Layout, hidden: bool) {
 #[wasm_bindgen]
 impl Sim {
     /// What the sim makes of a layout of `[kind, back, width]` per strip:
-    /// `[fault, strip, width, room, price, upkeep, notes]`, where fault 0 = none, strip -1 =
+    /// `[fault, strip, width, room, price, upkeep, notes, pavement]`, where fault 0 = none, strip -1 =
     /// none, room is what fits between the pavements at most, price and upkeep are per metre
-    /// (0 with a fault) and notes are `Layout::notes`. See `World::design_quote`.
+    /// (0 with a fault) and notes are `Layout::notes`, then metres of pavement on each side. See `World::design_quote`.
     pub fn design_quote(&self, main: bool, strips: &[u8]) -> Vec<f32> {
         Layout::from_flat(main, strips).map_or_else(Vec::new, |l| self.world.design_quote(&l))
     }
@@ -53,6 +61,25 @@ impl Sim {
         let mut out = Vec::new();
         for (layout, label) in self.world.designs() {
             pack(&mut out, layout, label.hidden);
+        }
+        out
+    }
+
+    /// How every design lies on the ground, by number, as `lay` packs one.
+    pub fn design_sections(&self) -> Vec<i16> {
+        let mut out = Vec::new();
+        for (number, (layout, _)) in self.world.designs().enumerate() {
+            let class = self.world.class_of(CUSTOM_CODE + 2 * number as u32);
+            lay(&mut out, class.unwrap_or_default(), &layout.lying());
+        }
+        out
+    }
+
+    /// The same for every preset by code, without strips.
+    pub fn preset_sections() -> Vec<i16> {
+        let mut out = Vec::new();
+        for class in (0..=u8::MAX).map_while(RoadClass::from_u8) {
+            lay(&mut out, class, &[]);
         }
         out
     }

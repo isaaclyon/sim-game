@@ -82,6 +82,8 @@ export interface DesignQuote {
   upkeep: number;
   /** `Note` bits. */
   notes: number;
+  /** Metres of pavement on each side. */
+  pavement: number;
 }
 
 export type DesignCommand =
@@ -97,12 +99,15 @@ export type DesignMessage =
    * Every design by number, sent after each `cityReset`, before `roads`, and when one is added,
    * renamed or hidden. `layouts` is `[main, hidden, n, then kind, back, width per strip]` each.
    * A road's class in every message is 16 plus twice its design's number, plus 1 if it runs
-   * against the way it was designed.
+   * against the way it was designed. `sections` is `[half, kerb, n, then left per strip]` each:
+   * centimetres from the middle to the edges of the asphalt and of the pavement, and each
+   * strip's left edge right of the middle, looking along the layout (ADR 0089).
    */
-  | { type: 'designs'; layouts: Uint8Array; names: string[] }
+  | { type: 'designs'; layouts: Uint8Array; names: string[]; sections: Int16Array }
   /** Presets to start from, packed like `designs`, by `RoadClass`; empty for one without.
-   * `widths` is `[narrowest, usual, widest]` decimetres per `StripKind`. */
-  | { type: 'presetDesigns'; layouts: Uint8Array[]; widths: Uint8Array }
+   * `widths` is `[narrowest, usual, widest]` decimetres per `StripKind`. `sections` has every
+   * preset's, as in `designs` but without strips. */
+  | { type: 'presetDesigns'; layouts: Uint8Array[]; widths: Uint8Array; sections: Int16Array }
   | { type: 'designQuote'; quote: DesignQuote; revision: number }
   /** The class to draw with, or null if the sim refused the design. */
   | { type: 'designSaved'; class: number | null };

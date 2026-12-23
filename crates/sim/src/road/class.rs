@@ -1,6 +1,6 @@
 //! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068, 0070, 0084).
 
-use super::design::{Design, NARROW_KERB, WIDE_KERB};
+use super::design::Design;
 use serde::{Deserialize, Serialize};
 
 /// Street speed limit, m/s (50 km/h).
@@ -83,7 +83,7 @@ impl RoadClass {
 
     pub fn is_one_way(self) -> bool {
         match self {
-            Self::Custom(d) => d.one_way(),
+            Self::Custom(d) => d.section().is_one_way(),
             _ => matches!(self, Self::OneWay | Self::OneWayBack),
         }
     }
@@ -96,23 +96,14 @@ impl RoadClass {
         }
     }
 
-    /// From a road's middle to the outer edge of its pavement, metres. Matches the page's road
-    /// and pavement widths (`road-widths.ts`).
+    /// From a road's middle to the outer edge of its pavement, metres.
     pub fn kerb(self) -> f32 {
-        let wide = match self {
-            Self::Custom(d) => d.wide(),
-            _ => self.is_main(),
-        };
-        if wide { WIDE_KERB } else { NARROW_KERB }
+        self.section().kerb_m()
     }
 
     /// From a road's middle to the edge of its asphalt, metres.
     pub fn half_m(self) -> f32 {
-        match self {
-            Self::Custom(d) => d.half_m(),
-            _ if self.is_main() => 6.0,
-            _ => 4.0,
-        }
+        self.section().half_m()
     }
 
     /// Rows of trees along it, up to two; each does half of what a tree-lined street's do.

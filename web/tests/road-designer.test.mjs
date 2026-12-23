@@ -68,7 +68,7 @@ test('names say what a road has and never repeat', () => {
 });
 
 const quote = (fault, more = {}) => ({
-  ...{ fault, strip: null, width: 8, room: 12, price: 18, upkeep: 0.18, notes: 0 },
+  ...{ fault, strip: null, width: 8, room: 12, price: 18, upkeep: 0.18, notes: 0, pavement: 2 },
   ...more,
 });
 const pack = (main, hidden, strips) =>
@@ -79,13 +79,17 @@ const pack = (main, hidden, strips) =>
     ...strips.flatMap((s) => [s.kind, +s.back, s.width]),
   ]);
 
+/** The street and its bus lane as the sim lays them out, centimetres. */
+const sections = new Int16Array([550, 800, 3, -550, -150, 250]);
+const presetSections = new Int16Array([400, 600, 0]);
+
 test('a design is composed, refused, saved and drawn, and stands on the road board', async () => {
   const t = await tools();
   const layouts = [pack(0, 0, street), ...Array(8).fill(new Uint8Array())];
   const widths = new Uint8Array([
     28, 30, 50, 28, 30, 40, 10, 14, 24, 10, 14, 40, 6, 10, 40, 4, 4, 10,
   ]);
-  t.reply({ type: 'presetDesigns', layouts, widths });
+  t.reply({ type: 'presetDesigns', layouts, widths, sections: presetSections });
   t.pressId('category-roads');
   t.pressId('design-road');
   const screen = t.elements['road-designer'];
@@ -106,7 +110,12 @@ test('a design is composed, refused, saved and drawn, and stands on the road boa
   const saved = t.messages.at(-1);
   assert.equal(saved.type, 'saveDesign');
   assert.equal(saved.name, 'Street 2+1, bus');
-  t.reply({ type: 'designs', layouts: pack(0, 0, saved.layout.strips), names: [saved.name] });
+  t.reply({
+    type: 'designs',
+    layouts: pack(0, 0, saved.layout.strips),
+    names: [saved.name],
+    sections,
+  });
   t.reply({ type: 'designSaved', class: 16 });
   assert.ok(screen.hidden);
   assert.equal(t.elements['own-road-16'].attributes['aria-pressed'], 'true');
@@ -114,7 +123,12 @@ test('a design is composed, refused, saved and drawn, and stands on the road boa
   t.click(100, 0);
   assert.equal(t.messages.findLast((m) => m.type === 'buildRoad').class, 16);
 
-  t.reply({ type: 'designs', layouts: pack(0, 1, saved.layout.strips), names: [saved.name] });
+  t.reply({
+    type: 'designs',
+    layouts: pack(0, 1, saved.layout.strips),
+    names: [saved.name],
+    sections,
+  });
   assert.ok(!t.elements['build-menu'].querySelector('#own-road-16'), 'off the board once hidden');
 });
 
@@ -122,7 +136,12 @@ test('starting again keeps a typed name, one step takes it back, and Enter in th
   const t = await tools();
   const main = [strip(Car, true), strip(Car, true), strip(Car), strip(Car)];
   const layouts = [pack(0, 0, street), pack(1, 0, main), ...Array(7).fill(new Uint8Array())];
-  t.reply({ type: 'presetDesigns', layouts, widths: new Uint8Array(18).fill(30) });
+  t.reply({
+    type: 'presetDesigns',
+    layouts,
+    widths: new Uint8Array(18).fill(30),
+    sections: presetSections,
+  });
   t.pressId('category-roads');
   t.pressId('design-road');
   const { 'design-name': name, 'design-back': back } = t.elements;

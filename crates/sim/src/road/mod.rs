@@ -16,10 +16,12 @@ pub mod design;
 mod join;
 mod lanes;
 mod reach;
+mod section;
 
 pub use class::{ALLEY_SPEED, CUSTOM_CODE, MAIN_SPEED, RoadClass, STREET_SPEED};
 use class::{OVERSHOOT, SLOWEST_ENTRY};
 pub use design::{Design, Layout, Strip, StripKind};
+pub use section::{Section, Side};
 
 pub type NodeId = u32;
 pub type LaneId = u32;

@@ -196,8 +196,8 @@ impl Junctions {
             .collect();
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
         let side = |l: usize| {
-            if let Some((d, back)) = net.lane_design(l as LaneId) {
-                ANGLE_PER_M * d.track_m(back, 0)
+            if net.is_design(l as LaneId) {
+                ANGLE_PER_M * net.side(l as LaneId).track_m(0)
             } else if net.lane_class(l as LaneId).is_main() {
                 OUTER_ANGLE
             } else {

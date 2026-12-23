@@ -18,7 +18,8 @@ export class DesignSender {
   reset(s: Sim) {
     this.version = -1;
     const layouts = Array.from({ length: PRESETS }, (_, c) => Sim.preset_design(c));
-    this.post({ type: 'presetDesigns', layouts, widths: Sim.strip_widths() });
+    const [widths, sections] = [Sim.strip_widths(), Sim.preset_sections()];
+    this.post({ type: 'presetDesigns', layouts, widths, sections });
     this.sendIfChanged(s);
   }
 
@@ -26,7 +27,8 @@ export class DesignSender {
     const version = s.designs_version();
     if (version === this.version) return;
     this.version = version;
-    this.post({ type: 'designs', layouts: s.designs(), names: s.design_names() });
+    const [layouts, names, sections] = [s.designs(), s.design_names(), s.design_sections()];
+    this.post({ type: 'designs', layouts, names, sections });
   }
 
   /** Answers the page; true when that changed the city. */
@@ -39,11 +41,11 @@ export class DesignSender {
       this.post({ type: 'designSaved', class: cls });
       return changed;
     }
-    const [fault, strip, width, room, price, upkeep, notes] = s.design_quote(
+    const [fault, strip, width, room, price, upkeep, notes, pavement] = s.design_quote(
       msg.layout.main,
       strips,
     );
-    const quote = { fault, strip, width, room, price, upkeep, notes } as DesignQuote;
+    const quote = { fault, strip, width, room, price, upkeep, notes, pavement } as DesignQuote;
     this.post({ type: 'designQuote', quote, revision: msg.revision });
     return false;
   }

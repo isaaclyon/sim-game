@@ -3,7 +3,6 @@
 
 use super::Land;
 use crate::geometry::{Point, Shape};
-use crate::road::design::NARROW_KERB;
 use crate::road::{RoadClass, RoadNetwork};
 use crate::snap::{Join, Plan};
 
@@ -23,7 +22,7 @@ pub enum Refusal {
 
 /// Dollars per metre of bridge, on top of the road on it. The same in every era.
 pub(crate) fn build_rate(class: RoadClass) -> f64 {
-    if class.kerb() > NARROW_KERB {
+    if class.section().is_wide() {
         1000.0
     } else {
         500.0
@@ -32,7 +31,7 @@ pub(crate) fn build_rate(class: RoadClass) -> f64 {
 
 /// Dollars per metre of bridge per clock hour, on top of the road's own upkeep.
 pub(crate) fn upkeep_rate(class: RoadClass) -> f64 {
-    if class.kerb() > NARROW_KERB { 2.0 } else { 1.0 }
+    if class.section().is_wide() { 2.0 } else { 1.0 }
 }
 
 impl Land {

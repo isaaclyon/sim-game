@@ -15,7 +15,11 @@ fn check(w: &World, after: &str) {
             RoadClass::OneWayBack
         };
         let expect = match class {
-            RoadClass::Custom(d) => (d.drives(back), d.tracks(back), d.keeps_kerb(back), true),
+            // A car and a bus lane one way, a lane the other.
+            RoadClass::Custom(_) => {
+                let two = back == class.runs_back();
+                (true, 1 + u8::from(two), two, true)
+            }
             RoadClass::Main => (true, 2, false, false),
             RoadClass::BusLanes => (true, 2, true, false),
             RoadClass::Pedestrian => (false, 1, false, false),

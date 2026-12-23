@@ -11,7 +11,15 @@ import {
   StripKind,
   type ToWorker,
 } from '../protocol';
-import { divides, isDesign, listedDesigns, setDesigns, unpackDesigns } from '../road-designs';
+import type { DesignMessage } from '../protocol-designs';
+import {
+  divides,
+  isDesign,
+  listedDesigns,
+  setDesigns,
+  setPresets,
+  unpackLayouts,
+} from '../road-designs';
 import {
   barer,
   faultText,
@@ -30,11 +38,6 @@ import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
-
-type Message = Extract<
-  FromWorker,
-  { type: 'designs' | 'presetDesigns' | 'designQuote' | 'designSaved' }
->;
 
 export interface DesignerActions {
   /** Starts drawing roads of a class. */
@@ -185,14 +188,15 @@ export class RoadDesigner {
     return true;
   }
 
-  receive(msg: FromWorker): msg is Message {
+  receive(msg: FromWorker): msg is DesignMessage {
     if (msg.type === 'designs') {
-      setDesigns(unpackDesigns(msg.layouts, msg.names));
+      setDesigns(msg);
       this.actions.listed();
       if (this.isOpen) this.show();
     } else if (msg.type === 'presetDesigns') {
+      setPresets(msg.sections);
       this.presets = msg.layouts.flatMap((l, c): [RoadClass, Layout][] =>
-        unpackDesigns(l).map(({ main, strips }) => [c, { main, strips }]),
+        unpackLayouts(l).map(({ main, strips }) => [c, { main, strips }]),
       );
       this.widths = msg.widths;
       this.close();
@@ -359,16 +363,12 @@ export class RoadDesigner {
         },
       ),
     );
-    const kerb = () =>
-      h('div', { class: 'walk', 'aria-hidden': 'true' }, h('span', {}, 'Pavement'));
+    const walk = { class: 'walk', 'aria-hidden': 'true' };
+    const kerbs = [0, 1].map(() => h('div', walk, h('span', {}, 'Pavement')));
     const focused = this.road.contains(document.activeElement);
     const buttons = strips.map((_, i) => this.strip(i));
-    const total = strips.reduce((sum, s) => sum + s.width, 0);
-    const kerbs = [kerb(), kerb()];
     this.road.replaceChildren(kerbs[0], ...buttons, kerbs[1]);
-    // Pavement fills what the lanes leave of a street's or a main road's width.
-    const walk = Math.max((total > 80 ? 160 : 120) - total, 40) / 2;
-    for (const el of kerbs) el.setAttribute('style', `flex-grow: ${walk}`);
+    this.pave();
     if (focused && this.selected !== null) buttons[this.selected]?.focus();
     for (const [i, b] of [...this.ranks.children].entries())
       press(b as HTMLElement, main === (i === 1));
@@ -470,10 +470,17 @@ export class RoadDesigner {
     );
   }
 
+  /** Draws the pavement as wide as the sim last said it is, and never out of sight. */
+  private pave() {
+    const style = `flex-grow: ${Math.max((this.quote?.pavement ?? 0) * 10, 20)}`;
+    for (const el of this.road.querySelectorAll('.walk')) el.setAttribute('style', style);
+  }
+
   /** What the sim made of the design. */
   private judge() {
     const q = this.quote;
     if (!q) return;
+    this.pave();
     const metres = (m: number) => `${Math.round(m * 10) / 10}`;
     this.width.textContent = `${metres(q.width)} of ${metres(q.room)} m between the pavements. ↑ is the way you draw it.`;
     const refused = faultText(q);
