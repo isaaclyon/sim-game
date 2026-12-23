@@ -1,0 +1,22 @@
+# Written by hand: the plants of ADR 0073. A gas plant carries a town's first night, then solar
+# with a battery and a geothermal plant join it by lines, a nuclear plant is built and undone,
+# and the battery is bulldozed and put back.
+sim-game command log 1
+seed 6
+grid 4 4
+0 unlock
+10 fill 50 50 residential-low
+10 fill 170 50 commercial-low
+20 plant 60 -30 gas
+100 plant 440 100 solar
+110 line 440 100 362 100
+120 plant 480 200 geothermal
+130 line 480 200 362 200
+140 plant 380 60 battery
+9000 plant 180 420 nuclear
+9100 undo
+9200 redo
+20000 delete 380 60
+20100 undo
+end 30000
+expect hash 7ea127e61f68b8fd population 28 buildings 15 trips 43

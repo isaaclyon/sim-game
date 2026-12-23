@@ -9,9 +9,11 @@ mod grouping;
 mod lots;
 mod offsets;
 mod query;
+mod rows;
 
 use crate::geometry::{Point, Shape, dist, lerp};
 use crate::road::{LaneId, RoadId};
+pub(crate) use rows::{ROW_DEPTH, ROW_SETBACK, Strip};
 
 /// Half a road's width: cells whose centre is closer to a centreline are under the road.
 pub const ROAD_HALF_WIDTH: f32 = 4.0;

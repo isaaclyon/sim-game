@@ -1,7 +1,7 @@
 // The inspector's answers (ADR 0022, 0029): the worker asks the sim about one citizen or
 // building and converts names, nothing more.
 import type { BudgetView, Sim } from './pkg/sim_wasm';
-import type { Budget, Building, BusLine, Citizen, Place, Station } from './protocol';
+import type { Budget, Building, BusLine, Citizen, Place, Plant, Station } from './protocol';
 
 function place(building: number | undefined, zone: number | undefined): Place | null {
   return building === undefined ? null : { building, zone: zone as Place['zone'] };
@@ -61,6 +61,16 @@ export function readStation(s: Sim, x: number, y: number): Station | null {
   const station = { budget: readBudget(v.budget), home, out, nearest, ground };
   v.free();
   return station;
+}
+
+/** The sim's details of the plant or battery at a point; null if none stands there. */
+export function readPlant(s: Sim, x: number, y: number): Plant | null {
+  const v = s.plant_info(x, y);
+  if (!v) return null;
+  const { output, stored, upkeep, fuel, joined, ground } = v;
+  const plant = { kind: v.kind as Plant['kind'], output, stored, upkeep, fuel, joined, ground };
+  v.free();
+  return plant;
 }
 
 /** The sim's details of a bus line; null once it has no stops. */

@@ -85,8 +85,8 @@ test('smoke stops glowing at night', () => {
   assert.equal(puffs(layer).material.emissive.r, 0);
 });
 
-// [kind, x, y, half, front_x, front_y, terminal_x, terminal_y, output, grid] per plant.
-const plantRecord = (kind, x, y, fx, fy) => [kind, x, y, 22, fx, fy, 0, 0, 3000, 0];
+// [kind, x, y, half, front_x, front_y, terminal_x, terminal_y, output, grid, charge] per plant.
+const plantRecord = (kind, x, y, fx, fy) => [kind, x, y, 22, fx, fy, 0, 0, 3000, 0, 0];
 
 test('coal plants smoke from their chimney; solar and wind do not', () => {
   const layer = new SmokeLayer();
@@ -114,7 +114,7 @@ test('coal smoke follows the plant turned to face its road', () => {
     [-0.28, 0.96, 30],
   ]) {
     const layer = new SmokeLayer();
-    layer.setPlants(new Float32Array([0, 100, 200, half, fx, fy, 0, 0, 3000, 0]));
+    layer.setPlants(new Float32Array([0, 100, 200, half, fx, fy, 0, 0, 3000, 0, 0]));
     const [stack] = layer.plantStacks;
     // Placed as power-layer.ts places the model.
     const plant = new THREE.Group();

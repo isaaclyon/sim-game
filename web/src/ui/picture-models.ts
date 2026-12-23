@@ -15,6 +15,7 @@ import { buildRoadGeometry } from '../road-geometry.ts';
 import { buildRoadMarkings } from '../road-markings.ts';
 import { createSchool } from '../school-building.ts';
 import { createSolarPlant } from '../solar-plant.ts';
+import { createCharge, createThermalPlant, THERMAL_HALF } from '../thermal-plants.ts';
 import { lineColor } from '../transit-layer.ts';
 import { BUS, BUS_PAINT } from '../vehicle-models.ts';
 import { createWaterPiece, MODEL_HALF } from '../water-pieces.ts';
@@ -35,6 +36,7 @@ const POLE = color(0x3d4048);
  */
 const BUILDINGS: Record<number, [number, number, number, number]> = {
   [Zone.ResidentialLow]: [9, 8, 3, 0],
+  [Zone.Townhouse]: [5.6, 11, 10.8, 0],
   [Zone.ResidentialHigh]: [16, 12, 18, 0],
   [Zone.CommercialLow]: [11, 10, 4, 0],
   [Zone.CommercialHigh]: [20, 13, 9, 0],
@@ -68,6 +70,8 @@ function plantModel(kind: PlantKind): THREE.Object3D {
   const plant = new THREE.Group();
   if (kind === PlantKind.Coal) plant.add(createCoalPlant(22));
   else if (kind === PlantKind.Solar) plant.add(createSolarPlant(16));
+  else if (kind === PlantKind.Battery) plant.add(createThermalPlant(kind, 6), createCharge(0.7));
+  else if (kind !== PlantKind.Wind) plant.add(createThermalPlant(kind, THERMAL_HALF[kind]));
   else {
     const { group: turbine, rotor } = createWindPlant(5);
     rotor.rotation.z = 0.4;

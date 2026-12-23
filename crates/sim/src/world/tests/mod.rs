@@ -10,6 +10,7 @@ mod offices;
 mod one_way;
 mod pedestrian;
 mod towers;
+mod townhouses;
 mod traffic;
 
 use super::*;

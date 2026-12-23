@@ -3,7 +3,7 @@
 
 use super::Record;
 use crate::geometry::{Point, dist};
-use crate::power::{Footprint, PlantKind, segment_hits_ring};
+use crate::power::{Footprint, segment_hits_ring};
 use crate::road::RoadNetwork;
 use crate::snap::EXACT_EPS;
 use crate::world::World;
@@ -118,7 +118,7 @@ impl World {
             Record::Stop { line, on, .. } => self.stop_fits(net, line, on, &stops),
             Record::Plant { kind, .. } => {
                 let at = footprint(record).expect("a plant has a footprint");
-                self.spot_fits_on(net, at, kind == PlantKind::Coal)
+                self.spot_fits_on(net, at, kind.beside_road())
             }
             Record::Water { .. } | Record::Station { .. } | Record::School { .. } => {
                 let at = footprint(record).expect("a roadside piece has a footprint");

@@ -115,6 +115,14 @@ test('a house is its family; workplaces and schools say how full they are and wh
   assert.match(show({ building: 6, site: 128 }), /^Street trees$/m);
   assert.match(show({ building: 6, site: 512 }), /^By the river$/m);
   assert.match(show({ building: 3, zone: 1, occupied: 0, people: [] }), /^Empty house$/m);
+  const row = { zone: 11, capacity: 14, occupied: 2 };
+  assert.match(show({ building: 9, ...row, people }), /^The Moreno family$/m);
+  assert.match(
+    show({ building: 10, ...row, people: [ada, lodger] }),
+    /^The Moreno and Kim families$/m,
+  );
+  assert.match(show({ building: 11, ...row, occupied: 0, people: [] }), /^Empty townhouse$/m);
+  assert.match(show({ building: 12, ...row, occupied: 9, people }), /^Townhouse$/m);
   assert.match(show({ building: 4, watered: false }), /^No water: people leave after a day$/m);
   assert.match(show({ building: 5, powered: false }), /^No power: nobody new moves in$/m);
   assert.match(show({ building: 6, closing: true }), /^Closing: takes nobody new$/m);

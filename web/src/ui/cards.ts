@@ -77,6 +77,7 @@ const PLACES = [
   'high school',
   'shop with flats above',
   'office',
+  'townhouse',
 ];
 const place = (p: Place) => PLACES[p.zone] ?? 'building';
 /** Where someone lives, as their card says it. */
@@ -252,9 +253,18 @@ function trouble(b: Building): string | null {
   return null;
 }
 
+/** `The Marsh family`, or both families of a townhouse split into two homes. */
+function townhouseTitle(b: Building): string {
+  if (!b.occupied) return 'Empty townhouse';
+  const names = [...new Set(b.people.map((c) => surname(c.name)))];
+  if (b.people.length < b.occupied || names.length > 2) return 'Townhouse';
+  return names.length === 1 ? `The ${names[0]} family` : `The ${names[0]} and ${names[1]} families`;
+}
+
 /** `The Moreno house` when everyone in it shares a name. */
 function homeTitle(b: Building): string {
   if (b.zone === Zone.Mixed) return 'Flats over shops';
+  if (b.zone === Zone.Townhouse) return townhouseTitle(b);
   if (b.zone !== 1) return 'Apartments';
   const names = new Set(b.people.map((c) => surname(c.name)));
   if (!b.occupied) return 'Empty house';
@@ -265,7 +275,7 @@ function homeTitle(b: Building): string {
 
 /** The card for a building: who is there, then what its spot and its people bring in. */
 export function buildingCard(b: Building): Card {
-  const home = b.zone === 1 || b.zone === 2 || b.zone === Zone.Mixed;
+  const home = b.zone === 1 || b.zone === 2 || b.zone === Zone.Townhouse || b.zone === Zone.Mixed;
   const free = b.capacity - b.occupied;
   const facts: [string, string][] = [];
   let sub: string;

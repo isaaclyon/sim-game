@@ -56,7 +56,7 @@ export class Toolbox {
     this.changed = changed;
     this.roads = new RoadTool(send, renderer, { help: el.hint, readout: el.readout });
     this.zoning = new ZoneTool(send, renderer);
-    this.power = new PowerTools(send, renderer, el.hint, () => this.use(null));
+    this.power = new PowerTools(send, renderer, el, () => this.use(null));
     this.fire = new FireTools(send, renderer, el.hint, () => this.use(null));
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
     this.stops = new StopTools(send, renderer, el.hint, () => this.use(null));
@@ -210,7 +210,7 @@ export class Toolbox {
     else if (k === 'v') toggle('curve');
     else if (k === 'b') this.use(this.roads.mode === 'bulldoze' ? null : { kind: 'bulldoze' });
     else if (k === 'm') this.toggleMainRoad();
-    else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.ResidentialHigh);
+    else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.Townhouse, Zone.ResidentialHigh);
     else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed);
     else if (k === 'j') this.zoneKey(Zone.Office);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);

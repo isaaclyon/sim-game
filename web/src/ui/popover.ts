@@ -16,6 +16,10 @@ export class Popovers {
   /** Every button that opens each panel. */
   private readonly buttons = new Map<HTMLElement, HTMLElement[]>();
 
+  /** Panels grow and shrink with their figures, such as the power panel's at nightfall. */
+  private readonly resized =
+    typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => this.place());
+
   constructor() {
     // Capture, so a click on the city closes a panel before the tools see it.
     document.addEventListener(
@@ -60,6 +64,7 @@ export class Popovers {
     panel.hidden = false;
     for (const b of this.openers(this.current)) b.setAttribute('aria-expanded', 'true');
     this.place();
+    this.resized?.observe(panel);
     if (!focus) return;
     const controls = panel.querySelectorAll<HTMLElement>('button:not([disabled]):not([hidden])');
     // Not one in a part of the panel that is folded away.
@@ -75,6 +80,7 @@ export class Popovers {
     const open = this.current;
     if (!open) return false;
     this.current = null;
+    this.resized?.disconnect();
     // Focus inside the panel goes back to the button that opened it.
     const focused = open.panel.contains(document.activeElement);
     open.panel.hidden = true;
@@ -94,6 +100,8 @@ export class Popovers {
     const r = open.button.getBoundingClientRect();
     // Clear of the whole sign the button is on, not only of the button.
     const sign = (open.button.closest('.sign') ?? open.button).getBoundingClientRect();
+    // A panel near the right edge is squeezed against it: measure it with room to spare.
+    open.panel.style.left = '0px';
     const width = open.panel.offsetWidth;
     const left = Math.min(
       Math.max(r.left + r.width / 2 - width / 2, EDGE_PX),

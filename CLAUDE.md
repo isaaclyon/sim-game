@@ -94,7 +94,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   with `end` null.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
-  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075); 7 and 8 are placed schools, never painted.
+  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075), 11 = townhouses (ADR 0076); 7 and 8 are placed schools, never painted.
   Sent whole when the zone grid's version changes.
 - Pollution: four bytes per pollution cell, row-major, `[air, ground, noise, land_value]`,
   0 = none (land value: worthless, 128 = clean land with nothing nearby, ADR 0060) to 255 = full, plus a layout like the zones'; cells are
@@ -117,17 +117,24 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   including growth, closure removals (ADR 0023)
   and removals from paused road edits. Growth snapshots are capped at four
   per real second; start, edits and pause flush immediately.
-- Power (ADR 0041, 0042): plants `[kind, x, y, half_size, front_x, front_y, terminal_x,
-  terminal_y, output, grid]` per plant (`PLANT_STRIDE`), kind 0 = coal, 1 = solar, 2 = wind;
-  the square footprint is turned to face the unit front (toward its road for coal), and lines
+- Power (ADR 0041, 0042, 0073): plants `[kind, x, y, half_size, front_x, front_y, terminal_x,
+  terminal_y, output, grid, charge]` per plant (`PLANT_STRIDE`), kind 0 = coal, 1 = solar, 2 = wind,
+  3 = gas, 4 = geothermal, 5 = nuclear, 6 = battery; output is what it gives now, below 0 for a battery that
+  charges, and charge is how full a battery is, 0 to 1;
+  the square footprint is turned to face the unit front (toward its road for coal, gas, nuclear and batteries, which must stand at one), and lines
   join at the terminal; lines `[ax, ay, bx, by]` per line; buildings
   `[x, y, height, grid, powered, n, x0, y0, …]` per standing building, grid -1 = none, ending
   in its lot outline (n = 0 for schools). Grid numbers are stable within one message only. Sent whole when plants, lines, grids
   or who is powered change; growth is capped like buildings. Plant preview: closed `[x, y]`
-  footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
-  plant or road; empty = refused. Bulldoze removes a fire station, else a school, else a
+  footprint where the plant would stand (coal snapped beside a road) plus `ok`. Line preview: `ends` `[ax, ay, a_join, bx, by, b_join]`, join 1 = meets a line,
+  plant or road; empty = refused for its place; plus `length`, `cost` and `affordable` (lines cost
+  by the metre, ADR 0073; WASM appends the three to `ends`; `Sim.line_rates` prices them). `buildLine` carries an `id` and answers `lineBuilt` with
+  the `end` the next line starts from, null = refused, for its price if `affordable` is false. Bulldoze removes a fire station, else a school, else a
   plant, else a line, else a pump or tower, else a building, else ruins, else a road. Placing
-  a plant is refused when the city cannot pay (ADR 0052).
+  a plant or line is refused when the city cannot pay (ADR 0052, 0073). Frames carry `power` stats;
+  `reserve` is what batteries could give each hour until morning, `lasts` the minutes until the first
+  run out, `batteriesShort` whether batteries, not plants, are missing,
+  `batteriesCharging` whether nothing is: those that stand only have to charge (`Need` 12 and 13).
 - Water (ADR 0052): networks follow roads, derived with power's road grids, no pipe tool.
   `placeWater`/`previewWater` take `kind` 0 = pump, 1 = tower and a point; the piece snaps
   beside the nearest road facing it, refused off roads, over other pieces or when unaffordable.
@@ -158,7 +165,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   child walks to school between 7:30 and 8:00 (or gets a lift from a household adult with a car
   when past walking reach: `Activity::SchoolRun`), stays six and a half clock hours and returns
   home: citizen `activity` 3 = school. `Sim.prices` lists `[cost, upkeep]`
-  for coal, solar, wind, pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses). `Sim.school_seats` lists the seats a new
+  for pump, tower, fire station, primary school, high school, bus stop (upkeep: a new line's buses), then
+  every plant by kind; `Sim.plant_facts` lists what each plant gives in the same order. `inspectPlant` selects
+  the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
 - Buses (ADR 0069): `placeStop`/`previewStop` take `line` (null = a new one) and a point; the stop
   goes to the end of the line (`stop x y line` in command logs). At a stop that stands there they
@@ -218,7 +227,7 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
   `unemployed` and its percentage count adults only (ADR 0054). `happiness` carries the
   residents' mean mood and a count per complaint code (ADR 0058).
 - Eras (ADR 0059): frame stats carry `era` (0 = village, 1 = town) and `townPopulation`. A
-  village refuses main roads and dense zones, and its previews plan nothing for them; roads
+  village refuses main roads, dense zones and nuclear plants, and its previews plan nothing for them; roads
   are drawn as dirt until the town era, and cost half to build and keep until then. `map`
   command logs replay as a village, `grid` as a town. `?test` on the dev server sends `init` with
   `test`: the `UnlockAll` command (`unlock` in command logs) makes the city a town with $100
@@ -262,7 +271,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v18.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v20.city`
   is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
 - `scripts/check.sh`, before every push and merge (there is no CI, so nothing else catches a failure): gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.

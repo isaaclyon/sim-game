@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { bearing } from '../src/camera.ts';
-import { Need } from '../src/protocol.ts';
+import { Need, Zone } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
@@ -18,7 +18,22 @@ const stats = {
   era: 0,
   townPopulation: 1500,
   demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },
-  power: { supply: 0, starter: 150, used: 0, demand: 0, unpowered: 0, waiting: 0 },
+  power: {
+    supply: 0,
+    starter: 150,
+    used: 0,
+    demand: 0,
+    unpowered: 0,
+    waiting: 0,
+    stored: 0,
+    capacity: 0,
+    discharging: 0,
+    charging: 0,
+    reserve: 0,
+    lasts: 0,
+    batteriesShort: false,
+    fuel: 0,
+  },
   water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
   fire: {
     ...{ enabled: true, threshold: 1000, stations: 0, trucks: 0, freeTrucks: 0, burning: 0 },
@@ -110,6 +125,43 @@ test('signs say what the town lacks, point the way, and lead there and to its bo
   t.pressId('signs-setting');
   t.frame();
   assert.deepEqual(signs(t), [], 'and they can be turned off');
+});
+
+test('a town that lacks only batteries is sent to the battery, not to a plant', async () => {
+  const t = await tools();
+  const needs = (id) => !t.elements[id].querySelector('.diamond').hidden;
+  for (const [need, words] of [
+    [Need.BatteriesToGrow, 'Batteries190 lots wait for power at night'],
+    [Need.Batteries, 'Dark at night190 buildings need batteries'],
+  ]) {
+    t.reply({ type: 'advice', signs: [advice(need, 190, null)] });
+    frame(t);
+    assert.deepEqual(signs(t), [words]);
+    assert.ok(needs('battery') && !needs('plant-solar') && !needs('plant-coal'));
+  }
+  // Batteries that only have to charge: a sign, and nothing on the board to buy.
+  for (const [need, words] of [
+    [Need.ChargingToGrow, '190 lots wait for them to fill'],
+    [Need.Charging, '190 buildings are dark until they fill'],
+  ]) {
+    t.reply({ type: 'advice', signs: [advice(need, 190, null)] });
+    frame(t);
+    assert.deepEqual(signs(t), [`Batteries are charging${words}`]);
+    assert.ok(!needs('battery') && !needs('plant-solar') && !needs('category-power'));
+  }
+  t.reply({ type: 'advice', signs: [advice(Need.PowerToGrow, 190, null)] });
+  frame(t);
+  assert.ok(!needs('battery') && needs('plant-solar'));
+});
+
+test('a plant the village has not unlocked is not marked as the answer', async () => {
+  const t = await tools();
+  const needs = (id) => !t.elements[id].querySelector('.diamond').hidden;
+  frame(t, { era: 0, townPopulation: 1500 });
+  t.reply({ type: 'advice', signs: [advice(Need.PowerToGrow, 12, null)] });
+  assert.ok(needs('plant-solar') && needs('category-power') && !needs('plant-nuclear'));
+  frame(t, { era: 1, townPopulation: 1500 });
+  assert.ok(needs('plant-nuclear'), 'until the town era');
 });
 
 test('the welcome sign ticks off the first jobs and marks a sample street', async () => {
@@ -210,4 +262,20 @@ test('a building lists its people, and one of them can be inspected by ID', asyn
   const reply = w.messages.findLast((m) => m.type === 'citizen');
   assert.deepEqual([reply.type, reply.selection], ['citizen', 2]);
   assert.equal(reply.citizen.name, first.name);
+});
+
+test('the welcome sign counts townhouses as homes, and flats over shops as homes and work', async () => {
+  const ticked = async (zone) => {
+    const t = await tools();
+    const segments = new Float32Array([0, 0, 100, 0, 0]);
+    t.reply({ type: 'roads', segments, bridges: new Float32Array(), bounds: [0, 0, 100, 0] });
+    t.reply({ type: 'zones', cells: new Uint8Array([zone]), layout: [0, 0, 8, 1, 1] });
+    frame(t);
+    return [...t.elements['guide-steps'].children]
+      .slice(1, 3)
+      .map((li) => li.classList.contains('done'));
+  };
+  assert.deepEqual(await ticked(Zone.Townhouse), [true, false]);
+  assert.deepEqual(await ticked(Zone.Mixed), [true, true]);
+  assert.deepEqual(await ticked(Zone.Office), [false, true]);
 });

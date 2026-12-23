@@ -144,6 +144,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     guide.reset();
     menu.setPrices(msg.prices);
     tools.setPrices(msg.prices);
+    inspector.prices = msg.prices;
     tools.use(null);
     menu.closeCategory();
     inspector.select(null);
@@ -204,6 +205,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     inspector.receiveBuilding(msg.selection, msg.building);
   } else if (msg.type === 'station') {
     inspector.receiveStation(msg.selection, msg.station);
+  } else if (msg.type === 'plant') {
+    inspector.receivePlant(msg.selection, msg.plant);
   } else if (msg.type === 'line') {
     inspector.receiveLine(msg.selection, msg.line);
   } else if (msg.type === 'blockPreview') {
@@ -220,6 +223,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     stats = msg.stats;
     tickMs = msg.tickMs;
     renderer.setTime(stats.secondOfDay);
+    power.setBalance(stats.balance);
     renderer.setEra(stats.era);
     // Nothing is locked in a town, so its menu needs no update as people come and go.
     const village = stats.era === Era.Village;
@@ -273,6 +277,7 @@ canvas.addEventListener('pointerup', (e) => {
       const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
       const at = { x: e.clientX, y: e.clientY };
       if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
+      else if (thing?.kind === 'plant') inspector.selectPlant(thing.x, thing.y, at);
       else if (thing?.kind === 'stop') inspector.selectStop(thing.x, thing.y, at);
       else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);
@@ -289,7 +294,7 @@ let pointer: { clientX: number; clientY: number } | null = null;
 function hover(e: { clientX: number; clientY: number }) {
   pointer = e;
   if (zoning.zone !== null) return zoning.hover(renderer.pick(e.clientX, e.clientY));
-  if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY));
+  if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.hover(renderer.pick(e.clientX, e.clientY));

@@ -11,7 +11,7 @@ import { diamond } from './signs';
 const OFFSET_PX = 18;
 /** Closer than this to the right or bottom edge, it flips to the cursor's other side. */
 const EDGE_PX = { x: 260, y: 200 };
-type Screen = { clientX: number; clientY: number };
+export type Screen = { clientX: number; clientY: number };
 
 /** A warning under the rest, beside its diamond. */
 const caution = (text: string) =>
@@ -25,7 +25,9 @@ export class Readout {
     this.el = el;
   }
 
+  /** The element is shared by tools with their own `Readout`, so what it says is forgotten. */
   hide() {
+    this.key = '';
     this.el.hidden = true;
   }
 

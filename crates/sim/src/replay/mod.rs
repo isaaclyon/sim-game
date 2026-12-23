@@ -64,18 +64,23 @@ const CLASSES: [(RoadClass, &str); 7] = [
     (RoadClass::Pedestrian, "pedestrian"),
     (RoadClass::BikeLanes, "bikelanes"),
 ];
-const PLANTS: [(PlantKind, &str); 3] = [
+const PLANTS: [(PlantKind, &str); 7] = [
     (PlantKind::Coal, "coal"),
     (PlantKind::Solar, "solar"),
     (PlantKind::Wind, "wind"),
+    (PlantKind::Gas, "gas"),
+    (PlantKind::Geothermal, "geothermal"),
+    (PlantKind::Nuclear, "nuclear"),
+    (PlantKind::Battery, "battery"),
 ];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
 const WATER: [(WaterKind, &str); 2] = [(WaterKind::Pump, "pump"), (WaterKind::Tower, "tower")];
-const ZONES: [(Zone, &str); 9] = [
+const ZONES: [(Zone, &str); 10] = [
     (Zone::None, "none"),
     (Zone::ResidentialLow, "residential-low"),
     (Zone::ResidentialHigh, "residential-high"),
+    (Zone::Townhouse, "townhouses"),
     (Zone::CommercialLow, "commercial-low"),
     (Zone::CommercialHigh, "commercial-high"),
     (Zone::Mixed, "mixed"),

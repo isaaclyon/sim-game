@@ -1,7 +1,7 @@
 // The building grammar: every building is a sim footprint, height, use and front edge.
 // Each use has several designs; a hash of the footprint picks one, never sim randomness, so a
 // building keeps its look and the sim stays deterministic (ADR 0027). The designs live in one
-// file per use: houses, flats, shops, stores, offices, industry (workshops) and factories. Village
+// file per use: houses, flats, shops, stores, offices, townhouses, industry (workshops) and factories. Village
 // buildings draw from their own cottage, shop and workshop lists (ADR 0059).
 import * as THREE from 'three';
 import { Era, Zone } from '../protocol.ts';
@@ -25,6 +25,7 @@ import { obb } from './polygon.ts';
 import { SHOPS, VILLAGE_SHOPS } from './shops.ts';
 import { STORE_MAX_HEIGHT, STORES } from './stores.ts';
 import type { Style } from './style.ts';
+import { townhouseDesign } from './townhouses.ts';
 
 export { houseDoorAt } from './houses.ts';
 export type { Smokestack } from './industry.ts';
@@ -55,6 +56,7 @@ const VILLAGE_DESIGNS: Archetype[][] = [
 const DESIGN_SEED = 0x64657369;
 
 function design(b: Building): Archetype {
+  if (b.zone === Zone.Townhouse) return townhouseDesign(b);
   const lists = b.era === Era.Village ? VILLAGE_DESIGNS : DESIGNS;
   const list =
     b.zone === Zone.Mixed

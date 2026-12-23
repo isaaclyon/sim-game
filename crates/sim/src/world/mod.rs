@@ -28,6 +28,7 @@ mod power;
 mod residents;
 mod river;
 mod roads;
+mod rows;
 mod rush;
 mod school;
 mod snapshot;
@@ -74,11 +75,11 @@ pub use history::{
 };
 pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
 pub use modes::Way;
-pub use money::{GRANT, Money, START_FUNDS, plant_price, price_list, water_price};
+pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use persist::{SAVE_VERSION, SaveError};
-pub use power::{PLANT_STRIDE, PowerStats};
+pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
 pub use river::BRIDGE_STRIDE;
 pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
@@ -469,6 +470,7 @@ impl World {
         self.resolve_exits(&exits);
         self.traffic.recycle_exits(exits);
         self.totals.tick += 1;
+        self.tick_power();
         self.tick_pollution();
         self.tick_happiness();
         self.settle_money();

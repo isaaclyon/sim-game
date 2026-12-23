@@ -66,7 +66,8 @@ a bounded area around the camera focus so they stay detailed when viewing a larg
 vehicle lamps use emissive faces rather than individual light sources.
 Cars whose remaining route uses a deleted road park and retry; other traffic continues.
 The zone brush paints residential (`Z`), commercial (`X`) or industrial (`C`); press the key
-again to switch between low and high density, or pick it under Zones in the build menu. `J` paints
+again to step through its densities (for homes: houses, townhouses, apartments), or pick it under
+Zones in the build menu. `J` paints
 offices ([ADR 0075](docs/adrs/0075-offices-and-stores.md)), once the village is a town. `U` unzones. Click inside a
 block (land enclosed by roads, outlined on hover) to zone all of it, or drag a rectangle to
 paint just that (left-drag paints instead of panning while the brush is on). The sim cuts
@@ -102,12 +103,16 @@ zone. Wider house lots gain side-yard space; existing properties stay unchanged
 small, shallow shops, mostly one storey, with individual doors and awnings, mixed flat and
 pitched roofs, and occasional attached pairs. Most shops keep side gaps and rear space.
 Stores are one or two floors along the street with a yard behind.
+Townhouses ([ADR 0076](docs/adrs/0076-townhouses.md)) stand wall to wall in rows, three or four floors
+high, each on its own narrow lot with a stoop, a railed front area and a back garden. They come with the
+town, need no piped water and fill in last where no shops, school or trees are near.
 Apartments and offices follow lot shapes and share side walls
 ([ADR 0031](docs/adrs/0031-small-low-density-shops.md)). Newly zoned industrial land mixes small workshop lots, wider
 warehouses and occasional factory-sized sites, with varied hall sizes, heights, yards and roof
 colours. Larger sites need adjoining land of the same industrial zone; curves and small blocks
 may leave smaller lots. Industrial halls stay rectangular; corners too narrow for a hall stay
-open rather than growing pointed sheds. Repainting preserves existing lot sizes and buildings. Density changes
+open rather than growing pointed sheds. Repainting preserves existing lot sizes and buildings, except
+that empty land is cut again when it changes to or from townhouses. Density changes
 building height. Low-density shops provide one job per 25 m² of footprint, with at least two
 jobs; a 200 m² shop supports eight jobs, and upper floors do not add jobs. Stores and offices provide one job per 30 m² across
 their floors. Industry provides one job per 30 m² of footprint at low density (at least five)
@@ -128,10 +133,12 @@ the closure. A road edit that removes a lot removes its building immediately
 `G` cycles coal, solar and wind plants; `L` draws transmission lines; `O` toggles the power
 view. `P` continues to cycle the pollution views.
 
-Plants and transmission lines are free to build and maintain. Roads carry power; lines
-connect remote plants or separate road networks. Coal snaps beside a road, faces it and
-provides constant power and industrial jobs. Solar produces only in daylight. Wind output
-varies slowly. Staffing does not affect output. Each plant has a fixed connection point
+Lines cost $4 a metre and $0.04 a metre an hour; plants cost money to build and keep. A town
+grows only as far as its power lasts the night. Nuclear waits for the town era. Roads carry power; lines connect remote
+plants or separate road networks. Coal, gas and nuclear plants and batteries snap beside a road
+and face it. Coal, geothermal and nuclear give constant power, solar only in daylight, and wind
+varies slowly. Gas burns fuel only when the rest falls short. Batteries take what is spare and
+give it back when plants fall short (ADR 0073 says when to build which). Staffing does not affect output. Each plant has a fixed connection point
 behind it; lines also snap to roadsides and existing line ends.
 
 Starter power supports a small village. When it runs out, lots wait until a plant supplies

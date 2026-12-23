@@ -4,6 +4,7 @@
 import { ZONE_OVERLAY } from '../palette';
 import { Era, PlantKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { IconName } from './icons';
+import { PLANT_ITEMS } from './plant-items';
 
 /** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
  * change their class. */
@@ -45,20 +46,22 @@ export type Picture =
     };
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets, buses and dense zones. The
+ * streets, buses, townhouses and dense zones. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
   if (tool?.kind === 'stop') return Era.Town;
+  if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
   const big: RoadClass[] = [RoadClass.Main, RoadClass.OneWay, RoadClass.Pedestrian];
   if (tool?.kind === 'road' && big.includes(tool.roadClass)) return Era.Town;
-  const dense: Zone[] = [
+  const later: Zone[] = [
     Zone.ResidentialHigh,
     Zone.CommercialHigh,
     Zone.IndustrialHigh,
     Zone.Mixed,
     Zone.Office,
+    Zone.Townhouse,
   ];
-  if (tool?.kind === 'zone' && dense.includes(tool.zone)) return Era.Town;
+  if (tool?.kind === 'zone' && later.includes(tool.zone)) return Era.Town;
   return Era.Village;
 }
 
@@ -132,15 +135,6 @@ const gridCell = (cell: number): Option => ({
   tip: `Lay the grid in ${cell} m blocks.`,
   group: 'Block size',
   action: { kind: 'gridCell', cell },
-});
-const plant = (id: string, label: string, kind: PlantKind, key: string, tip: string): Item => ({
-  id,
-  group: 'Plants',
-  label,
-  tip,
-  key,
-  picture: { kind: 'plant', plant: kind },
-  tool: { kind: 'plant', plant: kind },
 });
 
 const water = (group: string, id: string, label: string, kind: WaterKind, tip: string): Item => ({
@@ -292,15 +286,23 @@ export const CATEGORIES: Category[] = [
         'Houses',
         Zone.ResidentialLow,
         'Z',
-        `One family in each.\n+ Need no piped water\n− Room for few people`,
+        `One family in each, with a garden all round.\n+ Need no piped water, and grow on any clean land\n− Room for few people`,
+      ),
+      zone(
+        'Homes',
+        'townhouses',
+        'Townhouses',
+        Zone.Townhouse,
+        'Z twice',
+        `Narrow houses side by side along the street.\n+ A block has room for five times as many people as houses, with no piped water\n− Fill in last on land with no shops, schools or trees nearby`,
       ),
       zone(
         'Homes',
         'apartments',
         'Apartments',
         Zone.ResidentialHigh,
-        'Z twice',
-        `Flats on four to eight floors.\n+ A block houses over 30 times as many people as houses\n− Need piped water and far more power`,
+        'Z 3 times',
+        `Flats on four to eight floors.\n+ A block has room for nine times as many people as townhouses\n− Need piped water and far more power`,
       ),
       zone(
         'Shops',
@@ -367,14 +369,12 @@ export const CATEGORIES: Category[] = [
     icon: { kind: 'icon', name: 'power' },
     figure: 'power',
     items: [
-      plant('plant-coal', 'Coal plant', PlantKind.Coal, 'G', 'Steady power; stands beside a road.'),
-      plant('plant-solar', 'Solar farm', PlantKind.Solar, 'G twice', 'Power by day only.'),
-      plant('plant-wind', 'Wind turbine', PlantKind.Wind, 'G three times', 'Power with the wind.'),
+      ...PLANT_ITEMS,
       {
         id: 'power-line',
-        group: 'Lines',
+        group: 'Storage and lines',
         label: 'Power line',
-        tip: 'Joins a plant to a road, or one road network to another.',
+        tip: `Joins a plant to a road, or one road network to another.\n+ Cheaper than a street, which carries power too\n− Every metre costs money to build and to keep`,
         key: 'L',
         picture: { kind: 'line' },
         tool: { kind: 'line' },

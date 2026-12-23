@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::zone::Zone;
 
@@ -23,9 +24,9 @@ pub enum Era {
 }
 
 impl Era {
-    /// The era that unlocks painting `zone`: dense zones wait for the town.
+    /// The era that unlocks painting `zone`: dense zones and townhouses wait for the town.
     pub fn of_zone(zone: Zone) -> Era {
-        if zone.is_dense() {
+        if zone.is_dense() || zone == Zone::Townhouse {
             Era::Town
         } else {
             Era::Village
@@ -42,6 +43,15 @@ impl Era {
             | RoadClass::Pedestrian
             | RoadClass::BikeLanes => Era::Town,
             RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => Era::Village,
+        }
+    }
+
+    /// The era that unlocks building plants of `kind`: nuclear waits for the town (ADR 0073).
+    pub fn of_plant(kind: PlantKind) -> Era {
+        if kind == PlantKind::Nuclear {
+            Era::Town
+        } else {
+            Era::Village
         }
     }
 }

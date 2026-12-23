@@ -265,16 +265,18 @@ export class Renderer {
     );
   }
 
-  /** The building, school, fire station or bus stop under this screen point, or null. */
+  /** What `Thing` stands under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
     return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
       buildings: this.buildings,
       schools: this.schools.group,
       stations: this.fire.stations,
       stops: this.transit.stops,
+      plants: this.power.plants,
       schoolAt: (x, y) => this.ground.schools.at(x, y),
       stationAt: (x, y) => this.fire.at(x, y),
       stopAt: (x, y) => this.transit.at(x, y),
+      plantAt: (x, y) => this.power.at(x, y),
     });
   }
 
@@ -442,14 +444,11 @@ export class Renderer {
   }
 
   /** See `ToolPreview.setPlant`. */
-  setPlantPreview(outline: Float32Array, ok: boolean) {
-    this.tools.setPlant(outline, ok);
-  }
+  setPlantPreview = (outline: Float32Array, ok: boolean) => this.tools.setPlant(outline, ok);
 
   /** See `ToolPreview.setLine`; `null` ends hide the preview. */
-  setLinePreview(ends: Float32Array | null, a: Spot | null, b: Spot | null) {
-    this.tools.setLine(ends, a, b);
-  }
+  setLinePreview = (ends: Float32Array | null, a: Spot | null, b: Spot | null, ok = true) =>
+    this.tools.setLine(ends, a, b, ok);
 
   /** The build menu's pictures, drawn once from the game's models: data URLs by `pictureKey`. */
   drawPictures(pictures: Picture[]): Map<string, string> {
@@ -475,7 +474,7 @@ export class Renderer {
     const now = seconds();
     this.buildings.animate(now);
     this.overlay.animate(now);
-    this.power.animate(now);
+    this.power.animate(now, this.lighting.night.value);
     this.fire.animate(reducedMotion() ? 0 : now);
     // Reduced motion holds the smoke still, at a moment when every chimney has puffs out.
     const target = this.scene.worldToLocal(this.controls.getTarget(this.look, false));

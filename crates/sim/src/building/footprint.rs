@@ -9,7 +9,7 @@ use crate::geometry::Point;
 use crate::lot::{LotId, Lots};
 use crate::poly::{self, Area, Ring};
 use crate::rng::Rng;
-use crate::road::{RoadClass, RoadNetwork};
+use crate::road::{RoadClass, RoadId, RoadNetwork};
 use crate::zone::Zone;
 
 const MIN_FOOTPRINT: f32 = 25.0;
@@ -38,12 +38,8 @@ pub(super) fn make(
         .chain([road])
         .collect();
     let mut streets = Vec::new();
-    for r in nearby {
-        let half_width = if roads.road_class(r) == RoadClass::Main {
-            6.0
-        } else {
-            ROAD_HALF_WIDTH
-        };
+    for &r in &nearby {
+        let half_width = half_width(roads, r);
         for (_, a, _, b) in roads.shape(r).segments() {
             streets.push(street_band(a, b, half_width + 0.8));
         }
@@ -75,11 +71,7 @@ pub(super) fn make(
                 lots.frontage[l] - 3.0
             };
             let depth = 10.0 + rng.below(7) as f32;
-            let half_width = if roads.road_class(road) == RoadClass::Main {
-                6.0
-            } else {
-                ROAD_HALF_WIDTH
-            };
+            let half_width = half_width(roads, road);
             road_box(
                 &clear,
                 front,
@@ -115,10 +107,20 @@ pub(super) fn make(
             let depth = ROAD_HALF_WIDTH + STORE_DEPTH + rng.below(7) as f32;
             front_part(&clear, front, facing, depth)
         }
+        Zone::Townhouse => super::row::house(clear, lots, lot, roads, &nearby, rng),
         Zone::ResidentialHigh | Zone::Mixed | Zone::Office => Some(clear),
         Zone::None | Zone::PrimarySchool | Zone::HighSchool => None,
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())
+}
+
+/// Half the asphalt of road `r`, metres.
+pub(super) fn half_width(roads: &RoadNetwork, r: RoadId) -> f32 {
+    if roads.road_class(r) == RoadClass::Main {
+        6.0
+    } else {
+        ROAD_HALF_WIDTH
+    }
 }
 
 /// The largest piece of `land` within `depth` metres of the road's centre line.
@@ -140,7 +142,7 @@ fn front_part(land: &Ring, front: Point, facing: Point, depth: f32) -> Option<Ri
     largest(poly::subtract(std::slice::from_ref(land), &[behind]))
 }
 
-fn largest(areas: Vec<Area>) -> Option<Ring> {
+pub(super) fn largest(areas: Vec<Area>) -> Option<Ring> {
     areas
         .into_iter()
         .filter(|a| a.len() == 1)
@@ -149,7 +151,7 @@ fn largest(areas: Vec<Area>) -> Option<Ring> {
         .max_by(|a, b| poly::area(a).total_cmp(&poly::area(b)))
 }
 
-fn street_band(a: Point, b: Point, width: f32) -> Ring {
+pub(super) fn street_band(a: Point, b: Point, width: f32) -> Ring {
     let len = (b.0 - a.0).hypot(b.1 - a.1);
     let (dx, dy) = ((b.0 - a.0) / len, (b.1 - a.1) / len);
     // Square caps cover the joins between curve samples.

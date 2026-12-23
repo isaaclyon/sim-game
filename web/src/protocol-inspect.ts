@@ -1,7 +1,7 @@
 // What the inspector shows about one citizen or building (ADR 0022, 0029). Re-exported from
 // `protocol.ts`.
 import type { Zone } from './protocol.ts';
-import type { Complaint } from './protocol-services.ts';
+import type { Complaint, PlantKind } from './protocol-services.ts';
 import type { BusLeg } from './protocol-transit.ts';
 
 /** What a citizen is doing or travelling to do, matching the sim's `Activity`. `SchoolRun` is
@@ -117,6 +117,22 @@ export interface Station {
   /** Buildings whose nearest station this is. */
   nearest: number;
   /** `[x, y]` per corner of its site, for the highlight. */
+  ground: Float32Array;
+}
+
+/** A power plant or battery (ADR 0073), which is not a building of the zones and has no ID. */
+export interface Plant {
+  kind: PlantKind;
+  /** What it gives now; a battery's is below 0 while it charges. */
+  output: number;
+  /** What a battery holds, in units for an hour. */
+  stored: number;
+  /** Dollars per clock hour: upkeep, and the fuel it burns now. */
+  upkeep: number;
+  fuel: number;
+  /** Whether any building shares its grid. */
+  joined: boolean;
+  /** `[x, y]` per corner of its footprint, for the highlight. */
   ground: Float32Array;
 }
 
