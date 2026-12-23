@@ -70,13 +70,13 @@ cleaner. Averages over the whole of day 4, `main` to this ADR with the change:
 
 | | 8,500 people | 20,500, seed 1 | 20,700, seed 2 |
 |---|---|---|---|
-| Mood | 33.6 to 38.8 | 30.2 to 30.2 | 29.5 to 29.7 |
-| Bothered by noise | 4,357 to 3,745 | 11,942 to 14,070 | 12,364 to 14,066 |
-| Bothered by dirty air | 2,566 to 1,647 | 7,770 to 9,422 | 8,236 to 9,407 |
-| Commute too long | 3,554 to 2,667 | 9,158 to 7,980 | 9,441 to 8,371 |
-| Median commute, minutes | 73 to 52 | 77 to 62 | 78 to 64 |
-| Home and job taxes an hour | 24,752 to 25,087 | 56,295 to 54,793 | 55,637 to 55,027 |
-| Trips a day | 15,697 to 20,941 | 35,588 to 49,068 | 35,967 to 49,188 |
+| Mood | 33.6 to 38.1 | 30.2 to 30.0 | 29.5 to 30.2 |
+| Bothered by noise | 4,357 to 3,861 | 11,942 to 13,828 | 12,364 to 13,641 |
+| Bothered by dirty air | 2,566 to 1,849 | 7,770 to 9,423 | 8,236 to 9,233 |
+| Commute too long | 3,554 to 2,814 | 9,158 to 7,982 | 9,441 to 8,335 |
+| Median commute, minutes | 73 to 54 | 77 to 63 | 78 to 64 |
+| Home and job taxes an hour | 24,752 to 24,956 | 56,295 to 54,710 | 55,637 to 55,370 |
+| Trips a day | 15,697 to 21,104 | 35,588 to 49,085 | 35,967 to 49,573 |
 
 ## Buses
 
@@ -88,5 +88,5 @@ Riders spread over the day instead of filling an evening rush. Boardings a day, 
 
 | Line | Seed 1 | Seed 2 |
 |---|---|---|
-| Four buses on a one-way loop, homes 700 m from work | 132 to 188 | 125 to 171 |
-| One bus along a dense town of short walks | 234 to 158 | 121 to 124 |
+| Four buses on a one-way loop, homes 700 m from work | 132 to 183 | 125 to 163 |
+| One bus along a dense town of short walks | 234 to 152 | 121 to 153 |
