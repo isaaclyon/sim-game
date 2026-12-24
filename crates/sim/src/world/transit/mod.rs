@@ -7,6 +7,7 @@
 
 mod bus;
 mod live;
+mod platforms;
 mod ride;
 mod route;
 mod spacing;
@@ -23,6 +24,7 @@ use crate::check::{Check, below, ensure, finite, lens};
 use crate::citizen::CitizenId;
 use crate::road::RoadId;
 
+pub(in crate::world) use platforms::Berth;
 pub(in crate::world) use via::via_at;
 pub use view::{BUS_STOP_STRIDE, BusLeg, LineInfo};
 pub(in crate::world) use view::{write_stop_record, write_via};
@@ -99,6 +101,9 @@ pub struct Transit {
     /// Pass-through points share stop IDs, never queues or calls. Saved after the world.
     #[serde(skip)]
     pub(super) via: Vec<bool>,
+    /// Whether each stop was set on a platform inside its road (ADR 0094). Saved after the world.
+    #[serde(skip)]
+    pub(super) inner: Vec<bool>,
     /// Per line: a one-direction loop even without vias. Saved after the via flags.
     #[serde(skip)]
     pub(super) looping: Vec<bool>,
@@ -181,6 +186,15 @@ impl Transit {
         }
         let on = self.point(s);
         let front = (self.fx[s as usize], self.fy[s as usize]);
+        if self.inner[s as usize] {
+            return super::Record::Platform {
+                line,
+                index,
+                on,
+                front,
+                looping: self.looping[line as usize],
+            };
+        }
         if self.looping[line as usize] {
             super::Record::LoopStop {
                 line,
@@ -236,6 +250,9 @@ impl Transit {
             if self.via[s] {
                 mix(u64::MAX);
             }
+            if self.inner[s] {
+                mix(u64::MAX - 2);
+            }
             mix(pair(self.x[s], self.y[s]));
             mix(pair(self.fx[s], self.fy[s]));
             mix(self.waiting[s].len() as u64);
@@ -276,6 +293,7 @@ impl Transit {
             self.line_of.len(),
             self.waiting.len(),
             self.via.len(),
+            self.inner.len(),
         ];
         lens(&fields, stops, "stop fields")?;
         let places = self.x.iter().chain(&self.y).chain(&self.fx).chain(&self.fy);

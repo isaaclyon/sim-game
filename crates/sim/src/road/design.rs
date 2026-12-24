@@ -16,8 +16,8 @@ pub const MAX_STRIPS: usize = 24;
 pub const NOTE_ONE_WAY: u16 = 1;
 /// It needs as much ground as a main road: buildings beside a street it replaces may have to go.
 pub const NOTE_WIDE: u16 = 2;
-/// Has a median or barrier, and none parts lanes that go the same way: only the look changes.
-pub const NOTE_LOOKS: u16 = 4;
+/// Something stands between its lanes: people cross only at junctions and crosswalks (ADR 0094).
+pub const NOTE_WALLED: u16 = 4;
 pub const NOTE_TREES: u16 = 8;
 pub const NOTE_BUSES: u16 = 16;
 pub const NOTE_BIKES_ONE_SIDE: u16 = 32;
@@ -37,6 +37,10 @@ pub const NOTE_PARTED: u16 = 2048;
 pub const NOTE_RIGHT_OVER_BUSES: u16 = 4096;
 /// A lane at the kerb beside a divider, where cars stop at the door (ADR 0093).
 pub const NOTE_SIDE_LANES: u16 = 8192;
+/// Buses stop at platforms inside the road, which people reach over a crossing (ADR 0094).
+pub const NOTE_PLATFORMS: u16 = 16384;
+/// People cross it in stages, and wait on an island between them.
+pub const NOTE_STAGES: u16 = 32768;
 
 /// What a strip of road is for. Vehicles never cross a divider (ADR 0092); trees also keep their
 /// noise down and lift the land beside them (ADR 0062).
@@ -52,10 +56,12 @@ pub enum StripKind {
     /// The pavement of one side, at the end of the list. Without any, pavements fill what the
     /// lanes leave of a street's or a main road's ground.
     Sidewalk = 6,
+    /// Where people wait for buses on the inner bus lane to its left (ADR 0094).
+    Platform = 7,
 }
 
 impl StripKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Car,
         Self::Bus,
         Self::Bike,
@@ -63,6 +69,7 @@ impl StripKind {
         Self::Median,
         Self::Barrier,
         Self::Sidewalk,
+        Self::Platform,
     ];
 
     pub fn from_u8(v: u8) -> Option<Self> {
@@ -84,6 +91,7 @@ impl StripKind {
             Self::Median => [6, 10, 30],
             Self::Barrier => [4, 4, 8],
             Self::Sidewalk => [20, 20, 60],
+            Self::Platform => [20, 30, 40],
         }
     }
 }
@@ -133,6 +141,8 @@ pub enum Fault {
     WalkTooWide = 13,
     /// Sidewalks belong at both edges of a road, or neither is given.
     WalkPlace = 14,
+    /// A platform that is not between the innermost lane, for buses, and the other lanes its way.
+    PlatformPlace = 15,
 }
 
 /// What a layout means, from its strips alone.
@@ -211,6 +221,7 @@ impl Layout {
         let has = |kind| self.strips.iter().any(|s| s.kind == kind);
         let sides = f.section.sides;
         let [parted, over_buses] = self.parts();
+        let over = self.way_over();
         let (kerb, main) = (f.section.kerb_m(), f32::from(WIDE_KERB) / 100.0);
         let car = |p: &&Place| p.kind == StripKind::Car;
         let cars = |s: &Side| s.tracks().iter().filter(car).count();
@@ -219,10 +230,9 @@ impl Layout {
             (kerb == main, NOTE_WIDE),
             (f.section.is_wide() && kerb < main, NOTE_WIDER),
             (kerb > main, NOTE_WIDEST),
-            (
-                !parted && (has(StripKind::Median) || has(StripKind::Barrier)),
-                NOTE_LOOKS,
-            ),
+            (over.walled, NOTE_WALLED),
+            (over.stages.len() > 1, NOTE_STAGES),
+            (has(StripKind::Platform), NOTE_PLATFORMS),
             (parted, NOTE_PARTED),
             (over_buses, NOTE_RIGHT_OVER_BUSES),
             (sides.iter().any(Side::has_side_lane), NOTE_SIDE_LANES),
@@ -287,6 +297,9 @@ impl Layout {
         if let Some(w) = (order.windows(2)).find(|w| !strip(w[0]).back && strip(w[1]).back) {
             return at(Fault::Crossed, w[1]);
         }
+        if let Some(i) = self.stray_platform() {
+            return at(Fault::PlatformPlace, i);
+        }
         for back in [false, true] {
             // From the road's middle out.
             let mut way: Vec<usize> = (order.iter().copied())
@@ -296,7 +309,16 @@ impl Layout {
                 way.reverse();
             }
             let (mut lanes, mut bus, mut bike) = (0, None, false);
-            for i in way {
+            // A bus lane may be the innermost lane with a platform beside it (ADR 0094).
+            let inner = self.platform_beside(&way);
+            let way = &way[usize::from(inner.is_some())..];
+            if let Some(b) = inner
+                && !way.iter().any(|&i| strip(i).kind == StripKind::Car)
+            {
+                return at(Fault::BusAlone, b);
+            }
+            lanes += usize::from(inner.is_some());
+            for &i in way {
                 match strip(i).kind {
                     StripKind::Bike if bike => return at(Fault::TwoBikeLanes, i),
                     StripKind::Bike => bike = true,
@@ -351,6 +373,7 @@ impl Layout {
                 StripKind::Bike => 4,
                 StripKind::Trees => 6,
                 StripKind::Median | StripKind::Barrier => 2,
+                StripKind::Platform => 12,
                 // $2.50 for each metre beyond the usual two.
                 StripKind::Sidewalk => (u16::from(s.width) - 20) / 2,
             })

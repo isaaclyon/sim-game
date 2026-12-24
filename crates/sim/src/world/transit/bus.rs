@@ -181,6 +181,7 @@ impl World {
         self.agents.speed[a] = 0.0;
         self.agents.walk_end[a] = next.halt;
         self.agents.halt[a] = next.halt;
+        self.agents.inner[a] = self.transit.platform_of(&self.roads, next.stop).is_some();
         self.agents.state[a] = AgentState::Entering;
         self.entering.push(agent);
         self.transit.buses[b].task = Task::Driving;
@@ -239,6 +240,7 @@ impl World {
         self.agents.stuck_ticks[a] = 0;
         self.agents.walk_end[a] = next.halt;
         self.agents.halt[a] = next.halt;
+        self.agents.inner[a] = self.transit.platform_of(&self.roads, next.stop).is_some();
         self.agents.dest[a] = self.roads.lane_to[next.lane as usize];
         let bus = &mut self.transit.buses[b];
         (bus.task, bus.stop, bus.back) = (Task::Driving, next.stop, next.back);

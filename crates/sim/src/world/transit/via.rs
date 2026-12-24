@@ -1,10 +1,10 @@
 //! Pass-through points (ADR 0078). Route through them as through stops, then splice the
 //! neighbouring legs together. Only actual stops become calls, with dwell time and passengers.
 use super::route::{Loop, ON_ROAD, STOP_S, round_trip, stand};
-use super::{LineId, StopId, Transit};
+use super::{Berth, LineId, StopId, Transit};
 use crate::frontage::frontage;
 use crate::geometry::{Point, dist};
-use crate::road::{RoadId, RoadNetwork};
+use crate::road::{LaneId, RoadId, RoadNetwork};
 use crate::world::World;
 
 /// Keep a pass-through mark clear of other marks so each can be bulldozed.
@@ -31,14 +31,14 @@ impl Transit {
         &self,
         net: &RoadNetwork,
         line: &[StopId],
-        extra: Option<((RoadId, f32), bool)>,
+        extra: Option<((RoadId, f32), Option<LaneId>, bool)>,
     ) -> Option<Loop> {
         let first = self.stations(line).next()?;
-        let mut points = self.standing(line);
+        let mut points = self.standing(net, line);
         let mut direct = self.is_loop(self.line_of(first));
-        if let Some((at, via)) = extra {
+        if let Some((at, berth, via)) = extra {
             direct |= via;
-            points.push((StopId::MAX, at));
+            points.push((StopId::MAX, at, berth));
         }
         let start = points.iter().position(|p| p.0 == first)?;
         points.rotate_left(start);
@@ -53,7 +53,7 @@ impl Transit {
             if stops.len() == line.len() {
                 return None;
             }
-            return round_trip(net, &self.standing(&stops), true);
+            return round_trip(net, &self.standing(net, &stops), true);
         };
         if raw.visits.iter().all(|v| !self.via[v.stop as usize]) {
             return Some(raw);
@@ -89,7 +89,13 @@ impl World {
             .then_some(on)
     }
 
-    pub(super) fn extension(&self, line: LineId, on: Point, via: bool) -> Option<Loop> {
+    pub(super) fn extension(
+        &self,
+        line: LineId,
+        on: Point,
+        berth: Option<LaneId>,
+        via: bool,
+    ) -> Option<Loop> {
         let net = &self.roads;
         let at = if via {
             via_at(net, on)?
@@ -97,26 +103,35 @@ impl World {
             let (f, d) = stand(net, on, ON_ROAD)?;
             (f.road, d)
         };
-        self.transit
-            .plan(net, self.transit.lines.get(line as usize)?, Some((at, via)))
+        self.transit.plan(
+            net,
+            self.transit.lines.get(line as usize)?,
+            Some((at, berth, via)),
+        )
     }
 
-    pub(super) fn can_extend(&self, line: LineId, on: Point, via: bool) -> bool {
+    pub(super) fn can_extend(
+        &self,
+        line: LineId,
+        on: Point,
+        berth: Option<LaneId>,
+        via: bool,
+    ) -> bool {
         self.transit
             .lines
             .get(line as usize)
             .is_none_or(Vec::is_empty)
-            || self.extension(line, on, via).is_some()
+            || self.extension(line, on, berth, via).is_some()
     }
 
     pub(in crate::world) fn place_via(&mut self, line: LineId, x: f32, y: f32) -> bool {
         let Some(on) = self.via_spot(line, x, y) else {
             return false;
         };
-        if !self.can_extend(line, on, true) {
+        if !self.can_extend(line, on, None, true) {
             return false;
         }
-        self.add_stop(line, usize::MAX, on, (0., 0.), true);
+        self.add_stop(line, usize::MAX, on, (0., 0.), Berth::Via);
         true
     }
 
@@ -156,8 +171,8 @@ impl Transit {
         &self,
         agent: crate::agents::AgentId,
         halts: bool,
-        route: &'a [crate::road::LaneId],
-    ) -> &'a [crate::road::LaneId] {
+        route: &'a [LaneId],
+    ) -> &'a [LaneId] {
         let Some(b) = self.bus_of(agent) else {
             return if halts {
                 &route[..route.len() - 1]

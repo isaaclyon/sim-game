@@ -56,6 +56,9 @@ pub struct Side {
     spread: i16,
     /// Outer edge of the sidewalk.
     edge: i16,
+    /// Edges of the platform beside its innermost track, for buses, the inner first; both 0
+    /// without one (ADR 0094).
+    platform: [i16; 2],
 }
 
 impl Side {
@@ -90,6 +93,7 @@ impl Side {
             walk,
             spread: 0,
             edge: walk + WALKER_ROOM,
+            platform: [0; 2],
         }
     }
 
@@ -112,6 +116,12 @@ impl Side {
     /// Metres right of the road's middle, travelling this way, that a track lies.
     pub fn track_m(&self, index: u8) -> f32 {
         metres(self.places[index as usize].at)
+    }
+
+    /// The inner and outer edge of the platform where people wait for buses on its innermost
+    /// track, if it has one.
+    pub fn platform(&self) -> Option<[f32; 2]> {
+        (self.platform != [0; 2]).then(|| self.platform.map(metres))
     }
 
     pub fn rider_m(&self) -> f32 {
@@ -313,15 +323,20 @@ impl Layout {
         } else {
             strips.reverse();
         }
-        let (mut group, mut parted, mut edge) = (0, false, None);
+        let (mut group, mut parted, mut edge, mut crossed) = (0, false, None, false);
         for (s, left) in strips {
             let width = i16::from(s.width);
             if s.kind.divides() {
                 parted = side.count > 0;
+                // One of the other way's lies past the middle, where no lane of this way follows.
+                if s.kind == StripKind::Platform && !crossed {
+                    side.platform = [10 * left, 10 * (left + width)];
+                }
                 continue;
             }
             edge = edge.or(Some(left + width));
             let at = 10 * left + 5 * width;
+            crossed |= s.back != back;
             if s.back != back {
                 continue;
             }

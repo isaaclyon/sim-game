@@ -16,7 +16,7 @@ import {
 } from '../src/ui/design-edits.ts';
 import { tools } from './main-harness.mjs';
 
-const { Car, Bus, Bike, Trees, Barrier, Sidewalk } = StripKind;
+const { Car, Bus, Bike, Trees, Barrier, Sidewalk, Platform } = StripKind;
 const strip = (kind, back = false, width = 30) => ({ kind, back, width });
 const street = [strip(Car, true, 40), strip(Car, false, 40)];
 /** Kinds left to right, `<` for lanes that run back. */
@@ -39,6 +39,13 @@ test('what divides lanes stands between the directions, or right of the strip pi
   assert.equal(said(insert([strip(Car)], strip(Trees), null)[0]), '3 0');
 });
 
+test('a platform goes to the right of the inner bus lane, one for each way', () => {
+  const buses = [strip(Car, true), strip(Bus, true), strip(Bus), strip(Car)];
+  const one = insert(buses, strip(Platform), null)[0];
+  assert.equal(said(one), '<0 <1 1 7 0');
+  assert.equal(said(insert(one, strip(Platform), 0)[0]), '<0 7 <1 1 7 0');
+});
+
 test('a flipped lane crosses to the other side, and moving stops at the pavement', () => {
   const [flipped, at] = flip([...street, strip(Bus)], 2);
   assert.equal(said(flipped), '<1 <0 0');
@@ -58,6 +65,9 @@ test('lanes wider than usual give way to a new strip, and none is squeezed below
   );
   const full = [...Array(4)].map(() => strip(Car));
   assert.deepEqual(makeRoom([...full, strip(Trees, false, 14)], usual, 2).slice(0, 4), full);
+  // A road that needs more ground than a main road may have as much as the widest.
+  const roomy = [...Array(4)].map(() => strip(Car, false, 40));
+  assert.deepEqual(makeRoom([...roomy, strip(Car)], usual, 2).slice(0, 4), roomy);
 });
 
 test('lanes stay between the sidewalks, which give way when the road fills up', () => {

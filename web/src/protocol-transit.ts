@@ -63,12 +63,15 @@ export type TransitMessage =
   | { type: 'stopPlaced'; finished: boolean; line: number | null }
   /** `outline`, `ok` and `affordable` as for `waterPreview`; `joins` is the line of the stop
    * under the cursor. `closes` if it's the first on this line. `way` is `[x,y]` around the
-   * proposed loop; `start` and `end` bound the new leg in floats. */
+   * proposed loop; `start` and `end` bound the new leg in floats. `walk` is `[x,y]` of the way on
+   * foot from the kerb to a platform, empty at the kerb; `uncrossed` if nothing leads there. */
   | (PlacementPreview<'stopPreview'> & {
       joins: number | null;
       closes: boolean;
       unreachable: boolean;
+      uncrossed: boolean;
       way: Float32Array;
+      walk: Float32Array;
       start: number;
       end: number;
     })

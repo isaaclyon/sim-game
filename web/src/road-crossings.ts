@@ -103,8 +103,11 @@ export function trim(j: Junction, a: Arm, o: number): number {
   return mix(right.start, left.start, (o + a.half) / (2 * a.half));
 }
 
-/** How far from the junction what stands between lanes stops: clear of every way across. */
-export function mouth(j: Junction, a: Arm): number {
+/** How far from the junction what stands `o` metres left of the middle stops: clear of every way
+ * across, or where people walk over it, at the far side of the crosswalk. */
+export function mouth(j: Junction, a: Arm, o = 0, walked = false): number {
+  const walk = walked && drives(a) ? crosswalk(j, a) : null;
+  if (walk) return walkLine(a, walk, o) - WALK_IN - 0.3;
   if (j.arms.length === 2 || (j.walks && drives(a))) return trim(j, a, 0);
   const { left, right } = sides(j, a);
   return Math.max(left.open ? 0 : left.start, right.open ? 0 : right.start);

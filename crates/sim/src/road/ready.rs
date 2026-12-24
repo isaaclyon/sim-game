@@ -5,6 +5,7 @@ use super::design::{Layout, StripKind};
 const CAR: u8 = StripKind::Car as u8;
 const BUS: u8 = StripKind::Bus as u8;
 const MEDIAN: u8 = StripKind::Median as u8;
+const PLATFORM: u8 = StripKind::Platform as u8;
 const BARRIER: u8 = StripKind::Barrier as u8;
 const WALK: u8 = StripKind::Sidewalk as u8;
 
@@ -57,14 +58,29 @@ const BOULEVARD: Strips = &[
     [WALK, 0, 30],
 ];
 
+/// Buses down the middle, with platforms beside them (ADR 0094).
+const BUSWAY: Strips = &[
+    [WALK, 0, 26],
+    [CAR, 1, 30],
+    [CAR, 1, 30],
+    [PLATFORM, 0, 30],
+    [BUS, 1, 32],
+    [BUS, 0, 32],
+    [PLATFORM, 0, 30],
+    [CAR, 0, 30],
+    [CAR, 0, 30],
+    [WALK, 0, 26],
+];
+
 impl Layout {
     /// Each with the name it is offered under.
-    pub fn ready() -> [(&'static str, Self); 4] {
+    pub fn ready() -> [(&'static str, Self); 5] {
         [
             ("Six-lane avenue", SIX_LANES),
             ("Avenue, bus lanes", WITH_BUSES),
             ("Boulevard, side lanes", BOULEVARD),
             ("Three in, one out", THREE_AND_ONE),
+            ("Busway", BUSWAY),
         ]
         .map(|(name, strips)| {
             let layout = Self::from_flat(true, strips.as_flattened());

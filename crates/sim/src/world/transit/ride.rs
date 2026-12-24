@@ -15,6 +15,8 @@ const STOP_DETOUR: f32 = 1.5;
 /// People give up on a bus after waiting this long, seconds, and stay off buses for a day.
 const WAIT_LIMIT_S: f32 = 900.0;
 const SHUN_DAYS: f32 = 1.0;
+/// Platforms of one line this near each other serve its two ways, metres.
+pub(super) const FACING_M: f32 = 15.0;
 
 /// The stop of one running line nearest a place.
 #[derive(Clone, Copy, Debug)]
@@ -51,6 +53,21 @@ impl World {
             .min_by(|a, b| a.metres.total_cmp(&b.metres))
     }
 
+    /// `near`, and the platform of its line for the other way if one faces it.
+    fn both_ways(&self, near: Near, from: Point) -> impl Iterator<Item = Near> {
+        let t = &self.transit;
+        let there = t.point(near.stop);
+        let facing = |&&s: &&StopId| {
+            t.inner[s as usize] && s != near.stop && dist(t.point(s), there) < FACING_M
+        };
+        let twin = (t.lines[near.line as usize].iter().find(facing)).map(|&stop| Near {
+            stop,
+            metres: dist(t.point(stop), from),
+            ..near
+        });
+        std::iter::once(near).chain(twin)
+    }
+
     /// Whether a bus from one of the stops `near` goes to within a walk of `b`.
     pub(in crate::world) fn bus_serves(&self, near: &[Near], b: BuildingId) -> bool {
         let to = self.building_front(b);
@@ -77,10 +94,19 @@ impl World {
         let speed = self.citizens.walk_speed[i];
         let to_work = self.citizens.activity[i] == Activity::Work;
         let mut best: Option<(f32, Ride)> = None;
-        for n in self.stops_near(self.citizens.location[i]) {
-            let Some(t) = self.nearest_stop(n.line, goal).filter(|t| t.stop != n.stop) else {
+        let home = self.citizens.location[i];
+        let from = self.building_front(home);
+        let pairs = (self.stops_near(home).into_iter()).flat_map(|n| {
+            let to = self.nearest_stop(n.line, goal);
+            let to: Vec<_> = (to.into_iter())
+                .flat_map(|t| self.both_ways(t, goal))
+                .collect();
+            (self.both_ways(n, from)).flat_map(move |n| to.clone().into_iter().map(move |t| (n, t)))
+        });
+        for (n, t) in pairs.collect::<Vec<_>>() {
+            if n.stop == t.stop {
                 continue;
-            };
+            }
             self.time_line(n.line, to_work);
             let Some((wait, ride_s)) = self.wait_and_ride_s(n.line, n.stop, t.stop) else {
                 continue;

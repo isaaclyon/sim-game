@@ -7,7 +7,7 @@ use super::{Command, World};
 use crate::check::{Check, ensure};
 use crate::era::Era;
 use crate::road::design::Fault;
-use crate::road::{CUSTOM_CODE, Layout, RoadClass};
+use crate::road::{CUSTOM_CODE, LaneId, Layout, RoadClass, Stage, WayOver};
 
 /// The most designs a city keeps, so shared links stay small.
 pub const MAX_DESIGNS: usize = 200;
@@ -25,6 +25,9 @@ pub struct Label {
 pub(super) struct Designs {
     pub layouts: Vec<Layout>,
     labels: Vec<Label>,
+    /// How people get over a road of each. Derived, not saved.
+    #[serde(skip)]
+    pub over: Vec<WayOver>,
     /// Bumped when a design or label changes, for the page.
     #[serde(skip)]
     pub version: u32,
@@ -141,10 +144,47 @@ impl World {
         out
     }
 
+    /// The stages in which people cross the road of `lane`, from its left to its right.
+    pub(super) fn stages(&self, lane: LaneId) -> Vec<Stage> {
+        let class = self.roads.lane_class(lane);
+        let RoadClass::Custom(d) = class else {
+            return vec![Stage::whole(class.half_m())];
+        };
+        let stages = self.designs.over[d.layout as usize].stages.iter();
+        if d.reversed == lane.is_multiple_of(2) {
+            stages.rev().map(|s| s.turned()).collect()
+        } else {
+            stages.copied().collect()
+        }
+    }
+
+    fn way_over(&self, lane: LaneId) -> Option<&WayOver> {
+        match self.roads.lane_class(lane) {
+            RoadClass::Custom(d) => self.designs.over.get(d.layout as usize),
+            _ => None,
+        }
+    }
+
+    /// Whether people cross the road of `lane` in more than one go.
+    pub(super) fn has_islands(&self, lane: LaneId) -> bool {
+        self.way_over(lane).is_some_and(|o| o.stages.len() > 1)
+    }
+
+    /// Whether something stands between the lanes of the road of `lane`.
+    pub(super) fn is_walled(&self, lane: LaneId) -> bool {
+        self.way_over(lane).is_some_and(|o| o.walled)
+    }
+
+    /// Whether any road the city can build has something between its lanes.
+    pub(super) fn any_walled(&self) -> bool {
+        self.designs.over.iter().any(|o| o.walled)
+    }
+
     pub(super) fn define_road(&mut self, layout: Layout) -> bool {
         if self.design_fault(&layout).is_some() || self.design_number(&layout).is_some() {
             return false;
         }
+        self.designs.over.push(layout.way_over());
         self.designs.layouts.push(layout.tidied());
         self.designs.labels.push(Label::default());
         self.designs.version += 1;
@@ -180,6 +220,9 @@ impl World {
     /// Checks loaded designs and tells the roads and the edit history what theirs mean.
     pub(super) fn resolve_designs(&mut self) -> Check {
         self.designs.check()?;
+        self.designs.over = (self.designs.layouts.iter())
+            .map(Layout::way_over)
+            .collect();
         let layouts = &self.designs.layouts;
         ensure(
             self.roads.resolve_designs(layouts) && self.history.resolve_designs(layouts),

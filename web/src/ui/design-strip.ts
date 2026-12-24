@@ -10,8 +10,10 @@ export const ADD_TIPS = [
   'Only buses and fire trucks use it.\n− Cars keep the other lane',
   'Riders keep out of the way of cars.\n+ More people cycle',
   'A row of trees in a bed between lanes, or along the edge. Cars do not cross it.\n+ Soak up noise and make land worth more\n− Take room',
-  'A low island. Cars do not cross it.\nBetween lanes going the same way, each side has its own turns. A single lane at the kerb becomes a side lane, where cars stop at the door.',
+  'A low island. Cars do not cross it, and people wait on one of 1.2 m or more half way over.\nBetween lanes going the same way, each side has its own turns. A single lane at the kerb becomes a side lane, where cars stop at the door.',
   'A concrete wall. Cars do not cross it.\nBetween lanes going the same way, each side has its own turns. A single lane at the kerb becomes a side lane, where cars stop at the door.',
+  '',
+  'Where people wait for buses in the middle of the road, to the right of an inner bus lane.\n+ Buses pass the queue and stop out of the way of cars\n− People reach it only over a crossing',
 ];
 
 /** A road to start a design from. */
@@ -129,3 +131,7 @@ export function pickedStrip(
     button(label, tip, 'Delete', true, act.remove),
   ];
 }
+
+/** The kinds with a button to add them, and the key each has. */
+export const ADDS: StripKind[] = Object.values(StripKind).filter((k) => k !== StripKind.Sidewalk);
+export const keyOf = (kind: StripKind) => ADDS.indexOf(kind) + 1;

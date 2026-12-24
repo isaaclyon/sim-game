@@ -6,6 +6,7 @@ import type * as THREE from 'three';
 import { openings } from './crosswalk-space.ts';
 import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { mouth, trim } from './road-crossings.ts';
+import { sectionOf } from './road-designs.ts';
 import { type Arm, type Junction, junctions, type Piece } from './road-junctions.ts';
 import { taper } from './road-tapers.ts';
 
@@ -18,6 +19,9 @@ const SHORTEST_DASH = 1.2;
 const CORNER_STEP = Math.PI / 24;
 const ALLEY = 2;
 
+/** Whether a strip is paint, stands on the road, or stands low enough for people to cross on. */
+export type Stands = boolean | 'walked';
+
 /** One segment of a road and what to lay along it; offsets are metres left of its middle. */
 export interface Pen {
   cls: number;
@@ -25,13 +29,13 @@ export interface Pen {
   start: number;
   chain: number;
   /** Where the line at an offset starts and ends, metres along the segment. */
-  from(o: number, stands?: boolean): number;
-  to(o: number, stands?: boolean): number;
+  from(o: number, stands?: Stands): number;
+  to(o: number, stands?: Stands): number;
   point(s: number, o: number): [number, number];
   /** A piece of a line from `s0` to `s1` metres along the segment. */
   strip(s0: number, s1: number, offset: number, width: number, color: THREE.Color): void;
-  /** The whole length; what `stands` on the road stops short of every way across. */
-  solid(offset: number, width: number, color: THREE.Color, stands?: boolean): void;
+  /** The whole length; what `stands` on the road stops short of every way across, unless `walked`. */
+  solid(offset: number, width: number, color: THREE.Color, stands?: Stands): void;
   dashes(offset: number, color: THREE.Color): void;
 }
 
@@ -96,15 +100,19 @@ export function traceRoads(
     const segment = i / 5;
     const [nearA, nearB] = [near[0][segment], near[1][segment]];
     /** Where lines stop for the junctions either way, before or past this segment included. */
-    const opens = (o: number, stands = false) =>
+    const opens = (o: number, stands: Stands = false) =>
       nearA
-        ? (stands ? mouth(nearA[0], nearA[1]) : trim(nearA[0], nearA[1], o)) - nearA[2].start
+        ? (stands
+            ? mouth(nearA[0], nearA[1], o, stands === 'walked')
+            : trim(nearA[0], nearA[1], o)) - nearA[2].start
         : -Infinity;
-    const shuts = (o: number, stands = false) =>
+    const shuts = (o: number, stands: Stands = false) =>
       nearB
         ? length +
           nearB[2].start -
-          (stands ? mouth(nearB[0], nearB[1]) : trim(nearB[0], nearB[1], -o))
+          (stands
+            ? mouth(nearB[0], nearB[1], -o, stands === 'walked')
+            : trim(nearB[0], nearB[1], -o))
         : Infinity;
     const other = (at: RoadEnd[]) =>
       at.length === 2 ? at.find((e) => e.segment !== segment) : undefined;
@@ -112,8 +120,9 @@ export function traceRoads(
     // Turns as driven from a to b.
     const turnA = before ? turn(-before.x, -before.z, ux, uz) : 0;
     const turnB = after ? turn(ux, uz, after.x, after.z) : 0;
-    const from = (o: number, stands = false) => Math.max(opens(o, stands), -past(turnA, o));
-    const to = (o: number, stands = false) => Math.min(shuts(o, stands), length + past(turnB, o));
+    const from = (o: number, stands: Stands = false) => Math.max(opens(o, stands), -past(turnA, o));
+    const to = (o: number, stands: Stands = false) =>
+      Math.min(shuts(o, stands), length + past(turnB, o));
 
     /** A strip from `s0` to `s1` metres along the segment, centred `offset` metres to its left,
      * kept between the ends of its line. */
@@ -123,7 +132,7 @@ export function traceRoads(
       offset: number,
       width: number,
       color: THREE.Color,
-      stands = false,
+      stands: Stands = false,
     ) => {
       if (Math.min(s1, to(offset, stands)) <= Math.max(s0, from(offset, stands))) return;
       const at = (s: number, o: number) => {
@@ -134,10 +143,10 @@ export function traceRoads(
       quad([at(s0, hi), at(s1, hi), at(s0, lo), at(s1, lo)], color);
     };
     let gaps: number[][] | undefined;
-    const solid = (offset: number, width: number, color: THREE.Color, stands = false) => {
+    const solid = (offset: number, width: number, color: THREE.Color, stands: Stands = false) => {
       let lo = -Infinity;
-      if (stands && sites?.length) {
-        gaps ??= openings(sites, ax, az, ux, uz, length);
+      if (stands === true && sites?.length) {
+        gaps ??= openings(sites, ax, az, ux, uz, length, sectionOf(cls)?.half);
         for (const [a, b] of gaps) {
           strip(lo, a, offset, width, color, stands);
           lo = b;

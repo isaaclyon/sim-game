@@ -255,7 +255,7 @@ fn a_city_saved_after_an_edit_took_someone_off_a_crossing_carries_on_the_same() 
 }
 
 /// Moving cars on top of someone crossing a road, by where both are drawn, and how many cross.
-pub(super) fn overlaps(w: &World) -> (u32, u32) {
+pub(in crate::world) fn overlaps(w: &World) -> (u32, u32) {
     let people: Vec<_> = (w.walking.iter())
         .filter(|&&a| w.agents.speed[a as usize] > 0.0 && w.on_the_road(a))
         .map(|&a| w.pose(a))

@@ -78,6 +78,7 @@ export const MARKINGS = {
   /** What stands between lanes: a planted bed, and the concrete of a median. */
   bed: 0x7f9a5b,
   island: 0xc9c5ba,
+  platform: 0xd9c79a,
 };
 
 /** Car tint by speed ratio: stuck → slow → free. */

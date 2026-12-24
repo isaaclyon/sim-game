@@ -53,7 +53,7 @@ report a small bug than wait for a polished one.
   `presetDesigns` carries `dividersNew` (an older city whose dividers now part lanes), the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
   (`fault`, `strip`, price, `Note` bits, `pavement`, `reach` and `beyond`: how far a road may go from its middle and by how much a sidewalk passes that, and `turns`, `TurnBit`s per strip where dividers part lanes going one way, ADR 0092), `saveDesign` answers `designSaved` with the class to draw with,
   `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
-  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `sidewalk30`, then `design0` as a road's class.
+  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `platform30`, `sidewalk30`, then `design0` as a road's class.
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn
@@ -106,7 +106,7 @@ report a small bug than wait for a polished one.
   in command logs). `crosswalkPreview` answers with a closed `[x, y]` outline, revision and reason
   (0 fits, 1 off road, 2 pedestrian street, 3 near junction/end, 4 bridge, 5 near crossing,
   6 near stop, 7 money). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
-  per site. Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
+  per stage of each crossing, in the middle of its stage (ADR 0094). Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
   history previews include each lost crosswalk as a one-point footprint (`1, x, y`) in the
   `clearance` list (`lost` for grids). Count it in the total and `shown` guard like a building.
 - Road drafts: `previewRoad` and `buildRoad` send raw `[x, y, snap]` points (start, a curve's
@@ -247,7 +247,8 @@ report a small bug than wait for a polished one.
   reports the effective mode. At an existing stop take up its line, or finish if it's the first on the line in hand.
   `stopPlaced` answers with the line (null = refused) and `finished`. `stopPreview` carries a
   closed `[x, y]` outline, `ok`, `affordable`, `joins`, `closes`, `unreachable` and `way`:
-  `[x, y]` samples of the proposed round, new leg from `start` to `end` (exclusive) in floats.
+  `[x, y]` samples of the proposed round, new leg from `start` to `end` (exclusive) in floats; `walk`,
+  the way on foot from the kerb to a platform, and `uncrossed` if no crossing is near one (ADR 0094).
   `transit` sends `stops`, `[x, y, front_x, front_y, line]` per stop (`BUS_STOP_STRIDE`) at
   its kerb, `vias`, `[line, x, y]` per via, and `routes`, `[line, n, x0, y0, …]` per round
   (including drafts with only one stop), whole when stops, vias, lines or roads change.

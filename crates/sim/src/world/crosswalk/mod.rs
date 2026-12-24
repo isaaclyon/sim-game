@@ -1,5 +1,6 @@
 //! Mid-block, push-button signals (ADR 0088). One installation serves the full road.
 mod lights;
+mod stages;
 mod walking;
 use super::{Record, World};
 use crate::frontage::frontage;
@@ -27,7 +28,11 @@ struct Site {
     on: Point,
     road: RoadId,
     at: f32,
+    /// Of its first stage, seen along the road.
     light: lights::Light,
+    /// Of the others, where the road has islands (ADR 0094). Saved after the world.
+    #[serde(skip)]
+    more: Vec<lights::Light>,
 }
 /// A one-point footprint identifies a crossing in any demolition list. Unlike a count,
 /// it cannot grant permission to demolish another crossing after the cursor moves.
@@ -78,6 +83,11 @@ impl Crosswalks {
             for b in postcard::to_allocvec(self).expect("crosswalk data") {
                 mix(b as u64)
             }
+            if self.sites.iter().any(|s| !s.more.is_empty()) {
+                for b in postcard::to_allocvec(&self.more()).expect("lights") {
+                    mix(b as u64)
+                }
+            }
         }
     }
 }
@@ -98,6 +108,7 @@ impl World {
             road,
             at,
             light: Default::default(),
+            more: Vec::new(),
         })
     }
     fn refusal(&self, net: &RoadNetwork, s: &Site, new: bool) -> u8 {
@@ -145,7 +156,8 @@ impl World {
                     && s.light.valid()
                     && self.refusal(&self.roads, s, false) == 0
                     && (self.roads.road_offset(s.road, s.on) - s.at).abs() < 0.1
-            }) && self.valid_walks(),
+            }) && self.valid_walks()
+                && self.valid_strolls(),
             "crosswalks",
         )
     }
@@ -158,6 +170,7 @@ impl World {
         }
         self.treasury.balance -= COST;
         self.crosswalks.sites.push(s);
+        self.fit_stage_lights();
         self.refresh_upkeep();
         true
     }
@@ -167,6 +180,7 @@ impl World {
         {
             s.on = p;
             self.crosswalks.sites.push(s);
+            self.fit_stage_lights();
             self.refresh_upkeep()
         }
     }
@@ -205,6 +219,7 @@ impl World {
             true
         });
         self.crosswalks.sites = sites;
+        self.fit_stage_lights();
         self.prune_walks();
     }
     pub(super) fn remove_crosswalk(&mut self, i: usize) {
@@ -257,21 +272,26 @@ impl World {
     pub fn crosswalk_price(&self) -> [i32; 2] {
         [COST as i32, UPKEEP as i32]
     }
-    /// `[x,y,heading,half width, car green, walk]` per crossing.
+    /// `[x,y,heading,half width, car green, walk]` per stage of each crossing.
     pub fn crosswalk_snapshot(&self) -> Vec<f32> {
         self.crosswalks
             .sites
             .iter()
             .flat_map(|s| {
-                let (x, y) = self.roads.lane_point(2 * s.road, s.at, 0.);
-                [
-                    x,
-                    y,
-                    self.roads.lane_heading(2 * s.road, s.at),
-                    self.roads.road_class(s.road).half_m(),
-                    s.light.green() as u8 as f32,
-                    s.light.walk() as u8 as f32,
-                ]
+                let lane = 2 * s.road;
+                let stages = self.stages(lane).into_iter().zip(s.lights());
+                stages.flat_map(move |(stage, light)| {
+                    let middle = (stage.lo + stage.hi) / 2.;
+                    let (x, y) = self.roads.lane_point(lane, s.at, middle);
+                    [
+                        x,
+                        y,
+                        self.roads.lane_heading(lane, s.at),
+                        (stage.hi - stage.lo) / 2.,
+                        light.green() as u8 as f32,
+                        light.walk() as u8 as f32,
+                    ]
+                })
             })
             .collect()
     }

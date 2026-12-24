@@ -2,6 +2,7 @@
 mod lanes;
 mod loops;
 mod modes;
+mod platforms;
 mod rush;
 mod spacing;
 mod via;

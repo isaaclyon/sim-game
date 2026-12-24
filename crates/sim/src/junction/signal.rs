@@ -35,9 +35,11 @@ impl Junctions {
             let elapsed = self.elapsed[n];
             let g = self.phase[n];
             let groups = self.groups[n];
+            // A bus that turns over the tracks beside it goes on a green like that too (ADR 0094).
+            let over = self.any_over && self.over_waits(net, traffic, agents, node, g, dt);
             if self.protected[n] {
                 let more = elapsed < ticks(MAX_PROTECTED_LEFT_S, dt)
-                    && self.left_coming(net, traffic, agents, node, g, dt);
+                    && (over || self.left_coming(net, traffic, agents, node, g, dt));
                 if elapsed >= ticks(PROTECTED_LEFT_S, dt) && !more {
                     let next = (1..groups)
                         .map(|k| (g + k) % groups)
@@ -48,6 +50,10 @@ impl Junctions {
                 continue;
             }
             if elapsed < ticks(MIN_GREEN_S, dt) {
+                continue;
+            }
+            if over && !self.walkers_on[n] {
+                self.switch(n, g, true);
                 continue;
             }
             let Some(next) = (1..groups)
@@ -73,6 +79,31 @@ impl Junctions {
                 self.switch(n, next, false);
             }
         }
+    }
+
+    /// Whether a bus of `group` is about to stand at its line and `turns_over`.
+    #[cold]
+    fn over_waits(
+        &self,
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        node: NodeId,
+        group: u8,
+        dt: f32,
+    ) -> bool {
+        self.group_tracks(net, node, group).any(|track| {
+            traffic.waiting(track, agents).is_some_and(|b| {
+                let left = self.stop[track.lane as usize] - agents.pos[b as usize];
+                left / agents.speed[b as usize].max(0.5) < GAP_OUT_S
+                    && self
+                        .next_track(net, traffic, agents, b, dt)
+                        .is_some_and(|nx| {
+                            self.turns_over(net, track, nx.lane, agents.kerb[b as usize])
+                                && self.exit_clear(net, traffic, agents, nx)
+                        })
+            })
+        })
     }
 
     fn switch(&mut self, n: usize, phase: u8, protected: bool) {

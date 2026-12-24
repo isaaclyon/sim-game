@@ -38,7 +38,7 @@ const LANES: Record<Preset, Strip[]> = {
   [RoadClass.BusLanes]: ['kerb', 'bus', 'lane', 'middle', 'bus', 'kerb'],
 };
 
-const KINDS = ['car', 'own-bus', 'own-bike', 'bed', 'median', 'barrier'];
+const KINDS = ['car', 'own-bus', 'own-bike', 'bed', 'median', 'barrier', '', 'platform'];
 
 type Cell = Pick<LayoutStrip, 'kind' | 'back' | 'width'>;
 

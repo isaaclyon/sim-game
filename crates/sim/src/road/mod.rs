@@ -16,6 +16,7 @@ pub mod design;
 mod join;
 mod lanes;
 mod mouth;
+mod platform;
 mod reach;
 mod ready;
 mod section;
@@ -24,6 +25,7 @@ pub use class::{ALLEY_SPEED, CUSTOM_CODE, MAIN_SPEED, RoadClass, STREET_SPEED};
 use class::{OVERSHOOT, SLOWEST_ENTRY};
 pub use design::{Design, Layout, Strip, StripKind};
 pub use mouth::{JUNCTION_RADIUS, SETBACK};
+pub use platform::{Stage, WayOver};
 pub use section::{Section, Side};
 
 pub type NodeId = u32;

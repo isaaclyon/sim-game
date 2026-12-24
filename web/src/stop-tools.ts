@@ -10,7 +10,7 @@ export interface StopView {
   setPlantPreview(outline: Float32Array, ok: boolean): void;
   transit: {
     set(stops: Float32Array, routes: Float32Array, vias: Float32Array): void;
-    preview(way?: Float32Array, start?: number, end?: number): void;
+    preview(way?: Float32Array, start?: number, end?: number, walk?: Float32Array): void;
     /** Shows one line's way brighter than the rest; null for none. */
     setDrawing(line: number | null): void;
   };
@@ -123,10 +123,12 @@ export class StopTools {
     this.inFlight = false;
     if (msg.revision === this.revision && this.at && this.active) {
       this.draw.setPlantPreview(msg.outline, msg.ok);
-      this.draw.transit.preview(msg.way, msg.start, msg.end);
+      this.draw.transit.preview(msg.way, msg.start, msg.end, msg.walk);
       this.short = !msg.affordable;
       this.joins = msg.joins;
       if (msg.closes) this.help.say('Click to finish the line.', BUS_HINT);
+      else if (msg.uncrossed)
+        this.help.say('Add a crosswalk within 100 m, so people can reach this platform.');
       else if (msg.unreachable) this.help.say('No bus route there and back.');
       else if (msg.affordable && (this.refused || (!msg.ok && this.held)))
         this.help.say('Choose a road buses can use, away from other points.');

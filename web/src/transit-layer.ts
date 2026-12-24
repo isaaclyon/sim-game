@@ -11,6 +11,8 @@ const HALF = 0.9;
 const APART = 2.2;
 /** A stop's disc in the bus view, metres. */
 const DISC = 2.2;
+/** Between the dots of a way on foot, metres. */
+const DOT_STEP = 1.8;
 /** A click this far from a stop's middle, along the kerb and back from it, is on it, metres. */
 const ALONG = 4;
 const BACK = 3.2;
@@ -43,13 +45,14 @@ export class TransitLayer {
   private readonly ways = mesh(flat(0.9), 6, 0.06);
   private vias: Float32Array = new Float32Array();
   private readonly draft = mesh(flat(0.92), 6, 0.07);
+  private readonly foot = mesh(flat(0.95), 7, 0.08);
   private bulldoze = false;
   private view = false;
   private drawing: number | null = null;
   private picked: number | null = null;
 
   constructor() {
-    this.group.add(this.stops, this.draft, this.ways);
+    this.group.add(this.stops, this.draft, this.foot, this.ways);
   }
 
   /** See `transit` in protocol-transit.ts. */
@@ -70,29 +73,36 @@ export class TransitLayer {
     this.draw();
   }
 
-  /** The sim sends the round as it would be, including the leg back. */
-  preview(way?: Float32Array, start = 0, end = 0) {
+  /** The sim sends the round as it would be, including the leg back, and the way people walk to a
+   * platform. */
+  preview(way?: Float32Array, start = 0, end = 0, walk?: Float32Array) {
     const was = this.draft.visible;
     const line = this.drawing;
-    this.draft.visible = line !== null && !!way?.length;
+    const round = line === null || !way ? [] : sideways(way, ((line % 3) - 1) * APART);
+    this.draft.visible = round.length > 0;
     if (was !== this.draft.visible) this.draw();
-    if (!this.draft.visible || line === null || !way) return clearMesh(this.draft);
+    // Before a line has its first stop there is only the way to it.
+    this.foot.visible = !!walk?.length;
     const t = new Triangles();
-    const points = sideways(way, ((line % 3) - 1) * APART);
-    const color = lineColor(line);
+    const color = lineColor(line ?? 0);
     const next = color.clone().lerp(new THREE.Color(0xffffff), 0.52);
-    for (let k = 0; k + 3 < points.length; k += 2) {
+    for (let k = 0; k + 3 < round.length; k += 2) {
       const active = k >= start && k < end;
       t.segment(
-        points[k],
-        points[k + 1],
-        points[k + 2],
-        points[k + 3],
+        round[k],
+        round[k + 1],
+        round[k + 2],
+        round[k + 3],
         active ? 1.9 : k < start ? 1.4 : 0.7,
         active ? next : color,
       );
     }
-    t.upload(this.draft);
+    if (round.length) t.upload(this.draft);
+    else clearMesh(this.draft);
+    if (!walk?.length) return clearMesh(this.foot);
+    const f = new Triangles();
+    dots(f, walk);
+    f.upload(this.foot);
   }
 
   showVias(on: boolean) {
@@ -165,10 +175,25 @@ export class TransitLayer {
   }
 }
 
-function disc(t: Triangles, x: number, y: number, color: THREE.Color) {
+/** A dotted line: the way on foot. */
+function dots(t: Triangles, walk: Float32Array) {
+  const white = new THREE.Color(0xffffff);
+  let due = 0;
+  for (let k = 0; k + 3 < walk.length; k += 2) {
+    const [ax, ay, bx, by] = walk.subarray(k, k + 4);
+    const length = Math.hypot(bx - ax, by - ay);
+    for (; due < length; due += DOT_STEP) {
+      const f = due / length;
+      disc(t, ax + (bx - ax) * f, ay + (by - ay) * f, white, 0.45);
+    }
+    due -= length;
+  }
+}
+
+function disc(t: Triangles, x: number, y: number, color: THREE.Color, radius = DISC) {
   const ring = Array.from({ length: 20 }, (_, k) => {
     const a = (k / 20) * Math.PI * 2;
-    return [x + Math.cos(a) * DISC, y + Math.sin(a) * DISC];
+    return [x + Math.cos(a) * radius, y + Math.sin(a) * radius];
   });
   t.ring(ring.flat(), 0, 20, color);
 }

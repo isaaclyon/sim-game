@@ -1,6 +1,6 @@
 mod avenues;
 mod budgets;
-mod crossings;
+pub(in crate::world) mod crossings;
 mod cycling;
 mod dividers;
 mod doors;

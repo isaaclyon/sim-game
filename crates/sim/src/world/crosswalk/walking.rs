@@ -2,6 +2,7 @@ use super::*;
 use crate::agents::AgentState;
 use crate::junction::Along;
 use crate::road::{LaneId, RoadNetwork};
+use crate::world::strolls::{End, Place};
 use crate::world::transit::StopId;
 
 /// Extra metres for the entire walk compared with implicit door access, including
@@ -33,6 +34,8 @@ fn across(roads: &RoadNetwork, lane: LaneId, id: u32) -> f32 {
 }
 
 impl World {
+    /// Plans where a walk from `from` to `to`, or between stops, changes sides. False if there is
+    /// no way to a platform.
     pub(in crate::world) fn plan_sides(
         &mut self,
         id: u32,
@@ -40,27 +43,24 @@ impl World {
         to: u32,
         off: Option<StopId>,
         board: Option<StopId>,
-    ) {
-        if self.crosswalks.sites.is_empty() {
-            return;
-        }
+    ) -> bool {
+        self.forget_walk(id);
         let a = id as usize;
-        self.crosswalks.walks.remove(&id);
+        let path = &self.agents.path[a];
+        let (first, last) = (path[0], path[path.len() - 1]);
+        if self.needs_sides([first, last]) {
+            let from = self.stroll_end(first, self.agents.pos[a], from, off);
+            let to = self.stroll_end(last, self.agents.walk_end[a], to, board);
+            return self.plan_stroll(id, from, to);
+        }
+        if self.crosswalks.sites.is_empty() {
+            return true;
+        }
         let path = &self.agents.path[a];
         let last = path.len() - 1;
         let (start, end) = (self.agents.pos[a], self.agents.walk_end[a]);
         let right = |b, s: Option<u32>, lane, at| {
-            let p = s.map_or_else(
-                || {
-                    let ring = self.buildings.footprint(b);
-                    let n = ring.len() as f32;
-                    (
-                        ring.iter().map(|p| p.0).sum::<f32>() / n,
-                        ring.iter().map(|p| p.1).sum::<f32>() / n,
-                    )
-                },
-                |s| self.transit.kerb(&self.roads, s),
-            );
+            let p = self.stands_at(b, s);
             dist(p, self.roads.lane_point(lane, at, 1.))
                 < dist(p, self.roads.lane_point(lane, at, -1.))
         };
@@ -116,6 +116,31 @@ impl World {
         if !legs.is_empty() {
             self.crosswalks.walks.insert(id, Walk { right, legs });
         }
+        true
+    }
+
+    /// Where a walk meets the road at building `b`, or at a stop, `pos` metres along `lane`.
+    fn stroll_end(&self, lane: LaneId, pos: f32, b: u32, stop: Option<StopId>) -> End {
+        let at = self.along(lane, pos);
+        if let Some((of, m)) = stop.and_then(|s| self.transit.island(&self.roads, s)) {
+            let place = Place::Platform(of, m);
+            return End { at, place };
+        }
+        let p = self.stands_at(b, stop);
+        let off = |side| dist(p, self.roads.lane_point(lane & !1, at, side));
+        let place = Place::Side(off(1.) < off(-1.));
+        End { at, place }
+    }
+
+    /// The middle of building `b`, or a stop.
+    fn stands_at(&self, b: u32, stop: Option<StopId>) -> Point {
+        if let Some(s) = stop {
+            return self.transit.kerb(&self.roads, s);
+        }
+        let ring = self.buildings.footprint(b);
+        let n = ring.len() as f32;
+        let sum = |axis: fn(&Point) -> f32| ring.iter().map(axis).sum::<f32>() / n;
+        (sum(|p| p.0), sum(|p| p.1))
     }
     /// A rider setting out from a door on the stripes joins behind the stop line,
     /// never in the middle of an active pedestrian phase.
@@ -123,7 +148,7 @@ impl World {
         let a = id as usize;
         let lane = self.agents.lane[a];
         for s in &self.crosswalks.sites {
-            if s.road == lane / 2 && !s.light.green() {
+            if s.road == lane / 2 && !self.green_for_bikes(s, lane) {
                 let at = self.along(lane, s.at);
                 if (self.agents.pos[a] - at).abs() < lights::BIKE_LINE {
                     self.agents.pos[a] = at - lights::BIKE_LINE;
@@ -138,15 +163,18 @@ impl World {
             // offset changes), even if it kept its ID. Only the route ahead matters.
             w.legs.retain(|leg| {
                 leg.index >= self.agents.path_idx[id as usize]
-                    && sites
-                        .iter()
-                        .any(|s| s.on == leg.on && s.road == leg.lane / 2)
+                    // Over islands people go in stages.
+                    && (sites.iter()).any(|s| {
+                        s.on == leg.on && s.road == leg.lane / 2 && s.more.is_empty()
+                    })
             });
             !w.legs.is_empty() && self.agents.state[id as usize] == AgentState::Walking
         });
+        self.prune_strolls();
     }
     pub(in crate::world) fn forget_walk(&mut self, id: u32) {
         self.crosswalks.walks.remove(&id);
+        self.strolls.remove(&id);
     }
     /// A door can be a few metres past the crossing. Walk back to it, and back from it.
     pub(in crate::world) fn midblock(&mut self, id: u32, speed: f32, ride: bool) -> bool {
@@ -159,7 +187,7 @@ impl World {
         let step = speed * self.cfg.dt;
         if ride {
             for s in &self.crosswalks.sites {
-                if s.road != lane / 2 || s.light.green() {
+                if s.road != lane / 2 || self.green_for_bikes(s, lane) {
                     continue;
                 }
                 let line = self.along(lane, s.at) - lights::BIKE_LINE;

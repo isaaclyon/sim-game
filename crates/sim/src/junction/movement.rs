@@ -125,7 +125,7 @@ impl Junctions {
         if net.is_joint(node) {
             // Cars and riders change places here. Cars mind each other no more than at any other
             // joint, which keeps them moving: only those that cross the bike lane wait, for riders.
-            if (self.yield_to_walkers(net, lane, next))
+            if (self.yield_to_walkers(net, from, to))
                 .or_else(|| self.yield_to_riders(net, from, to))
                 .is_some()
             {
@@ -147,9 +147,12 @@ impl Junctions {
         if light == Light::Red && (turn != Turn::Right || from.index > 0) {
             return Verdict::Red;
         }
+        if light == Light::Green && self.turns_over(net, from, next, agents.kerb[agent as usize]) {
+            return Verdict::Red;
+        }
 
         if let Some(verdict) = self
-            .yield_to_walkers(net, lane, next)
+            .yield_to_walkers(net, from, to)
             .or_else(|| self.yield_to_riders(net, from, to))
         {
             return verdict;

@@ -29,6 +29,7 @@ impl Junctions {
                 OUTER_ANGLE - INNER_ANGLE
             }
         };
+        self.any_over = (0..net.lane_count() as LaneId).any(|l| net.has_inner_buses(l));
         self.track_shift = (0..net.lane_count() as LaneId)
             .map(|l| {
                 let (from, to) = (net.lane_from[l as usize], net.lane_to[l as usize]);

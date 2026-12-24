@@ -33,6 +33,8 @@ export const StripKind = {
   Barrier: 5,
   /** The pavement of one side: both ends of a layout, or neither. */
   Sidewalk: 6,
+  /** Where people wait for buses on the inner lane beside it (ADR 0094). */
+  Platform: 7,
 } as const;
 export type StripKind = (typeof StripKind)[keyof typeof StripKind];
 
@@ -65,6 +67,7 @@ export const Fault = {
   TooManyDesigns: 11,
   WalkTooWide: 13,
   WalkPlace: 14,
+  PlatformPlace: 15,
 } as const;
 export type Fault = (typeof Fault)[keyof typeof Fault];
 
@@ -72,7 +75,7 @@ export type Fault = (typeof Fault)[keyof typeof Fault];
 export const Note = {
   OneWay: 1,
   Wide: 2,
-  Looks: 4,
+  Walled: 4,
   Trees: 8,
   Buses: 16,
   BikesOneSide: 32,
@@ -84,6 +87,8 @@ export const Note = {
   Parted: 2048,
   RightOverBuses: 4096,
   SideLanes: 8192,
+  Platforms: 16384,
+  Stages: 32768,
 } as const;
 
 /** Turns a lane allows, matching the sim's `TURN_*` bits. */

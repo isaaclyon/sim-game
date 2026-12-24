@@ -399,6 +399,7 @@ impl World {
         self.schools.hash_into(&mut mix);
         self.parks.hash_into(&mut mix);
         self.crosswalks.hash(&mut mix);
+        self.hash_strolls(&mut mix);
         self.happiness.hash_into(&mut mix);
         self.hash_designs(&mut mix);
         self.transit.hash_into(&mut mix);

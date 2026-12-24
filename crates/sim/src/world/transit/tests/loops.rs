@@ -17,7 +17,7 @@ fn a_new_line_loops_and_riders_wait_for_the_round() {
     draw(&mut w, 300., 235.);
     let mut route = Vec::new();
     w.write_bus_routes(&mut route);
-    assert_eq!(&preview[6 + preview[3] as usize..], &route[2..]);
+    assert_eq!(&preview[7 + preview[3] as usize..], &route[2..]);
     let trip = w.transit.loops[0].as_ref().unwrap();
     assert_eq!(
         trip.visits.iter().map(|v| v.stop).collect::<Vec<_>>(),

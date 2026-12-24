@@ -6,18 +6,19 @@ use super::design::Layout;
 use super::section::Side;
 use super::{LaneId, RoadClass, RoadNetwork, STREET_SPEED, StripKind};
 
-/// What the tick loop asks of a lane for every car, packed in a byte, with how many tracks it has
+/// What the tick loop asks of a lane for every car, packed in a word, with how many tracks it has
 /// above the flags: derived from the road's class whenever that is set, and never saved.
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(super) struct Uses(u8);
+pub(super) struct Uses(u16);
 
 impl Uses {
-    const DRIVES: u8 = 1;
-    const KERB: u8 = 2;
-    const DESIGN: u8 = 4;
-    const PARTED: u8 = 8;
-    const SIDE: u8 = 16;
-    const FLAGS: u32 = 5;
+    const DRIVES: u16 = 1;
+    const KERB: u16 = 2;
+    const DESIGN: u16 = 4;
+    const PARTED: u16 = 8;
+    const SIDE: u16 = 16;
+    const INNER: u16 = 32;
+    const FLAGS: u32 = 6;
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
@@ -25,21 +26,22 @@ impl Uses {
         [false, true].map(|back| {
             let tracks = class.side(back).tracks();
             let kerb = tracks.first().is_some_and(|t| t.kind == StripKind::Bus);
-            let bit = |on: bool, bit: u8| if on { bit } else { 0 };
+            let bit = |on: bool, bit: u16| if on { bit } else { 0 };
             Self(
                 bit(!tracks.is_empty(), Self::DRIVES)
                     | bit(kerb, Self::KERB)
                     | bit(design, Self::DESIGN)
                     | bit(class.side(back).groups() > 1, Self::PARTED)
                     | bit(class.side(back).has_side_lane(), Self::SIDE)
-                    | (tracks.len().max(1) as u8) << Self::FLAGS,
+                    | bit(class.side(back).platform().is_some(), Self::INNER)
+                    | (tracks.len().max(1) as u16) << Self::FLAGS,
             )
         })
     }
 }
 
 impl RoadNetwork {
-    fn uses(&self, lane: LaneId, bit: u8) -> bool {
+    fn uses(&self, lane: LaneId, bit: u16) -> bool {
         self.lane_uses[lane as usize].0 & bit != 0
     }
 
@@ -67,7 +69,7 @@ impl RoadNetwork {
     /// How many tracks `lane` has, side by side (ADR 0064, 0089). One closed to cars counts as
     /// one.
     pub fn tracks(&self, lane: LaneId) -> u8 {
-        self.lane_uses[lane as usize].0 >> Uses::FLAGS
+        (self.lane_uses[lane as usize].0 >> Uses::FLAGS) as u8
     }
 
     /// Whether the kerb track of `lane` is for buses and fire trucks (ADR 0077).
@@ -79,11 +81,28 @@ impl RoadNetwork {
     /// road with bus lanes each has its own (ADR 0077).
     pub(crate) fn open_tracks(&self, lane: LaneId, kerb: bool) -> Range<u8> {
         let tracks = self.tracks(lane);
+        if self.has_inner_buses(lane) {
+            return self.beside_buses(lane, tracks, kerb);
+        }
         match (self.keeps_kerb(lane), kerb) {
             (false, _) => 0..tracks,
             (true, true) => 0..1,
             (true, false) => 1..tracks,
         }
+    }
+
+    #[cold]
+    fn beside_buses(&self, lane: LaneId, tracks: u8, kerb: bool) -> Range<u8> {
+        match kerb {
+            true => tracks - 1..tracks,
+            false => u8::from(self.keeps_kerb(lane))..tracks - 1,
+        }
+    }
+
+    /// Whether the innermost track of `lane` is for buses and fire trucks, with a platform on its
+    /// right (ADR 0094).
+    pub fn has_inner_buses(&self, lane: LaneId) -> bool {
+        self.uses(lane, Uses::INNER)
     }
 
     /// Whether something stands between the tracks of `lane`, in groups of their own (ADR 0092).

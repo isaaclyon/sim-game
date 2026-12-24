@@ -75,7 +75,8 @@ impl Junctions {
 
     /// Where on `lane` a car may go that comes `from` a track, if it is on the road already, and
     /// takes the lanes of `rest` after it. `kerb` is for buses and fire trucks
-    /// (`Track::open_to`), and a bus `halts` at the kerb where its route ends.
+    /// (`Track::open_to`), and a bus `halts` where its route ends, at the kerb or, if so told, at the
+    /// platform inside the road (ADR 0094).
     pub(crate) fn aim(
         &self,
         net: &RoadNetwork,
@@ -83,7 +84,7 @@ impl Junctions {
         lane: LaneId,
         rest: &[LaneId],
         kerb: bool,
-        halts: bool,
+        halts: Option<bool>,
     ) -> Aim {
         let open = net.open_tracks(lane, kerb);
         let mut at = lane;
@@ -95,8 +96,11 @@ impl Junctions {
         }
         let turn = next.map(|next| self.turn(at, next));
         let from = from.filter(|from| Self::goes_on(net, from.lane, lane));
-        if turn.is_none() && halts && (kerb || from.is_none()) {
-            return Aim::new(turn, 0..1);
+        if let (None, Some(inner)) = (turn, halts)
+            && (kerb || from.is_none())
+        {
+            let at = if inner { open.start } else { 0 };
+            return Aim::new(turn, at..at + 1);
         }
         if !net.is_parted(lane) || open.len() < 2 {
             return Aim::new(turn, open);
@@ -147,9 +151,27 @@ impl Junctions {
     #[inline(never)]
     fn aim_parted(&self, net: &RoadNetwork, agents: &Agents, agent: AgentId, next: LaneId) -> Aim {
         let a = agent as usize;
-        let (kerb, halts) = (agents.kerb[a], agents.halt[a].is_finite());
+        let (kerb, halts) = (agents.kerb[a], agents.halts(agent));
         let rest = &agents.path[a][agents.path_idx[a] as usize + 2..];
         self.aim(net, Some(agents.track(agent)), next, rest, kerb, halts)
+    }
+
+    /// Whether a bus on track `from` turns over tracks beside it where buses have a lane inside the
+    /// road. It has a green of its own for that (ADR 0094).
+    #[inline]
+    pub(super) fn turns_over(
+        &self,
+        net: &RoadNetwork,
+        from: Track,
+        next: LaneId,
+        kerb: bool,
+    ) -> bool {
+        kerb && net.has_inner_buses(from.lane)
+            && match self.turn(from.lane, next) {
+                Turn::Straight => false,
+                Turn::Right => from.index > 0,
+                Turn::Left => from.index + 1 < net.tracks(from.lane),
+            }
     }
 
     /// Whether a car on track `from` may turn into `next` from there. One whose route changed

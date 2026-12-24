@@ -112,6 +112,14 @@ pub enum Record {
         zone: Zone,
     },
     Crosswalk(Point),
+    /// A stop on a platform inside the road (ADR 0094).
+    Platform {
+        line: u32,
+        index: u32,
+        on: Point,
+        front: Point,
+        looping: bool,
+    },
 }
 
 impl Record {
@@ -121,7 +129,9 @@ impl Record {
             Self::Line { a, b } => vec![a, b],
             Self::Zone { .. } => Vec::new(),
             Self::Crosswalk(on) | Self::Via { on, .. } => vec![on],
-            Self::LoopStop { on, front, .. } | Self::Stop { on, front, .. } => vec![on, front],
+            Self::LoopStop { on, front, .. }
+            | Self::Platform { on, front, .. }
+            | Self::Stop { on, front, .. } => vec![on, front],
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
             | Self::Park { centre, front, .. }

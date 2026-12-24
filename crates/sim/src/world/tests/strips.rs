@@ -261,7 +261,8 @@ fn cars_do_not_drive_over_riders_on_bike_lanes_inside_the_road() {
         assert!(hits <= 5, "{main} {strips:?}: {hits}");
         assert_eq!(stuck, 0, "{main} {strips:?}");
         assert!(
-            trips > 10_000 && crossed > 30_000,
+            // Fewer are out on it at a time where a median keeps people to their side (ADR 0094).
+            trips > 10_000 && crossed > 20_000,
             "{main} {strips:?}: {trips} {crossed}"
         );
     }

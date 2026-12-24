@@ -47,7 +47,10 @@ impl World {
         if self.agents.state[a] != AgentState::Walking {
             return self.on_route(agent, at);
         }
-        if let Some(p) = self.sidewalk_pose(agent) {
+        if let Some(p) = self
+            .stroll_pose(agent)
+            .or_else(|| self.sidewalk_pose(agent))
+        {
             return p;
         }
         let [behind, u, v] = own(agent);

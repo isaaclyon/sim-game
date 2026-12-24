@@ -1,10 +1,10 @@
 //! Placing, removing and finding stops (ADR 0069).
 
+use super::platforms::{Berth, Spot};
 use super::route::{self, ON_ROAD};
 use super::{LineId, START_BUSES, STOP_COST, StopId, Task, Transit};
-use crate::frontage::Frontage;
 use crate::geometry::{Point, dist};
-use crate::road::{RoadId, RoadNetwork};
+use crate::road::RoadNetwork;
 use crate::world::World;
 
 /// A stop is set beside a road this close to the cursor, metres.
@@ -17,25 +17,25 @@ const PICK: f32 = 5.5;
 /// A stop this near the place its road has for it stays where it is, metres.
 const STAYS: f32 = 0.5;
 /// How far the kerb is from the middle of a street, metres.
-const KERB: f32 = 4.0;
+pub(super) const KERB: f32 = 4.0;
 /// The most stops a line can have.
 const MAX_STOPS: usize = 32;
 
 impl World {
-    /// Where a stop for `line` asked for at the point would stand, if it fits: the point on the
-    /// road beside it, facing it. `line` may be the next unused number.
-    pub(super) fn stop_spot(&self, line: LineId, x: f32, y: f32) -> Option<Frontage> {
+    /// Where a stop for `line` asked for at the point would stand, if it fits. `line` may be the
+    /// next unused number.
+    pub(super) fn stop_spot(&self, line: LineId, x: f32, y: f32) -> Option<Spot> {
         if !(x.is_finite() && y.is_finite() && x.abs() < 1e6 && y.abs() < 1e6) {
             return None;
         }
-        let (mut f, offset) = route::stand(&self.roads, (x, y), STOP_REACH)?;
-        (f.on, f.front) = route::place(&self.roads, f.road, offset, f.front);
-        self.stop_fits(line, f.on).then_some(f)
+        let (f, offset) = route::stand(&self.roads, (x, y), STOP_REACH)?;
+        let spot = Spot::new(&self.roads, (x, y), f, offset);
+        self.stop_fits(line, &spot).then_some(spot)
     }
 
     /// Whether `line` can have a new stop at the point: one could stand there, clear of others.
-    fn stop_fits(&self, line: LineId, on: Point) -> bool {
-        let t = &self.transit;
+    fn stop_fits(&self, line: LineId, spot: &Spot) -> bool {
+        let (t, on) = (&self.transit, spot.on);
         self.crosswalks.clear_stop(on)
             && self.stop_stands(&self.roads, line, on, &[])
             && self.active_stops().all(|s| {
@@ -45,6 +45,15 @@ impl World {
                     LINE_GAP
                 } else {
                     STOP_GAP
+                };
+                let (inner, platform) = (t.inner[s as usize], spot.berth == Berth::Platform);
+                let faces = t.fx[s as usize] * spot.front.0 + t.fy[s as usize] * spot.front.1;
+                // Platforms for the two ways may stand side by side, as may one and a kerb stop:
+                // buses of one lane do not hold up those of the other.
+                let gap = match (inner, platform) {
+                    (true, true) if faces < 0.0 => 0.0,
+                    _ if inner != platform && !t.via[s as usize] => gap.min(STOP_GAP),
+                    _ => gap,
                 };
                 dist(t.point(s), on) >= gap
             })
@@ -105,7 +114,10 @@ impl World {
         let Some(f) = self.stop_spot(line, x, y) else {
             return false;
         };
-        if !self.can_afford(STOP_COST) || !self.can_extend(line, f.on, false) {
+        if f.berth == Berth::Platform && self.walk_to(&f).is_empty() {
+            return false;
+        }
+        if !self.can_afford(STOP_COST) || !self.can_extend(line, f.on, f.lane(&self.roads), false) {
             return false;
         }
         self.treasury.balance -= STOP_COST;
@@ -118,7 +130,7 @@ impl World {
                 *timed = [0.0; 2];
             }
         }
-        self.add_stop(line, end, f.on, f.front, false);
+        self.add_stop(line, end, f.on, f.front, f.berth);
         if end == 0 {
             self.transit.looping[l] = start_loop;
         }
@@ -132,7 +144,7 @@ impl World {
         index: usize,
         on: Point,
         front: Point,
-        via: bool,
+        berth: Berth,
     ) {
         let t = &mut self.transit;
         if line as usize == t.lines.len() {
@@ -148,7 +160,8 @@ impl World {
         t.fy.push(front.1);
         t.line_of.push(line);
         t.active.push(true);
-        t.via.push(via);
+        t.via.push(berth == Berth::Via);
+        t.inner.push(berth == Berth::Platform);
         t.waiting.push(Vec::new());
         t.headed.push(0);
         let stops = &mut t.lines[line as usize];
@@ -186,10 +199,11 @@ impl World {
             if to.is_some_and(|(on, _)| dist(on, was) < STAYS) {
                 continue;
             }
+            let berth = t.berth(s);
             let index = (t.lines[line as usize].iter().position(|&o| o == s)).unwrap_or(0);
             self.remove_stop(s);
             if let Some((on, front)) = to {
-                self.add_stop(line, index, on, front, false);
+                self.add_stop(line, index, on, front, berth);
             }
         }
     }
@@ -263,6 +277,9 @@ impl World {
             self.agents.kerb[agent as usize] = true;
             if self.transit.buses[b].task != Task::Retired {
                 self.agents.halt[agent as usize] = self.agents.walk_end[agent as usize];
+                let stop = self.transit.buses[b].stop;
+                self.agents.inner[agent as usize] =
+                    self.transit.platform_of(&self.roads, stop).is_some();
             }
         }
         // A saved city was already up to date.
@@ -277,22 +294,19 @@ impl World {
 }
 
 impl Transit {
-    /// The point on the kerb where stop `s` stands.
+    pub(in crate::world) fn berth(&self, s: StopId) -> Berth {
+        match (self.via[s as usize], self.inner[s as usize]) {
+            (true, _) => Berth::Via,
+            (_, true) => Berth::Platform,
+            _ => Berth::Kerb,
+        }
+    }
+
+    /// The point on the kerb, or the edge of a platform, where stop `s` stands.
     pub(in crate::world) fn kerb(&self, roads: &RoadNetwork, s: StopId) -> Point {
         let i = s as usize;
-        let back = kerb_m(
-            roads,
-            self.at.get(i).copied().flatten().map(|(road, _)| road),
-        );
+        let back = self.edge_of(roads, s);
         (self.x[i] - self.fx[i] * back, self.y[i] - self.fy[i] * back)
-    }
-}
-
-/// How far the kerb of `road` is from its middle.
-pub(super) fn kerb_m(roads: &RoadNetwork, road: Option<RoadId>) -> f32 {
-    match road {
-        Some(r) => roads.road_class(r).half_m(),
-        None => KERB,
     }
 }
 

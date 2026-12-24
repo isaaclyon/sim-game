@@ -42,6 +42,7 @@ mod short_blocks;
 mod sites;
 mod snapshot;
 mod stats;
+mod strolls;
 mod taxes;
 mod tick;
 mod transit;
@@ -189,6 +190,9 @@ pub struct World {
     #[serde(skip)]
     blocks_version: Option<u32>,
     pub agents: Agents,
+    /// People on foot who keep to a side of the road. Saved after the world (ADR 0094).
+    #[serde(skip)]
+    strolls: strolls::Strolls,
     traffic: Traffic,
     pub junctions: Junctions,
     #[serde(skip)]
@@ -301,6 +305,7 @@ impl World {
             blocks: Blocks::default(),
             blocks_version: None,
             agents: Agents::default(),
+            strolls: Default::default(),
             traffic: Traffic::default(),
             junctions: Junctions::default(),
             pathfinder: Pathfinder::default(),
@@ -475,4 +480,4 @@ impl World {
 }
 
 #[cfg(test)]
-mod tests;
+pub(in crate::world) mod tests;

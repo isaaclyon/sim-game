@@ -55,6 +55,12 @@ fn saved_sessions_replay_to_their_expected_cities() {
             assert!(!s.enabled, "{name}: the log turns fires off");
         }
 
+        if name == "scripted-busway.cmdlog" {
+            // Four stops on platforms and two at the kerb, each on its own line (ADR 0094).
+            let stops = [0, 1].map(|line| loaded.line_info(line).map(|l| (l.stops, l.runs)));
+            assert_eq!(stops, [Some((4, true)), Some((2, true))], "{name}");
+        }
+
         if name == "scripted-solar-unzone-fires.cmdlog" {
             let p = &loaded.power;
             let solar = p.active_plants().map(|i| p.plant_kind[i as usize]);

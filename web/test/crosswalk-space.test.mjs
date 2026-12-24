@@ -45,8 +45,9 @@ test('the stripes cut each kind of divider and keep trees clear across two road 
     const segments = new Float32Array([0, 0, 60, 0, 16, 60, 0, 120, 2, 16]);
     const positions = buildDividers(segments, site).getAttribute('position');
     assert.ok(positions.count > 0);
+    // People walk over the low part of an island.
     for (let i = 0; i < positions.count; i++)
-      assert.ok(Math.abs(positions.getX(i) - 60) > STRIPES / 2);
+      if (positions.getY(i) > 0.15) assert.ok(Math.abs(positions.getX(i) - 60) > STRIPES / 2);
   }
   assert.ok(nearCrosswalk(site, 61, 0));
   assert.ok(!nearCrosswalk(site, 70, 0));

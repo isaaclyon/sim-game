@@ -417,3 +417,21 @@ fn two_lanes_each_way_before_avenues() {
     let copy = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(copy.state_hash(), w.state_hash());
 }
+
+/// Written by f2a597f on side-lanes, before stops inside roads and crossings in stages (ADR 0094): a
+/// boulevard with cars in its side lanes, a crosswalk, a bus line and people about.
+#[test]
+fn a_boulevard_before_crossings_had_stages() {
+    let mut w = World::load(include_bytes!("v29.city")).unwrap();
+    // Its crosswalk is cut at the median, and has a light for either side, which the hash counts.
+    assert_eq!(w.state_hash(), 58_060_010_092_546_567);
+    assert_eq!(w.crosswalk_snapshot().len(), 2 * 6);
+    let walks = w.stats().walks_completed;
+    advance(&mut w, 100);
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.state_hash(), w.state_hash());
+    advance(&mut w, 200);
+    advance(&mut loaded, 200);
+    assert_eq!(loaded.state_hash(), w.state_hash());
+    assert!(w.stats().walks_completed > walks && w.stats().despawned_stuck == 0);
+}

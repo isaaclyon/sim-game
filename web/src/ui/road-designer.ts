@@ -31,6 +31,8 @@ import {
 } from './design-edits';
 import {
   ADD_TIPS,
+  ADDS,
+  keyOf,
   pickedStrip,
   showTurns,
   startTile,
@@ -161,7 +163,7 @@ export class RoadDesigner {
           h(
             'div',
             { class: 'adds' },
-            ...adds([StripKind.Trees, StripKind.Median, StripKind.Barrier]),
+            ...adds([StripKind.Trees, StripKind.Median, StripKind.Barrier, StripKind.Platform]),
           ),
         ),
         h('div', { class: 'row' }, h('span', {}, 'Kind'), this.ranks, this.price),
@@ -228,9 +230,9 @@ export class RoadDesigner {
   key(e: KeyboardEvent): boolean {
     if (!this.isOpen) return false;
     const at = this.selected;
-    const add = Number(e.key) - 1;
+    const add = ADDS.find((kind) => String(keyOf(kind)) === e.key);
     if (e.key === 'Enter' && !(e.target as HTMLElement | null)?.closest?.('button')) this.keep();
-    else if (add >= 0 && add < StripKind.Sidewalk) this.add(add as StripKind);
+    else if (add !== undefined) this.add(add);
     else if (at === null) return false;
     else if (e.key === 'ArrowLeft') this.put(move(this.layout.strips, at, at - 1));
     else if (e.key === 'ArrowRight') this.put(move(this.layout.strips, at, at + 1));
@@ -340,7 +342,7 @@ export class RoadDesigner {
 
   private addButton(kind: StripKind) {
     const name = STRIP_NAMES[kind];
-    const tip = tooltip(name, ADD_TIPS[kind], String(kind + 1));
+    const tip = tooltip(name, ADD_TIPS[kind], String(keyOf(kind)));
     const b = h(
       'button',
       { type: 'button', id: `add-${name.toLowerCase()}`, 'data-tip': tip },

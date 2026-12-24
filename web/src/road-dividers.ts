@@ -12,16 +12,23 @@ const HEIGHT: Partial<Record<StripKind, number>> = {
   [StripKind.Trees]: 0.18,
   [StripKind.Median]: 0.18,
   [StripKind.Barrier]: 0.85,
+  [StripKind.Platform]: 0.18,
 };
+/** People wait on islands this wide, and cross on a part too low to trip over: over the paint. */
+const REFUGE = 1.2;
+const LOW = 0.13;
 /** Clear of the solid lines beside it. */
 const SLACK = 0.02;
 /** The kerb round a planted bed. */
 const KERB = 0.15;
+/** The pale edge of a platform. */
+const EDGE = 0.35;
 const TREE_STEP = 9;
 /** No tree this close to where its bed ends. */
 const TREE_CLEAR = 2;
 const BED = new THREE.Color(MARKINGS.bed);
 const STONE = new THREE.Color(MARKINGS.island);
+const PAVING = new THREE.Color(MARKINGS.platform);
 
 /** Blocks from `[ax, ay, bx, by, class]` per segment, facing out, with vertex colours. */
 export function buildDividers(segments: Float32Array, sites?: Float32Array): THREE.BufferGeometry {
@@ -50,8 +57,17 @@ export function buildDividers(segments: Float32Array, sites?: Float32Array): THR
       for (const s of lookOf(cls)?.strips ?? []) {
         if (!divides(s.kind)) continue;
         const [at, width] = [(s.left + s.right) / 2, s.left - s.right - 2 * SLACK];
+        const island = s.kind === StripKind.Median || s.kind === StripKind.Platform;
+        if (island && s.left - s.right >= REFUGE - 0.01) {
+          height = LOW;
+          solid(at, width, STONE, 'walked');
+        }
         height = HEIGHT[s.kind] ?? 0;
         solid(at, width, STONE, true);
+        if (s.kind === StripKind.Platform) {
+          height += 0.01;
+          solid(at, width - 2 * EDGE, PAVING, true);
+        }
         if (s.kind !== StripKind.Trees) continue;
         height += 0.03;
         solid(at, width - 2 * KERB, BED, true);

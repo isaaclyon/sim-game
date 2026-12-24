@@ -10,7 +10,16 @@ import {
 } from '../protocol-designs.ts';
 import { divides } from '../road-designs.ts';
 
-export const STRIP_NAMES = ['Car', 'Bus', 'Bike', 'Trees', 'Median', 'Barrier', 'Sidewalk'];
+export const STRIP_NAMES = [
+  'Car',
+  'Bus',
+  'Bike',
+  'Trees',
+  'Median',
+  'Barrier',
+  'Sidewalk',
+  'Platform',
+];
 const LANES: StripKind[] = [StripKind.Car, StripKind.Bus, StripKind.Bike];
 
 const lastIndex = (strips: Strip[], test: (s: Strip) => boolean) =>
@@ -22,6 +31,12 @@ export function placeFor(strips: Strip[], strip: Strip, at: number | null): numb
   const outward = (s: Strip) => LANES.indexOf(s.kind);
   const firstOn = strips.findIndex((s) => !divides(s.kind) && !s.back);
   const lastBack = lastIndex(strips, (s) => !divides(s.kind) && s.back);
+  if (strip.kind === StripKind.Platform) {
+    // To the right of the inner bus lane, seen the way its buses go.
+    const free = (i: number) => strips[i]?.kind !== StripKind.Platform;
+    if (strips[firstOn]?.kind === StripKind.Bus && free(firstOn + 1)) return firstOn + 1;
+    if (strips[lastBack]?.kind === StripKind.Bus && free(lastBack - 1)) return lastBack;
+  }
   if (divides(strip.kind)) {
     if (at !== null) return at + 1;
     return lastBack >= 0 ? lastBack + 1 : Math.max(firstOn, 0);
@@ -61,24 +76,26 @@ export function insert(strips: Strip[], strip: Strip, at: number | null): [Strip
   return [[...strips.slice(0, place), strip, ...strips.slice(place)], place];
 }
 
-/** Decimetres between the pavements of the widest road, as the sim has it. */
-const ROOM = 120;
+/** Decimetres between the pavements of a main road and of the widest road, as the sim has them. */
+const ROOM = [120, 260];
 /** And between the outer edges of its pavements. */
-const GROUND = 160;
+const GROUND = [160, 300];
 
-/** Takes what does not fit out of the widest strips, none below its `usual` width, so one more
+/** Takes what does not fit in a main road's ground, or the widest road's if that is too little, out of the widest strips, none below its `usual` width, so one more
  * strip needs no narrowing by hand. Sidewalks wider than the ground then left give way too. */
 export function makeRoom(strips: Strip[], usual: (kind: StripKind) => number, step: number) {
   const out = strips.map((s) => ({ ...s }));
   const taken = () => withoutWalks(out).reduce((sum, s) => sum + s.width, 0);
-  let over = taken() - ROOM;
+  const least = withoutWalks(out).reduce((sum, s) => sum + usual(s.kind), 0);
+  const size = least > ROOM[0] ? 1 : 0;
+  let over = taken() - ROOM[size];
   while (over > 0) {
     const roomy = withoutWalks(out).filter((s) => s.width - step >= usual(s.kind));
     if (!roomy.length) break;
     roomy.reduce((a, b) => (b.width > a.width ? b : a)).width -= step;
     over -= step;
   }
-  const left = Math.floor((GROUND - taken()) / 2 / step) * step;
+  const left = Math.floor((GROUND[size] - taken()) / 2 / step) * step;
   for (const s of out)
     if (s.kind === StripKind.Sidewalk) s.width = Math.max(Math.min(s.width, left), usual(s.kind));
   return out;
@@ -158,7 +175,7 @@ export function faultText({ fault, strip, width, room, reach, beyond }: DesignQu
     case Fault.BusAlone:
       return 'A bus lane needs a lane for cars going the same way';
     case Fault.BusInside:
-      return 'The bus lane must be outside the lane for cars';
+      return 'A bus lane is the outer lane, or the inner one with a platform beside it';
     case Fault.TwoBikeLanes:
       return 'One bike lane each way at most';
     case Fault.StripWidth:
@@ -169,6 +186,8 @@ export function faultText({ fault, strip, width, room, reach, beyond }: DesignQu
       return 'This town has as many road designs as it can keep';
     case Fault.WalkTooWide:
       return `The ${strip === 0 ? 'left' : 'right'} sidewalk ends ${metres(beyond)} m too far out: a road reaches ${metres(reach)} m to either side of its middle. Narrow it or a lane`;
+    case Fault.PlatformPlace:
+      return 'A platform belongs beside a bus lane in the middle of the road, on its right';
     case Fault.WalkPlace:
       return 'Sidewalks belong along both edges';
   }
@@ -202,7 +221,12 @@ export function noteLines({ notes }: DesignQuote): string[] {
       'Cars keep to their side of a divider until the next junction: right from the kerb side, left from the inner one',
     ],
     [Note.RightOverBuses, '− Cars that turn right cross the bus lane'],
-    [Note.Looks, 'Between the two directions, medians and barriers change only how the road looks'],
+    [
+      Note.Platforms,
+      '+ Buses in the middle pass the queues and stop at platforms. Each stop needs a crossing within 100 m',
+    ],
+    [Note.Stages, '+ People cross it in stages and wait on the islands, so each light is shorter'],
+    [Note.Walled, '− People cross it only at junctions and crosswalks'],
   ];
   return lines.filter(([bit]) => notes & bit).map(([, text]) => text);
 }

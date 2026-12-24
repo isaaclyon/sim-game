@@ -82,6 +82,9 @@ pub struct Agents {
     /// A bus or fire truck: it drives in bus lanes, and cars do not (ADR 0077). Derived.
     #[serde(skip)]
     pub kerb: Vec<bool>,
+    /// Whether a bus's next stop is on a platform inside the road (ADR 0094).
+    #[serde(skip)]
+    pub inner: Vec<bool>,
 }
 
 impl Agents {
@@ -128,6 +131,13 @@ impl Agents {
         [1, 2].map(|k| self.path[a].get(at + k).copied().unwrap_or(NO_LANE))
     }
 
+    /// Whether the bus or car `agent` stops beside its last lane, and if so whether at a platform
+    /// inside the road.
+    pub fn halts(&self, agent: AgentId) -> Option<bool> {
+        let a = agent as usize;
+        self.halt[a].is_finite().then(|| self.inner[a])
+    }
+
     /// The lanes driving `agent` takes after its current one, and after that.
     pub fn next_lanes(&self, agent: AgentId) -> [Option<LaneId>; 2] {
         let ahead = self.ahead[agent as usize];
@@ -158,6 +168,7 @@ impl Agents {
         self.came_track.push(0);
         self.walk_end.push(0.0);
         self.halt.push(f32::INFINITY);
+        self.inner.push(false);
         self.kerb.push(false);
         (self.state.len() - 1) as AgentId
     }

@@ -93,6 +93,9 @@
 .lanes.own .barrier {
   background: #c9c5ba;
 }
+.lanes.own .platform {
+  background: #e3cf9c;
+}
 .lanes.own .go::after {
   inset: 50% auto auto 32px;
   width: 14px;

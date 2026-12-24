@@ -12,6 +12,7 @@ fn layout(main: bool, strips: &str) -> Layout {
             't' => StripKind::Trees,
             'm' => StripKind::Median,
             's' => StripKind::Sidewalk,
+            'p' => StripKind::Platform,
             _ => StripKind::Barrier,
         };
         Strip {
@@ -219,4 +220,61 @@ fn wide_roads_reach_farther_and_the_ready_ones_can_be_built() {
         assert!(l.design(0).section().kerb_m() <= 15.0);
     }
     assert_eq!(Layout::ready()[0].1.design(0).section().kerb_m(), 13.6);
+}
+
+/// A platform stands to the right of an inner bus lane, and nowhere else (ADR 0094).
+#[test]
+fn a_platform_serves_the_innermost_lane() {
+    let fault = |strips: &str| layout(true, strips).check().map_err(|(f, _)| f);
+    assert_eq!(fault("C30 C30 p30 B32 b32 p30 c30 c30"), Ok(()));
+    assert_eq!(fault("C30 m10 b32 p20 c30"), Ok(()));
+    assert_eq!(fault("C30 c30 b32 p20 c30"), Err(Fault::PlatformPlace));
+    assert_eq!(fault("C30 p30 b32 c30"), Err(Fault::PlatformPlace));
+    assert_eq!(fault("C30 b32 m10 c30"), Err(Fault::BusAlone));
+    assert_eq!(fault("C30 b32 p30"), Err(Fault::BusAlone));
+    assert_eq!(fault("C30 c30 p30"), Err(Fault::PlatformPlace));
+
+    let l = layout(true, "C30 C30 p30 B32 b32 p30 c30 c30");
+    let net = road(RoadClass::Custom(l.design(0)));
+    for lane in [0, 1] {
+        assert_eq!(net.side(lane).platform(), Some([3.2, 6.2]));
+        assert_eq!(net.open_tracks(lane, false), 0..2);
+        assert_eq!(net.open_tracks(lane, true), 2..3);
+        assert!(net.is_parted(lane) && net.has_inner_buses(lane));
+    }
+    let one = road(RoadClass::Custom(
+        layout(true, "C30 m10 b32 p20 c30").design(0),
+    ));
+    assert!(one.has_inner_buses(0) && !one.has_inner_buses(1));
+}
+
+/// Medians and platforms wide enough to stand on part the way over a road.
+#[test]
+fn wide_islands_part_a_crossing_into_stages() {
+    let stages = |strips: &str| {
+        let over = layout(true, strips).way_over();
+        let all = over.stages.iter().map(|s| (s.lo, s.hi, s.tracks));
+        (all.collect::<Vec<_>>(), over.walled)
+    };
+    assert!(!stages("C30 c30").1);
+    assert_eq!(
+        stages("t10 C30 c30 t10"),
+        (vec![(-4.0, 4.0, [1, 1])], false)
+    );
+    assert_eq!(stages("C30 m10 c30"), (vec![(-3.5, 3.5, [1, 1])], true));
+    assert_eq!(
+        stages("C32 C32 m20 c32 c32"),
+        (vec![(-7.4, -1.0, [0, 3]), (1.0, 7.4, [3, 0])], true)
+    );
+    assert_eq!(
+        stages("C30 C30 p30 B32 b32 p30 c30 c30"),
+        (
+            vec![
+                (-12.2, -6.2, [0, 3]),
+                (-3.2, 3.2, [4, 4]),
+                (6.2, 12.2, [3, 0])
+            ],
+            true
+        )
+    );
 }

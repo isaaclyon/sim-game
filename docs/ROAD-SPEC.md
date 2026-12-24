@@ -144,6 +144,16 @@ than on a four-lane main road where the same shops stand.
 **Done when** people ride from a stop inside the road and back without walking through a car, a barrier or a lane without a
 crossing, and a busway carries buses past a jam that holds up the same line at the kerb.
 
+**For the owner:**
+- People keep to a side only on roads with something between their lanes. On every other road they walk as before, which keeps
+  those towns exactly as they were. Say if everyone should.
+- In older cities people stop walking through the barriers and medians they have. That is new behaviour on load, as with milestone 2.
+- Cars turning left from beside a busway cross the bus lanes at the junction and give way to buses. They have no lane or light of
+  their own yet; milestone 5 may give them one.
+- Two stops of one line, and of two lines, still may not stand right across the road from each other. On a busway they would look right
+  there; the rule is older than the busway.
+- 32 people fit on each metre of a platform's width. The number is a guess, and no test town filled one by itself.
+
 ## Milestone 5: turn lanes (F10)
 
 - **Automatic first.** Near a junction, a wide enough median gives way to a left-turn lane. The builder shows it.

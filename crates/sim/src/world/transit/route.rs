@@ -24,7 +24,10 @@ pub(super) const STOP_S: f32 = 7.0;
 pub(super) const ON_ROAD: f32 = 3.0;
 
 /// A stop with where it is on its road, and whether on the way back.
-type Call = ((StopId, (u32, f32)), bool);
+type Call = (PointOnRoad, bool);
+/// A stop, its road and the distance along it, and the only lane buses can call from if it stands
+/// on a platform inside the road (ADR 0094).
+type PointOnRoad = (StopId, (u32, f32), Option<LaneId>);
 
 /// One call at a stop on a line's round trip.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -173,6 +176,10 @@ fn route(net: &RoadNetwork, from: LaneId, to: &[LaneId]) -> Option<(Vec<LaneId>,
     None
 }
 
+fn serves(berth: Option<LaneId>, lane: LaneId) -> bool {
+    berth.is_none_or(|only| only == lane)
+}
+
 /// Where the stop at road offset `offset` is along `lane`.
 fn halt(net: &RoadNetwork, lane: LaneId, offset: f32) -> f32 {
     if lane.is_multiple_of(2) {
@@ -215,11 +222,7 @@ pub(super) fn place(net: &RoadNetwork, road: u32, offset: f32, front: Point) -> 
 
 /// The round trip over `stops`, each with its road and the distance along it. `None` for fewer
 /// than two, or if buses cannot get round.
-pub(super) fn round_trip(
-    net: &RoadNetwork,
-    stops: &[(StopId, (u32, f32))],
-    direct: bool,
-) -> Option<Loop> {
+pub(super) fn round_trip(net: &RoadNetwork, stops: &[PointOnRoad], direct: bool) -> Option<Loop> {
     if stops.len() < 2 {
         return None;
     }
@@ -229,11 +232,11 @@ pub(super) fn round_trip(
     let out = stops.iter().map(|&s| (s, false));
     let back = stops[1..stops.len() - 1].iter().rev().map(|&s| (s, true));
     let calls: Vec<_> = out.chain(back).collect();
-    let (road, _) = calls[0].0.1;
+    let (_, (road, _), berth) = calls[0].0;
     // Which side it starts on decides the rest: take the shorter round.
     [road * 2, road * 2 + 1]
         .into_iter()
-        .filter(|&l| net.drives(l))
+        .filter(|&l| net.drives(l) && serves(berth, l))
         .filter_map(|first| round_from(net, &calls, first))
         .min_by(|a, b| a.seconds.total_cmp(&b.seconds))
 }
@@ -241,7 +244,7 @@ pub(super) fn round_trip(
 fn round_from(net: &RoadNetwork, calls: &[Call], first: LaneId) -> Option<Loop> {
     let mut trip = Loop::default();
     let mut lane = first;
-    for (k, &((stop, (_, offset)), back)) in calls.iter().enumerate() {
+    for (k, &((stop, (_, offset), berth), back)) in calls.iter().enumerate() {
         let here = halt(net, lane, offset);
         trip.visits.push(Visit {
             stop,
@@ -250,11 +253,14 @@ fn round_from(net: &RoadNetwork, calls: &[Call], first: LaneId) -> Option<Loop> 
             halt: here,
             at: trip.seconds,
         });
-        let (_, (road, next)) = calls[(k + 1) % calls.len()].0;
-        let sides = [road * 2, road * 2 + 1];
+        let (_, (road, next), onto) = calls[(k + 1) % calls.len()].0;
+        let sides = match onto {
+            Some(lane) => [lane; 2],
+            None => [road * 2, road * 2 + 1],
+        };
         let last = k + 1 == calls.len();
         let to: &[LaneId] = if last { &[first] } else { &sides };
-        let (path, time) = leg(net, lane, here, to, next)?;
+        let (path, time) = leg(net, lane, here, to, next, berth.is_some() == onto.is_some())?;
         trip.seconds += time;
         lane = path[path.len() - 1];
         trip.legs.push(path);
@@ -264,17 +270,19 @@ fn round_from(net: &RoadNetwork, calls: &[Call], first: LaneId) -> Option<Loop> 
 
 /// Lane sequence and elapsed seconds, including dwell, from `here` to the next point.
 /// As in 0069, a stop-only line takes the first legal side. A guided loop asks about
-/// each direction separately so it can choose based on the cost of the whole round.
+/// each direction separately so it can choose based on the cost of the whole round. It can only go
+/// straight `along` the lane from one kerb stop to the next, or from platform to platform.
 fn leg(
     net: &RoadNetwork,
     lane: LaneId,
     here: f32,
     to: &[LaneId],
     next: f32,
+    along: bool,
 ) -> Option<(Vec<LaneId>, f32)> {
     let ahead = halt(net, lane, next) - here;
     let speed = |l| pace(net, l);
-    if to.contains(&lane) && ahead > 1.0 {
+    if along && to.contains(&lane) && ahead > 1.0 {
         return Some((vec![lane], ahead / speed(lane) + STOP_S));
     }
     let (path, time) = route(net, lane, to)?;
@@ -289,21 +297,22 @@ fn leg(
 /// Per leg, the four possible direction pairs. A via's dwell is constant across
 /// choices and removed after routing, when joining the legs either side of it.
 type Choices = [[Option<(Vec<LaneId>, f32)>; 2]; 2];
-type PointOnRoad = (StopId, (u32, f32));
 
 fn guided_round(net: &RoadNetwork, points: &[PointOnRoad]) -> Option<Loop> {
     // Both starting directions use the same searches. Never search a forbidden lane.
     let mut legs: Vec<Choices> = Vec::with_capacity(points.len());
-    for (k, &(_, (road, offset))) in points.iter().enumerate() {
-        let (_, (next, d)) = points[(k + 1) % points.len()];
+    for (k, &(_, (road, offset), berth)) in points.iter().enumerate() {
+        let (_, (next, d), onto) = points[(k + 1) % points.len()];
         legs.push(std::array::from_fn(|from| {
             std::array::from_fn(|to| {
                 let lane = 2 * road + from as u32;
                 let dest = 2 * next + to as u32;
-                if !net.drives(lane) || !net.drives(dest) {
+                let served = serves(berth, lane) && serves(onto, dest);
+                if !served || !net.drives(lane) || !net.drives(dest) {
                     return None;
                 }
-                leg(net, lane, halt(net, lane, offset), &[dest], d)
+                let along = berth.is_some() == onto.is_some();
+                leg(net, lane, halt(net, lane, offset), &[dest], d, along)
             })
         }));
     }
@@ -346,7 +355,7 @@ fn guided_round(net: &RoadNetwork, points: &[PointOnRoad]) -> Option<Loop> {
         to = from;
     }
     let mut trip = Loop::default();
-    for (&(stop, (_, offset)), (path, elapsed)) in points.iter().zip(chosen.into_iter().rev()) {
+    for (&(stop, (_, offset), _), (path, elapsed)) in points.iter().zip(chosen.into_iter().rev()) {
         let lane = path[0];
         trip.visits.push(Visit {
             stop,
@@ -384,9 +393,9 @@ impl Transit {
     }
 
     /// The stops of `line` that buses can stop at, with their places.
-    pub(super) fn standing(&self, line: &[StopId]) -> Vec<(StopId, (u32, f32))> {
+    pub(super) fn standing(&self, net: &RoadNetwork, line: &[StopId]) -> Vec<PointOnRoad> {
         (line.iter())
-            .filter_map(|&s| Some((s, self.at[s as usize]?)))
+            .filter_map(|&s| Some((s, self.at[s as usize]?, self.platform_of(net, s))))
             .collect()
     }
 }

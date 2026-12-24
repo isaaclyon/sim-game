@@ -179,6 +179,10 @@
   background: #c9c5ba;
   color: var(--ink);
 }
+.panel.designer .cross .kind-platform {
+  background: #e3cf9c;
+  color: var(--ink);
+}
 .panel.designer .cross .kind-barrier {
   background: repeating-linear-gradient(#f0ede5 0 22px, #8f8b82 22px 24px);
   font-size: 0;

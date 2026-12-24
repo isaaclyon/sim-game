@@ -43,9 +43,10 @@ export class TransitSender {
       const data = s?.stop_preview(line, x, y, via) ?? new Float32Array();
       const outline =
         there === undefined
-          ? data.slice(6, 6 + data[3])
+          ? data.slice(7, 7 + data[3])
           : (s?.bulldoze_preview(x, y) ?? new Float32Array());
-      const way = there === undefined ? data.slice(6 + data[3]) : new Float32Array();
+      const rest = there === undefined ? data.subarray(7 + data[3]) : new Float32Array();
+      const [way, walk] = [rest.slice(0, rest.length - data[6]), rest.slice(rest.length - data[6])];
       const ok = data[0] === 1 || there !== undefined;
       const affordable = data[1] === 1 || there !== undefined;
       this.post(
@@ -58,11 +59,13 @@ export class TransitSender {
           joins: there ?? null,
           closes,
           unreachable: data[2] === 1,
+          uncrossed: data[2] === 2,
           way,
+          walk,
           start: data[4],
           end: data[5],
         },
-        [outline.buffer, way.buffer],
+        [outline.buffer, way.buffer, walk.buffer],
       );
       return false;
     }

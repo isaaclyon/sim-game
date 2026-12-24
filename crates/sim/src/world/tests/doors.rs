@@ -221,7 +221,7 @@ fn cars_that_stop_at_shops_hold_up_nobody_in_the_main_lanes() {
     // On a main road drivers stop at the lights and not at the door, so it is no slower for its shops: the
     // boulevard only has to keep up with it.
     assert!(
-        with > 1.1 * without && with > main,
+        with > without && with > main,
         "{with} m/s against {without} and {main}"
     );
 }

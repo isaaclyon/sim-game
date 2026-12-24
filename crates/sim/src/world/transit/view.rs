@@ -1,6 +1,7 @@
 //! What the page draws and its cards say about buses (ADR 0069). Read-only.
 
-use super::stops::{kerb_m, stop_ring};
+use super::platforms::Berth;
+use super::stops::stop_ring;
 use super::{BUS_UPKEEP, LineId, STOP_COST, Task};
 use crate::agents::{AgentId, AgentState};
 use crate::citizen::CitizenId;
@@ -149,20 +150,27 @@ impl World {
         })
     }
 
-    /// `[ok, affordable, unreachable, outline floats, start and end floats of new leg]`,
-    /// closed outline, then the draft round trip. Both geometries are sampled `[x,y]`.
+    /// `[ok, affordable, why not, outline floats, start and end floats of new leg, floats of the
+    /// walk]`, closed outline, the draft round trip, then the walk from the kerb to a platform. All
+    /// are sampled `[x,y]`. Why not: 1 no bus route there and back, 2 no crossing near a platform.
     pub fn write_stop_preview(&self, line: LineId, x: f32, y: f32, via: bool, out: &mut Vec<f32>) {
         out.clear();
-        out.resize(6, 0.);
+        out.resize(7, 0.);
+        let mut walk = Vec::new();
         let on = if via {
-            self.via_spot(line, x, y).inspect(|&p| write_via(p, out))
+            (self.via_spot(line, x, y))
+                .inspect(|&p| write_via(p, out))
+                .map(|p| (p, None, true))
         } else {
             self.stop_spot(line, x, y).map(|f| {
-                push_ring(f.on, f.front, kerb_m(&self.roads, Some(f.road)), out);
-                f.on
+                push_ring(f.on, f.front, f.edge_m(&self.roads), out);
+                walk = self.walk_to(&f);
+                let near = f.berth != Berth::Platform || !walk.is_empty();
+                (f.on, f.lane(&self.roads), near)
             })
         };
-        let plan = on.and_then(|p| self.extension(line, p, via));
+        let crossed = on.is_none_or(|(.., near)| near);
+        let plan = on.and_then(|(p, lane, _)| self.extension(line, p, lane, via));
         let unreachable = on.is_some()
             && plan.is_none()
             && self
@@ -171,17 +179,23 @@ impl World {
                 .get(line as usize)
                 .is_some_and(|l| !l.is_empty());
         let affordable = via || self.can_afford(STOP_COST);
-        out[0] =
-            u8::from(on.is_some() && !unreachable && affordable && self.era >= crate::Era::Town)
-                as f32;
+        out[0] = u8::from(
+            on.is_some() && crossed && !unreachable && affordable && self.era >= crate::Era::Town,
+        ) as f32;
         out[1] = u8::from(affordable) as f32;
-        out[2] = u8::from(unreachable) as f32;
-        out[3] = (out.len() - 6) as f32;
+        out[2] = if crossed {
+            f32::from(u8::from(unreachable))
+        } else {
+            2.0
+        };
+        out[3] = (out.len() - 7) as f32;
         if let Some(trip) = plan {
             let (before, end) = self.write_trip(&trip, out);
             out[4] = before as f32;
             out[5] = end as f32;
         }
+        out[6] = 2.0 * walk.len() as f32;
+        out.extend(walk.iter().flat_map(|&(x, y)| [x, y]));
     }
 
     /// The line number a new bus line gets: one given up, or the next unused.
@@ -262,11 +276,10 @@ impl World {
             write_via(t.point(s), out);
             return true;
         }
-        let road = t.at[i].map(|(road, _)| road);
         push_ring(
             t.point(s),
             (t.fx[i], t.fy[i]),
-            kerb_m(&self.roads, road),
+            t.edge_of(&self.roads, s),
             out,
         );
         true

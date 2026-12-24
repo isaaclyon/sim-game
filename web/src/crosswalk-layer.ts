@@ -94,7 +94,13 @@ export class CrosswalkLayer {
       }
       if (i >= data.length) continue;
       if (!sameSite)
-        this.directions[i / 6] = approach(this.segments, data[i], data[i + 1], data[i + 2]);
+        this.directions[i / 6] = approach(
+          this.segments,
+          data[i],
+          data[i + 1],
+          data[i + 2],
+          data[i + 3],
+        );
       const model = createCrosswalk(
         data[i + 3],
         !!data[i + 4],

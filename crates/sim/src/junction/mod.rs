@@ -21,6 +21,7 @@ mod groups;
 mod movement;
 mod reserve;
 mod signal;
+mod stages;
 #[cfg(test)]
 mod tests;
 mod track;
@@ -28,6 +29,7 @@ mod walk;
 mod yielding;
 
 pub use curve::{Along, Curve, Way};
+pub use stages::Reach;
 pub use track::TRACK_PATIENCE_S;
 pub use yielding::{Leg, StepOff};
 
@@ -139,16 +141,20 @@ pub struct Junctions {
     /// out every tick before walkers move, not saved.
     #[serde(skip)]
     closing: Vec<bool>,
-    /// Per lane, whether someone is crossing the road it leaves the junction along, and which
-    /// lanes those are. Worked out as walkers move, before cars ask to cross, not saved.
+    /// Per lane, the tracks that someone is crossing where it starts and where it ends, one bit
+    /// each, and which lanes those are. Worked out as walkers move, before cars ask to cross,
+    /// not saved.
     #[serde(skip)]
-    on_foot: Vec<bool>,
+    on_foot: Vec<[u8; 2]>,
     #[serde(skip)]
     walked: Vec<LaneId>,
     /// The ways of riders from or onto a bike lane inside the road, by junction (`Leg::path`).
     /// Worked out with `walked`, not saved.
     #[serde(skip)]
     ridden: Vec<(NodeId, [f32; 2])>,
+    /// Whether any road has a bus lane inside it. Derived, not saved.
+    #[serde(skip)]
+    any_over: bool,
     /// Signalised nodes in id order.
     signals: Vec<NodeId>,
 }

@@ -8,6 +8,7 @@ use crate::road::RoadNetwork;
 use crate::snap::EXACT_EPS;
 use crate::world::World;
 use crate::world::fire::STATION_HALF;
+use crate::world::transit::Berth;
 
 /// A standing piece, by ID.
 #[derive(Clone, Copy)]
@@ -51,6 +52,7 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
         | Record::Crosswalk(_)
         | Record::Via { .. }
         | Record::LoopStop { .. }
+        | Record::Platform { .. }
         | Record::Stop { .. } => {
             return None;
         }
@@ -116,9 +118,9 @@ impl World {
                 }
                 Record::Crosswalk(p) => self.crosswalks.index(p).map(|_| Piece::Crosswalk(p)),
                 Record::Via { line, index, on } => self.via_like(line, index, on).map(Piece::Stop),
-                Record::LoopStop { line, on, .. } | Record::Stop { line, on, .. } => {
-                    self.stop_like(line, on).map(Piece::Stop)
-                }
+                Record::LoopStop { line, on, .. }
+                | Record::Platform { line, on, .. }
+                | Record::Stop { line, on, .. } => self.stop_like(line, on).map(Piece::Stop),
             };
             found.push(piece?);
         }
@@ -146,7 +148,9 @@ impl World {
                 (line as usize) < self.transit.lines.len()
                     && (with_roads || crate::world::transit::via_at(net, on).is_some())
             }
-            Record::LoopStop { line, on, .. } | Record::Stop { line, on, .. } => {
+            Record::LoopStop { line, on, .. }
+            | Record::Platform { line, on, .. }
+            | Record::Stop { line, on, .. } => {
                 with_roads || self.stop_stands(net, line, on, &stops)
             }
             Record::Plant { .. }
@@ -184,7 +188,7 @@ impl World {
             Record::Road(_) | Record::Zone { .. } => {}
             Record::Via { line, index, on } => {
                 if crate::world::transit::via_at(&self.roads, on).is_some() {
-                    self.add_stop(line, index as usize, on, (0., 0.), true);
+                    self.add_stop(line, index as usize, on, (0., 0.), Berth::Via);
                 }
             }
             Record::LoopStop {
@@ -200,8 +204,20 @@ impl World {
                 front,
             } => {
                 if self.stop_stands(&self.roads, line, on, &[]) {
-                    self.add_stop(line, index as usize, on, front, false);
+                    self.add_stop(line, index as usize, on, front, Berth::Kerb);
                     self.transit.looping[line as usize] = matches!(record, Record::LoopStop { .. });
+                }
+            }
+            Record::Platform {
+                line,
+                index,
+                on,
+                front,
+                looping,
+            } => {
+                if self.stop_stands(&self.roads, line, on, &[]) {
+                    self.add_stop(line, index as usize, on, front, Berth::Platform);
+                    self.transit.looping[line as usize] = looping;
                 }
             }
             Record::Line { a, b } => {

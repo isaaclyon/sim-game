@@ -73,6 +73,7 @@ impl World {
         self.agents.way = vec![Default::default(); n];
         self.agents.halt = vec![f32::INFINITY; n];
         self.agents.kerb = vec![false; n];
+        self.agents.inner = vec![false; n];
         let inner = |index: u8| (1..MAX_TRACKS as u8).contains(&index);
         for (lane, index, cars) in tracks.queues {
             let known = (lane as usize) < self.traffic.queues.len() && inner(index);

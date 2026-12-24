@@ -113,7 +113,9 @@ fn write_record(record: Record, out: &mut Vec<f32>) {
             y - 2.,
         ]),
         Record::Via { on, .. } => crate::world::transit::write_via(on, out),
-        Record::LoopStop { on, front, .. } | Record::Stop { on, front, .. } => {
+        Record::LoopStop { on, front, .. }
+        | Record::Platform { on, front, .. }
+        | Record::Stop { on, front, .. } => {
             crate::world::transit::write_stop_record(on, front, out);
         }
         Record::Line { a, b } => out.extend([a.0, a.1, b.0, b.1]),

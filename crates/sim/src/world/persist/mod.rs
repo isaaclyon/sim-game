@@ -37,7 +37,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 28 is laid out like 27; its road designs may have sidewalks, which older builds
 /// cannot read (ADR 0089).
 /// Version 29 says which of up to three inner tracks a car is on (ADR 0091).
-pub const SAVE_VERSION: u32 = 29;
+/// Version 30 adds stops inside roads, walks with sides, and crosswalks' further lights (ADR 0094).
+pub const SAVE_VERSION: u32 = 30;
+/// Ends with the crosswalks; people crossed any road in one go.
+const ONE_STAGE: u32 = 29;
 /// Every car past the kerb's track is on track 1. Dividers were only looks (ADR 0092).
 const TWO_TRACKS: u32 = 28;
 /// Never shipped: an early crosswalk preview built before home condition.
@@ -134,6 +137,8 @@ impl World {
             &self.designs,
             &self.buildings.care,
             &self.crosswalks,
+            // One tuple, since serde stops at 16 parts; the bytes are the same.
+            (&self.transit.inner, &self.strolls, self.stage_lights()),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
@@ -230,6 +235,13 @@ impl World {
         if version > CROSSWALK_PREVIEW {
             (world.crosswalks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        world.transit.inner = vec![false; world.transit.active.len()];
+        let mut lights = Vec::new();
+        if version > ONE_STAGE {
+            (world.transit.inner, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+            (world.strolls, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+            (lights, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -243,6 +255,9 @@ impl World {
         world.validate().map_err(SaveError::Invalid)?;
         world.roads.measure_mouths_loaded();
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
+        world
+            .restore_stage_lights(lights)
+            .map_err(SaveError::Invalid)?;
         world.validate_crosswalks().map_err(SaveError::Invalid)?;
         world.fit_shore();
         world.refit_schools();

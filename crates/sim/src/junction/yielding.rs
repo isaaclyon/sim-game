@@ -32,6 +32,8 @@ pub enum StepOff {
     Wait,
     /// It is their turn, once a car already on its way is past. No other may start.
     Next,
+    /// The light is against them.
+    Red,
 }
 
 /// Which roads someone crosses: all of them, or for a left turn those before or after the corner.
@@ -141,10 +143,10 @@ impl Junctions {
     /// Forgets who is in the way of cars, before walkers move.
     pub fn clear_arms(&mut self) {
         for lane in self.walked.drain(..) {
-            self.on_foot[lane as usize] = false;
+            self.on_foot[lane as usize] = [0; 2];
         }
         self.ridden.clear();
-        self.on_foot.resize(self.stop.len(), false);
+        self.on_foot.resize(self.stop.len(), [0; 2]);
     }
 
     /// Someone is on `leg`, or next to go: cars stay off the roads it crosses.
@@ -152,8 +154,12 @@ impl Junctions {
         let from = self.walked.len();
         let mut walked = std::mem::take(&mut self.walked);
         walked.extend(self.arms(net, leg));
-        for &lane in &walked[from..] {
-            self.on_foot[lane as usize] = true;
+        let to = walked.len();
+        for k in from..to {
+            let (out, into) = (walked[k], reverse(walked[k]));
+            self.on_foot[out as usize][0] = u8::MAX;
+            self.on_foot[into as usize][1] = u8::MAX;
+            walked.push(into);
         }
         self.walked = walked;
         if let Some(path) = leg.path {
@@ -215,7 +221,7 @@ impl Junctions {
 
     /// Whether a car going `over` a crossing has its turn before someone who has `waited`.
     #[allow(clippy::too_many_arguments)] // As `step_off`.
-    fn car_first(
+    pub(super) fn car_first(
         &self,
         net: &RoadNetwork,
         traffic: &Traffic,
@@ -271,15 +277,18 @@ impl Junctions {
     pub(super) fn yield_to_walkers(
         &self,
         net: &RoadNetwork,
-        from: LaneId,
-        to: LaneId,
+        from: Track,
+        to: Track,
     ) -> Option<Verdict> {
-        let on = |arm: LaneId| self.on_foot.get(arm as usize) == Some(&true);
-        if !on(reverse(from)) && !on(to) {
+        let on = |track: Track, end: usize| {
+            let feet = self.on_foot.get(track.lane as usize);
+            feet.is_some_and(|f| f[end] & 1 << track.index != 0)
+        };
+        if !on(from, 1) && !on(to, 0) {
             return None;
         }
-        let node = net.lane_to[from as usize];
-        Some(self.give_way(node, from, to))
+        let node = net.lane_to[from.lane as usize];
+        Some(self.give_way(node, from.lane, to.lane))
     }
 
     /// At a light they are soon gone, and turning left has a light of its own to wait for.

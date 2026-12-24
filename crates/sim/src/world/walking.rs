@@ -137,15 +137,19 @@ impl World {
         agents.dest[a] = to.0;
         agents.stuck_ticks[a] = 0;
         agents.cleared[a] = false;
-        agents.state[a] = AgentState::Walking;
+        let was = std::mem::replace(&mut agents.state[a], AgentState::Walking);
         if ride.is_none() {
-            self.plan_sides(
+            let reached = self.plan_sides(
                 agent,
                 origin,
                 dest,
                 off_at,
                 self.transit.ride(c).map(|r| r.from),
             );
+            if !reached {
+                self.agents.state[a] = was;
+                return false;
+            }
         } else {
             self.bike_entry(agent);
             // From a door past the stop line they too wait their turn to cross the cars' way.
@@ -218,7 +222,9 @@ impl World {
         for k in 0..self.walking.len() {
             let agent = self.walking[k];
             if !self.step_walker(agent) {
-                self.take_crossing(agent);
+                if !self.strolls.contains_key(&agent) {
+                    self.take_crossing(agent);
+                }
             } else {
                 let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
                 self.forget_walk(agent);
@@ -288,6 +294,9 @@ impl World {
     /// Whether `agent` is out on a road, not at a corner.
     #[cfg(test)]
     pub(super) fn on_the_road(&self, agent: AgentId) -> bool {
+        if self.strolls.contains_key(&agent) {
+            return self.strolls_on_road(agent);
+        }
         self.crossing_of(agent)
             .is_some_and(|leg| self.junctions.crosses(&self.roads, leg))
     }
@@ -311,8 +320,11 @@ impl World {
     pub(super) fn mark_crossings(&mut self) {
         self.junctions.clear_walkers();
         for k in 0..self.walking.len() {
-            self.mark_crossing(self.walking[k]);
+            if !self.strolls.contains_key(&self.walking[k]) {
+                self.mark_crossing(self.walking[k]);
+            }
         }
+        self.mark_strolls();
     }
 
     /// One tick of walking; true when `agent` reaches the end of its walk. A walker reaching
@@ -327,6 +339,9 @@ impl World {
             0.0
         };
         let speed = self.own_speed(c, self.agents.lane[a]);
+        if self.strolls.contains_key(&agent) {
+            return self.step_stroll(agent, speed);
+        }
         if self.midblock(agent, speed, self.citizens.bike_out[c as usize]) {
             return false;
         }
@@ -353,6 +368,15 @@ impl World {
             let onto = self.agents.path[a][next];
             let way = self.agents.way[a];
             let end = way.end.min(self.roads.lane_len[lane as usize]);
+            if pos > stop
+                && before <= line
+                && self.any_walled()
+                && !self.citizens.bike_out[c as usize]
+                && self.starts_stroll(agent)
+            {
+                self.agents.pos[a] = line;
+                return false;
+            }
             if pos > stop {
                 let lights = self.junctions.crossings(&self.roads, lane, onto);
                 // At the kerb, then on the corner half way round a left turn.

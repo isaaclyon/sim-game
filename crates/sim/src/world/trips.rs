@@ -245,8 +245,8 @@ impl World {
                 return !self.join_at_door(agent, at);
             }
             let a = agent as usize;
-            let (path, halts) = (&self.agents.path[a], self.agents.halt[a].is_finite());
-            // A bus may start before its stop, and halts at the kerb (ADR 0069).
+            let (path, halts) = (&self.agents.path[a], self.agents.halts(agent));
+            // A bus may start before its stop, and halts beside it (ADR 0069).
             let (net, kerb) = (&self.roads, self.agents.kerb[a]);
             let aim = (self.junctions).aim(net, None, path[0], &path[1..], kerb, halts);
             let want = Junctions::wanted_track(net, &self.traffic, path[0], &aim, None);

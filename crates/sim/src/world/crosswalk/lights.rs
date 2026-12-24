@@ -1,4 +1,5 @@
 use super::*;
+use crate::road::{LaneId, Stage};
 use crate::traffic::{SPACING, Track};
 
 /// Seconds: minimum car green, button latency and the window to leave the kerb.
@@ -10,7 +11,7 @@ const LINE: f32 = 6.;
 pub(super) const BIKE_LINE: f32 = 4.;
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Light {
+pub(in crate::world) struct Light {
     age: f32,
     call: Option<f32>,
     red: bool,
@@ -59,61 +60,101 @@ impl Light {
 }
 impl World {
     pub(in crate::world) fn tick_crosswalks(&mut self) {
-        if self.crosswalks.sites.is_empty() {
-            return;
-        }
         for i in 0..self.crosswalks.sites.len() {
-            let s = &self.crosswalks.sites[i];
-            let road = s.road;
-            let (lo, hi) = (2 * road, 2 * road + 1);
-            let at = [s.at, self.along(hi, s.at)];
-            let draining = s.light.red && s.light.elapsed.is_none();
-            let mut clear = draining;
-            for (lane, centre) in [(lo, at[0]), (hi, at[1])] {
-                if !clear {
-                    break;
+            let lane = 2 * self.crosswalks.sites[i].road;
+            if self.has_islands(lane) {
+                for (k, stage) in self.stages(lane).into_iter().enumerate() {
+                    self.tick_stage(i, k, stage);
                 }
-                let within = |a: u32| {
-                    let p = self.agents.pos[a as usize];
-                    p > centre - LINE && p < centre + LINE
-                };
-                if self.traffic.cars(lane).any(within)
-                    || self.walking.iter().any(|&a| {
-                        self.agents.lane[a as usize] == lane
-                            && self.agents.citizen[a as usize]
-                                .is_some_and(|c| self.citizens.bike_out[c as usize])
-                            && self.agents.pos[a as usize] > centre - BIKE_LINE
-                            && self.agents.pos[a as usize] < centre + BIKE_LINE
-                    })
-                {
-                    clear = false
-                }
+            } else {
+                let half = self.roads.lane_class(lane).half_m();
+                self.tick_stage(i, 0, Stage::whole(half));
             }
-            let occupied = s.light.elapsed.is_some() && self.occupied(s.on);
-            let light = &mut self.crosswalks.sites[i].light;
-            light.step(
-                self.cfg.dt,
-                clear,
-                occupied,
-                2. * self.roads.road_class(road).kerb(),
-            );
-            for (lane, centre) in [(lo, at[0]), (hi, at[1])] {
-                for track in Track::of(&self.roads, lane) {
-                    let mut ahead = f32::INFINITY;
-                    for j in 0..self.traffic.queue(track).len() {
-                        let agent = self.traffic.queue(track)[j];
-                        let pos = self.agents.pos[agent as usize];
-                        // Keep the box clear on green too: there must be a whole space beyond it.
-                        let blocked = ahead < centre + LINE + SPACING;
-                        // A siren can go through the draining red, not through people.
-                        let emergency = self.fire.is_truck(agent) && light.elapsed.is_none();
-                        if pos <= centre - LINE && (blocked || !light.green() && !emergency) {
-                            self.traffic.stop_at(track, agent, centre - LINE);
-                        }
-                        ahead = pos;
+        }
+    }
+
+    /// The light over one stage of site `i`: the tracks it covers and nobody else.
+    fn tick_stage(&mut self, i: usize, k: usize, stage: Stage) {
+        let s = &self.crosswalks.sites[i];
+        let (road, on) = (s.road, s.on);
+        let whole = stage.tracks == [u8::MAX; 2];
+        let (lo, hi) = (2 * road, 2 * road + 1);
+        let sides = [
+            (lo, s.at, stage.tracks[0]),
+            (hi, self.along(hi, s.at), stage.tracks[1]),
+        ];
+        let Some(light) = s.lights().nth(k) else {
+            return;
+        };
+        let draining = light.red && light.elapsed.is_none();
+        let clear = draining
+            && sides.iter().all(|&(lane, centre, tracks)| {
+                let within = |&a: &u32| (self.agents.pos[a as usize] - centre).abs() < LINE;
+                let on = |t: &Track| tracks & 1 << t.index != 0;
+                let cars = Track::of(&self.roads, lane).filter(on);
+                let rides = |a: &u32| {
+                    let a = *a as usize;
+                    self.agents.lane[a] == lane
+                        && (self.agents.pos[a] - centre).abs() < BIKE_LINE
+                        && self.agents.citizen[a]
+                            .is_some_and(|c| self.citizens.bike_out[c as usize])
+                };
+                let bikes = whole || self.rides_over(lane, stage);
+                !(cars.into_iter()).any(|t| self.traffic.queue(t).iter().any(within))
+                    && !(bikes && self.walking.iter().any(rides))
+            });
+        let waits = light.elapsed.is_some();
+        let occupied = waits && (whole && self.occupied(on) || self.strolls_over(on, k));
+        let width = if whole {
+            2. * self.roads.road_class(road).kerb()
+        } else {
+            stage.hi - stage.lo
+        };
+        let dt = self.cfg.dt;
+        let light = self.crosswalks.sites[i].light_mut(k).expect("found above");
+        light.step(dt, clear, occupied, width);
+        let (green, walking) = (light.green(), light.elapsed.is_some());
+        for (lane, centre, tracks) in sides {
+            for track in Track::of(&self.roads, lane) {
+                if tracks & 1 << track.index == 0 {
+                    continue;
+                }
+                let mut ahead = f32::INFINITY;
+                for j in 0..self.traffic.queue(track).len() {
+                    let agent = self.traffic.queue(track)[j];
+                    let pos = self.agents.pos[agent as usize];
+                    // Keep the box clear on green too: there must be a whole space beyond it.
+                    let blocked = ahead < centre + LINE + SPACING;
+                    // A siren can go through the draining red, not through people.
+                    let emergency = self.fire.is_truck(agent) && !walking;
+                    if pos <= centre - LINE && (blocked || !green && !emergency) {
+                        self.traffic.stop_at(track, agent, centre - LINE);
                     }
+                    ahead = pos;
                 }
             }
         }
+    }
+
+    /// Whether riders on `lane` pass over `stage`, given along the road's lane `2k`.
+    fn rides_over(&self, lane: LaneId, stage: Stage) -> bool {
+        let stage = if lane.is_multiple_of(2) {
+            stage
+        } else {
+            stage.turned()
+        };
+        let at = self.roads.side(lane).rider_m();
+        stage.lo <= at && at <= stage.hi
+    }
+
+    /// Whether the light of `site` that riders on `lane` go by is green.
+    pub(super) fn green_for_bikes(&self, site: &Site, lane: LaneId) -> bool {
+        if site.more.is_empty() {
+            return site.light.green();
+        }
+        let stages = self.stages(site.road * 2).into_iter().zip(site.lights());
+        (stages.into_iter())
+            .filter(|&(stage, _)| self.rides_over(lane, stage))
+            .all(|(_, light)| light.green())
     }
 }
