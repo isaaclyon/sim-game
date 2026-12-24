@@ -17,7 +17,7 @@ A design could have a barrier between two lanes going the same way, and cars dro
 - **A vehicle changes groups only at a junction.** Tracks were already kept between junctions, so a car picks its group as it
   enters the road, by its turn at the far end: right from the group nearest the kerb that cars may use, left and round
   from the innermost, straight on from any. `Junctions::aim` is the one place that decides it. Where two roads with the same
-  number of groups simply meet, the group is kept and the turn looked for past the joint.
+  tracks in the same groups simply meet, the group is kept and the turn looked for past the joint.
 - **Cars turn right over a bus lane that is a group of its own**, as nothing else would let them turn right.
 - **A car whose group is full ahead takes the other one if it is clear**, leaves by a turn allowed there and goes round to
   its old route. Without this, a town with far too much traffic lost 11 to 23 cars a day to its dividers; with it, none.
@@ -26,7 +26,10 @@ A design could have a barrier between two lanes going the same way, and cars dro
 
 ## Consequences
 
-- Cities without a divided road behave as before, to the last bit of the state hash.
+- Cities whose roads are no wider than a main road and have no such divider behave as before, to the last bit of the state
+  hash, but for one thing: a bus about to stop on the next road waits for its kerb track and never takes the inner one.
+- On wider roads, divided or not, a queue behind a wide junction ends clear of it (ADR 0091).
+- Where two divided roads simply meet, a car whose group is full waits for it, as any car does at such a joint.
 - The road designer draws the turns of each group on its lanes; the sim answers them with the price (`Layout::turns`).
 - People still step from the sidewalk to a door on either side, past any divider. That ends when walkers get a side
   (milestone 4).

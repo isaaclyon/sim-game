@@ -67,24 +67,25 @@ impl World {
         let Some(aim) = junctions.aim_of(roads, &self.agents, agent) else {
             return false;
         };
-        let mut others =
-            Track::open_to(roads, next, false).filter(|t| !aim.open.contains(&t.index));
-        let clear = |t: &Track| junctions.exit_clear(roads, &self.traffic, &self.agents, *t);
-        let Some(other) = others.find(clear) else {
-            return false;
+        let blocked = Blocked {
+            came: next,
+            route,
+            waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
         };
-        let Some(j) = self.pathfinder.rejoin(
-            roads,
-            &self.lane_delay,
-            &Blocked {
-                came: next,
-                route,
-                waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
-            },
-            |first| first != next ^ 1 && junctions.may_turn(roads, other, first, false),
-            DETOUR_MAX_NODES,
-            &mut self.detour,
-        ) else {
+        let mut others = Track::open_to(roads, next, false)
+            .filter(|t| !aim.open.contains(&t.index))
+            .filter(|&t| junctions.exit_clear(roads, &self.traffic, &self.agents, t));
+        let (pathfinder, detour) = (&mut self.pathfinder, &mut self.detour);
+        let Some(j) = others.find_map(|other| {
+            pathfinder.rejoin(
+                roads,
+                &self.lane_delay,
+                &blocked,
+                |first| first != next ^ 1 && junctions.may_turn(roads, other, first, false),
+                DETOUR_MAX_NODES,
+                detour,
+            )
+        }) else {
             return false;
         };
         self.detour.extend_from_slice(&route[j + 1..]);

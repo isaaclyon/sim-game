@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use super::{Junctions, Turn, reverse};
 use crate::agents::{AgentId, Agents};
-use crate::road::{LaneId, RoadNetwork};
+use crate::road::{LaneId, RoadNetwork, Side};
 use crate::traffic::{Track, Traffic};
 
 /// What a car looks for on the lane it enters.
@@ -34,6 +34,12 @@ fn beside(net: &RoadNetwork, lane: LaneId, open: Range<u8>, like: u8) -> Range<u
     first..last + 1
 }
 
+/// Whether the same tracks stand together on both.
+fn same_groups(a: &Side, b: &Side) -> bool {
+    let (a, b) = (a.tracks().iter(), b.tracks().iter());
+    a.map(|t| t.group).eq(b.map(|t| t.group))
+}
+
 impl Junctions {
     /// Whether `next` is the same road going on past a place where nothing else meets it, with
     /// the same dividers: a car cannot change groups there.
@@ -42,7 +48,7 @@ impl Junctions {
             && net.is_parted(next)
             && next != reverse(lane)
             && net.out_lanes(net.lane_to[lane as usize]).len() == 2
-            && net.side(lane).groups() == net.side(next).groups()
+            && same_groups(net.side(lane), net.side(next))
     }
 
     /// Where on `lane` a car may go that comes `from` a track, if it is on the road already, and
