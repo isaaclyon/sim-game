@@ -154,12 +154,27 @@ fn a_bike_lane_between_car_lanes_does_not_slow_cars_at_joints() {
     };
     let (kerb, between) = (speeds(AT_KERB), speeds(BETWEEN));
     for way in 0..2 {
-        // With the right of way of a junction it was 19 and 27% slower.
+        // 14 and 23% slower while cars that end a trip where two roads meet stopped there first.
         assert!(
             between[way] > 0.95 * kerb[way],
             "{between:?} m/s, {kerb:?} with the lane at the kerb"
         );
     }
+}
+
+/// Where cars may change track over the riders' lane at every bend, many at once.
+#[test]
+fn a_busy_town_with_bike_lanes_between_car_lanes_does_not_jam_at_its_bends() {
+    let mut w = cycling::town_on(bent(), 3, |_| RoadClass::Street);
+    let class = define(&mut w, true, BETWEEN);
+    mix(&mut w, &[class]);
+    w.spawn_agents(1_000);
+    for _ in 0..20_000 {
+        w.tick();
+    }
+    // About 5,800, and 4,300 at most with a junction's right of way between cars (six towns).
+    let trips = w.stats().trips_completed;
+    assert!(trips > 5_000, "{trips}");
 }
 
 /// Through a junction, onto a road that bears left by anything from a slight bend to a turn.
@@ -233,9 +248,6 @@ fn riders_keep_their_lane_round_a_bend() {
             let (now, people) = crossings::overlaps(&w);
             hits += now;
             near += people;
-        }
-        if near > 0 {
-            continue;
         }
         assert!(hits <= 5 && near > 10_000, "{strips:?}: {hits} of {near}");
     }

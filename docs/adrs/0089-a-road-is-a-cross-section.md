@@ -44,7 +44,8 @@ junction to junction, and walkers have no side of the road.
 - **Riders keep such a lane all the way round a bend.** Where two roads simply meet and some car's way crosses the riders', because
   the bike lane lies elsewhere on the next road or cars can change track over it, cars that cross the bike
   lane and riders wait for each other there. Everyone else drives on. Cars mind other cars as at any joint, that is not
-  at all: with a junction's right of way between them a busy road was 10 to 27% slower, and irregular towns jammed.
+  at all: with a junction's right of way between them, towns full of such bends made about a third fewer trips with
+  1,000 cars and jammed with 1,500.
 - **A sidewalk is a strip**, 2 to 6 m, one at each end or none at all. Without them the road has the usual 2 m
   on both sides. People spread over a wider one. It does not make them faster yet.
 - **The limits stay**: 12 m between the sidewalks, two lanes each way. The road's ground is the same on both sides and set by
