@@ -7,6 +7,12 @@ edition = "2024"
 version = "0.0.1"
 publish = false
 
+# Tests run whole towns for days. Unoptimised, they kept every core busy for over ten minutes.
+# Checks for overflow and debug assertions stay on.
+[profile.dev]
+opt-level = 2
+debug = "line-tables-only"
+
 [profile.release]
 codegen-units = 1
 lto = "thin"
