@@ -3,9 +3,12 @@
 What the finished road builder does and the order it is built in. The model behind it is
 [ADR 0089](adrs/0089-a-road-is-a-cross-section.md). What comes first is in the [roadmap](ROADMAP.md), M4.8.
 
-Status: draft for the owner. Milestones 0, 1 ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)), 2
-([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)) and 3 ([ADR 0093](adrs/0093-side-lanes-and-doors.md)) are in the
-game; nothing after them is built.
+Status: draft for the owner. Milestones 0 to 6 are in the game and wait for the owner's playtest: 1
+([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)), 2 ([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)),
+3 ([ADR 0093](adrs/0093-side-lanes-and-doors.md)), 4 ([ADR 0094](adrs/0094-crossings-in-stages-and-platforms.md)),
+5 ([ADR 0095](adrs/0095-turn-lanes-in-the-median.md)) and 6
+([ADR 0096](adrs/0096-crowds-slow-people-and-every-road-of-a-design-changes-at-once.md)). What each left open for the owner is
+at its end. Milestone 7 is not begun.
 
 **Keep going (owner, 2026-12-23).** Build milestones 1 to 6 one after another without waiting for the owner, who gives feedback
 once, at the end. Stop before milestone 7: freeways wait for the owner's word.
@@ -27,11 +30,11 @@ middle of the road can be reached on foot. The same engine later carries freeway
 | F5 | Junctions that fit | Sized from the roads that meet, with stop lines, crossings and turns in the right places | 1, built |
 | F6 | Working barriers | Vehicles never cross one. They choose their side at a junction | 2, built |
 | F7 | Side lanes | Barriered lanes for local traffic, where cars stop at the door | 3, built |
-| F8 | Crossings in stages | Walkers wait on a median halfway over | 4 |
-| F9 | Bus stops inside the road | A platform beside an inner bus lane, reached from the nearest crossing | 4 |
-| F10 | Turn lanes | Automatic first, then chosen in the builder, with bike lanes beside them | 5 |
-| F11 | Busy sidewalks | Crowds slow people down, and width fixes it | 6 |
-| F12 | Updating built roads | A paid change of every road that uses a design | 6 |
+| F8 | Crossings in stages | Walkers wait on a median halfway over | 4, built |
+| F9 | Bus stops inside the road | A platform beside an inner bus lane, reached from the nearest crossing | 4, built |
+| F10 | Turn lanes | Automatic first, then chosen in the builder, with bike lanes beside them | 5, built |
+| F11 | Busy sidewalks | Crowds slow people down, and width fixes it | 6, built |
+| F12 | Updating built roads | A paid change of every road that uses a design | 6, built |
 | F13 | Freeways | No lots or walkers, ramps, merging, lane changes, roads that pass over others | 7 |
 
 ## Rules for every milestone
@@ -189,6 +192,17 @@ junction behind it.
 
 **Done when** widening the busiest sidewalk in a dense town makes walks along it measurably faster, and small towns keep their
 trip times within the spread of three seeds.
+
+**For the owner:**
+- **Widening a built-up street clears it.** Buildings stand right at the sidewalk, so changing every street of a dense test town by 1.6 m
+  took 194 buildings and most of its people. The sign says how many go, and that undo does not bring them back. Say if buildings
+  should give up a strip of their lot instead of being demolished.
+- A road counts as wide as its wider side, so a street that is widened on one side only takes the buildings on both.
+- On the busiest sidewalk of a dense town people walked at 74% of their own speed; with 3 m sidewalks at 88%, with 4 m at 98%. Three small
+  towns did not change at all. A small town with dense zones can lose up to 0.3% of its walking time. The numbers behind the slowdown are guesses.
+- The button also works from the ready streets and main roads, so all streets can change at once.
+- People choose how to travel by the crowd at both doors, not along the whole way.
+- The sign about a crowded sidewalk starts counting afresh when a city is opened.
 
 ## Milestone 7: freeways (F13)
 

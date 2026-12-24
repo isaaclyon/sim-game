@@ -286,3 +286,25 @@
   width: auto;
   margin: 0;
 }
+
+/* Asks before every road of one design changes (ADR 0096), clear of the roads it is about. */
+.panel.refit {
+  left: 20px;
+  bottom: 120px;
+  width: 340px;
+}
+.refit .kept {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.refit .actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 15px;
+}
+.panel.refit .actions .primary {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}

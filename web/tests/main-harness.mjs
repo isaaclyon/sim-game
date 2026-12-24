@@ -320,10 +320,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     ground = {
       setPollution: (cells, layout, mood) =>
         previews.push({ type: 'pollution', cells, layout, mood }),
-      setTraffic: (segments) => previews.push({ type: 'traffic', segments }),
-      setServices: (lots) => previews.push({ type: 'services', lots }),
-      setTaxes: () => {},
-      schools: { set: () => {} },
+      receive: (msg) => previews.push(msg),
     };
   }
   const context = createContext({

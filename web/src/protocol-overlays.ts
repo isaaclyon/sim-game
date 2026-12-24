@@ -3,6 +3,8 @@
 
 /** Floats per rendered segment in `traffic.segments`. */
 export const TRAFFIC_STRIDE = 7;
+/** Floats per rendered segment in `sidewalks.segments`. */
+export const SIDEWALK_STRIDE = 8;
 
 /** Bits of a building's `gaps` in `services.lots`. */
 export const Gap = {
@@ -30,6 +32,13 @@ export type OverlayMessage =
    * real second while running; start, edits and pause send at once.
    */
   | { type: 'traffic'; segments: Float32Array }
+  /**
+   * Busy sidewalks (ADR 0096): `segments` is `[ax, ay, bx, by, class, road, left, right]` per
+   * rendered segment of each road with people on its sidewalks (`SIDEWALK_STRIDE`): how much
+   * slower they walk for the crowd on its left and its right, 0 = not at all, 1 = the slowest,
+   * -1 = nobody there. Sent with `traffic`.
+   */
+  | { type: 'sidewalks'; segments: Float32Array }
   /**
    * `lots` is `[gaps, n, x0, y0, …]` per standing building: its `Gap` bits, then its lot's
    * outline point count and points. Sent whole when power, water, fire, lots, buildings or

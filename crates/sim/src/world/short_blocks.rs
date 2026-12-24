@@ -13,6 +13,13 @@ use crate::snap::{self, Plan};
 /// The ground of the roads in `net` that an edit of `old` left too short. One that was already, and
 /// is as long and as wide as it was, with junctions no larger, does not stop an edit elsewhere.
 pub(super) fn after(old: &RoadNetwork, net: &mut RoadNetwork) -> Vec<Vec<Point>> {
+    (short_after(old, net).into_iter())
+        .map(|r| outline(net, r))
+        .collect()
+}
+
+/// Those roads.
+pub(super) fn short_after(old: &RoadNetwork, net: &mut RoadNetwork) -> Vec<RoadId> {
     net.rebuild_adjacency();
     let same = |r: RoadId| {
         let l = 2 * r as usize;
@@ -25,15 +32,15 @@ pub(super) fn after(old: &RoadNetwork, net: &mut RoadNetwork) -> Vec<Vec<Point>>
                 .into_iter()
                 .all(|l| net.junction_room(l) <= old.junction_room(l))
     };
-    (net.active_roads()
-        .filter(|&r| net.is_cramped(r) && !same(r)))
-    .map(|r| outline(net, r))
-    .collect()
+    net.active_roads()
+        .filter(|&r| net.is_cramped(r) && !same(r))
+        .collect()
 }
 
-/// Whether `plan` built as `class` could leave a road too short.
-fn could(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> bool {
-    net.has_wide() || class.is_broad() || plan.reclass.iter().any(|&(_, to)| to.is_broad())
+/// Whether an edit with roads of `class` that gives others the classes in `reclass` could leave a
+/// road too short.
+pub(super) fn could(net: &RoadNetwork, class: RoadClass, reclass: &[(RoadId, RoadClass)]) -> bool {
+    net.has_wide() || class.is_broad() || reclass.iter().any(|&(_, to)| to.is_broad())
 }
 
 /// `net` with `plan` built as `class`.
@@ -49,7 +56,7 @@ pub(super) fn built(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> RoadNet
 
 /// `after` for a plan not built yet.
 pub(super) fn of_plan(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> Vec<Vec<Point>> {
-    if !could(net, plan, class) {
+    if !could(net, class, &plan.reclass) {
         return Vec::new();
     }
     let mut built = built(net, plan, class);

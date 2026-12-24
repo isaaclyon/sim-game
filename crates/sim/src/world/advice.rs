@@ -23,6 +23,8 @@ const MIN_JOBLESS_PERCENT: u32 = 20;
 const MIN_JOBLESS: u32 = 15;
 /// Fire cover is worth a sign from this percent of the population where fires start.
 const FIRE_SOON_PERCENT: u32 = 80;
+/// Clock minutes lost in a day on one road before a wider sidewalk there is worth a sign.
+const MIN_CROWDED: u32 = 3_000;
 
 /// What to do about it. The frontend reads these as codes; append only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +56,8 @@ pub enum Need {
     /// The same where nothing is missing: batteries that stand only have to charge.
     Charging = 12,
     ChargingToGrow = 13,
+    /// Clock minutes people lose in a day on the most crowded road's sidewalks (ADR 0096).
+    Sidewalk = 14,
 }
 
 /// One sign: how many are affected in the city, how many of them around `at`, and where the
@@ -162,10 +166,24 @@ impl World {
         if jobless >= MIN_JOBLESS && jobless * 100 >= adults * MIN_JOBLESS_PERCENT {
             out.push(nowhere(Need::Jobs, jobless));
         }
+        self.sidewalk_sign(&mut out);
         if !any_dark && power > 0 && wait {
             out.push(nowhere(grow, power));
         }
         out
+    }
+
+    /// The road where people lose the most time to each other.
+    fn sidewalk_sign(&self, out: &mut Vec<Advice>) {
+        let worst = self.crowded_roads().max_by_key(|&(lost, _)| lost);
+        if let Some((lost, at)) = worst.filter(|w| w.0 >= MIN_CROWDED) {
+            out.push(Advice {
+                need: Need::Sidewalk,
+                count: lost,
+                here: lost,
+                at: Some(at),
+            });
+        }
     }
 
     /// The signs about where people live: fire cover, schools and shops.

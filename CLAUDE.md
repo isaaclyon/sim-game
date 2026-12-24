@@ -92,6 +92,12 @@ report a small bug than wait for a polished one.
   `class x y main` (words `street`, `main`, `alley`, `treelined`, `oneway`, `pedestrian`, `bikelanes`, `buslanes`). `previewRoadClass` answers `roadClassPreview`: `segment` is `[x, y]` per
   centreline sample of the road that would change, empty = nothing would change (no road, or
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
+- Changing all roads of a class (ADR 0096): `previewRefit` takes the class they have and a layout, saved or not, and answers
+  `refitPreview`: `roads`, `cost`, `affordable`, `reclass` (`[n, x0, y0, …]` per road that changes), `kept` (`[code, x, y]`
+  per road that stays, codes as `clearance` below), `lost`, `cutOff` and `undoable`
+  (false = more roads than the history holds). `refitRoads` adds the design's `name`, `replace` (the old
+  one leaves the board) and what was seen, `cost` and `shown`; it answers `refitDone` with the class, or a fresh preview when either no
+  longer holds. Command logs write `refit <from> <to>`; it is a step of the kind `class` makes. `designQuote.roads` counts them.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
   count then `[n, x0, y0, …]` per building footprint, or the refusal code of a placed piece in the
   way (-1 power, -2 water, -3 fire station, -4 school, -5 public space, -6 a block too short for its junctions,
@@ -260,6 +266,9 @@ report a small bug than wait for a polished one.
   `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
   stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
   3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
+- Busy sidewalks (ADR 0096): `sidewalks` carries `segments`, `[ax, ay, bx, by, class, road, left, right]` per
+  rendered segment of each road with people on its sidewalks (`SIDEWALK_STRIDE`, `CROWD_STRIDE`): how much slower they
+  walk for the crowd, 0 = not at all to 1 = the slowest, -1 = nobody there. Sent with `traffic`. Read-only, not saved.
 - Data overlays (ADR 0057): `traffic` carries `segments`, `[ax, ay, bx, by, class, road, jam]`
   per rendered segment of each road with a car on it (`TRAFFIC_STRIDE`), road = stable road ID,
   jam 0 = flowing at the limit to 1 = lanes full of stopped cars; sent at most once a real

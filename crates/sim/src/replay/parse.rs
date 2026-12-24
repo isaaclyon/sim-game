@@ -167,6 +167,10 @@ impl<'a> Line<'a> {
                 let class = self.class()?;
                 Command::SetRoadClass { x, y, class }
             }
+            "refit" => Command::RefitRoads {
+                from: self.class()?,
+                to: self.class()?,
+            },
             "delete" => {
                 let [x, y] = self.coords()?;
                 Command::DeleteRoad { x, y }

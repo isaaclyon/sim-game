@@ -285,6 +285,7 @@ impl World {
         world.find_doors();
         world.settle_turns();
         world.guess_came_track();
+        world.count_crowds();
         world.dividers_new = version <= TWO_TRACKS && world.has_parted_roads();
         Ok(world)
     }

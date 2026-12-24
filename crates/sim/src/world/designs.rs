@@ -234,6 +234,23 @@ impl World {
         true
     }
 
+    /// After a step took every road from design `was` to `now`: where that had left the board for a
+    /// design of the same name (ADR 0096), they change places again.
+    pub(super) fn relist(&mut self, was: RoadClass, now: RoadClass) {
+        let (RoadClass::Custom(a), RoadClass::Custom(b)) = (was, now) else {
+            return;
+        };
+        let (a, b) = (a.layout as usize, b.layout as usize);
+        let labels = &self.designs.labels;
+        if a == b || labels[a].name != labels[b].name || labels[a].hidden || !labels[b].hidden {
+            return;
+        }
+        if self.roads_of(was) == 0 {
+            self.designs.labels.swap(a, b);
+            self.designs.version += 1;
+        }
+    }
+
     /// `cmd` with its road class looked up: a command log only holds a design's number.
     pub(super) fn with_known_class(&self, mut cmd: Command) -> Command {
         if let Command::BuildRoad { class, .. }
@@ -242,6 +259,10 @@ impl World {
         | Command::SetRoadClass { class, .. } = &mut cmd
         {
             class.resolve(&self.designs.layouts);
+        }
+        if let Command::RefitRoads { from, to } = &mut cmd {
+            from.resolve(&self.designs.layouts);
+            to.resolve(&self.designs.layouts);
         }
         cmd
     }

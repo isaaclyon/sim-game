@@ -13,6 +13,13 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// `[ax, ay, bx, by, class, road, left, right]` per rendered segment of each road with people
+    /// on its sidewalks; see `World::write_crowds`.
+    pub fn sidewalks(&mut self) -> Vec<f32> {
+        self.world.write_crowds(&mut self.buf);
+        self.buf.clone()
+    }
+
     /// `[gaps, n, x0, y0, …]` per standing building's lot; see `World::write_service_gaps`.
     pub fn service_gaps(&mut self) -> Vec<f32> {
         self.world.write_service_gaps(&mut self.buf);

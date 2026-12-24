@@ -40,6 +40,8 @@ export class OverlaySender {
       this.trafficAt = now;
       const segments = s.road_traffic();
       this.post({ type: 'traffic', segments }, [segments.buffer]);
+      const crowds = s.sidewalks();
+      this.post({ type: 'sidewalks', segments: crowds }, [crowds.buffer]);
     }
     const key = [
       s.power_version(),

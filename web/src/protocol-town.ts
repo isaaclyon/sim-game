@@ -19,6 +19,8 @@ export const Need = {
   /** The same where nothing is missing: the batteries only have to charge. */
   Charging: 12,
   ChargingToGrow: 13,
+  /** Clock minutes a day people lose on the most crowded road's sidewalks (ADR 0096). */
+  Sidewalk: 14,
 } as const;
 export type Need = (typeof Need)[keyof typeof Need];
 

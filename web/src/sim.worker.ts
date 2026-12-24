@@ -91,6 +91,7 @@ const designs = new DesignSender(post);
 
 /** After an edit: zoning can add alleys, and road edits can recut lots (ADR 0016). */
 function sendEdits(s: Sim) {
+  designs.sendIfChanged(s); // Undo can put one back on the road board.
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
   zoning.sendIfChanged(s, true);
@@ -288,7 +289,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'quoteDesign':
     case 'saveDesign':
     case 'hideDesign':
-      if (cities.ready && sim && designs.receive(sim, msg)) cities.changed();
+    case 'previewRefit':
+    case 'refitRoads':
+      if (cities.ready && sim && designs.receive(sim, msg)) {
+        cities.changed();
+        if (msg.type === 'refitRoads') sendEdits(sim);
+      }
       break;
     case 'spawn':
       if (cities.ready && sim?.spawn_agents(msg.count)) cities.changed();

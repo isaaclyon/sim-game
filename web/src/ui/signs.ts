@@ -116,6 +116,13 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     category: 'roads',
     items: ['street', 'one-way-street'],
   },
+  [Need.Sidewalk]: {
+    icon: 'walk',
+    title: 'Crowded sidewalk',
+    who: ['minute lost in the crowd a day', 'minutes lost in the crowd a day'],
+    category: 'roads',
+    items: ['design-road'],
+  },
   [Need.Jobs]: {
     icon: 'work',
     title: 'Work',

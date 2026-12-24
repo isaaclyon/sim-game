@@ -13,6 +13,7 @@ import {
 } from '../protocol';
 import type { DesignMessage } from '../protocol-designs';
 import { divides, listedDesigns, setDesigns, setPresets, unpackLayouts } from '../road-designs';
+import { dragStrip } from './design-drag';
 import {
   barer,
   between,
@@ -43,8 +44,9 @@ import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
 import { layoutLanes, roadLanes } from './road-lanes';
+import { type RefitActions, RoadRefit, refitLabel } from './road-refit';
 
-export interface DesignerActions {
+export interface DesignerActions extends RefitActions {
   /** Starts drawing roads of a class. */
   draw(roadClass: RoadClass): void;
   /** The designs on the road board changed. */
@@ -56,8 +58,6 @@ export interface DesignerActions {
 /** Decimetres one press of narrower or wider changes. */
 const STEP = 2;
 const NAME_MAX = 24;
-/** A press that moves this far drags the strip, pixels. */
-const DRAG_PX = 6;
 
 export class RoadDesigner {
   private readonly el: HTMLElement;
@@ -83,15 +83,19 @@ export class RoadDesigner {
   private readonly fault = h('p', { class: 'warning', role: 'status', hidden: true });
   private readonly save = h('button', { type: 'button', id: 'design-save', class: 'primary' });
   private readonly forget = h('button', { type: 'button', id: 'design-forget', hidden: true });
+  private readonly refit = h('button', { type: 'button', id: 'design-refit', hidden: true });
   private readonly back = h('button', { type: 'button', id: 'design-back', hidden: true });
   private presets: [RoadClass, Layout][] = [];
   private ready: [string, Layout][] = [];
   private widths: Uint8Array = new Uint8Array();
   private layout: Layout = { main: false, strips: [] };
   /** The lanes and name the last “Start from” replaced. */
-  private replaced: { layout: Layout; name: string } | null = null;
+  private replaced: { layout: Layout; name: string; from: RoadClass | null } | null = null;
   /** The name a design brought along; any other is the player's own and stays. */
   private lent = '';
+  /** The class of road it was started from, whose roads can be changed to it. */
+  private from: RoadClass | null = null;
+  private readonly sign: RoadRefit;
   private selected: number | null = null;
   private quote: DesignQuote | null = null;
   private revision = 0;
@@ -101,6 +105,12 @@ export class RoadDesigner {
   constructor(send: (msg: ToWorker) => void, actions: DesignerActions) {
     this.send = send;
     this.actions = actions;
+    this.sign = new RoadRefit(send, actions, () => this.open());
+    setTip(
+      this.refit,
+      tooltip('Change roads', 'Shows the price and what would go before anything changes.'),
+    );
+    this.refit.onclick = () => this.askRefit();
     const close = h('button', {
       type: 'button',
       class: 'icon-button',
@@ -120,6 +130,7 @@ export class RoadDesigner {
       if (e.key === 'Enter' && !e.isComposing) this.keep();
     };
     this.back.append('Put back');
+    this.refit.append(refitLabel(0, null));
     setTip(this.back, tooltip('Put back', 'Your lanes from before you started again.', 'Ctrl+Z'));
     this.back.onclick = () => this.putBack();
     this.forget.append('Take off the board');
@@ -170,7 +181,7 @@ export class RoadDesigner {
         this.fault,
         this.notes,
       ),
-      h('div', { class: 'actions' }, this.save, this.forget),
+      h('div', { class: 'actions' }, this.save, this.refit, this.forget),
     );
     document.body.append(this.el);
   }
@@ -181,7 +192,9 @@ export class RoadDesigner {
 
   open() {
     this.actions.opened();
-    if (!this.layout.strips.length && this.presets.length) this.start(this.presets[0][1]);
+    this.sign.close();
+    if (!this.layout.strips.length && this.presets.length)
+      this.start(this.presets[0][1], '', this.presets[0][0]);
     this.el.hidden = false;
     this.ask();
     this.show();
@@ -189,29 +202,36 @@ export class RoadDesigner {
 
   /** False if it was not open. */
   close(): boolean {
-    if (!this.isOpen) return false;
+    if (!this.isOpen) return this.sign.close();
     this.el.hidden = true;
     return true;
   }
 
+  private askRefit() {
+    if (this.from === null) return;
+    const name = this.name.value.trim() || plainName(this.layout);
+    this.close();
+    this.sign.open({ from: this.from, layout: this.layout, name });
+  }
+
   receive(msg: FromWorker): msg is DesignMessage {
+    this.sign.receive(msg);
     if (msg.type === 'designs') {
       setDesigns(msg);
       this.actions.listed();
       if (this.isOpen) this.show();
     } else if (msg.type === 'presetDesigns') {
       setPresets(msg.sections);
-      this.presets = msg.layouts.flatMap((l, c): [RoadClass, Layout][] =>
-        unpackLayouts(l).map(({ main, strips }) => [c, { main, strips }]),
+      const bare = ({ main, strips }: Layout) => ({ main, strips });
+      this.presets = msg.layouts.flatMap((l, c) =>
+        unpackLayouts(l).map((d): [RoadClass, Layout] => [c, bare(d)]),
       );
-      this.ready = unpackLayouts(msg.ready.layouts).map(({ main, strips }, i) => [
-        msg.ready.names[i],
-        { main, strips },
-      ]);
+      const { layouts, names } = msg.ready;
+      this.ready = unpackLayouts(layouts).map((d, i) => [names[i], bare(d)]);
       this.widths = msg.widths;
       this.close();
       this.layout = { main: false, strips: [] };
-      this.replaced = null;
+      this.replaced = this.from = null;
       this.name.value = this.lent = '';
     } else if (msg.type === 'designQuote') {
       if (msg.revision !== this.revision) return true;
@@ -224,7 +244,11 @@ export class RoadDesigner {
       this.replaced = null;
       this.close();
       this.actions.draw(msg.class);
-    } else return false;
+    } else if (msg.type === 'refitDone') {
+      this.close();
+      this.from = msg.class;
+      this.name.value = this.lent = roadName(msg.class);
+    } else return msg.type === 'refitPreview';
     return true;
   }
 
@@ -247,10 +271,11 @@ export class RoadDesigner {
     return true;
   }
 
-  private start({ main, strips }: Layout, name = '') {
+  private start({ main, strips }: Layout, name = '', from: RoadClass | null = null) {
     const { layout } = this;
     if (layout.strips.length && !sameLayout(layout, { main, strips }))
-      this.replaced = { layout, name: this.name.value };
+      this.replaced = { layout, name: this.name.value, from: this.from };
+    this.from = from;
     if (this.name.value.trim() === this.lent) this.name.value = this.lent = name;
     this.selected = null;
     this.change({ main, strips: asBuilt(strips) });
@@ -261,6 +286,7 @@ export class RoadDesigner {
     if (!replaced) return;
     this.replaced = null;
     this.name.value = replaced.name;
+    this.from = replaced.from;
     this.selected = null;
     this.change(replaced.layout);
   }
@@ -288,7 +314,8 @@ export class RoadDesigner {
 
   private ask() {
     this.revision++;
-    this.send({ type: 'quoteDesign', layout: this.layout, revision: this.revision });
+    const { layout, revision, from } = this;
+    this.send({ type: 'quoteDesign', layout, revision, from });
   }
 
   private add(kind: StripKind) {
@@ -357,12 +384,13 @@ export class RoadDesigner {
   private show() {
     const { strips, main } = this.layout;
     this.name.setAttribute('placeholder', plainName(this.layout));
-    const tile = (l: Layout, name: string, label: string, lanes: HTMLElement, own = false) =>
-      startTile(label, lanes, own, sameLayout(l, this.layout), () => this.start(l, name));
+    type Tile = [l: Layout, name: string, label: string, lanes: HTMLElement];
+    const tile = ([l, name, label, lanes]: Tile, from: RoadClass | null = null, own = false) =>
+      startTile(label, lanes, own, sameLayout(l, this.layout), () => this.start(l, name, from));
     this.starts.replaceChildren(
-      ...this.presets.map(([c, l]) => tile(l, '', roadName(c), roadLanes(c))),
-      ...this.ready.map(([name, l]) => tile(l, name, name, layoutLanes(l))),
-      ...listedDesigns().map(([c, d]) => tile(d, d.name, roadName(c), roadLanes(c), true)),
+      ...this.presets.map(([c, l]) => tile([l, '', roadName(c), roadLanes(c)], c)),
+      ...this.ready.map(([name, l]) => tile([l, name, name, layoutLanes(l)])),
+      ...listedDesigns().map(([c, d]) => tile([d, d.name, roadName(c), roadLanes(c)], c, true)),
     );
     const focused = this.road.contains(document.activeElement);
     const buttons = strips.map((_, i) => this.strip(i));
@@ -405,36 +433,12 @@ export class RoadDesigner {
     this.showPicked();
   }
 
-  /** Moves a strip along with the pointer, trading places as it passes its neighbours. */
   private drag(down: PointerEvent, from: number) {
-    const [lo, hi] = between(this.layout.strips);
     if (this.layout.strips[from].kind === StripKind.Sidewalk) return;
-    let at = from;
-    let dragging = false;
-    const moved = (e: PointerEvent) => {
-      if (!dragging && Math.abs(e.clientX - down.clientX) < DRAG_PX) return;
-      dragging = true;
-      const boxes = [...this.road.querySelectorAll('.strip')].map((b) => b.getBoundingClientRect());
-      const own = boxes[at].width;
-      // Past the middle of where a neighbour would stand after the trade, so it never flickers.
-      while (at > lo && e.clientX < boxes[at - 1].left + own) at = this.shift(at, at - 1, boxes);
-      while (at < hi && e.clientX > boxes[at + 1].right - own) at = this.shift(at, at + 1, boxes);
-    };
-    const up = () => {
-      removeEventListener('pointermove', moved);
-      removeEventListener('pointerup', up);
-      removeEventListener('pointercancel', up);
-    };
-    addEventListener('pointermove', moved);
-    addEventListener('pointerup', up);
-    addEventListener('pointercancel', up);
-  }
-
-  private shift(from: number, to: number, boxes: DOMRect[]): number {
-    this.put(move(this.layout.strips, from, to));
-    const fresh = [...this.road.querySelectorAll('.strip')].map((b) => b.getBoundingClientRect());
-    boxes.splice(0, boxes.length, ...fresh);
-    return to;
+    const strips = this.road.getElementsByClassName('strip');
+    dragStrip(down, from, between(this.layout.strips), strips, (at, to) =>
+      this.put(move(this.layout.strips, at, to)),
+    );
   }
 
   /** The selected strip's name and what can be done to it. */
@@ -481,7 +485,9 @@ export class RoadDesigner {
     this.fault.hidden = !refused;
     this.fault.textContent = refused;
     this.showPicked();
-    this.save.disabled = refused !== '';
+    this.save.disabled = this.refit.disabled = refused !== '';
+    this.refit.hidden = this.from === null || !q.roads || this.mine?.[0] === this.from;
+    this.refit.textContent = refitLabel(q.roads, this.from);
     this.price.textContent = refused
       ? ''
       : `$${q.price.toFixed(2)} a metre, and $${(q.upkeep * 100).toFixed(2)} an hour for every 100 m`;

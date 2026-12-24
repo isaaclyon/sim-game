@@ -431,8 +431,8 @@ assigned automatically. Designs are saved with the city.
    board arranges lanes within today's widths, at most two each way. Barriers and medians are
    for looks only. Built.
 2. **Fuller roads**, in the milestones below ([ADR 0089](adrs/0089-a-road-is-a-cross-section.md)). Each merges alone.
-3. **Updating built roads.** Editing a design makes a new one and leaves built roads alone. Offer a
-   separate, paid update for roads using the old design (milestone 6).
+3. **Updating built roads.** Editing a design makes a new one and leaves built roads alone. “Change the roads”
+   gives every road of the old one the new design, for a price ([ADR 0096](adrs/0096-crowds-slow-people-and-every-road-of-a-design-changes-at-once.md)). Built.
 
 The [road builder spec](ROAD-SPEC.md) says what each part does and when it is done.
 
@@ -441,14 +441,13 @@ The [road builder spec](ROAD-SPEC.md) says what each part does and when it is do
 | 0. Built | Bike lanes anywhere, sidewalks from 2 to 6 m; awaiting the browser playtest |
 | 1. Built | Avenues of up to four lanes each way and 30 m, with junctions that fit |
 | 2. Built | Dividers no vehicle crosses |
-| **3. Side lanes** | Local lanes where cars stop at the door |
-| 4. Crossings and stops | Crossing in stages, bus stops inside the road |
-| 5. Turn lanes | Automatic, then chosen |
-| 6. Sidewalks and updates | Crowds slow people, wide sidewalks help; change every road of a design |
-| 7. Freeways | Own ADR and spec |
+| 3. Built | Local lanes where cars stop at the door |
+| 4. Built | Crossing in stages, bus stops inside the road |
+| 5. Built | Turn lanes: automatic, then chosen |
+| 6. Built | Crowds slow people, wide sidewalks help; change every road of a design |
+| **7. Freeways** | Own ADR and spec |
 
-Milestones 1 ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)) and 2 ([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)) are built.
-The owner plays them all once after milestone 6.
+Milestones 1 to 6 are built (ADRs 0091 to 0096) and wait for the owner's playtest. Freeways wait for the owner's word.
 
 ## M5 – A game loop
 

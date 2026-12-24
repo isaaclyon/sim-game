@@ -41,5 +41,7 @@ impl World {
         // Current at every tick boundary, so a loaded world reads the same allocation.
         self.ensure_power();
         self.ensure_water();
+        self.count_crowds();
+        self.note_crowds();
     }
 }

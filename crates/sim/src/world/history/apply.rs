@@ -35,6 +35,7 @@ impl World {
         });
         h.chain_open = false;
         h.trim(true);
+        self.relist_after(&step.after, &step.before);
         true
     }
 
@@ -63,7 +64,21 @@ impl World {
         });
         h.chain_open = false;
         h.trim(false);
+        self.relist_after(&step.before, &step.after);
         true
+    }
+
+    /// Puts the design that roads got back on the road board, where it left that for the other.
+    fn relist_after(&mut self, was: &[Record], now: &[Record]) {
+        let class = |records: &[Record]| {
+            records.iter().find_map(|r| match r {
+                Record::Road(road) => Some(road.class),
+                _ => None,
+            })
+        };
+        if let (Some(was), Some(now)) = (class(was), class(now)) {
+            self.relist(was, now);
+        }
     }
 
     /// The city before replaying `step`, and which zone records the reversed step keeps: those of

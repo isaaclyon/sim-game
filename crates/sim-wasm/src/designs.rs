@@ -25,8 +25,55 @@ fn pack(out: &mut Vec<u8>, layout: &Layout, hidden: bool) {
     }
 }
 
+/// What changing every road of a class would do; see `sim::world::Refit`.
+#[wasm_bindgen(getter_with_clone)]
+pub struct RefitPreview {
+    pub roads: u32,
+    pub cost: f64,
+    pub affordable: bool,
+    pub reclass: Vec<f32>,
+    pub kept: Vec<f32>,
+    pub lost: Vec<f32>,
+    pub cut_off: Vec<f32>,
+    pub undoable: bool,
+}
+
 #[wasm_bindgen]
 impl Sim {
+    /// How many roads are built to this class, whichever way they run.
+    pub fn roads_of(&self, class: u32) -> u32 {
+        self.world
+            .class_of(class)
+            .map_or(0, |c| self.world.roads_of(c) as u32)
+    }
+
+    /// What giving every road of `class` this layout would do (ADR 0096); undefined for a layout
+    /// that is no road.
+    pub fn refit_preview(&self, class: u32, main: bool, strips: &[u8]) -> Option<RefitPreview> {
+        let from = self.world.class_of(class)?;
+        let seen = self
+            .world
+            .refit_preview(from, &Layout::from_flat(main, strips)?)?;
+        Some(RefitPreview {
+            roads: seen.roads as u32,
+            cost: seen.cost as f64,
+            affordable: seen.affordable,
+            reclass: seen.reclass,
+            kept: seen.kept,
+            lost: seen.lost,
+            cut_off: seen.cut_off,
+            undoable: seen.undoable,
+        })
+    }
+
+    /// Gives every road of `from` that can take it the class `to`, as one step.
+    pub fn refit_roads(&mut self, from: u32, to: u32) -> bool {
+        match (self.world.class_of(from), self.world.class_of(to)) {
+            (Some(from), Some(to)) => self.apply(Command::RefitRoads { from, to }),
+            _ => false,
+        }
+    }
+
     /// What the sim makes of a layout of `[kind, packed, width]` per strip, packed as `Strip::packed`:
     /// `[fault, strip, width, room, price, upkeep, notes, pavement]`, where fault 0 = none, strip -1 =
     /// none, room is what fits between the pavements at most, price and upkeep are per metre

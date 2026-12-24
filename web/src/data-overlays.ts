@@ -8,9 +8,10 @@ import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
-import { Gap, TRAFFIC_STRIDE } from './protocol.ts';
+import { Gap, type OverlayMessage, TRAFFIC_STRIDE } from './protocol.ts';
 import { roadHalfWidth } from './road-widths.ts';
 import { SchoolView } from './school-view.ts';
+import { SidewalkView } from './sidewalk-view.ts';
 import type { PollutionView } from './ui/views.ts';
 
 const FREE = new THREE.Color(TRAFFIC.free);
@@ -85,12 +86,14 @@ export class DataOverlays {
   private segments: Float32Array = new Float32Array();
   /** The schools view (ADR 0055); it also knows which school stands where. */
   readonly schools = new SchoolView();
+  private readonly sidewalks = new SidewalkView();
   private jams = new Map<number, number>();
 
   constructor() {
     this.group.add(
       this.pollution.group,
       this.traffic,
+      this.sidewalks.mesh,
       this.services,
       this.schools.group,
       this.taxes,
@@ -107,12 +110,26 @@ export class DataOverlays {
     this.pollution.setCells(cells, layout, mood);
   }
 
-  /** The traffic, services, schools and taxes views keep the plain view's haze and stains under
+  /** Any of the data views' messages. */
+  receive(msg: OverlayMessage) {
+    if (msg.type === 'traffic') this.setTraffic(msg.segments);
+    else if (msg.type === 'sidewalks') this.sidewalks.set(msg.segments);
+    else if (msg.type === 'services') this.setServices(msg.lots);
+    else if (msg.type === 'taxes') this.setTaxes(msg.lots);
+    else this.schools.set(msg);
+  }
+
+  /** The traffic, sidewalks, services, schools and taxes views keep the plain view's haze and stains under
    * them. */
   setView(view: PollutionView) {
     const data =
-      view === 'traffic' || view === 'services' || view === 'schools' || view === 'taxes';
+      view === 'traffic' ||
+      view === 'sidewalks' ||
+      view === 'services' ||
+      view === 'schools' ||
+      view === 'taxes';
     this.pollution.setView(data ? 'plain' : view);
+    this.sidewalks.visible = view === 'sidewalks';
     this.schools.visible = view === 'schools';
     if (this.traffic.visible !== (view === 'traffic')) {
       this.traffic.visible = view === 'traffic';

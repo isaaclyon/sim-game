@@ -250,6 +250,19 @@ impl World {
         l.done = l.across >= across(&self.roads, lane, id);
         true
     }
+    /// Whether `id` goes along the sidewalk on the right of their lane, or its left; None while
+    /// out on a crosswalk.
+    pub(in crate::world) fn keeps_right(&self, id: u32) -> Option<bool> {
+        let Some(w) = self.crosswalks.walks.get(&id) else {
+            return Some(true);
+        };
+        let index = self.agents.path_idx[id as usize];
+        let Some(l) = w.legs.iter().find(|l| l.index == index) else {
+            return Some(true);
+        };
+        let starts = index != 0 || w.right[0];
+        (l.done || l.across < 0.).then_some(starts != l.done)
+    }
     pub(in crate::world) fn sidewalk_pose(&self, id: u32) -> Option<[f32; 3]> {
         let a = id as usize;
         let lane = self.agents.lane[a];

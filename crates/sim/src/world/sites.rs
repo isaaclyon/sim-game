@@ -16,7 +16,7 @@ const TOUCH: f32 = 0.05;
 const SAME: f32 = 0.01;
 
 /// The code of a road left too short for its junctions (`short_blocks`).
-const SHORT: f32 = -6.0;
+pub(super) const SHORT: f32 = -6.0;
 
 /// Every placed piece as a refusal code (`write_clearance`) and the ground it stands on, and the
 /// ground of roads too short for their junctions, once nothing else is in the way.
@@ -90,6 +90,22 @@ impl Sites {
             self.1 = short();
         }
         self
+    }
+
+    /// The code of a piece in the way of a road once all of `reclass` have their new classes, if
+    /// there is one. `road` is one of them.
+    pub(super) fn under_widened(
+        &self,
+        net: &RoadNetwork,
+        road: (RoadId, RoadClass),
+        reclass: &[(RoadId, RoadClass)],
+    ) -> Option<f32> {
+        if self.0.is_empty() {
+            return None;
+        }
+        let mut ground = Ground::default();
+        ground.widened(net, road, &after(net, reclass));
+        self.under(&ground).0.first().map(|&(code, _)| code.into())
     }
 
     /// Adds `more`, each piece once.
@@ -177,28 +193,36 @@ impl Ground {
     /// What building `plan` as `class` on `net` newly covers: new legs, and roads it widens.
     pub(super) fn of(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> Ground {
         let mut out = Ground::default();
-        let after = |r: RoadId| {
-            let changed = plan.reclass.iter().find(|&&(road, _)| road == r);
-            kerb(changed.map_or(net.road_class(r), |&(_, to)| to))
-        };
+        let after = after(net, &plan.reclass);
         for (leg, joins) in plan.new_legs(net) {
             out.road(leg, class);
             for (at, join) in [leg.a, leg.b].into_iter().zip(joins) {
                 if let Join::Node(n) = join {
-                    out.corner(at, kerb(class), roads_at(net, n, None).map(after));
+                    out.corner(at, kerb(class), roads_at(net, n, None).map(&after));
                 }
             }
         }
-        for &(r, to) in &plan.reclass {
-            if kerb(to) > kerb(net.road_class(r)) {
-                let (shape, (a, b)) = (net.shape(r), net.road_ends(r));
-                out.road(shape, to);
-                for (at, n) in [(shape.a, a), (shape.b, b)] {
-                    out.corner(at, kerb(to), roads_at(net, n, Some(r)).map(after));
-                }
-            }
+        for &road in &plan.reclass {
+            out.widened(net, road, &after);
         }
         out
+    }
+
+    /// Adds the ground of road `r` if `to` is wider than what it is now, where others are as wide as
+    /// `after` says.
+    fn widened(
+        &mut self,
+        net: &RoadNetwork,
+        (r, to): (RoadId, RoadClass),
+        after: &impl Fn(RoadId) -> f32,
+    ) {
+        if kerb(to) > kerb(net.road_class(r)) {
+            let (shape, (a, b)) = (net.shape(r), net.road_ends(r));
+            self.road(shape, to);
+            for (at, n) in [(shape.a, a), (shape.b, b)] {
+                self.corner(at, kerb(to), roads_at(net, n, Some(r)).map(after));
+            }
+        }
     }
 
     /// A road's strip as drawn: cut off square at its ends, so one that ends on another road
@@ -244,6 +268,17 @@ impl Ground {
             return;
         };
         self.corners.push((at, half.min(other)));
+    }
+}
+
+/// How wide each road is once those in `reclass` have their new classes.
+fn after<'a>(
+    net: &'a RoadNetwork,
+    reclass: &'a [(RoadId, RoadClass)],
+) -> impl Fn(RoadId) -> f32 + 'a {
+    move |r| {
+        let changed = reclass.iter().find(|&&(road, _)| road == r);
+        kerb(changed.map_or(net.road_class(r), |&(_, to)| to))
     }
 }
 

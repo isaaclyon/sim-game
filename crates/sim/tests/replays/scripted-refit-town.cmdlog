@@ -1,0 +1,18 @@
+# A busy little town whose streets all get wider sidewalks, at the cost of buildings (ADR 0096).
+sim-game command log 1
+seed 23
+grid 6 6
+1 unlock
+1 design street sidewalk40 <car40 car40> sidewalk40
+1 fill 60 60 residential-high
+1 fill 180 60 commercial-high
+1 fill 180 180 offices
+1 fill 60 180 residential-low
+1 fill 300 180 industrial-low
+2 plant 420 420 coal
+2 water 420 305 pump
+5000 refit street design0
+7000 undo
+7500 redo
+end 9000
+expect hash 8062a2bd0de10fd0 population 886 buildings 41 trips 320

@@ -91,6 +91,17 @@ impl Stroll {
         self.spots.get(index).map_or(Spot::Right, |s| s[end])
     }
 
+    /// Whether they go along the sidewalk on the right of lane `index` of the path, or its left;
+    /// None out on a road or on a platform.
+    pub(super) fn keeps_right(&self, index: usize) -> Option<bool> {
+        match self.spot(index) {
+            _ if self.over >= 0.0 => None,
+            Spot::Right => Some(true),
+            Spot::Left => Some(false),
+            Spot::Island(_) => None,
+        }
+    }
+
     fn enters(&self, index: usize) -> Spot {
         self.spots.get(index).map_or(Spot::Right, |s| s[0])
     }

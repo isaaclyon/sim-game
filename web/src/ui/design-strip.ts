@@ -89,7 +89,10 @@ export function showTurns(button: Element, lanes: [number, boolean][], says: str
 /** A pavement that fills what the lanes leave; `set` gives it a width of its own. */
 export function usualWalk(right: boolean, set: () => void): HTMLElement {
   const name = `${right ? 'Right' : 'Left'} sidewalk`;
-  const tip = tooltip(name, 'Click to set its width. The other side can differ.');
+  const tip = tooltip(
+    name,
+    'Click to set its width. The other side can differ.\n+ Where many people walk, a wider one lets them go faster',
+  );
   const b = h(
     'button',
     { type: 'button', class: 'walk', 'aria-label': name, 'data-tip': tip },

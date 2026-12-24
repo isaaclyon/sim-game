@@ -176,6 +176,11 @@ impl Side {
         metres(self.walk) + over * metres(self.spread)
     }
 
+    /// How wide its sidewalk is.
+    pub fn sidewalk_m(&self) -> f32 {
+        metres(2 * (self.spread + WALKER_ROOM))
+    }
+
     /// From the road's middle to the outer edge of this side's pavement, centimetres.
     pub fn edge_cm(&self) -> i16 {
         self.edge

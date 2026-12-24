@@ -1,4 +1,5 @@
 // The worker's side of the player's road designs (ADR 0084): it only asks the sim.
+import { unseen } from './history-worker';
 import { Sim } from './pkg/sim_wasm';
 import type { DesignCommand, DesignQuote, FromWorker, Layout } from './protocol';
 import { packStrip } from './protocol-designs';
@@ -38,6 +39,7 @@ export class DesignSender {
   receive(s: Sim, msg: DesignCommand): boolean {
     if (msg.type === 'hideDesign') return s.hide_design(msg.class) && this.changed(s);
     const strips = flat(msg.layout);
+    if (msg.type === 'previewRefit' || msg.type === 'refitRoads') return this.refit(s, msg, strips);
     if (msg.type === 'saveDesign') {
       const cls = s.save_design(msg.name, msg.layout.main, strips) ?? null;
       const changed = cls !== null && this.changed(s);
@@ -58,8 +60,45 @@ export class DesignSender {
       reach,
       beyond,
       turns,
+      roads: msg.from === null ? 0 : s.roads_of(msg.from),
     } as DesignQuote;
     this.post({ type: 'designQuote', quote, revision: msg.revision });
+    return false;
+  }
+
+  private refit(
+    s: Sim,
+    msg: Extract<DesignCommand, { class: number; layout: Layout }>,
+    strips: Uint8Array,
+  ) {
+    const { main } = msg.layout;
+    const p = s.refit_preview(msg.class, main, strips);
+    if (!p) return false;
+    const { roads, cost, affordable, reclass, kept, lost, cut_off: cutOff, undoable } = p;
+    p.free();
+    const as = msg.type === 'refitRoads' && affordable && roads && cost === msg.cost;
+    if (as && !unseen(lost, msg.shown)) {
+      const to = s.save_design(msg.name, main, strips);
+      if (to !== undefined && s.refit_roads(msg.class, to)) {
+        if (msg.replace) s.hide_design(msg.class);
+        this.sendIfChanged(s);
+        this.post({ type: 'refitDone', class: to });
+        return true;
+      }
+    }
+    const { revision } = msg;
+    this.post({
+      type: 'refitPreview',
+      roads,
+      cost,
+      affordable,
+      reclass,
+      kept,
+      lost,
+      cutOff,
+      undoable,
+      revision,
+    });
     return false;
   }
 

@@ -64,6 +64,8 @@ const tools = new Toolbox(
 const designer = new RoadDesigner(send, {
   draw: (roadClass) => tools.use({ kind: 'road', roadClass }),
   listed: () => menu.setOwnRoads(),
+  map: renderer,
+  showPoint: visit,
   opened() {
     tools.use(null);
     menu.closeCategory();
@@ -118,13 +120,12 @@ const inspector = new Inspector(
       for (const key of 'wasd') if (heldCameraKeys.delete(key)) ignoredCameraKeys.add(key);
     },
     highlight: (ground) => renderer.setHighlight(ground),
-    showPoint: (x, y) => renderer.showPoint(x, y),
-    showLine: (line) => renderer.transit.setPicked(line),
+    showPoint: renderer.showPoint.bind(renderer),
+    showLine: renderer.transit.setPicked.bind(renderer.transit),
   },
   byId,
 );
 renderer.onUserPan = () => inspector.setFollow(false);
-
 let prev: Float32Array | undefined;
 let curr: Float32Array | undefined;
 const playback = new Playback();
@@ -218,16 +219,16 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else if (msg.type === 'pollution') {
     viewKey.setCells(msg.cells, msg.layout, msg.mood);
     renderer.ground.setPollution(msg.cells, msg.layout, msg.mood);
-  } else if (msg.type === 'traffic') {
-    renderer.ground.setTraffic(msg.segments);
-  } else if (msg.type === 'services') {
-    renderer.ground.setServices(msg.lots);
-  } else if (msg.type === 'taxes') {
-    renderer.ground.setTaxes(msg.lots);
+  } else if (
+    msg.type === 'traffic' ||
+    msg.type === 'sidewalks' ||
+    msg.type === 'services' ||
+    msg.type === 'taxes' ||
+    msg.type === 'schoolView'
+  ) {
+    renderer.ground.receive(msg);
   } else if (msg.type === 'parks') {
     renderer.setParks(msg.parks, msg.ids);
-  } else if (msg.type === 'schoolView') {
-    renderer.ground.schools.set(msg);
   } else if (msg.type === 'lots') {
     renderer.setLots(msg.rings);
   } else if (msg.type === 'zoneColors') {

@@ -62,6 +62,12 @@ pub enum Command {
         y: f32,
         class: RoadClass,
     },
+    /// Gives every road of class `from` that can take it `to` instead (ADR 0096), as one step.
+    /// Refused when none can, or when the city cannot pay for all of them.
+    RefitRoads {
+        from: RoadClass,
+        to: RoadClass,
+    },
     /// Keeps a road design (ADR 0084) under the next free number, for roads to be built to.
     /// Refused for a layout that is no road, one the city has already, and before the town era.
     DefineRoad {

@@ -1,0 +1,27 @@
+# Every road built to one design given another at once (ADR 0096), with people out on them.
+sim-game command log 1
+seed 23
+map 14 14
+0 unlock
+0 design street sidewalk20 <car30 car30> sidewalk20
+0 design street sidewalk50 <car30 car30> sidewalk50
+0 road -400 0 -200 0 design0
+0 road -200 0 0 0 design0
+0 road 0 0 200 0 design0
+0 road 0 -220 0 0 design0
+0 road 0 0 0 220 design0
+0 road -200 0 -200 220 street
+0 road 200 0 200 220 street
+0 road -200 220 0 220 design0
+0 road 0 220 200 220 design0
+0 paint -180 20 -20 200 residential-high
+0 paint 20 20 180 200 commercial-low
+0 paint -380 -200 -220 -20 residential-low
+0 paint -180 -200 -20 -20 industrial-low
+0 school -100 10 primary
+100 spawn 500
+4000 refit design0 design1
+5000 undo
+6000 redo
+end 9000
+expect hash 78ec0e4b6f0bf02a population 0 buildings 2 trips 1653

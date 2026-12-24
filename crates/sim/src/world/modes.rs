@@ -161,11 +161,6 @@ impl World {
         metres / self.own_pace(c, true) + metres * self.held_up_s()
     }
 
-    /// Seconds from the door of `from` to that of `to` on foot.
-    pub(super) fn walk_s(&self, c: CitizenId, from: BuildingId, to: BuildingId) -> f32 {
-        self.front_distance(from, to) * DETOUR / self.own_pace(c, false)
-    }
-
     /// Seconds to drive `route`, from `start` metres along its first lane to `end` on its last, once out of the cars waiting to join it: in the traffic there is,
     /// or in the worst rush of the next `ahead` seconds if that is worse.
     pub(super) fn car_s(&mut self, route: &[LaneId], (start, end): (f32, f32), ahead: f32) -> f32 {

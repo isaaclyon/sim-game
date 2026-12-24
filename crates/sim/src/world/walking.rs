@@ -338,7 +338,7 @@ impl World {
         } else {
             0.0
         };
-        let speed = self.own_speed(c, self.agents.lane[a]);
+        let speed = self.own_speed(c, self.agents.lane[a]) * self.crowd_pace(agent);
         if self.strolls.contains_key(&agent) {
             return self.step_stroll(agent, speed);
         }

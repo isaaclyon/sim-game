@@ -10,7 +10,7 @@ import type { PollutionView } from './ui/views.ts';
 /** The views this layer draws; the data views (ADR 0057) show the plain haze under them. */
 export type PollutionLayerView = Exclude<
   PollutionView,
-  'traffic' | 'services' | 'schools' | 'taxes'
+  'traffic' | 'sidewalks' | 'services' | 'schools' | 'taxes'
 >;
 
 const color = (hex: number) => new THREE.Color(hex);

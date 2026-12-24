@@ -32,7 +32,7 @@ test('lots read green with every service, amber missing one and red missing more
 
 test('each data view shows only its own layer, over the plain haze', () => {
   const o = new DataOverlays();
-  const [pollution, traffic, services] = o.group.children;
+  const [pollution, traffic, sidewalks, services] = o.group.children;
   o.setTraffic(new Float32Array([0, 0, 100, 0, 1, 3, 0.2]));
   o.setServices(new Float32Array([0, 4, 0, 0, 10, 0, 10, 10, 0, 10]));
   assert.equal(traffic.geometry.getAttribute('position'), undefined);
@@ -51,8 +51,18 @@ test('each data view shows only its own layer, over the plain haze', () => {
     6,
     'a square lot is two triangles',
   );
+  o.receive({ type: 'sidewalks', segments: new Float32Array([0, 0, 100, 0, 0, 3, -1, 0.5]) });
+  o.setView('sidewalks');
+  assert.ok(sidewalks.visible && !services.visible);
+  const at = sidewalks.geometry.getAttribute('position');
+  assert.equal(at.count, 6, 'only the side with people on it');
+  const across = Array.from({ length: 6 }, (_, i) => at.getZ(i));
+  assert.ok(
+    across.every((y) => y < -3.5 && y > -6.5),
+    'on the right of the road',
+  );
   o.setView('land');
-  assert.ok(!services.visible && !traffic.visible);
+  assert.ok(!services.visible && !traffic.visible && !sidewalks.visible);
 });
 
 test('the schools view tints homes by school areas, schools by seats, and finds a school', () => {

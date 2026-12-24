@@ -3,13 +3,12 @@
 
 use std::collections::BTreeSet;
 
-use super::World;
 use super::trips::RETRY_AFTER_S;
+use super::{World, short_blocks};
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::geometry::Shape;
-use crate::road::RoadClass;
-use crate::snap;
+use crate::road::{RoadClass, RoadNetwork};
 
 impl World {
     /// Standing buildings whose way out by car starts at a node that is `cut` off.
@@ -109,7 +108,7 @@ impl World {
             && self.allows_road(class)
             && let Ok(plan) = self.plan_road(Shape { a, b, control }, class)
         {
-            self.write_cut_off(plan, class, out);
+            self.write_cut_off(short_blocks::built(&self.roads, &plan, class), out);
         }
     }
 
@@ -119,16 +118,12 @@ impl World {
         if class.closes_lanes()
             && let Some(plan) = self.class_plan(x, y, class)
         {
-            self.write_cut_off(plan, class, out);
+            self.write_cut_off(short_blocks::built(&self.roads, &plan, class), out);
         }
     }
 
-    fn write_cut_off(&self, plan: snap::Plan, class: RoadClass, out: &mut Vec<f32>) {
-        let mut net = self.roads.clone();
-        snap::apply(&mut net, &plan, class, |_, _| {});
-        for (road, class) in plan.reclass {
-            net.set_class(road, class);
-        }
+    /// The same for the roads as they would be.
+    pub(super) fn write_cut_off(&self, mut net: RoadNetwork, out: &mut Vec<f32>) {
         net.rebuild_adjacency();
         // Splitting roads keeps their ends, so today's nodes still say where buildings are.
         let (before, mut cut) = (self.roads.cut_off(), net.cut_off());

@@ -345,6 +345,9 @@ fn command_text(cmd: &Command) -> String {
             format!("{s} {cols} {rows} {}", class_name(class))
         }
         Command::DefineRoad { ref layout } => design::text(layout),
+        Command::RefitRoads { from, to } => {
+            format!("refit {} {}", class_name(from), class_name(to))
+        }
         Command::SetRoadClass { x, y, class } => {
             nums("class", &[x, y]);
             s + " " + &class_name(class)

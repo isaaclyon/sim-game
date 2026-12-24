@@ -12,6 +12,7 @@ export type ViewId =
   | 'land'
   | 'happiness'
   | 'traffic'
+  | 'sidewalks'
   | 'buses'
   | 'services'
   | 'schools'
@@ -142,6 +143,19 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     about: 'Cars and the roads they are on, by how fast they move for the limit.',
     needs: [],
     key: 'T',
+  },
+  sidewalks: {
+    label: 'Sidewalks',
+    title: 'Sidewalks',
+    icon: 'walk',
+    group: 'People',
+    scale: {
+      colors: ramp(TRAFFIC.free, TRAFFIC.slow, TRAFFIC.stuck),
+      words: ['Room to walk', 'Busy', 'Packed'],
+    },
+    about:
+      'How much a crowd slows people down. On a wider sidewalk they walk faster: design a road with one.',
+    needs: [Need.Sidewalk],
   },
   buses: {
     label: 'Buses',

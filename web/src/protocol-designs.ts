@@ -128,11 +128,30 @@ export interface DesignQuote {
    * going their way (ADR 0092). Between lanes, the `BayBit`s a strip has room for (ADR 0095).
    * 0 for other strips. Empty with a fault. */
   turns: number[];
+  /** How many roads are built to the class it was started from. */
+  roads: number;
 }
 
 export type DesignCommand =
   /** What the sim makes of a layout. Changes nothing; answered with `designQuote`. */
-  | { type: 'quoteDesign'; layout: Layout; revision: number }
+  | { type: 'quoteDesign'; layout: Layout; revision: number; from: RoadClass | null }
+  /** What giving every road of `class`, whichever way it runs, this layout would do (ADR 0096).
+   * Changes nothing; answered with `refitPreview`. */
+  | { type: 'previewRefit'; class: RoadClass; layout: Layout; revision: number }
+  /** Does it, keeping the layout as a design under `name`; with `replace` the one they had leaves the
+   * road board. `cost` and `shown`, the preview's `lost`, are what the player saw: if it would now
+   * cost something else or take more, nothing changes and a fresh `refitPreview` answers. Else
+   * `refitDone` does. One undo step. */
+  | {
+      type: 'refitRoads';
+      class: RoadClass;
+      layout: Layout;
+      name: string;
+      replace: boolean;
+      cost: number;
+      shown: Float32Array;
+      revision: number;
+    }
   /** Keeps a design and lists it under `name`; answered with `designSaved`. */
   | { type: 'saveDesign'; layout: Layout; name: string }
   /** Takes a design off the road board; roads built to it stand. */
@@ -162,6 +181,24 @@ export type DesignMessage =
       ready: { layouts: Uint8Array; names: string[] };
       dividersNew: boolean;
     }
+  /** `roads` would change for `cost` dollars, all or none. `reclass` is `[n, x0, y0, …]` per road that
+   * would, `kept` `[code, x, y]` per road that cannot and stays: a refusal code as in `clearance`
+   * and its middle. `lost` and `cutOff` are as `clearance` and `cutOff` in `roadPreview`. */
+  | {
+      type: 'refitPreview';
+      roads: number;
+      cost: number;
+      affordable: boolean;
+      reclass: Float32Array;
+      kept: Float32Array;
+      lost: Float32Array;
+      cutOff: Float32Array;
+      /** False when it is more roads than undo can take back. */
+      undoable: boolean;
+      revision: number;
+    }
+  /** The roads changed, to this class. */
+  | { type: 'refitDone'; class: RoadClass }
   | { type: 'designQuote'; quote: DesignQuote; revision: number }
   /** The class to draw with, or null if the sim refused the design. */
   | { type: 'designSaved'; class: number | null };

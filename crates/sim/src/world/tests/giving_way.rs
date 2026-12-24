@@ -16,7 +16,7 @@ fn crossing(class: RoadClass) -> World {
     w
 }
 
-fn on_foot(w: &mut World, from: u32, to: u32) {
+pub(super) fn on_foot(w: &mut World, from: u32, to: u32) {
     let c = (w.citizens).push(0, 0, 0, false, &mut Rng::new(w.agents.len() as u64));
     // No household: only the walk itself runs.
     w.citizens.active[c as usize] = false;

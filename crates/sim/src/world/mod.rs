@@ -9,6 +9,7 @@ mod closure;
 mod command;
 mod config;
 mod crosswalk;
+mod crowds;
 mod cycling;
 mod demand;
 mod demolish;
@@ -33,6 +34,7 @@ mod persist;
 mod pollution;
 mod pose;
 mod power;
+mod refits;
 mod residents;
 mod river;
 mod roads;
@@ -76,6 +78,7 @@ pub use advice::{ADVICE_STRIDE, Advice, Need};
 pub use budget::{Budget, MAX_UNITS, MIN_UNITS, StationInfo};
 pub use command::Command;
 pub use config::Config;
+pub use crowds::CROWD_STRIDE;
 pub use demand::Demand;
 pub use fire::{FIRE_STRIDE, FireStats, STATION_STRIDE};
 pub use grid::{GridPreview, MAX_BLOCKS, MAX_CELL, MIN_CELL};
@@ -93,6 +96,7 @@ pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
+pub use refits::Refit;
 pub use river::BRIDGE_STRIDE;
 pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
@@ -194,6 +198,8 @@ pub struct World {
     /// People on foot who keep to a side of the road. Saved after the world (ADR 0094).
     #[serde(skip)]
     strolls: strolls::Strolls,
+    #[serde(skip)]
+    crowds: crowds::Crowds,
     traffic: Traffic,
     pub junctions: Junctions,
     #[serde(skip)]
@@ -307,6 +313,7 @@ impl World {
             blocks_version: None,
             agents: Agents::default(),
             strolls: Default::default(),
+            crowds: Default::default(),
             traffic: Traffic::default(),
             junctions: Junctions::default(),
             pathfinder: Pathfinder::default(),
@@ -407,6 +414,7 @@ impl World {
             ),
             Command::BuildGrid { .. } => self.build_grid(&cmd),
             Command::DefineRoad { layout } => self.define_road(layout),
+            Command::RefitRoads { from, to } => self.refit_roads(from, to),
             Command::SetRoadClass { x, y, class } => self.set_road_class(x, y, class),
             Command::PlaceCrosswalk { x, y } => self.place_crosswalk((x, y)),
             Command::DeleteRoad { x, y } => {
@@ -476,6 +484,7 @@ impl World {
         if changed {
             self.after_command(chain, captured);
         }
+        self.count_crowds();
         changed
     }
 }

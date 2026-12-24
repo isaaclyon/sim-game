@@ -44,6 +44,7 @@ impl World {
             Command::BuildRoad { class, .. }
             | Command::BuildCurve { class, .. }
             | Command::BuildGrid { class, .. }
+            | Command::RefitRoads { to: class, .. }
             | Command::SetRoadClass { class, .. } => self.allows_road(class),
             Command::PaintZone { zone, .. }
             | Command::FillBlock { zone, .. }

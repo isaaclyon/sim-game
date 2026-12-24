@@ -75,7 +75,7 @@ test('P steps through every view and back to none', async () => {
     if (t.elements['view-key'].hidden) break;
     seen.push(t.elements['view-title'].textContent);
   }
-  assert.equal(new Set(seen).size, 13);
+  assert.equal(new Set(seen).size, 14);
   assert.equal(seen[0], 'Land value');
   assert.equal(t.previews.findLast((p) => p.type === 'pollutionView').view, 'plain');
   t.reply({
