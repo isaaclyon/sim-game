@@ -13,6 +13,8 @@ const NARROW_KERB: i16 = 600;
 pub(super) const WIDE_KERB: i16 = 800;
 /// How far riders without a lane of their own keep from the edge of the outermost lane.
 const RIDER_ROOM: i16 = 50;
+/// And on a road with a bike lane inside it for one way, the riders going the other way.
+const RIDER_ROOM_INSIDE: i16 = 25;
 /// How far people keep from the edges of a sidewalk given its own width: half the usual one.
 const WALKER_ROOM: i16 = 100;
 
@@ -266,7 +268,15 @@ impl Layout {
     /// Of a layout that `check` passes.
     pub(super) fn section(&self) -> Section {
         let (half, kerb) = self.widths();
-        Section::new(half, kerb, [self.side(false), self.side(true)])
+        let mut sides = [self.side(false), self.side(true)];
+        if sides.iter().any(|s| s.bike_inside) {
+            // Older roads leave cars and riders less room, which their cities count on.
+            for side in sides.iter_mut().filter(|s| !s.bike_lane) {
+                side.rider += RIDER_ROOM - RIDER_ROOM_INSIDE;
+                side.corner = side.rider;
+            }
+        }
+        Section::new(half, kerb, sides)
     }
 
     fn side(&self, back: bool) -> Side {
