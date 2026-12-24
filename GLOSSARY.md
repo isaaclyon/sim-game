@@ -126,6 +126,30 @@ there are people. A zoned lot builds only when demand exceeds its land-value thr
 there is enough power; otherwise it waits.
 _Avoid_: need, desirability
 
+## Roads
+
+**Strip**:
+One part of a road's width, such as a car lane, bike lane, median, barrier or sidewalk.
+_Avoid_: lane (when it carries no traffic)
+
+**Divider**:
+A barrier, median or row of trees between two other strips.
+_Avoid_: barrier (when you mean all three)
+
+**Lane group**:
+Lanes going the same way with no divider between them. Vehicles change group only at a junction.
+
+**Side lane**:
+A lane at the kerb for local traffic, parted from the main lanes by a divider.
+_Avoid_: side street (that is a road of its own), frontage road
+
+**Refuge**:
+A median or platform wide enough for people to wait on halfway over a road.
+_Avoid_: island (that is land in a river)
+
+**Platform**:
+A strip inside a road where people wait for a bus.
+
 ## Power
 
 **Power plant**:

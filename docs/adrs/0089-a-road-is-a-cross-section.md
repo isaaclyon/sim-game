@@ -1,7 +1,7 @@
 # 0089. A road is a cross-section whose strips are obeyed
 
-- Status: Proposed; the shape is being built in the stages of [ROADMAP](../ROADMAP.md) M4.8, and the
-  owner's open questions are listed below
+- Status: Proposed; the first four stages are built, and the rest follows the milestones of the
+  [road builder spec](../ROAD-SPEC.md)
 - Date: 2026-12-23
 - Extends: [0066](0066-one-way-streets.md),
   [0069](0069-bus-lines-of-roadside-stops.md), [0070](0070-bikes-and-bike-lanes.md),
@@ -54,9 +54,9 @@ junction to junction, and walkers have no side of the road.
 - **Saves are version 28**, laid out like 27, so that older builds refuse a city that may hold a sidewalk strip as
   newer than themselves. `tests/save/v27.city`, saved by the build before this, keeps older cities honest.
 
-## Open for the owner
+## Taken as recommended, unless the owner says otherwise
 
-| Question | Recommendation |
+| Question | Decision |
 |---|---|
 | Do barriers already built start working? | Yes, without a "looks only" flag |
 | Do cars drive to the door and stop there? | Only on roads with side lanes |

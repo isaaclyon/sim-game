@@ -430,29 +430,24 @@ assigned automatically. Designs are saved with the city.
 1. **Builder screen** ([ADR 0084](adrs/0084-roads-of-your-own-design.md)). “Design a road” on the road
    board arranges lanes within today's widths, at most two each way. Barriers and medians are
    for looks only. Built.
-2. **Fuller roads**, in the stages below ([ADR 0089](adrs/0089-a-road-is-a-cross-section.md)). Each merges alone.
+2. **Fuller roads**, in the milestones below ([ADR 0089](adrs/0089-a-road-is-a-cross-section.md)). Each merges alone.
 3. **Updating built roads.** Editing a design makes a new one and leaves built roads alone. Offer a
-   separate, paid update for roads using the old design.
+   separate, paid update for roads using the old design (milestone 6).
 
-| Stage | The player gets | Watch for |
-|---|---|---|
-| 1 | Nothing: a track number replaces outer and inner, still two at most | Replays match; instruction counts within 1% |
-| 2 | Nothing: one derived cross-section for the sim and the drawing | The same |
-| 3 | Bike lanes between car lanes | Drawing at junctions |
-| 4 | Sidewalks that can be widened | Lots lost on upgrade; save version |
-| 5 | Crowded sidewalks slow people, wide ones help | Commutes in dense towns |
-| 6 | A third lane one way: three in and one out at 3 m fit today's 12 m | Merging where three meet two or one; save version. Risky |
-| 7 | Avenues: roads wider than today's main road | Junctions sized from their arms, short blocks. Risky |
-| 8 | Walkers on a side of the road, who cross in stages | Builds on crosswalks (ADR 0088). Risky |
-| 9 | Barriers that work: side lanes keep to their turns and change only at junctions | Stranded cars. Risky |
-| 10 | Side streets: cars pull up at doors | Blocked queues. Risky |
-| 11 | Turn lanes near junctions, automatic first | Full turn lanes |
-| 12 | Bus lanes and stops inside the road | Needs 8. Risky |
-| 13 | Freeways | Own ADR |
+The [road builder spec](ROAD-SPEC.md) says what each part does and when it is done.
 
-Stages 1 to 4 are built; 3 and 4 await the browser playtest.
+| Milestone | The player gets |
+|---|---|
+| 0. Built | Bike lanes anywhere, sidewalks from 2 to 6 m; awaiting the browser playtest |
+| **1. Avenues, next** | Up to four lanes each way and 30 m, with junctions that fit |
+| 2. Barriers | Dividers no vehicle crosses |
+| 3. Side lanes | Local lanes where cars stop at the door |
+| 4. Crossings and stops | Crossing in stages, bus stops inside the road |
+| 5. Turn lanes | Automatic, then chosen |
+| 6. Sidewalks and updates | Crowds slow people, wide sidewalks help; change every road of a design |
+| 7. Freeways | Own ADR and spec |
 
-Before stage 6, these places still assume two tracks:
+Before milestone 1, these places still assume two tracks:
 
 - `world/snapshot.rs`, the hash: `track << 1 | next_track << 2` mixes up track 2 and next track 1.
 - `junction/track.rs`, `wanted_track`: a car keeps its own number without asking `open_to`, so one on track 0
@@ -463,12 +458,7 @@ Before stage 6, these places still assume two tracks:
   waiting takes the first clear track from the kerb, not the nearest.
 - `junction/track.rs` and `persist/tracks.rs` save only whether a car is on track 1.
 
-Stages 1, 2, 6, 9, 10 and 11 change the same traffic code, so they go one after another. Split
-`web/src/ui/road-designer.ts` before it grows.
-
-**Owner decisions still open** (recommendations in ADR 0089): whether barriers already built start working,
-whether cars stop at doors on side-street roads, a maximum width of about 30 m, and crowded sidewalks that slow people without
-a hard limit.
+Split `web/src/ui/road-designer.ts` before it grows.
 
 ## M5 – A game loop
 
