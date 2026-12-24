@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { dropArrayOnUpload, MeshBuilder } from './building-kit/mesh.ts';
 import { nearCrosswalk } from './crosswalk-space.ts';
 import { along, type Junction, junctions } from './road-junctions.ts';
+import { taper } from './road-tapers.ts';
 import { isMain, roadHalfWidth } from './road-widths.ts';
 import { PointTiles, type SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
@@ -53,8 +54,14 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
   const keepOff = (x: number, y: number) => {
     const key = `${x},${y}`;
     if (cornered.has(key)) return CORNER_CLEAR;
-    return (ends.get(key) ?? 0) >= 3 ? JUNCTION_CLEAR : 0;
+    // Nor on the slope where a wide road narrows into the next.
+    return (ends.get(key) ?? 0) >= 3 ? JUNCTION_CLEAR : (slope.get(key) ?? 0);
   };
+  const slope = new Map<string, number>();
+  for (const j of junctions(segments)) {
+    const t = taper(j);
+    if (t) slope.set(`${j.x},${j.z}`, t.length);
+  }
   const clearance = new Clearance();
   clearance.setRoads(segments);
 

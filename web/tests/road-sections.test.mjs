@@ -5,6 +5,7 @@ import { paintCrossings } from '../src/road-crossings.ts';
 import { lookOf, setDesigns } from '../src/road-designs.ts';
 import { buildRoadGeometry } from '../src/road-geometry.ts';
 import { setMouths } from '../src/road-junctions.ts';
+import { paintTapers } from '../src/road-tapers.ts';
 import { beyond, roadHalfWidth, roadKerb } from '../src/road-widths.ts';
 
 test('the page lays roads out where the sim says, whichever way a design runs', () => {
@@ -82,5 +83,39 @@ test('every arm of a crossing of two avenues has a stop line, however sharp the 
       if (Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - 9) < 0.1 && far > mouth) lines++;
     });
     assert.equal(lines, 4, `${degrees} degrees`);
+  }
+});
+
+test('paint of an avenue runs into that of a narrower road', () => {
+  const sim = new Sim(1, 12, 12);
+  sim.unlock_all();
+  const [main, , n] = Sim.ready_designs();
+  const cls = sim.save_design('Avenue', main === 1, Sim.ready_designs().slice(3, 3 + 3 * n));
+  setDesigns({
+    layouts: sim.designs(),
+    names: sim.design_names(),
+    sections: sim.design_sections(),
+  });
+  // Drawn towards the joint and away from it.
+  for (const road of [
+    [0, 0, 200, 0, 1],
+    [200, 0, 0, 0, 1],
+  ]) {
+    const segments = new Float32Array([-200, 0, 0, 0, cls, ...road]);
+    const sloping = [];
+    paintTapers(segments, ([a, b, c, d]) => {
+      const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2].map((v) => v.toFixed(1));
+      sloping.push([...mid(a, c), ...mid(b, d)].join());
+    });
+    // 4.6 m wider each side, over five metres for each of them.
+    const half = Math.abs(lookOf(cls).half - 6) * 5;
+    const [edge, end] = [(lookOf(cls).half - 0.2).toFixed(1), half.toFixed(1)];
+    const wanted = [
+      `0.0,-${edge},${end},-5.8`,
+      `0.0,${edge},${end},5.8`,
+      `0.0,-1.0,${end},-0.2`,
+      `0.0,1.0,${end},0.2`,
+    ];
+    assert.deepEqual(sloping.toSorted(), wanted.toSorted());
   }
 });

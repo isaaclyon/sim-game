@@ -17,6 +17,7 @@ import {
   type Pt,
   WALK_OFFSET,
 } from './road-junctions.ts';
+import { taper } from './road-tapers.ts';
 import { isMain } from './road-widths.ts';
 
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
@@ -89,6 +90,7 @@ const walkLine = (a: Arm, [right, left]: [number, number], o: number) => {
 
 /** How far from the junction the line `o` metres left of arm `a` stops. */
 export function trim(j: Junction, a: Arm, o: number): number {
+  if (j.arms.length === 2) return taper(j)?.length ?? 0;
   if (j.walks && drives(a)) return stopLine(j, a, o) + STOP_WIDTH / 2 + STOP_GAP;
   const { left, right } = sides(j, a);
   // An alley only breaks the line along the kerb it opens.
@@ -103,7 +105,7 @@ export function trim(j: Junction, a: Arm, o: number): number {
 
 /** How far from the junction what stands between lanes stops: clear of every way across. */
 export function mouth(j: Junction, a: Arm): number {
-  if (j.walks && drives(a)) return trim(j, a, 0);
+  if (j.arms.length === 2 || (j.walks && drives(a))) return trim(j, a, 0);
   const { left, right } = sides(j, a);
   return Math.max(left.open ? 0 : left.start, right.open ? 0 : right.start);
 }

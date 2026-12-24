@@ -447,8 +447,7 @@ The [road builder spec](ROAD-SPEC.md) says what each part does and when it is do
 | 6. Sidewalks and updates | Crowds slow people, wide sidewalks help; change every road of a design |
 | 7. Freeways | Own ADR and spec |
 
-Milestone 1 is built in a first version ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)). Left for after the owner has
-played it: paint where lanes end (the lines of the wider and the narrower road do not meet), and a closer look
+Milestone 1 is built in a first version ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)). Left to do: paint where lanes end (the lines of the wider and the narrower road do not meet), and a closer look
 at avenues on curves, bridges and sharp angles.
 
 ## M5 – A game loop

@@ -2,6 +2,7 @@
 use super::rush::{commuters, until};
 use super::*;
 use crate::clock::clock_at;
+use crate::road::Layout;
 use crate::traffic::Track;
 use crate::world::modes::crawl;
 
@@ -21,7 +22,7 @@ fn on_bus_lanes(w: &World) -> ([usize; 2], usize) {
     for a in 0..w.agents.len() {
         let lane = w.agents.lane[a];
         if w.agents.state[a] == AgentState::Driving
-            && w.roads.lane_class(lane) == RoadClass::BusLanes
+            && w.roads.keeps_kerb(lane)
         {
             found[usize::from(w.agents.kerb[a])] += 1;
             wrong += usize::from(w.agents.kerb[a] != (w.agents.on_track[a] == 0));
@@ -32,7 +33,28 @@ fn on_bus_lanes(w: &World) -> ([usize; 2], usize) {
 
 #[test]
 fn buses_have_the_kerb_lane_to_themselves() {
-    let mut w = along(RoadClass::BusLanes);
+    to_themselves(along(RoadClass::BusLanes));
+}
+
+/// The same line down an avenue with two more lanes each way for cars (ADR 0091).
+#[test]
+fn buses_have_the_kerb_lane_of_an_avenue_to_themselves() {
+    let mut w = commuters();
+    w.apply(Command::UnlockAll);
+    let layout = Layout::ready()[1].1.clone();
+    w.apply(Command::DefineRoad {
+        layout: layout.clone(),
+    });
+    let at = u32::from(w.design_number(&layout).unwrap());
+    let class = w.class_of(crate::road::CUSTOM_CODE + 2 * at).unwrap();
+    for x in (60..960).step_by(120) {
+        let (x, y) = (x as f32, 120.0);
+        assert!(w.apply(Command::SetRoadClass { x, y, class }));
+    }
+    to_themselves(w);
+}
+
+fn to_themselves(mut w: World) {
     until(&mut w, 1, 7);
     let mut seen = [0; 2];
     while w.totals.tick < 60_000 && clock_at(w.totals.tick, w.cfg.dt).second_of_day < 9 * 3600 {

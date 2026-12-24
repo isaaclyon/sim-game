@@ -7,6 +7,7 @@ import { openings } from './crosswalk-space.ts';
 import { endKey, MITRE_MAX, type RoadEnd, roadEnds, turn } from './road-bends.ts';
 import { mouth, trim } from './road-crossings.ts';
 import { type Arm, type Junction, junctions, type Piece } from './road-junctions.ts';
+import { taper } from './road-tapers.ts';
 
 export const LINE = 0.15;
 const DASH = 3;
@@ -45,11 +46,13 @@ export function traceRoads(
   const ends = roadEnds(segments);
   /** The junctions near each segment, by index: toward its start and toward its end. */
   const near: ([Junction, Arm, Piece] | undefined)[][] = [[], []];
-  // Two roads of different classes meeting are one road going on: its lines do not stop.
-  for (const j of junctions(segments))
-    if (j.arms.length > 2)
-      for (const a of j.arms)
-        for (const p of a.pieces) near[p.outward ? 0 : 1][p.segment] = [j, a, p];
+  // Two roads of different classes meeting are one road going on: its lines do not stop, unless
+  // the narrower one's begin past a slope.
+  for (const j of junctions(segments)) {
+    const narrow = taper(j)?.narrow;
+    for (const a of j.arms.length > 2 ? j.arms : narrow ? [narrow] : [])
+      for (const p of a.pieces) near[p.outward ? 0 : 1][p.segment] = [j, a, p];
+  }
   /** Where a line `o` metres to the left ends, past a point where the road turns by `angle`:
    * short of it inside the bend, so it meets the next road's line, and on to the meeting point
    * outside a gentle one. Outside a corner it stops level with the point and `corner` goes on. */

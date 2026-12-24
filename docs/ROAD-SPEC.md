@@ -3,8 +3,11 @@
 What the finished road builder does and the order it is built in. The model behind it is
 [ADR 0089](adrs/0089-a-road-is-a-cross-section.md). What comes first is in the [roadmap](ROADMAP.md), M4.8.
 
-Status: draft for the owner. Milestone 0 is in the game. A first version of milestone 1 is built and waits for the owner to
-play it ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)); nothing after it is built.
+Status: draft for the owner. Milestone 0 is in the game. A first version of milestone 1 is built
+([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)); nothing after it is built.
+
+**Keep going (owner, 2026-12-23).** Build milestones 1 to 6 one after another without waiting for the owner, who gives feedback
+once, at the end. Stop before milestone 7: freeways wait for the owner's word.
 
 ## Goal
 
@@ -61,8 +64,8 @@ The player picks a ready-made **six-lane avenue**, or designs a road of up to fo
 |---|---|---|---|---|---|
 | Six-lane avenue | 3 m | 3 × 3.2 m | 2 m | 3 × 3.2 m | 3 m |
 
-**Rough version to play first:** draw the avenue on flat land, straight, crossing streets and other avenues, with traffic in
-all six lanes. Curves, bridges, sharp angles and uneven merges follow after the owner has seen it.
+**Rough version first:** draw the avenue on flat land, straight, crossing streets and other avenues, with traffic in
+all six lanes. Curves, bridges, sharp angles and uneven merges follow.
 
 **Done when**
 - All six lanes carry cars, and an avenue moves at least 1.3 times as many cars an hour as a main road through the same
@@ -198,8 +201,9 @@ They go one after another, because 1, 2, 3 and 5 change the same traffic code.
 | 6 Sidewalks and updates | Medium | Dense towns slowing down all over | Two towns, three seeds |
 | 7 Freeways | Very large | Two heights touch every tool | Its own spec |
 
-**How each one is built:** a rough version for the owner to play comes first, before any polish. Their reaction decides what follows. Then
-the awkward cases, one review of the risky rules, one full check, and it goes in. No milestone starts until the last one is in.
+**How each one is built:** a rough version first, looked at in the running game. Then the awkward cases, one review of the risky
+rules, one full check, and it goes in. No milestone starts until the last one is in. The owner does not play each one before the
+next starts: they give feedback after milestone 6. Whatever is left rough or undecided is written down here for them.
 
 ## Decisions
 

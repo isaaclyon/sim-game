@@ -18,6 +18,7 @@ import { eachArrow, isOneWay, PAINTED } from './road-arrows.ts';
 import { paintCrossings } from './road-crossings.ts';
 import { divides, lookOf, paintLines } from './road-designs.ts';
 import { LINE, traceRoads } from './road-lines.ts';
+import { paintTapers } from './road-tapers.ts';
 import { isMain } from './road-widths.ts';
 
 const EDGE_LINE = 0.2;
@@ -125,6 +126,7 @@ export function buildRoadMarkings(
   );
 
   paintCrossings(segments, quad);
+  paintTapers(segments, quad);
   eachArrow(segments, PAINTED, (corners) => {
     const j = positions.length / 3;
     for (const [x, z] of corners) {
