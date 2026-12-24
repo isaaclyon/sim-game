@@ -2,7 +2,7 @@
 //! pieces stand right beside their roads, so the test uses the strip as drawn, sidewalks
 //! included, with no margin round it.
 use super::World;
-use crate::frontage::kerb;
+use crate::frontage::{kerb, taken};
 use crate::geometry::{Point, Shape, dist};
 use crate::poly::{self, Ring};
 use crate::power::Footprint;
@@ -100,13 +100,22 @@ impl Sites {
 }
 
 impl Ground {
-    /// What `legs`, all new roads of `net`, take there: their strips, and the round pad where one
-    /// bends into just one other road.
+    /// The ground every road of `net` keeps clear of buildings, as `added`.
+    pub(super) fn all(net: &RoadNetwork) -> Ground {
+        let legs: Vec<_> = net
+            .active_roads()
+            .map(|r| (net.shape(r), net.road_class(r)))
+            .collect();
+        Self::added(net, &legs)
+    }
+
+    /// Where `legs`, all roads of `net`, leave no building (`taken`): their strips, and the round pad
+    /// where one bends into just one other road.
     pub(super) fn added(net: &RoadNetwork, legs: &[(Shape, RoadClass)]) -> Ground {
         let mut out = Ground::default();
         let mut ends: Vec<(Point, Vec<f32>)> = Vec::new();
         for &(leg, class) in legs {
-            out.road(leg, class);
+            out.strip(leg, taken(class));
             ends.extend([leg.a, leg.b].map(|p| (p, Vec::new())));
         }
         ends.sort_by(|a, b| a.0.0.total_cmp(&b.0.0));
@@ -119,7 +128,7 @@ impl Ground {
                         break;
                     }
                     if dist(*at, p) < SAME {
-                        meet.push(kerb(net.road_class(r)));
+                        meet.push(taken(net.road_class(r)));
                     }
                 }
             }
@@ -174,7 +183,10 @@ impl Ground {
     /// A road's strip as drawn: cut off square at its ends, so one that ends on another road
     /// takes nothing beyond it, with the outside of each bend of a curve filled.
     pub(super) fn road(&mut self, shape: Shape, class: RoadClass) {
-        let half = kerb(class);
+        self.strip(shape, kerb(class));
+    }
+
+    fn strip(&mut self, shape: Shape, half: f32) {
         let chords: Vec<(Point, Point, Point)> = shape
             .segments()
             .filter_map(|(_, a, _, b)| {

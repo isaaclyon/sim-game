@@ -30,7 +30,7 @@ impl Clearance {
         }
     }
 
-    /// Adds the ground of new roads, all of them on `net` by now. They can reach past the block
+    /// Adds the ground new roads clear, all of them on `net` by now. They can reach past the block
     /// they are in, over the corner of one whose lots the edit leaves alone (ADR 0086).
     pub(super) fn add_new(&mut self, net: &RoadNetwork, legs: &[(Shape, RoadClass)]) {
         if !legs.is_empty() {
@@ -68,9 +68,10 @@ impl Clearance {
 }
 
 impl Buildings {
-    /// The middle of a lot's building, if it has one and no road lies on it.
+    /// The middle of a lot's building, if it has one and no road lies on it. The same ground as
+    /// for new roads, so a building one spared is not lost to a later edit beside it.
     pub(crate) fn clear_of(&self, roads: &RoadNetwork) -> impl Fn(LotId) -> Option<Point> {
-        let streets = Streets::drawn(roads);
+        let streets = Streets::of(Ground::all(roads).rings());
         move |lot| {
             let ring = self.footprint(self.on_lot(lot)?);
             self.middle(lot).filter(|_| !streets.on(ring))

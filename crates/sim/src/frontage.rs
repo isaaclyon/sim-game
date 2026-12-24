@@ -12,6 +12,15 @@ pub fn kerb(class: RoadClass) -> f32 {
     class.kerb()
 }
 
+/// How far the sidewalk of a new road may reach into a building without taking it, metres (ADR 0086).
+const SPARE: f32 = 1.0;
+
+/// Distance from a new road's centreline within which it leaves no building standing. Never less
+/// than its asphalt.
+pub(crate) fn taken(class: RoadClass) -> f32 {
+    (kerb(class) - SPARE).max(class.half_m())
+}
+
 /// A strip of road including its ends, on the same fixed grid as lots and buildings.
 pub(crate) fn street_band(a: Point, b: Point, width: f32) -> Ring {
     road_band(a, b, width, [true; 2])

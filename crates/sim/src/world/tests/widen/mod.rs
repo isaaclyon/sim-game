@@ -2,7 +2,7 @@
 mod corners;
 mod joins;
 use super::*;
-use crate::frontage::kerb;
+use crate::frontage::{kerb, taken};
 use crate::geometry::{Point, dist, lerp, project};
 use crate::power::PlantKind;
 use crate::water::WaterKind;

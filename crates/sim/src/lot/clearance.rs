@@ -57,19 +57,9 @@ impl Streets {
         Self { bands, span }
     }
 
-    /// Every road as it is drawn, for what a road may demolish.
-    pub(crate) fn drawn(roads: &RoadNetwork) -> Self {
-        // Count ends once for the whole city; testing every endpoint against all roads is quadratic.
-        let mut degree = vec![0usize; roads.node_count()];
-        let ends = |r| <[_; 2]>::from(roads.road_ends(r));
-        for n in roads.active_roads().flat_map(ends) {
-            degree[n as usize] += 1;
-        }
-        let all = |r| {
-            let caps = ends(r).map(|n| degree[n as usize] <= 2);
-            with_caps(roads.shape(r), kerb(roads.road_class(r)), caps)
-        };
-        Self::sorted(roads.active_roads().flat_map(all).collect())
+    /// The ground in `rings`.
+    pub(crate) fn of(rings: impl Iterator<Item = Ring>) -> Self {
+        Self::sorted(rings.map(|r| (poly::bounds(&r), r)).collect())
     }
 
     /// Whether the streets are on `ring`.
