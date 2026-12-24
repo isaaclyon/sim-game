@@ -1,10 +1,11 @@
 // The worker's side of the player's road designs (ADR 0084): it only asks the sim.
 import { Sim } from './pkg/sim_wasm';
 import type { DesignCommand, DesignQuote, FromWorker, Layout } from './protocol';
+import { packStrip } from './protocol-designs';
 
 const PRESETS = 9;
 const flat = (l: Layout) =>
-  new Uint8Array(l.strips.flatMap((s) => [s.kind, s.back ? 1 : 0, s.width]));
+  new Uint8Array(l.strips.flatMap((s) => [s.kind, packStrip(s), s.width]));
 
 export class DesignSender {
   private version = -1;

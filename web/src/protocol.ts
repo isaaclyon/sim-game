@@ -319,12 +319,14 @@ export type FromWorker =
    * `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not
    * per road ID. `class` is a `RoadClass`. `bridges` is `[ax, ay, bx, by, class]` per stretch of
    * road over the river, bank to bank (ADR 0074). `mouths` is `[at a, at b]` per segment: how far
-   * from that end a junction with a road wider than a main road begins; 0 = none (ADR 0091).
+   * from that end a junction with a road wider than a main road begins; 0 = none (ADR 0091). `bays` is
+   * `[until, from, hands]` per segment, where its turn lanes lie (ADR 0095; `road-bays.ts`).
    */
   | {
       type: 'roads';
       segments: Float32Array;
       mouths: Float32Array;
+      bays: Float32Array;
       bridges: Float32Array;
       bounds: [number, number, number, number];
     }

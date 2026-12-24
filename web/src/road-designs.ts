@@ -3,7 +3,13 @@
 // everything drawn from `[ax, ay, bx, by, class]` can look a class up. Display only.
 //
 // Offsets are metres left of the middle, looking along the road, as everywhere in road paint.
-import { type DesignMessage, type Layout, type Strip, StripKind } from './protocol-designs.ts';
+import {
+  BayBit,
+  type DesignMessage,
+  type Layout,
+  type Strip,
+  StripKind,
+} from './protocol-designs.ts';
 
 /** Classes from here on are designs: this, plus twice the number, plus 1 when turned round. */
 export const DESIGNS = 16;
@@ -29,6 +35,8 @@ export interface Laid {
   back: boolean;
   left: number;
   right: number;
+  /** `BayBit`s of the turn lanes it makes room for, along the road as it is drawn. */
+  bays: number;
 }
 
 /** A design as one road shows it, turned round or not. */
@@ -52,13 +60,14 @@ let presets: Section[] = [];
 let designs: Design[] = [];
 let looks: (Look | undefined)[] = [];
 
-/** Reads `[main, hidden, n, then kind, back, width per strip]` per layout. */
+/** Reads `[main, hidden, n, then kind, packed, width per strip]` per layout. */
 export function unpackLayouts(data: Uint8Array): (Layout & { hidden: boolean })[] {
   const out: (Layout & { hidden: boolean })[] = [];
   for (let i = 0; i < data.length; i += 3 + 3 * data[i + 2]) {
     const strips = Array.from({ length: data[i + 2] }, (_, k): Strip => {
-      const [kind, back, width] = data.subarray(i + 3 + 3 * k, i + 6 + 3 * k);
-      return { kind: kind as StripKind, back: back === 1, width };
+      const [kind, packed, width] = data.subarray(i + 3 + 3 * k, i + 6 + 3 * k);
+      const strip = { kind: kind as StripKind, back: (packed & 1) === 1, width };
+      return packed > 1 ? { ...strip, turns: packed >> 1 } : strip;
     });
     out.push({ main: data[i] === 1, hidden: data[i + 1] === 1, strips });
   }
@@ -98,27 +107,34 @@ export const listedDesigns = (): [number, Design][] =>
 
 /** The same road seen from its other end. */
 const turnedRound = (strips: Strip[]): Strip[] =>
-  [...strips].reverse().map((s) => ({ ...s, back: !divides(s.kind) && !s.back }));
+  [...strips].reverse().map((s) => {
+    const turns = s.turns ?? 0;
+    const swapped = divides(s.kind) ? ((turns & BayBit.On) << 1) | (turns >> 1) : turns;
+    return { ...s, back: !divides(s.kind) && !s.back, turns: swapped };
+  });
 
 /** How a design lies on the ground along a road, or along one that runs against it. */
 export function layOut({ main, strips, section }: Design, turned = false): Look {
   const { half, lefts } = section;
   let edges = [section.leftEdge, section.rightEdge];
   let laid = strips
-    .map(({ kind, back, width }, i): Laid => {
-      return { kind, back, left: lefts[i], right: lefts[i] - width / 10 };
+    .map(({ kind, back, width, turns }, i): Laid => {
+      const bays = divides(kind) ? (turns ?? 0) : 0;
+      return { kind, back, left: lefts[i], right: lefts[i] - width / 10, bays };
     })
     .filter((s) => s.kind !== StripKind.Sidewalk);
   if (turned) {
     edges = edges.reverse();
-    laid = laid.reverse().map(({ kind, back, left, right }) => {
-      return { kind, back: !divides(kind) && !back, left: 0 - right, right: 0 - left };
+    laid = laid.reverse().map(({ kind, back, left, right, bays }) => {
+      const other = ((bays & BayBit.On) << 1) | (bays >> 1);
+      return { kind, back: !divides(kind) && !back, left: 0 - right, right: 0 - left, bays: other };
     });
   }
   const driven = laid.filter((s) => s.kind === StripKind.Car || s.kind === StripKind.Bus);
   const [back, on] = [driven.some((s) => s.back), driven.some((s) => !s.back)];
   const way = back === on ? 0 : on ? 1 : -1;
-  const key = (list: Strip[]) => list.map((s) => `${s.kind}${s.back}${s.width}`).join();
+  const key = (list: Strip[]) =>
+    list.map((s) => `${s.kind}${s.back}${s.width}.${s.turns ?? 0}`).join();
   const uneven = key(strips) !== key(turnedRound(strips));
   const [leftEdge, rightEdge] = edges;
   return { main, half, leftEdge, rightEdge, way, uneven, strips: laid };
@@ -144,14 +160,16 @@ export interface Line {
   centre: boolean;
   /** Along something that stands, and as long as that. */
   beside: boolean;
+  /** The strip it is beside, if that makes room for turn lanes. */
+  bay?: Laid;
 }
 
 export function paintLines({ main, strips, half }: Look): Line[] {
   const out: Line[] = [];
-  const edge = (s: Laid | undefined, at: number, beside: boolean) => {
+  const edge = (s: Laid | undefined, at: number, beside: boolean, by?: Laid) => {
     // A main road has a line along its kerbs; so has any lane beside something that stands.
     if (!s || divides(s.kind) || s.kind === StripKind.Bike) return;
-    out.push({ at, look: 'solid', centre: false, beside });
+    out.push({ at, look: 'solid', centre: false, beside, ...(by?.bays ? { bay: by } : {}) });
   };
   if (main) {
     edge(strips[0], half - 0.2, false);
@@ -161,8 +179,8 @@ export function paintLines({ main, strips, half }: Look): Line[] {
     const [a, b] = [strips[i - 1], strips[i]];
     const at = a.right;
     if (divides(a.kind) || divides(b.kind)) {
-      if (!divides(b.kind)) edge(b, at - 0.15, true);
-      if (!divides(a.kind)) edge(a, at + 0.15, true);
+      if (!divides(b.kind)) edge(b, at - 0.15, true, a);
+      if (!divides(a.kind)) edge(a, at + 0.15, true, b);
     } else if (a.kind !== b.kind && a.back === b.back)
       out.push({ at, look: 'solid', centre: false, beside: false });
     else if (a.back !== b.back)

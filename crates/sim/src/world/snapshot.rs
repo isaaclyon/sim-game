@@ -93,6 +93,40 @@ impl World {
         }
     }
 
+    /// `[until, from, hands]` per segment of `write_road_segments` (ADR 0095): the turn lanes at the
+    /// road's first end reach `until` metres along the segment, those at its last begin at `from`,
+    /// either outside it when they end or begin on another. `hands` has bits 1 = on the left and
+    /// 2 = on the right of cars coming to the last end, 4 and 8 the same for the first; 0 = none.
+    pub fn write_road_bays(&self, out: &mut Vec<f32>) {
+        let r = &self.roads;
+        out.clear();
+        for road in r.active_roads() {
+            let [on, back] = [2 * road, 2 * road + 1];
+            let hands = |lane| {
+                let [left, right] = r.bays(lane).map(|b| u8::from(b.is_some()));
+                left | right << 1
+            };
+            let hands = f32::from(hands(on) | hands(back) << 2);
+            let len = r.lane_len[on as usize];
+            let mut start = 0.0;
+            for (_, a, _, b) in r.shape(road).segments() {
+                let far = 2.0 * len;
+                let until = if r.has_bay(back) {
+                    len - r.bay_from(back) - start
+                } else {
+                    -far
+                };
+                let from = if r.has_bay(on) {
+                    r.bay_from(on) - start
+                } else {
+                    far
+                };
+                out.extend([until, from, hands]);
+                start += (b.0 - a.0).hypot(b.1 - a.1);
+            }
+        }
+    }
+
     /// Writes `[x, y]` per centreline sample of the bulldoze target, or nothing on a miss. A
     /// plant's, station's, pump's, tower's, building's or ruin's target is its closed outline,
     /// a line's its two ends; stations, plants, lines, pumps and towers, buildings and then

@@ -16,18 +16,18 @@ fn lay(out: &mut Vec<i16>, class: RoadClass, strips: &[(Strip, i16)]) {
     out.extend(strips.iter().map(|&(_, left)| 10 * left));
 }
 
-/// `[main, hidden, n, then kind, back, width per strip]`.
+/// `[main, hidden, n, then kind, packed, width per strip]`.
 fn pack(out: &mut Vec<u8>, layout: &Layout, hidden: bool) {
     out.extend([u8::from(layout.main), u8::from(hidden)]);
     out.push(layout.strips.len() as u8);
     for s in &layout.strips {
-        out.extend([s.kind as u8, u8::from(s.back), s.width]);
+        out.extend([s.kind as u8, s.packed(), s.width]);
     }
 }
 
 #[wasm_bindgen]
 impl Sim {
-    /// What the sim makes of a layout of `[kind, back, width]` per strip:
+    /// What the sim makes of a layout of `[kind, packed, width]` per strip, packed as `Strip::packed`:
     /// `[fault, strip, width, room, price, upkeep, notes, pavement]`, where fault 0 = none, strip -1 =
     /// none, room is what fits between the pavements at most, price and upkeep are per metre
     /// (0 with a fault) and notes are `Layout::notes`, then metres of pavement on each side,
@@ -60,7 +60,7 @@ impl Sim {
         self.world.label_design(number as u16, &name, true)
     }
 
-    /// Every design by number: `[main, hidden, n, then kind, back, width per strip]`.
+    /// Every design by number: `[main, hidden, n, then kind, packed, width per strip]`.
     pub fn designs(&self) -> Vec<u8> {
         let mut out = Vec::new();
         for (layout, label) in self.world.designs() {

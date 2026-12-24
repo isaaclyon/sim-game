@@ -196,7 +196,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     newTown.receive(msg);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
-    setMouths(msg.segments, msg.mouths);
+    setMouths(msg.segments, msg.mouths, msg.bays);
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
     renderer.setBridges(msg.bridges);
     roadsSeen = true;

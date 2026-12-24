@@ -1,0 +1,44 @@
+sim-game command log 1
+seed 21
+map 14 14
+0 unlock
+0 design main sidewalk30 <car32 <car32 median30:>< car32> car32> sidewalk30
+0 design main sidewalk26 trees28:< <bike16 <car30 <car30 median20 car30> car30> bike16> trees28:> sidewalk26
+0 design main sidewalk30 <car32:sr <car32:s median30:>< car32>:s car32>:sr sidewalk30
+0 road -400 0 -200 0 design0
+0 road -200 0 0 0 design0
+0 road 0 0 200 0 design0
+0 road 200 0 260 0 design0
+0 road 260 0 300 0 design0
+0 road 300 0 460 0 design0
+0 road 0 -220 0 0 design0
+0 road 0 0 0 220 design0
+0 road -200 -220 -200 0 street
+0 road -200 0 -200 220 street
+0 road 200 0 200 220 street
+0 road 260 -220 260 0 street
+0 road 300 0 300 220 street
+0 road -200 220 0 220 design1
+0 road 0 220 200 220 design1
+0 curve 200 220 420 220 460 0 street
+0 road -400 -220 -200 -220 design2
+0 road -200 -220 0 -220 design2
+0 road 0 -220 260 -220 design2
+0 curve 0 -220 0 -330 130 -360 design0
+0 road 130 -360 330 -360 street
+0 road 260 -220 330 -360 street
+0 road -400 0 -400 -220 street
+0 paint -180 20 -20 200 residential-low
+0 paint 20 20 180 200 residential-high
+0 paint -380 -200 -220 -20 commercial-low
+0 paint -180 -200 -20 -20 industrial-low
+0 paint 20 -200 240 -20 commercial-low
+100 spawn 700
+3000 class -100 0 main
+3300 undo
+4000 class 100 0 street
+4200 undo
+4300 redo
+4400 undo
+end 9000
+expect hash fe4cf3d9bef9dbf6 population 86 buildings 35 trips 2942

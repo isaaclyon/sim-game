@@ -4,6 +4,7 @@
 //
 // Distances run along a road from the meeting point outward, offsets to its left looking out,
 // so cars driving up to the junction are on the positive side.
+import { setBays } from './bay-places.ts';
 import { endKey, isCorner, type RoadEnd, roadEnds } from './road-bends.ts';
 import { beyond, isMain, roadHalfWidth } from './road-widths.ts';
 
@@ -84,9 +85,10 @@ const mouths = new WeakMap<Float32Array, Float32Array>();
  * far as this much past it, metres: room for the solid lines at its stop line. */
 const PAST_MOUTH = 20;
 
-/** Keeps the sim's `mouths` for these segments; call it before anything draws them. */
-export function setMouths(segments: Float32Array, at: Float32Array) {
+/** Keeps the sim's `mouths` and `bays` for these segments; call it before anything draws them. */
+export function setMouths(segments: Float32Array, at: Float32Array, bays?: Float32Array) {
   mouths.set(segments, at);
+  if (bays) setBays(segments, bays);
 }
 
 /** Every point where three or more roads meet, or two of different classes, from

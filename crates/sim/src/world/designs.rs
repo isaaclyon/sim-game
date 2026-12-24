@@ -127,7 +127,8 @@ impl World {
     /// `[fault, strip, width, room, price, upkeep, notes, pavement]` for the page: what is wrong and where
     /// (0 and -1 for nothing), metres between the pavements and the most that fit, dollars per
     /// metre to build and per clock hour, `Layout::notes`, metres of pavement on each side, how far a
-    /// road may reach and by how much a sidewalk passes that, then `Layout::turns` per strip.
+    /// road may reach and by how much a sidewalk passes that, then `Layout::turns` per lane
+    /// and `Layout::bay_room` per strip between lanes.
     pub fn design_quote(&self, layout: &Layout) -> Vec<f32> {
         let layout = layout.clone().tidied();
         let fault = self.design_fault(&layout);
@@ -153,7 +154,9 @@ impl World {
             },
         ];
         if fault.is_none() {
-            out.extend(layout.turns().into_iter().map(f32::from));
+            // A lane's turns, and which ways a strip between lanes could give a turn lane to.
+            let both = layout.turns().into_iter().zip(layout.bay_room());
+            out.extend(both.map(|(turns, room)| f32::from(turns | room)));
         }
         out
     }

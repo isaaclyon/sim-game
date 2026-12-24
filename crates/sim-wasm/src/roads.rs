@@ -14,6 +14,12 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// `[until, from, hands]` per segment of `road_segments`; see `World::write_road_bays`.
+    pub fn road_bays(&mut self) -> Vec<f32> {
+        self.world.write_road_bays(&mut self.buf);
+        self.buf.clone()
+    }
+
     /// A click `[x,y]` or a raw draft: which buildings would go, or why it cannot widen.
     pub fn road_clearance(&mut self, points: &[f32], class: u32) -> Vec<f32> {
         if let Some(class) = self.world.class_of(class) {

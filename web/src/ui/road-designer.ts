@@ -39,6 +39,7 @@ import {
   stripButton,
   usualWalk,
 } from './design-strip';
+import { asBuilt, settled, turnButtons, usualArrows } from './design-turns';
 import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
@@ -216,7 +217,9 @@ export class RoadDesigner {
     } else if (msg.type === 'designQuote') {
       if (msg.revision !== this.revision) return true;
       this.quote = msg.quote;
-      this.judge();
+      const strips = settled(this.layout, msg.quote);
+      if (strips) this.change({ ...this.layout, strips });
+      else this.judge();
     } else if (msg.type === 'designSaved') {
       if (msg.class === null) return true;
       this.replaced = null;
@@ -251,7 +254,7 @@ export class RoadDesigner {
       this.replaced = { layout, name: this.name.value };
     if (this.name.value.trim() === this.lent) this.name.value = this.lent = name;
     this.selected = null;
-    this.change({ main, strips });
+    this.change({ main, strips: asBuilt(strips) });
   }
 
   private putBack() {
@@ -279,9 +282,9 @@ export class RoadDesigner {
   }
 
   /** The strips after an edit, with the one it was about selected. */
-  private put([strips, at]: [Strip[], number]) {
+  private put([strips, at]: [Strip[], number], moved = true) {
     this.selected = strips.length ? at : null;
-    this.change({ ...this.layout, strips });
+    this.change({ ...this.layout, strips: moved ? usualArrows(strips) : strips });
   }
 
   private ask() {
@@ -316,7 +319,7 @@ export class RoadDesigner {
     const strip = strips[at];
     const [least, , most] = this.widths.subarray(3 * strip.kind, 3 * strip.kind + 3);
     strips[at] = { ...strip, width: Math.min(Math.max(strip.width + by, least), most) };
-    this.put([strips, at]);
+    this.put([strips, at], false);
   }
 
   /** The city's own design with this layout, if it has one. */
@@ -455,6 +458,9 @@ export class RoadDesigner {
         resize: (by) => this.resize(at, by * STEP),
         remove: () => this.remove(at),
       }),
+      ...turnButtons(strips, at, this.quote?.turns[at] ?? 0, (s) =>
+        this.put([strips.map((old, i) => (i === at ? s : old)), at], false),
+      ),
     );
   }
 
@@ -477,6 +483,7 @@ export class RoadDesigner {
     const refused = faultText(q);
     this.fault.hidden = !refused;
     this.fault.textContent = refused;
+    this.showPicked();
     this.save.disabled = refused !== '';
     this.price.textContent = refused
       ? ''

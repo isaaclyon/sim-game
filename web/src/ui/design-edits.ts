@@ -5,6 +5,7 @@ import {
   Fault,
   type Layout,
   Note,
+  packStrip,
   type Strip,
   StripKind,
 } from '../protocol-designs.ts';
@@ -128,8 +129,9 @@ export function flip(strips: Strip[], at: number): [Strip[], number] {
   );
 }
 
-export const sameLayout = (a: Layout, b: Layout) =>
-  a.main === b.main && JSON.stringify(a.strips) === JSON.stringify(b.strips);
+const packed = ({ strips }: Layout) => strips.map((s) => [s.kind, packStrip(s), s.width]).join();
+
+export const sameLayout = (a: Layout, b: Layout) => a.main === b.main && packed(a) === packed(b);
 
 /** A name for a road nobody named, such as `Main road 2+1, bus`. */
 export function plainName({ main, strips }: Layout): string {
@@ -188,6 +190,10 @@ export function faultText({ fault, strip, width, room, reach, beyond }: DesignQu
       return `The ${strip === 0 ? 'left' : 'right'} sidewalk ends ${metres(beyond)} m too far out: a road reaches ${metres(reach)} m to either side of its middle. Narrow it or a lane`;
     case Fault.PlatformPlace:
       return 'A platform belongs beside a bus lane in the middle of the road, on its right';
+    case Fault.TurnLanePlace:
+      return 'A turn lane needs 2.8 m beside a lane for cars that it is for';
+    case Fault.Arrows:
+      return 'These arrows send cars across each other, or leave a turn to no lane';
     case Fault.WalkPlace:
       return 'Sidewalks belong along both edges';
   }
@@ -226,6 +232,10 @@ export function noteLines({ notes }: DesignQuote): string[] {
       '+ Buses in the middle pass the queues and stop at platforms. Each stop needs a crossing within 100 m',
     ],
     [Note.Stages, '+ People cross it in stages and wait on the islands, so each light is shorter'],
+    [
+      Note.TurnLanes,
+      '+ Turn lanes near junctions: cars that turn wait out of the way of the rest, and get a light of their own',
+    ],
     [Note.Walled, '− People cross it only at junctions and crosswalks'],
   ];
   return lines.filter(([bit]) => notes & bit).map(([, text]) => text);

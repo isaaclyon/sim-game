@@ -44,6 +44,9 @@ export interface Strip {
   back: boolean;
   /** Decimetres, in steps of 2. */
   width: number;
+  /** On a lane for cars the `TurnBit`s the player drew, on a median or trees the `BayBit`s of the
+   * ways it makes room for a turn lane (ADR 0095); 0 or absent = the usual turns, and none. */
+  turns?: number;
 }
 
 /** What lies side by side, left to right along the road, and its rank. */
@@ -68,6 +71,8 @@ export const Fault = {
   WalkTooWide: 13,
   WalkPlace: 14,
   PlatformPlace: 15,
+  TurnLanePlace: 16,
+  Arrows: 17,
 } as const;
 export type Fault = (typeof Fault)[keyof typeof Fault];
 
@@ -89,10 +94,18 @@ export const Note = {
   SideLanes: 8192,
   Platforms: 16384,
   Stages: 32768,
+  TurnLanes: 65536,
 } as const;
 
 /** Turns a lane allows, matching the sim's `TURN_*` bits. */
 export const TurnBit = { Left: 1, On: 2, Right: 4 } as const;
+
+/** Ways a strip between lanes makes room for a turn lane: for cars going along the road, and
+ * for those coming back, matching the sim's `BAY_*` bits. */
+export const BayBit = { On: 1, Back: 2 } as const;
+
+/** A strip's direction and turns in one byte, as the sim packs them. */
+export const packStrip = (s: Strip) => (s.back ? 1 : 0) | ((s.turns ?? 0) << 1);
 
 export interface DesignQuote {
   fault: Fault;
@@ -112,7 +125,8 @@ export interface DesignQuote {
   reach: number;
   beyond: number;
   /** `TurnBit`s per strip: what cars there may do at a junction, where dividers part the lanes
-   * going their way (ADR 0092); 0 for other strips. Empty with a fault. */
+   * going their way (ADR 0092). Between lanes, the `BayBit`s a strip has room for (ADR 0095).
+   * 0 for other strips. Empty with a fault. */
   turns: number[];
 }
 
@@ -127,7 +141,8 @@ export type DesignCommand =
 export type DesignMessage =
   /**
    * Every design by number, sent after each `cityReset`, before `roads`, and when one is added,
-   * renamed or hidden. `layouts` is `[main, hidden, n, then kind, back, width per strip]` each.
+   * renamed or hidden. `layouts` is `[main, hidden, n, then kind, packed, width per strip]`
+   * each, packed as `packStrip` does.
    * A road's class in every message is 16 plus twice its design's number, plus 1 if it runs
    * against the way it was designed. `sections` is `[half, left, right, n, then left per
    * strip]` each: centimetres from the middle to the edge of the asphalt and to the outer edges

@@ -12,9 +12,11 @@
 // line of a lit junction, and runs on past what it does not touch; `road-crossings.ts` paints the
 // crossing itself. Where two meet at a bend, lines meet inside it and run round the outside.
 import * as THREE from 'three';
+import { baysOf, standing } from './bay-places.ts';
 import { MARKINGS } from './palette.ts';
 import { StripKind } from './protocol-designs.ts';
 import { eachArrow, isOneWay, PAINTED } from './road-arrows.ts';
+import { paintBay } from './road-bays.ts';
 import { paintCrossings } from './road-crossings.ts';
 import { divides, lookOf, paintLines } from './road-designs.ts';
 import { LINE, traceRoads } from './road-lines.ts';
@@ -74,7 +76,8 @@ export function buildRoadMarkings(
   traceRoads(
     segments,
     quad,
-    ({ cls, start, chain, strip, solid, dashes }) => {
+    (pen) => {
+      const { cls, segment, start, chain, strip, solid, dashes } = pen;
       if (cls === PEDESTRIAN) {
         for (const o of [-BAND_EDGE, BAND_EDGE]) solid(o, BAND, PAVING);
         // From the band the last piece of a curve may have left unfinished.
@@ -89,15 +92,24 @@ export function buildRoadMarkings(
         for (const s of design.strips) {
           const color = FILLS[s.kind];
           const slack = divides(s.kind) ? 0 : 0.1;
+          const bays = baysOf(segments, segment, design, s);
           if (color)
-            solid((s.left + s.right) / 2, s.left - s.right - 2 * slack, color, slack === 0);
+            solid(
+              (s.left + s.right) / 2,
+              s.left - s.right - 2 * slack,
+              color,
+              slack === 0,
+              standing(bays),
+            );
+          for (const b of bays) paintBay(pen, design, s, b, quad);
         }
-        for (const { at, look, centre, beside } of paintLines(design)) {
+        for (const { at, look, centre, beside, bay } of paintLines(design)) {
+          const within = bay && standing(baysOf(segments, segment, design, bay));
           const color = centre ? CENTRE : EDGE_PAINT;
           if (look === 'dashed') dashes(at, color);
           else
             for (const o of look === 'double' ? [-DOUBLE_GAP, DOUBLE_GAP] : [0])
-              solid(at + o, LINE, color, beside);
+              solid(at + o, LINE, color, beside, within);
         }
         return;
       }

@@ -1,11 +1,13 @@
 // What stands between the lanes of a road design (ADR 0084), display only: planted beds and
 // medians a kerb high, and concrete barriers. Cars never touch them, so nothing here is a rule.
 import * as THREE from 'three';
+import { baysOf, standing } from './bay-places.ts';
 import { dropArraysOnUpload } from './building-kit/mesh.ts';
 import { MARKINGS } from './palette.ts';
 import { StripKind } from './protocol-designs.ts';
+import { wedge } from './road-bays.ts';
 import { divides, lookOf } from './road-designs.ts';
-import { type Pen, traceRoads } from './road-lines.ts';
+import { type Pen, type Stands, traceRoads } from './road-lines.ts';
 
 /** How high each stands, metres. */
 const HEIGHT: Partial<Record<StripKind, number>> = {
@@ -53,9 +55,22 @@ export function buildDividers(segments: Float32Array, sites?: Float32Array): THR
   traceRoads(
     segments,
     block,
-    ({ cls, solid }) => {
-      for (const s of lookOf(cls)?.strips ?? []) {
-        if (!divides(s.kind)) continue;
+    (pen) => {
+      const { cls, segment } = pen;
+      const look = lookOf(cls);
+      for (const s of look?.strips ?? []) {
+        if (!look || !divides(s.kind)) continue;
+        const bays = baysOf(segments, segment, look, s);
+        const within = standing(bays);
+        const solid = (o: number, w: number, color: THREE.Color, stands: Stands) =>
+          pen.solid(o, w, color, stands, within);
+        /** What is left beside each turn lane as it begins. */
+        const ends = (inset: number, color: THREE.Color) => {
+          for (const b of bays) {
+            const corners = wedge(pen, s, b, inset);
+            if (corners) block(corners, color);
+          }
+        };
         const [at, width] = [(s.left + s.right) / 2, s.left - s.right - 2 * SLACK];
         const island = s.kind === StripKind.Median || s.kind === StripKind.Platform;
         if (island && s.left - s.right >= REFUGE - 0.01) {
@@ -64,6 +79,7 @@ export function buildDividers(segments: Float32Array, sites?: Float32Array): THR
         }
         height = HEIGHT[s.kind] ?? 0;
         solid(at, width, STONE, true);
+        ends(SLACK, STONE);
         if (s.kind === StripKind.Platform) {
           height += 0.01;
           solid(at, width - 2 * EDGE, PAVING, true);
@@ -71,6 +87,7 @@ export function buildDividers(segments: Float32Array, sites?: Float32Array): THR
         if (s.kind !== StripKind.Trees) continue;
         height += 0.03;
         solid(at, width - 2 * KERB, BED, true);
+        ends(SLACK + KERB, BED);
       }
     },
     sites,
@@ -85,12 +102,15 @@ export function buildDividers(segments: Float32Array, sites?: Float32Array): THR
 /** Where the trees of every planted bed stand, `[x, y]` each. */
 export function bedTrees(segments: Float32Array): [number, number][] {
   const out: [number, number][] = [];
-  const plant = ({ cls, start, chain, from, to, point }: Pen) => {
-    for (const s of lookOf(cls)?.strips ?? []) {
-      if (s.kind !== StripKind.Trees) continue;
+  const plant = ({ cls, segment, start, chain, from, to, point }: Pen) => {
+    const look = lookOf(cls);
+    for (const s of look?.strips ?? []) {
+      if (!look || s.kind !== StripKind.Trees) continue;
+      const [lo, hi] = standing(baysOf(segments, segment, look, s));
       const o = (s.left + s.right) / 2;
       for (let k = Math.ceil(start / TREE_STEP - 0.5); (k + 0.5) * TREE_STEP < chain; k++) {
         const along = (k + 0.5) * TREE_STEP - start;
+        if (along - TREE_CLEAR < lo || along + TREE_CLEAR > hi) continue;
         const inside = (d: number) => along + d > from(o, true) && along + d < to(o, true);
         // On a curve the bed goes on past the ends of this piece.
         const [open, shut] = [from(o, true) > 1, to(o, true) < chain - start - 1];

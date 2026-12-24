@@ -25,6 +25,8 @@ export type Stands = boolean | 'walked';
 /** One segment of a road and what to lay along it; offsets are metres left of its middle. */
 export interface Pen {
   cls: number;
+  /** Its place in the segments. */
+  segment: number;
   /** Metres along the road where the segment starts and ends, for rhythms across a curve. */
   start: number;
   chain: number;
@@ -34,8 +36,14 @@ export interface Pen {
   point(s: number, o: number): [number, number];
   /** A piece of a line from `s0` to `s1` metres along the segment. */
   strip(s0: number, s1: number, offset: number, width: number, color: THREE.Color): void;
-  /** The whole length; what `stands` on the road stops short of every way across, unless `walked`. */
-  solid(offset: number, width: number, color: THREE.Color, stands?: Stands): void;
+  /** The whole length, or the part `within`; what `stands` on the road stops short of every way across, unless `walked`. */
+  solid(
+    offset: number,
+    width: number,
+    color: THREE.Color,
+    stands?: Stands,
+    within?: [number, number],
+  ): void;
   dashes(offset: number, color: THREE.Color): void;
 }
 
@@ -143,16 +151,23 @@ export function traceRoads(
       quad([at(s0, hi), at(s1, hi), at(s0, lo), at(s1, lo)], color);
     };
     let gaps: number[][] | undefined;
-    const solid = (offset: number, width: number, color: THREE.Color, stands: Stands = false) => {
-      let lo = -Infinity;
+    const solid = (
+      offset: number,
+      width: number,
+      color: THREE.Color,
+      stands: Stands = false,
+      within: [number, number] = [-Infinity, Infinity],
+    ) => {
+      let [lo, end] = within;
       if (stands === true && sites?.length) {
         gaps ??= openings(sites, ax, az, ux, uz, length, sectionOf(cls)?.half);
         for (const [a, b] of gaps) {
-          strip(lo, a, offset, width, color, stands);
-          lo = b;
+          strip(lo, Math.min(a, end), offset, width, color, stands);
+          lo = Math.max(lo, b);
         }
       }
-      strip(lo, Infinity, offset, width, color, stands);
+      strip(lo, end, offset, width, color, stands);
+      if (end < length || within[0] > 0) return;
       // The first of the two segments paints the corner they share.
       const outside = (angle: number, o: number) => Math.abs(angle) > MITRE_MAX && angle * o < 0;
       if (after && after.segment > segment && after.cls === cls && outside(turnB, offset))
@@ -174,6 +189,6 @@ export function traceRoads(
         strip(s0, s0 + DASH, o, LINE, color);
       }
     };
-    draw({ cls, start, chain, from, to, point, strip, solid, dashes });
+    draw({ cls, segment, start, chain, from, to, point, strip, solid, dashes });
   }
 }

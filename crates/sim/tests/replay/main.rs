@@ -61,6 +61,22 @@ fn saved_sessions_replay_to_their_expected_cities() {
             assert_eq!(stops, [Some((4, true)), Some((2, true))], "{name}");
         }
 
+        if name == "scripted-turn-lanes.cmdlog" {
+            // On the left of cars, on their right, and on arms too short for any (ADR 0095).
+            let net = &loaded.roads;
+            let lanes = (0..net.lane_count() as u32).filter(|&l| net.is_road_active(l / 2));
+            let mut found = [0; 3];
+            for bays in lanes.map(|l| net.bays(l)) {
+                match bays {
+                    [Some(_), _] => found[0] += 1,
+                    [None, Some(_)] => found[1] += 1,
+                    [None, None] => found[2] += 1,
+                }
+            }
+            println!("{name}: {found:?}");
+            assert!(found.iter().all(|&n| n > 0), "{name}: {found:?}");
+        }
+
         if name == "scripted-solar-unzone-fires.cmdlog" {
             let p = &loaded.power;
             let solar = p.active_plants().map(|i| p.plant_kind[i as usize]);

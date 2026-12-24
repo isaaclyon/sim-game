@@ -33,11 +33,12 @@ export class LandSender {
     if (version === this.roads) return;
     this.roads = version;
     const segments = s.road_segments();
-    const [mouths, bridges] = [s.road_mouths(), s.bridges()];
+    const [mouths, bays, bridges] = [s.road_mouths(), s.road_bays(), s.bridges()];
     const bounds = [...s.bounds()] as Bounds;
-    this.post({ type: 'roads', segments, mouths, bridges, bounds }, [
+    this.post({ type: 'roads', segments, mouths, bays, bridges, bounds }, [
       segments.buffer,
       mouths.buffer,
+      bays.buffer,
       bridges.buffer,
     ]);
   }
