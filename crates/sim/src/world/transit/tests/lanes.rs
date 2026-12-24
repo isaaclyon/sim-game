@@ -21,9 +21,7 @@ fn on_bus_lanes(w: &World) -> ([usize; 2], usize) {
     let (mut found, mut wrong) = ([0; 2], 0);
     for a in 0..w.agents.len() {
         let lane = w.agents.lane[a];
-        if w.agents.state[a] == AgentState::Driving
-            && w.roads.keeps_kerb(lane)
-        {
+        if w.agents.state[a] == AgentState::Driving && w.roads.keeps_kerb(lane) {
             found[usize::from(w.agents.kerb[a])] += 1;
             wrong += usize::from(w.agents.kerb[a] != (w.agents.on_track[a] == 0));
         }

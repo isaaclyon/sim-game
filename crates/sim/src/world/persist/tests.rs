@@ -458,3 +458,24 @@ fn progress_is_saved_hashed_validated_and_does_not_change_the_town() {
     w.buildings.care.pop();
     assert_eq!(refused(&w), SaveError::Invalid("home condition"));
 }
+
+/// A file may say its adjacency is yet to be built; an avenue's junctions are measured by it.
+#[test]
+fn an_avenue_without_its_adjacency_loads() {
+    let mut w = town();
+    w.apply(Command::UnlockAll);
+    let layout = crate::road::Layout::ready()[0].1.clone();
+    w.apply(Command::DefineRoad { layout });
+    let class = w.class_of(crate::road::CUSTOM_CODE).unwrap();
+    assert!(
+        w.roads.has_wide()
+            || w.apply(Command::SetRoadClass {
+                x: 60.0,
+                y: 0.0,
+                class
+            })
+    );
+    w.roads.forget_adjacency();
+    let loaded = World::load(&w.save().unwrap()).unwrap();
+    assert!(loaded.roads.has_wide() && !loaded.roads.adjacency_stale());
+}

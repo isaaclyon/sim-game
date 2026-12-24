@@ -7,11 +7,11 @@ use std::borrow::Cow;
 use super::World;
 use super::sites::Sites;
 use crate::geometry::Point;
-use crate::road::{RoadClass, RoadId, RoadNetwork};
+use crate::road::{LaneId, RoadClass, RoadId, RoadNetwork};
 use crate::snap::{self, Plan};
 
 /// The ground of the roads in `net` that an edit of `old` left too short. One that was already, and
-/// is as long and as wide as it was, does not stop an edit elsewhere.
+/// is as long and as wide as it was, with junctions no larger, does not stop an edit elsewhere.
 pub(super) fn after(old: &RoadNetwork, net: &mut RoadNetwork) -> Vec<Vec<Point>> {
     net.rebuild_adjacency();
     let same = |r: RoadId| {
@@ -20,6 +20,10 @@ pub(super) fn after(old: &RoadNetwork, net: &mut RoadNetwork) -> Vec<Vec<Point>>
             && old.lane_len[l] == net.lane_len[l]
             && old.road_class(r) == net.road_class(r)
             && old.is_cramped(r)
+            && [l, l + 1]
+                .map(|l| l as LaneId)
+                .into_iter()
+                .all(|l| net.junction_room(l) <= old.junction_room(l))
     };
     (net.active_roads()
         .filter(|&r| net.is_cramped(r) && !same(r)))
@@ -32,16 +36,23 @@ fn could(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> bool {
     net.has_wide() || class.is_broad() || plan.reclass.iter().any(|&(_, to)| to.is_broad())
 }
 
-/// `after` for a plan not built yet.
-pub(super) fn of_plan(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> Vec<Vec<Point>> {
-    if !could(net, plan, class) {
-        return Vec::new();
-    }
+/// `net` with `plan` built as `class`.
+pub(super) fn built(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> RoadNetwork {
     let mut built = net.clone();
     snap::apply(&mut built, plan, class, |_, _| {});
     for &(road, to) in &plan.reclass {
         built.set_class(road, to);
     }
+    built.rebuild_adjacency();
+    built
+}
+
+/// `after` for a plan not built yet.
+pub(super) fn of_plan(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> Vec<Vec<Point>> {
+    if !could(net, plan, class) {
+        return Vec::new();
+    }
+    let mut built = built(net, plan, class);
     let mut old = Cow::Borrowed(net);
     if net.adjacency_stale() {
         old.to_mut().rebuild_adjacency();

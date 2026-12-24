@@ -5,6 +5,7 @@ use super::{Record, World};
 use crate::frontage::frontage;
 use crate::geometry::{Point, dist};
 use crate::road::{JUNCTION_RADIUS, RoadClass, RoadId, RoadNetwork, SETBACK};
+use crate::snap::Plan;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -49,10 +50,19 @@ impl Crosswalks {
     }
     /// A road added by zoning may not remove a crossing. Use points rather than road
     /// IDs: earlier cuts can split the same road before we refit the crossings.
-    pub(super) fn clear_cut(&self, plan: &crate::snap::Plan) -> bool {
-        self.sites
-            .iter()
-            .all(|s| plan.stops.iter().all(|p| dist(s.on, (p.x, p.y)) > 23.6))
+    pub(super) fn clear_cut(&self, net: &RoadNetwork, plan: &Plan, class: RoadClass) -> bool {
+        let far = |s: &Site| plan.stops.iter().all(|p| dist(s.on, (p.x, p.y)) > 23.6);
+        if !self.sites.iter().all(far) {
+            return false;
+        }
+        if self.sites.is_empty() || !net.has_wide() {
+            return true;
+        }
+        // The new road can also widen a junction it does not touch the crossing at.
+        let built = super::short_blocks::built(net, plan, class);
+        self.sites.iter().all(|s| {
+            World::site(&built, s.on, 0.6).is_some_and(|new| has_room(&built, new.road, new.at))
+        })
     }
     pub(super) fn clear_stop(&self, on: Point) -> bool {
         self.sites.iter().all(|s| dist(s.on, on) >= STOP)
@@ -65,6 +75,13 @@ impl Crosswalks {
         }
     }
 }
+/// Whether a crossing `at` metres along `road` is clear of the junctions at both ends.
+fn has_room(net: &RoadNetwork, road: RoadId, at: f32) -> bool {
+    let lane = 2 * road;
+    let ends = [(lane + 1, at), (lane, net.lane_len[lane as usize] - at)];
+    (ends.iter()).all(|&(l, away)| away >= net.junction_room(l) + END)
+}
+
 impl World {
     fn site(net: &RoadNetwork, p: Point, reach: f32) -> Option<Site> {
         let f = frontage(net, p, reach)?;
@@ -82,8 +99,7 @@ impl World {
         if net.road_class(s.road) == RoadClass::Pedestrian {
             return 2;
         }
-        let ends = [(lane + 1, s.at), (lane, net.lane_len[lane as usize] - s.at)];
-        if (ends.iter()).any(|&(l, away)| away < net.junction_room(l) + END) {
+        if !has_room(net, s.road, s.at) {
             return 3;
         }
         if (-2..=2).any(|d| {

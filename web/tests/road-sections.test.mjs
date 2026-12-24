@@ -107,9 +107,8 @@ test('paint of an avenue runs into that of a narrower road', () => {
       const mid = (p, q) => [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2].map((v) => v.toFixed(1));
       sloping.push([...mid(a, c), ...mid(b, d)].join());
     });
-    // 4.6 m wider each side, over five metres for each of them.
-    const half = Math.abs(lookOf(cls).half - 6) * 5;
-    const [edge, end] = [(lookOf(cls).half - 0.2).toFixed(1), half.toFixed(1)];
+    // 4.6 m wider each side, over at most 0.4 of the 45 m a junction looks out along a road.
+    const [edge, end] = [(lookOf(cls).half - 0.2).toFixed(1), '18.0'];
     const wanted = [
       `0.0,-${edge},${end},-5.8`,
       `0.0,${edge},${end},5.8`,

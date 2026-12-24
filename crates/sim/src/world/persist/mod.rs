@@ -241,7 +241,7 @@ impl World {
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
-        world.roads.measure_mouths();
+        world.roads.measure_mouths_loaded();
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
         world.validate_crosswalks().map_err(SaveError::Invalid)?;
         world.fit_shore();

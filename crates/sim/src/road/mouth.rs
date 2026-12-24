@@ -76,8 +76,18 @@ impl RoadNetwork {
         self.class[road as usize].is_broad()
     }
 
-    /// Works out `mouth` for every lane, from the adjacency. Also after a load.
-    pub(crate) fn measure_mouths(&mut self) {
+    /// `measure_mouths` after a load. A save made between an edit and the next tick, or a file someone
+    /// altered, may come without an adjacency to go by.
+    pub(crate) fn measure_mouths_loaded(&mut self) {
+        if self.adjacency_dirty {
+            self.rebuild_adjacency();
+        } else {
+            self.measure_mouths();
+        }
+    }
+
+    /// Works out `mouth` for every lane, from the adjacency.
+    pub(super) fn measure_mouths(&mut self) {
         let wide = self.active_roads().any(|r| self.is_broad(r));
         self.has_wide = wide;
         let mut wanted = vec![JUNCTION_RADIUS; self.lane_count()];
@@ -116,8 +126,34 @@ impl RoadNetwork {
                 clear(kerb(a), kerb(b), angle)
             };
             let most = (out.iter().filter(|&&b| b != a).map(need)).fold(JUNCTION_RADIUS, f32::max);
+            let curved = |l: LaneId| self.control[l as usize / 2].is_some();
+            let bends = |&&b: &&LaneId| b != a && (curved(a) || curved(b));
+            let most = (out.iter().filter(bends)).fold(most, |m, &b| self.clear_along(a, b, m));
             wanted[a as usize ^ 1] = most.min(FARTHEST);
         }
+    }
+
+    /// From `from` metres out along `a`, where it is clear of `b`: two roads that leave the same node
+    /// and at least one of which bends may run side by side for a while.
+    fn clear_along(&self, a: LaneId, b: LaneId, from: f32) -> f32 {
+        let [own, other] = [a, b].map(|l| self.class[l as usize / 2].kerb());
+        let len = self.lane_len[b as usize];
+        let over = |s: f32| {
+            [own, -own].iter().any(|&side| {
+                let p = self.lane_point(a, s, side);
+                let at = self.road_offset(b / 2, p);
+                let at = if b.is_multiple_of(2) { at } else { len - at };
+                // Behind the node the square end of `b` is what counts, as for straight roads.
+                let on = self.lane_point(b, at, 0.0);
+                at > 0.1 && at < len - 0.1 && (p.0 - on.0).hypot(p.1 - on.1) < other - 0.05
+            })
+        };
+        let end = self.lane_len[a as usize].min(FARTHEST);
+        let mut s = from;
+        while s < end && over(s) {
+            s += 1.0;
+        }
+        s
     }
 
     /// Whether `road` is too short for the junctions at its ends, or meets another at too sharp an
@@ -128,6 +164,12 @@ impl RoadNetwork {
         let most = ends[0].max(ends[1]);
         most > JUNCTION_RADIUS
             && (most >= FARTHEST || ends[0] + ends[1] + 2.0 * SETBACK + BETWEEN > self.lane_len[l])
+    }
+
+    #[cfg(test)]
+    pub(crate) fn forget_adjacency(&mut self) {
+        (self.out_start, self.out_lanes) = Default::default();
+        self.adjacency_dirty = true;
     }
 
     pub(crate) fn adjacency_stale(&self) -> bool {

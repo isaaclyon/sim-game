@@ -18,6 +18,7 @@ less than half of such a road, so stop lines and crossings would lie inside the 
   its outer edges, at most 15 m to either side of the middle.
 - **Each arm of a junction has a mouth**: how far from the node people cross it, with cars stopping 3.8 m behind that. It is
   worked out from the widths and angles of the roads that meet (`road/mouth.rs`), derived with the adjacency and never saved.
+  Where one of them bends, the mouth moves on along it until the two no longer overlap.
 - **Only a road wider than a main road changes a junction.** Where none meets, every mouth is the 8 m it was, less on short roads.
   Towns without such a road behave as before, to the last bit of the state hash.
 - **A block too short for its two junctions is refused**: both mouths, both setbacks and 7 m between them must fit. So is an

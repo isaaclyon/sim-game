@@ -88,7 +88,7 @@ pub(super) fn cut(
                 if land.refuses(roads, &plan).is_some() || land.bridged(roads, &plan) {
                     continue;
                 }
-                if !crossings.clear_cut(&plan)
+                if !crossings.clear_cut(roads, &plan, class)
                     || !sites.under(&Ground::of(roads, &plan, class)).is_empty()
                     || !short_blocks::of_plan(roads, &plan, class).is_empty()
                 {

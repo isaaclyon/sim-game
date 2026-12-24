@@ -21,14 +21,14 @@ pub(super) const AVENUE: &[[u8; 3]] = &[
 ];
 /// The main road, drawn as a design.
 const MAIN: &[[u8; 3]] = &[[CAR, 1, 30], [CAR, 1, 30], [CAR, 0, 30], [CAR, 0, 30]];
-const IN_E: LaneId = 1;
-const IN_N: LaneId = 3;
-const IN_W: LaneId = 5;
-const IN_S: LaneId = 7;
-const OUT_E: LaneId = 0;
-const OUT_N: LaneId = 2;
-const OUT_W: LaneId = 4;
-const OUT_S: LaneId = 6;
+pub(super) const IN_E: LaneId = 1;
+pub(super) const IN_N: LaneId = 3;
+pub(super) const IN_W: LaneId = 5;
+pub(super) const IN_S: LaneId = 7;
+pub(super) const OUT_E: LaneId = 0;
+pub(super) const OUT_N: LaneId = 2;
+pub(super) const OUT_W: LaneId = 4;
+pub(super) const OUT_S: LaneId = 6;
 
 pub(super) fn define(w: &mut World, strips: &[[u8; 3]]) -> RoadClass {
     let layout = Layout::from_flat(true, strips.as_flattened()).unwrap();
@@ -43,7 +43,7 @@ pub(super) fn define(w: &mut World, strips: &[[u8; 3]]) -> RoadClass {
 
 /// Four 300 m arms from the origin, east and west of one class, the others of another, the
 /// second pair turned `angle` degrees from the first. Cars that finish a trip stay parked.
-fn cross(ew: &[[u8; 3]], ns: Option<&[[u8; 3]]>, angle: f32) -> World {
+pub(super) fn cross(ew: &[[u8; 3]], ns: Option<&[[u8; 3]]>, angle: f32) -> World {
     let mut net = RoadNetwork::default();
     let centre = net.add_node(0.0, 0.0);
     for k in 0..4 {
@@ -64,7 +64,7 @@ fn cross(ew: &[[u8; 3]], ns: Option<&[[u8; 3]]>, angle: f32) -> World {
     w
 }
 
-fn set(w: &mut World, road: u32, class: RoadClass) {
+pub(super) fn set(w: &mut World, road: u32, class: RoadClass) {
     let (x, y) = w.roads.lane_point(2 * road, 150.0, 0.0);
     assert!(w.apply(Command::SetRoadClass { x, y, class }));
     if w.roads.road_class(road) != class {
@@ -72,7 +72,7 @@ fn set(w: &mut World, road: u32, class: RoadClass) {
     }
 }
 
-fn send(w: &mut World, from: LaneId, to: LaneId, count: u32) -> Vec<AgentId> {
+pub(super) fn send(w: &mut World, from: LaneId, to: LaneId, count: u32) -> Vec<AgentId> {
     (0..count)
         .map(|_| {
             let agent = w.agents.push(w.roads.lane_from[from as usize]);
@@ -86,13 +86,13 @@ fn send(w: &mut World, from: LaneId, to: LaneId, count: u32) -> Vec<AgentId> {
         .collect()
 }
 
-fn run(w: &mut World, seconds: f32) {
+pub(super) fn run(w: &mut World, seconds: f32) {
     for _ in 0..(seconds / w.cfg.dt) as u32 {
         w.tick();
     }
 }
 
-fn finished(w: &World, cars: &[AgentId]) -> usize {
+pub(super) fn finished(w: &World, cars: &[AgentId]) -> usize {
     let parked = |&&a: &&AgentId| w.agents.state[a as usize] == AgentState::Parked;
     cars.iter().filter(parked).count()
 }
@@ -286,4 +286,60 @@ fn cars_from_an_avenue_keep_off_the_bus_lanes_ahead() {
         }
     }
     assert_eq!((inside.len(), finished(&w, &cars)), (2, 150));
+}
+
+/// Two arms that leave side by side and part later clear each other where they part.
+#[test]
+fn arms_that_bend_towards_each_other_do_not_overlap() {
+    let mut net = RoadNetwork::default();
+    let [centre, east, south] =
+        [(0., 0.), (300., 0.), (0., -300.)].map(|(x, y)| net.add_node(x, y));
+    net.add_road(centre, east, RoadClass::Street);
+    net.add_road(centre, south, RoadClass::Street);
+    let mut w = World::new(Config::default(), net, Rng::new(1));
+    let class = define(&mut w, AVENUE);
+    set(&mut w, 0, class);
+    assert!(w.apply(Command::BuildCurve {
+        ax: 0.,
+        ay: 0.,
+        cx: 0.,
+        cy: 60.,
+        bx: 200.,
+        by: 110.,
+        class,
+        chain: false,
+    }));
+    let net = &w.roads;
+    let curve = net.road_count() as LaneId * 2 - 1;
+    let near = net.lane_len[curve as usize] - net.mouth(curve);
+    for (side, s) in [-13.6, 13.6]
+        .into_iter()
+        .flat_map(|k| [0., 5., 10.].map(|s| (k, s)))
+    {
+        let (x, y) = net.lane_point(curve, near - s, side);
+        assert!(
+            y > 13.5 || x < net.mouth_before(0),
+            "{side} {s}: ({x}, {y})"
+        );
+    }
+}
+
+/// Roads change under the cars on them, and every state in between can be saved.
+#[test]
+fn avenues_come_and_go_under_full_traffic() {
+    let mut w = cross(MAIN, Some(MAIN), 90.0);
+    let [main, avenue] = [MAIN, AVENUE].map(|s| define(&mut w, s));
+    let mut cars = Vec::new();
+    for (from, to) in [(IN_E, OUT_W), (IN_W, OUT_N), (IN_N, OUT_S), (IN_S, OUT_W)] {
+        cars.extend(send(&mut w, from, to, 100));
+    }
+    for k in 0..12 {
+        run(&mut w, 15.0);
+        let class = if k / 4 % 2 == 0 { avenue } else { main };
+        set(&mut w, k % 4, class);
+        let copy = World::load(&w.save().unwrap()).unwrap();
+        assert_eq!(copy.state_hash(), w.state_hash(), "after change {k}");
+    }
+    run(&mut w, 1_200.0);
+    assert_eq!((finished(&w, &cars), w.totals.despawned_stuck), (400, 0));
 }
