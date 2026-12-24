@@ -7,6 +7,9 @@ use crate::road::RoadNetwork;
 use crate::world::World;
 use crate::world::zoning::{self, Scope};
 
+/// Picks the zone records a reversed step keeps.
+type Zoned = fn(&[Record]) -> Vec<Record>;
+
 impl World {
     /// Takes back the newest undo step, refunding its cost. Refused when there is none or it
     /// no longer fits the map; the lists then stay as they are.
@@ -66,7 +69,7 @@ impl World {
     /// The city before replaying `step`, and which zone records the reversed step keeps: those of
     /// the player's own zoning. What a piece unzones is seen each time instead, since other ground
     /// may have been zoned under it meanwhile.
-    fn before_step(&self, step: &Step) -> (Capture, fn(&[Record]) -> Vec<Record>) {
+    fn before_step(&self, step: &Step) -> (Capture, Zoned) {
         let mut capture = Capture::of(self);
         if zones::on_site(&step.before) || zones::on_site(&step.after) {
             capture.with_zones(self);

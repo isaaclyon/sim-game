@@ -125,12 +125,10 @@ impl World {
         }
         // Grids never reclass. A class-only edit moves kerbs, not parcel boundaries.
         let only_class = plans.len() == 1 && plans[0].new_legs(&self.roads).next().is_none();
-        if plans.len() == 1 {
-            if !self.in_the_way(&plans[0], class).is_empty() {
-                return false;
-            }
+        if plans.len() == 1 && !self.in_the_way(&plans[0], class).is_empty() {
+            return false;
         }
-        (self.ground_for(&plans, class)).clear(self, only_class);
+        self.ground_for(&plans, class).clear(self, only_class);
         self.treasury.balance -= cost;
         let before = self.take_blocks();
         let existing = self.roads.two_road_nodes();
