@@ -267,16 +267,17 @@ impl Junctions {
         ahead: usize,
     ) -> bool {
         let queue = traffic.queue(track);
-        // A queue behind a wide junction starts farther back.
-        let len = net.lane_len[track.lane as usize] - net.wider_room(track.lane);
+        let len = net.lane_len[track.lane as usize];
         let need = (1 + ahead) as f32 * SPACING + net.mouth_before(track.lane);
         let Some(&last) = queue.back() else {
             return ahead == 0 || len >= need;
         };
         let last = last as usize;
+        // A queue behind a wide junction starts farther back.
         agents.pos[last] >= need
             || (agents.speed[last] >= MOVING
-                && len - (queue.len() + ahead) as f32 * SPACING >= need + SPACING)
+                && len - net.wider_room(track.lane) - (queue.len() + ahead) as f32 * SPACING
+                    >= need + SPACING)
     }
 }
 

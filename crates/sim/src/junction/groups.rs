@@ -91,17 +91,29 @@ impl Junctions {
     }
 
     /// `aim` for driving `agent` and its next lane.
+    #[inline]
     pub(crate) fn aim_of(&self, net: &RoadNetwork, agents: &Agents, agent: AgentId) -> Option<Aim> {
         let a = agent as usize;
         let [next, after] = agents.next_lanes(agent);
         let next = next?;
         let (kerb, halts) = (agents.kerb[a], agents.halt[a].is_finite());
         if !net.is_parted(next) {
-            let after = after.as_slice();
-            return Some(self.aim(net, None, next, after, kerb, halts));
+            let turn = after.map(|after| self.turn(next, after));
+            let open = match turn.is_none() && halts {
+                true => 0..1,
+                false => net.open_tracks(next, kerb),
+            };
+            return Some(Aim { turn, open });
         }
+        Some(self.aim_parted(net, agents, agent, next))
+    }
+
+    #[inline(never)]
+    fn aim_parted(&self, net: &RoadNetwork, agents: &Agents, agent: AgentId, next: LaneId) -> Aim {
+        let a = agent as usize;
+        let (kerb, halts) = (agents.kerb[a], agents.halt[a].is_finite());
         let rest = &agents.path[a][agents.path_idx[a] as usize + 2..];
-        Some(self.aim(net, Some(agents.track(agent)), next, rest, kerb, halts))
+        self.aim(net, Some(agents.track(agent)), next, rest, kerb, halts)
     }
 
     /// Whether a car on track `from` may turn into `next` from there. One whose route changed
@@ -125,7 +137,26 @@ impl Junctions {
         beside(net, from.lane, open, like).contains(&from.index)
     }
 
+    /// The tracks of its next lane that driving `agent` may take: `aim_of` without the turn, which
+    /// most roads need not know.
+    #[inline]
+    pub(crate) fn open_ahead(
+        &self,
+        net: &RoadNetwork,
+        agents: &Agents,
+        agent: AgentId,
+    ) -> Option<Aim> {
+        let a = agent as usize;
+        let next = agents.next_lanes(agent)[0]?;
+        if net.is_parted(next) || agents.halt[a].is_finite() {
+            return self.aim_of(net, agents, agent);
+        }
+        let open = net.open_tracks(next, agents.kerb[a]);
+        Some(Aim { turn: None, open })
+    }
+
     /// Whether a track of its next lane that driving `agent` may take is `exit_clear`.
+    #[inline]
     pub fn way_clear(
         &self,
         net: &RoadNetwork,
@@ -133,7 +164,7 @@ impl Junctions {
         agents: &Agents,
         agent: AgentId,
     ) -> bool {
-        let Some(aim) = self.aim_of(net, agents, agent) else {
+        let Some(aim) = self.open_ahead(net, agents, agent) else {
             return false;
         };
         let next = agents.next_lanes(agent)[0].expect("it aims for one");

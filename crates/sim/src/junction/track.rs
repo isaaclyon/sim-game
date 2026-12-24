@@ -59,6 +59,7 @@ impl Junctions {
     /// The track of `lane` that a car wants which `aim`s for something: the innermost
     /// to turn left, the kerb's to turn right, and to go straight on or stop the emptiest, with a bias for
     /// the `current` track of a car already on a main road.
+    #[inline]
     pub(crate) fn wanted_track(
         net: &RoadNetwork,
         traffic: &Traffic,
@@ -100,9 +101,8 @@ impl Junctions {
     ) -> Option<Track> {
         let a = agent as usize;
         let next = agents.next_lanes(agent)[0]?;
-        let mut open = Track::open_to(net, next, agents.kerb[a]);
-        if open.len() == 1 {
-            return open.next();
+        if net.tracks(next) == 1 {
+            return Some(Track::kerb(next));
         }
         let aim = self.aim_of(net, agents, agent)?;
         let current = (net.tracks(agents.lane[a]) > 1).then_some(agents.on_track[a]);

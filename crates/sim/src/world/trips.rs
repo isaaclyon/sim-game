@@ -391,14 +391,16 @@ impl World {
     /// jam, so its wait does not count toward `stuck_limit_s`.
     fn queue_ahead_moves(&self, agent: AgentId) -> bool {
         let next = self.agents.next_lanes(agent)[0];
-        let aim = (self.junctions).aim_of(&self.roads, &self.agents, agent);
-        !self.agents.cleared[agent as usize]
-            && (aim.zip(next).into_iter())
-                .flat_map(|(aim, next)| aim.tracks(next))
-                .any(|t| {
-                    let last = self.traffic.queue(t).back();
-                    last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
-                })
+        if self.agents.cleared[agent as usize] {
+            return false;
+        }
+        let aim = (self.junctions).open_ahead(&self.roads, &self.agents, agent);
+        (aim.zip(next).into_iter())
+            .flat_map(|(aim, next)| aim.tracks(next))
+            .any(|t| {
+                let last = self.traffic.queue(t).back();
+                last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
+            })
     }
 
     /// The track of its next lane that `agent`, at the end of its lane, can enter now at
@@ -414,7 +416,7 @@ impl World {
         }
         let waited = f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt;
         if !self.agents.cleared[a] && waited >= TRACK_PATIENCE_S {
-            let aim = (self.junctions).aim_of(&self.roads, &self.agents, agent)?;
+            let aim = (self.junctions).open_ahead(&self.roads, &self.agents, agent)?;
             let other = (aim.tracks(lane))
                 .find(|&t| t != next && self.traffic.has_room(t, entry, &self.agents));
             if let Some(other) = other {
