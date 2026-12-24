@@ -8,6 +8,7 @@
 //! side, its tracks (ADR 0064, 0089), and turn lanes near its end (ADR 0095); a car keeps its track until the junction ahead.
 
 mod join;
+mod lost;
 mod track;
 
 pub use track::Track;
@@ -157,44 +158,6 @@ impl Traffic {
     /// Takes driving `agent` off its lane, wherever it is in the queue.
     pub fn remove(&mut self, agent: AgentId, agents: &Agents) {
         self.queue_mut(agents.track(agent)).retain(|&b| b != agent);
-    }
-
-    /// Moves cars off tracks that a class change took away (ADR 0048), onto the innermost one
-    /// left: the queues become one, cars already cleared to cross first, then by position. Cars that overlap
-    /// wait until there is space.
-    pub fn merge_lost_tracks(&mut self, net: &RoadNetwork, agents: &mut Agents) {
-        let mut lost = Vec::new();
-        for (k, queues) in self.more.iter().enumerate() {
-            for (lane, queue) in queues.iter().enumerate() {
-                let track = Track::new(lane as LaneId, k as u8 + 1);
-                if track.index < net.tracks(track.lane) {
-                    continue;
-                }
-                // A turn lane may begin elsewhere now, or be on the other side.
-                let from = net.bay_from(track.lane);
-                let there = |&a: &AgentId| agents.pos[a as usize] >= from;
-                if track.index >= net.queues(track.lane) || !queue.iter().all(there) {
-                    lost.push(track);
-                }
-            }
-        }
-        for track in lost {
-            let cars = std::mem::take(self.queue_mut(track));
-            if cars.is_empty() {
-                continue;
-            }
-            let left = Track::within(net, track.lane, track.index);
-            for &agent in &cars {
-                agents.on_track[agent as usize] = left.index;
-            }
-            let queue = self.queue_mut(left);
-            queue.extend(cars);
-            queue.make_contiguous().sort_by(|&a, &b| {
-                let (a, b) = (a as usize, b as usize);
-                (agents.cleared[b].cmp(&agents.cleared[a]))
-                    .then(agents.pos[b].total_cmp(&agents.pos[a]))
-            });
-        }
     }
 
     /// True if a vehicle can start on `track` at `entry` without overlapping the last one.

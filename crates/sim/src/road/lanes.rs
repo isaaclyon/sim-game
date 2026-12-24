@@ -27,6 +27,9 @@ impl Uses {
     /// How many tracks and turn lanes, above how many tracks.
     const QUEUES: u32 = 12;
     const COUNT: u16 = 7;
+    /// Its design has a turn lane on the left, whether or not there is one here: the one on the
+    /// right comes after it.
+    const LEFT_DRAWN: u16 = 1 << 15;
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
@@ -43,6 +46,7 @@ impl Uses {
                     | bit(class.side(back).has_side_lane(), Self::SIDE)
                     | bit(class.side(back).platform().is_some(), Self::INNER)
                     | bit(class.side(back).is_sorted(), Self::SORTED)
+                    | bit(class.side(back).bays()[0].is_some(), Self::LEFT_DRAWN)
                     | (tracks.len().max(1) as u16) << Self::FLAGS,
             )
             .with_bays([false; 2])
@@ -51,8 +55,10 @@ impl Uses {
 
     /// The same with a turn lane on the left, on the right, both or neither.
     fn with_bays(self, [left, right]: [bool; 2]) -> Self {
-        let kept = self.0 & ((1 << Self::QUEUES) - 1) & !Self::BAYS;
-        let queues = (kept >> Self::FLAGS) + u16::from(left) + u16::from(right);
+        let kept = self.0 & (((1 << Self::QUEUES) - 1) | Self::LEFT_DRAWN) & !Self::BAYS;
+        let drawn = right && kept & Self::LEFT_DRAWN != 0;
+        let queues =
+            (kept >> Self::FLAGS & Self::COUNT) + u16::from(left || drawn) + u16::from(right);
         let bays = if left { Self::LEFT } else { 0 } | if right { Self::RIGHT } else { 0 };
         Self(kept | bays | queues << Self::QUEUES)
     }
@@ -91,9 +97,10 @@ impl RoadNetwork {
     }
 
     /// Its tracks and turn lanes: how many queues of cars it has. The turn lanes come last, left
-    /// before right (ADR 0095).
+    /// before right (ADR 0095), and one its design has on the left keeps its number where only
+    /// the right one fits.
     pub(crate) fn queues(&self, lane: LaneId) -> u8 {
-        (self.lane_uses[lane as usize].0 >> Uses::QUEUES) as u8
+        ((self.lane_uses[lane as usize].0 >> Uses::QUEUES) & Uses::COUNT) as u8
     }
 
     /// Whether `lane` has a turn lane at its end.
@@ -107,7 +114,8 @@ impl RoadNetwork {
         let tracks = self.tracks(lane);
         [
             left.then_some(tracks),
-            (self.uses(lane, Uses::RIGHT)).then_some(tracks + u8::from(left)),
+            (self.uses(lane, Uses::RIGHT))
+                .then(|| tracks + u8::from(self.uses(lane, Uses::LEFT_DRAWN))),
         ]
     }
 

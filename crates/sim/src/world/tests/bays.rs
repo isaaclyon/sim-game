@@ -2,6 +2,7 @@
 use super::avenues::*;
 use super::crossings;
 use super::*;
+use crate::geometry::Shape;
 use crate::road::{BAY_BACK, BAY_ON, BAY_TAPER};
 use crate::world::bays::RIDERS_AHEAD;
 
@@ -10,10 +11,10 @@ const BIKE: u8 = 2;
 const TREES: u8 = 3;
 const MEDIAN: u8 = 4;
 const WALK: u8 = 6;
-const LEFTS: u8 = (BAY_ON | BAY_BACK) << 1;
+pub(super) const LEFTS: u8 = (BAY_ON | BAY_BACK) << 1;
 
 /// Two lanes each way beside a median, which makes room for left-turn lanes with `bays`.
-fn wide(bays: u8) -> [[u8; 3]; 7] {
+pub(super) fn wide(bays: u8) -> [[u8; 3]; 7] {
     [
         [WALK, 0, 30],
         [CAR, 1, 32],
@@ -237,4 +238,128 @@ fn a_car_gives_way_to_riders_as_it_crosses_to_a_turn_lane() {
     assert_eq!(went, 40, "all went in");
     assert_eq!(finished(&w, &cars), 40);
     assert!(held > 50, "{held} ticks with a rider beside");
+}
+
+/// Trees by the sidewalk and a median, both with room for turn lanes both ways.
+fn both_hands() -> [[u8; 3]; 7] {
+    [
+        [WALK, 0, 24],
+        [TREES, BAY_BACK << 1, 30],
+        [CAR, 1, 30],
+        [MEDIAN, LEFTS, 30],
+        [CAR, 0, 30],
+        [TREES, BAY_ON << 1, 30],
+        [WALK, 0, 24],
+    ]
+}
+
+#[test]
+fn where_only_a_right_turn_is_possible_its_lane_is_still_on_the_right() {
+    let mut net = RoadNetwork::default();
+    let centre = net.add_node(0.0, 0.0);
+    for (x, y) in [(300.0, 0.0), (0.0, 300.0), (-300.0, 0.0)] {
+        let end = net.add_node(x, y);
+        net.add_road(centre, end, RoadClass::Street);
+    }
+    let mut w = World::new(Config::default(), net, Rng::new(1));
+    let class = define(&mut w, &both_hands());
+    set(&mut w, 0, class);
+    set(&mut w, 2, class);
+    // From the east the road north is on the right, from the west on the left.
+    let place = |w: &World, lane: LaneId, bay: u8| w.roads.side(lane).track_m(bay);
+    let (east, west) = (w.roads.bays(1), w.roads.bays(5));
+    assert!(place(&w, 1, east[1].unwrap()) > place(&w, 1, 0));
+    assert!(place(&w, 5, west[0].unwrap()) < place(&w, 5, 0));
+    assert_eq!((east[0], west[1]), (None, None));
+}
+
+#[test]
+fn an_arm_without_a_turn_lane_opposite_one_still_gets_to_turn_left() {
+    for class in [RoadClass::Main, RoadClass::Street] {
+        let turned = |bays: u8| {
+            let mut w = cross(&wide(bays), None, 90.0);
+            set(&mut w, 2, class);
+            for _ in 0..500 {
+                send(&mut w, IN_E, OUT_W, 6);
+                send(&mut w, IN_N, OUT_S, 1);
+                send(&mut w, IN_S, OUT_N, 1);
+            }
+            let lefts = send(&mut w, IN_W, OUT_N, 300);
+            run(&mut w, 1800.0);
+            finished(&w, &lefts)
+        };
+        let (with, without) = (turned(LEFTS), turned(0));
+        assert!(with * 10 >= without * 9, "{with} against {without}");
+    }
+}
+
+#[test]
+fn cars_leave_a_turn_lane_that_changes_sides() {
+    let hands = |left: u8, right: [u8; 2]| {
+        let mut strips = both_hands();
+        (strips[1][1], strips[3][1], strips[5][1]) = (right[1] << 1, left, right[0] << 1);
+        strips
+    };
+    let mut w = cross(&hands(0, [BAY_ON, BAY_BACK]), None, 90.0);
+    let other = define(&mut w, &hands(LEFTS, [0; 2]));
+    send(&mut w, IN_E, OUT_N, 12);
+    let bay = Track::new(IN_E, w.roads.bays(IN_E)[1].unwrap());
+    while w.traffic.queue(bay).len() < 3 {
+        send(&mut w, IN_N, OUT_S, 1);
+        w.tick();
+    }
+    set(&mut w, 0, other);
+    let left = Track::new(IN_E, w.roads.bays(IN_E)[0].unwrap());
+    for &a in w.traffic.queue(left) {
+        assert!(
+            w.agents.cleared[a as usize],
+            "{a} waits to turn right there"
+        );
+    }
+    run(&mut w, 300.0);
+    assert_eq!(w.stats().despawned_stuck, 0);
+}
+
+#[test]
+fn a_save_with_a_car_in_a_turn_lane_that_is_not_there_is_refused() {
+    let mut w = cross(&wide(LEFTS), None, 90.0);
+    let cars = send(&mut w, IN_E, OUT_W, 1);
+    while w.agents.lane[cars[0] as usize] != OUT_W {
+        w.tick();
+    }
+    assert!(World::load(&w.save().unwrap()).is_ok());
+    let bad = Track::new(OUT_W, w.roads.queues(OUT_W));
+    let pos = w.agents.pos[cars[0] as usize];
+    w.traffic.remove(cars[0], &w.agents);
+    w.traffic.enter(bad, pos, cars[0], &mut w.agents);
+    assert!(World::load(&w.save().unwrap()).is_err());
+}
+
+#[test]
+fn an_alley_may_not_make_a_turn_lane_where_people_cross() {
+    let strips = [
+        [WALK, 0, 30],
+        [CAR, 1, 30],
+        [MEDIAN, LEFTS, 30],
+        [CAR, 0, 30],
+        [WALK, 0, 30],
+    ];
+    let mut net = RoadNetwork::default();
+    let centre = net.add_node(0.0, 0.0);
+    for x in [-200.0, 200.0] {
+        let end = net.add_node(x, 0.0);
+        net.add_road(centre, end, RoadClass::Street);
+    }
+    let mut w = World::new(Config::default(), net, Rng::new(1));
+    let class = define(&mut w, &strips);
+    set(&mut w, 0, class);
+    set(&mut w, 1, class);
+    assert!(w.apply(Command::PlaceCrosswalk { x: -40.0, y: 0.0 }));
+    let shape = Shape {
+        a: (0.0, 0.0),
+        control: None,
+        b: (0.0, 80.0),
+    };
+    let plan = w.plan_road(shape, RoadClass::Alley).unwrap();
+    assert!(!w.crosswalks.clear_cut(&w.roads, &plan, RoadClass::Alley));
 }

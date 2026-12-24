@@ -62,10 +62,11 @@ impl Crosswalks {
         if !self.sites.iter().all(far) {
             return false;
         }
-        if self.sites.is_empty() || !net.has_wide() {
+        if self.sites.is_empty() || !net.has_wide() && !net.wants_bays() {
             return true;
         }
-        // The new road can also widen a junction it does not touch the crossing at.
+        // The new road can also widen a junction it does not touch the crossing at, or make one with
+        // turn lanes.
         let built = super::short_blocks::built(net, plan, class);
         self.sites.iter().all(|s| {
             World::site(&built, s.on, 0.6).is_some_and(|new| has_room(&built, new.road, new.at))

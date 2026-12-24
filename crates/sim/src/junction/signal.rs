@@ -2,7 +2,7 @@
 
 use super::{Junctions, Turn, next_lane, reverse, ticks};
 use crate::agents::Agents;
-use crate::road::{NodeId, RoadNetwork};
+use crate::road::{LaneId, NodeId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
 
 const MIN_GREEN_S: f32 = 8.0;
@@ -16,6 +16,8 @@ const PROTECTED_LEFT_S: f32 = 6.0;
 const MAX_PROTECTED_LEFT_S: f32 = 15.0;
 /// A left-turner waiting this long on green earns a protected-left phase, seconds.
 const LEFT_STARVED_S: f32 = 20.0;
+/// The same where left turns go before the rest: of its green, when the next one begins.
+const LEFT_MISSED_S: f32 = 10.0;
 
 /// A green is not extended past this while a left-turn lane is full, seconds.
 const LEFT_FULL_S: f32 = 20.0;
@@ -54,7 +56,7 @@ impl Junctions {
                         .map(|k| (g + k) % groups)
                         .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S, dt))
                         .unwrap_or((g + 1) % groups);
-                    self.start(net, traffic, agents, node, next);
+                    self.start(net, traffic, agents, node, next, dt);
                 }
                 continue;
             }
@@ -78,7 +80,7 @@ impl Junctions {
             let extend = extend
                 && !(!net.bay_lanes().is_empty()
                     && elapsed > ticks(LEFT_FULL_S, dt)
-                    && self.left_full(net, traffic, node, g));
+                    && self.left_full(net, traffic, agents, node, g));
             if extend && elapsed < ticks(MAX_GREEN_S, dt) {
                 continue;
             }
@@ -87,17 +89,17 @@ impl Junctions {
                 continue;
             }
             if !self.left_first(net, node, g)
-                && self.left_starved(net, traffic, agents, node, g, dt)
+                && self.left_starved(net, traffic, agents, node, g, LEFT_STARVED_S, dt)
             {
                 self.switch(n, g, true);
             } else {
-                self.start(net, traffic, agents, node, next);
+                self.start(net, traffic, agents, node, next, dt);
             }
         }
     }
 
-    /// Gives `group` its green: first to cars queued in its left-turn lanes, if it has any
-    /// (ADR 0095).
+    /// Gives `group` its green: first to cars queued in its left-turn lanes, if it has any, or
+    /// held up turning left on an arm without one (ADR 0095).
     fn start(
         &mut self,
         net: &RoadNetwork,
@@ -105,18 +107,28 @@ impl Junctions {
         agents: &Agents,
         node: NodeId,
         group: u8,
+        dt: f32,
     ) {
-        let first =
-            !net.bay_lanes().is_empty() && self.left_queues(net, traffic, agents, node, group);
+        let first = !net.bay_lanes().is_empty()
+            && (self.left_queues(net, traffic, agents, node, group)
+                || self.left_first(net, node, group)
+                    && self.left_starved(net, traffic, agents, node, group, LEFT_MISSED_S, dt));
         self.switch(node as usize, group, first);
     }
 
     /// Whether a left-turn lane of `group` is full, so that the next cars for it stand in the way.
-    fn left_full(&self, net: &RoadNetwork, traffic: &Traffic, node: NodeId, group: u8) -> bool {
+    fn left_full(
+        &self,
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        node: NodeId,
+        group: u8,
+    ) -> bool {
         net.out_lanes(node).iter().map(|&l| reverse(l)).any(|l| {
             self.group[l as usize] == group
-                && net.bays(l)[0]
-                    .is_some_and(|k| traffic.queue(Track::new(l, k)).len() >= net.bay_room(l))
+                && Self::left_lane(net, traffic, agents, l)
+                    .is_some_and(|waiting| waiting >= net.bay_room(l))
         })
     }
 
@@ -218,6 +230,8 @@ impl Junctions {
         })
     }
 
+    /// Whether a left-turner of `group` has given way at its line for `waited` seconds.
+    #[allow(clippy::too_many_arguments)] // As `cars_coming`.
     fn left_starved(
         &self,
         net: &RoadNetwork,
@@ -225,9 +239,10 @@ impl Junctions {
         agents: &Agents,
         node: NodeId,
         group: u8,
+        waited: f32,
         dt: f32,
     ) -> bool {
-        let limit = ticks(LEFT_STARVED_S, dt);
+        let limit = ticks(waited, dt);
         self.group_tracks(net, node, group).any(|track| {
             traffic.waiting(track, agents).is_some_and(|b| {
                 agents.stuck_ticks[b as usize] as u32 >= limit
@@ -248,15 +263,22 @@ impl Junctions {
     ) -> bool {
         net.out_lanes(node).iter().any(|&out| {
             let lane = reverse(out);
-            if self.group[lane as usize] != group || !net.has_bay(lane) {
-                return false;
-            }
-            net.bays(lane)[0].is_some_and(|index| {
-                let queue = traffic.queue(Track::new(lane, index)).iter();
-                let waits = |&&b: &&u32| !agents.cleared[b as usize];
-                queue.filter(waits).count() >= LEFT_QUEUE
-            })
+            self.group[lane as usize] == group
+                && Self::left_lane(net, traffic, agents, lane).is_some_and(|n| n >= LEFT_QUEUE)
         })
+    }
+
+    /// How many cars wait in the left-turn lane of `lane`, but for those on their way over; None
+    /// without one.
+    fn left_lane(
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        lane: LaneId,
+    ) -> Option<usize> {
+        let track = Track::new(lane, net.bays(lane)[0]?);
+        let waits = |&&b: &&u32| !agents.cleared[b as usize];
+        Some(traffic.queue(track).iter().filter(waits).count())
     }
 
     /// Whether a left-turner of `group` is about to reach its stop line and could cross.

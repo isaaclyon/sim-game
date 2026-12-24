@@ -11,6 +11,7 @@ use std::fmt;
 
 use self::tracks::{Tracks, TwoTracks};
 use super::World;
+use crate::check::ensure;
 use crate::citizen::CitizenId;
 use crate::land::{Land, SavedLand};
 
@@ -256,6 +257,7 @@ impl World {
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
         world.roads.measure_mouths_loaded();
+        ensure(world.traffic.fits(&world.roads), "turn lanes").map_err(SaveError::Invalid)?;
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
         world
             .restore_stage_lights(lights)

@@ -2,7 +2,7 @@
 //! lane has it depends on the junction it ends at and on the length of the block. Derived with the
 //! adjacency, never saved.
 
-use super::{LaneId, RoadNetwork};
+use super::{LaneId, RoadId, RoadNetwork};
 use crate::junction::Turn;
 use crate::traffic::{SPACING, Track};
 
@@ -88,6 +88,13 @@ impl RoadNetwork {
                 self.bay_lanes.push(lane);
             }
         }
+    }
+
+    /// Whether a road has a turn lane in its design, so that a new junction could make one.
+    pub(crate) fn wants_bays(&self) -> bool {
+        let design = |r: &RoadId| self.is_design(2 * r);
+        let bays = |lane: LaneId| self.side(lane).bays() != [None; 2];
+        (self.active_roads().filter(design)).any(|r| bays(2 * r) || bays(2 * r + 1))
     }
 
     /// Whether the design of `lane` gives it a turn lane on the left and on the right, and a road

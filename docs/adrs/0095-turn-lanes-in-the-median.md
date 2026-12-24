@@ -23,6 +23,8 @@ One car waiting to turn left holds up everyone behind it in its lane. Real roads
 - **Cars give way to riders** when they cross a bike lane to a turn lane on the right.
 - **The lights give left-turn lanes a green first**, before the straight lanes of the same road, once two cars wait in
   one. A lone car goes in a gap or as the light changes. A green is not extended past 20 s while a left-turn lane is full.
+  Cars that turn left from a road opposite without such a lane get that first green too, once one has given way
+  for 10 s of the last.
 - **Arrows can be drawn on lanes** (`TURN_*` bits). Then cars must be in a lane that allows their turn. The sim refuses arrows
   that cross or that leave a turn to no lane. Without any, the outer lane turns right and the inner one left, as before.
 - **People cross an arm with a turn lane in one stage**, where the island used to be. Crosswalks between junctions keep theirs.
