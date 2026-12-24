@@ -111,6 +111,16 @@ pub struct Lots {
     pub version: u32,
 }
 
+/// The zone most of `cells` have; ties go to the lower zone value.
+fn most_common(cells: &[u32], zone_of: impl Fn(u32) -> Zone) -> Zone {
+    let mut counts = [0u32; Zone::BYTES];
+    for &c in cells {
+        counts[zone_of(c) as usize] += 1;
+    }
+    let best = (0..counts.len()).fold(0, |b, z| if counts[z] > counts[b] { z } else { b });
+    Zone::from_u8(best as u8).unwrap_or(Zone::None)
+}
+
 impl Lots {
     pub(crate) fn remap(&mut self, removed: RoadId, kept: RoadId) {
         for road in &mut self.road {
@@ -169,12 +179,7 @@ impl Lots {
 
     /// `zone`, were its cells zoned as `zone_of` says.
     pub(crate) fn zone_by(&self, lot: LotId, zone_of: impl Fn(u32) -> Zone) -> Zone {
-        let mut counts = [0u32; Zone::BYTES];
-        for &c in self.cells(lot) {
-            counts[zone_of(c) as usize] += 1;
-        }
-        let best = (0..counts.len()).fold(0, |b, z| if counts[z] > counts[b] { z } else { b });
-        Zone::from_u8(best as u8).unwrap_or(Zone::None)
+        most_common(self.cells(lot), zone_of)
     }
 
     /// Active lots whose block bounds pass `hit`.
@@ -230,10 +235,19 @@ impl Lots {
     pub(crate) fn clip(&mut self, lot: LotId, ring: Vec<Point>, zones: &ZoneGrid) -> bool {
         let l = lot as usize;
         let inside = |&c: &u32| crate::poly::contains(&ring, zones.centre(c));
-        let (keep, drop): (Vec<u32>, Vec<u32>) = self.cells(lot).iter().partition(|&c| inside(c));
+        let mut keep = self.cells(lot).to_vec();
+        let zone = self.zone(lot, zones);
+        keep.retain(inside);
+        // Losing cells must not change the lot's zone: that would close its building. If the rest
+        // would outvote it, the lot keeps only the cells of its own zone (ADR 0086).
+        if zone != Zone::None && most_common(&keep, |c| zones.zone(c)) != zone {
+            keep.retain(|&c| zones.zone(c) == zone);
+        }
         if keep.is_empty() {
             return false;
         }
+        let mut drop = self.cells(lot).to_vec();
+        drop.retain(|c| !keep.contains(c));
         for c in drop {
             self.owner.set(c as usize, NO_LOT);
         }

@@ -186,7 +186,9 @@ fn odd_blocks_are_cut_whole_into_sound_lots() {
             let o = w.lots.outline(l);
             super::assert_simple(l, o);
             assert!(area(o) >= 80.0, "{what}: lot {l}, {} m²", area(o));
-            assert!(super::sharpest(w.lots.parcel(l)) > 2.0, "{what}: lot {l}");
+            for ring in [w.lots.parcel(l), o] {
+                assert!(super::sharpest(ring) > 2.0, "{what}: lot {l}");
+            }
         }
         let all = std::panic::AssertUnwindSafe(|| check_lots(&w));
         if std::panic::catch_unwind(all).is_err() {

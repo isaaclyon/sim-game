@@ -288,3 +288,19 @@ section and the text above disagree, this section wins.
   every kind of step, a click or shortcut that would demolish a building at once is taken only if the page has shown that
   building for this step; otherwise it shows them and waits for the next press. This replaces the count in ADR 0079.
 - **Saves.** The record and the step kinds are appended to their lists, so older saves read unchanged and the save version stays.
+
+## Amended 2026-12-23: a piece gives back the zoning it took
+
+Placing a plant, pump, tower, station, school or public space unzones its ground. Undo left that ground unzoned, so lots
+that lost most of their zone stayed empty and nothing said why. This replaces "Zones. Never changed by undo itself".
+
+- **Record.** The step that places a piece also holds the cells it unzoned, as `Zone` records. Steps from
+  before this change have none, and undo leaves their ground unzoned as before.
+- **Undo** zones those cells again, but only the ones still unzoned: anything else was zoned since, and stays.
+- **Redo** unzones all the ground under the piece, whatever is zoned there by then. The step then holds what this redo took,
+  so the next undo gives that back.
+- **Asking first.** The preview shows the ground and the buildings that would empty, as for a zoning step.
+- **Saves** are unchanged: the records already exist.
+
+Undo also puts back a road that lay under a piece, in a city from before 0085. Steps are undone in order, so the two stood
+together. Redo still refuses it, and so does building a new road.

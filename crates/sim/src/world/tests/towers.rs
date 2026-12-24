@@ -241,13 +241,8 @@ fn undoing_what_was_built_over_a_burnt_towers_ruins_lets_it_return() {
         w.treasury.balance = 10_000_000;
         assert!(w.apply(piece(x, y)), "piece {i}");
         assert!(w.apply(Command::Undo));
-        // Undo does not zone again what the piece unzoned (ADR 0051): if that was most of the
-        // lot, the player has to. A line unzones nothing.
         let lot = w.buildings.lot[tower as usize];
-        if w.lots.zone(lot, &w.zones) == Zone::None {
-            assert!(i != 3, "a line unzoned the lot");
-            fill(&mut w, 180.0, Zone::CommercialHigh);
-        }
+        assert_eq!(w.lots.zone(lot, &w.zones), Zone::CommercialHigh);
         let again = regrown(&mut w, tower);
         assert_eq!(w.buildings.height[again as usize], 20.0, "piece {i}");
     }

@@ -696,20 +696,13 @@ Done when: the game is on Steam.
 
 ## Known bugs
 
-Found in testing, not yet reported from play. Fixed when they bother someone, or when a change is in the area.
+Only ones the owner has agreed to leave, or that are waiting their turn. Others are fixed before the next feature starts.
 
 - Vehicles can time out at a junction stop line even when the exit has room most of the wait.
   Run `cargo run --release -p sim --example day_rhythm -- --seed 2 --day 4 --loop --save start.city`,
   then the same example with `--city start.city --day 4`. Without crosswalks two timed out, at
   (600,480) and (1080,480). With one crossing at (120i + 40, y) for i = 2…9 and y = 480, 720,
   four of five had room most of the wait, at (600,480) and (720,480). Revisit with junction lane choice.
-- A road trimming a partly unzoned lot can leave too little of its zone for a building the preview
-  says will stay. It empties and closes without warning. Show these closures as zoning does with its
-  `closing` list, rather than keep cells across the road (ADR 0086).
-- Undoing a placed piece leaves the ground it stood on unzoned (ADR 0051). A lot that lost half its zone stays empty
-  until it is zoned again, and nothing says so. Decided: undo should put the zoning back, as its own change.
-- A main road built outwards from a block's obtuse corner can lay its sidewalk over a standing building. Neither the preview
-  nor the build removes it, though making that road a street and previewing a main road again does list it (ADR 0079, 0086).
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders set out and arrive in the middle of a block straight in their lane. Where a bike lane has a car lane outside it,
   they hop across that lane without looking (ADR 0089). It needs a way over from the kerb that waits for a gap.
@@ -721,10 +714,10 @@ Found in testing, not yet reported from play. Fixed when they bother someone, or
 - Riders can pass through a car that has stopped across the bike lane where two roads meet, when the road ahead is full.
   Worst under heavy traffic on right-angled bends where a design with its bike lanes in the middle alternates with a main
   road: 77 times in 40,000 ticks (ADR 0089).
+- Where a street meets a road with a bike lane by the median, a rider crossing to that lane and a car leaving beside them
+  can both go: 9 overlaps over eight towns (ADR 0089). Counting such paths as crossing fixes it but leaves a few cars stuck.
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
-- In a city from before ADR 0085, undo cannot bring back a bulldozed road that lay under a placed piece.
-- Between bridges about 130 m apart, up to half the riverbank can stay without lots.
 - Redo sometimes brings a road back as two pieces in the same place, or a bus line without one of its stops (ADR 0051).
 - In a badly jammed town, people who take the bus around 7:00 can arrive later than on foot (ADR 0072).
 

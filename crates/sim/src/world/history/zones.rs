@@ -2,6 +2,7 @@
 //! cells. The alleys it cut are road records of the same step.
 
 use super::Record;
+use super::pieces::footprint;
 use crate::block::Rect;
 use crate::world::World;
 use crate::zone::{ZONE_CELL, Zone, ZoneGrid};
@@ -91,10 +92,17 @@ pub(super) fn valid<'a>(sides: impl Iterator<Item = &'a [Record]>, grid: &ZoneGr
     true
 }
 
-/// Makes the ground in `records` what they say. Returns the cells that changed, ascending.
-pub(super) fn set(grid: &mut ZoneGrid, records: &[Record]) -> Vec<u32> {
+/// Whether a step places, takes or puts back a piece that unzones the ground under it.
+pub(super) fn on_site(records: &[Record]) -> bool {
+    records.iter().any(|&r| footprint(r).is_some())
+}
+
+/// Makes the ground in `restore` what it says. Where a piece in `remove` stood, only ground still
+/// unzoned: anything else was zoned since. Returns the cells that changed, ascending.
+pub(super) fn set(grid: &mut ZoneGrid, remove: &[Record], restore: &[Record]) -> Vec<u32> {
+    let fill = on_site(remove);
     let mut changed = Vec::new();
-    for record in records {
+    for record in restore {
         if let Record::Zone {
             cell,
             cols,
@@ -105,6 +113,7 @@ pub(super) fn set(grid: &mut ZoneGrid, records: &[Record]) -> Vec<u32> {
             let cells: Vec<u32> = (0..rows)
                 .flat_map(|r| (0..cols).map(move |c| (r, c)))
                 .map(|(r, c)| cell + r * grid.cols + c)
+                .filter(|&c| !fill || grid.zone(c) == Zone::None)
                 .collect();
             changed.extend(grid.set(&cells, zone));
         }
@@ -157,11 +166,21 @@ impl World {
             return;
         };
         let mut after = self.zones.clone();
-        let cells = set(&mut after, back);
+        let mut cells = set(&mut after, gone, back);
+        // Pieces that come back unzone their ground, whatever was zoned there since.
+        let sites: Vec<_> = back.iter().copied().filter_map(footprint).collect();
+        for &at in &sites {
+            cells.extend(after.set(&self.cells_under(at), Zone::None));
+        }
         if cells.is_empty() {
             return;
         }
-        let area = area(&self.zones, back).unwrap_or_default();
+        cells.sort_unstable();
+        cells.dedup();
+        let bounds = sites.iter().map(|at| at.bounds());
+        let area = (area(&self.zones, back).into_iter().chain(bounds))
+            .reduce(crate::block::union)
+            .unwrap_or_default();
         let streets = crate::lot::clearance::Streets::near(&self.roads, area);
         let mut seen = cells.clone();
         seen.retain(|&c| !streets.cover(after.centre(c)));
@@ -169,8 +188,9 @@ impl World {
         let lots = self.lots_after(gone, back);
         for b in self.would_close(&cells, |c| after.zone(c)) {
             let lot = self.buildings.lot[b as usize] as usize;
-            if lots.as_ref().is_none_or(|l| l.active[lot]) {
-                let ring = self.buildings.footprint(b);
+            let ring = self.buildings.footprint(b);
+            let cleared = sites.iter().any(|at| at.hits_ring(ring));
+            if !cleared && lots.as_ref().is_none_or(|l| l.active[lot]) {
                 closing.extend([self.buildings.height[b as usize], ring.len() as f32]);
                 closing.extend(ring.iter().flat_map(|p| [p.0, p.1]));
             }
@@ -191,10 +211,27 @@ mod tests {
         let (before, after) = diff(&old, &grid);
         assert_eq!((before.len(), after.len()), (3, 1));
         let new = grid.cells.clone();
-        set(&mut grid, &before);
+        set(&mut grid, &[], &before);
         assert_eq!(grid.cells, old);
-        assert_eq!(set(&mut grid, &after).len(), 150);
+        assert_eq!(set(&mut grid, &[], &after).len(), 150);
         assert_eq!(grid.cells, new);
+    }
+
+    #[test]
+    fn ground_under_a_piece_is_filled_only_where_nothing_was_zoned_since() {
+        let mut grid = ZoneGrid::covering([0.0, 0.0, 200.0, 200.0]);
+        grid.paint(0.0, 0.0, 40.0, 40.0, Zone::Mixed);
+        let old = grid.cells.clone();
+        grid.paint(0.0, 0.0, 40.0, 40.0, Zone::None);
+        let (before, _) = diff(&old, &grid);
+        grid.paint(0.0, 0.0, 16.0, 40.0, Zone::Office);
+        let station = Record::Station {
+            centre: (20.0, 20.0),
+            front: (0.0, 1.0),
+        };
+        assert!(!set(&mut grid, &[station], &before).is_empty());
+        assert_eq!(grid.zone_at(4.0, 4.0), Some(Zone::Office));
+        assert_eq!(grid.zone_at(36.0, 4.0), Some(Zone::Mixed));
     }
 
     #[test]

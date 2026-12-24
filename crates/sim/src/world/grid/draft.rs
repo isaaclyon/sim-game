@@ -113,9 +113,12 @@ impl World {
         p.in_the_way.write(&mut clearance);
         let mut lost = Vec::new();
         let (lots, crosswalks) = self.preview_recut(&p.plans, class);
-        if let Some(lots) = lots {
-            self.write_losses(|_| false, |l| lots.contains(&l), &mut lost);
-        }
+        let ground = self.ground_for(&p.plans, class);
+        self.write_losses(
+            |ring| ground.hits(ring),
+            |l| lots.as_ref().is_some_and(|lots| lots.contains(&l)),
+            &mut lost,
+        );
         for p in crosswalks {
             crate::world::crosswalk::write_loss(&mut lost, p);
         }

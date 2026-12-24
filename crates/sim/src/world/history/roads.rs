@@ -2,9 +2,9 @@
 
 use super::{Record, RoadRecord};
 use crate::block::{Rect, shape_rect, union};
-use crate::geometry::{Point, dist};
+use crate::geometry::{Point, Shape, dist};
 use crate::land::Land;
-use crate::road::{NodeId, RoadId, RoadNetwork};
+use crate::road::{NodeId, RoadClass, RoadId, RoadNetwork};
 use crate::snap::{self, EXACT_EPS};
 use crate::world::clearance::Clearance;
 use crate::world::sites::{Ground, Sites};
@@ -19,15 +19,51 @@ fn roads(list: &[Record]) -> Vec<RoadRecord> {
         .collect()
 }
 
+/// What a step does to the ground roads take.
+pub(super) struct Widths {
+    /// Where the same road gets wider, and its class there.
+    pub wider: Vec<(Shape, RoadClass)>,
+    /// Whether no road comes, goes or moves.
+    pub only_class: bool,
+}
+
+/// The ground a step clears on `after`, the roads once it is done: where roads come back or get
+/// wider. They stood there before, with whatever they spare, so even a road that only gets
+/// wider is not tested as strictly as when a player widens it (ADR 0086).
+pub(super) fn cleared(after: &RoadNetwork, remove: &[Record], restore: &[Record]) -> Clearance {
+    let mut legs = added(remove, restore);
+    legs.extend(widths(remove, restore).wider);
+    let mut out = Clearance::default();
+    out.add_new(after, &legs);
+    out
+}
+
+/// The roads in `restore` that stand where none in `remove` does.
+fn added(remove: &[Record], restore: &[Record]) -> Vec<(Shape, RoadClass)> {
+    /// Points along a road looked at.
+    const STEPS: u32 = 8;
+    let gone = roads(remove);
+    let mut back = roads(restore);
+    back.retain(|new| {
+        let shape = new.shape();
+        (0..=STEPS).any(|k| {
+            let p = shape.point(k as f32 / STEPS as f32);
+            !(gone.iter()).any(|old| dist(old.shape().point(old.shape().nearest(p)), p) < 0.05)
+        })
+    });
+    back.into_iter().map(|r| (r.shape(), r.class)).collect()
+}
+
 /// Class changes include straight joins: a longer record on one side may cover two on
 /// the other. Compare only the common stretch, not its already-wide neighbour (ADR 0079).
-pub(super) fn widths(
-    net: &RoadNetwork,
-    remove: &[Record],
-    restore: &[Record],
-) -> (Clearance, bool) {
+pub(super) fn widths(remove: &[Record], restore: &[Record]) -> Widths {
     let (gone, back) = (roads(remove), roads(restore));
-    let mut width = Clearance::default();
+    let mut wider = Vec::new();
+    let mut widen = |shape, from: RoadClass, to: RoadClass| {
+        if to.kerb() > from.kerb() {
+            wider.push((shape, to));
+        }
+    };
     let mut only_class = true;
     let mut covered = vec![0.; back.len()];
     for old in &gone {
@@ -35,7 +71,7 @@ pub(super) fn widths(
         let shape = old.shape();
         for (i, new) in back.iter().enumerate() {
             if old.same_place(*new) {
-                width.add(net, shape, old.class, new.class);
+                widen(shape, old.class, new.class);
                 total = 1.;
                 covered[i] = 1.;
                 break;
@@ -55,13 +91,13 @@ pub(super) fn widths(
             {
                 total += (t - u).abs();
                 covered[i] += (other.nearest(a) - other.nearest(b)).abs();
-                width.add(net, shape.section(t.min(u), t.max(u)), old.class, new.class);
+                widen(shape.section(t.min(u), t.max(u)), old.class, new.class);
             }
         }
         only_class &= (total - 1.).abs() < 0.001;
     }
     only_class &= covered.into_iter().all(|n| (n - 1.).abs() < 0.001);
-    (width, only_class)
+    Widths { wider, only_class }
 }
 
 /// The pieces among `sites` the roads in `restore` would cover (ADR 0085). One the roads in

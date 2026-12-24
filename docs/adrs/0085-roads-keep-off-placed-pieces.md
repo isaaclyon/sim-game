@@ -3,7 +3,7 @@
 - Status: Accepted; implemented
 - Date: 2026-12-22
 - Extends: [0079](0079-wider-roads.md), which refused only widenings, and [0049](0049-grid-tool.md)
-- Amends: the last amendment of [0051](0051-road-edit-history-revised.md): a road does not come back under a piece
+- Amends: the last amendment of [0051](0051-road-edit-history-revised.md): redo does not put a road back under a piece
 
 ## Context
 
@@ -25,15 +25,13 @@ would refuse ordinary building beside them.
 - The preview still draws a refused road, in red, with `clearance` naming the first piece in the way and
   outlining each. Previews and builds share the plan and the check.
 - A grid leaves out each lattice edge that would cross a piece, as it does for the river (0074), and builds the rest.
-- Undo and redo are refused, and say why, if a road they restore would cover a piece that the roads they
-  remove did not already.
+- Redo is refused, and says why, if a road it restores would cover a piece that the roads it removes did not
+  already. Undo is not: the road stood there with the piece ([0051](0051-road-edit-history-revised.md), amended).
 - Nothing is checked on load. A road already under a piece stays, and either can be bulldozed. Editing beside it
   works. Power lines cross roads as before, and bus stops follow their kerb.
 
 ## Consequences
 
 - No save change. Command logs that drew roads through pieces replay differently.
-- In a city from before this rule, bulldozing a road that lay under a piece cannot be undone, and the steps
-  under it in the undo list stay out of reach. Before, 0051 put back whatever had stood together.
 - Placing a piece still keeps 6 m from every centreline (0042), so one can take up to 2 m of the sidewalk of a
   main road it does not face.

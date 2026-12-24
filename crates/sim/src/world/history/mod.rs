@@ -153,6 +153,20 @@ pub enum StepKind {
 }
 
 impl StepKind {
+    /// Whether it changes zoned ground: by zoning, or by placing something that unzones it.
+    fn zones(self) -> bool {
+        matches!(
+            self,
+            Self::Zone
+                | Self::Unzone
+                | Self::Plant(_)
+                | Self::Water(_)
+                | Self::Station
+                | Self::School(_)
+                | Self::Park(_)
+        )
+    }
+
     /// The kind of step a command makes, or None for commands outside the history.
     fn of(cmd: &Command) -> Option<Self> {
         Some(match *cmd {
@@ -280,7 +294,7 @@ impl World {
     pub(super) fn before_command(&self, cmd: &Command) -> Option<(StepKind, Capture)> {
         let kind = StepKind::of(cmd)?;
         let mut capture = Capture::of(self);
-        if matches!(kind, StepKind::Zone | StepKind::Unzone) {
+        if kind.zones() {
             capture.with_zones(self);
         }
         Some((kind, capture))

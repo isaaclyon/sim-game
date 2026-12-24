@@ -5,10 +5,10 @@ use sim::world::StepKind;
 use sim::{Pick, Zone};
 use std::collections::BTreeSet;
 
-const HOUSES: Zone = Zone::ResidentialLow;
-const SHOPS: Zone = Zone::CommercialLow;
+pub(super) const HOUSES: Zone = Zone::ResidentialLow;
+pub(super) const SHOPS: Zone = Zone::CommercialLow;
 
-fn block(w: &mut World, x: f32, y: f32, width: f32, height: f32) {
+pub(super) fn block(w: &mut World, x: f32, y: f32, width: f32, height: f32) {
     let (x1, y1) = (x + width, y + height);
     for (a, b) in [
         ((x, y), (x1, y)),
@@ -20,12 +20,12 @@ fn block(w: &mut World, x: f32, y: f32, width: f32, height: f32) {
     }
 }
 
-fn sweep(w: &mut World, pick: Pick, path: &[(f32, f32)], zone: Zone) -> bool {
+pub(super) fn sweep(w: &mut World, pick: Pick, path: &[(f32, f32)], zone: Zone) -> bool {
     let path = path.to_vec();
     w.apply(Command::ZoneSweep { pick, path, zone })
 }
 
-fn grow(w: &mut World, ticks: u32) {
+pub(super) fn grow(w: &mut World, ticks: u32) {
     for _ in 0..ticks {
         w.tick();
     }
@@ -43,7 +43,7 @@ fn closing(w: &World) -> BTreeSet<u32> {
 
 /// Undoes or redoes, checking that the preview said how many buildings would be demolished,
 /// which would start to close and what ground would change.
-fn as_shown(w: &mut World, back: bool) {
+pub(super) fn as_shown(w: &mut World, back: bool) {
     let (mut gone, mut come, mut lost) = Default::default();
     let hash = w.state_hash();
     assert!(w.write_history_preview(!back, &mut gone, &mut come, &mut lost));
@@ -62,7 +62,10 @@ fn as_shown(w: &mut World, back: bool) {
     assert!(w.apply(if back { Command::Undo } else { Command::Redo }));
     let now = standing(w);
     let count = lost.first().copied().unwrap_or(0.) as usize;
-    assert_eq!(stood.difference(&now).count(), count, "demolished");
+    // A school or public space has a building of its own, which goes with it.
+    let homes = |&&b: &&u32| !w.buildings.zone[b as usize].is_service();
+    let lost = stood.difference(&now).filter(homes).count();
+    assert_eq!(lost, count, "demolished");
     let mut told = BTreeSet::new();
     let mut i = 0;
     while i < close.len() {
