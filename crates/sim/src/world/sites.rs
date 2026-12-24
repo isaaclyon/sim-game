@@ -3,7 +3,8 @@
 //! included, with no margin round it.
 use super::World;
 use crate::frontage::kerb;
-use crate::geometry::{Point, Shape};
+use crate::geometry::{Point, Shape, dist};
+use crate::poly::{self, Ring};
 use crate::power::Footprint;
 use crate::road::{NodeId, RoadClass, RoadId, RoadNetwork};
 use crate::snap::{Join, Plan};
@@ -11,6 +12,8 @@ use crate::snap::{Join, Plan};
 /// Overlap that still counts as touching, metres: rounding may cost a road run exactly along a
 /// site this much.
 const TOUCH: f32 = 0.05;
+/// Road ends this close, metres, are the same place.
+const SAME: f32 = 0.01;
 
 /// Every placed piece as a refusal code (`write_clearance`) and the ground it stands on.
 #[derive(Default)]
@@ -97,6 +100,50 @@ impl Sites {
 }
 
 impl Ground {
+    /// What `legs`, all new roads of `net`, take there: their strips, and the round pad where one
+    /// bends into just one other road.
+    pub(super) fn added(net: &RoadNetwork, legs: &[(Shape, RoadClass)]) -> Ground {
+        let mut out = Ground::default();
+        let mut ends: Vec<(Point, Vec<f32>)> = Vec::new();
+        for &(leg, class) in legs {
+            out.road(leg, class);
+            ends.extend([leg.a, leg.b].map(|p| (p, Vec::new())));
+        }
+        ends.sort_by(|a, b| a.0.0.total_cmp(&b.0.0));
+        for r in net.active_roads() {
+            let shape = net.shape(r);
+            for p in [shape.a, shape.b] {
+                let from = ends.partition_point(|e| e.0.0 < p.0 - SAME);
+                for (at, meet) in &mut ends[from..] {
+                    if at.0 > p.0 + SAME {
+                        break;
+                    }
+                    if dist(*at, p) < SAME {
+                        meet.push(kerb(net.road_class(r)));
+                    }
+                }
+            }
+        }
+        for (at, meet) in ends {
+            if let [one, other] = meet[..] {
+                out.corners.push((at, one.min(other)));
+            }
+        }
+        out
+    }
+
+    /// The same ground as polygons, a round pad with sixteen sides.
+    pub(super) fn rings(&self) -> impl Iterator<Item = Ring> + '_ {
+        let strips = self.strips.iter().map(|s| poly::ring(s.iter().copied()));
+        let pads = self.corners.iter().map(|&((x, y), r)| {
+            poly::ring((0..16).map(|k| {
+                let (sin, cos) = (k as f32 * std::f32::consts::TAU / 16.0).sin_cos();
+                (x + r * cos, y + r * sin)
+            }))
+        });
+        strips.chain(pads)
+    }
+
     /// What building `plan` as `class` on `net` newly covers: new legs, and roads it widens.
     pub(super) fn of(net: &RoadNetwork, plan: &Plan, class: RoadClass) -> Ground {
         let mut out = Ground::default();

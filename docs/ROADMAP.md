@@ -672,27 +672,18 @@ Done when: the game is on Steam.
 
 ## Known bugs
 
-Found in testing, not yet reported from play. Fixed when they bother someone, or when a change is in the area.
+Only ones the owner has agreed to leave, or that are waiting their turn. Others are fixed before the next feature starts.
 
 - Vehicles can time out at a junction stop line even when the exit has room most of the wait.
   Run `cargo run --release -p sim --example day_rhythm -- --seed 2 --day 4 --loop --save start.city`,
   then the same example with `--city start.city --day 4`. Without crosswalks two timed out, at
   (600,480) and (1080,480). With one crossing at (120i + 40, y) for i = 2…9 and y = 480, 720,
   four of five had room most of the wait, at (600,480) and (720,480). Revisit with junction lane choice.
-- A road trimming a partly unzoned lot can leave too little of its zone for a building the preview
-  says will stay. It empties and closes without warning. Show these closures as zoning does with its
-  `closing` list, rather than keep cells across the road (ADR 0086).
-- Undoing a placed piece leaves the ground it stood on unzoned (ADR 0051). A lot that lost half its zone stays empty
-  until it is zoned again, and nothing says so. Decided: undo should put the zoning back, as its own change.
-- A main road built outwards from a block's obtuse corner can lay its sidewalk over a standing building. Neither the preview
-  nor the build removes it, though making that road a street and previewing a main road again does list it (ADR 0079, 0086).
 - Burned ruins are too dark at night.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders going against a one-way design ride at the edge of the lane for cars, facing them, as on a one-way street.
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
-- In a city from before ADR 0085, undo cannot bring back a bulldozed road that lay under a placed piece.
 - Demolishing a burning building while paused, including by widening a road, can leave its fire visible until the next tick.
-- Between bridges about 130 m apart, up to half the riverbank can stay without lots.
 - Redo sometimes brings a road back as two pieces in the same place, or a bus line without one of its stops (ADR 0051).
 - In a badly jammed town, people who take the bus around 7:00 can arrive later than on foot (ADR 0072).
 

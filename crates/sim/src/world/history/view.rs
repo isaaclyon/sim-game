@@ -62,7 +62,7 @@ impl World {
             }
         }
         let ok = (!redo || self.history_view().redo_affordable)
-            && self.step_fits(gone, back, Some(clearance));
+            && self.step_fits(gone, back, redo, Some(clearance)).is_some();
         if ok {
             for &r in gone {
                 if let Record::Crosswalk(p) = r {

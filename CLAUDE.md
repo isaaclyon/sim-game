@@ -18,8 +18,8 @@ report a small bug than wait for a polished one.
   reaction decides what gets polished.
 - **Measure to decide.** Name the question first, run one town with two or three seeds, and stop once
   the answer is clear. More than 15 minutes of measuring needs a reason the owner has heard.
-- **Bugs nobody has hit in play** go under "Known bugs" in `docs/ROADMAP.md`. Fix them now only if they lose
-  a city, crash, or break the change in hand.
+- **Bugs found while working** are fixed before the next feature starts. "Known bugs" in `docs/ROADMAP.md` is only
+  for ones the owner has agreed to leave, or that are waiting their turn.
 - Helpers are for work that can run side by side. Do not start one for something quicker to do than to brief.
 
 ## Architecture
@@ -264,7 +264,8 @@ report a small bug than wait for a polished one.
   `redoAffordable`. `previewHistory` answers `historyPreview`: `remove` and `restore`,
   `[n, x0, y0, …]` per road centreline, closed plant/pump/tower/station/school/public space outline or line's two
   ends, plus `ok` and `clearance` as for road previews; read-only, echoing the revision.
-  A `sweepZone` that changed something is a step too (kinds `zone`, `unzone`): the preview's `zones` is
+  A `sweepZone` that changed something is a step too (kinds `zone`, `unzone`), and a placed piece's step holds
+  the zoning it took: the preview's `zones` is
   `[x0, y0, x1, y1, zone]` per run of cells that would change, with the zone it would get, and
   `closing` `[height, n, x0, y0, …]` per building that would empty and close.
   `undo`/`redo` send `shown`, the `clearance` list on show; the worker replies `historyPreview`

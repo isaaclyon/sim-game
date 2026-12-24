@@ -82,8 +82,15 @@ fn an_old_road_under_a_piece_stays_and_either_can_go() {
     assert!(step(&mut w, false).is_empty(), "undo puts the station back");
     assert!(w.apply(Command::DeleteRoad { x: 200., y: 0. }));
     assert_eq!((w.sites().is_empty(), w.roads.road_count()), (false, 0));
-    // The road does not come back under it.
-    assert_eq!(step(&mut w, false)[0], -3.);
+    // The road stood there with the station, so it comes back under it, and goes again.
+    for _ in 0..2 {
+        assert!(step(&mut w, false).is_empty());
+        assert_eq!((w.sites().is_empty(), w.roads.road_count()), (false, 1));
+        assert!(step(&mut w, true).is_empty());
+        assert_eq!((w.sites().is_empty(), w.roads.road_count()), (false, 0));
+    }
+    // A new road there is still refused.
+    assert!(!straight(&mut w, (-300., 0.), (300., 0.), STREET));
 }
 
 #[test]

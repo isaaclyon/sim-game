@@ -2,9 +2,9 @@
 
 use super::{Record, RoadRecord};
 use crate::block::{Rect, shape_rect, union};
-use crate::geometry::{Point, dist};
+use crate::geometry::{Point, Shape, dist};
 use crate::land::Land;
-use crate::road::{NodeId, RoadId, RoadNetwork};
+use crate::road::{NodeId, RoadClass, RoadId, RoadNetwork};
 use crate::snap::{self, EXACT_EPS};
 use crate::world::clearance::Clearance;
 use crate::world::sites::{Ground, Sites};
@@ -19,13 +19,33 @@ fn roads(list: &[Record]) -> Vec<RoadRecord> {
         .collect()
 }
 
+/// What a step does to the ground roads take.
+pub(super) struct Widths {
+    /// Where the same road gets wider.
+    pub wider: Clearance,
+    /// Whether no road comes, goes or moves.
+    pub only_class: bool,
+}
+
+/// The roads in `restore` that stand where none in `remove` does.
+pub(super) fn added(remove: &[Record], restore: &[Record]) -> Vec<(Shape, RoadClass)> {
+    /// Points along a road looked at.
+    const STEPS: u32 = 8;
+    let gone = roads(remove);
+    let mut back = roads(restore);
+    back.retain(|new| {
+        let shape = new.shape();
+        (0..=STEPS).any(|k| {
+            let p = shape.point(k as f32 / STEPS as f32);
+            !(gone.iter()).any(|old| dist(old.shape().point(old.shape().nearest(p)), p) < 0.05)
+        })
+    });
+    back.into_iter().map(|r| (r.shape(), r.class)).collect()
+}
+
 /// Class changes include straight joins: a longer record on one side may cover two on
 /// the other. Compare only the common stretch, not its already-wide neighbour (ADR 0079).
-pub(super) fn widths(
-    net: &RoadNetwork,
-    remove: &[Record],
-    restore: &[Record],
-) -> (Clearance, bool) {
+pub(super) fn widths(net: &RoadNetwork, remove: &[Record], restore: &[Record]) -> Widths {
     let (gone, back) = (roads(remove), roads(restore));
     let mut width = Clearance::default();
     let mut only_class = true;
@@ -61,7 +81,10 @@ pub(super) fn widths(
         only_class &= (total - 1.).abs() < 0.001;
     }
     only_class &= covered.into_iter().all(|n| (n - 1.).abs() < 0.001);
-    (width, only_class)
+    Widths {
+        wider: width,
+        only_class,
+    }
 }
 
 /// The pieces among `sites` the roads in `restore` would cover (ADR 0085). One the roads in

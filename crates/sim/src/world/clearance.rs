@@ -1,6 +1,7 @@
-//! What has to go for a wider road (ADR 0079). Work on sampled road geometry, not frontage
+//! What has to go for a new or wider road (ADR 0079). Work on sampled road geometry, not frontage
 //! IDs: the other side of a corner, a dead end and the inside of a bend all matter.
 use super::World;
+use super::sites::Ground;
 use crate::block::{Rect, intersects};
 use crate::building::Buildings;
 use crate::frontage::kerb;
@@ -9,8 +10,9 @@ use crate::lot::LotId;
 use crate::lot::clearance::{Streets, drawn_bands};
 use crate::poly::{self, Ring};
 use crate::road::{RoadClass, RoadNetwork};
-use crate::snap::Plan;
+use crate::snap::{self, Plan};
 use crate::zone::{ZONE_CELL, Zone};
+use std::borrow::Cow;
 
 #[derive(Default)]
 pub(super) struct Clearance(Vec<(Rect, Ring)>);
@@ -25,6 +27,15 @@ impl Clearance {
     ) {
         if kerb(to) > kerb(from) {
             self.0.extend(drawn_bands(roads, shape, kerb(to)));
+        }
+    }
+
+    /// Adds the ground of new roads, all of them on `net` by now. They can reach past the block
+    /// they are in, over the corner of one whose lots the edit leaves alone (ADR 0086).
+    pub(super) fn add_new(&mut self, net: &RoadNetwork, legs: &[(Shape, RoadClass)]) {
+        if !legs.is_empty() {
+            let rings = Ground::added(net, legs);
+            self.0.extend(rings.rings().map(|r| (poly::bounds(&r), r)));
         }
     }
 
@@ -112,17 +123,32 @@ impl World {
         cells
     }
 
-    pub(super) fn widening(&self, plan: &Plan) -> Clearance {
-        let mut width = Clearance::default();
-        for &(r, to) in &plan.reclass {
-            width.add(
-                &self.roads,
-                self.roads.shape(r),
-                self.roads.road_class(r),
-                to,
-            );
+    /// What building `plans` of `class` in order takes: the ground of the roads they widen and of
+    /// the new ones. Each was planned with the ones before it built.
+    pub(super) fn ground_for(&self, plans: &[Plan], class: RoadClass) -> Clearance {
+        let mut out = Clearance::default();
+        if self.buildings.active_buildings().next().is_none() {
+            return out;
         }
-        width
+        let mut net = Cow::Borrowed(&self.roads);
+        let mut legs = Vec::new();
+        for plan in plans {
+            for &(r, to) in &plan.reclass {
+                out.add(&self.roads, net.shape(r), net.road_class(r), to);
+            }
+            let new: Vec<_> = plan.new_legs(&net).map(|(leg, _)| (leg, class)).collect();
+            if new.is_empty() {
+                continue;
+            }
+            legs.extend(new);
+            let net = net.to_mut();
+            snap::apply(net, plan, class, |_, _| {});
+            for &(r, to) in &plan.reclass {
+                net.set_class(r, to);
+            }
+        }
+        out.add_new(&net, &legs);
+        out
     }
 
     /// Two coordinates for a click; otherwise a guided draft request. The code of
@@ -151,7 +177,7 @@ impl World {
         if !out.is_empty() {
             return;
         }
-        let width = self.widening(&plan);
+        let width = self.ground_for(std::slice::from_ref(&plan), class);
         let (recut, crosswalks) = self.preview_recut(std::slice::from_ref(&plan), class);
         if !width.0.is_empty() || recut.is_some() {
             self.write_losses(

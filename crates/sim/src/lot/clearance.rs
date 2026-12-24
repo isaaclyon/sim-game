@@ -110,6 +110,61 @@ impl Streets {
     }
 }
 
+/// `ring`, counter-clockwise, without the needles a road leaves where it cuts a parcel at a slant.
+/// Only cuts ground off, so the rest still keeps clear of the road.
+fn unspike(mut ring: Vec<Point>) -> Vec<Point> {
+    /// Cosine of the sharpest corner left alone, about 4°.
+    const NEEDLE_COS: f32 = 0.998;
+    /// Edges shorter than this, metres, can hide the tip of a needle.
+    const SHORT: f32 = 0.1;
+    /// Square metres a corner may take with it. A whole lot can be a wedge.
+    const MOST: f32 = 20.0;
+    let cross =
+        |a: Point, b: Point, c: Point| (b.0 - a.0) * (c.1 - b.1) - (b.1 - a.1) * (c.0 - b.0);
+    let needle = |ring: &[Point], i: usize| {
+        let n = ring.len();
+        let at = |k: usize| ring[(i + k) % n];
+        let c = at(0);
+        let far = |p: &Point| dist(*p, c) > SHORT;
+        let (Some(p), Some(q)) = (
+            (1..n).map(|k| at(n - k)).find(far),
+            (1..n).map(at).find(far),
+        ) else {
+            return true;
+        };
+        let along = (p.0 - c.0) * (q.0 - c.0) + (p.1 - c.1) * (q.1 - c.1);
+        // Two points within a centimetre are one corner.
+        let twice = dist(c, at(1)).min(dist(c, at(n - 1))) < 0.01;
+        let sharp =
+            along > NEEDLE_COS * dist(p, c) * dist(q, c) && cross(p, c, q).abs() / 2.0 < MOST;
+        cross(at(n - 1), c, at(1)) >= 0.0 && (twice || sharp)
+    };
+    // Cutting a long needle back can cross the points along it, so take what is inside both, and
+    // look again at what that leaves.
+    for _ in 0..3 {
+        let whole = poly::ring(ring.iter().copied());
+        let points = ring.len();
+        while ring.len() > 3
+            && let Some(i) = (0..ring.len()).find(|&i| needle(&ring, i))
+        {
+            ring.remove(i);
+        }
+        if ring.len() == points {
+            break;
+        }
+        let left = poly::intersect(&[poly::ring(ring.iter().copied())], &[whole]);
+        let best =
+            (left.into_iter()).max_by(|a, b| poly::area(&a[0]).total_cmp(&poly::area(&b[0])));
+        let Some(mut best) = best else { break };
+        ring = best
+            .swap_remove(0)
+            .into_iter()
+            .map(poly::to_point)
+            .collect();
+    }
+    ring
+}
+
 impl Lots {
     pub(crate) fn fit(&mut self, roads: &RoadNetwork) -> bool {
         if self.is_empty() {
@@ -138,7 +193,8 @@ impl Lots {
                 .filter(|a| a.len() == 1)
                 .max_by(|a, b| poly::area(&a[0]).total_cmp(&poly::area(&b[0])));
             if let Some(mut area) = best {
-                sites[l as usize] = area.remove(0).into_iter().map(poly::to_point).collect();
+                let ring = area.remove(0).into_iter().map(poly::to_point).collect();
+                sites[l as usize] = unspike(ring);
             }
         }
         let changed = sites != self.usable;
@@ -160,4 +216,32 @@ pub(crate) fn visible(roads: &RoadNetwork, zones: &ZoneGrid) -> Vec<u8> {
         }
     }
     cells
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn needles_go_and_notches_stay() {
+        let square = [(0.0, 0.0), (30.0, 0.0), (30.0, 30.0), (0.0, 30.0)];
+        assert_eq!(unspike(square.to_vec()), square);
+        // A needle off one side, sharp or with a blunt tip a few centimetres wide.
+        let mut sharp = square.to_vec();
+        sharp.splice(2..2, [(30.0, 14.0), (50.0, 14.1), (30.0, 14.2)]);
+        let mut blunt = square.to_vec();
+        blunt.splice(
+            2..2,
+            [(30.0, 14.0), (50.0, 14.1), (50.0, 14.15), (30.0, 14.3)],
+        );
+        for ring in [sharp, blunt] {
+            let left = unspike(ring);
+            assert!(left.iter().all(|p| p.0 <= 30.0), "{left:?}");
+            assert!(square.iter().all(|p| left.contains(p)), "{left:?}");
+        }
+        // The road's side of a cut is never given back.
+        let mut notch = square.to_vec();
+        notch.splice(2..2, [(30.0, 14.0), (10.0, 14.1), (30.0, 14.2)]);
+        assert!(unspike(notch).contains(&(10.0, 14.1)));
+    }
 }

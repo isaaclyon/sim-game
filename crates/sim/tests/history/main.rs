@@ -1,5 +1,6 @@
 //! Undo and redo (ADR 0051): every placeable edit can be taken back and made again, as new
 //! edits, with its money refunded and charged again, also after a save and load.
+mod ground;
 mod pieces;
 mod roads;
 mod view;

@@ -17,7 +17,7 @@ pub(in crate::world) struct Capture {
     schools: Vec<bool>,
     /// Each bus line's stops in order.
     bus_lines: Vec<Vec<u32>>,
-    /// The zone cells, only for a zoning step: other edits' effects on them are not undone.
+    /// The zone cells, only for zoning and for pieces, which unzone the ground they stand on.
     zones: Option<Vec<u8>>,
     balance: i64,
 }

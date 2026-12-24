@@ -38,8 +38,12 @@ leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42
 ## Consequences
 
 - Road edits demolish fewer buildings everywhere, not only after an undo. A building goes when a road takes its
-  ground or the road it faces is gone. Trimming a partly unzoned lot can also leave a standing building
-  with too little of its zone. This gradual closure is not yet shown (see Known bugs in the roadmap).
+  ground or the road it faces is gone.
+- Trimming a lot never closes its building. If the cells left would outvote the lot's zone, as on a partly
+  unzoned lot, it keeps only the cells of its own zone and gives up the rest.
+- A new road can be wider than the streets it leaves, and reach over the corner of a block whose lots it does
+  not change. Every edit that builds roads takes the buildings on the ground of its new roads, tested as for a
+  widened road (0079) with the strips and corners of 0085, and the preview lists them.
 - A kept lot can be shallower than a fresh one, with bare ground behind it, or beside it where no new lot fits, until its
   building goes. In a test town 5 to 7% of the zoned ground was bare after ten road edits, and under 1% once the
   buildings on odd lots had gone; those edits demolished 3 to 10 buildings instead of 17 to 63.

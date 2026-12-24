@@ -3,6 +3,7 @@
 use super::{Capture, Record, Step, roads, zones};
 use crate::block::union;
 use crate::lot::Lots;
+use crate::road::RoadNetwork;
 use crate::world::World;
 use crate::world::zoning::{self, Scope};
 
@@ -13,8 +14,8 @@ impl World {
         let Some(step) = self.history.undo.last().cloned() else {
             return false;
         };
-        let capture = Capture::of(self);
-        if !self.replay_step(&step.after, &step.before) {
+        let (capture, zoned) = self.before_step(&step);
+        if !self.replay_step(&step.after, &step.before, false) {
             return false;
         }
         self.treasury.balance += step.cost;
@@ -22,11 +23,11 @@ impl World {
         let h = &mut self.history;
         h.undo.pop();
         // Redo reverses what undo really did, even where a join or alley made it differ,
-        // except on the ground: that goes back to what the player zoned.
+        // except on ground the player zoned: that goes back to what they made it.
         h.redo.push(Step {
             kind: step.kind,
-            before: [seen.after, zones::only(&step.before).collect()].concat(),
-            after: [seen.before, zones::only(&step.after).collect()].concat(),
+            before: [seen.after, zoned(&step.before)].concat(),
+            after: [seen.before, zoned(&step.after)].concat(),
             cost: step.cost,
         });
         h.chain_open = false;
@@ -43,8 +44,8 @@ impl World {
         if !self.can_afford(step.cost) {
             return false;
         }
-        let capture = Capture::of(self);
-        if !self.replay_step(&step.before, &step.after) {
+        let (capture, zoned) = self.before_step(&step);
+        if !self.replay_step(&step.before, &step.after, true) {
             return false;
         }
         self.treasury.balance -= step.cost;
@@ -53,8 +54,8 @@ impl World {
         h.redo.pop();
         h.undo.push(Step {
             kind: step.kind,
-            before: [seen.before, zones::only(&step.before).collect()].concat(),
-            after: [seen.after, zones::only(&step.after).collect()].concat(),
+            before: [seen.before, zoned(&step.before)].concat(),
+            after: [seen.after, zoned(&step.after)].concat(),
             cost: step.cost,
         });
         h.chain_open = false;
@@ -62,31 +63,47 @@ impl World {
         true
     }
 
-    /// Whether removing `remove` and restoring `restore` would succeed now. Changes nothing.
+    /// The city before replaying `step`, and which zone records the reversed step keeps: those of
+    /// the player's own zoning. What a piece unzones is seen each time instead, since other ground
+    /// may have been zoned under it meanwhile.
+    fn before_step(&self, step: &Step) -> (Capture, fn(&[Record]) -> Vec<Record>) {
+        let mut capture = Capture::of(self);
+        if zones::on_site(&step.before) || zones::on_site(&step.after) {
+            capture.with_zones(self);
+            return (capture, |_| Vec::new());
+        }
+        (capture, |list| zones::only(list).collect())
+    }
+
+    /// The roads once `remove` has gone and `restore` is back, or None if that would be refused
+    /// now. Only a `redo` keeps roads off placed pieces (ADR 0085): undo puts back what stood
+    /// there, and every step since is undone, so any piece there now stood there with the road.
+    /// Changes nothing.
     pub(super) fn step_fits(
         &self,
         remove: &[Record],
         restore: &[Record],
+        redo: bool,
         preview: Option<&mut Vec<f32>>,
-    ) -> bool {
-        let Some(going) = self.find_pieces(remove) else {
-            return false;
-        };
+    ) -> Option<RoadNetwork> {
+        let going = self.find_pieces(remove)?;
         let mut net = self.roads.clone();
-        if roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {}).is_none()
-            || !self.pieces_fit(&net, &going, restore)
-        {
-            return false;
+        roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {})?;
+        if !self.pieces_fit(&net, &going, restore) {
+            return None;
         }
-        let (width, _) = roads::widths(&self.roads, remove, restore);
-        let blockers = roads::sites_covered(self.sites(), remove, restore);
-        if !blockers.is_empty() {
-            if let Some(out) = preview {
-                blockers.write(out);
+        if redo {
+            let blockers = roads::sites_covered(self.sites(), remove, restore);
+            if !blockers.is_empty() {
+                if let Some(out) = preview {
+                    blockers.write(out);
+                }
+                return None;
             }
-            return false;
         }
         if let Some(out) = preview {
+            let mut width = roads::widths(&self.roads, remove, restore).wider;
+            width.add_new(&net, &roads::added(remove, restore));
             let recut = self.lots_after(remove, restore);
             let sites: Vec<_> = restore
                 .iter()
@@ -112,13 +129,13 @@ impl World {
                 out,
             );
         }
-        true
+        Some(net)
     }
 
     /// The lots there would be, when roads come and go; None if they are all kept. The step must
     /// fit.
     pub(super) fn lots_after(&self, remove: &[Record], restore: &[Record]) -> Option<Lots> {
-        let (_, only_class) = roads::widths(&self.roads, remove, restore);
+        let only_class = roads::widths(&self.roads, remove, restore).only_class;
         let rect = roads::area(remove, restore)?;
         if only_class || self.lots.is_empty() {
             return None;
@@ -129,7 +146,7 @@ impl World {
         roads::replay(&mut net, &self.land, remove, restore, &mut |_, _| {})?;
         net.rebuild_adjacency();
         let mut grid = self.zones.clone();
-        zones::set(&mut grid, restore);
+        zones::set(&mut grid, remove, restore);
         let mut lots = self.lots.clone();
         zoning::recut(
             &mut lots,
@@ -145,17 +162,21 @@ impl World {
 
     /// Removes `remove` and restores `restore`, then tidies up as the edits that placed them
     /// do. Refused, changing nothing, unless `step_fits`.
-    fn replay_step(&mut self, remove: &[Record], restore: &[Record]) -> bool {
-        if !self.step_fits(remove, restore, None) {
+    fn replay_step(&mut self, remove: &[Record], restore: &[Record], redo: bool) -> bool {
+        let Some(after) = self.step_fits(remove, restore, redo, None) else {
             return false;
-        }
+        };
         let pieces = self.find_pieces(remove).expect("checked by step_fits");
         let zoning = zones::area(&self.zones, restore);
         // Zoning never cuts new alleys here: the ones it cut are road records.
-        zones::set(&mut self.zones, restore);
+        zones::set(&mut self.zones, remove, restore);
         if let Some(rect) = roads::area(remove, restore) {
-            let (width, only_class) = roads::widths(&self.roads, remove, restore);
-            width.clear(self, only_class);
+            let roads::Widths {
+                mut wider,
+                only_class,
+            } = roads::widths(&self.roads, remove, restore);
+            wider.add_new(&after, &roads::added(remove, restore));
+            wider.clear(self, only_class);
             let before = self.take_blocks();
             let mut changed = Vec::new();
             let junctions = &mut self.junctions;

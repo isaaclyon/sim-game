@@ -1,4 +1,5 @@
 //! Wider roads take ground up to their sidewalks (ADR 0079).
+mod corners;
 mod joins;
 use super::*;
 use crate::frontage::kerb;
@@ -421,4 +422,53 @@ fn widening_up_to_a_main_road_keeps_every_house_that_fits() {
             .active_lots()
             .all(|l| w.roads.is_road_active(w.lots.road[l as usize]))
     );
+}
+
+#[test]
+fn a_trimmed_lot_keeps_its_zone_and_its_building_stays_open() {
+    let mut w = town(RoadNetwork::generate_lattice(2, 2, 120.));
+    let (x, y, zone) = (60., 60., Zone::ResidentialLow);
+    assert!(w.apply(Command::FillBlock { x, y, zone }));
+    grow(&mut w);
+    let b = standing(&w)[0];
+    let lot = w.buildings.lot[b as usize];
+    let parcel = w.lots.parcel(lot).to_vec();
+    let cells = w.lots.cells(lot).to_vec();
+    // All but one cell of the half that stays is unzoned, but not most of the lot.
+    let end = |c: &u32| w.zones.centre(*c);
+    let mut order = cells.clone();
+    order.sort_by(|a, b| {
+        let along = |c| end(c).0 + 0.001 * end(c).1;
+        along(a).total_cmp(&along(b))
+    });
+    let mid = end(&order[cells.len() / 2 - 1]).0 + 0.1;
+    let stays: Vec<u32> = (cells.iter().copied()).filter(|c| end(c).0 < mid).collect();
+    let bare = stays.len().min((cells.len() - 1) / 2).min(stays.len() - 1);
+    assert!(bare > 1, "{cells:?}");
+    w.zones.set(&stays[..bare], Zone::None);
+    assert_eq!(w.lots.zone(lot, &w.zones), zone);
+    let half = crate::poly::intersect(
+        &[crate::poly::ring(parcel)],
+        &[crate::poly::ring([
+            (-999., -999.),
+            (mid, -999.),
+            (mid, 999.),
+            (-999., 999.),
+        ])],
+    );
+    let ring = half[0][0]
+        .iter()
+        .map(|&p| crate::poly::to_point(p))
+        .collect();
+    assert!(w.lots.clip(lot, ring, &w.zones));
+    assert_eq!(w.lots.zone(lot, &w.zones), zone);
+    assert!(
+        w.lots.cells(lot).len() < stays.len(),
+        "gives up bare ground"
+    );
+    for &c in cells.iter().filter(|c| !w.lots.cells(lot).contains(c)) {
+        assert_eq!(w.lots.owner(c), None);
+    }
+    w.reconcile_closures();
+    assert!(!w.building_closing(b));
 }

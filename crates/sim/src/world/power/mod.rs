@@ -155,16 +155,17 @@ impl World {
     /// Unzones the land under a new plant, pump or tower and removes the buildings it covers.
     pub(in crate::world) fn claim_land(&mut self, at: Footprint) {
         self.clear_buildings(|ring| at.hits_ring(ring));
-        let bounds = at.bounds();
-        let under: Vec<u32> = self
-            .zones
-            .cells_in(bounds)
-            .filter(|&c| at.contains(self.zones.centre(c), 0.0))
-            .collect();
-        let changed = self.zones.set(&under, Zone::None);
+        let changed = self.zones.set(&self.cells_under(at), Zone::None);
         if !changed.is_empty() {
-            self.after_zoning(bounds as Rect, &changed);
+            self.after_zoning(at.bounds() as Rect, &changed);
         }
+    }
+
+    /// The zone cells a piece at `at` stands on.
+    pub(in crate::world) fn cells_under(&self, at: Footprint) -> Vec<u32> {
+        (self.zones.cells_in(at.bounds()))
+            .filter(|&c| at.contains(self.zones.centre(c), 0.0))
+            .collect()
     }
 
     /// Where a line end at `(x, y)` goes: onto a line end, onto the terminal of a plant it

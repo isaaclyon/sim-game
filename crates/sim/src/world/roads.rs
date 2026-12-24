@@ -129,8 +129,8 @@ impl World {
             if !self.in_the_way(&plans[0], class).is_empty() {
                 return false;
             }
-            self.widening(&plans[0]).clear(self, only_class);
         }
+        (self.ground_for(&plans, class)).clear(self, only_class);
         self.treasury.balance -= cost;
         let before = self.take_blocks();
         let existing = self.roads.two_road_nodes();
