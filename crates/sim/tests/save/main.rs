@@ -435,3 +435,18 @@ fn a_boulevard_before_crossings_had_stages() {
     assert_eq!(loaded.state_hash(), w.state_hash());
     assert!(w.stats().walks_completed > walks && w.stats().despawned_stuck == 0);
 }
+
+/// Written by 5bbd843 on main, before turn lanes (ADR 0095): a busway whose medians would have room
+/// for them. They stay as they were built.
+#[test]
+fn a_busway_before_turn_lanes() {
+    let mut w = World::load(include_bytes!("v30.city")).unwrap();
+    assert_eq!(w.state_hash(), 13_267_933_788_544_848_392);
+    let lanes = 0..w.roads.lane_count() as u32;
+    assert!(lanes.into_iter().all(|l| w.roads.bays(l) == [None; 2]));
+    // What the older build made of it 20 seconds later.
+    advance(&mut w, 20);
+    assert_eq!(w.state_hash(), 4_447_041_772_942_736_783);
+    let copy = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(copy.state_hash(), w.state_hash());
+}

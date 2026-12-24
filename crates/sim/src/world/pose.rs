@@ -208,7 +208,7 @@ impl World {
             self.roads.tracks(lane) - 1
         };
         let from = self.roads.side(lane).track_m(beside);
-        let at = |pos: f32| from + (side - from) * self.into_bay(lane, pos);
+        let at = |pos: f32| from + (side - from) * self.toward_bay(lane, pos);
         let [x, y, heading] = self.beside_lane(lane, at(pos), pos);
         // To the left as it goes over to there.
         [x, y, heading - (at(pos + 0.5) - at(pos - 0.5)).atan()]

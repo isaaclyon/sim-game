@@ -169,6 +169,15 @@ crossing, and a busway carries buses past a jam that holds up the same line at t
 **Done when** a busy junction with left-turn lanes clears more cars an hour than without, and a full turn lane never blocks a
 junction behind it.
 
+**For the owner:**
+- Turn lanes help most where some cars turn left. With 1 in 10 turning left the same cars were through 17% sooner, with 1 in 4 13%, and
+  with 3 in 7 only 3%. One of 18 cases tried, three lanes each way with 3 in 7 turning left, was 1% slower.
+- Roads built before this keep their medians as they are. Save the design again with turn lanes and use Upgrade to change them.
+- A median you make 2.8 m wide gets left-turn lanes by itself. Turn lanes on the right are only ever added by hand, and take the
+  place of trees or a median beside the sidewalk.
+- At a junction with a turn lane people cross that road in one go, since the island they would wait on is gone.
+- Lefts from beside a busway still have no lane of their own: the platform stands where it would be.
+
 ## Milestone 6: busy sidewalks and updating roads (F11, F12)
 
 - **Crowding.** Walking speed falls as people per square metre of sidewalk rise. There is no hard limit, so nobody gets

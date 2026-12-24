@@ -16,7 +16,7 @@ import { baysOf, standing } from './bay-places.ts';
 import { MARKINGS } from './palette.ts';
 import { StripKind } from './protocol-designs.ts';
 import { eachArrow, isOneWay, PAINTED } from './road-arrows.ts';
-import { paintBay } from './road-bays.ts';
+import { paintArrows, paintBay } from './road-bays.ts';
 import { paintCrossings } from './road-crossings.ts';
 import { divides, lookOf, paintLines } from './road-designs.ts';
 import { LINE, traceRoads } from './road-lines.ts';
@@ -103,6 +103,7 @@ export function buildRoadMarkings(
             );
           for (const b of bays) paintBay(pen, design, s, b, quad);
         }
+        paintArrows(pen, design, quad);
         for (const { at, look, centre, beside, bay } of paintLines(design)) {
           const within = bay && standing(baysOf(segments, segment, design, bay));
           const color = centre ? CENTRE : EDGE_PAINT;

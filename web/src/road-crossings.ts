@@ -3,6 +3,7 @@
 // pedestrian street meets cars. The sim decides who waits (ADR 0009); this follows its rules
 // from the roads alone.
 import * as THREE from 'three';
+import { baysOf } from './bay-places.ts';
 import { MARKINGS } from './palette.ts';
 import { StripKind } from './protocol-designs.ts';
 import { oneWay } from './road-arrows.ts';
@@ -138,7 +139,7 @@ function arrives(a: Arm): boolean {
 }
 
 /** The stretch a stop line covers and the lines between the lanes behind it, metres left. */
-function waits(a: Arm): { span: [number, number]; between: number[] } {
+function waits(segments: Float32Array, a: Arm): { span: [number, number]; between: number[] } {
   const look = lookOf(a.cls);
   if (!look)
     return {
@@ -146,6 +147,12 @@ function waits(a: Arm): { span: [number, number]; between: number[] } {
       between: isMain(a.cls) ? [DIVIDER] : oneWay(a.cls) ? [0] : [],
     };
   const lanes = arriving(look, a.pieces[0].outward, [StripKind.Car, StripKind.Bus, StripKind.Bike]);
+  // The turn lanes that come here too (ADR 0095).
+  const { segment, outward } = a.pieces[0];
+  for (const s of look.strips)
+    if (baysOf(segments, segment, look, s).some((b) => b.back === outward))
+      lanes.push(outward ? [s.right, s.left] : [-s.left, -s.right]);
+  lanes.sort((x, y) => x[0] - y[0]);
   const between = lanes.slice(1).map(([lo]) => lo);
   return { span: [lanes[0][0] + 0.3, lanes[lanes.length - 1][1] - 0.3], between };
 }
@@ -183,7 +190,7 @@ export function paintCrossings(segments: Float32Array, quad: Quad) {
       const {
         span: [lo, hi],
         between,
-      } = waits(a);
+      } = waits(segments, a);
       if (lit) {
         across(a, stop(lo), stop(hi), lo, hi, STOP_WIDTH, quad);
         for (const o of between)

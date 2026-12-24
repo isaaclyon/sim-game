@@ -63,17 +63,27 @@ const TURN_PATHS: [number, string, string][] = [
   [TurnBit.Left, 'M16 29V21q0-5-5-5H4M8.5 11.5 4 16l4.5 4.5', 'left'],
 ];
 
-/** Shows on the strip's button which turns cars there may make, as `TurnBit`s; 0 leaves it be. */
-export function showTurns(button: Element, turns: number, back: boolean) {
+/** An arrow for each lane, of the turns it allows; `back` has it drawn from the other end. Constant
+ * markup only. */
+export const turnIcon = (lanes: [number, boolean][]): string =>
+  lanes
+    .map(([turns, back]) => {
+      const lines = TURN_PATHS.filter(([bit]) => turns & bit).map(([, d]) => `<path d="${d}"/>`);
+      return `<svg viewBox="0 0 32 32"${back ? ' class="back"' : ''}>${lines.join('')}</svg>`;
+    })
+    .join('');
+
+/** Shows on the strip's button which turns cars there may make: `[TurnBit`s`, back]` for a lane,
+ * or for each turn lane a strip between lanes makes room for. Empty leaves it be. */
+export function showTurns(button: Element, lanes: [number, boolean][], says: string) {
   const arrow = button.querySelector('b');
-  if (!turns || !arrow) return;
-  const shown = TURN_PATHS.filter(([bit]) => turns & bit);
-  const paths = shown.map(([, d]) => `<path d="${d}"/>`).join('');
-  // Constant markup only.
-  arrow.innerHTML = `<svg viewBox="0 0 32 32"${back ? ' class="back"' : ''}>${paths}</svg>`;
-  const said = button.getAttribute('aria-label')?.split(', turns:')[0];
-  const words = shown.map(([, , word]) => word).join(', ');
-  button.setAttribute('aria-label', `${said}, turns: ${words}`);
+  if (!lanes.length || !arrow) return;
+  arrow.innerHTML = turnIcon(lanes);
+  const said = button.getAttribute('aria-label')?.split(`, ${says}:`)[0];
+  const words = lanes
+    .flatMap(([turns]) => TURN_PATHS.filter(([bit]) => turns & bit).map(([, , word]) => word))
+    .join(', ');
+  button.setAttribute('aria-label', `${said}, ${says}: ${words}`);
 }
 
 /** A pavement that fills what the lanes leave; `set` gives it a width of its own. */

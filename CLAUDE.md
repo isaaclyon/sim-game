@@ -44,7 +44,7 @@ report a small bug than wait for a polished one.
 - Road designs (ADR 0084): a player's road is class 16 + 2 × its design's number, + 1 if it runs against
   the way it was designed (only the sim picks that one), in every message that carries a class. Look one up with
   `lookOf` (`web/src/road-designs.ts`); never compare a class to a preset to learn its width or lanes.
-  `designs` carries `layouts`, `[main, hidden, n, then kind, back, width per strip]` per design from left to
+  `designs` carries `layouts`, `[main, hidden, n, then kind, packed, width per strip]` per design from left to
   right along the road (width in decimetres), and `names`; sent after `cityReset`, before `roads`, and on change.
   `sections` is how each lies on the ground, `[half, left, right, n, then left per strip]` in centimetres: from the
   middle to the edge of the asphalt and to the outer edges of both pavements, and each strip's left edge right of the
@@ -53,7 +53,10 @@ report a small bug than wait for a polished one.
   `presetDesigns` carries `dividersNew` (an older city whose dividers now part lanes), the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
   (`fault`, `strip`, price, `Note` bits, `pavement`, `reach` and `beyond`: how far a road may go from its middle and by how much a sidewalk passes that, and `turns`, `TurnBit`s per strip where dividers part lanes going one way, ADR 0092), `saveDesign` answers `designSaved` with the class to draw with,
   `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
-  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `platform30`, `sidewalk30`, then `design0` as a road's class.
+  `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `platform30`, `sidewalk30`, then `design0` as a road's class;
+  `car30>:ls` draws arrows (`l`, `s`, `r`) and `median30:<>` gives turn lanes to those ways.
+  `packed` is 1 for back plus twice `Strip::turns`: `TURN_*` bits of a lane's arrows, `BAY_*` bits of a strip that makes room
+  for turn lanes (ADR 0095). `turns` in `designQuote` answers both, for the lanes as they are and the strips as they could be.
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn
@@ -67,7 +70,9 @@ report a small bug than wait for a polished one.
   7 = street with bike lanes (ADR 0070), 8 = main road with bus lanes (ADR 0077); curves emit multiple segments. Packed in road ID order, not indexed by road ID
   (ADR 0015, 0017). `roads` carries `mouths` too, `[at a, at b]` per segment: metres from that end's junction to where
   people cross, 0 unless a road wider than a main road meets there (ADR 0091). Use `RoadNetwork::mouth` in the sim,
-  never a fixed junction radius.
+  never a fixed junction radius. And `bays`, `[until, from, hands]` per segment: metres along it to where the turn lanes of its
+  first end begin and those of its last (outside it if on another), `hands` bits 1 = left and 2 = right for cars coming to the last
+  end, 4 and 8 for the first; 0 = none (ADR 0095).
 - The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
   on the left (islands are rings of their own), and `edges`, the map's `[x0, y0, x1, y1]`, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
   `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`

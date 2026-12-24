@@ -24,6 +24,34 @@ pub(super) fn allowed(kind: StripKind) -> u8 {
     }
 }
 
+impl Strip {
+    /// Which way it runs and its turns in one byte, as saves and the page have it.
+    pub fn packed(&self) -> u8 {
+        u8::from(self.back) | self.turns << 1
+    }
+
+    pub fn unpacked(kind: StripKind, packed: u8, width: u8) -> Self {
+        Self {
+            kind,
+            back: packed & 1 != 0,
+            width,
+            turns: packed >> 1,
+        }
+    }
+}
+
+impl From<(StripKind, u8, u8)> for Strip {
+    fn from((kind, packed, width): (StripKind, u8, u8)) -> Self {
+        Self::unpacked(kind, packed, width)
+    }
+}
+
+impl From<Strip> for (StripKind, u8, u8) {
+    fn from(s: Strip) -> Self {
+        (s.kind, s.packed(), s.width)
+    }
+}
+
 /// The groups that cars leave by to the left and to the right, where dividers make a difference.
 fn ends(side: &Side) -> Option<[u8; 2]> {
     let car = |p: &&Place| p.kind == StripKind::Car;
@@ -124,7 +152,7 @@ impl Layout {
                 if self.strips[i].turns == 0 {
                     // The turn lane has those.
                     let [left, right] = side.bays().map(|b| b.is_some());
-                    out[i] &= !(u8::from(left) * TURN_LEFT | u8::from(right) * TURN_RIGHT);
+                    out[i] &= !((u8::from(left) * TURN_LEFT) | (u8::from(right) * TURN_RIGHT));
                 }
             }
         }
@@ -157,7 +185,7 @@ impl Layout {
             }
             let [left, right] = self.bay_strips(back).map(|b| u8::from(b.is_some()));
             let lanes = cars.iter().fold(0, |all, &i| all | turns[i]);
-            if lanes | left * TURN_LEFT | right * TURN_RIGHT != ANY_TURN {
+            if lanes | (left * TURN_LEFT) | (right * TURN_RIGHT) != ANY_TURN {
                 return Err((Fault::Arrows, cars.first().copied()));
             }
         }

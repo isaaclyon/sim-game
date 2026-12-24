@@ -37,6 +37,8 @@ export interface Laid {
   right: number;
   /** `BayBit`s of the turn lanes it makes room for, along the road as it is drawn. */
   bays: number;
+  /** `TurnBit`s the player drew on a lane; 0 = the usual ones. */
+  turns: number;
 }
 
 /** A design as one road shows it, turned round or not. */
@@ -120,14 +122,22 @@ export function layOut({ main, strips, section }: Design, turned = false): Look 
   let laid = strips
     .map(({ kind, back, width, turns }, i): Laid => {
       const bays = divides(kind) ? (turns ?? 0) : 0;
-      return { kind, back, left: lefts[i], right: lefts[i] - width / 10, bays };
+      const drawn = kind === StripKind.Car ? (turns ?? 0) : 0;
+      return { kind, back, left: lefts[i], right: lefts[i] - width / 10, bays, turns: drawn };
     })
     .filter((s) => s.kind !== StripKind.Sidewalk);
   if (turned) {
     edges = edges.reverse();
-    laid = laid.reverse().map(({ kind, back, left, right, bays }) => {
+    laid = laid.reverse().map(({ kind, back, left, right, bays, turns }) => {
       const other = ((bays & BayBit.On) << 1) | (bays >> 1);
-      return { kind, back: !divides(kind) && !back, left: 0 - right, right: 0 - left, bays: other };
+      return {
+        kind,
+        back: !divides(kind) && !back,
+        left: 0 - right,
+        right: 0 - left,
+        bays: other,
+        turns,
+      };
     });
   }
   const driven = laid.filter((s) => s.kind === StripKind.Car || s.kind === StripKind.Bus);

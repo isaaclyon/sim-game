@@ -38,7 +38,9 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// cannot read (ADR 0089).
 /// Version 29 says which of up to three inner tracks a car is on (ADR 0091).
 /// Version 30 adds stops inside roads, walks with sides, and crosswalks' further lights (ADR 0094).
-pub const SAVE_VERSION: u32 = 30;
+/// Version 31 is laid out like 30; its road designs may have turn lanes and arrows, which older
+/// builds cannot read (ADR 0095).
+pub const SAVE_VERSION: u32 = 31;
 /// Ends with the crosswalks; people crossed any road in one go.
 const ONE_STAGE: u32 = 29;
 /// Every car past the kerb's track is on track 1. Dividers were only looks (ADR 0092).

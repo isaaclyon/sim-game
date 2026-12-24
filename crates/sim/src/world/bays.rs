@@ -11,7 +11,7 @@ use crate::traffic::{SPACING, Track, braking};
 const LOOK: f32 = 60.0;
 /// A car that goes in leaves riders this much room behind and ahead of it, metres.
 const RIDERS_BEHIND: f32 = 6.0;
-const RIDERS_AHEAD: f32 = 4.0;
+pub(super) const RIDERS_AHEAD: f32 = 4.0;
 
 impl World {
     /// Moves cars into the turn lanes and holds back those there is no room for. After the bus
@@ -49,7 +49,9 @@ impl World {
             // Those on their way over the junction make room.
             let stays = |&&b: &&AgentId| !self.agents.cleared[b as usize];
             let full = self.traffic.queue(bay).iter().filter(stays).count() + coming >= room;
-            let rider = turn == Turn::Right && self.rider_beside(lane, start);
+            // By the time it gets there.
+            let due = (start - pos).max(0.0) / self.agents.speed[a].max(1.0);
+            let rider = turn == Turn::Right && self.rider_beside(lane, start, due);
             let stops = pos + braking(self.agents.speed[a]);
             let last = self.traffic.queue(bay).back();
             let behind = last.map(|&b| self.agents.pos[b as usize] - SPACING);
@@ -93,7 +95,7 @@ impl World {
     pub(super) fn heads_for_bay(&self, agent: AgentId, track: Track) -> bool {
         if self.roads.bay_lanes().is_empty()
             || !self.roads.has_bay(track.lane)
-            || self.agents.pos[agent as usize] > self.roads.bay_from(track.lane)
+            || self.agents.pos[agent as usize] > self.roads.bay_from(track.lane) + BAY_TAPER
         {
             return false;
         }
@@ -104,22 +106,23 @@ impl World {
     }
 
     /// Whether someone rides past where the turn lane on the right of `lane` begins, `at` metres
-    /// along: cars cross the bike lane there, and give way.
-    fn rider_beside(&self, lane: LaneId, at: f32) -> bool {
+    /// along, in `due` seconds: cars cross the bike lane there, and give way.
+    fn rider_beside(&self, lane: LaneId, at: f32, due: f32) -> bool {
         if !self.roads.side(lane).bike_lane {
             return false;
         }
+        let near = at - RIDERS_BEHIND..at + RIDERS_AHEAD;
         self.walking.iter().any(|&w| {
             let a = w as usize;
             self.agents.lane[a] == lane
                 && self.agents.state[a] == AgentState::Walking
-                && (at - RIDERS_BEHIND..at + RIDERS_AHEAD).contains(&self.agents.pos[a])
+                && near.contains(&(self.agents.pos[a] + due * self.agents.speed[a]))
                 && (self.agents.citizen[a]).is_some_and(|c| self.citizens.bike_out[c as usize])
         })
     }
 
     /// How far across from its track to the turn lane a car on `lane` is, 0 to 1.
-    pub(super) fn into_bay(&self, lane: LaneId, pos: f32) -> f32 {
+    pub(super) fn toward_bay(&self, lane: LaneId, pos: f32) -> f32 {
         let t = ((pos - self.roads.bay_from(lane)) / BAY_TAPER).clamp(0.0, 1.0);
         t * t * (3.0 - 2.0 * t)
     }

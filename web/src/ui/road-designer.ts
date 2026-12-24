@@ -34,12 +34,11 @@ import {
   ADDS,
   keyOf,
   pickedStrip,
-  showTurns,
   startTile,
   stripButton,
   usualWalk,
 } from './design-strip';
-import { asBuilt, settled, turnButtons, usualArrows } from './design-turns';
+import { asBuilt, settled, showStrip, turnButtons, usualArrows } from './design-turns';
 import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
@@ -458,9 +457,7 @@ export class RoadDesigner {
         resize: (by) => this.resize(at, by * STEP),
         remove: () => this.remove(at),
       }),
-      ...turnButtons(strips, at, this.quote?.turns[at] ?? 0, (s) =>
-        this.put([strips.map((old, i) => (i === at ? s : old)), at], false),
-      ),
+      turnButtons(strips, at, this.quote?.turns ?? [], (s) => this.put([s, at], false)),
     );
   }
 
@@ -491,7 +488,7 @@ export class RoadDesigner {
     this.notes.replaceChildren(...noteLines(q).map((line) => h('li', {}, line)));
     for (const [i, b] of [...this.road.querySelectorAll('.strip')].entries()) {
       b.classList.toggle('at-fault', i === q.strip);
-      showTurns(b, q.turns[i] ?? 0, this.layout.strips[i]?.back);
+      showStrip(b, this.layout.strips, i, q.turns[i] ?? this.layout.strips[i]?.turns ?? 0);
     }
   }
 }

@@ -231,7 +231,12 @@ export function noteLines({ notes }: DesignQuote): string[] {
       Note.Platforms,
       '+ Buses in the middle pass the queues and stop at platforms. Each stop needs a crossing within 100 m',
     ],
-    [Note.Stages, '+ People cross it in stages and wait on the islands, so each light is shorter'],
+    [
+      Note.Stages,
+      notes & Note.TurnLanes
+        ? '+ People cross it in stages and wait on the islands, but not where a turn lane takes an island’s place'
+        : '+ People cross it in stages and wait on the islands, so each light is shorter',
+    ],
     [
       Note.TurnLanes,
       '+ Turn lanes near junctions: cars that turn wait out of the way of the rest, and get a light of their own',

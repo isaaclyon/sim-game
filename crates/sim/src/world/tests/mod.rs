@@ -1,4 +1,5 @@
 mod avenues;
+mod bay_edits;
 mod bays;
 mod budgets;
 pub(in crate::world) mod crossings;

@@ -111,34 +111,6 @@ pub struct Strip {
     pub turns: u8,
 }
 
-impl Strip {
-    /// Which way it runs and its turns in one byte, as saves and the page have it.
-    pub fn packed(&self) -> u8 {
-        u8::from(self.back) | self.turns << 1
-    }
-
-    pub fn unpacked(kind: StripKind, packed: u8, width: u8) -> Self {
-        Self {
-            kind,
-            back: packed & 1 != 0,
-            width,
-            turns: packed >> 1,
-        }
-    }
-}
-
-impl From<(StripKind, u8, u8)> for Strip {
-    fn from((kind, packed, width): (StripKind, u8, u8)) -> Self {
-        Self::unpacked(kind, packed, width)
-    }
-}
-
-impl From<Strip> for (StripKind, u8, u8) {
-    fn from(s: Strip) -> Self {
-        (s.kind, s.packed(), s.width)
-    }
-}
-
 /// What lies between a road's pavements, left to right along it, and whether it behaves as a
 /// main road.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

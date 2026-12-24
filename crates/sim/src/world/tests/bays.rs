@@ -1,7 +1,9 @@
 //! Turn lanes near junctions (ADR 0095).
 use super::avenues::*;
+use super::crossings;
 use super::*;
 use crate::road::{BAY_BACK, BAY_ON, BAY_TAPER};
+use crate::world::bays::RIDERS_AHEAD;
 
 const CAR: u8 = 0;
 const BIKE: u8 = 2;
@@ -73,7 +75,6 @@ fn a_junction_with_left_turn_lanes_clears_the_same_cars_sooner() {
             (1..=6).map(time).sum::<f32>() / 6.0
         };
         let (with, without) = (mean(LEFTS), mean(0));
-        println!("{mix:?}: {with} s against {without}");
         assert!(with < without, "{mix:?}: {with} s against {without}");
     }
 }
@@ -161,10 +162,79 @@ fn street_behind(bays: u8, block: f32) -> usize {
 fn a_full_turn_lane_does_not_block_the_junction_behind() {
     for block in [90.0, 120.0, 180.0] {
         let [with, without] = [LEFTS, 0].map(|bays| street_behind(bays, block));
-        println!("{block} m: {with} over the junction behind, {without} without turn lanes");
         assert!(
             with as f32 >= 0.95 * without as f32,
             "{block} m: {with} against {without}"
         );
     }
+}
+
+#[test]
+fn one_car_in_a_turn_lane_gets_a_light_of_its_own_past_steady_traffic() {
+    let mut w = cross(&wide(LEFTS), None, 90.0);
+    let mut alone = None;
+    let mut waits = Vec::new();
+    let mut since = 0;
+    for t in 0..12_000 {
+        // Both lanes the other way are never empty, and there is something at the cross road.
+        if t % 10 == 0 {
+            send(&mut w, IN_E, OUT_W, 1);
+        }
+        if t % 60 == 0 {
+            send(&mut w, IN_N, OUT_S, 1);
+        }
+        match alone {
+            None => (alone, since) = (Some(send(&mut w, IN_W, OUT_N, 1)[0]), t),
+            Some(car) if finished(&w, &[car]) == 1 => {
+                waits.push(t - since);
+                alone = None;
+            }
+            _ => {}
+        }
+        w.tick();
+    }
+    // Ticks, 35 seconds of them on the way there and back out.
+    assert!(
+        waits.len() > 10 && waits.iter().all(|&t| t < 1_000),
+        "{waits:?}"
+    );
+}
+
+#[test]
+fn a_car_gives_way_to_riders_as_it_crosses_to_a_turn_lane() {
+    let strips = [
+        [WALK, 0, 24],
+        [TREES, BAY_BACK << 1, 30],
+        [BIKE, 1, 16],
+        [CAR, 1, 30],
+        [CAR, 0, 30],
+        [BIKE, 0, 16],
+        [TREES, BAY_ON << 1, 30],
+        [WALK, 0, 24],
+    ];
+    let mut w = cross(&strips, None, 90.0);
+    let bay = Track::new(IN_E, w.roads.bays(IN_E)[1].unwrap());
+    let from = w.roads.bay_from(IN_E);
+    let cars = send(&mut w, IN_E, OUT_N, 40);
+    // A stream of riders with gaps in it, some of them together.
+    let mut riders = Vec::new();
+    let (mut went, mut held) = (0, 0);
+    for t in 0..9_000 {
+        if t % 70 == 0 || t % 210 == 20 {
+            riders.push(crossings::send(&mut w, vec![IN_E, OUT_W], 150.0, true));
+        }
+        let before = w.traffic.queue(bay).clone();
+        w.tick();
+        let beside = |&&r: &&usize| {
+            w.agents.lane[r] == IN_E && (w.agents.pos[r] - from).abs() < RIDERS_AHEAD - 1.0
+        };
+        let blocked = riders.iter().any(|r| beside(&r));
+        let gone_in = w.traffic.queue(bay).iter().any(|a| !before.contains(a));
+        assert!(!(blocked && gone_in), "tick {t}: over a rider");
+        went += u32::from(gone_in);
+        held += u32::from(blocked && !w.traffic.queue(Track::kerb(IN_E)).is_empty());
+    }
+    assert_eq!(went, 40, "all went in");
+    assert_eq!(finished(&w, &cars), 40);
+    assert!(held > 50, "{held} ticks with a rider beside");
 }

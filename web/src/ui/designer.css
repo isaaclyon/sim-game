@@ -141,6 +141,26 @@
   font-size: 40px;
   line-height: 1.1;
 }
+.designer .turns {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: 6px;
+}
+.designer .turns:empty {
+  display: none;
+}
+.designer .turns svg {
+  display: block;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3.5;
+}
+.designer .turns svg.back {
+  transform: rotate(180deg);
+}
 .panel.designer .cross .strip svg {
   width: 44px;
   height: 44px;
@@ -210,7 +230,9 @@
 .panel.designer .cross .strip[aria-pressed="true"] {
   box-shadow: inset 0 0 0 4px var(--yellow);
 }
-.panel.designer .cross .strip[aria-pressed="true"]:not(.kind-sidewalk) {
+.panel.designer
+  .cross
+  .strip[aria-pressed="true"]:not(.kind-sidewalk, .kind-median, .kind-barrier, .kind-platform) {
   color: var(--white);
 }
 .panel.designer .cross .strip.at-fault {

@@ -100,6 +100,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0092](0092-dividers-part-lanes-into-groups.md) | Dividers part a road's lanes into groups | Accepted; implemented |
 | [0093](0093-side-lanes-and-doors.md) | Cars stop at the door on side lanes | Accepted; implemented |
 | [0094](0094-crossings-in-stages-and-platforms.md) | Crossings in stages, and bus stops inside the road | Accepted; implemented |
+| [0095](0095-turn-lanes-in-the-median.md) | Turn lanes take the median's place near junctions | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

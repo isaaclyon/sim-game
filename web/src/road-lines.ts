@@ -27,6 +27,7 @@ export interface Pen {
   cls: number;
   /** Its place in the segments. */
   segment: number;
+  length: number;
   /** Metres along the road where the segment starts and ends, for rhythms across a curve. */
   start: number;
   chain: number;
@@ -36,6 +37,9 @@ export interface Pen {
   point(s: number, o: number): [number, number];
   /** A piece of a line from `s0` to `s1` metres along the segment. */
   strip(s0: number, s1: number, offset: number, width: number, color: THREE.Color): void;
+  /** Metres along the segment to where the line `o` metres left stops before the junction past
+   * its last end, or its first; it may lie on another segment of a curve. Undefined without one. */
+  stop(o: number, last: boolean): number | undefined;
   /** The whole length, or the part `within`; what `stands` on the road stops short of every way across, unless `walked`. */
   solid(
     offset: number,
@@ -122,6 +126,8 @@ export function traceRoads(
             ? mouth(nearB[0], nearB[1], -o, stands === 'walked')
             : trim(nearB[0], nearB[1], -o))
         : Infinity;
+    const stop = (o: number, last: boolean) =>
+      ((last ? nearB : nearA)?.[0].arms.length ?? 0) > 2 ? (last ? shuts(o) : opens(o)) : undefined;
     const other = (at: RoadEnd[]) =>
       at.length === 2 ? at.find((e) => e.segment !== segment) : undefined;
     const [before, after] = [other(atA), other(atB)];
@@ -189,6 +195,6 @@ export function traceRoads(
         strip(s0, s0 + DASH, o, LINE, color);
       }
     };
-    draw({ cls, segment, start, chain, from, to, point, strip, solid, dashes });
+    draw({ cls, segment, start, length, stop, chain, from, to, point, strip, solid, dashes });
   }
 }

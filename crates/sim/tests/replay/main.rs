@@ -73,7 +73,6 @@ fn saved_sessions_replay_to_their_expected_cities() {
                     [None, None] => found[2] += 1,
                 }
             }
-            println!("{name}: {found:?}");
             assert!(found.iter().all(|&n| n > 0), "{name}: {found:?}");
         }
 
