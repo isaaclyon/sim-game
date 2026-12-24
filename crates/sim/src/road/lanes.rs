@@ -1,5 +1,7 @@
 //! What each lane of a road is for (ADR 0064, 0066, 0077, 0084).
 
+use std::ops::Range;
+
 use super::design::Layout;
 use super::section::Side;
 use super::{LaneId, RoadClass, RoadNetwork, StripKind};
@@ -13,7 +15,8 @@ impl Uses {
     const DRIVES: u8 = 1;
     const KERB: u8 = 2;
     const DESIGN: u8 = 4;
-    const FLAGS: u32 = 3;
+    const PARTED: u8 = 8;
+    const FLAGS: u32 = 4;
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
@@ -26,6 +29,7 @@ impl Uses {
                 bit(!tracks.is_empty(), Self::DRIVES)
                     | bit(kerb, Self::KERB)
                     | bit(design, Self::DESIGN)
+                    | bit(class.side(back).groups() > 1, Self::PARTED)
                     | (tracks.len().max(1) as u8) << Self::FLAGS,
             )
         })
@@ -67,6 +71,22 @@ impl RoadNetwork {
     /// Whether the kerb track of `lane` is for buses and fire trucks (ADR 0077).
     pub fn keeps_kerb(&self, lane: LaneId) -> bool {
         self.uses(lane, Uses::KERB)
+    }
+
+    /// The tracks of `lane` that a car may drive onto or, if `kerb`, a bus or fire truck: on a
+    /// road with bus lanes each has its own (ADR 0077).
+    pub(crate) fn open_tracks(&self, lane: LaneId, kerb: bool) -> Range<u8> {
+        let tracks = self.tracks(lane);
+        match (self.keeps_kerb(lane), kerb) {
+            (false, _) => 0..tracks,
+            (true, true) => 0..1,
+            (true, false) => 1..tracks,
+        }
+    }
+
+    /// Whether something stands between the tracks of `lane`, in groups of their own (ADR 0092).
+    pub fn is_parted(&self, lane: LaneId) -> bool {
+        self.uses(lane, Uses::PARTED)
     }
 
     /// How long a metre of `lane` feels on a bike (`RoadClass::felt`). A design's bike lane

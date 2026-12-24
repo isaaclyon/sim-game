@@ -50,8 +50,8 @@ report a small bug than wait for a polished one.
   middle to the edge of the asphalt and to the outer edges of both pavements, and each strip's left edge right of the
   middle. Sidewalk strips, one at each end or none, give the pavements widths of their own.
   The sim's `Section` (ADR 0089) is the one place that works widths and offsets out; never add them up on the page.
-  `presetDesigns` carries the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
-  (`fault`, `strip`, price, `Note` bits, `pavement`, `reach` and `beyond`: how far a road may go from its middle and by how much a sidewalk passes that), `saveDesign` answers `designSaved` with the class to draw with,
+  `presetDesigns` carries `dividersNew` (an older city whose dividers now part lanes), the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
+  (`fault`, `strip`, price, `Note` bits, `pavement`, `reach` and `beyond`: how far a road may go from its middle and by how much a sidewalk passes that, and `turns`, `TurnBit`s per strip where dividers part lanes going one way, ADR 0092), `saveDesign` answers `designSaved` with the class to draw with,
   `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
   `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `sidewalk30`, then `design0` as a road's class.
 - Agents: `[x, y, heading, speed_ratio, kind]` per agent (`SNAPSHOT_STRIDE`, `AGENT_STRIDE`),

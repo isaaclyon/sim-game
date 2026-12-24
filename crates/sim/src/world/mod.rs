@@ -12,6 +12,7 @@ mod cycling;
 mod demand;
 mod demolish;
 mod designs;
+mod detours;
 mod driving;
 mod era;
 mod fire;
@@ -242,6 +243,9 @@ pub struct World {
     designs: designs::Designs,
     #[serde(skip)]
     crosswalks: crosswalk::Crosswalks,
+    /// Loaded from before dividers were obeyed (ADR 0092), and it has roads with some.
+    #[serde(skip)]
+    dividers_new: bool,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -267,6 +271,7 @@ impl World {
             land: Land::default(),
             shore: Vec::new(),
             crosswalks: Default::default(),
+            dividers_new: false,
             designs: Default::default(),
             #[cfg(test)]
             bikeless: false,

@@ -5,8 +5,8 @@ use std::cmp::Reverse;
 use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::citizen::CitizenId;
-use crate::junction::{TRACK_PATIENCE_S, Verdict};
-use crate::path::{Blocked, queue_delay};
+use crate::junction::{Junctions, TRACK_PATIENCE_S, Verdict};
+use crate::path::queue_delay;
 use crate::road::{LaneId, RoadId};
 use crate::traffic::{SPACING, Track, Traffic};
 
@@ -14,7 +14,7 @@ use crate::traffic::{SPACING, Track, Traffic};
 const DETOUR_AFTER_S: f32 = 10.0;
 const DETOUR_EVERY_S: f32 = 5.0;
 /// A detour search gives up after expanding this many nodes.
-const DETOUR_MAX_NODES: u32 = 256;
+pub(super) const DETOUR_MAX_NODES: u32 = 256;
 /// Wait before retrying after a failed path or a stuck despawn, seconds.
 pub(super) const RETRY_AFTER_S: f32 = 10.0;
 /// Separates the route-taste hash from other hashes of the world seed.
@@ -224,20 +224,12 @@ impl World {
     pub(super) fn enter_lanes(&mut self) {
         let mut entering = std::mem::take(&mut self.entering);
         entering.retain(|&agent| {
-            let path = &self.agents.path[agent as usize];
-            let after = path.get(1).copied();
-            let want = if after.is_none() && self.agents.halt[agent as usize].is_finite() {
-                Track::kerb(path[0]) // A bus, starting before its stop (ADR 0069).
-            } else {
-                self.junctions.wanted_track(
-                    &self.roads,
-                    &self.traffic,
-                    path[0],
-                    after,
-                    None,
-                    self.agents.kerb[agent as usize],
-                )
-            };
+            let a = agent as usize;
+            let (path, halts) = (&self.agents.path[a], self.agents.halt[a].is_finite());
+            // A bus may start before its stop, and halts at the kerb (ADR 0069).
+            let (net, kerb) = (&self.roads, self.agents.kerb[a]);
+            let aim = (self.junctions).aim(net, None, path[0], &path[1..], kerb, halts);
+            let want = Junctions::wanted_track(net, &self.traffic, path[0], &aim, None);
             // One that needs a track waits for it: a left-turner in the wrong one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.
@@ -339,9 +331,9 @@ impl World {
             };
             // Fire trucks ignore lights and right of way (ADR 0053).
             let ask = if self.fire.is_truck(agent) {
-                crate::junction::Junctions::emergency
+                Junctions::emergency
             } else {
-                crate::junction::Junctions::request
+                Junctions::request
             };
             let verdict = ask(
                 &mut self.junctions,
@@ -379,15 +371,9 @@ impl World {
             if !at_end
                 && waited >= detour_after
                 && (waited - detour_after).is_multiple_of(detour_every)
-                && !self.junctions.lane_clear(
-                    &self.roads,
-                    &self.traffic,
-                    &self.agents,
-                    next,
-                    self.agents.kerb[a],
-                )
+                && !(self.junctions).way_clear(&self.roads, &self.traffic, &self.agents, agent)
             {
-                self.try_detour(agent, lane, next);
+                let _ = self.try_detour(agent, lane, next) || self.try_other_group(agent, next);
             }
             if waited >= stuck_limit {
                 self.traffic.remove(agent, &self.agents);
@@ -404,10 +390,11 @@ impl World {
     /// Whether `agent` waits at an open join for a queue that is moving: a slow queue is not a
     /// jam, so its wait does not count toward `stuck_limit_s`.
     fn queue_ahead_moves(&self, agent: AgentId) -> bool {
-        let a = agent as usize;
-        !self.agents.cleared[a]
-            && (self.agents.next_lanes(agent)[0].into_iter())
-                .flat_map(|next| Track::open_to(&self.roads, next, self.agents.kerb[a]))
+        let next = self.agents.next_lanes(agent)[0];
+        let aim = (self.junctions).aim_of(&self.roads, &self.agents, agent);
+        !self.agents.cleared[agent as usize]
+            && (aim.zip(next).into_iter())
+                .flat_map(|(aim, next)| aim.tracks(next))
                 .any(|t| {
                     let last = self.traffic.queue(t).back();
                     last.is_some_and(|&b| self.agents.speed[b as usize] > 0.0)
@@ -427,7 +414,8 @@ impl World {
         }
         let waited = f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt;
         if !self.agents.cleared[a] && waited >= TRACK_PATIENCE_S {
-            let other = Track::open_to(&self.roads, lane, self.agents.kerb[a])
+            let aim = (self.junctions).aim_of(&self.roads, &self.agents, agent)?;
+            let other = (aim.tracks(lane))
                 .find(|&t| t != next && self.traffic.has_room(t, entry, &self.agents));
             if let Some(other) = other {
                 self.agents.next_track[a] = other.index;
@@ -456,44 +444,5 @@ impl World {
         }
         let dwell = self.rng.range(self.cfg.dwell_min_s, self.cfg.dwell_max_s);
         self.park(agent, dwell);
-    }
-
-    /// Reroutes a car at `lane`'s stop line around its blocked `next` lane, keeping its place in
-    /// the queue. Rings of full lanes need every car to want the lane ahead; one turning off
-    /// breaks the ring. The search is local (around the block, back onto the old route), so it
-    /// costs a few dozen nodes instead of a city-wide search. Keeps the old route if nothing
-    /// nearby works. A bus comes back to the lane its stop is on, always the last of its route.
-    pub(super) fn try_detour(&mut self, agent: AgentId, lane: LaneId, next: LaneId) {
-        let a = agent as usize;
-        let idx = self.agents.path_idx[a] as usize;
-        let route = &self.agents.path[a][idx + 1..];
-        let prefix = self.transit.detour_prefix(agent, route);
-        debug_assert_eq!(route.first(), Some(&next));
-        debug_assert_eq!(
-            self.roads.lane_to[lane as usize],
-            self.roads.lane_from[next as usize]
-        );
-        let (roads, traffic, agents, junctions) =
-            (&self.roads, &self.traffic, &self.agents, &self.junctions);
-        let Some(j) = self.pathfinder.rejoin(
-            roads,
-            &self.lane_delay,
-            &Blocked {
-                came: lane,
-                route: prefix,
-                waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
-            },
-            |first| junctions.lane_clear(roads, traffic, agents, first, agents.kerb[a]),
-            DETOUR_MAX_NODES,
-            &mut self.detour,
-        ) else {
-            return;
-        };
-        self.detour.extend_from_slice(&route[j + 1..]);
-        let path = &mut self.agents.path[a];
-        path.truncate(idx + 1);
-        path.extend_from_slice(&self.detour);
-        self.agents.look_ahead(agent);
-        self.totals.detours += 1;
     }
 }

@@ -100,6 +100,7 @@ const quote = (fault, more = {}) => ({
     pavement: 2,
     reach: 8,
     beyond: 0,
+    turns: [],
   },
   ...more,
 });

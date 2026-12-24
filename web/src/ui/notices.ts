@@ -6,8 +6,9 @@ import { ArrowSign, type Bearing, NEED_SIGNS, needText } from './signs';
 
 const MOST = 3;
 const SETTING = 'sim-game-signs';
-/** A sign's key: a need, or a building on fire with no truck coming. */
-type Key = Need | 'fire';
+/** A sign's key: a need, a building on fire with no truck coming, or news of a rule. */
+type Key = Need | 'fire' | 'news';
+const ICONS = { fire: 'flame', news: 'car' } as const;
 
 export interface NoticeActions {
   /** Where a sim point is from the middle of the view. */
@@ -26,6 +27,8 @@ export class Notices {
   private readonly setting: HTMLElement;
   private readonly actions: NoticeActions;
   private on = readSetting();
+  /** What changed in the game for this town, until the player clicks it away. */
+  private news: [string, string] | null = null;
 
   constructor(root: HTMLElement, setting: HTMLElement, actions: NoticeActions) {
     this.root = root;
@@ -53,6 +56,11 @@ export class Notices {
     this.fires = fires;
   }
 
+  /** Tells the player once of a rule that is new to this town; null = nothing new. */
+  setNews(news: [string, string] | null) {
+    this.news = news;
+  }
+
   /** The sign for `need`, or null when the town does not lack it. */
   find(...needs: Need[]): Advice | null {
     return this.advice.find((a) => needs.includes(a.need)) ?? null;
@@ -68,6 +76,11 @@ export class Notices {
       const sign = this.sign('fire', () => this.actions.showPoint(...fire));
       sign.say('House on fire', 'No truck is on its way');
       sign.point(this.actions.bearing(...fire));
+    }
+    if (this.news) {
+      shown.push('news');
+      const sign = this.sign('news', () => this.setNews(null));
+      sign.say(...this.news);
     }
     for (const a of this.on ? this.advice : []) {
       if (shown.length >= most) break;
@@ -104,7 +117,8 @@ export class Notices {
   private sign(key: Key, click: (focus: boolean) => void): ArrowSign {
     let sign = this.signs.get(key);
     if (!sign) {
-      sign = new ArrowSign(key === 'fire' ? 'flame' : NEED_SIGNS[key].icon, key === 'fire');
+      const icon = typeof key === 'string' ? ICONS[key] : NEED_SIGNS[key].icon;
+      sign = new ArrowSign(icon, key === 'fire');
       this.signs.set(key, sign);
     }
     sign.el.onclick = (e?: MouseEvent) => click(e?.detail === 0);

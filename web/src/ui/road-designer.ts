@@ -29,7 +29,14 @@ import {
   withoutWalks,
   withWalks,
 } from './design-edits';
-import { ADD_TIPS, pickedStrip, startTile, stripButton, usualWalk } from './design-strip';
+import {
+  ADD_TIPS,
+  pickedStrip,
+  showTurns,
+  startTile,
+  stripButton,
+  usualWalk,
+} from './design-strip';
 import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
@@ -473,7 +480,9 @@ export class RoadDesigner {
       ? ''
       : `$${q.price.toFixed(2)} a metre, and $${(q.upkeep * 100).toFixed(2)} an hour for every 100 m`;
     this.notes.replaceChildren(...noteLines(q).map((line) => h('li', {}, line)));
-    for (const [i, b] of [...this.road.querySelectorAll('.strip')].entries())
+    for (const [i, b] of [...this.road.querySelectorAll('.strip')].entries()) {
       b.classList.toggle('at-fault', i === q.strip);
+      showTurns(b, q.turns[i] ?? 0, this.layout.strips[i]?.back);
+    }
   }
 }

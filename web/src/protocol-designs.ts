@@ -81,7 +81,12 @@ export const Note = {
   BikesInside: 256,
   Wider: 512,
   Widest: 1024,
+  Parted: 2048,
+  RightOverBuses: 4096,
 } as const;
+
+/** Turns a lane allows, matching the sim's `TURN_*` bits. */
+export const TurnBit = { Left: 1, On: 2, Right: 4 } as const;
 
 export interface DesignQuote {
   fault: Fault;
@@ -100,6 +105,9 @@ export interface DesignQuote {
   /** Metres a road may reach from its middle, and how much farther the sidewalk at fault does. */
   reach: number;
   beyond: number;
+  /** `TurnBit`s per strip: what cars there may do at a junction, where dividers part the lanes
+   * going their way (ADR 0092); 0 for other strips. Empty with a fault. */
+  turns: number[];
 }
 
 export type DesignCommand =
@@ -123,13 +131,15 @@ export type DesignMessage =
   /** Presets to start from, packed like `designs`, by `RoadClass`; empty for one without.
    * `widths` is `[narrowest, usual, widest]` decimetres per `StripKind`. `sections` has every
    * preset's, as in `designs` but without strips. `ready` has more to start from, by name, packed
-   * together (ADR 0091). */
+   * together (ADR 0091). `dividersNew`: this city was saved when dividers were only looks, and has
+   * roads where they now part lanes (ADR 0092). */
   | {
       type: 'presetDesigns';
       layouts: Uint8Array[];
       widths: Uint8Array;
       sections: Int16Array;
       ready: { layouts: Uint8Array; names: string[] };
+      dividersNew: boolean;
     }
   | { type: 'designQuote'; quote: DesignQuote; revision: number }
   /** The class to draw with, or null if the sim refused the design. */

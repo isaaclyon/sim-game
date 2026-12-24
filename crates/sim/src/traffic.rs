@@ -64,13 +64,8 @@ impl Track {
         lane: LaneId,
         kerb: bool,
     ) -> impl DoubleEndedIterator<Item = Self> + ExactSizeIterator + use<> {
-        let tracks = net.tracks(lane);
-        let open = match (net.keeps_kerb(lane), kerb) {
-            (false, _) => 0..tracks,
-            (true, true) => 0..1,
-            (true, false) => 1..tracks,
-        };
-        open.map(move |index| Self::new(lane, index))
+        net.open_tracks(lane, kerb)
+            .map(move |index| Self::new(lane, index))
     }
 }
 

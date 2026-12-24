@@ -279,3 +279,26 @@ test('the welcome sign counts townhouses as homes, and flats over shops as homes
   assert.deepEqual(await ticked(Zone.Mixed), [true, true]);
   assert.deepEqual(await ticked(Zone.Office), [false, true]);
 });
+
+test('a town from before dividers worked is told once', async () => {
+  const t = await tools();
+  const empty = new Uint8Array();
+  const presets = (dividersNew) =>
+    t.reply({
+      type: 'presetDesigns',
+      layouts: Array(9).fill(empty),
+      widths: new Uint8Array(21),
+      sections: new Int16Array(36),
+      ready: { layouts: empty, names: [] },
+      dividersNew,
+    });
+  presets(false);
+  frame(t);
+  assert.deepEqual(signs(t), []);
+  presets(true);
+  frame(t);
+  assert.match(signs(t)[0], /^Barriers now work/);
+  t.press(t.elements.notices.children[0]);
+  t.frame();
+  assert.deepEqual(signs(t), []);
+});

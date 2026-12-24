@@ -1,5 +1,5 @@
 // One strip of the road on the design screen, and what each kind of strip is for (ADR 0084).
-import { type Strip, StripKind } from '../protocol-designs.ts';
+import { type Strip, StripKind, TurnBit } from '../protocol-designs.ts';
 import { divides } from '../road-designs.ts';
 import { STRIP_NAMES } from './design-edits.ts';
 import { h, press, setTip, tooltip } from './dom.ts';
@@ -9,9 +9,9 @@ export const ADD_TIPS = [
   'For cars, buses and trucks.',
   'Only buses and fire trucks use it.\n− Cars keep the other lane',
   'Riders keep out of the way of cars.\n+ More people cycle',
-  'A row of trees in a bed between lanes, or along the edge.\n+ Soak up noise and make land worth more\n− Take room',
-  'A low island. It changes only how the road looks.',
-  'A concrete wall. It changes only how the road looks.',
+  'A row of trees in a bed between lanes, or along the edge. Cars do not cross it.\n+ Soak up noise and make land worth more\n− Take room',
+  'A low island. Cars do not cross it.\nBetween lanes going the same way, each side has its own turns.',
+  'A concrete wall. Cars do not cross it.\nBetween lanes going the same way, each side has its own turns.',
 ];
 
 /** A road to start a design from. */
@@ -53,6 +53,25 @@ export function stripButton(strips: Strip[], i: number): HTMLElement {
     h('span', { 'aria-hidden': 'true' }, name),
     h('small', { 'aria-hidden': 'true' }, `${s.width / 10} m`),
   );
+}
+
+const TURN_PATHS: [number, string, string][] = [
+  [TurnBit.On, 'M16 29V5M10.5 10.5 16 5l5.5 5.5', 'straight on'],
+  [TurnBit.Right, 'M16 29V21q0-5 5-5h7M23.5 11.5 28 16l-4.5 4.5', 'right'],
+  [TurnBit.Left, 'M16 29V21q0-5-5-5H4M8.5 11.5 4 16l4.5 4.5', 'left'],
+];
+
+/** Shows on the strip's button which turns cars there may make, as `TurnBit`s; 0 leaves it be. */
+export function showTurns(button: Element, turns: number, back: boolean) {
+  const arrow = button.querySelector('b');
+  if (!turns || !arrow) return;
+  const shown = TURN_PATHS.filter(([bit]) => turns & bit);
+  const paths = shown.map(([, d]) => `<path d="${d}"/>`).join('');
+  // Constant markup only.
+  arrow.innerHTML = `<svg viewBox="0 0 32 32"${back ? ' class="back"' : ''}>${paths}</svg>`;
+  const said = button.getAttribute('aria-label')?.split(', turns:')[0];
+  const words = shown.map(([, , word]) => word).join(', ');
+  button.setAttribute('aria-label', `${said}, turns: ${words}`);
 }
 
 /** A pavement that fills what the lanes leave; `set` gives it a width of its own. */

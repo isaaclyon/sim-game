@@ -17,6 +17,7 @@ use crate::traffic::Track;
 
 mod curve;
 mod emergency;
+mod groups;
 mod movement;
 mod reserve;
 mod signal;

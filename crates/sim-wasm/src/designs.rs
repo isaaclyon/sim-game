@@ -31,7 +31,8 @@ impl Sim {
     /// `[fault, strip, width, room, price, upkeep, notes, pavement]`, where fault 0 = none, strip -1 =
     /// none, room is what fits between the pavements at most, price and upkeep are per metre
     /// (0 with a fault) and notes are `Layout::notes`, then metres of pavement on each side,
-    /// the most a road may reach from its middle and how much too far the sidewalk at fault does. See `World::design_quote`.
+    /// the most a road may reach from its middle and how much too far the sidewalk at fault does,
+    /// and last the turns cars may make from each strip, `Layout::turns`, without a fault. See `World::design_quote`.
     pub fn design_quote(&self, main: bool, strips: &[u8]) -> Vec<f32> {
         Layout::from_flat(main, strips).map_or_else(Vec::new, |l| self.world.design_quote(&l))
     }
@@ -85,6 +86,11 @@ impl Sim {
             lay(&mut out, class, &[]);
         }
         out
+    }
+
+    /// See `World::dividers_new`.
+    pub fn dividers_new(&self) -> bool {
+        self.world.dividers_new()
     }
 
     pub fn design_names(&self) -> Vec<String> {

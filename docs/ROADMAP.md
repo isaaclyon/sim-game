@@ -439,16 +439,16 @@ The [road builder spec](ROAD-SPEC.md) says what each part does and when it is do
 | Milestone | The player gets |
 |---|---|
 | 0. Built | Bike lanes anywhere, sidewalks from 2 to 6 m; awaiting the browser playtest |
-| **1. Avenues, first version** | Up to four lanes each way and 30 m, with junctions that fit; awaiting the browser playtest |
-| 2. Barriers | Dividers no vehicle crosses |
-| 3. Side lanes | Local lanes where cars stop at the door |
+| 1. Built | Avenues of up to four lanes each way and 30 m, with junctions that fit |
+| 2. Built | Dividers no vehicle crosses |
+| **3. Side lanes** | Local lanes where cars stop at the door |
 | 4. Crossings and stops | Crossing in stages, bus stops inside the road |
 | 5. Turn lanes | Automatic, then chosen |
 | 6. Sidewalks and updates | Crowds slow people, wide sidewalks help; change every road of a design |
 | 7. Freeways | Own ADR and spec |
 
-Milestone 1 is built in a first version ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)). Left to do: paint where lanes end (the lines of the wider and the narrower road do not meet), and a closer look
-at avenues on curves, bridges and sharp angles.
+Milestones 1 ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)) and 2 ([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)) are built.
+The owner plays them all once after milestone 6.
 
 ## M5 – A game loop
 

@@ -73,6 +73,17 @@ impl World {
         self.designs.layouts.iter().zip(&self.designs.labels)
     }
 
+    /// Whether this city was saved when dividers were only looks, and has roads where they now
+    /// part lanes that go the same way (ADR 0092).
+    pub fn dividers_new(&self) -> bool {
+        self.dividers_new
+    }
+
+    pub(super) fn has_parted_roads(&self) -> bool {
+        (self.roads.active_roads())
+            .any(|r| [2 * r, 2 * r + 1].iter().any(|&l| self.roads.is_parted(l)))
+    }
+
     pub fn designs_version(&self) -> u32 {
         self.designs.version
     }
@@ -98,7 +109,8 @@ impl World {
 
     /// `[fault, strip, width, room, price, upkeep, notes, pavement]` for the page: what is wrong and where
     /// (0 and -1 for nothing), metres between the pavements and the most that fit, dollars per
-    /// metre to build and per clock hour, `Layout::notes`, and metres of pavement on each side.
+    /// metre to build and per clock hour, `Layout::notes`, metres of pavement on each side, how far a
+    /// road may reach and by how much a sidewalk passes that, then `Layout::turns` per strip.
     pub fn design_quote(&self, layout: &Layout) -> Vec<f32> {
         let layout = layout.clone().tidied();
         let fault = self.design_fault(&layout);
@@ -108,7 +120,7 @@ impl World {
             0.0
         };
         let notes = if fault.is_none() { layout.notes() } else { 0 };
-        vec![
+        let mut out = vec![
             fault.map_or(0.0, |(f, _)| f32::from(f as u8)),
             fault.and_then(|(_, at)| at).map_or(-1.0, |i| i as f32),
             layout.width_m(),
@@ -122,7 +134,11 @@ impl World {
                 Some((Fault::WalkTooWide, Some(i))) => layout.beyond_m(i),
                 _ => 0.0,
             },
-        ]
+        ];
+        if fault.is_none() {
+            out.extend(layout.turns().into_iter().map(f32::from));
+        }
+        out
     }
 
     pub(super) fn define_road(&mut self, layout: Layout) -> bool {

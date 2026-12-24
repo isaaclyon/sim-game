@@ -3,8 +3,8 @@
 What the finished road builder does and the order it is built in. The model behind it is
 [ADR 0089](adrs/0089-a-road-is-a-cross-section.md). What comes first is in the [roadmap](ROADMAP.md), M4.8.
 
-Status: draft for the owner. Milestone 0 is in the game. A first version of milestone 1 is built
-([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)); nothing after it is built.
+Status: draft for the owner. Milestones 0, 1 ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)) and 2
+([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)) are in the game; nothing after them is built.
 
 **Keep going (owner, 2026-12-23).** Build milestones 1 to 6 one after another without waiting for the owner, who gives feedback
 once, at the end. Stop before milestone 7: freeways wait for the owner's word.
@@ -21,10 +21,10 @@ middle of the road can be reached on foot. The same engine later carries freeway
 |---|---|---|---|
 | F1 | Bike lanes anywhere | At the kerb, between car lanes or by the median | 0, built |
 | F2 | Sidewalk widths | 2 to 6 m, each side its own | 0, built |
-| F3 | More lanes | Up to four each way, bus lanes included, and uneven roads such as three and one | 1, first version |
-| F4 | Wide roads | Up to 30 m between outer edges, sidewalks included | 1, first version |
-| F5 | Junctions that fit | Sized from the roads that meet, with stop lines, crossings and turns in the right places | 1, first version |
-| F6 | Working barriers | Vehicles never cross one. They choose their side at a junction | 2 |
+| F3 | More lanes | Up to four each way, bus lanes included, and uneven roads such as three and one | 1, built |
+| F4 | Wide roads | Up to 30 m between outer edges, sidewalks included | 1, built |
+| F5 | Junctions that fit | Sized from the roads that meet, with stop lines, crossings and turns in the right places | 1, built |
+| F6 | Working barriers | Vehicles never cross one. They choose their side at a junction | 2, built |
 | F7 | Side lanes | Barriered lanes for local traffic, where cars stop at the door | 3 |
 | F8 | Crossings in stages | Walkers wait on a median halfway over | 4 |
 | F9 | Bus stops inside the road | A platform beside an inner bus lane, reached from the nearest crossing | 4 |
@@ -82,7 +82,7 @@ all six lanes. Curves, bridges, sharp angles and uneven merges follow.
   A right turn from the inner group is allowed only where the kerb group cannot make it.
 - **Between a car lane and a bike lane,** a divider changes nothing for cars. Between directions it already holds,
   as nobody turns round between junctions.
-- **People do not cross a barrier between junctions.** Medians and trees can be crossed only at a crosswalk from milestone 4.
+- **People do not cross a barrier between junctions.** This is built in milestone 4, where walkers first get a side.
 - **Fire trucks** pick the group that reaches the fire.
 - **The builder** draws arrows for the turns each group allows and warns when one has none of its own.
 - **Barriers already built start working**, with one note the first time such a city is opened.

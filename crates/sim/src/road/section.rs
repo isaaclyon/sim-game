@@ -98,6 +98,11 @@ impl Side {
         &self.places[..self.count as usize]
     }
 
+    /// How many groups dividers part its tracks into; none where cars may not go.
+    pub fn groups(&self) -> u8 {
+        self.tracks().last().map_or(0, |t| t.group + 1)
+    }
+
     /// Metres right of the road's middle, travelling this way, that a track lies.
     pub fn track_m(&self, index: u8) -> f32 {
         metres(self.places[index as usize].at)

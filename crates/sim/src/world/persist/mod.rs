@@ -38,7 +38,7 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// cannot read (ADR 0089).
 /// Version 29 says which of up to three inner tracks a car is on (ADR 0091).
 pub const SAVE_VERSION: u32 = 29;
-/// Every car past the kerb's track is on track 1.
+/// Every car past the kerb's track is on track 1. Dividers were only looks (ADR 0092).
 const TWO_TRACKS: u32 = 28;
 /// Never shipped: an early crosswalk preview built before home condition.
 const CROSSWALK_PREVIEW: u32 = 26;
@@ -265,6 +265,7 @@ impl World {
         world.junctions.measure_stops(&world.roads);
         world.settle_turns();
         world.guess_came_track();
+        world.dividers_new = version <= TWO_TRACKS && world.has_parted_roads();
         Ok(world)
     }
 }

@@ -1,6 +1,6 @@
 # 0091. Avenues, and junctions sized from the roads that meet
 
-- Status: Accepted; implemented in a first version for the owner to play
+- Status: Accepted; implemented
 - Date: 2026-12-23
 - Extends: [0089](0089-a-road-is-a-cross-section.md), as milestone 1 of the [road builder spec](../ROAD-SPEC.md)
 - Supersedes in part: [0084](0084-roads-of-your-own-design.md) (12 m and two lanes each way),
@@ -25,6 +25,7 @@ less than half of such a road, so stop lines and crossings would lie inside the 
   angle so sharp that an arm would need 60 m. This covers new roads, upgrades, grids, alleys cut by zoning and redo. The
   preview outlines the short block with the refusal list of ADR 0079, code -6. Existing short blocks do not
   stop an edit that leaves them as they were.
+- **A queue behind a wide junction starts farther back**, so a car waits until the one ahead leaves its tail clear.
 - **Doors keep off a wide junction.** Someone whose door is beside the longer mouth joins the sidewalk where it ends.
   Otherwise they would start their walk on the crossing, whatever the light.
 - **The light waits for people to clear**, as before, so a wider road holds it longer. Crossing in stages is milestone 4.

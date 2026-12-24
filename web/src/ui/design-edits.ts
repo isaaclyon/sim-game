@@ -193,7 +193,12 @@ export function noteLines({ notes }: DesignQuote): string[] {
       Note.Uneven,
       'Its sides differ: draw it the way ↑ points, or use Upgrade on it again to turn it round',
     ],
-    [Note.Looks, 'Medians and barriers change only how the road looks'],
+    [
+      Note.Parted,
+      'Cars keep to their side of a divider until the next junction: right from the kerb side, left from the inner one',
+    ],
+    [Note.RightOverBuses, '− Cars that turn right cross the bus lane'],
+    [Note.Looks, 'Between the two directions, medians and barriers change only how the road looks'],
   ];
   return lines.filter(([bit]) => notes & bit).map(([, text]) => text);
 }

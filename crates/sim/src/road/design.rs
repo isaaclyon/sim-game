@@ -16,7 +16,7 @@ pub const MAX_STRIPS: usize = 24;
 pub const NOTE_ONE_WAY: u16 = 1;
 /// It needs as much ground as a main road: buildings beside a street it replaces may have to go.
 pub const NOTE_WIDE: u16 = 2;
-/// Has a median or barrier, which changes nothing but the look.
+/// Has a median or barrier, and none parts lanes that go the same way: only the look changes.
 pub const NOTE_LOOKS: u16 = 4;
 pub const NOTE_TREES: u16 = 8;
 pub const NOTE_BUSES: u16 = 16;
@@ -31,8 +31,12 @@ pub const NOTE_WIDER: u16 = 512;
 pub const NOTE_WIDEST: u16 = 1024;
 /// The sides differ, so the way it is drawn matters.
 pub const NOTE_UNEVEN: u16 = 128;
+/// A divider parts lanes that go the same way, and each group has turns of its own (ADR 0092).
+pub const NOTE_PARTED: u16 = 2048;
+/// Where it parts a bus lane from the others, cars turn right over that.
+pub const NOTE_RIGHT_OVER_BUSES: u16 = 4096;
 
-/// What a strip of road is for. Dividers are only looks to the traffic; trees also keep their
+/// What a strip of road is for. Vehicles never cross a divider (ADR 0092); trees also keep their
 /// noise down and lift the land beside them (ADR 0062).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
@@ -204,6 +208,7 @@ impl Layout {
         let f = self.facts();
         let has = |kind| self.strips.iter().any(|s| s.kind == kind);
         let sides = f.section.sides;
+        let [parted, over_buses] = self.parts();
         let (kerb, main) = (f.section.kerb_m(), f32::from(WIDE_KERB) / 100.0);
         let car = |p: &&Place| p.kind == StripKind::Car;
         let cars = |s: &Side| s.tracks().iter().filter(car).count();
@@ -213,9 +218,11 @@ impl Layout {
             (f.section.is_wide() && kerb < main, NOTE_WIDER),
             (kerb > main, NOTE_WIDEST),
             (
-                has(StripKind::Median) || has(StripKind::Barrier),
+                !parted && (has(StripKind::Median) || has(StripKind::Barrier)),
                 NOTE_LOOKS,
             ),
+            (parted, NOTE_PARTED),
+            (over_buses, NOTE_RIGHT_OVER_BUSES),
             (f.trees > 0, NOTE_TREES),
             (has(StripKind::Bus), NOTE_BUSES),
             (
@@ -425,3 +432,5 @@ impl Design {
 
 #[cfg(test)]
 mod tests;
+mod turns;
+pub use turns::{TURN_LEFT, TURN_ON, TURN_RIGHT};

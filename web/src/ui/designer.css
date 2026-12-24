@@ -141,6 +141,19 @@
   font-size: 40px;
   line-height: 1.1;
 }
+.panel.designer .cross .strip svg {
+  width: 44px;
+  height: 44px;
+  max-width: 100%;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.cross .strip svg.back {
+  transform: rotate(180deg);
+}
 .cross .strip small {
   font-weight: 600;
 }

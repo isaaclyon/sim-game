@@ -20,7 +20,8 @@ export class DesignSender {
     const layouts = Array.from({ length: PRESETS }, (_, c) => Sim.preset_design(c));
     const [widths, sections] = [Sim.strip_widths(), Sim.preset_sections()];
     const ready = { layouts: Sim.ready_designs(), names: Sim.ready_names() };
-    this.post({ type: 'presetDesigns', layouts, widths, sections, ready });
+    const dividersNew = s.dividers_new();
+    this.post({ type: 'presetDesigns', layouts, widths, sections, ready, dividersNew });
     this.sendIfChanged(s);
   }
 
@@ -42,7 +43,7 @@ export class DesignSender {
       this.post({ type: 'designSaved', class: cls });
       return changed;
     }
-    const [fault, strip, width, room, price, upkeep, notes, pavement, reach, beyond] =
+    const [fault, strip, width, room, price, upkeep, notes, pavement, reach, beyond, ...turns] =
       s.design_quote(msg.layout.main, strips);
     const quote = {
       fault,
@@ -55,6 +56,7 @@ export class DesignSender {
       pavement,
       reach,
       beyond,
+      turns,
     } as DesignQuote;
     this.post({ type: 'designQuote', quote, revision: msg.revision });
     return false;

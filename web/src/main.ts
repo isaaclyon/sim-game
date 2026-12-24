@@ -152,7 +152,13 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     notices.setFires(msg.fires);
   } else if (msg.type === 'power') guide.setPlants(msg.plants);
   if (designer.receive(msg)) {
-    if (msg.type === 'presetDesigns' && !menuDrawn) drawMenu();
+    if (msg.type !== 'presetDesigns') return;
+    if (!menuDrawn) drawMenu();
+    notices.setNews(
+      msg.dividersNew
+        ? ['Barriers now work', 'Cars keep to their side of one. Click to close']
+        : null,
+    );
     return;
   }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;

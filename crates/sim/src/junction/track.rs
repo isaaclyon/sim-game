@@ -1,5 +1,6 @@
 //! Which track of a main road a car takes, and where tracks meet the junction (ADR 0064, 0089).
 
+use super::groups::Aim;
 use super::{ANGLE_PER_M, INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, MAX_TRACKS, NodeId, RoadNetwork};
@@ -55,25 +56,22 @@ impl Junctions {
         }
     }
 
-    /// The track of `lane` that `agent` wants, given where it goes after it: the innermost
+    /// The track of `lane` that a car wants which `aim`s for something: the innermost
     /// to turn left, the kerb's to turn right, and to go straight on or stop the emptiest, with a bias for
-    /// the `current` track of a car already on a main road. `kerb` is for buses and fire trucks
-    /// (`Track::open_to`).
+    /// the `current` track of a car already on a main road.
     pub(crate) fn wanted_track(
-        &self,
         net: &RoadNetwork,
         traffic: &Traffic,
         lane: LaneId,
-        after: Option<LaneId>,
+        aim: &Aim,
         current: Option<u8>,
-        kerb: bool,
     ) -> Track {
-        let mut open = Track::open_to(net, lane, kerb);
+        let mut open = aim.tracks(lane);
         let first = open.next().unwrap_or(Track::kerb(lane));
-        if open.len() == 0 {
+        if aim.open.len() < 2 {
             return first;
         }
-        match after.map(|next| self.turn(lane, next)) {
+        match aim.turn {
             Some(Turn::Left) => open.next_back().unwrap_or(first),
             Some(Turn::Right) => first,
             // A trip can end from any track.
@@ -82,8 +80,8 @@ impl Junctions {
                 let emptier = |best, t| if cars(t) < cars(best) { t } else { best };
                 let emptiest = open.fold(first, emptier);
                 let own = current.map(|index| Track::within(net, lane, index));
-                // Its own may be the bus lane there.
-                own.filter(|&t| t.index >= first.index)
+                // Its own may be the bus lane there, or past a divider.
+                own.filter(|t| aim.open.contains(&t.index))
                     .filter(|&t| cars(emptiest) + WORTH_CHANGING > cars(t))
                     .unwrap_or(emptiest)
             }
@@ -101,24 +99,19 @@ impl Junctions {
         dt: f32,
     ) -> Option<Track> {
         let a = agent as usize;
-        let [next, after] = agents.next_lanes(agent);
-        let next = next?;
-        let kerb = agents.kerb[a];
-        let mut open = Track::open_to(net, next, kerb);
+        let next = agents.next_lanes(agent)[0]?;
+        let mut open = Track::open_to(net, next, agents.kerb[a]);
         if open.len() == 1 {
             return open.next();
         }
-        // A bus stops at the kerb (ADR 0069).
-        if after.is_none() && agents.halt[a].is_finite() {
-            return Some(Track::kerb(next));
-        }
+        let aim = self.aim_of(net, agents, agent)?;
         let current = (net.tracks(agents.lane[a]) > 1).then_some(agents.on_track[a]);
-        let want = self.wanted_track(net, traffic, next, after, current, kerb);
+        let want = Self::wanted_track(net, traffic, next, &aim, current);
         let clear = |t: &Track| self.exit_clear(net, traffic, agents, *t);
         if f32::from(agents.stuck_ticks[a]) * dt < TRACK_PATIENCE_S || clear(&want) {
             return Some(want);
         }
-        let other = Track::open_to(net, next, kerb)
+        let other = (aim.tracks(next))
             .filter(|t| *t != want && clear(t))
             .min_by_key(|t| t.index.abs_diff(want.index));
         Some(other.unwrap_or(want))

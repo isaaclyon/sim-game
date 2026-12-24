@@ -52,6 +52,11 @@ impl RoadNetwork {
         self.mouth_wanted[lane as usize] + SETBACK
     }
 
+    /// How much more room the junction at the end of `lane` takes than one without a wide road.
+    pub(crate) fn wider_room(&self, lane: LaneId) -> f32 {
+        (self.mouth[lane as usize] - JUNCTION_RADIUS).max(0.0)
+    }
+
     /// The nearest place to `at` metres along `road` that no junction with a wider road takes:
     /// someone who came out of a door there would already be on the crossing.
     pub(crate) fn off_wide_junctions(&self, road: RoadId, at: f32) -> f32 {
