@@ -57,6 +57,12 @@ fn same_groups(a: &Side, b: &Side) -> bool {
 }
 
 impl Junctions {
+    /// The next piece of the road of `lane`, where it only bends and cars keep their group.
+    pub(crate) fn round_bend(net: &RoadNetwork, lane: LaneId) -> Option<LaneId> {
+        let exits = net.out_lanes(net.lane_to[lane as usize]).iter();
+        exits.copied().find(|&next| Self::goes_on(net, lane, next))
+    }
+
     /// Whether `next` is the same road going on past a place where nothing else meets it, with
     /// the same dividers: a car cannot change groups there.
     fn goes_on(net: &RoadNetwork, lane: LaneId, next: LaneId) -> bool {

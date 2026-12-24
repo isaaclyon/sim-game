@@ -6,6 +6,7 @@
 use super::World;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
+use crate::junction::Junctions;
 use crate::path::Start;
 use crate::road::{LaneId, NodeId};
 use crate::traffic::{SPACING, Track};
@@ -116,8 +117,21 @@ impl World {
             return Some(end);
         }
         let net = &self.roads;
+        let to = into.map_or(to, |(lane, _)| net.lane_from[lane as usize]);
+        let last = into.map(|(lane, _)| lane);
         let mut start = Start::at(from);
-        if let Some((lane, _)) = out {
+        let mut first = Vec::new();
+        if let Some((door, _)) = out {
+            first.push(door);
+            let mut lane = door;
+            // Round a bend it is still in the side lane.
+            while net.lane_to[lane as usize] != to
+                && let Some(next) = Junctions::round_bend(net, lane)
+                && !first.contains(&next)
+            {
+                first.push(next);
+                lane = next;
+            }
             start.node = net.lane_to[lane as usize];
             start.came = lane;
             // Nobody turns left out of a side lane, or round, over the lanes beside it. Where only one
@@ -129,8 +143,6 @@ impl World {
             };
             start.closed = exits.iter().copied().filter(closed).collect();
         }
-        let to = into.map_or(to, |(lane, _)| net.lane_from[lane as usize]);
-        let last = into.map(|(lane, _)| lane);
         if start.node == to {
             // Straight from one road onto the next.
             if last.is_some_and(|lane| start.closed.contains(&lane)) {
@@ -139,9 +151,7 @@ impl World {
         } else if !self.find_leg(driver, &start, to, last, path) {
             return None;
         }
-        if let Some((lane, _)) = out {
-            path.insert(0, lane);
-        }
+        path.splice(0..0, first);
         path.extend(last);
         (!path.is_empty()).then_some(into.map_or(f32::INFINITY, |(_, at)| at))
     }
