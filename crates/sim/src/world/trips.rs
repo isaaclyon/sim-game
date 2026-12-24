@@ -145,6 +145,7 @@ impl World {
                 break;
             };
             let a = agent as usize;
+            let mut doors = [None; 2];
             // The path budget may defer a request across road edits. Resolve current access,
             // rather than routing from stale junctions retained in the vehicle slot.
             if let Some(c) = self.agents.citizen[a] {
@@ -159,7 +160,12 @@ impl World {
                     self.retry_citizen_trip(c);
                     continue;
                 };
-                if from == to {
+                doors = [
+                    Some(self.citizens.location[i]),
+                    self.citizens.destination[i],
+                ]
+                .map(|b| b.and_then(|b| self.side_door(b)));
+                if from == to && doors == [None; 2] {
                     self.totals.trips_completed += 1;
                     self.citizen_arrived(c);
                     continue;
@@ -171,18 +177,14 @@ impl World {
             let (from, to) = (self.agents.node[a], self.agents.dest[a]);
             // A vehicle slot belongs to one driver for life (ADR 0021), so its taste is stable.
             let driver = crate::rng::mix(self.cfg.seed ^ ROUTE_TASTE_SALT, u64::from(agent));
-            let found = self.pathfinder.find(
-                &self.roads,
-                &self.lane_delay,
-                Some(driver),
-                from,
-                to,
-                &mut path,
-            ) && !path.is_empty();
-            self.totals.path_nodes_expanded += u64::from(self.pathfinder.last_expanded);
+            let halt = self.find_drive(driver, (from, to), doors, &mut path);
+            let found = halt.is_some();
             // How long the drive takes is known now: they may go another way after all.
             let route = found.then_some(&path[..]);
-            let leaves = (self.agents.citizen[a]).filter(|&c| self.leaves_car(c, route));
+            let start =
+                (doors[0].filter(|&(lane, _)| path.first() == Some(&lane))).map_or(0.0, |d| d.1);
+            let ends = (start, halt.unwrap_or(f32::INFINITY));
+            let leaves = (self.agents.citizen[a]).filter(|&c| self.leaves_car(c, route, ends));
             if let Some(c) = leaves {
                 self.set_out_on_foot(agent, c);
                 continue;
@@ -190,6 +192,10 @@ impl World {
             self.agents.path[a] = path;
             if found {
                 self.totals.paths_found += 1;
+                if let Some(&last) = self.agents.path[a].last() {
+                    self.agents.dest[a] = self.roads.lane_to[last as usize];
+                }
+                self.set_door(agent, ends.1);
                 self.agents.path_idx[a] = 0;
                 self.agents.speed[a] = 0.0;
                 self.agents.state[a] = AgentState::Entering;
@@ -224,6 +230,9 @@ impl World {
     pub(super) fn enter_lanes(&mut self) {
         let mut entering = std::mem::take(&mut self.entering);
         entering.retain(|&agent| {
+            if let Some(at) = self.own_door(agent) {
+                return !self.join_at_door(agent, at);
+            }
             let a = agent as usize;
             let (path, halts) = (&self.agents.path[a], self.agents.halt[a].is_finite());
             // A bus may start before its stop, and halts at the kerb (ADR 0069).
@@ -375,6 +384,9 @@ impl World {
             {
                 let _ = self.try_detour(agent, lane, next) || self.try_other_group(agent, next);
             }
+            if self.gives_up_door(agent, waited) {
+                continue;
+            }
             if waited >= stuck_limit {
                 self.traffic.remove(agent, &self.agents);
                 self.agents.node[a] = self.roads.lane_to[lane as usize];
@@ -417,7 +429,7 @@ impl World {
         let waited = f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt;
         if !self.agents.cleared[a] && waited >= TRACK_PATIENCE_S {
             let aim = (self.junctions).open_ahead(&self.roads, &self.agents, agent)?;
-            let other = (aim.tracks(lane))
+            let other = (aim.all_tracks(lane))
                 .find(|&t| t != next && self.traffic.has_room(t, entry, &self.agents));
             if let Some(other) = other {
                 self.agents.next_track[a] = other.index;
@@ -429,11 +441,16 @@ impl World {
 
     /// Ends the trip of `agent`, the front car on its track of `lane`.
     fn arrive(&mut self, lane: LaneId, agent: AgentId) {
-        let a = agent as usize;
         let track = self.agents.track(agent);
         debug_assert_eq!(track.lane, lane);
         debug_assert_eq!(self.traffic.queue(track).front(), Some(&agent));
         self.traffic.queue_mut(track).pop_front();
+        self.finish_trip(agent);
+    }
+
+    /// Ends the trip of `agent`, which is in no queue any more.
+    pub(super) fn finish_trip(&mut self, agent: AgentId) {
+        let a = agent as usize;
         self.agents.node[a] = self.agents.dest[a];
         if self.fire.is_truck(agent) {
             self.truck_arrived(agent);

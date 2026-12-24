@@ -63,6 +63,7 @@ impl Pathfinder {
             mode: Mode::Drive,
             turns: &turns,
             turn_taste: 1.0,
+            last: LaneId::MAX,
         };
         self.begin(net.node_count());
         if self.route_stamp.len() < net.node_count() {

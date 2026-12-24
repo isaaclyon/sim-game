@@ -7,11 +7,12 @@
 //! A `LaneId` is one direction of a road. That direction may have up to four queues side by
 //! side, its tracks (ADR 0064, 0089); a car keeps its track until the junction ahead.
 
+mod join;
+
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
-use crate::agents::{AgentId, AgentState, Agents};
-use crate::junction::Way;
+use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, MAX_TRACKS, RoadNetwork};
 
 /// Front-to-front distance between queued cars, metres. Car length plus a safety gap.
@@ -179,14 +180,15 @@ impl Traffic {
             .copied()
     }
 
-    /// The cars on `lane` in the tracks open to a car or, if `kerb`, to a bus.
+    /// The cars on `lane` in the tracks a car takes to drive through or, if `kerb`, a bus.
     pub fn sharing<'a>(
         &'a self,
         net: &RoadNetwork,
         lane: LaneId,
         kerb: bool,
     ) -> impl Iterator<Item = AgentId> + use<'a> {
-        Track::open_to(net, lane, kerb).flat_map(|t| self.queue(t).iter().copied())
+        (net.main_tracks(lane, kerb))
+            .flat_map(move |index| self.queue(Track::new(lane, index)).iter().copied())
     }
 
     /// Takes driving `agent` off its lane, wherever it is in the queue.
@@ -234,15 +236,7 @@ impl Traffic {
     /// Puts `agent` on `track`, `pos` metres from its start, keeping its current speed. The
     /// caller settles its next turn (`World::settle_entered`).
     pub fn enter(&mut self, track: Track, pos: f32, agent: AgentId, agents: &mut Agents) {
-        let a = agent as usize;
-        agents.state[a] = AgentState::Driving;
-        agents.lane[a] = track.lane;
-        agents.on_track[a] = track.index;
-        agents.pos[a] = pos;
-        agents.way[a] = Way::default();
-        agents.stuck_ticks[a] = 0;
-        agents.cleared[a] = false;
-        agents.look_ahead(agent);
+        agents.put_on(track, pos, agent);
         // At the back, so the cars standing still in front are none the wiser.
         self.side_mut(track).push_back(agent);
     }
@@ -363,7 +357,8 @@ impl Traffic {
         };
         let f = front as usize;
         let lane = track.lane as usize;
-        let (len, limit, stop_at) = (net.lane_len[lane], net.lane_speed[lane], stop[lane]);
+        let limit = net.track_speed(track.lane, track.index);
+        let (len, stop_at) = (net.lane_len[lane], stop[lane]);
         // Only a car on its way to the next lane has a curve to slow for: a cleared one, or any
         // where no junction holds them.
         let junction = stop_at < len;

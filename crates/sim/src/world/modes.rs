@@ -89,7 +89,12 @@ impl World {
     /// Whether `c`, about to drive from home along `route`, goes another way after all: by a bus
     /// that is quicker or nearly so, or on foot or by bike if even that is quicker. `None` is no
     /// route.
-    pub(super) fn leaves_car(&mut self, c: CitizenId, route: Option<&[LaneId]>) -> bool {
+    pub(super) fn leaves_car(
+        &mut self,
+        c: CitizenId,
+        route: Option<&[LaneId]>,
+        ends: (f32, f32),
+    ) -> bool {
         let i = c as usize;
         let Some(to) = self.citizens.destination[i] else {
             return false;
@@ -108,7 +113,7 @@ impl World {
         };
         #[cfg(test)]
         let ahead = if self.unwary { 0.0 } else { ahead };
-        let drive = route.map_or(f32::INFINITY, |r| self.car_s(r, ahead));
+        let drive = route.map_or(f32::INFINITY, |r| self.car_s(r, ends, ahead));
         let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
         let taste = mix(self.cfg.seed ^ TASTE_SALT, u64::from(c)) % u64::from(MOST_TASTE_S);
@@ -161,9 +166,9 @@ impl World {
         self.front_distance(from, to) * DETOUR / self.own_pace(c, false)
     }
 
-    /// Seconds to drive `route`, once out of the cars waiting to join it: in the traffic there is,
+    /// Seconds to drive `route`, from `start` metres along its first lane to `end` on its last, once out of the cars waiting to join it: in the traffic there is,
     /// or in the worst rush of the next `ahead` seconds if that is worse.
-    pub(super) fn car_s(&mut self, route: &[LaneId], ahead: f32) -> f32 {
+    pub(super) fn car_s(&mut self, route: &[LaneId], (start, end): (f32, f32), ahead: f32) -> f32 {
         let (Some(&first), Some(&last)) = (route.first(), route.last()) else {
             return 0.0;
         };
@@ -176,9 +181,9 @@ impl World {
         let l = first as usize;
         let each = len[l] / speed[l] * crawl(first)
             / (self.traffic.sharing(&self.roads, first, false).count() + 1) as f32;
-        let end = len[last as usize];
-        let now = (self.pathfinder).drive_s(&self.roads, crawl, route, 0.0, end);
-        let clear = (self.pathfinder).drive_s(&self.roads, |_| 1.0, route, 0.0, end);
+        let end = len[last as usize].min(end);
+        let now = (self.pathfinder).drive_s(&self.roads, crawl, route, start, end);
+        let clear = (self.pathfinder).drive_s(&self.roads, |_| 1.0, route, start, end);
         waiting as f32 * TURNS * each + now.max(clear * rush)
     }
 }

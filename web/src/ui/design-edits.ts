@@ -179,6 +179,10 @@ export function noteLines({ notes }: DesignQuote): string[] {
   const lines: [number, string][] = [
     [Note.Buses, '+ Buses and fire trucks pass the queue in their own lane'],
     [Note.Trees, '+ Trees soak up noise and make the land beside the road worth more'],
+    [
+      Note.SideLanes,
+      '+ Side lanes: cars stop at the door there, out of the way of the rest. Fewer drive through them',
+    ],
     [Note.OneWay, '− Cars go one way only'],
     [Note.SingleFile, '− Where there is one lane for cars, all wait behind one that turns'],
     [Note.BikesOneSide, '− Riders have a lane one way only'],

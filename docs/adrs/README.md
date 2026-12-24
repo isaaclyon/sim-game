@@ -98,6 +98,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0090](0090-blocks-are-cut-in-many-ways.md) | Blocks are cut in many ways, each by its place | Accepted; implemented |
 | [0091](0091-avenues-and-junctions-that-fit.md) | Avenues of up to four lanes each way, and junctions sized from the roads that meet | Accepted; implemented |
 | [0092](0092-dividers-part-lanes-into-groups.md) | Dividers part a road's lanes into groups | Accepted; implemented |
+| [0093](0093-side-lanes-and-doors.md) | Cars stop at the door on side lanes | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

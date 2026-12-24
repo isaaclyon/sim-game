@@ -3,6 +3,7 @@ mod budgets;
 mod crossings;
 mod cycling;
 mod dividers;
+mod doors;
 mod driving;
 mod editing;
 mod four_lane;

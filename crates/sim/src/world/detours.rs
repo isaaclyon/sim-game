@@ -13,12 +13,13 @@ impl World {
     /// the queue. Rings of full lanes need every car to want the lane ahead; one turning off
     /// breaks the ring. The search is local (around the block, back onto the old route), so it
     /// costs a few dozen nodes instead of a city-wide search. Keeps the old route if nothing
-    /// nearby works. A bus comes back to the lane its stop is on, always the last of its route.
+    /// nearby works. A bus comes back to the lane its stop is on, always the last of its route, and
+    /// so does a car to the lane its door is on.
     pub(super) fn try_detour(&mut self, agent: AgentId, lane: LaneId, next: LaneId) -> bool {
         let a = agent as usize;
         let idx = self.agents.path_idx[a] as usize;
         let route = &self.agents.path[a][idx + 1..];
-        let prefix = self.transit.detour_prefix(agent, route);
+        let prefix = (self.transit).detour_prefix(agent, self.agents.halt[a].is_finite(), route);
         debug_assert_eq!(route.first(), Some(&next));
         debug_assert_eq!(
             self.roads.lane_to[lane as usize],
@@ -69,7 +70,7 @@ impl World {
         };
         let blocked = Blocked {
             came: next,
-            route,
+            route: (self.transit).detour_prefix(agent, self.agents.halt[a].is_finite(), route),
             waited: f32::from(self.agents.stuck_ticks[a]) * self.cfg.dt,
         };
         let mut others = Track::open_to(roads, next, false)

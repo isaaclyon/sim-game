@@ -263,6 +263,7 @@ impl World {
         world.ensure_transit();
         world.junctions.measure_tracks(&world.roads);
         world.junctions.measure_stops(&world.roads);
+        world.find_doors();
         world.settle_turns();
         world.guess_came_track();
         world.dividers_new = version <= TWO_TRACKS && world.has_parted_roads();

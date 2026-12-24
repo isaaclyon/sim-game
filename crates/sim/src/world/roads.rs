@@ -233,6 +233,7 @@ impl World {
         }
         if self.junctions.sync(&self.roads) {
             self.leave_closed_lanes();
+            self.find_doors();
             self.settle_turns();
             self.traffic.wake_all();
         }

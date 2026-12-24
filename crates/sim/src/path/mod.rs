@@ -7,7 +7,6 @@ use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
 use crate::road::{LaneId, MAIN_SPEED, NodeId, RoadNetwork};
-use crate::traffic::Track;
 
 mod cost;
 mod rejoin;
@@ -45,6 +44,27 @@ struct Costs<'a> {
     turns: &'a cost::Turns,
     /// How much the driver minds turning: 1 is what turns really take.
     turn_taste: f32,
+    /// The lane it takes from where the search ends, or `LaneId::MAX`.
+    last: LaneId,
+}
+
+/// Where a drive starts.
+pub struct Start {
+    pub node: NodeId,
+    /// The lane it comes to `node` by, or `LaneId::MAX`.
+    pub came: LaneId,
+    /// Lanes it may not take from there.
+    pub closed: Vec<LaneId>,
+}
+
+impl Start {
+    pub fn at(node: NodeId) -> Self {
+        Self {
+            node,
+            came: LaneId::MAX,
+            closed: Vec::new(),
+        }
+    }
 }
 
 impl Costs<'_> {
@@ -64,7 +84,7 @@ impl Costs<'_> {
             let unit = (crate::rng::mix(driver, u64::from(lane)) >> 40) as f32 / (1 << 24) as f32;
             time *= 1.0 + ROUTE_NOISE * unit;
         }
-        let tracks = Track::open_to(self.net, lane, false).len() as f32;
+        let tracks = self.net.main_tracks(lane, false).len() as f32;
         time + self.delay.get(l).unwrap_or(&0.0) / tracks * cost::still_there(g)
     }
 
@@ -78,6 +98,9 @@ impl Costs<'_> {
             }
             if self.net.lane_to[lane as usize] != to {
                 cost += self.turns.wait(lane);
+            } else if self.last != LaneId::MAX {
+                let turn = self.turns.turn(lane, self.last);
+                cost += self.turns.wait(lane) + turn * self.turn_taste;
             }
         }
         cost
@@ -147,6 +170,22 @@ impl Pathfinder {
         to: NodeId,
         out: &mut Vec<LaneId>,
     ) -> bool {
+        self.find_from(net, delay, driver, &Start::at(from), to, None, out)
+    }
+
+    /// `find` for a drive that comes to its first junction, or leaves its final one for `last`, by a
+    /// lane that is not part of the search.
+    #[allow(clippy::too_many_arguments)] // Those of `find`.
+    pub fn find_from(
+        &mut self,
+        net: &RoadNetwork,
+        delay: &[f32],
+        driver: Option<u64>,
+        start: &Start,
+        to: NodeId,
+        last: Option<LaneId>,
+        out: &mut Vec<LaneId>,
+    ) -> bool {
         self.last_expanded = 0;
         let mut turns = std::mem::take(&mut self.turns);
         turns.sync(net);
@@ -157,9 +196,10 @@ impl Pathfinder {
             mode: Mode::Drive,
             turns: &turns,
             turn_taste: driver.map_or(1.0, cost::turn_taste),
+            last: last.unwrap_or(LaneId::MAX),
         };
-        let found = (net.has_main_roads() && self.search(&costs, from, to, MAIN_ROAD_REACH, out))
-            || self.search(&costs, from, to, f32::INFINITY, out);
+        let found = (net.has_main_roads() && self.search(&costs, start, to, MAIN_ROAD_REACH, out))
+            || self.search(&costs, start, to, f32::INFINITY, out);
         self.turns = turns;
         found
     }
@@ -206,8 +246,9 @@ impl Pathfinder {
             mode: Mode::Walk,
             turns: &cost::Turns::default(),
             turn_taste: 1.0,
+            last: LaneId::MAX,
         };
-        self.search(&costs, from, to, f32::INFINITY, out)
+        self.search(&costs, &Start::at(from), to, f32::INFINITY, out)
     }
 
     /// Writes the calmest ride from `from` to `to` into `out`, over every road in either
@@ -228,8 +269,9 @@ impl Pathfinder {
             mode: Mode::Ride(limit),
             turns: &cost::Turns::default(),
             turn_taste: 1.0,
+            last: LaneId::MAX,
         };
-        self.search(&costs, from, to, f32::INFINITY, out)
+        self.search(&costs, &Start::at(from), to, f32::INFINITY, out)
     }
 
     /// A* from `from` to `to` that leaves nodes farther than `reach` from both ends only by
@@ -237,12 +279,13 @@ impl Pathfinder {
     fn search(
         &mut self,
         costs: &Costs,
-        from: NodeId,
+        start: &Start,
         to: NodeId,
         reach: f32,
         out: &mut Vec<LaneId>,
     ) -> bool {
         out.clear();
+        let from = start.node;
         let net = costs.net;
         self.begin(net.node_count());
 
@@ -275,7 +318,7 @@ impl Pathfinder {
         };
 
         self.open.clear();
-        self.visit(from, 0.0, LaneId::MAX);
+        self.visit(from, 0.0, start.came);
         self.open.push(Open {
             f: h(from),
             g: 0.0,
@@ -307,6 +350,9 @@ impl Pathfinder {
                     continue;
                 }
                 if main_only && !net.lane_class(lane).is_main() {
+                    continue;
+                }
+                if node == from && start.closed.contains(&lane) {
                     continue;
                 }
                 let l = lane as usize;

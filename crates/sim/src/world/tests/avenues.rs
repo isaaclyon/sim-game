@@ -130,7 +130,7 @@ fn every_lane_of_an_avenue_carries_cars() {
     for (from, to) in [(IN_E, OUT_W), (IN_W, OUT_E), (IN_N, OUT_S), (IN_S, OUT_N)] {
         send(&mut w, from, to, 60);
     }
-    let mut seen = std::collections::BTreeSet::new();
+    let mut seen = BTreeSet::new();
     for _ in 0..90 {
         run(&mut w, 1.0);
         for lane in 0..8 {
@@ -275,7 +275,7 @@ fn cars_from_an_avenue_keep_off_the_bus_lanes_ahead() {
     set(&mut w, 2, buses);
     assert!(w.roads.keeps_kerb(OUT_W) && w.roads.tracks(OUT_W) == 3);
     let cars = send(&mut w, IN_E, OUT_W, 150);
-    let mut inside = std::collections::BTreeSet::new();
+    let mut inside = BTreeSet::new();
     for _ in 0..600 {
         run(&mut w, 0.5);
         assert!(w.traffic.queue(Track::kerb(OUT_W)).is_empty());

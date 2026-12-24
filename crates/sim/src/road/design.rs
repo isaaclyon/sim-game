@@ -35,6 +35,8 @@ pub const NOTE_UNEVEN: u16 = 128;
 pub const NOTE_PARTED: u16 = 2048;
 /// Where it parts a bus lane from the others, cars turn right over that.
 pub const NOTE_RIGHT_OVER_BUSES: u16 = 4096;
+/// A lane at the kerb beside a divider, where cars stop at the door (ADR 0093).
+pub const NOTE_SIDE_LANES: u16 = 8192;
 
 /// What a strip of road is for. Vehicles never cross a divider (ADR 0092); trees also keep their
 /// noise down and lift the land beside them (ADR 0062).
@@ -223,6 +225,7 @@ impl Layout {
             ),
             (parted, NOTE_PARTED),
             (over_buses, NOTE_RIGHT_OVER_BUSES),
+            (sides.iter().any(Side::has_side_lane), NOTE_SIDE_LANES),
             (f.trees > 0, NOTE_TREES),
             (has(StripKind::Bus), NOTE_BUSES),
             (

@@ -300,7 +300,7 @@ fn the_reckoned_drive_and_ride_are_what_quiet_streets_take() {
     let a = w.citizens.agent[c as usize].unwrap() as usize;
     let route = w.agents.path[a].clone();
     w.entering.clear();
-    let reckoned = w.car_s(&route, 0.0);
+    let reckoned = w.car_s(&route, (0.0, f32::INFINITY), 0.0);
     w.entering.push(a as u32);
     let start = w.totals.tick;
     while w.citizens.destination[c as usize].is_some() {
@@ -328,18 +328,21 @@ fn owners_differ_in_how_much_slower_a_bus_they_take() {
         // A route repeated until it takes a little less than the bus, or a lot less.
         let route = |w: &mut World, short: f32| {
             let mut route = vec![0];
-            while w.car_s(&route, 0.0) < bus - short {
+            while w.car_s(&route, (0.0, f32::INFINITY), 0.0) < bus - short {
                 route.push(0);
             }
             route
         };
         let close = route(&mut w, 45.0);
-        assert!(w.car_s(&close, 0.0) < bus, "the car is quicker");
-        nearly += usize::from(w.leaves_car(c, Some(&close)));
+        assert!(
+            w.car_s(&close, (0.0, f32::INFINITY), 0.0) < bus,
+            "the car is quicker"
+        );
+        nearly += usize::from(w.leaves_car(c, Some(&close), (0.0, f32::INFINITY)));
         w.leave_transit(c);
         w.citizens.car_out[i] = true;
         let far = route(&mut w, 150.0);
-        slower += usize::from(w.leaves_car(c, Some(&far)));
+        slower += usize::from(w.leaves_car(c, Some(&far), (0.0, f32::INFINITY)));
         w.leave_transit(c);
     }
     assert!(nearly > 5, "{nearly}");

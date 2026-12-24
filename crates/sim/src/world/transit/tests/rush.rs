@@ -69,7 +69,7 @@ fn first_out(w: &mut World) -> [Vec<Trip>; 2] {
                 };
                 let reckoned = if way == 0 {
                     let route = w.agents.path[a as usize].clone();
-                    w.car_s(&route, 0.0)
+                    w.car_s(&route, (0.0, f32::INFINITY), 0.0)
                 } else if let Some((time, _)) = w.transit.ride(c).and(w.best_ride(c, to)) {
                     time
                 } else {

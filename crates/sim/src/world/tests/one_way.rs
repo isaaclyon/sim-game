@@ -176,7 +176,7 @@ fn a_one_way_grid_can_be_driven_from_anywhere_to_anywhere() {
         let drive = w.roads.drive_components();
         let used =
             (0..w.roads.node_count() as NodeId).filter(|&n| !w.roads.out_lanes(n).is_empty());
-        let parts: std::collections::BTreeSet<_> = used.map(|n| drive[n as usize]).collect();
+        let parts: BTreeSet<_> = used.map(|n| drive[n as usize]).collect();
         assert_eq!(parts.len(), 1, "{cols} x {rows}");
     }
 }

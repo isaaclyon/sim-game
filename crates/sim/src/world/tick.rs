@@ -13,6 +13,7 @@ impl World {
         self.measure_queues();
         self.plan_paths();
         self.tick_transit();
+        self.tick_doors();
         self.enter_lanes();
         self.tick_crosswalks();
         self.mark_crossings();

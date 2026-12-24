@@ -96,16 +96,26 @@ impl World {
         };
         let path = &self.agents.path[a];
         let at = self.agents.path_idx[a] as usize;
-        // A walk starts at a front door partway along its first lane.
+        // A walk starts at a front door partway along its first lane, and so does a drive from a
+        // side lane.
+        let door = (self.agents.citizen[a].filter(|_| !on_foot))
+            .and_then(|c| self.side_door(self.citizens.location[c as usize]))
+            .filter(|&(lane, _)| path.first() == Some(&lane));
         let start = (self.agents.citizen[a].filter(|_| on_foot))
             .and_then(|c| self.frontage(self.citizens.location[c as usize]))
             .filter(|&(road, _)| path.first().is_some_and(|&lane| lane / 2 == road))
-            .map_or(0.0, |(_, offset)| self.along(path[0], offset));
+            .map(|(_, offset)| self.along(path[0], offset))
+            .or(door.map(|(_, at)| at))
+            .unwrap_or(0.0);
         let (mut behind, mut ahead, mut seconds) = (0.0f32, 0.0f32, 0.0f32);
         for (k, &lane) in path.iter().enumerate() {
             let mut len = self.roads.lane_len[lane as usize];
-            if on_foot && k + 1 == path.len() {
-                len = self.agents.walk_end[a].min(len);
+            if k + 1 == path.len() {
+                let end = match on_foot {
+                    true => self.agents.walk_end[a],
+                    false => self.agents.halt[a],
+                };
+                len = end.min(len);
             }
             let passed = match k.cmp(&at) {
                 std::cmp::Ordering::Less => len,

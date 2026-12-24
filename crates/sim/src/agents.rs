@@ -72,10 +72,11 @@ pub struct Agents {
     /// The track it left its last lane from. Only for drawing, so not saved.
     #[serde(skip)]
     pub came_track: Vec<u8>,
-    /// Walkers and buses only: where on the last lane of `path` the trip ends, metres.
+    /// Walkers, buses and cars bound for a side lane only: where on the last lane of `path` the trip ends, metres.
     pub walk_end: Vec<f32>,
     /// Where on its last lane a car stands still instead of driving on: `walk_end` for a bus on
-    /// the road (ADR 0069), infinite for everyone else. Derived: `World::ensure_transit`.
+    /// the road (ADR 0069), the door of a car bound for a side lane (ADR 0093), infinite for
+    /// everyone else. Derived: `World::ensure_transit`, `World::find_doors`.
     #[serde(skip)]
     pub halt: Vec<f32>,
     /// A bus or fire truck: it drives in bus lanes, and cars do not (ADR 0077). Derived.
@@ -95,6 +96,19 @@ impl Agents {
     /// The track driving `agent` is on.
     pub fn track(&self, agent: AgentId) -> Track {
         Track::new(self.lane[agent as usize], self.on_track[agent as usize])
+    }
+
+    /// Starts `agent` on `track`, keeping its speed. The caller queues it there.
+    pub(crate) fn put_on(&mut self, track: Track, pos: f32, agent: AgentId) {
+        let a = agent as usize;
+        self.state[a] = AgentState::Driving;
+        self.lane[a] = track.lane;
+        self.on_track[a] = track.index;
+        self.pos[a] = pos;
+        self.way[a] = Default::default();
+        self.stuck_ticks[a] = 0;
+        self.cleared[a] = false;
+        self.look_ahead(agent);
     }
 
     /// Notes the lanes after the current one again, once `path` or `path_idx` has changed.

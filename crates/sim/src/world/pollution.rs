@@ -15,6 +15,8 @@ const ROAD_SAMPLE_M: f32 = 16.0;
 /// Emission per car of traffic flow.
 const CAR_AIR: f32 = 0.075;
 const CAR_NOISE: f32 = 0.375;
+/// Share of a road's noise that reaches the lots past a side lane, whose few cars drive slowly (ADR 0093).
+const SIDE_LANE_NOISE: f32 = 0.6;
 /// Share of its traffic's noise that gets past the trees of a tree-lined street (ADR 0062).
 const TREE_NOISE: f32 = 0.5;
 /// Land value a tree-lined street adds to the lots on it, as a share of full value.
@@ -112,7 +114,7 @@ impl World {
                 0 => CAR_NOISE,
                 1 => CAR_NOISE * (1.0 + TREE_NOISE) / 2.0,
                 _ => CAR_NOISE * TREE_NOISE,
-            };
+            } * self.side_lane_noise(r as u32);
             for k in 0..samples as u32 {
                 let d = (k as f32 + 0.5) * len / samples;
                 let (x, y) = self.roads.lane_point(lane, d, 0.0);
@@ -122,6 +124,15 @@ impl World {
                 }
             }
         }
+    }
+
+    /// Share of the noise of `road` that reaches its lots: beside a side lane they are far from the main lanes.
+    fn side_lane_noise(&self, road: u32) -> f32 {
+        let past = |lane| match self.roads.has_side_lane(lane) {
+            true => SIDE_LANE_NOISE,
+            false => 1.0,
+        };
+        (past(2 * road) + past(2 * road + 1)) / 2.0
     }
 
     /// The class of the road `lot` faces.

@@ -13,6 +13,7 @@ mod demand;
 mod demolish;
 mod designs;
 mod detours;
+mod doors;
 mod driving;
 mod era;
 mod fire;
@@ -50,7 +51,7 @@ mod water;
 mod zoning;
 
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::{BTreeSet, BinaryHeap, VecDeque};
 
 use crate::agents::{AgentId, Agents};
 use crate::block::Blocks;
@@ -243,6 +244,9 @@ pub struct World {
     designs: designs::Designs,
     #[serde(skip)]
     crosswalks: crosswalk::Crosswalks,
+    /// Cars on the lane their door is on (ADR 0093). Derived.
+    #[serde(skip)]
+    dropping: BTreeSet<AgentId>,
     /// Loaded from before dividers were obeyed (ADR 0092), and it has roads with some.
     #[serde(skip)]
     dividers_new: bool,
@@ -271,6 +275,7 @@ impl World {
             land: Land::default(),
             shore: Vec::new(),
             crosswalks: Default::default(),
+            dropping: BTreeSet::new(),
             dividers_new: false,
             designs: Default::default(),
             #[cfg(test)]

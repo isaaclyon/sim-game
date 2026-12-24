@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use super::design::Layout;
 use super::section::Side;
-use super::{LaneId, RoadClass, RoadNetwork, StripKind};
+use super::{LaneId, RoadClass, RoadNetwork, STREET_SPEED, StripKind};
 
 /// What the tick loop asks of a lane for every car, packed in a byte, with how many tracks it has
 /// above the flags: derived from the road's class whenever that is set, and never saved.
@@ -16,7 +16,8 @@ impl Uses {
     const KERB: u8 = 2;
     const DESIGN: u8 = 4;
     const PARTED: u8 = 8;
-    const FLAGS: u32 = 4;
+    const SIDE: u8 = 16;
+    const FLAGS: u32 = 5;
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
@@ -30,6 +31,7 @@ impl Uses {
                     | bit(kerb, Self::KERB)
                     | bit(design, Self::DESIGN)
                     | bit(class.side(back).groups() > 1, Self::PARTED)
+                    | bit(class.side(back).has_side_lane(), Self::SIDE)
                     | (tracks.len().max(1) as u8) << Self::FLAGS,
             )
         })
@@ -87,6 +89,28 @@ impl RoadNetwork {
     /// Whether something stands between the tracks of `lane`, in groups of their own (ADR 0092).
     pub fn is_parted(&self, lane: LaneId) -> bool {
         self.uses(lane, Uses::PARTED)
+    }
+
+    /// Whether the kerb track of `lane` is for cars bound for a door there (ADR 0093).
+    pub fn has_side_lane(&self, lane: LaneId) -> bool {
+        self.uses(lane, Uses::SIDE)
+    }
+
+    /// The fastest anyone drives on `track`.
+    pub(crate) fn track_speed(&self, lane: LaneId, index: u8) -> f32 {
+        let limit = self.lane_speed[lane as usize];
+        if index == 0 && self.has_side_lane(lane) {
+            limit.min(STREET_SPEED)
+        } else {
+            limit
+        }
+    }
+
+    /// The tracks of `lane` that cars driving through use.
+    pub(crate) fn main_tracks(&self, lane: LaneId, kerb: bool) -> Range<u8> {
+        let open = self.open_tracks(lane, kerb);
+        let side = !kerb && self.has_side_lane(lane);
+        open.start + u8::from(side)..open.end
     }
 
     /// How long a metre of `lane` feels on a bike (`RoadClass::felt`). A design's bike lane

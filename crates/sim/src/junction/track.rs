@@ -111,7 +111,7 @@ impl Junctions {
         if f32::from(agents.stuck_ticks[a]) * dt < TRACK_PATIENCE_S || clear(&want) {
             return Some(want);
         }
-        let other = (aim.tracks(next))
+        let other = (aim.all_tracks(next))
             .filter(|t| *t != want && clear(t))
             .min_by_key(|t| t.index.abs_diff(want.index));
         Some(other.unwrap_or(want))

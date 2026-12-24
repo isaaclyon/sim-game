@@ -83,6 +83,7 @@ export const Note = {
   Widest: 1024,
   Parted: 2048,
   RightOverBuses: 4096,
+  SideLanes: 8192,
 } as const;
 
 /** Turns a lane allows, matching the sim's `TURN_*` bits. */

@@ -152,7 +152,7 @@ impl World {
         }
     }
 
-    fn on_last_lane(&self, a: usize) -> bool {
+    pub(in crate::world) fn on_last_lane(&self, a: usize) -> bool {
         self.agents.path_idx[a] as usize + 1 == self.agents.path[a].len()
     }
 

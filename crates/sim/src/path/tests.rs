@@ -337,6 +337,7 @@ fn a_queue_far_ahead_counts_for_less() {
         mode: Mode::Drive,
         turns: &cost::Turns::default(),
         turn_taste: 1.0,
+        last: LaneId::MAX,
     };
     let (now, later, gone) = (costs.lane(0, 0.0), costs.lane(0, 300.0), costs.lane(0, 1e4));
     assert!(now > later && later > gone);
@@ -384,13 +385,14 @@ fn routes_cost_little_more_than_the_cheapest() {
         mode: Mode::Drive,
         turns: &turns,
         turn_taste: 1.0,
+        last: LaneId::MAX,
     };
     let (mut pf, mut path) = (Pathfinder::default(), Vec::new());
     let mut rng = crate::rng::Rng::new(2);
     let (mut worst, mut total, mut n) = (1.0_f32, 0.0, 0.0);
     for _ in 0..80 {
         let [from, to] = [0; 2].map(|_: i32| rng.below(net.node_count() as u32));
-        if from == to || !pf.search(&costs, from, to, f32::INFINITY, &mut path) {
+        if from == to || !pf.search(&costs, &Start::at(from), to, f32::INFINITY, &mut path) {
             continue;
         }
         let mut came = LaneId::MAX;

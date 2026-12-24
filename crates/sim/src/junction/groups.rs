@@ -17,11 +17,27 @@ pub(crate) struct Aim {
     pub turn: Option<Turn>,
     /// The tracks it may take.
     pub open: Range<u8>,
+    /// It may drive straight on along the side lane if there is no room on the others (ADR 0093).
+    pub spare: bool,
 }
 
 impl Aim {
+    fn new(turn: Option<Turn>, open: Range<u8>) -> Self {
+        Self {
+            turn,
+            open,
+            spare: false,
+        }
+    }
+
     pub fn tracks(&self, lane: LaneId) -> impl DoubleEndedIterator<Item = Track> + use<> {
         self.open.clone().map(move |index| Track::new(lane, index))
+    }
+
+    /// The same, and the side lane if that will do.
+    pub fn all_tracks(&self, lane: LaneId) -> impl Iterator<Item = Track> + use<> {
+        let spare = self.spare.then_some(Track::kerb(lane));
+        self.tracks(lane).chain(spare)
     }
 }
 
@@ -72,28 +88,36 @@ impl Junctions {
             next = rest.next();
         }
         let turn = next.map(|next| self.turn(at, next));
-        if turn.is_none() && halts {
-            return Aim { turn, open: 0..1 };
+        let from = from.filter(|from| Self::goes_on(net, from.lane, lane));
+        if turn.is_none() && halts && (kerb || from.is_none()) {
+            return Aim::new(turn, 0..1);
         }
         if !net.is_parted(lane) || open.len() < 2 {
-            return Aim { turn, open };
+            return Aim::new(turn, open);
         }
-        if let Some(from) = from.filter(|from| Self::goes_on(net, from.lane, lane)) {
+        if let Some(from) = from {
             let group = net.side(from.lane).tracks()[from.index as usize].group;
             let tracks = net.side(lane).tracks();
             let same = |k: &u8| tracks[*k as usize].group == group;
             // Its own may be the buses' there.
             if let Some(like) = open.clone().find(same) {
-                let open = beside(net, lane, open, like);
-                return Aim { turn, open };
+                return Aim::new(turn, beside(net, lane, open, like));
             }
         }
         let open = match turn {
             Some(Turn::Right) => beside(net, lane, open.clone(), open.start),
             Some(Turn::Left) => beside(net, lane, open.clone(), open.end - 1),
-            Some(Turn::Straight) | None => open,
+            Some(Turn::Straight) | None => {
+                let main = net.main_tracks(lane, kerb);
+                let spare = main.start > open.start && turn.is_some();
+                return Aim {
+                    turn,
+                    open: main,
+                    spare,
+                };
+            }
         };
-        Aim { turn, open }
+        Aim::new(turn, open)
     }
 
     /// `aim` for driving `agent` and its next lane.
@@ -109,7 +133,7 @@ impl Junctions {
                 true => 0..1,
                 false => net.open_tracks(next, kerb),
             };
-            return Some(Aim { turn, open });
+            return Some(Aim::new(turn, open));
         }
         Some(self.aim_parted(net, agents, agent, next))
     }
@@ -158,7 +182,7 @@ impl Junctions {
             return self.aim_of(net, agents, agent);
         }
         let open = net.open_tracks(next, agents.kerb[a]);
-        Some(Aim { turn: None, open })
+        Some(Aim::new(None, open))
     }
 
     /// Whether a track of its next lane that driving `agent` may take is `exit_clear`.

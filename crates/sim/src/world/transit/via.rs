@@ -151,14 +151,19 @@ impl World {
 
 impl Transit {
     /// Jam detours may rejoin before the next required road, never beyond it. As for a
-    /// stop, protect the lane itself: rejoining at its far junction would skip the point.
+    /// stop or a car's door, protect the lane itself: rejoining at its far junction would skip the point.
     pub(in crate::world) fn detour_prefix<'a>(
         &self,
         agent: crate::agents::AgentId,
+        halts: bool,
         route: &'a [crate::road::LaneId],
     ) -> &'a [crate::road::LaneId] {
         let Some(b) = self.bus_of(agent) else {
-            return route;
+            return if halts {
+                &route[..route.len() - 1]
+            } else {
+                route
+            };
         };
         let points = &self.lines[self.buses[b].line as usize];
         let mut end = route.len() - 1;

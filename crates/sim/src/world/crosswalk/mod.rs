@@ -64,6 +64,12 @@ impl Crosswalks {
             World::site(&built, s.on, 0.6).is_some_and(|new| has_room(&built, new.road, new.at))
         })
     }
+    /// Where along `road` its crosswalks are.
+    pub(super) fn on(&self, road: RoadId) -> impl Iterator<Item = f32> + '_ {
+        (self.sites.iter())
+            .filter(move |s| s.road == road)
+            .map(|s| s.at)
+    }
     pub(super) fn clear_stop(&self, on: Point) -> bool {
         self.sites.iter().all(|s| dist(s.on, on) >= STOP)
     }

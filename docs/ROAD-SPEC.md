@@ -3,8 +3,9 @@
 What the finished road builder does and the order it is built in. The model behind it is
 [ADR 0089](adrs/0089-a-road-is-a-cross-section.md). What comes first is in the [roadmap](ROADMAP.md), M4.8.
 
-Status: draft for the owner. Milestones 0, 1 ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)) and 2
-([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)) are in the game; nothing after them is built.
+Status: draft for the owner. Milestones 0, 1 ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)), 2
+([ADR 0092](adrs/0092-dividers-part-lanes-into-groups.md)) and 3 ([ADR 0093](adrs/0093-side-lanes-and-doors.md)) are in the
+game; nothing after them is built.
 
 **Keep going (owner, 2026-12-23).** Build milestones 1 to 6 one after another without waiting for the owner, who gives feedback
 once, at the end. Stop before milestone 7: freeways wait for the owner's word.
@@ -25,7 +26,7 @@ middle of the road can be reached on foot. The same engine later carries freeway
 | F4 | Wide roads | Up to 30 m between outer edges, sidewalks included | 1, built |
 | F5 | Junctions that fit | Sized from the roads that meet, with stop lines, crossings and turns in the right places | 1, built |
 | F6 | Working barriers | Vehicles never cross one. They choose their side at a junction | 2, built |
-| F7 | Side lanes | Barriered lanes for local traffic, where cars stop at the door | 3 |
+| F7 | Side lanes | Barriered lanes for local traffic, where cars stop at the door | 3, built |
 | F8 | Crossings in stages | Walkers wait on a median halfway over | 4 |
 | F9 | Bus stops inside the road | A platform beside an inner bus lane, reached from the nearest crossing | 4 |
 | F10 | Turn lanes | Automatic first, then chosen in the builder, with bike lanes beside them | 5 |
@@ -109,6 +110,14 @@ A **side lane** is a kerb group with one lane for cars, parted from the main lan
 
 **Done when** a row of shops on a boulevard gets its visitors at the door, and cars in the main lanes pass it at least 10% faster
 than on a four-lane main road where the same shops stand.
+
+**For the owner:**
+- Every visitor stops at the door. In a busy test town the main lanes pass the shops at 15.3 m/s, 16% faster than on a road just as wide
+  without side lanes, but only 8% faster than on a main road, where nobody stops at a door in the first place.
+- Counting the wait at the lights, a boulevard is slower than a main road: people take longer to cross it. Milestone 4 should help.
+- About one trip in fourteen from a door on a side lane starts at the junction as before, because it wants to go left or
+  back at once and nothing leads round.
+- Lots beside a side lane get 60% of the road's noise. The number is a guess.
 
 ## Milestone 4: crossings in stages and bus stops inside the road (F8, F9)
 

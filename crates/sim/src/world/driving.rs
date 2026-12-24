@@ -75,6 +75,7 @@ impl World {
             );
             self.agents.next_track[a] = next.map_or(0, |t| t.index);
         }
+        self.watch_for_door(agent);
         self.settle_turn(agent);
     }
 

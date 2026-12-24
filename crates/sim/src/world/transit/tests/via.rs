@@ -55,7 +55,7 @@ fn a_bus_drives_through_the_points_in_order_and_closes_the_loop() {
     assert_eq!(trip.legs[2].last(), Some(&trip.visits[0].lane));
     assert!(trip.legs.iter().flatten().all(|&l| w.roads.drives(l)));
     let a = t.buses[0].agent;
-    assert_eq!(t.detour_prefix(a, &trip.legs[0]).len(), index(0, 1));
+    assert_eq!(t.detour_prefix(a, true, &trip.legs[0]).len(), index(0, 1));
     let vias = [road(1), road(2), road(5)];
     let mut seen = Vec::new();
     let mut started = false;
