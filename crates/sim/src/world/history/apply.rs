@@ -105,8 +105,7 @@ impl World {
             }
         }
         if let Some(out) = preview {
-            let mut width = roads::widths(&self.roads, remove, restore).wider;
-            width.add_new(&net, &roads::added(remove, restore));
+            let width = roads::cleared(&net, remove, restore);
             let recut = self.lots_after(remove, restore);
             let sites: Vec<_> = restore
                 .iter()
@@ -138,7 +137,7 @@ impl World {
     /// The lots there would be, when roads come and go; None if they are all kept. The step must
     /// fit.
     pub(super) fn lots_after(&self, remove: &[Record], restore: &[Record]) -> Option<Lots> {
-        let only_class = roads::widths(&self.roads, remove, restore).only_class;
+        let only_class = roads::widths(remove, restore).only_class;
         let rect = roads::area(remove, restore)?;
         if only_class || self.lots.is_empty() {
             return None;
@@ -174,12 +173,8 @@ impl World {
         // Zoning never cuts new alleys here: the ones it cut are road records.
         zones::set(&mut self.zones, remove, restore);
         if let Some(rect) = roads::area(remove, restore) {
-            let roads::Widths {
-                mut wider,
-                only_class,
-            } = roads::widths(&self.roads, remove, restore);
-            wider.add_new(&after, &roads::added(remove, restore));
-            wider.clear(self, only_class);
+            let only_class = roads::widths(remove, restore).only_class;
+            roads::cleared(&after, remove, restore).clear(self, only_class);
             let before = self.take_blocks();
             let mut changed = Vec::new();
             let junctions = &mut self.junctions;

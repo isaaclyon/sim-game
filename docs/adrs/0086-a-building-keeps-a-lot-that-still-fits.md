@@ -47,8 +47,9 @@ leading away from the block took 19 of 25 homes after an undo, and up to 6 of 42
 - A new road spares a building its sidewalk reaches less than 1 m into. Otherwise a main road out of a blunt
   corner took a whole store for 0.05 m². The asphalt never touches a building: at least 1 m of
   sidewalk is left, and the rounded kerbs at a junction come 0.75 m out at most. The recut uses the same ground for
-  which buildings still stand clear, so a spared one stays when an edit splits that road, joins it or comes undone. Widening
-  a road keeps its strict test (0079).
+  which buildings still stand clear, so a spared one stays when an edit splits that road, joins it or comes undone. A player
+  who widens a road gets the strict test (0079). Undo and redo spare the same buildings where they make a road wider again:
+  losing a store that stood there is worse than up to 1 m of sidewalk against a building that grew since.
 - A kept lot can be shallower than a fresh one, with bare ground behind it, or beside it where no new lot fits, until its
   building goes. In a test town 5 to 7% of the zoned ground was bare after ten road edits, and under 1% once the
   buildings on odd lots had gone; those edits demolished 3 to 10 buildings instead of 17 to 63.

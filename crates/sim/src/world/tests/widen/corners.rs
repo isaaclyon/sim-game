@@ -88,6 +88,7 @@ fn a_wide_road_out_of_a_blunt_corner_shows_and_takes_what_it_covers() {
 #[test]
 fn a_building_a_new_road_spares_is_not_taken_later() {
     let save = town_with_blunt_corner(12).save().unwrap();
+    let mut narrowed = 0;
     for deg in [169f32, 178.5, 321.] {
         let (sin, cos) = deg.to_radians().sin_cos();
         let at = |d: f32| (d * cos, d * sin);
@@ -126,6 +127,31 @@ fn a_building_a_new_road_spares_is_not_taken_later() {
             assert!(w.apply(Command::Redo));
             keep(&w, "the street is redone");
         }
+        // A street almost along it takes over its first half, and undoing that widens it again.
+        let turn = (deg - 4.).to_radians();
+        let beside = road(
+            (0., 0.),
+            (90. * turn.cos(), 90. * turn.sin()),
+            RoadClass::Street,
+        );
+        let mains = |w: &World| {
+            let roads = w.roads.active_roads();
+            roads
+                .filter(|&r| w.roads.road_class(r) == RoadClass::Main)
+                .count()
+        };
+        let whole = mains(&w);
+        if w.apply(beside) && mains(&w) < whole {
+            narrowed += 1;
+            for back in [true, false, true] {
+                let mut shown = Vec::new();
+                w.write_history_preview(!back, &mut Vec::new(), &mut Vec::new(), &mut shown);
+                assert!(shown.is_empty(), "{deg}: {shown:?}");
+                assert!(w.apply(if back { Command::Undo } else { Command::Redo }));
+                keep(&w, "part of it is narrowed and widened again");
+            }
+            assert_eq!(mains(&w), whole);
+        }
         // Something that changes the store's own block.
         assert!(w.apply(road((90., 0.), (90., 110.), RoadClass::Street)));
         keep(&w, "a street through its block");
@@ -135,4 +161,5 @@ fn a_building_a_new_road_spares_is_not_taken_later() {
         assert!(w.apply(road((90., 0.), (90., 110.), RoadClass::Street)));
         keep(&w, "after loading");
     }
+    assert!(narrowed > 0, "no street took over part of the main road");
 }

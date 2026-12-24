@@ -52,7 +52,16 @@ fn width_only_keeps_the_parcel_cut_through_history_and_unrelated_edits() {
         grow(&mut w);
         assert!(standing(&w).len() > kept.len());
         assert!(w.apply(Command::Redo));
-        assert_eq!(standing(&w), kept);
+        // Redo spares what the sidewalk reaches less than a metre into, also if it is new (ADR 0086).
+        let grown = standing(&w);
+        assert!(kept.iter().all(|b| grown.contains(b)));
+        for b in grown.iter().filter(|b| !kept.contains(b)) {
+            let line = ((-360., 0.), (-240., d));
+            let wall = w.buildings.footprint(*b).iter();
+            let near = wall.map(|&p| dist(p, lerp(line.0, line.1, project(line.0, line.1, p))));
+            assert!(near.fold(f32::MAX, f32::min) >= taken(RoadClass::Main) - 0.05);
+        }
+        let kept = grown;
         check(&w, -300., 0.);
         check(&w, -180., 0.);
         let mut w = World::load(&w.save().unwrap()).unwrap();
