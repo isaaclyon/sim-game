@@ -276,6 +276,12 @@ impl Junctions {
             return ahead == 0 || len >= need;
         };
         let last = last as usize;
+        if agents.pos[last] >= need {
+            return true;
+        }
+        if agents.speed[last] < MOVING {
+            return false;
+        }
         // A queue behind a wide junction starts farther back, and one for a turn lane where that
         // begins: cars already past it take no room here.
         let bay = net.bay_beside(track);
@@ -285,9 +291,7 @@ impl Junctions {
         } else {
             (len - net.wider_room(track.lane), queue.len())
         };
-        agents.pos[last] >= need
-            || (agents.speed[last] >= MOVING
-                && end - (cars + ahead) as f32 * SPACING >= need + SPACING)
+        end - (cars + ahead) as f32 * SPACING >= need + SPACING
     }
 }
 

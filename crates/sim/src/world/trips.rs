@@ -321,7 +321,6 @@ impl World {
             let a = agent as usize;
             if self.agents.pos[a] >= len
                 || self.traffic.at_crosswalk(agent)
-                || self.heads_for_bay(agent, track)
                 || !Traffic::wants_to_ask(
                     &self.roads,
                     &self.agents,
@@ -329,6 +328,7 @@ impl World {
                     lane,
                     agent,
                 )
+                || self.heads_for_bay(agent, track)
             {
                 continue; // Handled above, or not there yet.
             }

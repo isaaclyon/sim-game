@@ -91,7 +91,8 @@ impl World {
     /// Whether `agent`, driving on `track`, is still to go into a turn lane: it asks to cross the
     /// junction from there.
     pub(super) fn heads_for_bay(&self, agent: AgentId, track: Track) -> bool {
-        if !self.roads.has_bay(track.lane)
+        if self.roads.bay_lanes().is_empty()
+            || !self.roads.has_bay(track.lane)
             || self.agents.pos[agent as usize] > self.roads.bay_from(track.lane)
         {
             return false;

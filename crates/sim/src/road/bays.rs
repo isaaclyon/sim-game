@@ -20,7 +20,7 @@ impl RoadNetwork {
 
     /// Where a turn lane begins that cars go into from `track`; infinity if none does.
     pub(crate) fn bay_beside(&self, track: Track) -> f32 {
-        if !self.has_bay(track.lane) {
+        if self.bay_lanes.is_empty() || !self.has_bay(track.lane) {
             return f32::INFINITY;
         }
         let [left, right] = self.bays(track.lane);

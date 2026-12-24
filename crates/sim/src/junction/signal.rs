@@ -76,7 +76,9 @@ impl Junctions {
             // Not walkers of this group: one kept from starting now waits for its next green.
             let extend = self.cars_coming(net, traffic, agents, node, g, GAP_OUT_S, dt);
             let extend = extend
-                && !(elapsed > ticks(LEFT_FULL_S, dt) && self.left_full(net, traffic, node, g));
+                && !(!net.bay_lanes().is_empty()
+                    && elapsed > ticks(LEFT_FULL_S, dt)
+                    && self.left_full(net, traffic, node, g));
             if extend && elapsed < ticks(MAX_GREEN_S, dt) {
                 continue;
             }
@@ -104,7 +106,8 @@ impl Junctions {
         node: NodeId,
         group: u8,
     ) {
-        let first = self.left_queues(net, traffic, agents, node, group);
+        let first =
+            !net.bay_lanes().is_empty() && self.left_queues(net, traffic, agents, node, group);
         self.switch(node as usize, group, first);
     }
 
@@ -119,8 +122,9 @@ impl Junctions {
 
     /// Whether `group` has a left-turn lane, so that left turns go before the rest and not after.
     fn left_first(&self, net: &RoadNetwork, node: NodeId, group: u8) -> bool {
-        (net.out_lanes(node).iter().map(|&l| reverse(l)))
-            .any(|l| self.group[l as usize] == group && net.bays(l)[0].is_some())
+        !net.bay_lanes().is_empty()
+            && (net.out_lanes(node).iter().map(|&l| reverse(l)))
+                .any(|l| self.group[l as usize] == group && net.bays(l)[0].is_some())
     }
 
     /// Whether a bus of `group` is about to stand at its line and `turns_over`.
