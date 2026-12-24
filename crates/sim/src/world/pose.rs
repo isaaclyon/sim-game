@@ -7,7 +7,7 @@ use std::f32::consts::{PI, TAU};
 
 use super::World;
 use crate::agents::{AgentId, AgentState};
-use crate::junction::{Along, Curve, JUNCTION_RADIUS};
+use crate::junction::{Along, Curve};
 use crate::rng::mix;
 use crate::road::{LaneId, RoadClass};
 use crate::traffic::Track;
@@ -95,7 +95,7 @@ impl World {
                 way.end - pos,
                 way.end - way.from,
             )
-        } else if pos < JUNCTION_RADIUS
+        } else if pos < roads.mouth_before(lane)
             && let Some(last) = self.came_from(agent)
             && twice(last, lane)
         {
@@ -164,7 +164,7 @@ impl World {
             }
         }
         if let Some(last) = self.came_from(agent)
-            && pos < JUNCTION_RADIUS + SETTLE
+            && pos < roads.mouth_before(lane) + SETTLE
         {
             let before = self.along_track(agent, last, agents.came_track[a]);
             if let Some(pose) = self.changing_track(before, here, pos, true) {
@@ -216,9 +216,10 @@ impl World {
         if wrapped(h1 - h0).abs() > STRAIGHT {
             return None;
         }
-        let before = JUNCTION_RADIUS.min(len * 0.3);
+        let before = roads.mouth(a.lane);
         // Done well before the junction after, where it may change again.
-        let after = (JUNCTION_RADIUS + SETTLE).min(roads.lane_len[b.lane as usize] * 0.6);
+        let after =
+            (roads.mouth_before(b.lane) + SETTLE).min(roads.lane_len[b.lane as usize] * 0.6);
         let (lane, gone) = if arrived {
             (b.lane, before + pos)
         } else {

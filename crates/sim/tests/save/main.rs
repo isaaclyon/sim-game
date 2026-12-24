@@ -404,3 +404,16 @@ fn road_designs_before_sidewalks() {
     advance(&mut loaded, 100);
     assert_eq!(loaded.state_hash(), w.state_hash());
 }
+
+/// Written by 2de7664 on main, before roads with more than two lanes each way (ADR 0091): main
+/// roads and a design with cars on both of their tracks, some in the middle of a junction.
+#[test]
+fn two_lanes_each_way_before_avenues() {
+    let mut w = World::load(include_bytes!("v28.city")).unwrap();
+    assert_eq!(w.state_hash(), 14_942_642_097_113_091_598);
+    // What the older build made of it a minute later.
+    advance(&mut w, 60);
+    assert_eq!(w.state_hash(), 11_256_826_702_115_920_542);
+    let copy = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(copy.state_hash(), w.state_hash());
+}

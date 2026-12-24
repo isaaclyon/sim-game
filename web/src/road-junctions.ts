@@ -46,9 +46,12 @@ export interface Arm {
   cls: number;
   half: number;
   pieces: Piece[];
-  /** Metres to the next junction, corner or dead end, at most `REACH`. */
+  /** Metres to the next junction, corner or dead end, at most `REACH` or past its mouth. */
   length: number;
   angle: number;
+  /** Metres to where people cross it, from the sim, where a road wider than a main road meets
+   * others; 0 elsewhere. */
+  mouth: number;
 }
 
 /** The kerbs between an arm and the next one counterclockwise. */
@@ -76,6 +79,15 @@ export interface Junction {
 }
 
 const cache = new WeakMap<Float32Array, Junction[]>();
+const mouths = new WeakMap<Float32Array, Float32Array>();
+/** Paint keeps to the nearer half of an arm, so one with a mouth of its own is followed twice as
+ * far as this much past it, metres: room for the solid lines at its stop line. */
+const PAST_MOUTH = 20;
+
+/** Keeps the sim's `mouths` for these segments; call it before anything draws them. */
+export function setMouths(segments: Float32Array, at: Float32Array) {
+  mouths.set(segments, at);
+}
 
 /** Every point where three or more roads meet, or two of different classes, from
  * `[ax, ay, bx, by, class]` per segment. Kept per snapshot, which is never written to. */
@@ -102,7 +114,12 @@ function arm(segments: Float32Array, ends: Map<string, RoadEnd[]>, end: RoadEnd)
   const pieces: Piece[] = [];
   let length = 0;
   let next: RoadEnd | undefined = end;
-  while (next && length < REACH) {
+  const [ax, az] = segments.subarray(end.segment * 5);
+  const [bx, bz] = segments.subarray(end.segment * 5 + 2);
+  const from = end.x * (bx - ax) + end.z * (bz - az) > 0 ? 0 : 1;
+  const mouth = mouths.get(segments)?.[end.segment * 2 + from] ?? 0;
+  const reach = mouth ? Math.max(REACH, 2 * (mouth + PAST_MOUTH)) : REACH;
+  while (next && length < reach) {
     const i = next.segment * 5;
     const [ax, az, bx, bz] = segments.subarray(i, i + 4);
     const outward = next.x * (bx - ax) + next.z * (bz - az) > 0;
@@ -119,7 +136,7 @@ function arm(segments: Float32Array, ends: Map<string, RoadEnd[]>, end: RoadEnd)
   }
   const { cls, x, z } = end;
   const half = roadHalfWidth(cls);
-  return { cls, half, pieces, length: Math.min(length, REACH), angle: Math.atan2(z, x) };
+  return { cls, half, pieces, length: Math.min(length, reach), angle: Math.atan2(z, x), mouth };
 }
 
 /** The class a junction's surface takes: that of a road running straight through, else of the

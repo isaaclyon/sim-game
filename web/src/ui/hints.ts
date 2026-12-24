@@ -76,8 +76,12 @@ export function quoteText(quote: Quote) {
 export const bridgeText = (quote: Quote) =>
   quote?.bridge ? `${dollars(quote.bridge)} of it for the bridge` : '';
 
+/** The refusal code of roads left too short for the junctions at their ends (ADR 0091). */
+const SHORT = -6;
+
 /** Why a road is refused, if a placed piece is in its way: they stay put (ADR 0079, 0085). */
 export function blocked(quote: { clearance?: number } | null) {
+  if (quote?.clearance === SHORT) return 'Too little room between junctions for a road this wide';
   const piece = [
     '',
     'power plant or battery',
@@ -91,6 +95,7 @@ export function blocked(quote: { clearance?: number } | null) {
 
 /** What a grid leaves roads out for: the pieces' packed `clearance`, one or several. */
 export function aroundText(clearance: Float32Array) {
+  if (clearance[0] === SHORT) return `${blocked({ clearance: SHORT })}. Make the blocks longer.`;
   const n = roadCount(clearance.subarray(1));
   const one = blocked({ clearance: clearance[0] });
   const why = n === 1 ? one[0].toLowerCase() + one.slice(1) : `${n} placed sites are in the way`;

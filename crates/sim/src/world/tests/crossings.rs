@@ -38,22 +38,27 @@ fn crossing(w: &World) -> Vec<(usize, LaneId)> {
 
 #[test]
 fn nobody_is_on_a_crossing_while_the_cars_across_it_have_green() {
-    let mut w = cycling::town(RoadClass::Main, 3);
-    let (mut seen, mut lefts) = (0u32, 0u32);
-    for tick in 0..40_000 {
-        w.tick();
-        for (a, beside) in crossing(&w) {
-            assert!(
-                w.junctions.has_green(&w.roads, beside),
-                "tick {tick}: agent {a}, lane {} at {}",
-                w.agents.lane[a],
-                w.agents.pos[a]
-            );
-            seen += 1;
-            lefts += u32::from(beside == w.agents.lane[a] ^ 1);
+    let towns = [
+        cycling::town(RoadClass::Main, 3),
+        cycling::town_of(3, |w| avenues::define(w, avenues::AVENUE)),
+    ];
+    for (town, mut w) in towns.into_iter().enumerate() {
+        let (mut seen, mut lefts) = (0u32, 0u32);
+        for tick in 0..40_000 {
+            w.tick();
+            for (a, beside) in crossing(&w) {
+                assert!(
+                    w.junctions.has_green(&w.roads, beside),
+                    "town {town}, tick {tick}: agent {a}, lane {} at {}",
+                    w.agents.lane[a],
+                    w.agents.pos[a]
+                );
+                seen += 1;
+                lefts += u32::from(beside == w.agents.lane[a] ^ 1);
+            }
         }
+        assert!(seen > 1_000 && lefts > 50, "town {town}: {seen} {lefts}");
     }
-    assert!(seen > 1_000 && lefts > 50, "{seen} {lefts}");
 }
 
 #[test]

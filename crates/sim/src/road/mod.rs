@@ -15,18 +15,21 @@ mod class;
 pub mod design;
 mod join;
 mod lanes;
+mod mouth;
 mod reach;
+mod ready;
 mod section;
 
 pub use class::{ALLEY_SPEED, CUSTOM_CODE, MAIN_SPEED, RoadClass, STREET_SPEED};
 use class::{OVERSHOOT, SLOWEST_ENTRY};
 pub use design::{Design, Layout, Strip, StripKind};
+pub use mouth::{JUNCTION_RADIUS, SETBACK};
 pub use section::{Section, Side};
 
 pub type NodeId = u32;
 pub type LaneId = u32;
 /// The most tracks a lane can have: lanes for cars and buses side by side, one way (ADR 0089).
-pub(crate) const MAX_TRACKS: usize = 2;
+pub(crate) const MAX_TRACKS: usize = 4;
 /// Index of a two-way road; it owns lanes `2k` and `2k + 1`.
 pub type RoadId = u32;
 
@@ -52,6 +55,14 @@ pub struct RoadNetwork {
     road_active: Vec<bool>,
     /// Whether any active road is a main road; refreshed with the adjacency.
     has_main: bool,
+    /// Whether any is wider than a main road, and per lane how far before its end its junction
+    /// begins and would with room enough (`mouth`).
+    #[serde(skip)]
+    has_wide: bool,
+    #[serde(skip)]
+    mouth: Vec<f32>,
+    #[serde(skip)]
+    mouth_wanted: Vec<f32>,
     adjacency_dirty: bool,
     /// Bumped on every topology change so the renderer knows when to re-upload roads.
     pub version: u32,
@@ -299,6 +310,7 @@ impl RoadNetwork {
             .any(|r| self.class[r as usize].is_main());
         self.has_main = main;
         self.adjacency_dirty = false;
+        self.measure_mouths();
     }
 
     /// Whether `node` only joins two roads, or ends one.

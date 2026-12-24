@@ -177,6 +177,7 @@ impl World {
             rect = block::union(rect, area(plan));
         }
         let lost = cut.then(|| self.recut_on(&mut roads, rect));
+        roads.rebuild_adjacency();
         (lost, self.crosswalk_losses(&roads))
     }
 
@@ -225,8 +226,11 @@ impl World {
     pub(super) fn sync_roads(&mut self) {
         self.roads.rebuild_adjacency();
         self.traffic.ensure_lanes(self.roads.lane_count());
-        self.traffic
-            .merge_lost_tracks(&self.roads, &mut self.agents);
+        // Tracks are only lost with a change to the roads, so an ordinary tick looks for none.
+        if self.junctions.is_stale(&self.roads) {
+            self.traffic
+                .merge_lost_tracks(&self.roads, &mut self.agents);
+        }
         if self.junctions.sync(&self.roads) {
             self.leave_closed_lanes();
             self.settle_turns();

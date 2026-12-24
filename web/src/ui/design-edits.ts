@@ -152,7 +152,7 @@ export function faultText({ fault, strip, width, room, reach, beyond }: DesignQu
     case Fault.TooWide:
       return `Too wide: ${metres(width)} of ${metres(room)} m. Narrow a strip or take one out`;
     case Fault.TooManyLanes:
-      return 'Two lanes for cars and buses each way at most';
+      return 'Four lanes for cars and buses each way at most';
     case Fault.Crossed:
       return 'Traffic keeps right: this lane is on the wrong side';
     case Fault.BusAlone:
@@ -164,7 +164,7 @@ export function faultText({ fault, strip, width, room, reach, beyond }: DesignQu
     case Fault.StripWidth:
       return 'This strip is too narrow or too wide';
     case Fault.TooManyStrips:
-      return 'Too many strips: 16 at most';
+      return 'Too many strips: 24 at most';
     case Fault.TooManyDesigns:
       return 'This town has as many road designs as it can keep';
     case Fault.WalkTooWide:
@@ -184,6 +184,10 @@ export function noteLines({ notes }: DesignQuote): string[] {
     [Note.BikesOneSide, '− Riders have a lane one way only'],
     [Note.BikesInside, '− Cars from the lanes outside a bike lane cross it when they turn'],
     [Note.Wide, '− As wide as a main road: replacing a street can demolish buildings beside it'],
+    [
+      Note.Widest,
+      '− Wider than a main road: junctions need longer blocks, and it can demolish buildings beside it',
+    ],
     [Note.Wider, '− Wider than a street: replacing one can demolish buildings beside it'],
     [
       Note.Uneven,

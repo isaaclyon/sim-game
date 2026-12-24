@@ -12,6 +12,7 @@ const presets = (t) =>
   t.reply({
     ...{ type: 'presetDesigns', layouts: [], widths: new Uint8Array(18) },
     sections: new Int16Array([400, 600, 600, 0]),
+    ready: { layouts: new Uint8Array(), names: [] },
   });
 
 test('one entry in the list adds a keyboard-reachable item that starts its tool', async () => {

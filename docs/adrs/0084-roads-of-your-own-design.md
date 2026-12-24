@@ -1,6 +1,7 @@
 # 0084. A player's road is a list of lanes the city keeps, and the road names it by number
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; its limits on lanes and width are superseded by
+  [0091](0091-avenues-and-junctions-that-fit.md)
 - Date: 2026-12-22
 - Extends: [0017](0017-road-classes-and-main-road-routing.md), [0048](0048-draw-over-roads-to-change-class.md),
   [0064](0064-four-lane-main-roads.md), [0066](0066-one-way-streets.md),

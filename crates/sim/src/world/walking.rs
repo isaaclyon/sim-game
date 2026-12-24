@@ -59,7 +59,8 @@ impl World {
             return None;
         }
         let (road, front) = self.building_access(b)?;
-        Some((road, self.roads.road_offset(road, front)))
+        let at = self.roads.road_offset(road, front);
+        Some((road, self.roads.off_wide_junctions(road, at)))
     }
 
     /// Where a walk to or from building `b` meets the road: the nearer end of its road, the

@@ -4,8 +4,8 @@ use super::{Capture, Record, Step, roads, zones};
 use crate::block::union;
 use crate::lot::Lots;
 use crate::road::RoadNetwork;
-use crate::world::World;
 use crate::world::zoning::{self, Scope};
+use crate::world::{World, short_blocks};
 
 /// Picks the zone records a reversed step keeps.
 type Zoned = fn(&[Record]) -> Vec<Record>;
@@ -96,7 +96,8 @@ impl World {
             return None;
         }
         if redo {
-            let blockers = roads::sites_covered(self.sites(), remove, restore);
+            let blockers = roads::sites_covered(self.sites(), remove, restore)
+                .or_short(|| short_blocks::after(&self.roads, &mut net));
             if !blockers.is_empty() {
                 if let Some(out) = preview {
                     blockers.write(out);

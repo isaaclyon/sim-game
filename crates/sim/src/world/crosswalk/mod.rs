@@ -4,14 +4,15 @@ mod walking;
 use super::{Record, World};
 use crate::frontage::frontage;
 use crate::geometry::{Point, dist};
-use crate::road::{RoadClass, RoadId, RoadNetwork};
+use crate::road::{JUNCTION_RADIUS, RoadClass, RoadId, RoadNetwork, SETBACK};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 const COST: i64 = 100;
 const UPKEEP: i64 = 1;
-/// A junction's turning space, a stopped vehicle and room clear of the stripes.
-const END: f32 = 23.;
+/// A stopped vehicle at a junction and room clear of the stripes, behind its stop line. Twenty-three
+/// metres from the middle of all but the widest junctions.
+const END: f32 = 23. - JUNCTION_RADIUS - SETBACK;
 const GAP: f32 = 30.;
 const STOP: f32 = 16.;
 
@@ -49,11 +50,9 @@ impl Crosswalks {
     /// A road added by zoning may not remove a crossing. Use points rather than road
     /// IDs: earlier cuts can split the same road before we refit the crossings.
     pub(super) fn clear_cut(&self, plan: &crate::snap::Plan) -> bool {
-        self.sites.iter().all(|s| {
-            plan.stops
-                .iter()
-                .all(|p| dist(s.on, (p.x, p.y)) >= END + 0.6)
-        })
+        self.sites
+            .iter()
+            .all(|s| plan.stops.iter().all(|p| dist(s.on, (p.x, p.y)) > 23.6))
     }
     pub(super) fn clear_stop(&self, on: Point) -> bool {
         self.sites.iter().all(|s| dist(s.on, on) >= STOP)
@@ -83,7 +82,8 @@ impl World {
         if net.road_class(s.road) == RoadClass::Pedestrian {
             return 2;
         }
-        if s.at.min(net.lane_len[lane as usize] - s.at) < END {
+        let ends = [(lane + 1, s.at), (lane, net.lane_len[lane as usize] - s.at)];
+        if (ends.iter()).any(|&(l, away)| away < net.junction_room(l) + END) {
             return 3;
         }
         if (-2..=2).any(|d| {

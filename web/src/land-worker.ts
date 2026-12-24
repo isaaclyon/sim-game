@@ -33,9 +33,13 @@ export class LandSender {
     if (version === this.roads) return;
     this.roads = version;
     const segments = s.road_segments();
-    const bridges = s.bridges();
+    const [mouths, bridges] = [s.road_mouths(), s.bridges()];
     const bounds = [...s.bounds()] as Bounds;
-    this.post({ type: 'roads', segments, bridges, bounds }, [segments.buffer, bridges.buffer]);
+    this.post({ type: 'roads', segments, mouths, bridges, bounds }, [
+      segments.buffer,
+      mouths.buffer,
+      bridges.buffer,
+    ]);
   }
 
   preview(map: MapKind, seed: number) {

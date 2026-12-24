@@ -1,6 +1,7 @@
 # 0009. Intersection rules
 
-- Status: Accepted; the ms/tick target is superseded by [0011](0011-absolute-tick-budget.md)
+- Status: Accepted; the ms/tick target is superseded by [0011](0011-absolute-tick-budget.md); the fixed
+  junction radius by [0091](0091-avenues-and-junctions-that-fit.md) where a wider road meets others
 - Date: 2026-10-30
 
 ## Context

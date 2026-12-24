@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::{Command, World};
 use crate::check::{Check, ensure};
 use crate::era::Era;
-use crate::road::design::{Fault, WIDE_DM};
+use crate::road::design::Fault;
 use crate::road::{CUSTOM_CODE, Layout, RoadClass};
 
 /// The most designs a city keeps, so shared links stay small.
@@ -112,7 +112,7 @@ impl World {
             fault.map_or(0.0, |(f, _)| f32::from(f as u8)),
             fault.and_then(|(_, at)| at).map_or(-1.0, |i| i as f32),
             layout.width_m(),
-            WIDE_DM as f32 / 10.0,
+            layout.room_m(),
             price,
             price / 100.0,
             f32::from(notes),

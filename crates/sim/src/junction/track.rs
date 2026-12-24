@@ -2,7 +2,7 @@
 
 use super::{ANGLE_PER_M, INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, wrap};
 use crate::agents::{AgentId, Agents};
-use crate::road::{LaneId, RoadNetwork};
+use crate::road::{LaneId, MAX_TRACKS, NodeId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
 
 /// A car held this long takes another track if the one it wants is full, seconds.
@@ -14,8 +14,12 @@ const WORTH_CHANGING: usize = 3;
 impl Junctions {
     /// Works out how far apart each lane's tracks meet the junction. Call after a load.
     pub(crate) fn measure_tracks(&mut self, net: &RoadNetwork) {
-        let shift = |l: LaneId, index: u8| {
-            if net.is_design(l) {
+        let shift = |l: LaneId, index: u8, node: NodeId, mouth: f32| {
+            if net.is_wide_node(node) {
+                // Where the tracks really are: each arm of a wide junction clears the others.
+                let angle = |k| net.side(l).track_m(k).atan2(mouth);
+                angle(0) - angle(index)
+            } else if net.is_design(l) {
                 let side = net.side(l);
                 ANGLE_PER_M * (side.track_m(0) - side.track_m(index))
             } else if net.lane_class(l).is_one_way() {
@@ -25,7 +29,11 @@ impl Junctions {
             }
         };
         self.track_shift = (0..net.lane_count() as LaneId)
-            .map(|l| std::array::from_fn(|k| shift(l, k as u8 + 1)))
+            .map(|l| {
+                let (from, to) = (net.lane_from[l as usize], net.lane_to[l as usize]);
+                [(to, net.mouth(l)), (from, net.mouth_before(l))]
+                    .map(|(n, mouth)| std::array::from_fn(|k| shift(l, k as u8 + 1, n, mouth)))
+            })
             .collect();
     }
 
@@ -34,7 +42,7 @@ impl Junctions {
         let kerb = self.chord_in[track.lane as usize];
         match track.index {
             0 => kerb,
-            index => wrap(kerb - self.track_shift[track.lane as usize][index as usize - 1]),
+            index => wrap(kerb - self.track_shift[track.lane as usize][0][index as usize - 1]),
         }
     }
 
@@ -43,7 +51,7 @@ impl Junctions {
         let kerb = self.chord_out[track.lane as usize];
         match track.index {
             0 => kerb,
-            index => wrap(kerb + self.track_shift[track.lane as usize][index as usize - 1]),
+            index => wrap(kerb + self.track_shift[track.lane as usize][1][index as usize - 1]),
         }
     }
 
@@ -74,7 +82,9 @@ impl Junctions {
                 let emptier = |best, t| if cars(t) < cars(best) { t } else { best };
                 let emptiest = open.fold(first, emptier);
                 let own = current.map(|index| Track::within(net, lane, index));
-                own.filter(|&t| cars(emptiest) + WORTH_CHANGING > cars(t))
+                // Its own may be the bus lane there.
+                own.filter(|&t| t.index >= first.index)
+                    .filter(|&t| cars(emptiest) + WORTH_CHANGING > cars(t))
                     .unwrap_or(emptiest)
             }
         }
@@ -108,7 +118,9 @@ impl Junctions {
         if f32::from(agents.stuck_ticks[a]) * dt < TRACK_PATIENCE_S || clear(&want) {
             return Some(want);
         }
-        let other = Track::open_to(net, next, kerb).find(|t| *t != want && clear(t));
+        let other = Track::open_to(net, next, kerb)
+            .filter(|t| *t != want && clear(t))
+            .min_by_key(|t| t.index.abs_diff(want.index));
         Some(other.unwrap_or(want))
     }
 
@@ -125,13 +137,14 @@ impl Junctions {
         Track::open_to(net, lane, kerb).any(|t| self.exit_clear(net, traffic, agents, t))
     }
 
-    /// Reservations that leave or enter track 1, `(node, index, [from, to])`, for a save.
-    pub(crate) fn inner_crossings(&self) -> Vec<(u32, u32, [bool; 2])> {
+    /// Reservations that leave or enter a track past the kerb's, `(node, index, [from, to])`,
+    /// for a save.
+    pub(crate) fn inner_crossings(&self) -> Vec<(u32, u32, [u8; 2])> {
         let mut out = Vec::new();
         for (n, crossings) in self.crossings.iter().enumerate() {
             for (k, c) in crossings.iter().enumerate() {
                 if c.tracks != [0; 2] {
-                    out.push((n as u32, k as u32, c.tracks.map(|t| t > 0)));
+                    out.push((n as u32, k as u32, c.tracks));
                 }
             }
         }
@@ -139,10 +152,11 @@ impl Junctions {
     }
 
     /// Puts back what `inner_crossings` listed; false if it names a reservation there is not.
-    pub(crate) fn restore_crossings(&mut self, saved: &[(u32, u32, [bool; 2])]) -> bool {
-        saved.iter().all(|&(n, k, inner)| {
+    pub(crate) fn restore_crossings(&mut self, saved: &[(u32, u32, [u8; 2])]) -> bool {
+        saved.iter().all(|&(n, k, tracks)| {
             let c = (self.crossings.get_mut(n as usize)).and_then(|c| c.get_mut(k as usize));
-            c.map(|c| c.tracks = inner.map(u8::from)).is_some()
+            tracks.iter().all(|&t| (t as usize) < MAX_TRACKS)
+                && c.map(|c| c.tracks = tracks).is_some()
         })
     }
 }

@@ -1,6 +1,6 @@
 //! Reservations: which movements through a node are taken (ADR 0004, 0065).
 
-use super::{Along, Crossing, Curve, Junctions, next_lane, radius, ticks};
+use super::{Along, Crossing, Curve, Junctions, next_lane, ticks};
 use crate::agents::{AgentId, Agents};
 use crate::road::{NodeId, RoadNetwork};
 use crate::traffic::{ACCEL, BRAKE, Track, Traffic};
@@ -16,7 +16,7 @@ pub(super) fn under_way(
     agents: &Agents,
     [from, to]: [Track; 2],
 ) -> bool {
-    let clear = radius(net.lane_len[to.lane as usize]);
+    let clear = net.mouth_before(to.lane);
     let leaving = traffic
         .queue(from)
         .iter()
@@ -68,7 +68,7 @@ impl Junctions {
         let (a, lane) = (agent as usize, from.lane as usize);
         let node = net.lane_to[lane] as usize;
         let line = (self.stop[lane] - agents.pos[a]).max(0.0);
-        let after = radius(net.lane_len[to.lane as usize]);
+        let after = net.mouth_before(to.lane);
         let limit = net.lane_speed[lane];
         let (d, bend) =
             match Curve::between(net, Along::driving(net, from), Along::driving(net, to)) {

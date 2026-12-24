@@ -96,6 +96,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0088](0088-push-button-crosswalks.md) | Push-button crosswalks between junctions | Accepted; implemented |
 | [0089](0089-a-road-is-a-cross-section.md) | A road is a cross-section whose strips are obeyed, with numbered tracks | Proposed; stages 1 to 4 built |
 | [0090](0090-blocks-are-cut-in-many-ways.md) | Blocks are cut in many ways, each by its place | Accepted; implemented |
+| [0091](0091-avenues-and-junctions-that-fit.md) | Avenues of up to four lanes each way, and junctions sized from the roads that meet | Accepted; first version built |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

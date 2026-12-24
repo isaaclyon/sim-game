@@ -12,14 +12,7 @@ import {
   type ToWorker,
 } from '../protocol';
 import type { DesignMessage } from '../protocol-designs';
-import {
-  divides,
-  isDesign,
-  listedDesigns,
-  setDesigns,
-  setPresets,
-  unpackLayouts,
-} from '../road-designs';
+import { divides, listedDesigns, setDesigns, setPresets, unpackLayouts } from '../road-designs';
 import {
   barer,
   between,
@@ -36,11 +29,11 @@ import {
   withoutWalks,
   withWalks,
 } from './design-edits';
-import { ADD_TIPS, pickedStrip, stripButton, usualWalk } from './design-strip';
+import { ADD_TIPS, pickedStrip, startTile, stripButton, usualWalk } from './design-strip';
 import { h, press, setTip, tooltip } from './dom';
 import { roadName } from './hints';
 import { iconSvg } from './icons';
-import { roadLanes } from './road-lanes';
+import { layoutLanes, roadLanes } from './road-lanes';
 
 export interface DesignerActions {
   /** Starts drawing roads of a class. */
@@ -83,6 +76,7 @@ export class RoadDesigner {
   private readonly forget = h('button', { type: 'button', id: 'design-forget', hidden: true });
   private readonly back = h('button', { type: 'button', id: 'design-back', hidden: true });
   private presets: [RoadClass, Layout][] = [];
+  private ready: [string, Layout][] = [];
   private widths: Uint8Array = new Uint8Array();
   private layout: Layout = { main: false, strips: [] };
   /** The lanes and name the last “Start from” replaced. */
@@ -201,6 +195,10 @@ export class RoadDesigner {
       this.presets = msg.layouts.flatMap((l, c): [RoadClass, Layout][] =>
         unpackLayouts(l).map(({ main, strips }) => [c, { main, strips }]),
       );
+      this.ready = unpackLayouts(msg.ready.layouts).map(({ main, strips }, i) => [
+        msg.ready.names[i],
+        { main, strips },
+      ]);
       this.widths = msg.widths;
       this.close();
       this.layout = { main: false, strips: [] };
@@ -348,25 +346,12 @@ export class RoadDesigner {
   private show() {
     const { strips, main } = this.layout;
     this.name.setAttribute('placeholder', plainName(this.layout));
-    const own = listedDesigns().map(([c, d]): [RoadClass, Layout, string] => [c, d, d.name]);
+    const tile = (l: Layout, name: string, label: string, lanes: HTMLElement, own = false) =>
+      startTile(label, lanes, own, sameLayout(l, this.layout), () => this.start(l, name));
     this.starts.replaceChildren(
-      ...[...this.presets.map(([c, l]): [RoadClass, Layout, string] => [c, l, '']), ...own].map(
-        ([c, l, name]) => {
-          const label = roadName(c);
-          const tip = isDesign(c)
-            ? 'Yours. Changing it makes another; roads built to it stay.'
-            : 'Start again from its lanes.';
-          const b = h(
-            'button',
-            { type: 'button', class: 'tile', 'aria-label': label },
-            roadLanes(c),
-          );
-          setTip(b, tooltip(label, tip));
-          press(b, sameLayout(l, this.layout));
-          b.onclick = () => this.start(l, name);
-          return b;
-        },
-      ),
+      ...this.presets.map(([c, l]) => tile(l, '', roadName(c), roadLanes(c))),
+      ...this.ready.map(([name, l]) => tile(l, name, name, layoutLanes(l))),
+      ...listedDesigns().map(([c, d]) => tile(d, d.name, roadName(c), roadLanes(c), true)),
     );
     const focused = this.road.contains(document.activeElement);
     const buttons = strips.map((_, i) => this.strip(i));

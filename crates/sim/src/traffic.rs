@@ -4,14 +4,14 @@
 //! directly ahead. A tick is O(vehicles) with no spatial queries or collision checks, and jams
 //! still emerge because a full lane refuses new entries.
 //!
-//! A `LaneId` is one direction of a road. On a main road that direction has two queues side by
+//! A `LaneId` is one direction of a road. That direction may have up to four queues side by
 //! side, its tracks (ADR 0064, 0089); a car keeps its track until the junction ahead.
 
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
 
 use crate::agents::{AgentId, AgentState, Agents};
-use crate::junction::{JUNCTION_RADIUS, Way};
+use crate::junction::Way;
 use crate::road::{LaneId, MAX_TRACKS, RoadNetwork};
 
 /// Front-to-front distance between queued cars, metres. Car length plus a safety gap.
@@ -374,7 +374,7 @@ impl Traffic {
         let junction = stop_at < len;
         // How far from the end cars start to think about the curve there, however slow it is.
         let halting = self.halting[lane];
-        let bend_from = JUNCTION_RADIUS + 2.0 * limit * dt + 1.0;
+        let bend_from = net.mouth(track.lane) + 2.0 * limit * dt + 1.0;
         // Position and speed of whatever the next car must stay behind.
         let mut ahead = (f32::INFINITY, 0.0);
         let per_s = 1.0 / dt;

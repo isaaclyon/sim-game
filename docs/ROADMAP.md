@@ -439,7 +439,7 @@ The [road builder spec](ROAD-SPEC.md) says what each part does and when it is do
 | Milestone | The player gets |
 |---|---|
 | 0. Built | Bike lanes anywhere, sidewalks from 2 to 6 m; awaiting the browser playtest |
-| **1. Avenues, next** | Up to four lanes each way and 30 m, with junctions that fit |
+| **1. Avenues, first version** | Up to four lanes each way and 30 m, with junctions that fit; awaiting the browser playtest |
 | 2. Barriers | Dividers no vehicle crosses |
 | 3. Side lanes | Local lanes where cars stop at the door |
 | 4. Crossings and stops | Crossing in stages, bus stops inside the road |
@@ -447,18 +447,9 @@ The [road builder spec](ROAD-SPEC.md) says what each part does and when it is do
 | 6. Sidewalks and updates | Crowds slow people, wide sidewalks help; change every road of a design |
 | 7. Freeways | Own ADR and spec |
 
-Before milestone 1, these places still assume two tracks:
-
-- `world/snapshot.rs`, the hash: `track << 1 | next_track << 2` mixes up track 2 and next track 1.
-- `junction/track.rs`, `wanted_track`: a car keeps its own number without asking `open_to`, so one on track 0
-  could pick the bus lane of a road with a bus lane and two car lanes. Straight on may pick any track, a sweep of two.
-- `junction/movement.rs`: “who keeps their track goes first” lets neither of two cars yield when one goes from 0 to 1 and
-  the other from 2 to 1. Right on red is only for track 0.
-- `junction/track.rs`: the presets shift every inner track by the same amount, so 1 and 2 would share a path; a car that gives up
-  waiting takes the first clear track from the kerb, not the nearest.
-- `junction/track.rs` and `persist/tracks.rs` save only whether a car is on track 1.
-
-Split `web/src/ui/road-designer.ts` before it grows.
+Milestone 1 is built in a first version ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)). Left for after the owner has
+played it: paint where lanes end (the lines of the wider and the narrower road do not meet), and a closer look
+at avenues on curves, bridges and sharp angles.
 
 ## M5 – A game loop
 

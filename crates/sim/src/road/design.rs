@@ -5,14 +5,12 @@
 //! What driving, drawing and money need to know of a layout is worked out once (`Facts`) and
 //! travels inside `RoadClass::Custom`, so nothing reads strips while cars move.
 
-use super::section::{Place, Section, Side, WIDE_KERB};
+use super::section::{MOST_KERB, Place, Section, Side, WIDE_KERB};
 use super::{MAX_TRACKS, RoadClass};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-/// The most room there may be between the pavements, decimetres.
-pub const WIDE_DM: u32 = 120;
 /// The most strips a layout can have.
-pub const MAX_STRIPS: usize = 16;
+pub const MAX_STRIPS: usize = 24;
 
 /// Cars go one way only.
 pub const NOTE_ONE_WAY: u16 = 1;
@@ -29,6 +27,8 @@ pub const NOTE_SINGLE_FILE: u16 = 64;
 pub const NOTE_BIKES_INSIDE: u16 = 256;
 /// It needs more ground than a street, but less than a main road.
 pub const NOTE_WIDER: u16 = 512;
+/// It needs more ground than a main road.
+pub const NOTE_WIDEST: u16 = 1024;
 /// The sides differ, so the way it is drawn matters.
 pub const NOTE_UNEVEN: u16 = 128;
 
@@ -106,7 +106,7 @@ pub enum Fault {
     /// No lane for cars.
     NoCars = 1,
     TooWide = 2,
-    /// More than two lanes one way.
+    /// More than four lanes one way.
     TooManyLanes = 3,
     /// Lanes coming back lie right of lanes going on.
     Crossed = 4,
@@ -123,7 +123,7 @@ pub enum Fault {
     Full = 11,
     /// Designs wait for the town (ADR 0059).
     Village = 12,
-    /// The edge of a sidewalk would lie farther from the middle than a main road's.
+    /// The edge of a sidewalk would lie farther from the middle than any road's may.
     WalkTooWide = 13,
     /// Sidewalks belong at both edges of a road, or neither is given.
     WalkPlace = 14,
@@ -204,13 +204,14 @@ impl Layout {
         let f = self.facts();
         let has = |kind| self.strips.iter().any(|s| s.kind == kind);
         let sides = f.section.sides;
-        let full = f.section.kerb_m() >= Self::reach_m();
+        let (kerb, main) = (f.section.kerb_m(), f32::from(WIDE_KERB) / 100.0);
         let car = |p: &&Place| p.kind == StripKind::Car;
         let cars = |s: &Side| s.tracks().iter().filter(car).count();
         [
             (f.section.is_one_way(), NOTE_ONE_WAY),
-            (f.section.is_wide() && full, NOTE_WIDE),
-            (f.section.is_wide() && !full, NOTE_WIDER),
+            (kerb == main, NOTE_WIDE),
+            (f.section.is_wide() && kerb < main, NOTE_WIDER),
+            (kerb > main, NOTE_WIDEST),
             (
                 has(StripKind::Median) || has(StripKind::Barrier),
                 NOTE_LOOKS,
@@ -305,7 +306,7 @@ impl Layout {
                 }
             }
         }
-        if self.width_dm() > WIDE_DM {
+        if self.width_m() > self.room_m() {
             return Err((Fault::TooWide, None));
         }
         match (0..=last).find(|&i| walks(&self.strips[i]) && self.beyond_m(i) > 0.0) {
@@ -316,13 +317,18 @@ impl Layout {
 
     /// How far from its middle a road may reach, metres.
     pub(crate) fn reach_m() -> f32 {
-        f32::from(WIDE_KERB) / 100.0
+        f32::from(MOST_KERB) / 100.0
+    }
+
+    /// The most metres there may be between its pavements, which are at least 2 m wide.
+    pub(crate) fn room_m(&self) -> f32 {
+        2.0 * (Self::reach_m() - 2.0)
     }
 
     /// How much too far out sidewalk `i` reaches, metres; 0 if it fits.
     pub(crate) fn beyond_m(&self, i: usize) -> f32 {
         let out = self.width_dm() * 5 + 10 * u32::from(self.strips[i].width);
-        out.saturating_sub(WIDE_KERB as u32) as f32 / 100.0
+        out.saturating_sub(MOST_KERB as u32) as f32 / 100.0
     }
 
     fn facts(&self) -> Facts {

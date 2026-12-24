@@ -80,6 +80,7 @@ export const Note = {
   Uneven: 128,
   BikesInside: 256,
   Wider: 512,
+  Widest: 1024,
 } as const;
 
 export interface DesignQuote {
@@ -121,8 +122,15 @@ export type DesignMessage =
   | { type: 'designs'; layouts: Uint8Array; names: string[]; sections: Int16Array }
   /** Presets to start from, packed like `designs`, by `RoadClass`; empty for one without.
    * `widths` is `[narrowest, usual, widest]` decimetres per `StripKind`. `sections` has every
-   * preset's, as in `designs` but without strips. */
-  | { type: 'presetDesigns'; layouts: Uint8Array[]; widths: Uint8Array; sections: Int16Array }
+   * preset's, as in `designs` but without strips. `ready` has more to start from, by name, packed
+   * together (ADR 0091). */
+  | {
+      type: 'presetDesigns';
+      layouts: Uint8Array[];
+      widths: Uint8Array;
+      sections: Int16Array;
+      ready: { layouts: Uint8Array; names: string[] };
+    }
   | { type: 'designQuote'; quote: DesignQuote; revision: number }
   /** The class to draw with, or null if the sim refused the design. */
   | { type: 'designSaved'; class: number | null };

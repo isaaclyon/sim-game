@@ -7,12 +7,11 @@ use std::collections::BinaryHeap;
 use super::{StopId, Transit};
 use crate::frontage::frontage;
 use crate::geometry::Point;
-use crate::junction::{JUNCTION_RADIUS, SETBACK};
 use crate::road::{LaneId, RoadNetwork};
 
-/// Buses keep this far from either end of a road, clear of the stop line, metres. Shorter roads
-/// than two of these and a bit have no room for a stop.
-const END_CLEAR: f32 = JUNCTION_RADIUS + SETBACK + 0.2;
+/// Buses stay this far short of the stop line at either end of a road, metres. Roads with no more
+/// than a bit between the two have no room for a stop.
+const END_CLEAR: f32 = 0.2;
 /// A bus averages this share of the speed limit between stops, and spends this long at each
 /// junction and stop, seconds. Only for timetables.
 const PACE: f32 = 0.6;
@@ -192,11 +191,13 @@ pub(super) fn stand(
     let f = frontage(net, p, reach)?;
     let lane = f.road * 2;
     let len = net.lane_len[lane as usize];
-    if len < 2.0 * END_CLEAR + 1.0 || !(net.drives(lane) || net.drives(lane + 1)) {
+    let clear = |lane| net.junction_room(lane) + END_CLEAR;
+    let (start, end) = (clear(lane + 1), clear(lane));
+    if len < start + end + 1.0 || !(net.drives(lane) || net.drives(lane + 1)) {
         return None;
     }
     let offset = net.road_offset(f.road, f.on);
-    Some((f, offset.clamp(END_CLEAR, len - END_CLEAR)))
+    Some((f, offset.clamp(start, len - end)))
 }
 
 /// The place `offset` metres along `road`'s first lane, and the way a stop there faces: across

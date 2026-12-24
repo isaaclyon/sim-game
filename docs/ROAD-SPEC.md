@@ -3,7 +3,8 @@
 What the finished road builder does and the order it is built in. The model behind it is
 [ADR 0089](adrs/0089-a-road-is-a-cross-section.md). What comes first is in the [roadmap](ROADMAP.md), M4.8.
 
-Status: draft for the owner. Milestone 0 is in the game; nothing after it is built.
+Status: draft for the owner. Milestone 0 is in the game. A first version of milestone 1 is built and waits for the owner to
+play it ([ADR 0091](adrs/0091-avenues-and-junctions-that-fit.md)); nothing after it is built.
 
 ## Goal
 
@@ -17,9 +18,9 @@ middle of the road can be reached on foot. The same engine later carries freeway
 |---|---|---|---|
 | F1 | Bike lanes anywhere | At the kerb, between car lanes or by the median | 0, built |
 | F2 | Sidewalk widths | 2 to 6 m, each side its own | 0, built |
-| F3 | More lanes | Up to four each way, bus lanes included, and uneven roads such as three and one | 1 |
-| F4 | Wide roads | Up to 30 m between outer edges, sidewalks included | 1 |
-| F5 | Junctions that fit | Sized from the roads that meet, with stop lines, crossings and turns in the right places | 1 |
+| F3 | More lanes | Up to four each way, bus lanes included, and uneven roads such as three and one | 1, first version |
+| F4 | Wide roads | Up to 30 m between outer edges, sidewalks included | 1, first version |
+| F5 | Junctions that fit | Sized from the roads that meet, with stop lines, crossings and turns in the right places | 1, first version |
 | F6 | Working barriers | Vehicles never cross one. They choose their side at a junction | 2 |
 | F7 | Side lanes | Barriered lanes for local traffic, where cars stop at the door | 3 |
 | F8 | Crossings in stages | Walkers wait on a median halfway over | 4 |

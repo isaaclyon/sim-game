@@ -2,7 +2,7 @@
 //! by, and keeping that light while they are on it.
 
 use super::signal::group_bit;
-use super::{Control, Junctions, Turn, radius, reverse};
+use super::{Control, Junctions, Turn, reverse};
 use crate::road::{LaneId, NodeId, RoadNetwork};
 
 /// The signal groups someone goes by from one sidewalk to the next: one before leaving the
@@ -89,7 +89,7 @@ impl Junctions {
     /// How far along `lane`, metres, someone who came through the junction it leaves is clear
     /// of it.
     pub fn clear_of(&self, net: &RoadNetwork, lane: LaneId) -> f32 {
-        radius(net.lane_len[lane as usize])
+        net.mouth_before(lane)
     }
 
     /// Someone is out on a crossing at `node`.

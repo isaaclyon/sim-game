@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Sim } from '../src/pkg/sim_wasm.js';
+import { paintCrossings } from '../src/road-crossings.ts';
 import { lookOf, setDesigns } from '../src/road-designs.ts';
 import { buildRoadGeometry } from '../src/road-geometry.ts';
+import { setMouths } from '../src/road-junctions.ts';
 import { beyond, roadHalfWidth, roadKerb } from '../src/road-widths.ts';
 
 test('the page lays roads out where the sim says, whichever way a design runs', () => {
@@ -48,4 +50,37 @@ test('each sidewalk is as wide as its design says, on its own side', () => {
   const across = Array.from({ length: z.count }, (_, i) => z.getZ(i));
   assert.ok(Math.abs(Math.max(...across) - 4.8) < 1e-5);
   assert.ok(Math.abs(Math.min(...across) + 7.8) < 1e-5);
+});
+
+test('every arm of a crossing of two avenues has a stop line, however sharp the angle', () => {
+  const sim = new Sim(1, 12, 12);
+  sim.unlock_all();
+  const [main, , n] = Sim.ready_designs();
+  const cls = sim.save_design('Avenue', main === 1, Sim.ready_designs().slice(3, 3 + 3 * n));
+  setDesigns({
+    layouts: sim.designs(),
+    names: sim.design_names(),
+    sections: sim.design_sections(),
+  });
+  for (const degrees of [45, 90, 135]) {
+    const a = (degrees * Math.PI) / 180;
+    const [x, y] = [200 * Math.cos(a), 200 * Math.sin(a)];
+    const arms = [
+      [200, 0],
+      [x, y],
+      [-200, 0],
+      [-x, -y],
+    ];
+    const segments = new Float32Array(arms.flatMap((to) => [0, 0, ...to, cls]));
+    // As the sim has them: half of each road over the sine of the angle, and the slant.
+    const mouth = (13.6 + 13.6 * Math.abs(Math.cos(a))) / Math.sin(a);
+    setMouths(segments, new Float32Array(arms.flatMap(() => [mouth, 0])));
+    let lines = 0;
+    paintCrossings(segments, ([p, , q]) => {
+      // Lying across three lanes of 3.2 m but for 0.3 m at both ends, just past the mouth.
+      const far = Math.hypot((p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+      if (Math.abs(Math.hypot(p[0] - q[0], p[1] - q[1]) - 9) < 0.1 && far > mouth) lines++;
+    });
+    assert.equal(lines, 4, `${degrees} degrees`);
+  }
 });

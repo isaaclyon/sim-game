@@ -95,6 +95,19 @@ impl Sim {
         self.world.designs_version()
     }
 
+    /// Designs to start from besides the presets, packed as `designs` packs them, and their names.
+    pub fn ready_designs() -> Vec<u8> {
+        let mut out = Vec::new();
+        for (_, layout) in Layout::ready() {
+            pack(&mut out, &layout, false);
+        }
+        out
+    }
+
+    pub fn ready_names() -> Vec<String> {
+        Layout::ready().map(|(name, _)| name.to_owned()).to_vec()
+    }
+
     /// `[narrowest, usual, widest]` decimetres per kind of strip.
     pub fn strip_widths() -> Vec<u8> {
         StripKind::ALL.iter().flat_map(|k| k.widths()).collect()

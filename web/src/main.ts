@@ -4,6 +4,7 @@ import { CityControls } from './city-controls';
 import { Inspector } from './inspector';
 import { Era, type FromWorker, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
+import { setMouths } from './road-junctions';
 import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
 import { BULLDOZE, CATEGORIES } from './ui/catalog';
@@ -189,6 +190,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     newTown.receive(msg);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
+    setMouths(msg.segments, msg.mouths);
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
     renderer.setBridges(msg.bridges);
     roadsSeen = true;

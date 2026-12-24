@@ -202,7 +202,7 @@ fn zoning_never_cuts_an_alley_through_a_crosswalk() {
     assert!(w.apply(add(150.)));
     w.write_zone_preview(pick, &path, zone, &mut out);
     for p in out[out.len() - out[4] as usize..].chunks_exact(2) {
-        assert!(dist((150., 0.), (p[0], p[1])) >= END);
+        assert!(dist((150., 0.), (p[0], p[1])) >= 23.);
     }
     assert!(w.apply(Command::ZoneSweep { pick, path, zone }));
     assert_eq!(count(&w), 1);

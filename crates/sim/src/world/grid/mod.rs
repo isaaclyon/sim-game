@@ -13,6 +13,7 @@ pub use draft::GridPreview;
 use std::collections::BTreeSet;
 
 use super::money;
+use super::short_blocks;
 use super::sites::{Ground, Sites};
 use crate::era::Era;
 use crate::geometry::{Point, Shape};
@@ -245,6 +246,14 @@ pub(crate) fn plan(
             }
         }
         out.plans.push(plan);
+    }
+    // 6. Refused whole if a block would be too short for its junctions (ADR 0091).
+    if class.is_broad() || net.has_wide() {
+        let short = short_blocks::after(net, &mut scratch);
+        if !short.is_empty() {
+            out.in_the_way = Sites::default().or_short(|| short);
+            out.plans.clear();
+        }
     }
     out
 }

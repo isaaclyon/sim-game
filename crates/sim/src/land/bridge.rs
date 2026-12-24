@@ -20,10 +20,15 @@ pub enum Refusal {
     OffMap = 4,
 }
 
+/// How much more than a main road's the bridge of a road wider than one costs.
+fn share(class: RoadClass) -> f64 {
+    1.0 + f64::from(class.wider_m()) / f64::from(RoadClass::Main.kerb())
+}
+
 /// Dollars per metre of bridge, on top of the road on it. The same in every era.
 pub(crate) fn build_rate(class: RoadClass) -> f64 {
     if class.section().is_wide() {
-        1000.0
+        1000.0 * share(class)
     } else {
         500.0
     }
@@ -31,7 +36,11 @@ pub(crate) fn build_rate(class: RoadClass) -> f64 {
 
 /// Dollars per metre of bridge per clock hour, on top of the road's own upkeep.
 pub(crate) fn upkeep_rate(class: RoadClass) -> f64 {
-    if class.section().is_wide() { 2.0 } else { 1.0 }
+    if class.section().is_wide() {
+        2.0 * share(class)
+    } else {
+        1.0
+    }
 }
 
 impl Land {

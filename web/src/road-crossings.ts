@@ -73,7 +73,9 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
  * its left. */
 function stopLine(j: Junction, a: Arm, o: number): number {
   const radius = Math.min(JUNCTION_RADIUS, a.length * RADIUS_SHARE);
-  const nose = (radius / JUNCTION_RADIUS) * (STOP_LINE + NOSE) - NOSE;
+  const nose = a.mouth
+    ? a.mouth + STOP_LINE - JUNCTION_RADIUS
+    : (radius / JUNCTION_RADIUS) * (STOP_LINE + NOSE) - NOSE;
   const walk = crosswalk(j, a);
   // Never on a crosswalk, which runs far up a road that joins at a sharp angle.
   return walk ? Math.max(nose, walkLine(a, walk, o) + WALK_OUT + STOP_GAP + STOP_WIDTH / 2) : nose;
@@ -144,17 +146,19 @@ function waits(a: Arm): { span: [number, number]; between: number[] } {
 }
 
 /** Signal posts that would stand on the asphalt, `[x, y, new x, new y]` each. The sim puts every
- * post 8 m from the junction and `side` metres right of its road, but where another road joins
- * at a sharp angle that is in its mouth; those move back to the kerb beside their stop line. */
+ * post at the arm's mouth and `side` metres right of its road, or beside its asphalt if that is
+ * wider, but where another road joins at a sharp angle that is in its mouth; those move back to
+ * the kerb beside their stop line. */
 export function movedPosts(segments: Float32Array, side: number): number[][] {
   const out: number[][] = [];
   for (const j of junctions(segments))
     for (const a of j.walks ? j.arms : []) {
       const { open, start } = sides(j, a).left;
-      const from = Math.min(JUNCTION_RADIUS, a.length * RADIUS_SHARE);
+      const from = a.mouth || Math.min(JUNCTION_RADIUS, a.length * RADIUS_SHARE);
       if (open || start <= from + 1 || !arrives(a)) continue;
       const to = Math.min(Math.max(start, stopLine(j, a, a.half)), a.length);
-      out.push([...along(a, from, side), ...along(a, to, side)]);
+      const post = Math.max(side, a.half);
+      out.push([...along(a, from, post), ...along(a, to, post)]);
     }
   return out;
 }

@@ -9,7 +9,7 @@ mod validate;
 
 use std::fmt;
 
-use self::tracks::Tracks;
+use self::tracks::{Tracks, TwoTracks};
 use super::World;
 use crate::citizen::CitizenId;
 use crate::land::{Land, SavedLand};
@@ -36,7 +36,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 27 appends button signals and walks using them (ADR 0088).
 /// Version 28 is laid out like 27; its road designs may have sidewalks, which older builds
 /// cannot read (ADR 0089).
-pub const SAVE_VERSION: u32 = 28;
+/// Version 29 says which of up to three inner tracks a car is on (ADR 0091).
+pub const SAVE_VERSION: u32 = 29;
+/// Every car past the kerb's track is on track 1.
+const TWO_TRACKS: u32 = 28;
 /// Never shipped: an early crosswalk preview built before home condition.
 const CROSSWALK_PREVIEW: u32 = 26;
 const NO_CARE: u32 = 24;
@@ -179,7 +182,11 @@ impl World {
             (world.name, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
         let mut tracks = Tracks::default();
-        if version > ONE_TRACK {
+        if version > ONE_TRACK && version <= TWO_TRACKS {
+            let (saved, after): (TwoTracks, _) =
+                postcard::take_from_bytes(rest).map_err(garbled)?;
+            (tracks, rest) = (saved.into(), after);
+        } else if version > TWO_TRACKS {
             (tracks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
         let mut trucks = None;
@@ -234,6 +241,7 @@ impl World {
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world.roads.measure_mouths();
         world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
         world.validate_crosswalks().map_err(SaveError::Invalid)?;
         world.fit_shore();

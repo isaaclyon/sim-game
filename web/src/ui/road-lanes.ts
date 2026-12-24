@@ -1,6 +1,12 @@
 // A road drawn as its lanes, seen from above, for the roads board and the upgrade sign. Each
 // class is one entry here; a new road type adds its own strips.
-import { type Preset, RoadClass, StripKind } from '../protocol';
+import {
+  type Layout,
+  type Strip as LayoutStrip,
+  type Preset,
+  RoadClass,
+  StripKind,
+} from '../protocol';
 import { type Look, lookOf } from '../road-designs';
 import { h } from './dom';
 
@@ -34,10 +40,12 @@ const LANES: Record<Preset, Strip[]> = {
 
 const KINDS = ['car', 'own-bus', 'own-bike', 'bed', 'median', 'barrier'];
 
+type Cell = Pick<LayoutStrip, 'kind' | 'back' | 'width'>;
+
 /** A design's strips, as wide as they are on the ground, each lane with its arrow. */
-function designLanes({ strips, half, leftEdge, rightEdge }: Look): HTMLElement {
+function designLanes(strips: Cell[], walks: [number, number]): HTMLElement {
   const wide = (metres: number) => `flex: ${metres} 1 0`;
-  const walk = (edge: number) => h('i', { class: 'own-kerb', style: wide(edge - half) });
+  const walk = (metres: number) => h('i', { class: 'own-kerb', style: wide(metres) });
   const cells = strips.map((s, i) => {
     const before = strips[i - 1];
     const lane = s.kind <= StripKind.Bike;
@@ -47,21 +55,33 @@ function designLanes({ strips, half, leftEdge, rightEdge }: Look): HTMLElement {
     const back = way && s.back ? ' back' : '';
     return h('i', {
       class: `${KINDS[s.kind]}${line}${way}${back}`,
-      style: wide(s.left - s.right),
+      style: wide(s.width),
     });
   });
   return h(
     'span',
     { class: 'lanes own', 'aria-hidden': 'true' },
-    walk(leftEdge),
+    walk(walks[0]),
     ...cells,
-    walk(rightEdge),
+    walk(walks[1]),
   );
+}
+
+const lookLanes = ({ strips, half, leftEdge, rightEdge }: Look) =>
+  designLanes(
+    strips.map((s) => ({ ...s, width: s.left - s.right })),
+    [leftEdge - half, rightEdge - half],
+  );
+
+/** The same for a layout with sidewalks of its own that no road is built to. */
+export function layoutLanes({ strips }: Layout): HTMLElement {
+  const inner = strips.filter((s) => s.kind !== StripKind.Sidewalk);
+  return designLanes(inner, [strips[0].width, strips[strips.length - 1].width]);
 }
 
 export function roadLanes(roadClass: RoadClass, dirt = false): HTMLElement {
   const design = lookOf(roadClass);
-  if (design) return designLanes(design);
+  if (design) return lookLanes(design);
   const alley = roadClass === RoadClass.Alley ? ' alley' : '';
   return h(
     'span',

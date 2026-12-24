@@ -196,6 +196,8 @@ impl Junctions {
                 if !net.drives(lane) {
                     continue; // Nobody drives up to it.
                 }
+                // On the pavement, however wide the road.
+                let side = side.max(net.road_class(lane / 2).half_m());
                 let (x, y) = net.lane_point(lane, self.kerb(net, lane), side);
                 let state = match (
                     self.group[lane as usize] == self.phase[n],

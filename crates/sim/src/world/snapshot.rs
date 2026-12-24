@@ -78,6 +78,21 @@ impl World {
         }
     }
 
+    /// `[at a, at b]` per segment of `write_road_segments`: how far from its ends a junction where a
+    /// road wider than a main road meets others begins (`RoadNetwork::mouth`); 0 for none (ADR 0091).
+    pub fn write_road_mouths(&self, out: &mut Vec<f32>) {
+        let r = &self.roads;
+        out.clear();
+        for road in r.active_roads() {
+            let (a, b) = r.road_ends(road);
+            let at = |node, mouth| if r.is_wide_node(node) { mouth } else { 0.0 };
+            let first = out.len();
+            out.extend(r.shape(road).segments().flat_map(|_| [0.0; 2]));
+            out[first] = at(a, r.mouth_before(2 * road));
+            *out.last_mut().expect("a road has segments") = at(b, r.mouth(2 * road));
+        }
+    }
+
     /// Writes `[x, y]` per centreline sample of the bulldoze target, or nothing on a miss. A
     /// plant's, station's, pump's, tower's, building's or ruin's target is its closed outline,
     /// a line's its two ends; stations, plants, lines, pumps and towers, buildings and then
@@ -350,7 +365,10 @@ impl World {
             let driving = a.state[i] == AgentState::Driving;
             let track = if driving { a.on_track[i] } else { 0 };
             let next_track = if driving { a.next_track[i] } else { 0 };
-            mix(a.cleared[i] as u64 | (track as u64) << 1 | (next_track as u64) << 2);
+            // One bit each for the first two tracks, as when there were no more, then the rest.
+            let (at, to) = (u64::from(track), u64::from(next_track));
+            let further = (at >> 1) << 3 | (to >> 1) << 4;
+            mix(a.cleared[i] as u64 | (at & 1) << 1 | (to & 1) << 2 | further);
             mix(a.walk_end[i].to_bits() as u64);
         }
         self.hash_residents(&mut mix);

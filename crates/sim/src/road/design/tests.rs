@@ -138,13 +138,13 @@ fn roads_nobody_could_drive_are_refused_with_the_strip_at_fault() {
     for (strips, fault, at) in [
         ("", Fault::NoCars, None),
         ("K14 k14 t10", Fault::NoCars, None),
-        ("C40 C40 c40 c40", Fault::TooWide, None),
-        ("c30 c30 c30", Fault::TooManyLanes, Some(2)),
+        ("C40 C40 C40 C40 c40 c40 c40 c40", Fault::TooWide, None),
+        ("c30 c30 c30 c30 c30", Fault::TooManyLanes, Some(4)),
         ("c30 C30", Fault::Crossed, Some(1)),
         ("k14 C30 c30", Fault::Crossed, Some(1)),
         ("B30 c30", Fault::BusAlone, Some(0)),
         ("C30 b30 c30", Fault::BusAlone, Some(1)),
-        ("C30 c30 b30 c30", Fault::TooManyLanes, Some(3)),
+        ("C30 c30 c30 c30 b30 c30", Fault::TooManyLanes, Some(5)),
         ("C30 c30 k14 k14", Fault::TwoBikeLanes, Some(3)),
         ("C22 c30", Fault::StripWidth, Some(0)),
         ("C31 c30", Fault::StripWidth, Some(0)),
@@ -154,7 +154,11 @@ fn roads_nobody_could_drive_are_refused_with_the_strip_at_fault() {
         ("s20", Fault::WalkPlace, Some(0)),
         ("s20 s20", Fault::NoCars, None),
         ("s18 C30 c30 s20", Fault::StripWidth, Some(0)),
-        ("s20 C30 c30 s52", Fault::WalkTooWide, Some(3)),
+        (
+            "s20 C32 C32 C32 c32 c32 c32 s60",
+            Fault::WalkTooWide,
+            Some(7),
+        ),
     ] {
         assert_eq!(layout(false, strips).check(), Err((fault, at)), "{strips}");
     }
@@ -188,15 +192,31 @@ fn sidewalks_have_widths_of_their_own() {
     assert_eq!(price("s20 C28 c30 s44"), price("C28 c30") + 6.0);
 }
 
-/// Only a design with a main road's ground says so, and one too wide says by how much.
+/// A design says so when it takes more ground than a street, and one too wide says by how much.
 #[test]
 fn a_design_says_how_much_ground_it_takes() {
-    let wide = |s: &str| layout(false, s).notes() & (NOTE_WIDE | NOTE_WIDER);
+    let wide = |s: &str| layout(false, s).notes() & (NOTE_WIDE | NOTE_WIDER | NOTE_WIDEST);
     assert_eq!(wide("s20 C40 c40 s20"), 0);
     assert_eq!(wide("s20 C40 c40 s28"), NOTE_WIDER);
     assert_eq!(wide("s20 C40 c40 s40"), NOTE_WIDE);
     assert_eq!(wide("C40 c42"), NOTE_WIDE);
-    let l = layout(false, "s20 C40 c40 s60");
-    assert_eq!(l.check(), Err((Fault::WalkTooWide, Some(3))));
-    assert_eq!((l.beyond_m(3), l.beyond_m(0)), (2.0, 0.0));
+    assert_eq!(wide("s20 C40 c40 s42"), NOTE_WIDEST);
+    let l = layout(true, "s30 C40 C40 C40 c40 c40 c40 s40");
+    assert_eq!(l.check(), Err((Fault::WalkTooWide, Some(7))));
+    assert_eq!((l.beyond_m(7), l.beyond_m(0)), (1.0, 0.0));
+}
+
+/// Without sidewalks of their own, roads wider than a main road have 2 m beside their lanes, and
+/// those up to that keep the ground they had.
+#[test]
+fn wide_roads_reach_farther_and_the_ready_ones_can_be_built() {
+    let kerb = |s: &str| layout(true, s).design(0).section().kerb_m();
+    assert_eq!(kerb("C40 c40"), 6.0);
+    assert_eq!(kerb("C30 C30 c30 c30"), 8.0);
+    assert_eq!(kerb("C30 C30 C30 c30 c30 c30"), 11.0);
+    for (name, l) in Layout::ready() {
+        assert_eq!(l.check(), Ok(()), "{name}");
+        assert!(l.design(0).section().kerb_m() <= 15.0);
+    }
+    assert_eq!(Layout::ready()[0].1.design(0).section().kerb_m(), 13.6);
 }

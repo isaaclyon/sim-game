@@ -8,6 +8,12 @@ use crate::Sim;
 
 #[wasm_bindgen]
 impl Sim {
+    /// `[at a, at b]` per segment of `road_segments`; see `World::write_road_mouths`.
+    pub fn road_mouths(&mut self) -> Vec<f32> {
+        self.world.write_road_mouths(&mut self.buf);
+        self.buf.clone()
+    }
+
     /// A click `[x,y]` or a raw draft: which buildings would go, or why it cannot widen.
     pub fn road_clearance(&mut self, points: &[f32], class: u32) -> Vec<f32> {
         if let Some(class) = self.world.class_of(class) {

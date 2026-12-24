@@ -7,6 +7,7 @@ use crate::land::Land;
 use crate::road::{RoadClass, RoadId, RoadNetwork};
 use crate::snap;
 use crate::world::crosswalk::Crosswalks;
+use crate::world::short_blocks;
 use crate::world::sites::{Ground, Sites};
 use crate::zone::{Zone, ZoneGrid};
 
@@ -89,6 +90,7 @@ pub(super) fn cut(
                 }
                 if !crossings.clear_cut(&plan)
                     || !sites.under(&Ground::of(roads, &plan, class)).is_empty()
+                    || !short_blocks::of_plan(roads, &plan, class).is_empty()
                 {
                     continue;
                 }

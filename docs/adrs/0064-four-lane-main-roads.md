@@ -1,6 +1,7 @@
 # 0064. Main roads have two lanes each way
 
-- Status: Accepted
+- Status: Accepted; two tracks at most is superseded by
+  [0091](0091-avenues-and-junctions-that-fit.md)
 - Date: 2026-12-21
 - Extends: [0006](0006-agents-pathfinding-and-traffic-model.md),
   [0009](0009-intersection-rules.md) and [0017](0017-road-classes-and-main-road-routing.md)

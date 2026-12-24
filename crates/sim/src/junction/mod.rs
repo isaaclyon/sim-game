@@ -1,7 +1,7 @@
 //! Intersection rules (ADR 0009).
 //!
-//! A node where 3+ roads meet is a junction. A car stops at a stop line `JUNCTION_RADIUS` short
-//! of the node and asks the junction whether it may cross. Once cleared it drives through,
+//! A node where 3+ roads meet is a junction. A car stops at a stop line short
+//! of the node (`RoadNetwork::mouth`) and asks the junction whether it may cross. Once cleared it drives through,
 //! holding a time-limited reservation on its movement (in-lane → out-lane). Two movements
 //! conflict when they share an exit or their paths cross. Paths are chords across a circle
 //! around the node, so "do they cross" is an endpoint-interleaving test with no geometry.
@@ -30,11 +30,6 @@ pub use curve::{Along, Curve, Way};
 pub use track::TRACK_PATIENCE_S;
 pub use yielding::{Leg, StepOff};
 
-/// Distance from the node centre to the stop line, metres. Clamped on short lanes.
-pub const JUNCTION_RADIUS: f32 = 8.0;
-/// How much farther back the middle of a waiting car stops, so its nose is clear of the people
-/// crossing in front of it, metres. Shorter on roads too short for the full radius.
-pub const SETBACK: f32 = 3.8;
 /// Angular offset of a lane's end from its road's centreline on the junction circle, radians.
 /// Right-hand traffic: arriving lanes sit counter-clockwise of the road, leaving lanes clockwise.
 const LANE_ANGLE: f32 = 0.2;
@@ -118,9 +113,10 @@ pub struct Junctions {
     /// out-lane) on the junction circle; see `chord_start` and `chord_end`.
     chord_in: Vec<f32>,
     chord_out: Vec<f32>,
-    /// How far round the circle those of its tracks from 1 inward are. Derived, not saved.
+    /// How far round the circle those of its tracks from 1 inward are, where it arrives and where
+    /// it leaves. Derived, not saved.
     #[serde(skip)]
-    track_shift: Vec<[f32; MAX_TRACKS - 1]>,
+    track_shift: Vec<[[f32; MAX_TRACKS - 1]; 2]>,
     /// Where a front car that isn't cleared must stop: the lane end, or the stop line if the
     /// lane ends at a junction.
     pub stop: Vec<f32>,
@@ -169,24 +165,21 @@ fn wrap(a: f32) -> f32 {
     if a >= TAU { a - TAU } else { a }
 }
 
-fn radius(len: f32) -> f32 {
-    JUNCTION_RADIUS.min(len * 0.3)
-}
-
-fn setback(len: f32) -> f32 {
-    SETBACK * radius(len) / JUNCTION_RADIUS
-}
-
 fn ticks(secs: f32, dt: f32) -> u32 {
     (secs / dt).round().max(1.0) as u32
 }
 
 impl Junctions {
+    /// Whether roads changed since the last `sync`.
+    pub(crate) fn is_stale(&self, net: &RoadNetwork) -> bool {
+        self.seen_version != Some(net.version)
+    }
+
     /// Recomputes control, stop lines and signal groups if roads changed. Signal timing is kept
     /// for nodes whose signal layout didn't change; reservations are always kept.
     /// True if there was anything to do.
     pub fn sync(&mut self, net: &RoadNetwork) -> bool {
-        if self.seen_version == Some(net.version) {
+        if !self.is_stale(net) {
             return false;
         }
         self.seen_version = Some(net.version);
@@ -199,8 +192,10 @@ impl Junctions {
             .map(|l| net.lane_heading(l, 0.0))
             .collect();
         self.arrive = self.heading.iter().map(|&h| wrap(h + PI)).collect();
-        let side = |l: usize| {
-            if net.is_design(l as LaneId) {
+        let side = |l: usize, node: NodeId, mouth: f32| {
+            if net.is_wide_node(node) {
+                net.side(l as LaneId).track_m(0).atan2(mouth)
+            } else if net.is_design(l as LaneId) {
                 ANGLE_PER_M * net.side(l as LaneId).track_m(0)
             } else if net.lane_class(l as LaneId).is_main() {
                 OUTER_ANGLE
@@ -209,13 +204,13 @@ impl Junctions {
             }
         };
         self.chord_in = (self.arrive.iter().enumerate())
-            .map(|(l, &a)| wrap(a + side(l)))
+            .map(|(l, &a)| wrap(a + side(l, net.lane_to[l], net.mouth(l as LaneId))))
             .collect();
         self.chord_out = self
             .departure
             .iter()
             .enumerate()
-            .map(|(l, &h)| wrap(h - side(l)))
+            .map(|(l, &h)| wrap(h - side(l, net.lane_from[l], net.mouth_before(l as LaneId))))
             .collect();
         self.measure_tracks(net);
         let old_control = std::mem::take(&mut self.control);
@@ -288,10 +283,10 @@ impl Junctions {
     pub(crate) fn measure_stops(&mut self, net: &RoadNetwork) {
         self.stop = (0..net.lane_count())
             .map(|l| {
-                let len = net.lane_len[l];
+                let (len, lane) = (net.lane_len[l], l as LaneId);
                 match self.control.get(net.lane_to[l] as usize) {
                     None | Some(Control::None) => len,
-                    _ => len - radius(len) - setback(len),
+                    _ => len - net.mouth(lane) - net.setback(lane),
                 }
             })
             .collect();
@@ -299,8 +294,7 @@ impl Junctions {
 
     /// Where on `lane` a car starts its trip.
     pub fn start_of(&self, net: &RoadNetwork, lane: LaneId) -> f32 {
-        let len = net.lane_len[lane as usize];
-        radius(len) + setback(len)
+        net.mouth_before(lane) + net.setback(reverse(lane))
     }
 
     /// Where someone on foot or on a bike waits on `lane`: past the cars, at the crossing.
@@ -308,14 +302,13 @@ impl Junctions {
         let len = net.lane_len[lane as usize];
         match self.control[net.lane_to[lane as usize] as usize] {
             Control::None => len,
-            _ => len - radius(len),
+            _ => len - net.mouth(lane),
         }
     }
 
     /// Where on `lane` the way round its end begins.
     pub(crate) fn bend_from(&self, net: &RoadNetwork, lane: LaneId) -> f32 {
-        let len = net.lane_len[lane as usize];
-        len - radius(len)
+        net.lane_len[lane as usize] - net.mouth(lane)
     }
 
     /// Who goes first at `node`.

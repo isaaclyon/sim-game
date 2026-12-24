@@ -44,11 +44,12 @@ pub(super) fn make(
         .map(|&lane| lane / 2)
         .chain([road])
         .collect();
+    let wider = roads.road_class(road).wider_m();
     let ring = match zone {
         Zone::ResidentialLow => {
             let width = (lots.frontage[l] - 4.0).clamp(5.0, 14.0);
             // Vary front yards even when every house fits at the minimum setback.
-            let setback = 8.0 + rng.below(7) as f32;
+            let setback = wider + 8.0 + rng.below(7) as f32;
             // A house on a wide lot stands to one side of it, more often than not.
             let spare = ((lots.frontage[l] - width) / 2.0 - SIDE_YARD).clamp(0.0, MOST_ASIDE);
             let aside = spare * rng.range(-1.0, 1.0);
@@ -99,13 +100,13 @@ pub(super) fn make(
                 rng.range(32.0, 48.0)
             };
             let width = (frontage * rng.range(0.65, 0.85)).max(5.0);
-            let setback = ROAD_HALF_WIDTH + rng.range(4.0, 9.0);
+            let setback = wider + ROAD_HALF_WIDTH + rng.range(4.0, 9.0);
             // A pointed lot can be a yard, but must not turn into a wedge-shaped shed.
             road_box(&inset, front, facing, (width, depth), setback)
         }
         // Wall to wall along the street, with a yard behind the shops (ADR 0075).
         Zone::CommercialHigh => {
-            let depth = ROAD_HALF_WIDTH + STORE_DEPTH + rng.below(7) as f32;
+            let depth = wider + ROAD_HALF_WIDTH + STORE_DEPTH + rng.below(7) as f32;
             front_part(&clear, front, facing, depth)
         }
         Zone::Townhouse => super::row::house(clear, lots, lot, roads, &nearby, rng),

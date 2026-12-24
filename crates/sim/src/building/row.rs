@@ -63,15 +63,12 @@ pub(super) fn house(
     const FAR: f32 = 300.0;
     let l = lot as usize;
     let (road, half) = (lots.road[l], lots.frontage[l] / 2.0);
+    let setback = ROW_SETBACK + roads.road_class(road).wider_m();
     let along = roads.road_offset(road, (lots.front_x[l], lots.front_y[l]));
     let on = |side: f32, s: f32| roads.lane_point(road * 2, s, side);
-    let (right, left) = (on(ROW_SETBACK, along), on(-ROW_SETBACK, along));
+    let (right, left) = (on(setback, along), on(-setback, along));
     let toward = (right.0 - left.0) * lots.facing_x[l] + (right.1 - left.1) * lots.facing_y[l];
-    let side = if toward > 0.0 {
-        -ROW_SETBACK
-    } else {
-        ROW_SETBACK
-    };
+    let side = if toward > 0.0 { -setback } else { setback };
     let (a, b) = (on(side, along - half), on(side, along + half));
     let len = (b.0 - a.0).hypot(b.1 - a.1).max(1e-3);
     let e = ((b.0 - a.0) / len, (b.1 - a.1) / len);
@@ -107,7 +104,7 @@ pub(super) fn house(
         move |d: f32| (m.0 + sign * n.0 * d, m.1 + sign * n.1 * d)
     };
     let (start, end) = (across(along - half - SLACK), across(along + half + SLACK));
-    let far = ROW_SETBACK + ROW_DEPTH + 3.0;
+    let far = setback + ROW_DEPTH + 3.0;
     let (c, d) = (end(far), start(far));
     let mut stretch = poly::ring([start(0.0), end(0.0), c, d]);
     // Sides that cross behind the house, inside a tight bend, already meet at the lot's own.

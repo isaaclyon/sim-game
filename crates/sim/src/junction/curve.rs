@@ -8,7 +8,7 @@
 
 use std::f32::consts::{PI, TAU};
 
-use super::{Turn, radius};
+use super::Turn;
 use crate::road::{LaneId, RoadClass, RoadNetwork};
 use crate::traffic::Track;
 
@@ -145,7 +145,7 @@ impl Curve {
             return None;
         }
         let turn = Turn::between(h0, h1);
-        let (before, after) = (radius(lane_len), radius(net.lane_len[b.lane as usize]));
+        let (before, after) = (net.mouth(a.lane), net.mouth_before(b.lane));
         let from = lane_len - before;
         let p0 = net.lane_point(a.lane, from, a.side);
         let p3 = net.lane_point(b.lane, after, b.side);

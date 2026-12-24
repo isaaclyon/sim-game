@@ -1,6 +1,7 @@
 //! What kinds of road there are (ADR 0017, 0062, 0064, 0066, 0068, 0070, 0084).
 
 use super::design::Design;
+use super::section::WIDE_KERB;
 use serde::{Deserialize, Serialize};
 
 /// Street speed limit, m/s (50 km/h).
@@ -99,6 +100,16 @@ impl RoadClass {
     /// From a road's middle to the outer edge of its pavement, metres.
     pub fn kerb(self) -> f32 {
         self.section().kerb_m()
+    }
+
+    /// Whether it takes more ground than a main road, so that junctions are sized for it (ADR 0091).
+    pub(crate) fn is_broad(self) -> bool {
+        self.kerb() > f32::from(WIDE_KERB) / 100.0
+    }
+
+    /// How much farther from its middle than a main road's its pavement ends, metres.
+    pub(crate) fn wider_m(self) -> f32 {
+        (self.kerb() - f32::from(WIDE_KERB) / 100.0).max(0.0)
     }
 
     /// From a road's middle to the edge of its asphalt, metres.

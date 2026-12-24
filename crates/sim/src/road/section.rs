@@ -5,12 +5,18 @@
 use super::design::{Layout, Strip, StripKind};
 use super::{MAX_TRACKS, RoadClass};
 
-/// Up to this much room between the pavements, decimetres, a road takes a street's ground.
+/// Up to this much room between the pavements, decimetres, a road takes a street's ground, and
+/// up to this much a main road's.
 const NARROW_DM: u32 = 80;
+const USUAL_DM: u32 = 120;
 /// From a road's middle to the outer edge of its pavement, centimetres: a street's, and that of
 /// any wider road.
 const NARROW_KERB: i16 = 600;
 pub(super) const WIDE_KERB: i16 = 800;
+/// The farthest any road reaches from its middle, centimetres.
+pub(super) const MOST_KERB: i16 = 1500;
+/// A pavement beside lanes wider than a main road's, without a width of its own, centimetres.
+const PAVEMENT: i16 = 200;
 /// How far riders without a lane of their own keep from the edge of the outermost lane.
 const RIDER_ROOM: i16 = 50;
 /// And on a road with a bike lane inside it for one way, the riders going the other way.
@@ -245,8 +251,7 @@ impl Layout {
         self.strips.iter().map(lie).collect()
     }
 
-    /// Metres of pavement where no sidewalk has a width of its own; below zero if the lanes are
-    /// wider than any road.
+    /// Metres of pavement where no sidewalk has a width of its own.
     pub(crate) fn pavement_m(&self) -> f32 {
         let (half, kerb) = self.widths();
         metres(kerb - half)
@@ -259,6 +264,7 @@ impl Layout {
         let half = i16::try_from(width * 5).unwrap_or(i16::MAX);
         let kerb = match self.sidewalk(false).max(self.sidewalk(true)) {
             Some(walk) => half.saturating_add(walk).max(NARROW_KERB),
+            None if width > USUAL_DM => half.saturating_add(PAVEMENT),
             None if width > NARROW_DM => WIDE_KERB,
             None => NARROW_KERB,
         };

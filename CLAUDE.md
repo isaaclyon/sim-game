@@ -30,8 +30,8 @@ report a small bug than wait for a polished one.
   `World::state_hash` exists to check this.
 - Storage is struct-of-arrays (`Vec` per field). Keep it that way for anything with 10k+ entries.
 - Ids (`NodeId`, `LaneId`, `AgentId`) are indices and append-only.
-- A `LaneId` is one direction of a road: road `k` owns lanes `2k` and `2k + 1`. On a main road a
-  lane has two queues side by side, its numbered `Track`s, 0 at the kerb (ADR 0064, 0089); go through
+- A `LaneId` is one direction of a road: road `k` owns lanes `2k` and `2k + 1`. A
+  lane has up to four queues side by side, its numbered `Track`s, 0 at the kerb (ADR 0064, 0089, 0091); go through
   them with `Track::of`, and reach a lane's cars through `Traffic::queue(track)` or `Traffic::cars(lane)`, never
   `queues` alone.
 - `crates/sim-wasm` only converts types. Logic goes in `sim`.
@@ -50,7 +50,7 @@ report a small bug than wait for a polished one.
   middle to the edge of the asphalt and to the outer edges of both pavements, and each strip's left edge right of the
   middle. Sidewalk strips, one at each end or none, give the pavements widths of their own.
   The sim's `Section` (ADR 0089) is the one place that works widths and offsets out; never add them up on the page.
-  `presetDesigns` carries the presets' lanes, `sections` (without strips) and the strip widths. `quoteDesign` answers `designQuote`
+  `presetDesigns` carries the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
   (`fault`, `strip`, price, `Note` bits, `pavement`, `reach` and `beyond`: how far a road may go from its middle and by how much a sidewalk passes that), `saveDesign` answers `designSaved` with the class to draw with,
   `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
   `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `sidewalk30`, then `design0` as a road's class.
@@ -65,7 +65,9 @@ report a small bug than wait for a polished one.
   2 = alley, 3 = tree-lined street (ADR 0062), 4 = one-way street from a
   to b, 5 = one-way from b to a (only the sim picks 5; ADR 0066), 6 = pedestrian street, no cars (ADR 0068),
   7 = street with bike lanes (ADR 0070), 8 = main road with bus lanes (ADR 0077); curves emit multiple segments. Packed in road ID order, not indexed by road ID
-  (ADR 0015, 0017).
+  (ADR 0015, 0017). `roads` carries `mouths` too, `[at a, at b]` per segment: metres from that end's junction to where
+  people cross, 0 unless a road wider than a main road meets there (ADR 0091). Use `RoadNetwork::mouth` in the sim,
+  never a fixed junction radius.
 - The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
   on the left (islands are rings of their own), and `edges`, the map's `[x0, y0, x1, y1]`, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
   `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
@@ -87,7 +89,8 @@ report a small bug than wait for a polished one.
   already that class), plus `from` (its class now), `cost` (null when empty), `affordable` and the echoed revision.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
   count then `[n, x0, y0, …]` per building footprint, or the refusal code of a placed piece in the
-  way (-1 power, -2 water, -3 fire station, -4 school, -5 public space) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
+  way (-1 power, -2 water, -3 fire station, -4 school, -5 public space, -6 a block too short for its junctions,
+  ADR 0091) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
   refused the same way, and `World::sites` is the one list of pieces (ADR 0085). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
   `buildRoad`, `buildGrid`, `setRoadClass` and `deleteRoad` send an `id` and `shown`, the positive

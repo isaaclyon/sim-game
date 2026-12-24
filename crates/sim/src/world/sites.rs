@@ -15,9 +15,13 @@ const TOUCH: f32 = 0.05;
 /// Road ends this close, metres, are the same place.
 const SAME: f32 = 0.01;
 
-/// Every placed piece as a refusal code (`write_clearance`) and the ground it stands on.
+/// The code of a road left too short for its junctions (`short_blocks`).
+const SHORT: f32 = -6.0;
+
+/// Every placed piece as a refusal code (`write_clearance`) and the ground it stands on, and the
+/// ground of roads too short for their junctions, once nothing else is in the way.
 #[derive(Default)]
-pub(super) struct Sites(Vec<(i8, Footprint)>);
+pub(super) struct Sites(Vec<(i8, Footprint)>, Vec<Vec<Point>>);
 
 /// The ground roads take.
 #[derive(Default)]
@@ -39,18 +43,18 @@ impl World {
         all.extend(fire.active_stations().map(|s| (-3, fire.footprint(s))));
         all.extend(schools.active_schools().map(|s| (-4, schools.footprint(s))));
         all.extend(self.parks.ids().map(|p| (-5, self.parks.footprint(p))));
-        Sites(all)
+        Sites(all, Vec::new())
     }
 
     /// The pieces in the way of `plan` built as `class`; roads it only follows stand already.
-    pub(super) fn in_the_way(&self, plan: &Plan, class: RoadClass) -> Sites {
+    pub(super) fn pieces_under(&self, plan: &Plan, class: RoadClass) -> Sites {
         self.sites().under(&Ground::of(&self.roads, plan, class))
     }
 }
 
 impl Sites {
     pub(super) fn is_empty(&self) -> bool {
-        self.0.is_empty()
+        self.0.is_empty() && self.1.is_empty()
     }
 
     /// Whether a piece stands in block `b`.
@@ -69,13 +73,22 @@ impl Sites {
             ground.strips.iter().any(|ring| inside.hits_ring(ring))
                 || ground.corners.iter().any(|&(p, r)| inside.within(p, r))
         };
-        Sites(self.0.iter().copied().filter(|&(_, at)| hit(at)).collect())
+        let hit = self.0.iter().copied().filter(|&(_, at)| hit(at));
+        Sites(hit.collect(), Vec::new())
     }
 
     /// Those that `ground` does not overlap.
     pub(super) fn clear_of(mut self, ground: &Ground) -> Sites {
         let under = self.under(ground);
         self.0.retain(|site| !under.0.contains(site));
+        self
+    }
+
+    /// With the roads `short` finds, if no piece is in the way.
+    pub(super) fn or_short(mut self, short: impl FnOnce() -> Vec<Vec<Point>>) -> Sites {
+        if self.is_empty() {
+            self.1 = short();
+        }
         self
     }
 
@@ -89,7 +102,15 @@ impl Sites {
     }
 
     /// The first piece's code, then `[n, x0, y0, …]` per piece's footprint; nothing if empty.
+    /// Without pieces the same for the roads too short.
     pub(super) fn write(&self, out: &mut Vec<f32>) {
+        if self.0.is_empty() && !self.1.is_empty() {
+            out.push(SHORT);
+            for ring in &self.1 {
+                out.push(ring.len() as f32);
+                out.extend(ring.iter().flat_map(|p| [p.0, p.1]));
+            }
+        }
         out.extend(self.0.first().map(|&(code, _)| f32::from(code)));
         for (_, at) in &self.0 {
             let ring = at.ring();

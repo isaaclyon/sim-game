@@ -2,7 +2,7 @@
 
 use std::f32::consts::{FRAC_PI_4, PI};
 
-use super::{Control, Junctions, Light, Turn, Verdict, next_lane, radius, reverse, ticks, wrap};
+use super::{Control, Junctions, Light, Turn, Verdict, next_lane, reverse, ticks, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, NodeId, RoadNetwork};
 use crate::traffic::{SPACING, Track, Traffic};
@@ -268,7 +268,7 @@ impl Junctions {
     ) -> bool {
         let queue = traffic.queue(track);
         let len = net.lane_len[track.lane as usize];
-        let need = (1 + ahead) as f32 * SPACING + radius(len);
+        let need = (1 + ahead) as f32 * SPACING + net.mouth_before(track.lane);
         let Some(&last) = queue.back() else {
             return ahead == 0 || len >= need;
         };

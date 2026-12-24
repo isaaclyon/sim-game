@@ -2,7 +2,7 @@
 import { type Strip, StripKind } from '../protocol-designs.ts';
 import { divides } from '../road-designs.ts';
 import { STRIP_NAMES } from './design-edits.ts';
-import { h, tooltip } from './dom.ts';
+import { h, press, setTip, tooltip } from './dom.ts';
 
 /** Tooltips of the buttons that add a strip, by `StripKind`. */
 export const ADD_TIPS = [
@@ -13,6 +13,24 @@ export const ADD_TIPS = [
   'A low island. It changes only how the road looks.',
   'A concrete wall. It changes only how the road looks.',
 ];
+
+/** A road to start a design from. */
+export function startTile(
+  label: string,
+  lanes: HTMLElement,
+  own: boolean,
+  pressed: boolean,
+  start: () => void,
+): HTMLElement {
+  const b = h('button', { type: 'button', class: 'tile', 'aria-label': label }, lanes);
+  const tip = own
+    ? 'Yours. Changing it makes another; roads built to it stay.'
+    : 'Start again from its lanes.';
+  setTip(b, tooltip(label, tip));
+  press(b, pressed);
+  b.onclick = start;
+  return b;
+}
 
 /** The strip as a button, to scale, with the line that parts it from the lane before it. */
 export function stripButton(strips: Strip[], i: number): HTMLElement {

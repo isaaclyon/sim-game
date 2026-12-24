@@ -115,13 +115,19 @@ const pack = (main, hidden, strips) =>
 const sections = new Int16Array([550, 800, 800, 3, -550, -150, 250]);
 const presetSections = new Int16Array([400, 600, 600, 0]);
 
+// The ready-made roads are the sim's (`Sim.ready_designs`); one stands for them here.
+const ready = {
+  layouts: new Uint8Array([1, 0, 2, 0, 1, 32, 0, 0, 32]),
+  names: ['Test avenue'],
+};
+
 test('a design is composed, refused, saved and drawn, and stands on the road board', async () => {
   const t = await tools();
   const layouts = [pack(0, 0, street), ...Array(8).fill(new Uint8Array())];
   const widths = new Uint8Array([
     28, 30, 50, 28, 30, 40, 10, 14, 24, 10, 14, 40, 6, 10, 40, 4, 4, 10, 20, 20, 60,
   ]);
-  t.reply({ type: 'presetDesigns', layouts, widths, sections: presetSections });
+  t.reply({ type: 'presetDesigns', layouts, widths, sections: presetSections, ready });
   t.pressId('category-roads');
   t.pressId('design-road');
   const screen = t.elements['road-designer'];
@@ -175,6 +181,7 @@ test('starting again keeps a typed name, one step takes it back, and Enter in th
     layouts,
     widths: new Uint8Array(21).fill(30),
     sections: presetSections,
+    ready,
   });
   t.pressId('category-roads');
   t.pressId('design-road');
