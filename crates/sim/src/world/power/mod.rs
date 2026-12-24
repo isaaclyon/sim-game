@@ -104,7 +104,8 @@ impl World {
     /// Whether a plant, pump, tower or fire station at `at` is clear of roads, plants, pumps,
     /// towers and stations, and, when it must stand `beside_road`, within reach of one.
     pub(in crate::world) fn spot_fits(&self, at: Footprint, beside_road: bool) -> bool {
-        let near = |margin| near_road(&self.roads, at, margin, |_| true);
+        let net = &self.roads;
+        let near = |reach| near_road(net, at, |r| Some(reach + net.road_class(r).wider_m()));
         self.spot_free(at) && !near(ROAD_CLEARANCE) && (!beside_road || near(PLANT_REACH))
     }
 
@@ -112,8 +113,8 @@ impl World {
     /// stood beside the player's roads as they are, widened or gone since it was placed, so
     /// only alleys zoning cut since can be in its way.
     pub(in crate::world) fn spot_refits(&self, net: &RoadNetwork, at: Footprint) -> bool {
-        let alley = |r| net.road_class(r) == RoadClass::Alley;
-        self.spot_free(at) && !near_road(net, at, ROAD_CLEARANCE, alley)
+        let alley = |r| (net.road_class(r) == RoadClass::Alley).then_some(ROAD_CLEARANCE);
+        self.spot_free(at) && !near_road(net, at, alley)
     }
 
     /// Whether `at` is dry, on the map and clear of every other piece.
@@ -335,16 +336,13 @@ impl World {
     }
 }
 
-/// Whether a road of `net` that `counts` passes within `margin` of `at`.
-fn near_road(
-    net: &RoadNetwork,
-    at: Footprint,
-    margin: f32,
-    counts: impl Fn(RoadId) -> bool,
-) -> bool {
-    net.active_roads().filter(|&r| counts(r)).any(|road| {
-        net.shape(road)
-            .segments()
-            .any(|(_, a, _, b)| at.hits_segment(a, b, margin))
+/// Whether a road of `net` with a `margin` passes that near `at`.
+fn near_road(net: &RoadNetwork, at: Footprint, margin: impl Fn(RoadId) -> Option<f32>) -> bool {
+    net.active_roads().any(|road| {
+        margin(road).is_some_and(|margin| {
+            net.shape(road)
+                .segments()
+                .any(|(_, a, _, b)| at.hits_segment(a, b, margin))
+        })
     })
 }

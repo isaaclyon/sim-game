@@ -120,10 +120,14 @@ impl World {
         if let Some((lane, _)) = out {
             start.node = net.lane_to[lane as usize];
             start.came = lane;
-            // Nobody turns left out of a side lane, or round, over the lanes beside it.
-            start.closed = (net.out_lanes(start.node).iter().copied())
-                .filter(|&next| !(self.junctions).may_turn(net, Track::kerb(lane), next, false))
-                .collect();
+            // Nobody turns left out of a side lane, or round, over the lanes beside it. Where only one
+            // other road meets this one, all its lanes go on into that.
+            let exits = net.out_lanes(start.node);
+            let closed = |&next: &LaneId| match exits.len() {
+                2 => next == lane ^ 1,
+                _ => !(self.junctions).may_turn(net, Track::kerb(lane), next, false),
+            };
+            start.closed = exits.iter().copied().filter(closed).collect();
         }
         let to = into.map_or(to, |(lane, _)| net.lane_from[lane as usize]);
         let last = into.map(|(lane, _)| lane);
@@ -168,11 +172,23 @@ impl World {
                 continue;
             }
             let at = self.agents.walk_end[a];
-            let stops = (self.agents.path[a].last())
-                .is_some_and(|&lane| at > 0.0 && self.roads.has_side_lane(lane));
+            let stops = (self.agents.path[a].last()).is_some_and(|&lane| {
+                at > 0.0 && self.roads.has_side_lane(lane) && self.is_door_of(agent, (lane, at))
+            });
             self.agents.halt[a] = if stops { at } else { f32::INFINITY };
             self.watch_for_door(agent);
         }
+    }
+
+    /// Whether `door` is where `agent` is bound for. Before its road had side lanes, `walk_end` was left over
+    /// from an earlier walk.
+    fn is_door_of(&self, agent: AgentId, (lane, at): SideDoor) -> bool {
+        let c = self.agents.citizen[agent as usize];
+        let to = c.and_then(|c| self.citizens.destination[c as usize]);
+        to.is_none_or(|b| {
+            let near = |(l, m): SideDoor| l == lane && (m - at).abs() <= 2.0 * ON_CROSSWALK;
+            self.side_door(b).is_some_and(near)
+        })
     }
 
     /// Notes a car that drives onto the lane its door is on. One that a change of route brought there past
@@ -248,7 +264,11 @@ impl World {
     pub(super) fn join_at_door(&mut self, agent: AgentId, at: f32) -> bool {
         let a = agent as usize;
         let track = Track::kerb(self.agents.path[a][0]);
-        if self.traffic.join(track, at, agent, &mut self.agents) {
+        let crossings: Vec<f32> = (self.crosswalks.on(track.lane / 2))
+            .map(|cross| self.along(track.lane, cross))
+            .collect();
+        let clear = |pos: f32| crossings.iter().all(|c| (c - pos).abs() >= ON_CROSSWALK);
+        if self.traffic.join(track, at, agent, &mut self.agents, clear) {
             self.settle_entered(agent);
             return true;
         }

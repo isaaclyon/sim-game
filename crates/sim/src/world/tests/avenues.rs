@@ -343,3 +343,47 @@ fn avenues_come_and_go_under_full_traffic() {
     run(&mut w, 1_200.0);
     assert_eq!((finished(&w, &cars), w.totals.despawned_stuck), (400, 0));
 }
+
+/// Everything that stands beside a road also finds room beside an avenue, and is served from it.
+#[test]
+fn placed_pieces_stand_beside_an_avenue() {
+    let six = Layout::ready()[0].1.clone();
+    let mut net = RoadNetwork::default();
+    net.add_node(0.0, 0.0);
+    net.add_node(900.0, 0.0);
+    net.add_road(0, 1, RoadClass::Main);
+    let mut w = World::new(Config::default(), net, Rng::new(3));
+    w.apply(Command::UnlockAll);
+    w.apply(Command::DefineRoad { layout: six });
+    let class = w.class_of(CUSTOM_CODE).unwrap();
+    assert!(w.apply(Command::SetRoadClass {
+        x: 450.0,
+        y: 0.0,
+        class
+    }));
+    let y = -40.0;
+    let kinds = (ParkKind::Pocket, SchoolKind::Primary);
+    assert!(w.apply(Command::PlacePark {
+        kind: kinds.0,
+        x: 100.0,
+        y
+    }));
+    assert!(w.apply(Command::PlaceSchool {
+        kind: kinds.1,
+        x: 220.0,
+        y
+    }));
+    assert!(w.apply(Command::PlaceStation { x: 340.0, y }));
+    let gas = crate::power::PlantKind::Gas;
+    assert!(w.apply(Command::PlacePlant {
+        kind: gas,
+        x: 480.0,
+        y
+    }));
+    let pump = crate::water::WaterKind::Pump;
+    assert!(w.apply(Command::PlaceWater {
+        kind: pump,
+        x: 640.0,
+        y
+    }));
+}

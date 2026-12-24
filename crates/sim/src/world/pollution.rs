@@ -128,11 +128,13 @@ impl World {
 
     /// Share of the noise of `road` that reaches its lots: beside a side lane they are far from the main lanes.
     fn side_lane_noise(&self, road: u32) -> f32 {
-        let past = |lane| match self.roads.has_side_lane(lane) {
-            true => SIDE_LANE_NOISE,
-            false => 1.0,
-        };
-        (past(2 * road) + past(2 * road + 1)) / 2.0
+        let ways: [(f32, f32); 2] =
+            [2 * road, 2 * road + 1].map(|lane| match self.roads.has_side_lane(lane) {
+                true => (SIDE_LANE_NOISE, 1.0),
+                _ if self.roads.side(lane).tracks().is_empty() => (0.0, 0.0),
+                false => (1.0, 1.0),
+            });
+        (ways[0].0 + ways[1].0) / (ways[0].1 + ways[1].1).max(1.0)
     }
 
     /// The class of the road `lot` faces.

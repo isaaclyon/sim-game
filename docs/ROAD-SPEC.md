@@ -118,6 +118,10 @@ than on a four-lane main road where the same shops stand.
 - About one trip in fourteen from a door on a side lane starts at the junction as before, because it wants to go left or
   back at once and nothing leads round.
 - Lots beside a side lane get 60% of the road's noise. The number is a guess.
+- Roads from before this milestone with one car lane outside a barrier now have a side lane there, so cars stop on it and less gets
+  through. In a town built only of these with far too much traffic, 25 cars gave up in a day, where 5 was the limit before.
+- Found on the way and fixed: nothing could be placed beside a road wider than a main road (parks, schools, fire
+  stations, plants, pumps), and a power line drawn to one did not join it.
 
 ## Milestone 4: crossings in stages and bus stops inside the road (F8, F9)
 

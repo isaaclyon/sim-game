@@ -18,7 +18,8 @@ Cars leave the road at a junction, so a lane for the shops beside it had nothing
 - **A car that sets off there joins the lane at its door** when nobody behind has to brake hard. After eight seconds the next
   driver who can stop lets it in.
 - **The search runs between the far ends of the two doors' lanes**, counts the turns at both, and does not leave a side lane to the
-  left or round. If that finds no way, the trip starts or ends at the junction, as on other roads.
+  left or round. Where only one other road meets it, the side lane goes on into that one whichever way it bends. If the search
+  finds no way, the trip starts or ends at the junction, as on other roads.
 - **Drivers going straight on use the main tracks**, and the side lane only once they have waited ten seconds for room.
 - **A driver held twenty seconds because the side lane is full parks at the junction.** Nobody is stranded.
 - Side lanes run at a street's speed, and the lots beside one get 60% of the road's noise.

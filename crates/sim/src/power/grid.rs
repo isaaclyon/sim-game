@@ -52,9 +52,11 @@ pub fn derive(
         let (a, b) = roads.road_ends(road);
         sets.join(a as usize, b as usize);
     }
+    // A road wider than a main road reaches that much farther (ADR 0091).
+    let wider = |road| roads.road_class(road).wider_m();
     let road_near = |road, p: (f32, f32)| {
         let shape = roads.shape(road);
-        dist(shape.point(shape.nearest(p)), p) <= LINE_REACH
+        dist(shape.point(shape.nearest(p)), p) <= LINE_REACH + wider(road)
     };
     let placed = || {
         pieces
@@ -67,7 +69,7 @@ pub fn derive(
             let touches = roads
                 .shape(road)
                 .segments()
-                .any(|(_, a, _, b)| at.hits_segment(a, b, PLANT_REACH));
+                .any(|(_, a, _, b)| at.hits_segment(a, b, PLANT_REACH + wider(road)));
             if touches {
                 sets.join(nodes + p, roads.road_ends(road).0 as usize);
             }

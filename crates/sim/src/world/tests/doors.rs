@@ -225,3 +225,95 @@ fn cars_that_stop_at_shops_hold_up_nobody_in_the_main_lanes() {
         "{with} m/s against {without} and {main}"
     );
 }
+
+/// Where a boulevard only meets one other road, its side lane goes on into that one however it bends.
+#[test]
+fn a_side_lane_goes_on_round_a_corner() {
+    for (x, y, wide) in [
+        (-200.0, 200.0, true),
+        (-200.0, 200.0, false),
+        (200.0, 200.0, true),
+        (0.0, 400.0, false),
+    ] {
+        let mut net = RoadNetwork::default();
+        let nodes = [
+            (0.0, 0.0),
+            (0.0, 200.0),
+            (x, y),
+            (-200.0, 0.0),
+            (200.0, 0.0),
+        ]
+        .map(|(x, y)| net.add_node(x, y));
+        for (a, b) in [(0, 1), (1, 2), (0, 3), (0, 4)] {
+            assert!(net.add_road(nodes[a], nodes[b], RoadClass::Street));
+        }
+        let mut w = World::new(Config::default(), net, Rng::new(1));
+        w.treasury.balance = 1_000_000_000;
+        let class = boulevard(&mut w);
+        w.apply(Command::SetRoadClass {
+            x: 0.0,
+            y: 100.0,
+            class,
+        });
+        if wide {
+            w.apply(Command::SetRoadClass {
+                x: x / 2.0,
+                y: (200.0 + y) / 2.0,
+                class,
+            });
+        }
+        let lane = 0;
+        assert!(w.roads.has_side_lane(lane) && w.roads.lane_to[0] == nodes[1]);
+        let mut path = Vec::new();
+        let halt = w.find_drive(
+            1,
+            (nodes[0], nodes[2]),
+            [Some((lane, 60.0)), None],
+            &mut path,
+        );
+        assert_eq!(
+            (halt, path),
+            (Some(f32::INFINITY), vec![0, 2]),
+            "{x} {y} {wide}"
+        );
+    }
+}
+
+/// Only drivers bound for a side lane's door stop at one when the road they are on gets it.
+#[test]
+fn a_road_made_a_boulevard_stops_nobody_at_a_strangers_door() {
+    let mut w = cycling::town_of(1, |_| RoadClass::Street);
+    let class = boulevard(&mut w);
+    w.bikeless = true;
+    w.apply(Command::SpawnAgents { count: 400 });
+    run_for(&mut w, 30_000);
+    let mut bound = 0;
+    for _ in 0..8 {
+        run_for(&mut w, 2_500);
+        let bytes = w.save().unwrap();
+        let mut ends: Vec<u32> = (0..w.agents.len())
+            .filter(|&a| w.agents.state[a] == AgentState::Driving && w.agents.walk_end[a] > 0.0)
+            .filter_map(|a| w.agents.path[a].last().map(|l| l / 2))
+            .collect();
+        ends.sort_unstable();
+        ends.dedup();
+        for road in ends {
+            let mut w = World::load(&bytes).unwrap();
+            let (x, y) = w.roads.lane_point(2 * road, 60.0, 0.0);
+            w.apply(Command::SetRoadClass { x, y, class });
+            for a in 0..w.agents.len() {
+                let drives = w.agents.state[a] == AgentState::Driving && w.agents.walk_end[a] > 0.0;
+                let last = w.agents.path[a].last();
+                bound += u32::from(drives && last.is_some_and(|l| l / 2 == road));
+                let stops = drives && w.agents.halt[a].is_finite();
+                if let Some(c) = w.agents.citizen[a].filter(|_| stops) {
+                    let door = w.citizens.destination[c as usize].and_then(|b| w.side_door(b));
+                    let (lane, at) = door.expect("it stops at a door");
+                    assert_eq!(w.agents.path[a].last(), Some(&lane));
+                    assert!((w.agents.halt[a] - at).abs() < 13.0);
+                }
+            }
+        }
+    }
+    assert!(bound > 0, "{bound} drove to a road that changed");
+}

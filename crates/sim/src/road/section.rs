@@ -98,13 +98,13 @@ impl Side {
         &self.places[..self.count as usize]
     }
 
-    /// How many groups dividers part its tracks into; none where cars may not go.
     /// Whether its kerb group is one lane for cars, parted from the rest: a side lane (ADR 0093).
     pub fn has_side_lane(&self) -> bool {
         let lone = |t: &[Place]| t[0].kind == StripKind::Car && t[1].group > 0;
         self.count > 1 && lone(self.tracks())
     }
 
+    /// How many groups dividers part its tracks into; none where cars may not go.
     pub fn groups(&self) -> u8 {
         self.tracks().last().map_or(0, |t| t.group + 1)
     }

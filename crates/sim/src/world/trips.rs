@@ -179,6 +179,17 @@ impl World {
             let driver = crate::rng::mix(self.cfg.seed ^ ROUTE_TASTE_SALT, u64::from(agent));
             let halt = self.find_drive(driver, (from, to), doors, &mut path);
             let found = halt.is_some();
+            if !found
+                && from == to
+                && let Some(c) = self.agents.citizen[a]
+            {
+                // Next door at the same junction, with no way round from this side of the road.
+                self.agents.path_idx[a] = 0;
+                self.agents.path[a] = path;
+                self.totals.trips_completed += 1;
+                self.citizen_arrived(c);
+                continue;
+            }
             // How long the drive takes is known now: they may go another way after all.
             let route = found.then_some(&path[..]);
             let start =

@@ -5,8 +5,15 @@ use crate::agents::{AgentId, Agents};
 
 impl Traffic {
     /// Puts `agent` on `track`, standing `at` metres along it or up to two car lengths before that, behind whoever
-    /// is there. False if someone behind would have to brake hard for it.
-    pub fn join(&mut self, track: Track, at: f32, agent: AgentId, agents: &mut Agents) -> bool {
+    /// is there. False if that place is not `clear`, or someone behind would have to brake hard for it.
+    pub fn join(
+        &mut self,
+        track: Track,
+        at: f32,
+        agent: AgentId,
+        agents: &mut Agents,
+        clear: impl Fn(f32) -> bool,
+    ) -> bool {
         let queue = self.queue(track);
         let ahead = queue.partition_point(|&b| agents.pos[b as usize] > at - SPACING);
         let pos = match ahead {
@@ -18,7 +25,7 @@ impl Traffic {
             // One cleared to cross may not have anyone uncleared ahead of it.
             agents.cleared[b] || agents.pos[b] + SPACING + braking(speed) + speed > pos
         };
-        if queue.get(ahead).is_some_and(hinders) {
+        if pos < at && !clear(pos) || queue.get(ahead).is_some_and(hinders) {
             return false;
         }
         agents.put_on(track, pos, agent);
