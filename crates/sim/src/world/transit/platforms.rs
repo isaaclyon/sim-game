@@ -3,6 +3,7 @@
 
 use super::route;
 use super::{StopId, Transit};
+use crate::citizen::CitizenId;
 use crate::frontage::Frontage;
 use crate::geometry::{Point, dist};
 use crate::road::{LaneId, RoadId, RoadNetwork};
@@ -105,14 +106,19 @@ impl Transit {
         Some((lane, (inner + outer) / 2.0))
     }
 
-    /// Whether nobody else fits on the platform of stop `s`.
-    pub(in crate::world) fn is_full(&self, net: &RoadNetwork, s: StopId) -> bool {
-        let side = self
-            .platform_of(net, s)
-            .and_then(|l| net.side(l).platform());
-        side.is_some_and(|[inner, outer]| {
-            self.waiting[s as usize].len() as f32 >= (outer - inner) * PER_METRE
-        })
+    /// How many more people fit on the platform of stop `s`; None at the kerb.
+    pub(in crate::world) fn room_left(&self, net: &RoadNetwork, s: StopId) -> Option<usize> {
+        let lane = self.platform_of(net, s)?;
+        let [inner, outer] = net.side(lane).platform()?;
+        let room = ((outer - inner) * PER_METRE).ceil() as usize;
+        Some(room.saturating_sub(self.waiting[s as usize].len()))
+    }
+
+    /// `c`, on foot, waits for room at their stop from `now` on, if they did not before.
+    pub(in crate::world) fn starts_waiting(&mut self, c: CitizenId, now: u64) {
+        if let Some(Some(ride)) = self.rides.get_mut(c as usize) {
+            ride.since = ride.since.min(now);
+        }
     }
 }
 

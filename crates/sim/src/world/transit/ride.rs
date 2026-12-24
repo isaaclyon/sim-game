@@ -256,8 +256,14 @@ impl World {
             .filter(|&c| {
                 (self.transit.ride(c)).is_some_and(|r| r.since.saturating_add(limit) < now)
             })
+            .chain(self.held_too_long(limit))
             .collect();
         for c in fed_up {
+            if let Some(a) = self.citizens.agent[c as usize]
+                && self.agents.state[a as usize] == AgentState::Walking
+            {
+                self.walking.retain(|&w| w != a);
+            }
             self.transit.shun[c as usize] = now + self.days_to_ticks(SHUN_DAYS);
             self.retry_citizen_trip(c);
         }

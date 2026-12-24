@@ -42,6 +42,11 @@ impl Crossing {
         self.line.last().map_or(0.0, |l| l.1)
     }
 
+    /// The stage at the far end; there must be one.
+    pub fn last_stage(&self) -> Over {
+        self.stages[self.stages.len() - 1].2
+    }
+
     /// The stage someone `over` metres along is on.
     pub fn on(&self, over: f32) -> Option<Over> {
         let on = |&&(from, to, _): &&(f32, f32, Over)| over > from && over < to;

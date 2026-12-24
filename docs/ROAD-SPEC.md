@@ -112,8 +112,8 @@ A **side lane** is a kerb group with one lane for cars, parted from the main lan
 than on a four-lane main road where the same shops stand.
 
 **For the owner:**
-- Every visitor stops at the door. In a busy test town the main lanes pass the shops at 15.3 m/s, 16% faster than on a road just as wide
-  without side lanes, but only 8% faster than on a main road, where nobody stops at a door in the first place.
+- Every visitor stops at the door. In a busy test town the main lanes pass the shops at 15.6 m/s, just under 10% faster than on a main
+  road, where nobody stops at a door in the first place. A road just as wide without side lanes gets 14.9 m/s.
 - Counting the wait at the lights, a boulevard is slower than a main road: people take longer to cross it. Milestone 4 should help.
 - About one trip in fourteen from a door on a side lane starts at the junction as before, because it wants to go left or
   back at once and nothing leads round.
@@ -152,6 +152,8 @@ crossing, and a busway carries buses past a jam that holds up the same line at t
   their own yet; milestone 5 may give them one.
 - Two stops of one line, and of two lines, still may not stand right across the road from each other. On a busway they would look right
   there; the rule is older than the busway.
+- Bulldozing the only crossing near a platform leaves its stop, though nobody can reach it properly any more: people who get off there
+  walk over the lanes, and others do without that bus for a day. Nothing warns of it yet.
 - 32 people fit on each metre of a platform's width. The number is a guess, and no test town filled one by itself.
 
 ## Milestone 5: turn lanes (F10)

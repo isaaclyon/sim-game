@@ -3,6 +3,7 @@
 //! crosswalk, one stage at a time. On roads without, people walk as they always have
 //! (`walking.rs`), and only join these where they come to a road with islands.
 
+mod edits;
 mod over;
 mod plan;
 
@@ -12,7 +13,9 @@ use serde::{Deserialize, Serialize};
 
 use self::over::{Crossing, Over};
 use super::World;
-use crate::agents::{AgentId, AgentState};
+use super::transit::StopId;
+use crate::agents::AgentId;
+use crate::citizen::CitizenId;
 use crate::geometry::Point;
 use crate::junction::{Along, StepOff};
 use crate::rng::mix;
@@ -171,7 +174,7 @@ impl World {
         let next = stroll.over + step;
         let ahead = |&&(from, ..): &&(f32, f32, Over)| from >= stroll.over - 1e-3 && from < next;
         if let Some(&(from, _, over)) = way.stages.iter().find(ahead)
-            && !(self.finds_room(agent, stroll, over == way.stages[way.stages.len() - 1].2)
+            && !(self.finds_room(agent, stroll, over == way.last_stage())
                 && self.may_start(agent, stroll, over))
         {
             stroll.over = from;
@@ -233,18 +236,68 @@ impl World {
     }
 
     /// Someone bound for a full platform waits before the last stage of the way there.
-    fn finds_room(&self, agent: AgentId, stroll: &Stroll, last: bool) -> bool {
-        let a = agent as usize;
-        let index = self.agents.path_idx[a] as usize;
+    fn finds_room(&mut self, agent: AgentId, stroll: &Stroll, last: bool) -> bool {
+        if !last || !self.onto_island(agent, stroll) {
+            return true;
+        }
+        let Some(c) = self.agents.citizen[agent as usize] else {
+            return true;
+        };
+        let Some(stop) = self.transit.ride(c).map(|r| r.from) else {
+            return true;
+        };
+        let Some(room) = self.transit.room_left(&self.roads, stop) else {
+            return true;
+        };
+        // Those on their way over count too.
+        let coming = (self.strolls.iter())
+            .filter(|&(&other, s)| self.reaches_platform(other, s, stop))
+            .take(room)
+            .count();
+        if coming < room {
+            return true;
+        }
+        self.transit.starts_waiting(c, self.totals.tick);
+        false
+    }
+
+    /// Whether the road that `agent` is crossing, or comes to next, leads them onto an island.
+    fn onto_island(&self, agent: AgentId, stroll: &Stroll) -> bool {
+        let index = self.agents.path_idx[agent as usize] as usize;
         let to = match stroll.site(index) {
             Some(_) => stroll.spots[index][1],
             None => stroll.enters(index + 1),
         };
-        if !last || !matches!(to, Spot::Island(_)) {
-            return true;
+        matches!(to, Spot::Island(_))
+    }
+
+    /// Whether `agent` is on the last stage before the platform of `stop`, or walks along it.
+    fn reaches_platform(&self, agent: AgentId, stroll: &Stroll, stop: StopId) -> bool {
+        let a = agent as usize;
+        let bound = |c| (self.transit.ride(c)).is_some_and(|r| r.from == stop);
+        if !self.agents.citizen[a].is_some_and(bound) {
+            return false;
         }
-        let ride = self.agents.citizen[a].and_then(|c| self.transit.ride(c));
-        ride.is_none_or(|r| !self.transit.is_full(&self.roads, r.from))
+        if stroll.over < 0.0 {
+            let index = self.agents.path_idx[a] as usize;
+            return matches!(stroll.spot(index), Spot::Island(_));
+        }
+        self.onto_island(agent, stroll)
+            && (self.crossing(agent, stroll)).is_some_and(|way| {
+                !way.stages.is_empty() && way.on(stroll.over) == Some(way.last_stage())
+            })
+    }
+
+    /// Everyone walking who was held before a full platform and gave up at `limit` ticks.
+    pub(super) fn held_too_long(&self, limit: u64) -> Vec<CitizenId> {
+        let citizen = |&agent: &AgentId| self.agents.citizen[agent as usize];
+        let now = self.totals.tick;
+        // Nobody else on foot has begun to wait.
+        (self.strolls.keys().filter_map(citizen))
+            .filter(|&c| {
+                (self.transit.ride(c)).is_some_and(|r| r.since.saturating_add(limit) < now)
+            })
+            .collect()
     }
 
     /// Tells the lights who is out on a crossing, before they decide.
@@ -316,51 +369,6 @@ impl World {
         let right = spot.right_of(&self.roads, lane, agent) + v * room;
         let (x, y) = self.roads.lane_point(lane, pos, right);
         Some([x, y, self.roads.lane_heading(lane, pos) + turned])
-    }
-
-    /// After an edit: those whose way changed walk on as people do without a side.
-    pub(super) fn prune_strolls(&mut self) {
-        let mut strolls = std::mem::take(&mut self.strolls);
-        strolls.retain(|&agent, s| {
-            let a = agent as usize;
-            let path = &self.agents.path[a];
-            for site in &mut s.sites {
-                let Some(at) = self.crosswalks.place(site.on) else {
-                    return false;
-                };
-                let on_path = path.get(site.index as usize);
-                let Some(&lane) = on_path.filter(|&&l| l / 2 == at.0) else {
-                    return false;
-                };
-                site.at = self.along(lane, at.1);
-            }
-            let stands = |(i, s): (usize, &[Spot; 2])| {
-                let island = s.iter().any(|s| matches!(s, Spot::Island(_)));
-                !island || self.has_islands(path[i])
-            };
-            self.agents.state[a] == AgentState::Walking
-                && (s.spots.is_empty() || s.spots.len() == path.len())
-                && s.spots.iter().enumerate().all(stands)
-        });
-        self.strolls = strolls;
-    }
-
-    pub(super) fn valid_strolls(&self) -> bool {
-        self.strolls.iter().all(|(&agent, s)| {
-            let a = agent as usize;
-            let islands = s.spots.iter().flatten();
-            self.agents.state.get(a) == Some(&AgentState::Walking)
-                && s.over.is_finite()
-                && (s.spots.is_empty() || s.spots.len() == self.agents.path[a].len())
-                && islands
-                    .into_iter()
-                    .all(|s| !matches!(s, Spot::Island(m) if !m.is_finite()))
-                && s.sites.iter().all(|site| {
-                    site.at.is_finite()
-                        && (site.index as usize) < s.spots.len()
-                        && self.crosswalks.place(site.on).is_some()
-                })
-        })
     }
 
     pub(super) fn hash_strolls(&self, mix: &mut impl FnMut(u64)) {

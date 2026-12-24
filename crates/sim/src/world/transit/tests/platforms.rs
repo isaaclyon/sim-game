@@ -207,3 +207,73 @@ fn a_busway_takes_buses_past_a_jam_that_holds_up_those_at_the_kerb() {
         "{inside} calls against {kerb}"
     );
 }
+
+/// Whether someone walking along a road is on neither its sidewalks nor a platform.
+fn walks_on_a_lane(w: &World, agent: AgentId) -> bool {
+    let a = agent as usize;
+    let (lane, [x, y, _]) = (w.agents.lane[a], w.pose(agent));
+    let on = w.roads.lane_point(lane, w.agents.pos[a], 0.0);
+    let off = (x - on.0).hypot(y - on.1);
+    let platform = [lane, lane ^ 1].iter().any(|&l| {
+        let edges = w.roads.side(l).platform();
+        edges.is_some_and(|[inner, outer]| (inner..=outer).contains(&off))
+    });
+    off < w.roads.road_class(lane / 2).half_m() - 0.1 && !platform
+}
+
+#[test]
+fn nobody_walks_along_a_car_lane_once_the_platforms_are_gone() {
+    let mut w = busway_town();
+    let avenue = Layout::from_flat(
+        true,
+        [
+            [WALK, 0, 30],
+            [0, 1, 32],
+            [0, 1, 32],
+            [0, 1, 32],
+            [4, 0, 20],
+            [0, 0, 32],
+            [0, 0, 32],
+            [0, 0, 32],
+            [WALK, 0, 30],
+        ]
+        .as_flattened(),
+    );
+    let layout = avenue.unwrap();
+    assert!(w.apply(Command::DefineRoad { layout }));
+    let class = w.class_of(crate::road::CUSTOM_CODE + 2).unwrap();
+    for x in [60.0, 420.0, 780.0] {
+        for y in [116.0, 124.0] {
+            stop(&mut w, 0, x, y);
+        }
+    }
+    let on_platforms = |w: &World| {
+        let along = w.strolling_along().into_iter();
+        along
+            .filter(|&a| {
+                let [_, y, _] = w.pose(a);
+                (y - 120.0).abs() < 8.0
+            })
+            .count()
+    };
+    let mut seen = 0;
+    for _ in 0..40_000 {
+        w.citizens.owns_car.fill(false);
+        w.tick();
+        seen = on_platforms(&w);
+        if seen > 2 {
+            break;
+        }
+    }
+    assert!(seen > 2, "{seen} on platforms at once");
+    for x in (60..960).step_by(120) {
+        let (x, y) = (x as f32, 120.0);
+        assert!(w.apply(Command::SetRoadClass { x, y, class }));
+    }
+    for _ in 0..1_200 {
+        for agent in w.strolling_along() {
+            assert!(!walks_on_a_lane(&w, agent), "{:?}", w.pose(agent));
+        }
+        w.tick();
+    }
+}

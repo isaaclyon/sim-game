@@ -20,6 +20,10 @@ pub(in crate::world) struct Light {
     elapsed: Option<f32>,
 }
 impl Light {
+    #[cfg(test)]
+    pub(super) fn spoil(&mut self) {
+        self.age = f32::NAN;
+    }
     pub(super) fn valid(&self) -> bool {
         let seconds = |s: f32| s.is_finite() && s >= 0.;
         seconds(self.age)

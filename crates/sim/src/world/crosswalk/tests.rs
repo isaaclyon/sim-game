@@ -427,3 +427,22 @@ fn use_both_sides_for_a_school_park_and_bus_stops_and_bound_the_extra_walk() {
     w.plan_sides(id, from, to, Some(1), None);
     assert!(!w.crosswalks.walks.contains_key(&id));
 }
+
+#[test]
+fn a_save_with_a_bad_light_on_a_later_stage_is_refused() {
+    let mut w = road(RoadClass::Street);
+    w.apply(Command::UnlockAll);
+    let strips = [[0, 1, 32], [4, 0, 20], [0, 0, 32]];
+    let layout = crate::road::Layout::from_flat(false, strips.as_flattened()).unwrap();
+    assert!(w.apply(Command::DefineRoad { layout }));
+    let class = w.class_of(crate::road::CUSTOM_CODE).unwrap();
+    assert!(w.apply(Command::SetRoadClass {
+        x: 90.,
+        y: 0.,
+        class
+    }));
+    assert!(w.apply(add(90.)));
+    assert!(World::load(&w.save().unwrap()).is_ok());
+    w.crosswalks.sites[0].more[0].spoil();
+    assert!(World::load(&w.save().unwrap()).is_err());
+}

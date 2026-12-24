@@ -80,6 +80,8 @@ impl World {
         }
         let known = |s: &Site| self.roads.is_road_active(s.road);
         crate::check::ensure(self.crosswalks.sites.iter().all(known), "crosswalk roads")?;
+        let lit = |s: &Site| s.lights().all(Light::valid);
+        crate::check::ensure(self.crosswalks.sites.iter().all(lit), "crosswalk lights")?;
         self.fit_stage_lights();
         Ok(())
     }
