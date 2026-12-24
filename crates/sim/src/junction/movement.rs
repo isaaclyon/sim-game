@@ -21,7 +21,7 @@ const MOVING: f32 = 3.0;
 
 impl Turn {
     /// From a road arriving with one heading to one leaving with another, radians.
-    pub(super) fn between(arriving: f32, leaving: f32) -> Self {
+    pub(crate) fn between(arriving: f32, leaving: f32) -> Self {
         let t = wrap(leaving - arriving + PI) - PI;
         if t.abs() < FRAC_PI_4 {
             Self::Straight
@@ -144,7 +144,7 @@ impl Junctions {
         let turn = self.turn(lane, next);
         let light = self.light(node, lane, turn);
         // Right on red is for the kerb side only.
-        if light == Light::Red && (turn != Turn::Right || from.index > 0) {
+        if light == Light::Red && (turn != Turn::Right || !net.is_kerbside(lane, from.index)) {
             return Verdict::Red;
         }
         if light == Light::Green && self.turns_over(net, from, next, agents.kerb[agent as usize]) {
@@ -276,11 +276,18 @@ impl Junctions {
             return ahead == 0 || len >= need;
         };
         let last = last as usize;
-        // A queue behind a wide junction starts farther back.
+        // A queue behind a wide junction starts farther back, and one for a turn lane where that
+        // begins: cars already past it take no room here.
+        let bay = net.bay_beside(track);
+        let (end, cars) = if bay.is_finite() {
+            let before = |&&b: &&AgentId| agents.pos[b as usize] < bay;
+            (bay, queue.iter().rev().take_while(before).count())
+        } else {
+            (len - net.wider_room(track.lane), queue.len())
+        };
         agents.pos[last] >= need
             || (agents.speed[last] >= MOVING
-                && len - net.wider_room(track.lane) - (queue.len() + ahead) as f32 * SPACING
-                    >= need + SPACING)
+                && end - (cars + ahead) as f32 * SPACING >= need + SPACING)
     }
 }
 

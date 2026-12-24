@@ -48,14 +48,24 @@ impl Track {
         Self::new(lane, 0)
     }
 
-    /// Track `index` of `lane`, or its innermost if the road has lost that one since.
+    /// The same for a car that is on it, maybe in a turn lane.
+    pub(crate) fn there(net: &RoadNetwork, lane: LaneId, index: u8) -> Self {
+        if index < net.queues(lane) {
+            Self::new(lane, index)
+        } else {
+            Self::within(net, lane, index)
+        }
+    }
+
+    /// Track `index` of `lane` for a car driving onto it, or its innermost if the road has lost
+    /// that one since.
     pub fn within(net: &RoadNetwork, lane: LaneId, index: u8) -> Self {
         Self::new(lane, index.min(net.tracks(lane) - 1))
     }
 
-    /// The tracks of `lane`, from the kerb inward.
+    /// Every queue of `lane`: its tracks from the kerb inward, then its turn lanes (ADR 0095).
     pub fn of(net: &RoadNetwork, lane: LaneId) -> impl ExactSizeIterator<Item = Self> + use<> {
-        (0..net.tracks(lane)).map(move |index| Self::new(lane, index))
+        (0..net.queues(lane)).map(move |index| Self::new(lane, index))
     }
 
     /// The tracks of `lane` that a car may drive onto or, if `kerb`, a bus or fire truck: on a
@@ -204,13 +214,22 @@ impl Traffic {
         for (k, queues) in self.more.iter().enumerate() {
             for (lane, queue) in queues.iter().enumerate() {
                 let track = Track::new(lane as LaneId, k as u8 + 1);
-                if !queue.is_empty() && track.index >= net.tracks(track.lane) {
+                if track.index < net.tracks(track.lane) {
+                    continue;
+                }
+                // A turn lane may begin elsewhere now, or be on the other side.
+                let from = net.bay_from(track.lane);
+                let there = |&a: &AgentId| agents.pos[a as usize] >= from;
+                if track.index >= net.queues(track.lane) || !queue.iter().all(there) {
                     lost.push(track);
                 }
             }
         }
         for track in lost {
             let cars = std::mem::take(self.queue_mut(track));
+            if cars.is_empty() {
+                continue;
+            }
             let left = Track::within(net, track.lane, track.index);
             for &agent in &cars {
                 agents.on_track[agent as usize] = left.index;
@@ -325,7 +344,7 @@ fn last_lane(agents: &Agents, a: usize) -> bool {
 }
 
 /// Distance a car needs to stop from `speed`, metres.
-fn braking(speed: f32) -> f32 {
+pub(crate) fn braking(speed: f32) -> f32 {
     speed * speed / (2.0 * BRAKE)
 }
 

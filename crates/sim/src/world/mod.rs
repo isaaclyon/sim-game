@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 mod advice;
+mod bays;
 mod budget;
 mod clearance;
 mod closure;

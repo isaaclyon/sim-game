@@ -211,7 +211,7 @@ impl Round {
                 if !meets && w.is_walled(lane) {
                     return f32::INFINITY; // Nobody stops for them there.
                 }
-                let stages = w.stages(lane);
+                let stages = w.stages_at_start(lane);
                 let on = |s: &&Stage| s.lo.max(-y.max(z)) < s.hi.min(-y.min(z)) - 0.1;
                 (y - z).abs() + WAIT_M * stages.iter().filter(on).count() as f32
             })
@@ -255,7 +255,7 @@ impl Round {
                 continue;
             }
             let arm = self.arms[k].out;
-            let stages = w.stages(arm);
+            let stages = w.stages_at_start(arm);
             let ends = [y, z].map(|y| (self.point(w, k, y), -y));
             c.straight(&stages, ends[0], ends[1], |i| {
                 Over::Arm(Reach {

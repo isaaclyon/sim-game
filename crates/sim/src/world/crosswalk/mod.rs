@@ -15,6 +15,8 @@ const UPKEEP: i64 = 1;
 /// A stopped vehicle at a junction and room clear of the stripes, behind its stop line. Twenty-three
 /// metres from the middle of all but the widest junctions.
 const END: f32 = 23. - JUNCTION_RADIUS - SETBACK;
+/// Beyond a turn lane, where cars wait for room in it.
+const BAY_CLEAR: f32 = 4.;
 const GAP: f32 = 30.;
 const STOP: f32 = 16.;
 
@@ -95,7 +97,8 @@ impl Crosswalks {
 fn has_room(net: &RoadNetwork, road: RoadId, at: f32) -> bool {
     let lane = 2 * road;
     let ends = [(lane + 1, at), (lane, net.lane_len[lane as usize] - at)];
-    (ends.iter()).all(|&(l, away)| away >= net.junction_room(l) + END)
+    (ends.iter())
+        .all(|&(l, away)| away >= (net.junction_room(l) + END).max(net.end_room(l) + BAY_CLEAR))
 }
 
 impl World {

@@ -10,6 +10,7 @@ use std::collections::BTreeSet;
 use crate::geometry::{Point, Shape};
 use crate::rng::Rng;
 
+mod bays;
 mod check;
 mod class;
 pub mod design;
@@ -21,17 +22,22 @@ mod reach;
 mod ready;
 mod section;
 
+pub use bays::BAY_TAPER;
 pub use class::{ALLEY_SPEED, CUSTOM_CODE, MAIN_SPEED, RoadClass, STREET_SPEED};
 use class::{OVERSHOOT, SLOWEST_ENTRY};
-pub use design::{Design, Layout, Strip, StripKind};
+pub use design::{
+    BAY_BACK, BAY_ON, Design, Layout, Strip, StripKind, TURN_LEFT, TURN_ON, TURN_RIGHT,
+};
 pub use mouth::{JUNCTION_RADIUS, SETBACK};
 pub use platform::{Stage, WayOver};
 pub use section::{Section, Side};
 
 pub type NodeId = u32;
 pub type LaneId = u32;
-/// The most tracks a lane can have: lanes for cars and buses side by side, one way (ADR 0089).
-pub(crate) const MAX_TRACKS: usize = 4;
+/// The most lanes for cars and buses side by side, one way (ADR 0089).
+pub(crate) const MAX_LANES: usize = 4;
+/// The most tracks of a `LaneId`: those, and a turn lane on either side (ADR 0095).
+pub(crate) const MAX_TRACKS: usize = MAX_LANES + 2;
 /// Index of a two-way road; it owns lanes `2k` and `2k + 1`.
 pub type RoadId = u32;
 
@@ -65,6 +71,11 @@ pub struct RoadNetwork {
     mouth: Vec<f32>,
     #[serde(skip)]
     mouth_wanted: Vec<f32>,
+    /// Per lane, how far along it its turn lanes begin, and which lanes have any (`bays`).
+    #[serde(skip)]
+    bay_from: Vec<f32>,
+    #[serde(skip)]
+    bay_lanes: Vec<LaneId>,
     adjacency_dirty: bool,
     /// Bumped on every topology change so the renderer knows when to re-upload roads.
     pub version: u32,

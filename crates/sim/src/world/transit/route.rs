@@ -198,7 +198,15 @@ pub(super) fn stand(
     let f = frontage(net, p, reach)?;
     let lane = f.road * 2;
     let len = net.lane_len[lane as usize];
-    let clear = |lane| net.junction_room(lane) + END_CLEAR;
+    let clear = |lane| {
+        // A turn lane on the right lies between the kerb and the lane buses stop in.
+        let taken = if net.bays(lane)[1].is_some() {
+            net.end_room(lane)
+        } else {
+            net.junction_room(lane)
+        };
+        taken + END_CLEAR
+    };
     let (start, end) = (clear(lane + 1), clear(lane));
     if len < start + end + 1.0 || !(net.drives(lane) || net.drives(lane + 1)) {
         return None;

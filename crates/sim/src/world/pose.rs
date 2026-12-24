@@ -157,7 +157,9 @@ impl World {
         let (path, idx) = (&agents.path[a], agents.path_idx[a] as usize);
         let here = self.along_track(agent, lane, agents.on_track[a]);
         if pos > turn.from {
-            let next = self.along_track(agent, path[idx + 1], agents.next_track[a]);
+            // Nobody drives onto a road in a turn lane.
+            let onto = Track::within(roads, path[idx + 1], agents.next_track[a]).index;
+            let next = self.along_track(agent, path[idx + 1], onto);
             if let Some(pose) = self.changing_track(here, next, pos, false) {
                 return pose;
             }
@@ -191,7 +193,25 @@ impl World {
             }
             return self.beside_lane(on.lane, on.side, at);
         }
+        if agents.on_track[a] >= roads.tracks(lane) && agents.state[a] == AgentState::Driving {
+            return self.entering_bay(lane, here.side, agents.on_track[a], pos);
+        }
         self.beside_lane(lane, here.side, pos.max(0.0))
+    }
+
+    /// The same for a car in turn lane `track`, `side` metres right of the middle, which it eases
+    /// into from the track beside it.
+    fn entering_bay(&self, lane: LaneId, side: f32, track: u8, pos: f32) -> [f32; 3] {
+        let beside = if self.roads.bays(lane)[1] == Some(track) {
+            0
+        } else {
+            self.roads.tracks(lane) - 1
+        };
+        let from = self.roads.side(lane).track_m(beside);
+        let at = |pos: f32| from + (side - from) * self.into_bay(lane, pos);
+        let [x, y, heading] = self.beside_lane(lane, at(pos), pos);
+        // To the left as it goes over to there.
+        [x, y, heading - (at(pos + 0.5) - at(pos - 0.5)).atan()]
     }
 
     /// `[x, y, heading]` at `pos` along `lane`, `side` metres right of the centreline.
@@ -241,7 +261,7 @@ impl World {
         if self.agents.state[agent as usize] == AgentState::Walking {
             return self.beside(agent, lane);
         }
-        Along::driving(&self.roads, Track::within(&self.roads, lane, track))
+        Along::driving(&self.roads, Track::there(&self.roads, lane, track))
     }
 }
 

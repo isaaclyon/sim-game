@@ -132,7 +132,7 @@ impl World {
                 let track = Track::new(lane, index);
                 let queue = self.traffic.queue(track);
                 ensure(
-                    index == 0 || queue.is_empty() || index < self.roads.tracks(lane),
+                    index == 0 || queue.is_empty() || index < self.roads.side(lane).queues(),
                     "inner tracks",
                 )?;
                 for &agent in queue {

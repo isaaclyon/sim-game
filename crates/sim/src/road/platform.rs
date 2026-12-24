@@ -79,6 +79,28 @@ impl Layout {
             .find(|&i| self.strips[i].kind == StripKind::Platform && !serves.contains(&Some(i)))
     }
 
+    /// `way_over` where the road ends at a junction with turn lanes, per way that they are for: one
+    /// on the left, one on the right, both.
+    pub(crate) fn mouths_over(&self) -> [[WayOver; 3]; 2] {
+        [false, true].map(|back| {
+            let lanes = self.section().sides[usize::from(back)].tracks().len();
+            [[true, false], [false, true], [true; 2]].map(|bays| {
+                let there = self.bay_strips(back).map(|s| s.is_some());
+                let bays = [bays[0] && there[0], bays[1] && there[1]];
+                let mut over = self.at_mouth(back, bays).way_over();
+                if bays[1] {
+                    // The outermost lane there, but numbered last.
+                    let last = lanes + usize::from(bays[0]);
+                    for s in &mut over.stages {
+                        let t = &mut s.tracks[usize::from(back)];
+                        *t = *t >> 1 | (*t & 1) << last;
+                    }
+                }
+                over
+            })
+        })
+    }
+
     /// Of a layout that `check` passes, which must not run against the road.
     pub(crate) fn way_over(&self) -> WayOver {
         let section = self.section();

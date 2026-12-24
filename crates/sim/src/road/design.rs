@@ -6,41 +6,43 @@
 //! travels inside `RoadClass::Custom`, so nothing reads strips while cars move.
 
 use super::section::{MOST_KERB, Place, Section, Side, WIDE_KERB};
-use super::{MAX_TRACKS, RoadClass};
+use super::{MAX_LANES, RoadClass};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 /// The most strips a layout can have.
 pub const MAX_STRIPS: usize = 24;
 
 /// Cars go one way only.
-pub const NOTE_ONE_WAY: u16 = 1;
+pub const NOTE_ONE_WAY: u32 = 1;
 /// It needs as much ground as a main road: buildings beside a street it replaces may have to go.
-pub const NOTE_WIDE: u16 = 2;
+pub const NOTE_WIDE: u32 = 2;
 /// Something stands between its lanes: people cross only at junctions and crosswalks (ADR 0094).
-pub const NOTE_WALLED: u16 = 4;
-pub const NOTE_TREES: u16 = 8;
-pub const NOTE_BUSES: u16 = 16;
-pub const NOTE_BIKES_ONE_SIDE: u16 = 32;
+pub const NOTE_WALLED: u32 = 4;
+pub const NOTE_TREES: u32 = 8;
+pub const NOTE_BUSES: u32 = 16;
+pub const NOTE_BIKES_ONE_SIDE: u32 = 32;
 /// One lane for cars some way, where all wait behind one that turns.
-pub const NOTE_SINGLE_FILE: u16 = 64;
+pub const NOTE_SINGLE_FILE: u32 = 64;
 /// A bike lane has lanes for cars or buses outside it, which cross it at junctions.
-pub const NOTE_BIKES_INSIDE: u16 = 256;
+pub const NOTE_BIKES_INSIDE: u32 = 256;
 /// It needs more ground than a street, but less than a main road.
-pub const NOTE_WIDER: u16 = 512;
+pub const NOTE_WIDER: u32 = 512;
 /// It needs more ground than a main road.
-pub const NOTE_WIDEST: u16 = 1024;
+pub const NOTE_WIDEST: u32 = 1024;
 /// The sides differ, so the way it is drawn matters.
-pub const NOTE_UNEVEN: u16 = 128;
+pub const NOTE_UNEVEN: u32 = 128;
 /// A divider parts lanes that go the same way, and each group has turns of its own (ADR 0092).
-pub const NOTE_PARTED: u16 = 2048;
+pub const NOTE_PARTED: u32 = 2048;
 /// Where it parts a bus lane from the others, cars turn right over that.
-pub const NOTE_RIGHT_OVER_BUSES: u16 = 4096;
+pub const NOTE_RIGHT_OVER_BUSES: u32 = 4096;
 /// A lane at the kerb beside a divider, where cars stop at the door (ADR 0093).
-pub const NOTE_SIDE_LANES: u16 = 8192;
+pub const NOTE_SIDE_LANES: u32 = 8192;
 /// Buses stop at platforms inside the road, which people reach over a crossing (ADR 0094).
-pub const NOTE_PLATFORMS: u16 = 16384;
+pub const NOTE_PLATFORMS: u32 = 16384;
 /// People cross it in stages, and wait on an island between them.
-pub const NOTE_STAGES: u16 = 32768;
+pub const NOTE_STAGES: u32 = 32768;
+/// A lane for turning at junctions with room for one (ADR 0095).
+pub const NOTE_TURN_LANES: u32 = 65536;
 
 /// What a strip of road is for. Vehicles never cross a divider (ADR 0092); trees also keep their
 /// noise down and lift the land beside them (ADR 0062).
@@ -98,11 +100,43 @@ impl StripKind {
 
 /// One strip. `back` strips carry traffic towards the road's start; dividers ignore it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "(StripKind, u8, u8)", into = "(StripKind, u8, u8)")]
 pub struct Strip {
     pub kind: StripKind,
     pub back: bool,
     /// Decimetres.
     pub width: u8,
+    /// On a lane for cars the turns allowed from it as `TURN_*` bits, 0 for the usual ones. On a
+    /// median or trees `BAY_*` bits: the ways it gives a turn lane to near junctions (ADR 0095).
+    pub turns: u8,
+}
+
+impl Strip {
+    /// Which way it runs and its turns in one byte, as saves and the page have it.
+    pub fn packed(&self) -> u8 {
+        u8::from(self.back) | self.turns << 1
+    }
+
+    pub fn unpacked(kind: StripKind, packed: u8, width: u8) -> Self {
+        Self {
+            kind,
+            back: packed & 1 != 0,
+            width,
+            turns: packed >> 1,
+        }
+    }
+}
+
+impl From<(StripKind, u8, u8)> for Strip {
+    fn from((kind, packed, width): (StripKind, u8, u8)) -> Self {
+        Self::unpacked(kind, packed, width)
+    }
+}
+
+impl From<Strip> for (StripKind, u8, u8) {
+    fn from(s: Strip) -> Self {
+        (s.kind, s.packed(), s.width)
+    }
 }
 
 /// What lies between a road's pavements, left to right along it, and whether it behaves as a
@@ -143,6 +177,10 @@ pub enum Fault {
     WalkPlace = 14,
     /// A platform that is not between the innermost lane, for buses, and the other lanes its way.
     PlatformPlace = 15,
+    /// A turn lane where the strip is too narrow, or not beside the lane cars would come from.
+    TurnLanePlace = 16,
+    /// Arrows that would send cars across each other, or leave a turn to no lane.
+    Arrows = 17,
 }
 
 /// What a layout means, from its strips alone.
@@ -182,15 +220,11 @@ impl<'de> Deserialize<'de> for Design {
 }
 
 impl Layout {
-    /// Reads `[kind, back, width]` per strip; None if that is not what they are.
+    /// Reads `[kind, Strip::packed, width]` per strip; None if that is not what they are.
     pub fn from_flat(main: bool, flat: &[u8]) -> Option<Self> {
         let (strips, rest) = flat.as_chunks::<3>();
         let strip = |&[kind, back, width]: &[u8; 3]| {
-            Some(Strip {
-                kind: StripKind::from_u8(kind)?,
-                back: back != 0,
-                width,
-            })
+            Some(Strip::unpacked(StripKind::from_u8(kind)?, back, width))
         };
         let strips = strips.iter().map(strip).collect::<Option<_>>()?;
         rest.is_empty().then_some(Self { main, strips })
@@ -216,7 +250,7 @@ impl Layout {
     }
 
     /// What a player should know before building a road that `check` passes: `NOTE_*` bits.
-    pub fn notes(&self) -> u16 {
+    pub fn notes(&self) -> u32 {
         let f = self.facts();
         let has = |kind| self.strips.iter().any(|s| s.kind == kind);
         let sides = f.section.sides;
@@ -245,6 +279,7 @@ impl Layout {
             (sides.iter().any(|s| cars(s) == 1), NOTE_SINGLE_FILE),
             (!f.even, NOTE_UNEVEN),
             (sides.iter().any(|s| s.bike_inside), NOTE_BIKES_INSIDE),
+            (sides.iter().any(|s| s.bays() != [None; 2]), NOTE_TURN_LANES),
         ]
         .into_iter()
         .fold(0, |bits, (on, bit)| if on { bits | bit } else { bits })
@@ -259,6 +294,7 @@ impl Layout {
     pub(crate) fn tidied(mut self) -> Self {
         for s in &mut self.strips {
             s.back &= !s.kind.divides();
+            s.turns &= turns::allowed(s.kind);
         }
         self
     }
@@ -322,7 +358,7 @@ impl Layout {
                 match strip(i).kind {
                     StripKind::Bike if bike => return at(Fault::TwoBikeLanes, i),
                     StripKind::Bike => bike = true,
-                    _ if lanes == MAX_TRACKS => return at(Fault::TooManyLanes, i),
+                    _ if lanes == MAX_LANES => return at(Fault::TooManyLanes, i),
                     kind => {
                         if let Some(b) = bus {
                             return at(Fault::BusInside, b);
@@ -343,7 +379,7 @@ impl Layout {
         }
         match (0..=last).find(|&i| walks(&self.strips[i]) && self.beyond_m(i) > 0.0) {
             Some(i) => at(Fault::WalkTooWide, i),
-            None => Ok(()),
+            None => self.check_turns(),
         }
     }
 
@@ -399,6 +435,9 @@ impl Layout {
         strips.reverse();
         for s in &mut strips {
             s.back ^= !s.kind.divides();
+            if s.kind.divides() {
+                s.turns = s.turns >> 1 | (s.turns & 1) << 1;
+            }
         }
         Self {
             main: self.main,
@@ -459,4 +498,5 @@ impl Design {
 #[cfg(test)]
 mod tests;
 mod turns;
-pub use turns::{TURN_LEFT, TURN_ON, TURN_RIGHT};
+pub(crate) use turns::ANY_TURN;
+pub use turns::{BAY_BACK, BAY_ON, TURN_LEFT, TURN_ON, TURN_RIGHT};

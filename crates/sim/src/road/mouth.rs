@@ -116,6 +116,7 @@ impl RoadNetwork {
             })
             .collect();
         self.mouth_wanted = wanted;
+        self.measure_bays();
     }
 
     fn want_at(&self, node: NodeId, wanted: &mut [f32]) {

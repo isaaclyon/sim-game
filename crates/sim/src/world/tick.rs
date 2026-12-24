@@ -16,6 +16,7 @@ impl World {
         self.tick_doors();
         self.enter_lanes();
         self.tick_crosswalks();
+        self.tick_bays();
         self.mark_crossings();
         self.junctions
             .update_signals(&self.roads, &self.traffic, &self.agents, self.cfg.dt);

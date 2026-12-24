@@ -28,6 +28,9 @@ pub(super) struct Designs {
     /// How people get over a road of each. Derived, not saved.
     #[serde(skip)]
     pub over: Vec<WayOver>,
+    /// The same where it ends at a junction with turn lanes (ADR 0095).
+    #[serde(skip)]
+    mouths: Vec<[[WayOver; 3]; 2]>,
     /// Bumped when a design or label changes, for the page.
     #[serde(skip)]
     pub version: u32,
@@ -58,6 +61,17 @@ impl Designs {
                     .all(|l| l.name.chars().count() <= NAME_MAX),
             "road designs",
         )
+    }
+}
+
+/// The stages of `over`, worked out along a layout, from the left of `lane` to its right on a road
+/// that may run against that.
+fn seen(over: &WayOver, reversed: bool, lane: LaneId) -> Vec<Stage> {
+    let stages = over.stages.iter();
+    if reversed == lane.is_multiple_of(2) {
+        stages.rev().map(|s| s.turned()).collect()
+    } else {
+        stages.copied().collect()
     }
 }
 
@@ -130,7 +144,7 @@ impl World {
             layout.room_m(),
             price,
             price / 100.0,
-            f32::from(notes),
+            notes as f32,
             layout.pavement_m(),
             Layout::reach_m(),
             match fault {
@@ -150,12 +164,22 @@ impl World {
         let RoadClass::Custom(d) = class else {
             return vec![Stage::whole(class.half_m())];
         };
-        let stages = self.designs.over[d.layout as usize].stages.iter();
-        if d.reversed == lane.is_multiple_of(2) {
-            stages.rev().map(|s| s.turned()).collect()
-        } else {
-            stages.copied().collect()
-        }
+        seen(&self.designs.over[d.layout as usize], d.reversed, lane)
+    }
+
+    /// The same where `lane` leaves a junction: turn lanes that end there take the islands' place.
+    pub(super) fn stages_at_start(&self, lane: LaneId) -> Vec<Stage> {
+        let (class, comes) = (self.roads.lane_class(lane), lane ^ 1);
+        let RoadClass::Custom(d) = class else {
+            return self.stages(lane);
+        };
+        let [left, right] = self.roads.bays(comes).map(|b| b.is_some());
+        let Some(which) = (usize::from(left) + 2 * usize::from(right)).checked_sub(1) else {
+            return self.stages(lane);
+        };
+        let back = comes.is_multiple_of(2) == d.reversed;
+        let mouth = &self.designs.mouths[d.layout as usize][usize::from(back)][which];
+        seen(mouth, d.reversed, lane)
     }
 
     fn way_over(&self, lane: LaneId) -> Option<&WayOver> {
@@ -184,8 +208,10 @@ impl World {
         if self.design_fault(&layout).is_some() || self.design_number(&layout).is_some() {
             return false;
         }
+        let layout = layout.tidied();
         self.designs.over.push(layout.way_over());
-        self.designs.layouts.push(layout.tidied());
+        self.designs.mouths.push(layout.mouths_over());
+        self.designs.layouts.push(layout);
         self.designs.labels.push(Label::default());
         self.designs.version += 1;
         true
@@ -223,6 +249,9 @@ impl World {
         self.designs.over = (self.designs.layouts.iter())
             .map(Layout::way_over)
             .collect();
+        self.designs.mouths = (self.designs.layouts.iter())
+            .map(Layout::mouths_over)
+            .collect();
         let layouts = &self.designs.layouts;
         ensure(
             self.roads.resolve_designs(layouts) && self.history.resolve_designs(layouts),
@@ -239,7 +268,7 @@ impl World {
         for layout in &self.designs.layouts {
             mix(u64::from(layout.main) | (layout.strips.len() as u64) << 1);
             for s in &layout.strips {
-                mix(s.kind as u64 | u64::from(s.back) << 8 | u64::from(s.width) << 16);
+                mix(s.kind as u64 | u64::from(s.packed()) << 8 | u64::from(s.width) << 16);
             }
         }
         for road in self.roads.active_roads() {

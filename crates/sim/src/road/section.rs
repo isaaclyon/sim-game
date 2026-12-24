@@ -2,7 +2,7 @@
 //! and walkers keep to, and how wide it all is. Worked out from a preset's class or a design's
 //! strips, never saved. Driving, land and the page's roads all go by this.
 
-use super::design::{Layout, Strip, StripKind};
+use super::design::{ANY_TURN, Layout, Strip, StripKind, TURN_LEFT, TURN_ON, TURN_RIGHT};
 use super::{MAX_TRACKS, RoadClass};
 
 /// Up to this much room between the pavements, decimetres, a road takes a street's ground, and
@@ -41,9 +41,16 @@ pub struct Place {
 /// What goes one way along a road: one of its two lanes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Side {
-    /// The first `count` are tracks; the rest repeat the last of them.
+    /// The first `count` are tracks, then come its turn lanes; the rest repeat the last of them.
     places: [Place; MAX_TRACKS],
     count: u8,
+    /// Which of `places` is the turn lane on the left and on the right, 0 for none (ADR 0095).
+    bays: [u8; 2],
+    /// Per track, the turns cars make from there as `TURN_*` bits.
+    turns: [u8; MAX_TRACKS],
+    /// Cars go by `turns`: a divider parts the tracks, or the player drew their arrows. Elsewhere
+    /// those are only where cars turn from first.
+    sorted: bool,
     /// Where riders keep to, like `Place::at`.
     rider: i16,
     pub bike_lane: bool,
@@ -86,6 +93,9 @@ impl Side {
         Self {
             places,
             count: tracks.len() as u8,
+            bays: [0; 2],
+            turns: [ANY_TURN; MAX_TRACKS],
+            sorted: false,
             rider,
             bike_lane: false,
             bike_inside: false,
@@ -100,6 +110,33 @@ impl Side {
     /// Its tracks from the kerb inward; none where cars may not go.
     pub fn tracks(&self) -> &[Place] {
         &self.places[..self.count as usize]
+    }
+
+    /// The numbers after its tracks' of the turn lanes on its left and right, near junctions that
+    /// have room for them (ADR 0095).
+    pub fn bays(&self) -> [Option<u8>; 2] {
+        self.bays.map(|k| (k > 0).then_some(k))
+    }
+
+    /// Its tracks and turn lanes, at least one.
+    pub(crate) fn queues(&self) -> u8 {
+        let bays = self.bays().iter().flatten().count() as u8;
+        (self.count + bays).max(1)
+    }
+
+    /// Whether each track is for some turns only.
+    pub(crate) fn is_sorted(&self) -> bool {
+        self.sorted
+    }
+
+    /// The turns of a track as `TURN_*` bits.
+    pub(crate) fn turns(&self, index: u8) -> u8 {
+        self.turns[index as usize]
+    }
+
+    /// The group of a track; a turn lane has its neighbour's.
+    pub(crate) fn group(&self, index: u8) -> u8 {
+        self.places[index as usize].group
     }
 
     /// Whether its kerb group is one lane for cars, parted from the rest: a side lane (ADR 0093).
@@ -242,7 +279,54 @@ impl RoadClass {
     }
 }
 
+impl Side {
+    /// Which turns each track is for: `drawn` by the player, or by where it lies.
+    fn sort_turns(&mut self, drawn: [u8; MAX_TRACKS]) {
+        self.sorted = self.groups() > 1 || drawn != [0; MAX_TRACKS];
+        let car = |p: &Place| p.kind == StripKind::Car;
+        let (Some(first), Some(last)) = (
+            self.tracks().iter().position(car),
+            self.tracks().iter().rposition(car),
+        ) else {
+            return;
+        };
+        let parted = self.groups() > 1;
+        for k in 0..self.count as usize {
+            let beside =
+                |end: usize| k == end || parted && self.places[k].group == self.places[end].group;
+            self.turns[k] = match (car(&self.places[k]), drawn[k]) {
+                (false, _) => ANY_TURN,
+                (true, 0) => {
+                    TURN_ON
+                        | if beside(last) { TURN_LEFT } else { 0 }
+                        | if beside(first) { TURN_RIGHT } else { 0 }
+                }
+                (true, drawn) => drawn,
+            };
+        }
+    }
+}
+
 impl Layout {
+    /// Adds the turn lanes one way, each in the middle of the strip that gives way to it.
+    fn lay_bays(&self, side: &mut Side, back: bool) {
+        let inner = side.groups().saturating_sub(1);
+        let mut next = side.count;
+        for (hand, strip) in self.bay_strips(back).into_iter().enumerate() {
+            let Some(i) = strip else { continue };
+            let (s, left) = self.lying()[i];
+            let at = 10 * left + 5 * i16::from(s.width);
+            side.places[next as usize..].fill(Place {
+                at: if back { -at } else { at },
+                kind: StripKind::Car,
+                group: inner,
+            });
+            side.turns[next as usize] = [TURN_LEFT, TURN_RIGHT][hand];
+            side.bays[hand] = next;
+            next += 1;
+        }
+    }
+
     pub(super) fn width_dm(&self) -> u32 {
         let lanes = self.strips.iter().filter(|s| s.kind != StripKind::Sidewalk);
         lanes.map(|s| u32::from(s.width)).sum()
@@ -324,6 +408,7 @@ impl Layout {
             strips.reverse();
         }
         let (mut group, mut parted, mut edge, mut crossed) = (0, false, None, false);
+        let mut drawn = [0; MAX_TRACKS];
         for (s, left) in strips {
             let width = i16::from(s.width);
             if s.kind.divides() {
@@ -348,6 +433,7 @@ impl Layout {
             }
             group += u8::from(parted);
             parted = false;
+            drawn[side.count as usize] = s.turns;
             side.places[side.count as usize..].fill(Place {
                 at,
                 kind: s.kind,
@@ -364,6 +450,8 @@ impl Layout {
         } else {
             side.rider
         };
+        side.sort_turns(drawn);
+        self.lay_bays(&mut side, back);
         side
     }
 }

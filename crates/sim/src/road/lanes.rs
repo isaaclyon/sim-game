@@ -18,7 +18,15 @@ impl Uses {
     const PARTED: u16 = 8;
     const SIDE: u16 = 16;
     const INNER: u16 = 32;
-    const FLAGS: u32 = 6;
+    const SORTED: u16 = 64;
+    /// Turn lanes near the junction it ends at, set once it is known whether they fit (ADR 0095).
+    const LEFT: u16 = 128;
+    const RIGHT: u16 = 256;
+    const BAYS: u16 = Self::LEFT | Self::RIGHT;
+    const FLAGS: u32 = 9;
+    /// How many tracks and turn lanes, above how many tracks.
+    const QUEUES: u32 = 12;
+    const COUNT: u16 = 7;
 
     /// Of a road's lane `2k`, then `2k + 1`.
     pub(super) fn of(class: RoadClass) -> [Self; 2] {
@@ -34,9 +42,19 @@ impl Uses {
                     | bit(class.side(back).groups() > 1, Self::PARTED)
                     | bit(class.side(back).has_side_lane(), Self::SIDE)
                     | bit(class.side(back).platform().is_some(), Self::INNER)
+                    | bit(class.side(back).is_sorted(), Self::SORTED)
                     | (tracks.len().max(1) as u16) << Self::FLAGS,
             )
+            .with_bays([false; 2])
         })
+    }
+
+    /// The same with a turn lane on the left, on the right, both or neither.
+    fn with_bays(self, [left, right]: [bool; 2]) -> Self {
+        let kept = self.0 & ((1 << Self::QUEUES) - 1) & !Self::BAYS;
+        let queues = (kept >> Self::FLAGS) + u16::from(left) + u16::from(right);
+        let bays = if left { Self::LEFT } else { 0 } | if right { Self::RIGHT } else { 0 };
+        Self(kept | bays | queues << Self::QUEUES)
     }
 }
 
@@ -48,7 +66,7 @@ impl RoadNetwork {
     /// Whether what is kept per lane is what its road's class says now.
     pub(crate) fn lane_uses_fresh(&self) -> bool {
         let fresh = self.class.iter().flat_map(|&c| Uses::of(c));
-        self.lane_uses.iter().copied().eq(fresh)
+        (self.lane_uses.iter().map(|u| u.with_bays([false; 2]))).eq(fresh)
     }
 
     /// Whether the player made the design of `lane`'s road.
@@ -69,7 +87,47 @@ impl RoadNetwork {
     /// How many tracks `lane` has, side by side (ADR 0064, 0089). One closed to cars counts as
     /// one.
     pub fn tracks(&self, lane: LaneId) -> u8 {
-        (self.lane_uses[lane as usize].0 >> Uses::FLAGS) as u8
+        ((self.lane_uses[lane as usize].0 >> Uses::FLAGS) & Uses::COUNT) as u8
+    }
+
+    /// Its tracks and turn lanes: how many queues of cars it has. The turn lanes come last, left
+    /// before right (ADR 0095).
+    pub(crate) fn queues(&self, lane: LaneId) -> u8 {
+        (self.lane_uses[lane as usize].0 >> Uses::QUEUES) as u8
+    }
+
+    /// Whether `lane` has a turn lane at its end.
+    pub fn has_bay(&self, lane: LaneId) -> bool {
+        self.uses(lane, Uses::BAYS)
+    }
+
+    /// The numbers of the turn lanes at the end of `lane`, on the left and on the right.
+    pub fn bays(&self, lane: LaneId) -> [Option<u8>; 2] {
+        let left = self.uses(lane, Uses::LEFT);
+        let tracks = self.tracks(lane);
+        [
+            left.then_some(tracks),
+            (self.uses(lane, Uses::RIGHT)).then_some(tracks + u8::from(left)),
+        ]
+    }
+
+    pub(super) fn set_bays(&mut self, lane: LaneId, bays: [bool; 2]) {
+        let uses = &mut self.lane_uses[lane as usize];
+        *uses = uses.with_bays(bays);
+    }
+
+    /// Whether track `index` of `lane` is the one cars turn right from past everyone else.
+    pub(crate) fn is_kerbside(&self, lane: LaneId, index: u8) -> bool {
+        if self.uses(lane, Uses::RIGHT) {
+            self.bays(lane)[1] == Some(index)
+        } else {
+            index == 0
+        }
+    }
+
+    /// Whether each track of `lane` is for some turns only (`Side::turns`).
+    pub(crate) fn is_sorted(&self, lane: LaneId) -> bool {
+        self.uses(lane, Uses::SORTED)
     }
 
     /// Whether the kerb track of `lane` is for buses and fire trucks (ADR 0077).

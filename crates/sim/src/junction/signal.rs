@@ -17,6 +17,11 @@ const MAX_PROTECTED_LEFT_S: f32 = 15.0;
 /// A left-turner waiting this long on green earns a protected-left phase, seconds.
 const LEFT_STARVED_S: f32 = 20.0;
 
+/// A green is not extended past this while a left-turn lane is full, seconds.
+const LEFT_FULL_S: f32 = 20.0;
+/// This many cars in a left-turn lane when its green starts go first, on one of their own.
+const LEFT_QUEUE: usize = 2;
+
 impl Junctions {
     /// Advances every signal one tick: actuated green between a min and a max, empty phases
     /// skipped, and a protected left inserted when left-turners have waited too long.
@@ -41,11 +46,15 @@ impl Junctions {
                 let more = elapsed < ticks(MAX_PROTECTED_LEFT_S, dt)
                     && (over || self.left_coming(net, traffic, agents, node, g, dt));
                 if elapsed >= ticks(PROTECTED_LEFT_S, dt) && !more {
+                    if self.left_first(net, node, g) {
+                        self.switch(n, g, false);
+                        continue;
+                    }
                     let next = (1..groups)
                         .map(|k| (g + k) % groups)
                         .find(|&h| self.demand(net, traffic, agents, node, h, DEMAND_S, dt))
                         .unwrap_or((g + 1) % groups);
-                    self.switch(n, next, false);
+                    self.start(net, traffic, agents, node, next);
                 }
                 continue;
             }
@@ -66,6 +75,8 @@ impl Junctions {
             };
             // Not walkers of this group: one kept from starting now waits for its next green.
             let extend = self.cars_coming(net, traffic, agents, node, g, GAP_OUT_S, dt);
+            let extend = extend
+                && !(elapsed > ticks(LEFT_FULL_S, dt) && self.left_full(net, traffic, node, g));
             if extend && elapsed < ticks(MAX_GREEN_S, dt) {
                 continue;
             }
@@ -73,12 +84,43 @@ impl Junctions {
                 self.closing[n] = true;
                 continue;
             }
-            if self.left_starved(net, traffic, agents, node, g, dt) {
+            if !self.left_first(net, node, g)
+                && self.left_starved(net, traffic, agents, node, g, dt)
+            {
                 self.switch(n, g, true);
             } else {
-                self.switch(n, next, false);
+                self.start(net, traffic, agents, node, next);
             }
         }
+    }
+
+    /// Gives `group` its green: first to cars queued in its left-turn lanes, if it has any
+    /// (ADR 0095).
+    fn start(
+        &mut self,
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        node: NodeId,
+        group: u8,
+    ) {
+        let first = self.left_queues(net, traffic, agents, node, group);
+        self.switch(node as usize, group, first);
+    }
+
+    /// Whether a left-turn lane of `group` is full, so that the next cars for it stand in the way.
+    fn left_full(&self, net: &RoadNetwork, traffic: &Traffic, node: NodeId, group: u8) -> bool {
+        net.out_lanes(node).iter().map(|&l| reverse(l)).any(|l| {
+            self.group[l as usize] == group
+                && net.bays(l)[0]
+                    .is_some_and(|k| traffic.queue(Track::new(l, k)).len() >= net.bay_room(l))
+        })
+    }
+
+    /// Whether `group` has a left-turn lane, so that left turns go before the rest and not after.
+    fn left_first(&self, net: &RoadNetwork, node: NodeId, group: u8) -> bool {
+        (net.out_lanes(node).iter().map(|&l| reverse(l)))
+            .any(|l| self.group[l as usize] == group && net.bays(l)[0].is_some())
     }
 
     /// Whether a bus of `group` is about to stand at its line and `turns_over`.
@@ -187,6 +229,28 @@ impl Junctions {
                 agents.stuck_ticks[b as usize] as u32 >= limit
                     && next_lane(agents, b)
                         .is_some_and(|nx| self.turn(track.lane, nx) == Turn::Left)
+            })
+        })
+    }
+
+    /// Whether cars are still queued in a left-turn lane of `group` (ADR 0095).
+    fn left_queues(
+        &self,
+        net: &RoadNetwork,
+        traffic: &Traffic,
+        agents: &Agents,
+        node: NodeId,
+        group: u8,
+    ) -> bool {
+        net.out_lanes(node).iter().any(|&out| {
+            let lane = reverse(out);
+            if self.group[lane as usize] != group || !net.has_bay(lane) {
+                return false;
+            }
+            net.bays(lane)[0].is_some_and(|index| {
+                let queue = traffic.queue(Track::new(lane, index)).iter();
+                let waits = |&&b: &&u32| !agents.cleared[b as usize];
+                queue.filter(waits).count() >= LEFT_QUEUE
             })
         })
     }

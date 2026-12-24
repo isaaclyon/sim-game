@@ -62,7 +62,7 @@ impl World {
         let idx = self.agents.path_idx[a] as usize;
         let (roads, junctions) = (&self.roads, &self.junctions);
         let route = &self.agents.path[a][idx + 2..];
-        if !roads.is_parted(next) || self.agents.kerb[a] || route.is_empty() {
+        if !roads.is_sorted(next) || self.agents.kerb[a] || route.is_empty() {
             return false;
         }
         let Some(aim) = junctions.aim_of(roads, &self.agents, agent) else {

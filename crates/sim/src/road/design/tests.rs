@@ -18,6 +18,7 @@ fn layout(main: bool, strips: &str) -> Layout {
         Strip {
             kind,
             back: c.is_ascii_uppercase(),
+            turns: 0,
             width: w[1..].parse().unwrap(),
         }
     });

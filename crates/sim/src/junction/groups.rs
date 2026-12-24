@@ -8,7 +8,7 @@ use std::ops::Range;
 
 use super::{Junctions, Turn, reverse};
 use crate::agents::{AgentId, Agents};
-use crate::road::{LaneId, RoadNetwork, Side};
+use crate::road::{LaneId, RoadNetwork, Side, TURN_LEFT, TURN_ON, TURN_RIGHT};
 use crate::traffic::{Track, Traffic};
 
 /// What a car looks for on the lane it enters.
@@ -48,6 +48,25 @@ fn beside(net: &RoadNetwork, lane: LaneId, open: Range<u8>, like: u8) -> Range<u
     let first = open.clone().find(same).unwrap_or(like);
     let last = open.rev().find(same).unwrap_or(like);
     first..last + 1
+}
+
+/// The tracks of `open` that cars make `turn` from: a car's own arrows, or its group's. Where a turn
+/// lane that has no room there was to do it, the track beside it does.
+fn turning(net: &RoadNetwork, lane: LaneId, open: Range<u8>, turn: Turn) -> Range<u8> {
+    let (bit, end) = match turn {
+        Turn::Left => (TURN_LEFT, open.end - 1),
+        Turn::Straight => (TURN_ON, open.start),
+        Turn::Right => (TURN_RIGHT, open.start),
+    };
+    let side = net.side(lane);
+    let allows = |k: &u8| side.turns(*k) & bit != 0;
+    let first = open.clone().find(allows);
+    let last = open.clone().rev().find(allows);
+    match (first, last) {
+        (Some(first), Some(last)) => first..last + 1,
+        _ if turn == Turn::Straight => open,
+        _ => end..end + 1,
+    }
 }
 
 /// Whether the same tracks stand together on both.
@@ -102,11 +121,11 @@ impl Junctions {
             let at = if inner { open.start } else { 0 };
             return Aim::new(turn, at..at + 1);
         }
-        if !net.is_parted(lane) || open.len() < 2 {
+        if !net.is_sorted(lane) || open.len() < 2 {
             return Aim::new(turn, open);
         }
         if let Some(from) = from {
-            let group = net.side(from.lane).tracks()[from.index as usize].group;
+            let group = net.side(from.lane).group(from.index);
             let tracks = net.side(lane).tracks();
             let same = |k: &u8| tracks[*k as usize].group == group;
             // Its own may be the buses' there.
@@ -115,10 +134,13 @@ impl Junctions {
             }
         }
         let open = match turn {
-            Some(Turn::Right) => beside(net, lane, open.clone(), open.start),
-            Some(Turn::Left) => beside(net, lane, open.clone(), open.end - 1),
+            Some(turn @ (Turn::Right | Turn::Left)) => turning(net, lane, open, turn),
             Some(Turn::Straight) | None => {
                 let main = net.main_tracks(lane, kerb);
+                let main = match turn {
+                    Some(on) => turning(net, lane, main, on),
+                    None => main,
+                };
                 let spare = main.start > open.start && turn.is_some();
                 return Aim {
                     turn,
@@ -137,7 +159,7 @@ impl Junctions {
         let [next, after] = agents.next_lanes(agent);
         let next = next?;
         let (kerb, halts) = (agents.kerb[a], agents.halt[a].is_finite());
-        if !net.is_parted(next) {
+        if !net.is_sorted(next) {
             let turn = after.map(|after| self.turn(next, after));
             let open = match turn.is_none() && halts {
                 true => 0..1,
@@ -145,11 +167,11 @@ impl Junctions {
             };
             return Some(Aim::new(turn, open));
         }
-        Some(self.aim_parted(net, agents, agent, next))
+        Some(self.aim_sorted(net, agents, agent, next))
     }
 
     #[inline(never)]
-    fn aim_parted(&self, net: &RoadNetwork, agents: &Agents, agent: AgentId, next: LaneId) -> Aim {
+    fn aim_sorted(&self, net: &RoadNetwork, agents: &Agents, agent: AgentId, next: LaneId) -> Aim {
         let a = agent as usize;
         let (kerb, halts) = (agents.kerb[a], agents.halts(agent));
         let rest = &agents.path[a][agents.path_idx[a] as usize + 2..];
@@ -183,16 +205,19 @@ impl Junctions {
         next: LaneId,
         kerb: bool,
     ) -> bool {
+        if from.index >= net.tracks(from.lane) {
+            let hand = match self.turn(from.lane, next) {
+                Turn::Straight => return false,
+                Turn::Left => 0,
+                Turn::Right => 1,
+            };
+            return net.bays(from.lane)[hand] == Some(from.index);
+        }
         let open = net.open_tracks(from.lane, kerb);
-        if !net.is_parted(from.lane) || !open.contains(&from.index) {
+        if !net.is_sorted(from.lane) || !open.contains(&from.index) {
             return true;
         }
-        let like = match self.turn(from.lane, next) {
-            Turn::Straight => return true,
-            Turn::Right => open.start,
-            Turn::Left => open.end - 1,
-        };
-        beside(net, from.lane, open, like).contains(&from.index)
+        turning(net, from.lane, open, self.turn(from.lane, next)).contains(&from.index)
     }
 
     /// The tracks of its next lane that driving `agent` may take: `aim_of` without the turn, which
@@ -206,7 +231,7 @@ impl Junctions {
     ) -> Option<Aim> {
         let a = agent as usize;
         let next = agents.next_lanes(agent)[0]?;
-        if net.is_parted(next) || agents.halt[a].is_finite() {
+        if net.is_sorted(next) || agents.halt[a].is_finite() {
             return self.aim_of(net, agents, agent);
         }
         let open = net.open_tracks(next, agents.kerb[a]);
