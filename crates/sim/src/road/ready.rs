@@ -8,6 +8,7 @@ const MEDIAN: u8 = StripKind::Median as u8;
 const PLATFORM: u8 = StripKind::Platform as u8;
 const BARRIER: u8 = StripKind::Barrier as u8;
 const WALK: u8 = StripKind::Sidewalk as u8;
+const PARKING: u8 = StripKind::Parking as u8;
 
 /// `[kind, back, width]` per strip, left to right.
 type Strips = &'static [[u8; 3]];
@@ -72,15 +73,26 @@ const BUSWAY: Strips = &[
     [WALK, 0, 26],
 ];
 
+/// Shopping avenue with kerb parking on both sides (ADR 0097).
+const PARKING_AVENUE: Strips = &[
+    [WALK, 0, 30],
+    [PARKING, 0, 24],
+    [CAR, 1, 30],
+    [CAR, 0, 30],
+    [PARKING, 0, 24],
+    [WALK, 0, 30],
+];
+
 impl Layout {
     /// Each with the name it is offered under.
-    pub fn ready() -> [(&'static str, Self); 5] {
+    pub fn ready() -> [(&'static str, Self); 6] {
         [
             ("Six-lane avenue", SIX_LANES),
             ("Avenue, bus lanes", WITH_BUSES),
             ("Boulevard, side lanes", BOULEVARD),
             ("Three in, one out", THREE_AND_ONE),
             ("Busway", BUSWAY),
+            ("Parking avenue", PARKING_AVENUE),
         ]
         .map(|(name, strips)| {
             let layout = Self::from_flat(true, strips.as_flattened());

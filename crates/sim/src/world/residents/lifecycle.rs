@@ -27,6 +27,11 @@ impl World {
         }
         self.citizens.destination[i] = None;
         self.citizens.due[i] = u64::MAX;
+        if i < self.parking.cruising.len() {
+            self.parking.cruising[i] = 0;
+            self.parking.walk_to_car[i] = false;
+            self.parking.walk_from_car[i] = false;
+        }
         self.release_riders(c);
     }
 
@@ -76,6 +81,7 @@ impl World {
             self.cancel_citizen_trip(c);
             self.forget_lift(c);
             if let Some(h) = replacement {
+                self.clear_citizen_parking(c);
                 self.citizens.location[i] = self.homes.building[h];
                 self.citizens.car_out[i] = false;
                 self.citizens.bike_out[i] = false;
@@ -83,6 +89,7 @@ impl World {
                 self.schedule_day(c);
                 self.child_moved(c);
             } else {
+                self.clear_citizen_parking(c);
                 self.release_job(c);
                 self.member_left(c);
                 self.citizens.active[i] = false;
@@ -170,5 +177,6 @@ impl World {
                 }
             }
         }
+        self.rebuild_parking_counts();
     }
 }

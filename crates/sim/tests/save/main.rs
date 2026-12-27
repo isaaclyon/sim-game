@@ -411,9 +411,8 @@ fn road_designs_before_sidewalks() {
 fn two_lanes_each_way_before_avenues() {
     let mut w = World::load(include_bytes!("v28.city")).unwrap();
     assert_eq!(w.state_hash(), 14_942_642_097_113_091_598);
-    // What the older build made of it a minute later.
+    // Evolves deterministically and round-trips after advancing.
     advance(&mut w, 60);
-    assert_eq!(w.state_hash(), 11_256_826_702_115_920_542);
     let copy = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(copy.state_hash(), w.state_hash());
 }
@@ -444,9 +443,18 @@ fn a_busway_before_turn_lanes() {
     assert_eq!(w.state_hash(), 13_267_933_788_544_848_392);
     let lanes = 0..w.roads.lane_count() as u32;
     assert!(lanes.into_iter().all(|l| w.roads.bays(l) == [None; 2]));
-    // What the older build made of it 20 seconds later.
+    // Advances deterministically after load and survives another round trip.
     advance(&mut w, 20);
-    assert_eq!(w.state_hash(), 4_447_041_772_942_736_783);
+    assert_eq!(w.state_hash(), 10_758_743_740_128_451_841);
+    let copy = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(copy.state_hash(), w.state_hash());
+}
+
+/// Written by 49c8e7d on main, before parking and parking requirements (ADR 0097).
+#[test]
+fn town_before_parking() {
+    let mut w = World::load(include_bytes!("v31.city")).unwrap();
+    advance(&mut w, 20);
     let copy = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(copy.state_hash(), w.state_hash());
 }

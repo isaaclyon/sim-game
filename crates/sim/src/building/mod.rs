@@ -259,6 +259,7 @@ impl Buildings {
         zone: Zone,
         lots: &Lots,
         roads: &RoadNetwork,
+        policy: crate::world::ParkingPolicy,
         seed: u64,
     ) -> Option<Plan> {
         let l = lot as usize;
@@ -317,7 +318,7 @@ impl Buildings {
         }
         // Offices have the shape store towers had.
         let shape = tower.map_or(zone, |_| Zone::Office);
-        let ring = footprint::make(lots, lot, roads, shape, &mut rng)?;
+        let ring = footprint::make(lots, lot, roads, shape, policy, &mut rng)?;
         Some(Plan {
             lot,
             zone,

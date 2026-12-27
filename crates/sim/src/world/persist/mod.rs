@@ -41,7 +41,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 30 adds stops inside roads, walks with sides, and crosswalks' further lights (ADR 0094).
 /// Version 31 is laid out like 30; its road designs may have turn lanes and arrows, which older
 /// builds cannot read (ADR 0095).
-pub const SAVE_VERSION: u32 = 31;
+/// Version 32 appends parking supply, requirements, garages and parked cars (ADR 0097).
+pub const SAVE_VERSION: u32 = 32;
+/// Ends with v31's stage lights; no parking state.
+const NO_PARKING: u32 = 31;
 /// Ends with the crosswalks; people crossed any road in one go.
 const ONE_STAGE: u32 = 29;
 /// Every car past the kerb's track is on track 1. Dividers were only looks (ADR 0092).
@@ -141,7 +144,12 @@ impl World {
             &self.buildings.care,
             &self.crosswalks,
             // One tuple, since serde stops at 16 parts; the bytes are the same.
-            (&self.transit.inner, &self.strolls, self.stage_lights()),
+            (
+                &self.transit.inner,
+                &self.strolls,
+                self.stage_lights(),
+                &self.parking,
+            ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
         // the header. Encoding into a growing buffer and copying it here needed about three
@@ -245,6 +253,11 @@ impl World {
             (world.strolls, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
             (lights, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        if version > NO_PARKING {
+            (world.parking, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        } else {
+            world.populate_legacy_stalls();
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -280,6 +293,7 @@ impl World {
         world.ensure_schools();
         world.sync_roads();
         world.ensure_transit();
+        world.sync_parking_curbs();
         world.junctions.measure_tracks(&world.roads);
         world.junctions.measure_stops(&world.roads);
         world.find_doors();

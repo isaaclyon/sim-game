@@ -3,7 +3,7 @@
 use crate::power::PlantKind;
 use crate::road::{Layout, RoadClass};
 use crate::water::WaterKind;
-use crate::world::SchoolKind;
+use crate::world::{GarageKind, ParkingPolicy, SchoolKind};
 use crate::zone::{Pick, Zone};
 
 /// Player actions. Everything that changes the world from outside goes through `World::apply`,
@@ -16,6 +16,14 @@ pub enum Command {
         x: f32,
         y: f32,
     },
+    /// Places a public surface parking lot or multi-storey garage beside a road (ADR 0097).
+    PlaceGarage {
+        kind: GarageKind,
+        x: f32,
+        y: f32,
+    },
+    /// Sets city-wide parking requirements (stalls per 10 homes/jobs) and curb/garage fees (ADR 0097).
+    SetParkingPolicy(ParkingPolicy),
     SpawnAgents {
         count: u32,
     },

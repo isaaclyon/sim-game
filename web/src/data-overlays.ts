@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
+import { ParkingLayer } from './parking-layer.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, type OverlayMessage, TRAFFIC_STRIDE } from './protocol.ts';
 import { roadHalfWidth } from './road-widths.ts';
@@ -86,6 +87,7 @@ export class DataOverlays {
   private segments: Float32Array = new Float32Array();
   /** The schools view (ADR 0055); it also knows which school stands where. */
   readonly schools = new SchoolView();
+  readonly parking = new ParkingLayer();
   private readonly sidewalks = new SidewalkView();
   private jams = new Map<number, number>();
 
@@ -96,6 +98,7 @@ export class DataOverlays {
       this.sidewalks.mesh,
       this.services,
       this.schools.group,
+      this.parking.group,
       this.taxes,
     );
   }
@@ -127,10 +130,12 @@ export class DataOverlays {
       view === 'sidewalks' ||
       view === 'services' ||
       view === 'schools' ||
-      view === 'taxes';
+      view === 'taxes' ||
+      view === 'parking';
     this.pollution.setView(data ? 'plain' : view);
     this.sidewalks.visible = view === 'sidewalks';
     this.schools.visible = view === 'schools';
+    this.parking.setParkingView(view === 'parking');
     if (this.traffic.visible !== (view === 'traffic')) {
       this.traffic.visible = view === 'traffic';
       this.drawTraffic();

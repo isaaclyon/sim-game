@@ -66,6 +66,9 @@ pub struct Side {
     /// Edges of the platform beside its innermost track, for buses, the inner first; both 0
     /// without one (ADR 0094).
     platform: [i16; 2],
+    /// Whether this side has kerb parking, and its centre offset in cm right of road middle (ADR 0097).
+    pub parking: bool,
+    parking_at: i16,
 }
 
 impl Side {
@@ -104,6 +107,8 @@ impl Side {
             spread: 0,
             edge: walk + WALKER_ROOM,
             platform: [0; 2],
+            parking: false,
+            parking_at: 0,
         }
     }
 
@@ -185,6 +190,11 @@ impl Side {
     pub fn edge_cm(&self) -> i16 {
         self.edge
     }
+
+    /// Metres right of the road's middle where kerb-parked cars stand, if this side has parking.
+    pub fn parking_m(&self) -> Option<f32> {
+        self.parking.then(|| metres(self.parking_at))
+    }
 }
 
 /// A design's before its strips are laid out: with no tracks, the place left over is the middle.
@@ -241,7 +251,12 @@ impl Section {
 
 const CAR: StripKind = StripKind::Car;
 /// The presets' sides. A lane closed to cars meets a junction where a street's would.
-const LANE: Side = Side::preset(&[200], 200, CAR, 345, 500);
+const ALLEY_LANE: Side = Side::preset(&[200], 200, CAR, 345, 500);
+const LANE: Side = Side {
+    parking: true,
+    parking_at: 310,
+    ..ALLEY_LANE
+};
 const PAIR: Side = Side::preset(&[200, -200], 200, CAR, 345, 500);
 const CLOSED: Side = Side::preset(&[], 200, CAR, 345, 500);
 const WALKED: Side = Side::preset(&[], 200, CAR, 100, 500);
@@ -254,6 +269,7 @@ const BIKE_SIDE: Side = Side {
 };
 
 static STREET: Section = Section::new(400, NARROW_KERB, [LANE; 2]);
+static ALLEY: Section = Section::new(400, NARROW_KERB, [ALLEY_LANE; 2]);
 static BIKE_LANES: Section = Section::new(400, NARROW_KERB, [BIKE_SIDE; 2]);
 static ONE_WAY: Section = Section::new(400, NARROW_KERB, [PAIR, CLOSED]);
 static ONE_WAY_BACK: Section = Section::new(400, NARROW_KERB, [CLOSED, PAIR]);
@@ -266,7 +282,8 @@ impl RoadClass {
     /// other way round: ask `side` for those.
     pub fn section(&self) -> &Section {
         match self {
-            Self::Street | Self::Alley | Self::TreeLined => &STREET,
+            Self::Street | Self::TreeLined => &STREET,
+            Self::Alley => &ALLEY,
             Self::BikeLanes => &BIKE_LANES,
             Self::OneWay => &ONE_WAY,
             Self::OneWayBack => &ONE_WAY_BACK,
@@ -421,6 +438,10 @@ impl Layout {
                 // One of the other way's lies past the middle, where no lane of this way follows.
                 if s.kind == StripKind::Platform && !crossed {
                     side.platform = [10 * left, 10 * (left + width)];
+                }
+                if s.kind == StripKind::Parking && !side.parking && 10 * left + 5 * width >= 0 {
+                    side.parking = true;
+                    side.parking_at = 10 * left + 5 * width;
                 }
                 continue;
             }

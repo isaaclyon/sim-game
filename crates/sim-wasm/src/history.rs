@@ -40,6 +40,8 @@ fn name(kind: StepKind) -> String {
         StepKind::Stop => "stop",
         StepKind::Via => "via",
         StepKind::Park(_) => "park",
+        StepKind::Garage(sim::world::GarageKind::SurfaceLot) => "parkingLot",
+        StepKind::Garage(sim::world::GarageKind::Garage) => "parkingGarage",
         StepKind::Station => "station",
         StepKind::School(SchoolKind::Primary) => "primary",
         StepKind::School(SchoolKind::High) => "high",

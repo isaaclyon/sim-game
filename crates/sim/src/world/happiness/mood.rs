@@ -152,6 +152,9 @@ impl World {
                     complaints.add(Complaint::LongCommute);
                 }
             }
+            if self.parking.citizen_struggled(c) {
+                points -= 8;
+            }
         }
         (points.clamp(0, 100) as u8, complaints)
     }

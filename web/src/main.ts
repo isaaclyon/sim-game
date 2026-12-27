@@ -36,7 +36,6 @@ const popovers = new Popovers();
 const newTown = new NewTown(byId, send, () => popovers.close());
 new Tips();
 const debug = new DebugPanel(byId('debug'));
-// The build menu starts tools through the toolbox, which tells the menu what is in use.
 const menu = new BuildMenu(
   byId('build-menu'),
   CATEGORIES,
@@ -72,13 +71,14 @@ const designer = new RoadDesigner(send, {
     popovers.close();
   },
 });
-const { roads, zoning, power, fire, schools, stops } = tools;
+const { roads, zoning, power, fire, schools, stops, parking } = tools;
 const undoRedo = new HistoryButtons(menu.bar, send, renderer, () => tools.dropDrafts());
 const topBar = new TopBar(byId, popovers, {
   setSpeed,
   openCategory: (id, focus) => menu.openCategory(id, focus),
   setFires: (on) => send({ type: 'setFires', on }),
   showPoint: visit,
+  setParkingPolicy: (policy) => send({ type: 'setParkingPolicy', policy }),
 });
 /** Moves the camera to a place, letting go of anyone it follows. */
 function visit(x: number, y: number) {
@@ -227,6 +227,11 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     msg.type === 'schoolView'
   ) {
     renderer.ground.receive(msg);
+  } else if (msg.type === 'parking') {
+    renderer.ground.parking.update(msg.garages, msg.curbs, msg.lots);
+    topBar.setParking(msg.policy, msg.stats);
+  } else if (msg.type === 'garagePreview') {
+    parking.receive(msg);
   } else if (msg.type === 'parks') {
     renderer.setParks(msg.parks, msg.ids);
   } else if (msg.type === 'lots') {
@@ -261,7 +266,6 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else {
     let spare = curr;
     if (playback.push(msg.stats.tick, performance.now())) [spare, prev] = [prev, curr];
-    // Hand the frame no longer drawn back for refilling, so frames allocate nothing.
     if (spare)
       worker.postMessage({ type: 'spareAgents', agents: spare } satisfies ToWorker, [spare.buffer]);
     curr = msg.agents;
@@ -270,7 +274,6 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.setTime(stats.secondOfDay);
     power.setBalance(stats.balance);
     renderer.setEra(stats.era);
-    // Nothing is locked in a town, so its menu needs no update as people come and go.
     const village = stats.era === Era.Village;
     const needed = village ? Math.max(0, stats.townPopulation - stats.population) : 0;
     tools.setEra(stats.era, needed);
@@ -280,9 +283,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   }
 };
 
-// `?test` on the dev server: everything unlocked, in a city saved apart from the player's own.
 const test = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
-// A first visit starts by a river of its own (ADR 0074).
 const seed = test ? 1 : randomSeed();
 send({ type: 'init', seed, cols: 60, rows: 60, agents: 0, grid: false, map: MapKind.River, test });
 
@@ -321,6 +322,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));
+  if (parking.active) return parking.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.release(e.button, !moved, renderer.pick(e.clientX, e.clientY));
   if (!roads.mode) {
     if (e.button === 0 && still) {
@@ -349,6 +351,7 @@ function hover(e: { clientX: number; clientY: number }) {
   if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
+  if (parking.active) return parking.hover(renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.hover(renderer.pick(e.clientX, e.clientY));
   if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
   if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
@@ -410,21 +413,16 @@ addEventListener('focusin', (e) => {
   if ((e.target as HTMLElement | null)?.closest?.(TEXT_ENTRY)) stopKeyCamera();
 });
 
-/** Esc closes an open panel first, then puts the tool away, closes the item row, and last
- * closes the inspector. */
 function cancel() {
   if (popovers.close() || designer.close() || tools.cancel() || menu.closeCategory()) return;
   inspector.select(null);
 }
 
 addEventListener('keydown', (e) => {
-  // Undo and redo work in any tool, but not while typing.
   if (!(e.target as HTMLElement | null)?.closest?.(TEXT_ENTRY))
     if (designer.undoKey(e) || undoRedo.key(e)) return;
   if (!['Meta', 'Control', 'Shift'].includes(e.key)) undoRedo.cancelKey();
-  // Holding Shift places road points freely (no angle, guide or length snapping).
   if (e.key === 'Shift') roads.setShift(true);
-  // Keep browser shortcuts, held keys and text entry from toggling tools or panning.
   if (e.ctrlKey || e.metaKey || e.altKey) {
     stopKeyCamera();
     return;
@@ -432,7 +430,6 @@ addEventListener('keydown', (e) => {
   if (e.isComposing) return;
   const target = e.target as HTMLElement | null;
   if (target?.closest(TEXT_ENTRY)) {
-    // Esc still closes the panel holding the field, such as the ☰ menu's share link.
     if (e.key === 'Escape') popovers.close() || designer.close();
     return;
   }
@@ -443,14 +440,12 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
-  // Space activates a focused button natively; it must not also pause the sim.
   if (e.key === ' ' && target?.closest('button, a[href], [role="button"]')) return;
   if (e.key === 'Escape') return cancel();
   if (e.key === '/') {
     e.preventDefault?.();
     return menu.openFind();
   }
-  // With the page itself in focus Tab swaps what is being built; on a control it moves on.
   if (e.key === 'Tab' && !e.shiftKey && !target?.closest('button') && menu.unfold(true))
     return e.preventDefault?.();
   if (debug.key(e.key) || tools.key(e.key) || views.key(e.key)) return;

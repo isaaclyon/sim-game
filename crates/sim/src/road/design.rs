@@ -43,6 +43,8 @@ pub const NOTE_PLATFORMS: u32 = 16384;
 pub const NOTE_STAGES: u32 = 32768;
 /// A lane for turning at junctions with room for one (ADR 0095).
 pub const NOTE_TURN_LANES: u32 = 65536;
+/// On-street kerb parking along the road (ADR 0097).
+pub const NOTE_PARKING: u32 = 131_072;
 
 /// What a strip of road is for. Vehicles never cross a divider (ADR 0092); trees also keep their
 /// noise down and lift the land beside them (ADR 0062).
@@ -60,10 +62,12 @@ pub enum StripKind {
     Sidewalk = 6,
     /// Where people wait for buses on the inner bus lane to its left (ADR 0094).
     Platform = 7,
+    /// On-street parallel parking strip (ADR 0097).
+    Parking = 8,
 }
 
 impl StripKind {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Car,
         Self::Bus,
         Self::Bike,
@@ -72,6 +76,7 @@ impl StripKind {
         Self::Barrier,
         Self::Sidewalk,
         Self::Platform,
+        Self::Parking,
     ];
 
     pub fn from_u8(v: u8) -> Option<Self> {
@@ -94,6 +99,7 @@ impl StripKind {
             Self::Barrier => [4, 4, 8],
             Self::Sidewalk => [20, 20, 60],
             Self::Platform => [20, 30, 40],
+            Self::Parking => [20, 24, 30],
         }
     }
 }
@@ -252,6 +258,7 @@ impl Layout {
             (!f.even, NOTE_UNEVEN),
             (sides.iter().any(|s| s.bike_inside), NOTE_BIKES_INSIDE),
             (sides.iter().any(|s| s.bays() != [None; 2]), NOTE_TURN_LANES),
+            (has(StripKind::Parking), NOTE_PARKING),
         ]
         .into_iter()
         .fold(0, |bits, (on, bit)| if on { bits | bit } else { bits })
@@ -382,6 +389,7 @@ impl Layout {
                 StripKind::Trees => 6,
                 StripKind::Median | StripKind::Barrier => 2,
                 StripKind::Platform => 12,
+                StripKind::Parking => 5,
                 // $2.50 for each metre beyond the usual two.
                 StripKind::Sidewalk => (u16::from(s.width) - 20) / 2,
             })

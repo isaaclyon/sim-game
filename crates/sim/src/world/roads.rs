@@ -236,6 +236,7 @@ impl World {
             self.find_doors();
             self.settle_turns();
             self.traffic.wake_all();
+            self.sync_parking_curbs();
         }
     }
 

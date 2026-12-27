@@ -6,6 +6,7 @@ import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-h
 import type { Building, BuildingMessage, Citizen, Plant, Station } from './protocol-inspect.ts';
 import type { BridgeDraft, LandCommand, LandMessage, MapKind } from './protocol-land.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
+import type { ParkingCommand, ParkingMessage } from './protocol-parking.ts';
 import type {
   EducationStats,
   FireStats,
@@ -26,6 +27,7 @@ export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-land.ts';
 export * from './protocol-overlays.ts';
+export * from './protocol-parking.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
@@ -38,6 +40,7 @@ export type ToWorker =
   | DesignCommand
   | HistoryCommand
   | LandCommand
+  | ParkingCommand
   | ServiceCommand
   | TownCommand
   /** New bus lines loop; resumed lines keep their mode. See protocol-transit.ts (ADR 0078). */
@@ -423,6 +426,7 @@ export type FromWorker =
   | HistoryMessage
   | LandMessage
   | OverlayMessage
+  | ParkingMessage
   | TownMessage
   | TransitMessage
   | ZoningMessage

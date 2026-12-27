@@ -29,6 +29,7 @@ mod name;
 mod one_way;
 mod outings;
 mod overlays;
+pub(crate) mod parking;
 mod parks;
 mod persist;
 mod pollution;
@@ -93,6 +94,9 @@ pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
+pub use parking::{
+    CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot, ParkingStats,
+};
 pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
@@ -195,7 +199,6 @@ pub struct World {
     #[serde(skip)]
     blocks_version: Option<u32>,
     pub agents: Agents,
-    /// People on foot who keep to a side of the road. Saved after the world (ADR 0094).
     #[serde(skip)]
     strolls: strolls::Strolls,
     #[serde(skip)]
@@ -209,29 +212,23 @@ pub struct World {
     lane_delay: Vec<f32>,
     #[serde(skip)]
     detour: Vec<LaneId>,
-    /// Scratch for `resolve_exits`: front cars that stay put this tick.
     #[serde(skip)]
     held: Vec<(AgentId, LaneId, bool)>,
     entering: Vec<AgentId>,
-    /// Citizens on foot, in the order their walks started.
     walking: Vec<AgentId>,
-    /// Parked agents keyed by wake-up tick. Ties pop in agent-id order, so it stays deterministic.
     wake: BinaryHeap<Reverse<(u64, AgentId)>>,
     rng: Rng,
     totals: Stats,
     pub pollution: Pollution,
-    /// Fire stations, trucks, fires and ruins (ADR 0053).
     fire: fire::Fire,
-    /// Undo and redo for placeables (ADR 0051).
     history: History,
-    /// Village or town; decides what may be built (ADR 0059).
     era: Era,
-    /// Average mood, complaints and move-outs (ADR 0058).
     pub happiness: Happiness,
-    /// Schools, seats and enrolment (ADR 0055).
     pub schools: Schools,
     #[serde(skip)]
     pub parks: Parks,
+    #[serde(skip)]
+    pub parking: Parking,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -279,6 +276,7 @@ impl World {
             happiness: Happiness::new(cfg.seed),
             schools: Schools::default(),
             parks: Parks::default(),
+            parking: Parking::default(),
             name: String::new(),
             transit: Transit::default(),
             quicker: Vec::new(),
@@ -423,6 +421,7 @@ impl World {
                     || self.bulldoze_station(x, y)
                     || self.bulldoze_school(x, y)
                     || self.bulldoze_park(x, y)
+                    || self.bulldoze_garage(x, y)
                     || self.bulldoze_power(x, y)
                     || self.bulldoze_water(x, y)
                     || self.demolish(x, y)
@@ -442,6 +441,8 @@ impl World {
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::ZoneSweep { pick, path, zone } => self.zone_sweep(pick, &path, zone),
             Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
+            Command::PlaceGarage { kind, x, y } => self.place_garage(kind, x, y).is_some(),
+            Command::SetParkingPolicy(policy) => self.set_parking_policy(policy),
             Command::PlaceStation { x, y } => self.place_station(x, y),
             Command::PlaceVia { line, x, y } => self.place_via(line, x, y),
             Command::StartLoop { line, x, y } => self.place_stop(line, x, y, true),

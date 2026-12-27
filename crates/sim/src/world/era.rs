@@ -50,6 +50,7 @@ impl World {
             | Command::FillBlock { zone, .. }
             | Command::ZoneSweep { zone, .. } => self.allows_zone(zone),
             Command::PlacePlant { kind, .. } => self.allows_plant(kind),
+            Command::PlaceGarage { kind, .. } => !kind.town_only() || self.era >= Era::Town,
             Command::DefineRoad { .. } => self.era >= Era::Town,
             Command::StartLoop { .. } | Command::PlaceStop { .. } | Command::PlaceVia { .. } => {
                 self.era >= Era::Town

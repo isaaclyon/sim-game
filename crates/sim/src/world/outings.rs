@@ -4,7 +4,7 @@
 
 use super::World;
 use crate::building::BuildingId;
-use crate::citizen::{Activity, CitizenId};
+use crate::citizen::{Activity, CitizenId, Traits, traits};
 use crate::clock::{SECONDS_PER_DAY, clock_at};
 use crate::rng::mix;
 use crate::zone::Zone;
@@ -41,7 +41,6 @@ const NIGHT_WORKERS_RISE: u32 = 13 * HOUR;
 /// Out, and there and back.
 const OUTING: u32 = 2 * HOUR;
 const VENUE_SALT: u64 = 0x7665_6e75;
-const OUTING_SALT: u64 = 0x6f75_7469;
 
 /// Why someone goes out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -180,10 +179,7 @@ impl World {
 
     /// Today's luck of `c`, the same all day.
     fn day_draw(&self, c: CitizenId, day: u32) -> u64 {
-        mix(
-            self.cfg.seed ^ OUTING_SALT ^ u64::from(day) << 32,
-            u64::from(c),
-        )
+        traits::moment_draw(self.cfg.seed, c, traits::OUTING_SALT, u64::from(day))
     }
 
     /// When adult `c` goes out from home on `day`, if they do, and what for.
@@ -196,10 +192,12 @@ impl World {
         };
         let at = from + (draw >> 8) as u32 % (until - from);
         let shift = self.shift(c);
-        let percent = match shift {
+        let base = match shift {
             None => GO_OUT_PERCENT,
             Some(_) => GO_OUT_WORKING_PERCENT,
-        };
+        } as i32;
+        let percent =
+            (base + Traits::of(self.cfg.seed, c).outing_chance_delta()).clamp(5, 95) as u64;
         let free = shift
             .is_none_or(|s| s.free(at, at + OUTING) && (!s.nightly() || at >= NIGHT_WORKERS_RISE));
         let purpose = if (draw >> 40) % 5 < 2 {

@@ -5,6 +5,7 @@
 // view until it is put away. Tools the city's era has not unlocked are refused with a hint
 // (ADR 0059).
 import { FireTools } from './fire-tools';
+import { ParkingTools } from './parking-tools';
 import { PowerTools, WATER_TOOLS } from './power-tools';
 import {
   Era,
@@ -35,6 +36,7 @@ export class Toolbox {
   readonly fire: FireTools;
   readonly schools: SchoolTools;
   readonly stops: StopTools;
+  readonly parking: ParkingTools;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
   private readonly renderer: Renderer;
@@ -71,11 +73,12 @@ export class Toolbox {
     this.fire = new FireTools(send, renderer, el.hint, () => this.use(null));
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
     this.stops = new StopTools(send, renderer, el.hint, () => this.use(null));
+    this.parking = new ParkingTools(send, renderer, el.hint, () => this.use(null));
   }
 
   get active() {
-    const { roads, zoning, power, fire, schools, stops } = this;
-    const placing = power.active || fire.active || schools.active || stops.active;
+    const { roads, zoning, power, fire, schools, stops, parking } = this;
+    const placing = power.active || fire.active || schools.active || stops.active || parking.active;
     return roads.mode !== null || zoning.zone !== null || placing;
   }
 
@@ -100,7 +103,9 @@ export class Toolbox {
                     ? this.schools.tool
                     : this.stops.active
                       ? { kind: 'stop' }
-                      : null;
+                      : this.parking.tool !== null
+                        ? { kind: 'garage', garage: this.parking.tool }
+                        : null;
     const roadMode = roads.roadMode ? this.shape : null;
     return { tool, roadMode, snap: roads.snaps, gridCell: roads.cell, zonePick: zoning.pick };
   }
@@ -149,6 +154,7 @@ export class Toolbox {
     this.fire.set(false);
     this.schools.set(null);
     this.stops.set(false);
+    this.parking.set(null);
     this.renderer.showVias(tool?.kind === 'bulldoze');
     this.zoning.set(null);
     this.roads.setMode(null);
@@ -168,6 +174,7 @@ export class Toolbox {
     else if (tool?.kind === 'school' || tool?.kind === 'park' || tool?.kind === 'crosswalk')
       this.schools.set(tool);
     else if (tool?.kind === 'stop') this.stops.set(true);
+    else if (tool?.kind === 'garage') this.parking.set(tool.garage);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';
     const supply = water ? 'water' : t !== null ? 'power' : null;

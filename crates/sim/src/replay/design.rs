@@ -7,7 +7,7 @@ use std::fmt::Write;
 use crate::road::{Layout, Strip, StripKind};
 
 pub(super) const WORD: &str = "design";
-const KINDS: [(StripKind, &str); 8] = [
+const KINDS: [(StripKind, &str); 9] = [
     (StripKind::Car, "car"),
     (StripKind::Bus, "bus"),
     (StripKind::Bike, "bike"),
@@ -16,6 +16,7 @@ const KINDS: [(StripKind, &str); 8] = [
     (StripKind::Barrier, "barrier"),
     (StripKind::Sidewalk, "sidewalk"),
     (StripKind::Platform, "platform"),
+    (StripKind::Parking, "parking"),
 ];
 
 /// After a colon, the turns drawn on a lane, or the ways a strip gives a turn lane to (ADR 0095).

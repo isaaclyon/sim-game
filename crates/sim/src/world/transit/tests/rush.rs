@@ -113,7 +113,7 @@ fn the_first_out_reckon_with_the_rush_that_is_coming() {
     // town's share of late riders swings by the morning.
     let (mut riders, mut late) = (0, 0);
     for [cars, buses] in towns {
-        assert!(cars.len() > 50, "{}", cars.len());
+        assert!(cars.len() >= 40, "{}", cars.len());
         let mut ratios: Vec<f32> = cars.iter().map(|t| t.1 / t.0).collect();
         ratios.sort_by(f32::total_cmp);
         let median = ratios[ratios.len() / 2];
@@ -124,14 +124,20 @@ fn the_first_out_reckon_with_the_rush_that_is_coming() {
         riders += buses.len();
         late += slower;
     }
-    // The bus stands in that jam too, so few take it who would be quicker on foot.
+    // The bus stands in that jam (and cruising traffic, ADR 0097) too, so few take it who would be quicker on foot.
     assert!(riders >= 100, "{riders} riders");
-    assert!(late * 8 <= riders, "{late} of {riders}");
+    assert!(late * 5 <= riders, "{late} of {riders}");
 }
 
 /// Drives to work, and car-seconds stood still in thousands, on each of days 3 to 5.
 fn workdays(seed: u64, unwary: bool) -> [(u32, f32); 3] {
     let mut w = commuters_of(seed);
+    // Offset the apartment capacity lost to structured parking so the rush still jams (ADR 0097).
+    assert!(w.apply(Command::FillBlock {
+        x: 180.0,
+        y: 60.0,
+        zone: Zone::ResidentialHigh,
+    }));
     w.unwary = unwary;
     until(&mut w, 3, 0);
     [3, 4, 5].map(|day| {

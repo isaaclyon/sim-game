@@ -348,9 +348,17 @@ impl World {
             + self.fire_upkeep()
             + self.school_upkeep()
             + self.parks.upkeep()
+            + self.parking.upkeep()
             + self.crosswalks.upkeep()
             + self.bus_upkeep();
         self.treasury.utilities = utility_upkeep(&self.power, &self.water);
+    }
+
+    /// Credits parking fee cents directly into the treasury carry (ADR 0097).
+    pub(in crate::world) fn credit_cents(&mut self, cents: i64) {
+        let owed = cents * 60 + self.treasury.carry;
+        self.treasury.balance += owed.div_euclid(CARRY);
+        self.treasury.carry = owed.rem_euclid(CARRY);
     }
 
     /// Pays taxes, the grant and upkeep for the clock minutes the last tick finished.

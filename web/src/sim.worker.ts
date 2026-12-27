@@ -28,19 +28,12 @@ let last = performance.now();
 let buildingsVersion = -1;
 let careVersion = -1;
 let buildingsSentAt = -Infinity;
-let pollutionVersion = -1;
-let pollutionSentAt = -Infinity;
 let inspected: Inspected | null = null;
-/** Full meshes are expensive; faster simulation must not flood the main thread. */
 const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
-/** Pollution changes slowly (every 10 sim seconds) and its grid can be large. */
-const POLLUTION_SNAPSHOT_INTERVAL_MS = 1000;
-/** Screens draw about 60 frames a second; ticks between frames only change the next one. */
 const FRAME_INTERVAL_MS = 1000 / 60;
 let frameSentAt = -Infinity;
 let frameDue = false;
 let lastTickMs = 0;
-/** Agent buffers the page has returned (`spareAgents`), refilled instead of allocating. */
 const spareAgents: ArrayBuffer[] = [];
 
 function post(msg: FromWorker, transfer: Transferable[] = []) {
@@ -64,22 +57,6 @@ function sendBuildingsIfChanged(s: Sim, force = false) {
   post({ type: 'buildings', data, ids, looks, paintOnly }, [data.buffer, ids.buffer, looks.buffer]);
 }
 
-function sendPollutionIfChanged(s: Sim, force = false) {
-  const version = s.ground_version();
-  if (version === pollutionVersion) return;
-  const now = performance.now();
-  if (!force && now - pollutionSentAt < POLLUTION_SNAPSHOT_INTERVAL_MS) return;
-  pollutionVersion = version;
-  pollutionSentAt = now;
-  const cells = s.pollution_cells();
-  const mood = s.mood_cells();
-  const [x0, y0, cell, cols, rows] = s.pollution_layout();
-  post({ type: 'pollution', cells, mood, layout: [x0, y0, cell, cols, rows] }, [
-    cells.buffer,
-    mood.buffer,
-  ]);
-}
-
 const land = new LandSender(post);
 const fire = new CivicSender(post);
 const power = new PowerSender(post);
@@ -98,7 +75,6 @@ function sendEdits(s: Sim) {
   sendBuildingsIfChanged(s, true);
   power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
-  sendPollutionIfChanged(s, true);
   overlays.send(s, true);
   town.send(s, true);
   sendFrame(s); // Cars and signals also change while paused.
@@ -110,9 +86,9 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  buildingsVersion = pollutionVersion = -1;
+  buildingsVersion = -1;
   zoning.reset();
-  buildingsSentAt = pollutionSentAt = -Infinity;
+  buildingsSentAt = -Infinity;
   land.reset();
   fire.reset();
   power.reset();
@@ -218,7 +194,6 @@ function step() {
       sendBuildingsIfChanged(sim);
       power.sendIfChanged(sim);
       water.sendIfChanged(sim);
-      sendPollutionIfChanged(sim);
       fire.sendIfChanged(sim);
       overlays.send(sim);
       town.send(sim);
@@ -277,10 +252,20 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         sendBuildingsIfChanged(sim, true);
         power.sendIfChanged(sim, true);
         water.sendIfChanged(sim, true);
-        sendPollutionIfChanged(sim, true);
         fire.sendIfChanged(sim, true);
         overlays.send(sim, true);
         town.send(sim, true);
+      }
+      break;
+    case 'placeGarage':
+    case 'previewGarage':
+    case 'setParkingPolicy':
+      if (cities.ready && sim) {
+        const s = sim;
+        overlays.handleParking(s, msg, () => {
+          cities.changed();
+          sendEdits(s);
+        });
       }
       break;
     case 'renameTown':

@@ -35,6 +35,8 @@ export const StripKind = {
   Sidewalk: 6,
   /** Where people wait for buses on the inner lane beside it (ADR 0094). */
   Platform: 7,
+  /** On-street parallel parking strip (ADR 0097). */
+  Parking: 8,
 } as const;
 export type StripKind = (typeof StripKind)[keyof typeof StripKind];
 
@@ -95,6 +97,7 @@ export const Note = {
   Platforms: 16384,
   Stages: 32768,
   TurnLanes: 65536,
+  Parking: 131072,
 } as const;
 
 /** Turns a lane allows, matching the sim's `TURN_*` bits. */

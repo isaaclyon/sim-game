@@ -13,6 +13,7 @@ export type ViewId =
   | 'happiness'
   | 'traffic'
   | 'sidewalks'
+  | 'parking'
   | 'buses'
   | 'services'
   | 'schools'
@@ -117,6 +118,19 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     ],
     about: 'A school itself turns amber, then red, as its seats fill.',
     needs: [Need.PrimarySchool, Need.HighSchool],
+  },
+  parking: {
+    label: 'Parking',
+    title: 'Parking occupancy',
+    icon: 'car',
+    group: 'People',
+    swatches: [
+      ['#2e9e5b', 'Spare stalls'],
+      ['#e59a1f', 'Busy (60–90% full)'],
+      ['#d93829', 'Full or cars cruising'],
+    ],
+    about: 'Curbs and off-street lots colour by how full they are. Red means drivers are cruising.',
+    needs: [],
   },
   taxes: {
     label: 'Taxes',

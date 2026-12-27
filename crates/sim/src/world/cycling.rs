@@ -5,16 +5,9 @@ use super::World;
 use super::walking::Door;
 use crate::building::BuildingId;
 use crate::check::{Check, ensure};
-use crate::citizen::{Activity, CitizenId};
-use crate::rng::mix;
+use crate::citizen::{Activity, CitizenId, Traits};
 use crate::road::{LaneId, RoadClass};
 
-/// Percent of adults who would ever ride a bike.
-const RIDERS_PERCENT: u64 = 60;
-/// How far they are willing to ride, in felt metres (`RoadClass::felt`), drawn per person: people who
-/// could drive instead, then people who could not.
-const OWNER_RIDE_M: (f32, f32) = (500.0, 3_000.0);
-const CARLESS_RIDE_M: (f32, f32) = (1_500.0, 7_500.0);
 /// Someone with a car rides this many times as far where the car would take longer.
 const SOONER: f32 = 2.0;
 /// A bike goes this many times its rider's walking speed: 4 to 5.3 m/s.
@@ -23,7 +16,6 @@ const PEDAL: f32 = 3.3;
 const AMONG_WALKERS: f32 = 0.4;
 /// Felt metres per metre in a straight line to somewhere over ordinary streets.
 const ORDINARY: f32 = 2.5;
-const RIDER_SALT: u64 = 0x6269_6b65;
 
 impl World {
     /// The longest ride citizen `c` takes, in felt metres; 0 for people who do not ride.
@@ -33,16 +25,10 @@ impl World {
             return 0.0;
         }
         let i = c as usize;
-        let draw = mix(self.cfg.seed ^ RIDER_SALT, u64::from(c));
-        if self.citizens.child[i] || draw % 100 >= RIDERS_PERCENT {
+        if self.citizens.child[i] {
             return 0.0;
         }
-        let (lo, hi) = if self.citizens.owns_car[i] {
-            OWNER_RIDE_M
-        } else {
-            CARLESS_RIDE_M
-        };
-        lo + (hi - lo) * ((draw >> 32) % 1_000) as f32 / 1_000.0
+        Traits::of(self.cfg.seed, c).ride_limit(self.citizens.owns_car[i])
     }
 
     /// Whether `c`, without a car at hand, would ride from `a` to `b`, judged without looking

@@ -4,18 +4,14 @@
 use super::World;
 use crate::agents::Agents;
 use crate::building::BuildingId;
-use crate::citizen::{Activity, CitizenId};
+use crate::citizen::{Activity, CitizenId, Traits};
 use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
-use crate::rng::mix;
 use crate::road::{LaneId, RoadNetwork};
 use crate::traffic::Traffic;
 use crate::zone::Zone;
 
 /// Streets are this much longer than a straight line.
 pub(super) const DETOUR: f32 = 1.25;
-/// Someone leaves their car at home for a bus that takes up to this much longer, seconds, drawn
-/// per person from nothing to the most.
-const MOST_TASTE_S: u32 = 90;
 /// A lane counts as having this much of a car at the speed limit besides its own, so that one car
 /// at a red light does not close it.
 const FREE_CAR: f32 = 0.5;
@@ -26,7 +22,6 @@ const NOTED_S: f32 = 60.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
 /// Whoever drives to work reckons with the worst rush this far ahead, six hours of the clock. A
 /// rule to keep some cars at home, and no forecast: the drive takes far less (ADR 0081).
 const WORKDAY_S: f32 = 6.0 * 3600.0 / CLOCK_SECONDS_PER_SIM_SECOND as f32;
-const TASTE_SALT: u64 = 0x6275_7365;
 
 /// A way of getting about.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,12 +108,16 @@ impl World {
         };
         #[cfg(test)]
         let ahead = if self.unwary { 0.0 } else { ahead };
-        let drive = route.map_or(f32::INFINITY, |r| self.car_s(r, ends, ahead));
+        let traits = Traits::of(self.cfg.seed, c);
+        let drive = route.map_or(f32::INFINITY, |r| {
+            self.car_s_weighted(r, ends, ahead, traits.traffic_aversion())
+                + self.expected_parking_s(c, to)
+        });
         let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
-        let taste = mix(self.cfg.seed ^ TASTE_SALT, u64::from(c)) % u64::from(MOST_TASTE_S);
+        let taste = traits.bus_taste_s();
         let time = match self.best_ride(c, to) {
-            Some((time, ride)) if time <= drive + taste as f32 && time < own => {
+            Some((time, ride)) if time <= drive + taste && time < own => {
                 self.take_bus(c, ride);
                 time
             }
@@ -163,7 +162,19 @@ impl World {
 
     /// Seconds to drive `route`, from `start` metres along its first lane to `end` on its last, once out of the cars waiting to join it: in the traffic there is,
     /// or in the worst rush of the next `ahead` seconds if that is worse.
-    pub(super) fn car_s(&mut self, route: &[LaneId], (start, end): (f32, f32), ahead: f32) -> f32 {
+    #[cfg(test)]
+    pub(super) fn car_s(&mut self, route: &[LaneId], ends: (f32, f32), ahead: f32) -> f32 {
+        self.car_s_weighted(route, ends, ahead, 1.0)
+    }
+
+    /// As `car_s`, scaling the congestion excess above free-flow time by `traffic_aversion`.
+    fn car_s_weighted(
+        &mut self,
+        route: &[LaneId],
+        (start, end): (f32, f32),
+        ahead: f32,
+        traffic_aversion: f32,
+    ) -> f32 {
         let (Some(&first), Some(&last)) = (route.first(), route.last()) else {
             return 0.0;
         };
@@ -179,7 +190,8 @@ impl World {
         let end = len[last as usize].min(end);
         let now = (self.pathfinder).drive_s(&self.roads, crawl, route, start, end);
         let clear = (self.pathfinder).drive_s(&self.roads, |_| 1.0, route, start, end);
-        waiting as f32 * TURNS * each + now.max(clear * rush)
+        let raw = waiting as f32 * TURNS * each + now.max(clear * rush);
+        clear + (raw - clear).max(0.0) * traffic_aversion
     }
 }
 

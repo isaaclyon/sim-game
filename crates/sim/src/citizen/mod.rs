@@ -1,9 +1,12 @@
 //! Persistent residents and occupancy, separate from temporary vehicle trips (ADR 0021).
+pub(crate) mod traits;
+
 use crate::agents::AgentId;
 use crate::building::BuildingId;
 use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
 use crate::rng::Rng;
 use serde::{Deserialize, Serialize};
+pub use traits::Traits;
 
 /// What `Citizens::departure` is drawn from. When people really leave follows from their shift
 /// (ADR 0081).
@@ -16,9 +19,9 @@ pub type HomeId = u32;
 /// Chance, in percent, that an adult brings a car of their own when moving in (ADR 0026).
 pub const CAR_OWNERSHIP_PERCENT: u32 = 85;
 /// Straight-line walking limits, metres: car owners walk below theirs, and adults without a
-/// car reach no further than theirs. Drawn per person.
+/// car (and children) reach no further than theirs. Drawn per person.
 const OWNER_WALK_M: (f32, f32) = (100.0, 400.0);
-const CARLESS_WALK_M: (f32, f32) = (500.0, 1500.0);
+const CARLESS_WALK_M: (f32, f32) = (1000.0, 2000.0);
 /// Walking speeds, m/s, drawn per person.
 const WALK_SPEED: (f32, f32) = (1.2, 1.6);
 
@@ -144,8 +147,13 @@ impl Citizens {
     /// Whether `c` brings a car on moving in (never without `may_own`), and the walking limit
     /// that goes with it (ADR 0026).
     pub(crate) fn draw_car(&mut self, c: CitizenId, may_own: bool, rng: &mut Rng) {
+        self.draw_car_chance(c, if may_own { CAR_OWNERSHIP_PERCENT } else { 0 }, rng);
+    }
+
+    /// As `draw_car`, with a custom car-ownership percentage `chance` (ADR 0097).
+    pub(crate) fn draw_car_chance(&mut self, c: CitizenId, chance: u32, rng: &mut Rng) {
         let i = c as usize;
-        let owns_car = may_own && rng.below(100) < CAR_OWNERSHIP_PERCENT;
+        let owns_car = chance > 0 && rng.below(100) < chance;
         let (lo, hi) = if owns_car {
             OWNER_WALK_M
         } else {

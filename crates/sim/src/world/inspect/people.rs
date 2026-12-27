@@ -70,8 +70,11 @@ impl World {
     /// How far citizen `c` has come on the trip under way, in the car they ride in if any
     /// that is on its way to where they are going.
     pub fn trip_progress(&self, c: CitizenId) -> Option<TripProgress> {
-        if self.transit.ride(c).is_some() {
-            return None; // The walk to the stop says nothing about the rest.
+        if self.transit.ride(c).is_some()
+            || self.parking.walk_to_car.get(c as usize) == Some(&true)
+            || self.parking.walk_from_car.get(c as usize) == Some(&true)
+        {
+            return None; // The walk to/from a stop or parked car says nothing about the rest.
         }
         let driver = self.riding_with(c).unwrap_or(c);
         if driver != c {

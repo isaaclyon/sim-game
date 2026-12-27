@@ -14,6 +14,7 @@ pub(in crate::world) struct Capture {
     water: Vec<bool>,
     stations: Vec<bool>,
     parks: Vec<bool>,
+    garages: Vec<bool>,
     schools: Vec<bool>,
     /// Each bus line's stops in order.
     bus_lines: Vec<Vec<u32>>,
@@ -42,6 +43,7 @@ impl Capture {
             water: w.water.active.clone(),
             stations: w.fire.station_active.clone(),
             parks: w.parks.active.clone(),
+            garages: w.parking.garage_active.clone(),
             schools: w.schools.active.clone(),
             bus_lines: w.transit.lines.clone(),
             zones: None,
@@ -116,6 +118,14 @@ impl Capture {
             let at = w.parks.footprint(i);
             Record::Park {
                 kind: w.parks.kind[i],
+                centre: at.centre,
+                front: at.front,
+            }
+        });
+        pieces(&self.garages, &w.parking.garage_active, &|i| {
+            let at = w.parking.garage_footprint(i);
+            Record::Garage {
+                kind: w.parking.garage_kind[i],
                 centre: at.centre,
                 front: at.front,
             }

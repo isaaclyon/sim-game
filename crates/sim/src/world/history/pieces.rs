@@ -18,6 +18,7 @@ pub(super) enum Piece {
     Water(u32),
     Station(u32),
     Park(usize),
+    Garage(usize),
     School(u32),
     Stop(u32),
     Crosswalk(Point),
@@ -36,6 +37,11 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             front,
         } => (centre, front, kind.half_size()),
         Record::Park {
+            kind,
+            centre,
+            front,
+        } => (centre, front, kind.half()),
+        Record::Garage {
             kind,
             centre,
             front,
@@ -103,6 +109,14 @@ impl World {
                         self.parks.kind[i] == kind && same(self.parks.footprint(i).centre, centre)
                     })
                     .map(Piece::Park),
+                Record::Garage { kind, centre, .. } => self
+                    .parking
+                    .active_garages()
+                    .find(|&i| {
+                        self.parking.garage_kind[i] == kind
+                            && same(self.parking.garage_footprint(i).centre, centre)
+                    })
+                    .map(Piece::Garage),
                 Record::Station { centre, .. } => self
                     .fire
                     .active_stations()
@@ -156,6 +170,7 @@ impl World {
             Record::Plant { .. }
             | Record::Water { .. }
             | Record::Park { .. }
+            | Record::Garage { .. }
             | Record::Station { .. }
             | Record::School { .. } => {
                 self.spot_refits(net, footprint(record).expect("a piece has a footprint"))
@@ -169,6 +184,9 @@ impl World {
             Piece::Line(l) => self.power.remove_line(l),
             Piece::Water(p) => self.water.remove(p),
             Piece::Park(i) => self.remove_park(i),
+            Piece::Garage(i) => {
+                self.remove_garage(i);
+            }
             Piece::Station(s) => self.remove_station(s),
             Piece::School(s) => self.remove_school(s),
             Piece::Crosswalk(p) => {
@@ -250,6 +268,9 @@ impl World {
                 }
             }
             Record::Park { kind, .. } => self.add_park(kind, at.expect("park footprint")),
+            Record::Garage { kind, .. } => {
+                self.add_garage(kind, at.expect("garage footprint"));
+            }
             Record::School { kind, .. } => {
                 let at = at.expect("a school has a footprint");
                 let old = &self.schools;

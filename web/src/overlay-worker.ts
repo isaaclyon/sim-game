@@ -1,6 +1,7 @@
 // The worker's data overlay messages (ADR 0057): it asks the sim and sends what the sim says.
+import { ParkingSender } from './parking-worker';
 import type { Sim } from './pkg/sim_wasm';
-import type { FromWorker } from './protocol';
+import type { FromWorker, ParkingCommand } from './protocol';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 
@@ -19,10 +20,14 @@ export class OverlaySender {
   private schoolsAt = -Infinity;
   private taxes: Float32Array | null = null;
   private taxesAt = -Infinity;
+  private pollutionVersion = -1;
+  private pollutionAt = -Infinity;
   private readonly post: Post;
+  private readonly parking: ParkingSender;
 
   constructor(post: Post) {
     this.post = post;
+    this.parking = new ParkingSender(post);
   }
 
   /** A new city: send everything again. */
@@ -31,6 +36,9 @@ export class OverlaySender {
     this.services = this.schools = '';
     this.taxes = null;
     this.taxesAt = -Infinity;
+    this.pollutionVersion = -1;
+    this.pollutionAt = -Infinity;
+    this.parking.reset();
   }
 
   /** After ticks; `force` after edits, pause and start, which send at once. */
@@ -59,6 +67,27 @@ export class OverlaySender {
     }
     this.sendSchools(s, force, now);
     this.sendTaxes(s, force, now);
+    this.sendPollution(s, force, now);
+    this.parking.send(s, force);
+  }
+
+  private sendPollution(s: Sim, force: boolean, now: number) {
+    const version = s.ground_version();
+    if (version === this.pollutionVersion) return;
+    if (!force && now - this.pollutionAt < TAXES_INTERVAL_MS) return;
+    this.pollutionVersion = version;
+    this.pollutionAt = now;
+    const cells = s.pollution_cells();
+    const mood = s.mood_cells();
+    const [x0, y0, cell, cols, rows] = s.pollution_layout();
+    this.post({ type: 'pollution', cells, mood, layout: [x0, y0, cell, cols, rows] }, [
+      cells.buffer,
+      mood.buffer,
+    ]);
+  }
+
+  handleParking(s: Sim, msg: ParkingCommand, onEdit: () => void): boolean {
+    return this.parking.handle(s, msg, onEdit);
   }
 
   /** Who pays what follows homes, jobs, schooling and land value together, so the map itself

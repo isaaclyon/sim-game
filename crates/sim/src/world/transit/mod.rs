@@ -379,4 +379,24 @@ impl Transit {
             "people at stops and on buses",
         )
     }
+
+    /// How many active non-via stops stand on `lane`'s road (ADR 0097).
+    pub(in crate::world) fn stops_on_lane(&self, lane: crate::road::LaneId) -> usize {
+        let road = lane / 2;
+        self.at
+            .iter()
+            .enumerate()
+            .filter(|&(i, at)| self.active[i] && !self.via[i] && at.is_some_and(|(r, _)| r == road))
+            .count()
+    }
+
+    /// Whether any active bus stop is within `radius` metres of `pt` (ADR 0097).
+    pub(in crate::world) fn has_stop_near(&self, pt: crate::geometry::Point, radius: f32) -> bool {
+        let r2 = radius * radius;
+        (0..self.active.len()).any(|i| {
+            self.active[i]
+                && !self.via[i]
+                && (self.x[i] - pt.0).powi(2) + (self.y[i] - pt.1).powi(2) <= r2
+        })
+    }
 }

@@ -4,7 +4,7 @@ use std::cmp::Reverse;
 
 use super::World;
 use crate::agents::{AgentId, AgentState};
-use crate::citizen::CitizenId;
+use crate::citizen::{CitizenId, traits};
 use crate::junction::{Junctions, TRACK_PATIENCE_S, Verdict};
 use crate::path::queue_delay;
 use crate::road::{LaneId, RoadId};
@@ -17,8 +17,6 @@ const DETOUR_EVERY_S: f32 = 5.0;
 pub(super) const DETOUR_MAX_NODES: u32 = 256;
 /// Wait before retrying after a failed path or a stuck despawn, seconds.
 pub(super) const RETRY_AFTER_S: f32 = 10.0;
-/// Separates the route-taste hash from other hashes of the world seed.
-const ROUTE_TASTE_SALT: u64 = 0x726f_7574;
 
 impl World {
     pub(super) fn spawn_agents(&mut self, count: u32) -> bool {
@@ -175,8 +173,8 @@ impl World {
             }
             let mut path = std::mem::take(&mut self.agents.path[a]);
             let (from, to) = (self.agents.node[a], self.agents.dest[a]);
-            // A vehicle slot belongs to one driver for life (ADR 0021), so its taste is stable.
-            let driver = crate::rng::mix(self.cfg.seed ^ ROUTE_TASTE_SALT, u64::from(agent));
+            // A citizen's route taste follows their identity; non-citizen vehicles use their slot.
+            let driver = traits::driver_seed(self.cfg.seed, self.agents.citizen[a], agent);
             let halt = self.find_drive(driver, (from, to), doors, &mut path);
             let found = halt.is_some();
             if !found
@@ -201,6 +199,9 @@ impl World {
                 continue;
             }
             self.agents.path[a] = path;
+            if self.agents.citizen[a].is_some_and(|c| self.maybe_walk_to_car(agent, c)) {
+                continue;
+            }
             if found {
                 self.totals.paths_found += 1;
                 if let Some(&last) = self.agents.path[a].last() {
@@ -484,6 +485,9 @@ impl World {
         }
         self.totals.trips_completed += 1;
         if let Some(c) = self.agents.citizen[a] {
+            if self.park_or_cruise(agent, c) {
+                return;
+            }
             self.citizen_arrived(c);
             return;
         }
