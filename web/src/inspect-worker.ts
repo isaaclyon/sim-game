@@ -1,6 +1,6 @@
 // The inspector's answers (ADR 0022, 0029): the worker asks the sim about one citizen or
 // building and converts names, nothing more.
-import type { BudgetView, Sim } from './pkg/sim_wasm';
+import { type BudgetView, Sim } from './pkg/sim_wasm';
 import type { Budget, Building, BusLine, Citizen, Place, Plant, Station } from './protocol';
 
 /** One inspector subject. Citizens persist even while their travel slot is hidden. */
@@ -42,6 +42,7 @@ export function readCitizen(s: Sim, id: number): Citizen | null {
     bus: v.bus as Citizen['bus'],
     busLine: v.bus_line,
     quickerThan: v.quicker_than,
+    pricedOut: v.priced_out,
     trip:
       v.trip_done === undefined || v.trip_minutes === undefined
         ? null
@@ -84,7 +85,8 @@ export function readLine(s: Sim, id: number): BusLine | null {
   if (!v) return null;
   const { line, stops, runs, looping, round, every, waiting, aboard, today, yesterday } = v;
   const counts = { line, stops, runs, looping, round, every, waiting, aboard, today, yesterday };
-  const out: BusLine = { ...counts, budget: readBudget(v.budget), at: [v.x, v.y] };
+  const fares = { fare: v.fare, fares: [...Sim.fare_prices()], fareIncome: v.fares };
+  const out: BusLine = { ...counts, ...fares, budget: readBudget(v.budget), at: [v.x, v.y] };
   v.free();
   return out;
 }

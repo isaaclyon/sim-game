@@ -6,6 +6,7 @@
 //! stops, and worked out again whenever either changes.
 
 mod bus;
+mod fare;
 mod live;
 mod platforms;
 mod ride;
@@ -24,6 +25,7 @@ use crate::check::{Check, below, ensure, finite, lens};
 use crate::citizen::CitizenId;
 use crate::road::RoadId;
 
+pub use fare::Fare;
 pub(in crate::world) use platforms::Berth;
 pub(in crate::world) use via::via_at;
 pub use view::{BUS_STOP_STRIDE, BusLeg, LineInfo};
@@ -107,6 +109,12 @@ pub struct Transit {
     /// Per line: a one-direction loop even without vias. Saved after the via flags.
     #[serde(skip)]
     pub(super) looping: Vec<bool>,
+    /// What a ride costs. Not saved while fares are on trial.
+    #[serde(skip)]
+    fare: Fare,
+    /// Whom the fare kept off the bus on their trip, for their cards only.
+    #[serde(skip)]
+    priced_out: std::collections::BTreeSet<CitizenId>,
     /// People waiting at each stop, first come first.
     waiting: Vec<Vec<CitizenId>>,
     buses: Vec<Bus>,
@@ -245,6 +253,9 @@ impl Transit {
             mix(u64::from(self.boarded[l][0]) << 32 | u64::from(self.boarded[l][1]));
         }
         mix(u64::from(self.day));
+        if self.fare != Fare::Free {
+            mix(u64::MAX - 3 - self.fare as u64);
+        }
         for s in 0..self.active.len() {
             mix(u64::from(self.active[s]) << 32 | u64::from(self.line_of[s]));
             if self.via[s] {

@@ -1,4 +1,5 @@
 //! Bus lines (ADR 0069).
+mod fares;
 mod lanes;
 mod loops;
 mod modes;

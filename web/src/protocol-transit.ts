@@ -25,6 +25,11 @@ export interface BusLine {
   /** People who got on today, and yesterday. */
   today: number;
   yesterday: number;
+  /** What a ride costs on every line: an index of `fares`, dollars, free first. */
+  fare: number;
+  fares: number[];
+  /** What this line's riders pay per clock hour, going by yesterday's. */
+  fareIncome: number;
   /** Its first stop, which `setUnits` names it by. */
   at: [number, number];
 }
@@ -48,6 +53,8 @@ export type TransitCommand =
       y: number;
       revision: number;
     }
+  /** Sets what a ride costs on every line, by index of `BusLine.fares`. */
+  | { type: 'setFare'; fare: number }
   /** Selects the line of the bus stop at the point, as `inspectStation` does. A bus is picked
    * with `inspect`. Both answered with `line`. */
   | { type: 'inspectStop'; x: number; y: number; selection: number };

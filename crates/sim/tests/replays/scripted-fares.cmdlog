@@ -1,0 +1,15 @@
+sim-game command log 1
+seed 12
+grid 8 4
+0 fill 40 40 residential-low
+0 fill 40 140 residential-high
+0 fill 640 40 commercial-low
+0 fill 640 140 industrial-low
+0 stop 50 95 0
+0 stop 350 95 0
+0 stop 650 95 0
+600 fare standard
+24000 fare high
+48000 fare free
+end 60000
+expect hash 4c5d4584cae7d7f2 population 21 buildings 13 trips 42

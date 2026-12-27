@@ -151,6 +151,10 @@ pub enum Command {
     SetFires {
         on: bool,
     },
+    /// Sets what a ride costs on every bus line.
+    SetFare {
+        fare: super::Fare,
+    },
     /// Sets every zone cell whose centre is inside the rectangle with these corners. `Zone::None`
     /// unzones. See ADR 0014.
     PaintZone {

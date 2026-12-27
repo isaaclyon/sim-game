@@ -44,6 +44,7 @@ const stats = {
   balance: 0,
   taxes: 0,
   homeTaxes: 0,
+  fares: 0,
   jobTaxes: 0,
   grant: 0,
   upkeep: 0,

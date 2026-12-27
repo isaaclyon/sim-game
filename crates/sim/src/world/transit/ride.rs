@@ -245,6 +245,7 @@ impl World {
         t.headed[stop] -= on.len() as u32;
         t.boarded[line][0] += on.len() as u32;
         t.buses[b].aboard.extend(&on);
+        self.collect_fares(on.len());
         on.len()
     }
 

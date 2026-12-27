@@ -99,6 +99,8 @@ export interface Citizen {
   /** The way they reckoned to be quicker than by going as they do: 1 = walking, 2 = cycling, 3 =
    * driving (ADR 0072). 0 = nothing to say, as once off the bus. */
   quickerThan: number;
+  /** They would have gone by bus had it been free. */
+  pricedOut: boolean;
   /** How far the trip under way has come, 0 to 1, and clock minutes left on a clear road; null
    * while staying put and before setting off (ADR 0061). */
   trip: { done: number; minutesLeft: number } | null;

@@ -53,7 +53,7 @@ use crate::land::MapKind;
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::{ParkKind, SchoolKind};
+use crate::world::{Fare, ParkKind, SchoolKind};
 use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -85,6 +85,11 @@ const PARKS: [(ParkKind, &str); 4] = [
     (ParkKind::Park, "park"),
     (ParkKind::Plaza, "plaza"),
     (ParkKind::Playground, "playground"),
+];
+const FARES: [(Fare, &str); 3] = [
+    (Fare::Free, "free"),
+    (Fare::Standard, "standard"),
+    (Fare::High, "high"),
 ];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
@@ -427,6 +432,7 @@ fn command_text(cmd: &Command) -> String {
         }
         Command::UnlockAll => "unlock".to_owned(),
         Command::SetFires { on } => format!("fires {}", if on { "on" } else { "off" }),
+        Command::SetFare { fare } => format!("fare {}", name(&FARES, fare)),
         Command::Undo => "undo".into(),
         Command::Redo => "redo".into(),
     }

@@ -69,6 +69,7 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
     balance: 100_000,
     taxes: 0,
     homeTaxes: 0,
+    fares: 0,
     jobTaxes: 0,
     grant: 0,
     upkeep: 0,

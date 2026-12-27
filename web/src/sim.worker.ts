@@ -373,6 +373,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'placeSchool':
     case 'previewSchool':
     case 'setFires':
+    case 'setFare':
     case 'setUnits':
       if (fire.command(sim, msg, cities.ready) && sim) {
         cities.changed();

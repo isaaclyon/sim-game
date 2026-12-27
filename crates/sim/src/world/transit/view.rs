@@ -2,7 +2,7 @@
 
 use super::platforms::Berth;
 use super::stops::stop_ring;
-use super::{BUS_UPKEEP, LineId, STOP_COST, Task};
+use super::{BUS_UPKEEP, Fare, LineId, STOP_COST, Task};
 use crate::agents::{AgentId, AgentState};
 use crate::citizen::CitizenId;
 use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
@@ -51,6 +51,9 @@ pub struct LineInfo {
     /// People who got on today and yesterday.
     pub today: u32,
     pub yesterday: u32,
+    /// What a ride costs on every line, and what this one takes per clock hour.
+    pub fare: Fare,
+    pub fares: i64,
 }
 
 /// Appends a stop's closed outline, `kerb` metres from the middle of its road.
@@ -246,6 +249,8 @@ impl World {
                 .sum::<usize>() as u32,
             today: t.boarded[l][0],
             yesterday: t.boarded[l][1],
+            fare: t.fare,
+            fares: self.line_fares(line),
         })
     }
 

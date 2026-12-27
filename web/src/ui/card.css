@@ -96,6 +96,7 @@
 /* White plates on the card. */
 .trip,
 .land,
+.fare,
 .budget {
   margin-top: 14px;
   padding: 14px 17px 12px;
@@ -253,4 +254,44 @@
   background: #c9d0d3;
   color: #4b565c;
   opacity: 1;
+}
+
+/* What a ride costs, the same on every bus line. */
+.fare {
+  display: grid;
+  gap: 8px;
+}
+.fare[hidden] {
+  display: none;
+}
+.fare strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+}
+.fare small {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.fares {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.card .fares button {
+  display: grid;
+  place-items: center;
+  height: 40px;
+  border-radius: 7px;
+  background: #dfe5e7;
+  color: #1d2a30;
+  font-weight: 800;
+}
+.card .fares button:hover {
+  background: #cfd8db;
+}
+.card .fares button[aria-pressed="true"] {
+  background: var(--green);
+  color: var(--white);
 }

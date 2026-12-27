@@ -50,6 +50,7 @@ impl World {
         let mut stranded = false;
         self.leave_transit(c);
         self.note_quicker(c, None);
+        self.note_priced_out(c, false);
         if at_home {
             // A school run is always by car: the children could not walk it.
             let by_car = self.buildings.zone[to as usize] != Zone::PublicSpace;
@@ -71,8 +72,10 @@ impl World {
             return false;
         }
         let own = self.on_own_s(c, to, biking);
-        if let Some((time, ride)) = self.best_ride(c, to)
-            && (time < own || stranded)
+        let fare = self.fare_feels_s(c);
+        let bus = self.best_ride(c, to);
+        if let Some((time, ride)) = bus
+            && (time + fare < own || stranded)
         {
             self.citizens.bike_out[i] = false;
             self.take_bus(c, ride);
@@ -80,6 +83,7 @@ impl World {
             self.note_quicker(c, Some((than, own - time)));
             return false;
         }
+        self.note_priced_out(c, bus.is_some_and(|(time, _)| time < own));
         if at_home && !stranded {
             self.ride_anyway(c, to);
         }
@@ -117,8 +121,12 @@ impl World {
         let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
         let taste = mix(self.cfg.seed ^ TASTE_SALT, u64::from(c)) % u64::from(MOST_TASTE_S);
-        let time = match self.best_ride(c, to) {
-            Some((time, ride)) if time <= drive + taste as f32 && time < own => {
+        let fare = self.fare_feels_s(c);
+        let bus = self.best_ride(c, to);
+        let suits = |time: f32| time <= drive + taste as f32 && time < own;
+        self.note_priced_out(c, bus.is_some_and(|(t, _)| suits(t) && !suits(t + fare)));
+        let time = match bus {
+            Some((time, ride)) if suits(time + fare) => {
                 self.take_bus(c, ride);
                 time
             }

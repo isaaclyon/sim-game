@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 26] = [
+const KINDS: [&str; 27] = [
     "spawn",
     "road",
     "curve",
@@ -42,6 +42,7 @@ const KINDS: [&str; 26] = [
     "zone",
     "crosswalk",
     "refit",
+    "fare",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -72,6 +73,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceVia { .. } => (19, None),
         Command::StartLoop { .. } => (20, None),
         Command::RefitRoads { .. } => (25, None),
+        Command::SetFare { fare } => (26, Some(format!("fare {fare:?}"))),
         Command::DefineRoad { layout } => (21, option(&layout.main)),
         Command::ZoneSweep { pick, .. } => (23, Some(format!("pick {pick:?}"))),
     }
@@ -87,6 +89,9 @@ fn every_option() -> BTreeSet<String> {
         sim::world::ParkKind::from_u8(v).map(|k| format!("{k:?}"))
     }));
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
+    out.extend(all(&|v| {
+        sim::world::Fare::from_u8(v).map(|k| format!("fare {k:?}"))
+    }));
     out.extend(all(&|v| Zone::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Pick::from_u8(v).map(|k| format!("pick {k:?}"))));
     out.extend(all(&|v| RoadClass::from_u8(v).map(|k| format!("{k:?}"))));

@@ -100,6 +100,7 @@ const stats = {
   balance: 12_345,
   taxes: 300,
   homeTaxes: 225,
+  fares: 0,
   jobTaxes: 75,
   grant: 1_000,
   upkeep: 120,

@@ -284,6 +284,8 @@ export interface Stats {
   homeTaxes: number;
   /** What filled jobs pay, by their worker's schooling (ADR 0060). */
   jobTaxes: number;
+  /** Bus fares, going by yesterday's riders. */
+  fares: number;
   /** Flat grant every city receives, dollars per clock hour (ADR 0036). */
   grant: number;
   /** Roads, fire stations, schools, public spaces and buses, dollars per clock hour. */

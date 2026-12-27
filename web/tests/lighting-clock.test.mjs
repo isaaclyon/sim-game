@@ -67,6 +67,7 @@ test('lighting receives sim snapshot time and never advances from animation fram
       balance: 100_000,
       taxes: 0,
       homeTaxes: 0,
+      fares: 0,
       jobTaxes: 0,
       grant: 0,
       upkeep: 0,

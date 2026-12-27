@@ -49,7 +49,16 @@ export interface Card {
   land: { words: string; value: string; reach: Reach[]; spoiled: string } | null;
   /** What the player gives it, with buttons for more and less. */
   budget: BudgetPlate | null;
+  /** What a ride costs, on the card of a bus line. */
+  fare?: FarePlate;
   facts: [string, string][];
+}
+export interface FarePlate {
+  /** Dollars a ride to choose from, free first, and the index of today's. */
+  prices: number[];
+  now: number;
+  /** `$850 an hour from this line`. */
+  income: string;
 }
 export interface BudgetPlate {
   /** `4 wings`. */
@@ -177,7 +186,8 @@ export function citizenCard(c: Citizen): Card {
     if (!under) facts.push(['Now', doing(c)]);
     if (c.bus) facts.push(['Bus', lineName(c.busLine)]);
     // What they expected when they set out: a jam can still prove them wrong.
-    if (c.quickerThan) facts.push(['Why', `Should be quicker than ${WAYS[c.quickerThan]}`]);
+    if (c.pricedOut) facts.push(['Why', 'Would have taken a free bus']);
+    else if (c.quickerThan) facts.push(['Why', `Should be quicker than ${WAYS[c.quickerThan]}`]);
     facts.push(['Lives in', c.home ? homeWords(c.home) : 'none']);
     if (c.child) facts.push(['School', c.school ? capital(place(c.school)) : 'No seat']);
     else
@@ -390,6 +400,13 @@ export function lineCard(l: BusLine): Card {
     more: 0,
     land: null,
     budget: budget(l.budget, 'bus', 'buses'),
+    fare: {
+      prices: l.fares,
+      now: l.fare,
+      income: l.fare
+        ? `About $${fmt(l.fareIncome)} an hour from this line`
+        : 'The city pays for it all',
+    },
     facts,
   };
 }

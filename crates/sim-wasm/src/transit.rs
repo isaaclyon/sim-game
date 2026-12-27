@@ -1,6 +1,7 @@
 //! Buses (ADR 0069): type conversion only, like the rest of this crate.
 
 use sim::Command;
+use sim::world::Fare;
 use wasm_bindgen::prelude::*;
 
 use crate::Sim;
@@ -21,6 +22,8 @@ pub struct LineView {
     pub aboard: u32,
     pub today: u32,
     pub yesterday: u32,
+    pub fare: u8,
+    pub fares: f64,
     pub x: f32,
     pub y: f32,
 }
@@ -60,6 +63,16 @@ impl Sim {
         self.world
             .write_stop_preview(line, x, y, via, &mut self.buf);
         self.buf.clone()
+    }
+
+    /// Sets what a ride costs on every line, by `Fare` code; false if refused.
+    pub fn set_fare(&mut self, fare: u8) -> bool {
+        Fare::from_u8(fare).is_some_and(|fare| self.apply(Command::SetFare { fare }))
+    }
+
+    /// Dollars a ride, per `Fare` code.
+    pub fn fare_prices() -> Vec<u32> {
+        Fare::ALL.map(|f| f.dollars() as u32).to_vec()
     }
 
     /// The number a new line gets.
@@ -107,6 +120,8 @@ impl Sim {
             aboard: l.aboard,
             today: l.today,
             yesterday: l.yesterday,
+            fare: l.fare as u8,
+            fares: l.fares as f64,
             x: l.at.0,
             y: l.at.1,
         })

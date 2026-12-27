@@ -68,6 +68,8 @@ pub struct CitizenInfo {
     /// Which way they reckoned to be quicker than by going as they do (ADR 0072); `None` for most
     /// trips, once off the bus, and on trips under way when the city was loaded.
     pub quicker_than: Option<Way>,
+    /// Whether they would have gone by bus had it been free.
+    pub priced_out: bool,
     /// How far the trip under way has come, once it is on the road or the sidewalk.
     pub trip: Option<TripProgress>,
 }
@@ -197,6 +199,7 @@ impl World {
             school: self.school_building(c).filter(|_| resident).and_then(place),
             riding,
             bus: self.bus_trip(c).filter(|_| resident),
+            priced_out: resident && self.priced_out(c),
             quicker_than: self
                 .quicker_than(c)
                 .filter(|_| resident && self.citizens.destination[i].is_some()),

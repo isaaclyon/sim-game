@@ -118,6 +118,7 @@ export function readStats(s: Sim): Stats {
     taxes: st.taxes,
     homeTaxes: st.home_tax_cents / 100,
     jobTaxes: st.job_tax_cents / 100,
+    fares: st.fares,
     grant: st.grant,
     upkeep: st.upkeep,
     utilities: st.utilities,

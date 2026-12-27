@@ -123,7 +123,7 @@ export class TopBar {
 
   private drawMoney(s: Stats) {
     const $ = this.byId;
-    const net = s.taxes + s.grant - s.upkeep - s.utilities;
+    const net = s.taxes + s.fares + s.grant - s.upkeep - s.utilities;
     const debt = s.balance < 0;
     put($('money-value'), dollars(s.balance));
     put($('money-rate'), debt ? `In debt, ${anHour(net)}` : anHour(net));
@@ -134,6 +134,7 @@ export class TopBar {
     const adults = s.population - s.children;
     put($('money-home-taxes'), taxText(s.homeTaxes, adults, 'adult'));
     put($('money-job-taxes'), taxText(s.jobTaxes, adults - s.unemployed, 'job'));
+    put($('money-fares'), perHour(s.fares));
     put($('money-grant'), perHour(s.grant));
     put($('money-upkeep'), perHour(-s.upkeep));
     put($('money-utilities'), perHour(-s.utilities));

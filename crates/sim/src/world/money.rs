@@ -152,6 +152,10 @@ pub struct Money {
     /// What filled jobs pay.
     #[serde(skip)]
     pub job_tax_cents: i64,
+    /// Bus fares, from yesterday's riders. An estimate for the panel: each is paid when someone gets
+    /// on, so none of it settles with the rates.
+    #[serde(skip)]
+    pub fares: i64,
     pub grant: i64,
     /// Upkeep of roads, fire stations, schools and buses.
     pub upkeep: i64,
@@ -246,6 +250,7 @@ impl World {
             taxes: (home_tax_cents + job_tax_cents + 50) / 100,
             home_tax_cents,
             job_tax_cents,
+            fares: self.fares(),
             grant: GRANT,
             upkeep: self.treasury.upkeep,
             utilities: self.treasury.utilities + (self.fuel_cents() + 50) / 100,

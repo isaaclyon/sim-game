@@ -48,6 +48,9 @@ test('a line is drawn, run, given buses and taken away through the worker', asyn
   await w.send({ type: 'setUnits', x: line.at[0], y: line.at[1], units: 4 });
   assert.equal(last(w, 'line').line.budget.units, 4, 'answered at once while paused');
   assert.ok(last(w, 'line').line.every < line.every);
+  assert.deepEqual([line.fare, ...line.fares], [0, 0, 8, 16], 'free until someone sets a fare');
+  await w.send({ type: 'setFare', fare: 2 });
+  assert.equal(last(w, 'line').line.fare, 2, 'answered at once while paused');
   await w.send({ type: 'deleteRoad', x, y });
   assert.equal(last(w, 'line').line.runs, false);
   await w.send({ type: 'deleteRoad', x: stops[5], y: stops[6] });
@@ -134,6 +137,9 @@ const line = {
   aboard: 31,
   today: 240,
   yesterday: 1310,
+  fare: 1,
+  fares: [0, 8, 16],
+  fareIncome: 437,
   at: [7, 8],
 };
 
@@ -206,6 +212,8 @@ test('a passenger’s card says how far along the bus trip they are', async () =
   assert.match(card(BusLeg.Aboard), /^Bus: Line 2\nWhy: Should be quicker than walking$/m);
   rider.quickerThan = 3;
   assert.match(card(BusLeg.None), /^Why: Should be quicker than driving$/m);
+  rider.pricedOut = true;
+  assert.match(card(BusLeg.None), /^Why: Would have taken a free bus$/m);
 });
 
 test('lines sharing a road are drawn side by side', () => {

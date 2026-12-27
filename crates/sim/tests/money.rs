@@ -40,6 +40,7 @@ fn a_fresh_city_is_an_empty_map_with_starting_funds() {
             balance: START_FUNDS,
             taxes: 0,
             home_tax_cents: 0,
+            fares: 0,
             job_tax_cents: 0,
             grant: GRANT,
             upkeep: 0,

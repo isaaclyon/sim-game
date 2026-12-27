@@ -107,7 +107,7 @@ pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PARK, SITE_PRIMARY,
     SITE_RIVER, SITE_SHOPS, SITE_TREES,
 };
-pub use transit::{BUS_STOP_STRIDE, BusLeg, LineInfo, Transit};
+pub use transit::{BUS_STOP_STRIDE, BusLeg, Fare, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};
 
 #[derive(Clone, Copy, Default, Debug, Serialize, Deserialize)]
@@ -450,6 +450,7 @@ impl World {
             Command::SetUnits { x, y, units } => self.set_units(x, y, units),
             Command::UnlockAll => self.unlock_all(),
             Command::SetFires { on } => self.set_fires(on),
+            Command::SetFare { fare } => self.set_fare(fare),
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),
         };
