@@ -267,6 +267,8 @@ export class ParkingLayer {
         bodyMesh.setColorAt(i, p.paint);
         trimMesh.setMatrixAt(i, dummy.matrix);
       }
+      bodyMesh.frustumCulled = false;
+      trimMesh.frustumCulled = false;
       bodyMesh.instanceMatrix.needsUpdate = true;
       if (bodyMesh.instanceColor) bodyMesh.instanceColor.needsUpdate = true;
       trimMesh.instanceMatrix.needsUpdate = true;
@@ -400,6 +402,7 @@ export class ParkingLayer {
         dummy.updateMatrix();
         mesh.setMatrixAt(i, dummy.matrix);
       }
+      mesh.frustumCulled = false;
       mesh.instanceMatrix.needsUpdate = true;
       this.lotFeatures.add(mesh);
     };
