@@ -81,9 +81,9 @@ export class ParkingLayer {
       const half = data[i + 3];
       const fx = data[i + 4];
       const fy = data[i + 5];
-      const angle = Math.atan2(fx, -fy);
+      const angle = Math.atan2(fx, fy);
       const root = new THREE.Group();
-      root.position.set(x, 0, -y);
+      root.position.set(x, 0, y);
       root.rotation.y = angle;
 
       const size = half * 2;
@@ -156,8 +156,8 @@ export class ParkingLayer {
       // Right-hand normal in sim coordinates (x, y).
       const rx = uy;
       const ry = -ux;
-      // Vehicle models face +x on y = 0; sim (ux, uy) maps to Three.js (ux, 0, -uy).
-      const yaw = Math.atan2(uy, ux);
+      // Vehicle models face +x on y = 0; sim (ux, uy) maps to Three.js (ux, 0, uy).
+      const yaw = -Math.atan2(uy, ux);
       const start = 8;
       const usable = Math.max(len - 16, 4);
       for (let k = 0; k < used; k++) {
@@ -168,7 +168,7 @@ export class ParkingLayer {
         byModel[vehicleModel(seed)].push({
           x: px,
           y: 0.04,
-          z: -py,
+          z: py,
           yaw,
           paint: vehiclePaint(seed),
         });
@@ -188,7 +188,7 @@ export class ParkingLayer {
       if (used <= 0) continue;
       const rx = -fy;
       const ry = fx;
-      const yaw = Math.atan2(fy, fx);
+      const yaw = -Math.atan2(fy, fx);
       for (let k = 0; k < used; k++) {
         const row = Math.floor(k / 9);
         const col = k % 9;
@@ -200,7 +200,7 @@ export class ParkingLayer {
         byModel[vehicleModel(seed)].push({
           x: px,
           y: 0.14,
-          z: -py,
+          z: py,
           yaw,
           paint: vehiclePaint(seed),
         });
@@ -226,7 +226,7 @@ export class ParkingLayer {
       const rx = fy;
       const ry = -fx;
       const side = Math.min(bw * 0.28, 3.0);
-      const yaw = Math.atan2(fy, fx);
+      const yaw = -Math.atan2(fy, fx);
       const count = Math.min(used, 2);
       for (let k = 0; k < count; k++) {
         const dist = 2.8;
@@ -237,7 +237,7 @@ export class ParkingLayer {
         byModel[vehicleModel(seed)].push({
           x: px,
           y: 0.06,
-          z: -py,
+          z: py,
           yaw,
           paint: vehiclePaint(seed),
         });
@@ -317,8 +317,8 @@ export class ParkingLayer {
 
       const rx = fy;
       const ry = -fx;
-      // Box local +x points along (fx, fy), local +z along right (-rx, -ry) -> yaw = atan2(fy, fx).
-      const yaw = Math.atan2(fy, fx);
+      // Box local +x points along sim (fx, fy) = Three.js (fx, 0, fy) -> yaw = -atan2(fy, fx).
+      const yaw = -Math.atan2(fy, fx);
 
       if (zone === Zone.ResidentialLow) {
         const wide = stalls >= 2 ? 4.8 : 2.8;
@@ -327,7 +327,7 @@ export class ParkingLayer {
         pads.push({
           x: bx + fx * (driveLen * 0.5 + 0.1) + rx * side,
           y: 0.03,
-          z: -(by + fy * (driveLen * 0.5 + 0.1) + ry * side),
+          z: by + fy * (driveLen * 0.5 + 0.1) + ry * side,
           yaw,
           sx: driveLen,
           sz: wide,
@@ -335,7 +335,7 @@ export class ParkingLayer {
         doors.push({
           x: bx + fx * 0.08 + rx * side,
           y: 1.15,
-          z: -(by + fy * 0.08 + ry * side),
+          z: by + fy * 0.08 + ry * side,
           yaw,
           sx: 0.18,
           sy: 2.1,
@@ -347,7 +347,7 @@ export class ParkingLayer {
         pads.push({
           x: bx + fx * 1.9,
           y: 0.03,
-          z: -(by + fy * 1.9),
+          z: by + fy * 1.9,
           yaw,
           sx: 3.6,
           sz: portalW + 0.8,
@@ -356,7 +356,7 @@ export class ParkingLayer {
         surrounds.push({
           x: bx + fx * 0.16,
           y: 1.6,
-          z: -(by + fy * 0.16),
+          z: by + fy * 0.16,
           yaw,
           sx: 0.36,
           sy: 3.2,
@@ -365,7 +365,7 @@ export class ParkingLayer {
         doors.push({
           x: bx + fx * 0.26,
           y: 1.3,
-          z: -(by + fy * 0.26),
+          z: by + fy * 0.26,
           yaw,
           sx: 0.22,
           sy: 2.5,
@@ -440,8 +440,8 @@ export class ParkingLayer {
           opacity: 0.72,
         }),
       );
-      strip.position.set(mx, 0.3, -my);
-      strip.rotation.y = Math.atan2(ux, -uy);
+      strip.position.set(mx, 0.3, my);
+      strip.rotation.y = Math.atan2(ux, uy);
       this.overlay.add(strip);
     }
 
@@ -453,9 +453,10 @@ export class ParkingLayer {
       i += LOT_HEADER;
       if (n < 3 || i + n * 2 > lots.length) break;
       const shape = new THREE.Shape();
-      shape.moveTo(lots[i], lots[i + 1]);
+      // `rotateX(-PI/2)` maps 2D (x, y) -> 3D (x, 0, -y), so negate sim y to land on z = +y.
+      shape.moveTo(lots[i], -lots[i + 1]);
       for (let k = 1; k < n; k++) {
-        shape.lineTo(lots[i + k * 2], lots[i + k * 2 + 1]);
+        shape.lineTo(lots[i + k * 2], -lots[i + k * 2 + 1]);
       }
       shape.closePath();
       i += n * 2;
