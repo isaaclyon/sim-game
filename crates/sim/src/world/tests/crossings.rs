@@ -80,9 +80,9 @@ fn a_city_saved_with_people_on_a_crossing_carries_on_the_same() {
     assert_eq!(saved, 5);
 }
 
-/// A long main road with four side streets and far more through traffic than turns.
-#[test]
-fn a_main_road_seldom_stops_for_its_side_streets() {
+/// A long main road with four side streets and far more through traffic than turns: how many cars
+/// on it stop for them, and how many pass.
+fn stops_for_side_streets(seed: u64) -> (u32, u32) {
     let mut net = RoadNetwork::default();
     let at = |i: usize| i as f32 * 150.0;
     let main: Vec<_> = (0..25).map(|i| net.add_node(at(i), 0.0)).collect();
@@ -96,7 +96,7 @@ fn a_main_road_seldom_stops_for_its_side_streets() {
         assert!(net.add_road(corner, near, RoadClass::Street));
         assert!(net.add_road(near, far, RoadClass::Street));
     }
-    let mut w = World::new(Config::default(), net, Rng::new(2));
+    let mut w = World::new(Config::default(), net, Rng::new(seed));
     w.spawn_agents(450);
     let mut last = vec![(LaneId::MAX, 0.0); w.agents.len()];
     let (mut passed, mut stopped) = (0u32, 0u32);
@@ -120,9 +120,16 @@ fn a_main_road_seldom_stops_for_its_side_streets() {
             *last = (lane, speed);
         }
     }
+    assert_eq!(w.stats().despawned_stuck, 0, "side streets still empty");
+    (stopped, passed)
+}
+
+#[test]
+fn a_main_road_seldom_stops_for_its_side_streets() {
+    let towns = (1..=4).map(stops_for_side_streets);
+    let (stopped, passed) = towns.fold((0, 0), |a, b| (a.0 + b.0, a.1 + b.1));
     // With side streets let in after 20 seconds it was 23%.
     assert!(stopped * 5 < passed, "{stopped} stops, {passed} cars");
-    assert_eq!(w.stats().despawned_stuck, 0, "side streets still empty");
 }
 
 /// Someone on foot or on a bike who walks along `path` and never arrives, from `pos` along its

@@ -24,7 +24,7 @@ impl Junctions {
         let arriving =
             || (net.out_lanes(node).iter()).flat_map(|&out| Track::of(net, reverse(out)));
         // Every car cleared to cross holds a reservation, and most tracks have none.
-        let reserved = (self.crossings[node as usize].iter()).any(|c| c.ends()[1] == track);
+        let reserved = (self.crossings[node as usize].iter()).any(|c| c.to == track.lane);
         let promised: usize = arriving()
             .filter(|_| reserved)
             .map(|from| {

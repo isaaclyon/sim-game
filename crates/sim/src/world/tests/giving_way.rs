@@ -1,7 +1,7 @@
 //! A busy crossing where people and cars keep coming: each gets their turn (ADR 0026).
 use super::*;
 use crate::agents::AgentState;
-use crate::junction::{Leg, StepOff};
+use crate::junction::{Leg, StepOff, Verdict};
 use crate::traffic::SPACING;
 
 /// Arm `k` leaves the centre on lane `2k` and arrives on `2k + 1`; east, north, west, south.
@@ -140,6 +140,10 @@ fn a_car_pulling_out_leaves_the_room_a_crossing_car_was_promised() {
     assert!(may_pull_out(&w));
     let car = wait_at_line(&mut w, IN_W, OUT_E, 0);
     assert!(may_pull_out(&w));
+    let (from, to) = (Track::kerb(IN_W), Track::kerb(OUT_E));
+    let (roads, dt) = (&w.roads, w.cfg.dt);
+    let verdict = (w.junctions).request(roads, &w.traffic, &w.agents, car, from, to, 0, dt);
+    assert_eq!(verdict, Verdict::Go);
     w.agents.cleared[car as usize] = true;
     assert!(!may_pull_out(&w), "that room is taken");
 }
