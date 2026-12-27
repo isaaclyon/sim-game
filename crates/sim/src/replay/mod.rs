@@ -53,7 +53,7 @@ use crate::land::MapKind;
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::{Fare, ParkKind, SchoolKind};
+use crate::world::{Fare, GarageKind, ParkKind, SchoolKind};
 use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -105,6 +105,11 @@ const ZONES: [(Zone, &str); 10] = [
     (Zone::Office, "offices"),
     (Zone::IndustrialLow, "industrial-low"),
     (Zone::IndustrialHigh, "industrial-high"),
+];
+
+const GARAGES: [(GarageKind, &str); 2] = [
+    (GarageKind::SurfaceLot, "lot"),
+    (GarageKind::Garage, "deck"),
 ];
 
 const PICKS: [(Pick, &str); 4] = [
@@ -422,6 +427,14 @@ fn command_text(cmd: &Command) -> String {
             nums("park", &[x, y]);
             s + " " + name(&PARKS, kind)
         }
+        Command::PlaceGarage { kind, x, y } => {
+            nums("garage", &[x, y]);
+            s + " " + name(&GARAGES, kind)
+        }
+        Command::SetParkingPolicy(p) => format!(
+            "parking {} {} {} {} {} {}",
+            p.res, p.com, p.off, p.ind, p.curb_fee, p.garage_fee
+        ),
         Command::PlaceSchool { kind, x, y } => {
             nums("school", &[x, y]);
             s + " " + name(&SCHOOLS, kind)

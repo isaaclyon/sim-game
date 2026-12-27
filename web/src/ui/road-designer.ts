@@ -15,6 +15,7 @@ import type { DesignMessage } from '../protocol-designs';
 import { divides, listedDesigns, setDesigns, setPresets, unpackLayouts } from '../road-designs';
 import { dragStrip } from './design-drag';
 import {
+  BETWEEN_STRIPS,
   barer,
   between,
   faultText,
@@ -171,11 +172,7 @@ export class RoadDesigner {
           h('span', {}, 'Lanes'),
           h('div', { class: 'adds' }, ...adds([StripKind.Car, StripKind.Bus, StripKind.Bike])),
           h('span', {}, 'Between'),
-          h(
-            'div',
-            { class: 'adds' },
-            ...adds([StripKind.Trees, StripKind.Median, StripKind.Barrier, StripKind.Platform]),
-          ),
+          h('div', { class: 'adds' }, ...adds(BETWEEN_STRIPS)),
         ),
         h('div', { class: 'row' }, h('span', {}, 'Kind'), this.ranks, this.price),
         this.fault,

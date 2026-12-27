@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 27] = [
+const KINDS: [&str; 29] = [
     "spawn",
     "road",
     "curve",
@@ -42,6 +42,8 @@ const KINDS: [&str; 27] = [
     "zone",
     "crosswalk",
     "refit",
+    "garage",
+    "parking",
     "fare",
 ];
 
@@ -51,6 +53,8 @@ fn words(c: &Command) -> (usize, Option<String>) {
     match c {
         Command::PlaceCrosswalk { .. } => (24, None),
         Command::PlacePark { kind, .. } => (22, option(kind)),
+        Command::PlaceGarage { kind, .. } => (26, option(kind)),
+        Command::SetParkingPolicy(_) => (27, None),
         Command::SpawnAgents { .. } => (0, None),
         Command::BuildRoad { class, .. } => (1, option(class)),
         Command::BuildCurve { class, .. } => (2, option(class)),
@@ -73,7 +77,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceVia { .. } => (19, None),
         Command::StartLoop { .. } => (20, None),
         Command::RefitRoads { .. } => (25, None),
-        Command::SetFare { fare } => (26, Some(format!("fare {fare:?}"))),
+        Command::SetFare { fare } => (28, Some(format!("fare {fare:?}"))),
         Command::DefineRoad { layout } => (21, option(&layout.main)),
         Command::ZoneSweep { pick, .. } => (23, Some(format!("pick {pick:?}"))),
     }
@@ -87,6 +91,9 @@ fn every_option() -> BTreeSet<String> {
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| {
         sim::world::ParkKind::from_u8(v).map(|k| format!("{k:?}"))
+    }));
+    out.extend(all(&|v| {
+        sim::world::GarageKind::from_u8(v).map(|k| format!("{k:?}"))
     }));
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| {

@@ -169,6 +169,7 @@ impl World {
             || self.write_station_bulldoze(x, y, out)
             || self.write_school_bulldoze(x, y, out)
             || self.write_park_bulldoze(x, y, out)
+            || self.write_garage_bulldoze(x, y, out)
             || self.write_power_bulldoze(x, y, out)
             || self.write_water_bulldoze(x, y, out)
         {
@@ -432,6 +433,7 @@ impl World {
         self.fire.hash_into(self.cfg.seed, &mut mix);
         self.schools.hash_into(&mut mix);
         self.parks.hash_into(&mut mix);
+        self.parking.hash_into(&mut mix);
         self.crosswalks.hash(&mut mix);
         self.hash_strolls(&mut mix);
         self.happiness.hash_into(&mut mix);

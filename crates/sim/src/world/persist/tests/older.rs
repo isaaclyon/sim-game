@@ -20,6 +20,9 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
     w.name = "Old Town".to_owned();
     w.treasury.carry = 0; // Valid in both dollar-minutes (v12) and cents (v13+).
     w.buildings.care.fill(Default::default());
+    w.parking = Default::default();
+    w.populate_legacy_stalls();
+    w.sync_parking_curbs();
     let compact = w.save().unwrap();
     let cells = w.zones.cells.len();
     assert!(!w.lots.is_empty());
@@ -33,7 +36,9 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
     // Version 14 ended with the name; three bytes of empty tracks,
     // one of no truck budgets, `NO_BUSES`, `NO_LAND` and `NO_STORES` follow it now.
     let care = postcard::experimental::serialized_size(&w.buildings.care).unwrap();
-    let mut dense = signed(&dense[HEADER..dense.len() - care - 4 - NO_BUSES - NO_LAND - NO_STORES]);
+    let park = postcard::experimental::serialized_size(&w.parking).unwrap();
+    let mut dense =
+        signed(&dense[HEADER..dense.len() - park - care - 4 - NO_BUSES - NO_LAND - NO_STORES]);
     dense[8..12].copy_from_slice(&14u32.to_le_bytes());
     let loaded = World::load(&dense).unwrap();
     assert_eq!(loaded.save().unwrap(), compact);
@@ -62,7 +67,8 @@ fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     // version 19 the last two, version 17 the last three, version 16 the last four, versions 14
     // and 15 have only the name, versions 12 and 13 none of them.
     let save = w.save().unwrap();
-    let save = &save[..save.len() - 1 - NO_STORES]; // Empty home condition list.
+    let park = postcard::experimental::serialized_size(&w.parking).unwrap();
+    let save = &save[..save.len() - park - 1 - NO_STORES]; // Empty home condition list.
     let mut old = signed(&save[HEADER..]);
     old[8..12].copy_from_slice(&20u32.to_le_bytes());
     assert_eq!(World::load(&old).unwrap().state_hash(), w.state_hash());

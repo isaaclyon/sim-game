@@ -46,8 +46,8 @@ There are two types:
 ### Charges
 
 A charge makes a choice feel longer, and more so for people whose schooling earns them less. People who have another
-way take it. People who have none pay, and are less happy. Parking charges, tolls and a charge for driving in the
-center can reuse this. When wallets come, they replace the conversion from dollars to time and nothing else.
+way take it. People who have none pay, and are to be less happy for it (not built yet). Parking fees already work this way; tolls and a charge for driving in the
+center can too. When wallets come, they replace the conversion from dollars to time and nothing else.
 
 A price is added only where people can respond to it, and together with the policy that sets it.
 
@@ -73,8 +73,10 @@ also build there if asked. The player decides everything; councilors do not vote
 | Green building code | City or district | Less power used | Fewer new homes |
 | Office tax breaks | City or district | More offices | Lost taxes, fewer jobs that need little schooling |
 
-Later: parking charges, emission limits, power rates, tax rates by use, driving charges for the center.
-Parking and freight traffic are not simulated, so policies on them wait for that.
+Parking requirements and fees are already in the game with a panel of their own. They become policies in milestone 2.
+
+Later: emission limits, power rates, tax rates by use, driving charges for the center. Freight traffic is not simulated,
+so policies on it wait for that.
 
 ## Milestones
 
@@ -89,27 +91,32 @@ A ride is free, $8 or $16. The rider pays on getting on. $8 feels like 12 more m
 finished primary school, twice that to someone with no schooling and less than half to a graduate. A citizen's card says when they
 would have taken a free bus.
 
-Measured in one test town of about 12,500 people, three seeds, 15 buses on three lines. Cars are those on the bus
-corridor from 7:00 to 10:00.
+Measured with parking in the game ([ADR 0097](adrs/0097-parking-and-parking-requirements.md)), in one test town of about
+12,500 people, three seeds, 15 buses on three lines. Cars are those on the bus corridor from 7:00 to 10:00.
 
 | Road | Fare | Boardings a day | Buses cost the city a day | Cars on the corridor |
 |---|---|---|---|---|
-| Bus lanes | Free | 2,845 to 3,011 | $32,400 | 140 to 155 |
-| Bus lanes | $8 | 2,532 to 2,568 | about $12,000 | 157 to 169 |
-| Bus lanes | $16 | 2,202 to 2,271 | earn about $3,500 | 149 to 169 |
-| Main road | Free | 1,379 to 1,531 | $32,400 | 236 to 257 |
-| Main road | $8 | 1,156 to 1,290 | about $22,500 | 210 to 247 |
-| Main road | $16 | 936 to 1,012 | about $17,000 | 231 to 247 |
+| Bus lanes | Free | 2,869 to 3,024 | $32,400 | 144 to 165 |
+| Bus lanes | $8 | 2,625 to 2,809 | $9,900 to $11,400 | 144 to 156 |
+| Bus lanes | $16 | 2,400 to 2,572 | earn $6,000 to $8,800 | 151 to 159 |
+| Main road | Free | 1,786 to 1,970 | $32,400 | 212 to 235 |
+| Main road | $8 | 1,654 to 1,742 | $18,500 to $19,200 | 219 to 227 |
+| Main road | $16 | 1,486 to 1,613 | $6,600 to $8,600 | 212 to 243 |
 
-- **Money works.** With bus lanes, free buses cost the city 2.7 times what they do at $8, and a high fare turns a profit.
-- **Traffic only partly works.** With bus lanes, going from $8 to free took 6 to 17% of the cars off the corridor. Cars
-  moved no faster. On a plain main road there was no clear change, because buses sit in the same jam.
-- So free buses are a good policy only beside a good bus. That is worth keeping, but the change is too small to be
-  seen at a glance. Pairing it with a charge on driving is the likely way to a street that visibly clears.
+- **The money works.** With bus lanes, free buses cost the city about three times what they do at $8. $16 turns a profit.
+- **The traffic does not.** Going from $8 to free brought no change in cars on the corridor that stands out from the
+  differences between seeds. Most of the new riders have no car and would have walked, and few car owners switch.
+- Free buses with a $3 parking fee took 4 to 5% of the cars off the bus lane corridor and 2 to 7% off the main road, against free buses
+  alone. Too small to see.
+- So the promise of this policy, a street that visibly clears, is not kept yet. Fares move riders and money. Something
+  stronger has to move drivers, or car owners have to care more about price.
 
 Open for the owner:
 
 - Is the fare a real choice when money is short, or is $16 always right?
 - Should a new town start at $8? Today every town starts free.
+- What should make drivers switch: a stronger charge on driving, or car owners who weigh price more?
+- What is a dollar worth? A dollar of fare feels like 5 seconds of travel to someone who finished primary school. A dollar of parking feels like 12 to 40,
+  by how thrifty the person is. One rule should serve both before council sessions are built.
 
 Rough: the fare is not saved, so a reloaded town rides free again. Saving it needs a save version and an ADR.

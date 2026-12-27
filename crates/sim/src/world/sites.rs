@@ -43,6 +43,11 @@ impl World {
         all.extend(fire.active_stations().map(|s| (-3, fire.footprint(s))));
         all.extend(schools.active_schools().map(|s| (-4, schools.footprint(s))));
         all.extend(self.parks.ids().map(|p| (-5, self.parks.footprint(p))));
+        all.extend(
+            self.parking
+                .active_garages()
+                .map(|g| (-7, self.parking.garage_footprint(g))),
+        );
         Sites(all, Vec::new())
     }
 

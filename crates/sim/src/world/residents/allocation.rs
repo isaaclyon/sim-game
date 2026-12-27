@@ -1,6 +1,7 @@
 use super::super::World;
 use crate::building::{BuildingId, townhouse_floors};
-use crate::citizen::{CitizenId, household_size};
+use crate::citizen::{CitizenId, Traits, household_size, traits};
+use crate::clock::clock_at;
 use crate::road::NodeId;
 use crate::world::outings::{Purpose, Want};
 use crate::zone::Zone;
@@ -39,18 +40,53 @@ pub(in crate::world) struct Capacity {
 }
 
 pub(in crate::world) fn capacity(zone: Zone, area: f32, height: f32) -> Capacity {
+    capacity_with_policy(
+        zone,
+        area,
+        height,
+        crate::world::ParkingPolicy {
+            res: 0,
+            com: 0,
+            off: 0,
+            ind: 0,
+            curb_fee: 0,
+            garage_fee: 0,
+        },
+    )
+}
+
+pub(in crate::world) fn capacity_with_policy(
+    zone: Zone,
+    area: f32,
+    height: f32,
+    policy: crate::world::ParkingPolicy,
+) -> Capacity {
+    let keep = crate::world::parking::structured_parking_factor(zone, policy);
     let mut c = Capacity {
         homes: 0,
         home_size: 0,
-        jobs: job_capacity(zone, area, height),
+        jobs: if zone == Zone::Office {
+            ((job_capacity(zone, area, height) as f32) * keep)
+                .floor()
+                .max(1.0) as u32
+        } else if zone == Zone::Mixed {
+            let shop_keep = crate::world::parking::structured_shop_factor(policy);
+            ((job_capacity(zone, area, height) as f32) * shop_keep)
+                .floor()
+                .max(1.0) as u32
+        } else {
+            job_capacity(zone, area, height)
+        },
     };
     if zone == Zone::Townhouse {
         // Three floors are one family's house, four are two homes of two floors each. A building
-        // as wide as several houses has that many side by side.
+        // as wide as several houses has that many side by side. Required tuck-under parking eats
+        // usable living area (ADR 0097).
         let floors = townhouse_floors(height);
         let across = (area / HOUSE_FLOOR_M2).round().max(1.0);
-        c.homes = across as u32 * (floors / 2).max(1);
-        let each = area * floors as f32 / c.homes as f32;
+        let raw_homes = across * (floors / 2).max(1) as f32;
+        c.homes = (raw_homes * keep).floor().max(1.0) as u32;
+        let each = area * floors as f32 * keep / c.homes as f32;
         c.home_size = (each / TOWNHOUSE_PERSON_M2).floor().clamp(2.0, 7.0) as u8;
     } else if zone.is_home() {
         let shop = if zone == Zone::Mixed {
@@ -58,7 +94,7 @@ pub(in crate::world) fn capacity(zone: Zone, area: f32, height: f32) -> Capacity
         } else {
             0.0
         };
-        let usable = area * ((height - shop) / 3.0).floor().max(1.0);
+        let usable = area * ((height - shop) / 3.0).floor().max(1.0) * keep;
         c.homes = if zone == Zone::ResidentialLow {
             1
         } else {
@@ -133,7 +169,12 @@ impl World {
                 homes,
                 home_size: capacity,
                 jobs,
-            } = capacity(self.buildings.zone[b], area, self.buildings.height[b]);
+            } = capacity_with_policy(
+                self.buildings.zone[b],
+                area,
+                self.buildings.height[b],
+                self.parking.policy,
+            );
             // A school's jobs are its teachers (ADR 0055), not a matter of floor area.
             let jobs = match self.schools.of_building(b as u32) {
                 Some(s) => self.schools.teachers(s),
@@ -141,6 +182,10 @@ impl World {
             };
             self.residents.jobs.push(jobs);
             self.residents.workers.push(0);
+            let lot = self.buildings.lot[b];
+            let spare_lot = (lot != crate::building::NO_LOT && self.lots.active[lot as usize])
+                .then(|| (ring_area(self.lots.outline(lot)) - area).max(0.0));
+            self.assign_building_stalls(b as u32, homes.max(jobs).max(1), spare_lot);
             if self.buildings.active[b] {
                 for _ in 0..homes {
                     let h = self.homes.building.len() as u32;
@@ -247,6 +292,23 @@ impl World {
             _ => Vec::new(),
         };
         let full = if job { Vec::new() } else { self.full_parks() };
+        let traits = Traits::of(self.cfg.seed, c);
+        let (scale, temp, salt, epoch) = match want {
+            Want::Job => (
+                traits.commute_scale(),
+                0.35,
+                traits::JOB_CHOICE_SALT,
+                u64::from(clock_at(self.totals.tick, self.cfg.dt).day),
+            ),
+            Want::Outing { .. } => (
+                traits.outing_scale(),
+                0.45,
+                traits::OUTING_CHOICE_SALT,
+                // One per-decision epoch keeps candidate evaluation order-independent while
+                // allowing repeated outings by the same citizen to vary naturally.
+                self.residents.rng.next_u64(),
+            ),
+        };
         let mut best: Option<(f32, BuildingId)> = None;
         for b in 0..self.residents.registered {
             let appeal = match want {
@@ -300,9 +362,10 @@ impl World {
             }
             let distance = (self.roads.node_x[from as usize] - self.roads.node_x[to as usize])
                 .hypot(self.roads.node_y[from as usize] - self.roads.node_y[to as usize]);
-            let score = (distance + 120.0) / (appeal * self.residents.rng.range(0.25, 1.0));
-            if best.is_none_or(|(old, _)| score < old) {
-                best = Some((score, b as u32));
+            let utility = appeal.ln() - (distance / scale + 120.0).ln()
+                + temp * traits.gumbel(salt, b as u64, epoch);
+            if best.is_none_or(|(old, _)| utility > old) {
+                best = Some((utility, b as u32));
             }
         }
         best.map(|(_, b)| b)

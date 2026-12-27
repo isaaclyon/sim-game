@@ -1,0 +1,17 @@
+sim-game command log 1
+seed 42
+map 10 10
+0 unlock
+0 road 40 40 280 40 street
+0 road 40 160 280 160 street
+0 road 40 40 40 160 street
+0 road 280 40 280 160 street
+0 design street parking24 <car30 car30> parking24
+0 class 160 40 design0
+0 parking 0 0 0 0 2 3
+0 garage 100 20 lot
+0 garage 200 20 deck
+0 fill 160 100 residential-low
+0 fill 160 200 commercial-low
+end 600
+expect hash 967b59dc7c437eab population 23 buildings 21 trips 0

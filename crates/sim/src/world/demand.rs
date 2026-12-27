@@ -195,10 +195,14 @@ impl World {
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
                 continue;
             }
-            let Some(plan) = self
-                .buildings
-                .plan(lot, zone, &self.lots, &self.roads, seed)
-            else {
+            let Some(plan) = self.buildings.plan(
+                lot,
+                zone,
+                &self.lots,
+                &self.roads,
+                self.parking.policy,
+                seed,
+            ) else {
                 continue;
             };
             let demand = power_demand(plan.zone, &plan.ring, plan.height);

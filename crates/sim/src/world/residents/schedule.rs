@@ -283,7 +283,13 @@ impl World {
 
     pub(in crate::world) fn retry_citizen_trip(&mut self, c: CitizenId) {
         self.leave_transit(c);
-        if let Some(a) = self.citizens.agent[c as usize] {
+        let i = c as usize;
+        if i < self.parking.cruising.len() {
+            self.parking.cruising[i] = 0;
+            self.parking.walk_to_car[i] = false;
+            self.parking.walk_from_car[i] = false;
+        }
+        if let Some(a) = self.citizens.agent[i] {
             self.forget_walk(a);
             self.agents.state[a as usize] = AgentState::Dormant;
             self.agents.cleared[a as usize] = false;

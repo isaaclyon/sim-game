@@ -59,7 +59,7 @@ export function buildDividers(segments: Float32Array, sites?: Float32Array): THR
       const { cls, segment } = pen;
       const look = lookOf(cls);
       for (const s of look?.strips ?? []) {
-        if (!look || !divides(s.kind)) continue;
+        if (!look || !divides(s.kind) || s.kind === StripKind.Parking) continue;
         const bays = baysOf(segments, segment, look, s);
         const within = standing(bays);
         const solid = (o: number, w: number, color: THREE.Color, stands: Stands) =>

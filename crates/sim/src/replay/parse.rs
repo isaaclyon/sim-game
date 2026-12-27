@@ -1,8 +1,8 @@
 //! Reads the command log text format described in `replay/mod.rs`.
 
 use super::{
-    CLASSES, CommandLog, FARES, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS, SCHOOLS,
-    Start, TITLE, WATER, ZONES, design,
+    CLASSES, CommandLog, FARES, GARAGES, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS,
+    SCHOOLS, Start, TITLE, WATER, ZONES, design,
 };
 use crate::Command;
 use crate::road::{Design, Layout, RoadClass};
@@ -228,6 +228,27 @@ impl<'a> Line<'a> {
                 let [x, y] = self.coords()?;
                 let kind = self.named(&PARKS, "park kind")?;
                 Command::PlacePark { kind, x, y }
+            }
+            "garage" => {
+                let [x, y] = self.coords()?;
+                let kind = self.named(&GARAGES, "garage kind")?;
+                Command::PlaceGarage { kind, x, y }
+            }
+            "parking" => {
+                let res: u8 = self.number("residential requirement")?;
+                let com: u8 = self.number("commercial requirement")?;
+                let off: u8 = self.number("office requirement")?;
+                let ind: u8 = self.number("industrial requirement")?;
+                let curb_fee: u8 = self.number("curb fee")?;
+                let garage_fee: u8 = self.number("garage fee")?;
+                Command::SetParkingPolicy(crate::world::ParkingPolicy {
+                    res,
+                    com,
+                    off,
+                    ind,
+                    curb_fee,
+                    garage_fee,
+                })
             }
             "school" => {
                 let [x, y] = self.coords()?;

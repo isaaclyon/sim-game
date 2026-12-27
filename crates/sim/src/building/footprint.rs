@@ -11,6 +11,7 @@ use crate::lot::{LotId, Lots};
 use crate::poly::{self, Area, Ring};
 use crate::rng::Rng;
 use crate::road::RoadNetwork;
+use crate::world::ParkingPolicy;
 use crate::zone::Zone;
 
 const MIN_FOOTPRINT: f32 = 25.0;
@@ -26,14 +27,27 @@ pub(super) fn make(
     lot: LotId,
     roads: &RoadNetwork,
     zone: Zone,
+    policy: ParkingPolicy,
     rng: &mut Rng,
 ) -> Option<Vec<Point>> {
     let l = lot as usize;
     // Every lot already excludes all nearby roads, including sidewalks (ADR 0079).
     let clear = poly::ring(lots.outline(lot).iter().copied());
-    if poly::area(&clear) < MIN_FOOTPRINT {
+    let lot_area = poly::area(&clear).abs();
+    if lot_area < MIN_FOOTPRINT {
         return None;
     }
+    let apron = crate::world::parking::apron_area(zone, policy, lot_area);
+    let shrink = if apron > 0.0 {
+        ((lot_area - apron) / lot_area).clamp(0.45, 1.0).sqrt()
+    } else {
+        1.0
+    };
+    let apron_depth = if apron > 0.0 {
+        (apron / lots.frontage[l].max(6.0)).min(12.0)
+    } else {
+        0.0
+    };
     let facing = (lots.facing_x[l], lots.facing_y[l]);
     let front = (lots.front_x[l], lots.front_y[l]);
     let road = lots.road[l];
@@ -47,15 +61,17 @@ pub(super) fn make(
     let wider = roads.road_class(road).wider_m();
     let ring = match zone {
         Zone::ResidentialLow => {
-            let width = (lots.frontage[l] - 4.0).clamp(5.0, 14.0);
+            let width = ((lots.frontage[l] - 4.0) * shrink).clamp(5.0, 14.0);
             // Vary front yards even when every house fits at the minimum setback.
-            let setback = wider + 8.0 + rng.below(7) as f32;
+            let base_setback = wider + 8.0 + rng.below(7) as f32;
+            let setback = base_setback + (apron_depth * 0.5).min(4.0);
             // A house on a wide lot stands to one side of it, more often than not.
             let spare = ((lots.frontage[l] - width) / 2.0 - SIDE_YARD).clamp(0.0, MOST_ASIDE);
             let aside = spare * rng.range(-1.0, 1.0);
             let right = (-facing.1, facing.0);
             let front = (front.0 + right.0 * aside, front.1 + right.1 * aside);
-            road_box(&clear, front, facing, (width, 14.0), setback)
+            road_box(&clear, front, facing, (width, 14.0 * shrink), setback)
+                .or_else(|| road_box(&clear, front, facing, (width, 14.0), base_setback))
         }
         Zone::CommercialLow => {
             // Keep the trading floor small even when the lot reaches deep into a block.
@@ -68,17 +84,17 @@ pub(super) fn make(
             let slot = (along / crate::block::LOT_WIDTH).floor() as i32;
             let paired = matches!(slot.rem_euclid(8), 3 | 4) && lots.frontage[l] <= 18.0;
             let width = if paired {
-                lots.frontage[l]
+                lots.frontage[l] * shrink
             } else {
-                lots.frontage[l] - 3.0
+                (lots.frontage[l] - 3.0) * shrink
             };
-            let depth = 10.0 + rng.below(7) as f32;
-            let width_at_road = kerb(roads.road_class(road));
+            let depth = (10.0 + rng.below(7) as f32) * shrink;
+            let width_at_road = kerb(roads.road_class(road)) + (apron_depth * 0.6).min(6.0);
             road_box(
                 &clear,
                 front,
                 facing,
-                (width.clamp(5.0, 18.0), depth),
+                (width.clamp(5.0, 18.0), depth.max(6.0)),
                 width_at_road,
             )
         }
@@ -98,19 +114,33 @@ pub(super) fn make(
                 rng.range(24.0, 38.0)
             } else {
                 rng.range(32.0, 48.0)
-            };
-            let width = (frontage * rng.range(0.65, 0.85)).max(5.0);
-            let setback = wider + ROAD_HALF_WIDTH + rng.range(4.0, 9.0);
+            } * shrink;
+            let width = (frontage * rng.range(0.65, 0.85) * shrink).max(5.0);
+            let setback =
+                wider + ROAD_HALF_WIDTH + rng.range(4.0, 9.0) + (apron_depth * 0.4).min(5.0);
             // A pointed lot can be a yard, but must not turn into a wedge-shaped shed.
-            road_box(&inset, front, facing, (width, depth), setback)
+            road_box(&inset, front, facing, (width, depth.max(8.0)), setback)
         }
         // Wall to wall along the street, with a yard behind the shops (ADR 0075).
         Zone::CommercialHigh => {
-            let depth = wider + ROAD_HALF_WIDTH + STORE_DEPTH + rng.below(7) as f32;
-            front_part(&clear, front, facing, depth)
+            let depth = (wider + ROAD_HALF_WIDTH + STORE_DEPTH + rng.below(7) as f32) * shrink;
+            front_part(
+                &clear,
+                front,
+                facing,
+                depth.max(wider + ROAD_HALF_WIDTH + 10.0),
+            )
         }
         Zone::Townhouse => super::row::house(clear, lots, lot, roads, &nearby, rng),
-        Zone::ResidentialHigh | Zone::Mixed | Zone::Office => Some(clear),
+        Zone::ResidentialHigh | Zone::Mixed | Zone::Office => {
+            if apron_depth > 1.5 {
+                // Keep the streetwall frontage and reserve surface parking at the rear of the lot.
+                let depth = (lot_area / lots.frontage[l].max(6.0) - apron_depth).max(12.0);
+                front_part(&clear, front, facing, wider + ROAD_HALF_WIDTH + depth).or(Some(clear))
+            } else {
+                Some(clear)
+            }
+        }
         Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => None,
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())
@@ -219,13 +249,21 @@ mod tests {
     #[test]
     fn houses_have_yards_industry_has_gaps_and_dense_buildings_keep_party_walls() {
         let (lots, roads) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
+        let zero = ParkingPolicy {
+            res: 0,
+            com: 0,
+            off: 0,
+            ind: 0,
+            curb_fee: 0,
+            garage_fee: 0,
+        };
         for zone in [
             Zone::ResidentialLow,
             Zone::IndustrialLow,
             Zone::ResidentialHigh,
             Zone::CommercialLow,
         ] {
-            let outline = make(&lots, 0, &roads, zone, &mut Rng::new(1)).unwrap();
+            let outline = make(&lots, 0, &roads, zone, zero, &mut Rng::new(1)).unwrap();
             let r = poly::ring(outline);
             let bounds = poly::bounds(&r);
             assert!(
@@ -273,7 +311,14 @@ mod tests {
                 Zone::CommercialLow,
                 Zone::CommercialHigh,
             ] {
-                let Some(ring) = make(&lots, 0, &roads, zone, &mut Rng::new(1)) else {
+                let Some(ring) = make(
+                    &lots,
+                    0,
+                    &roads,
+                    zone,
+                    ParkingPolicy::default(),
+                    &mut Rng::new(1),
+                ) else {
                     assert_eq!(
                         zone,
                         Zone::IndustrialHigh,
@@ -295,8 +340,21 @@ mod tests {
     #[test]
     fn house_setbacks_vary_even_when_full_size_houses_fit() {
         let (lots, roads) = lot(vec![(10.0, 4.0), (26.0, 4.0), (26.0, 60.0), (10.0, 60.0)]);
-        let make_seed =
-            |seed| make(&lots, 0, &roads, Zone::ResidentialLow, &mut Rng::new(seed)).unwrap();
+        let zero = ParkingPolicy {
+            res: 0,
+            ..ParkingPolicy::default()
+        };
+        let make_seed = |seed| {
+            make(
+                &lots,
+                0,
+                &roads,
+                Zone::ResidentialLow,
+                zero,
+                &mut Rng::new(seed),
+            )
+            .unwrap()
+        };
         let first = make_seed(1);
         assert_eq!(first, make_seed(1));
         let mut setbacks = BTreeSet::new();
@@ -322,8 +380,17 @@ mod tests {
         let (mut lots, roads) = lot(vec![(0.0, 4.0), (64.0, 4.0), (64.0, 60.0), (0.0, 60.0)]);
         lots.frontage[0] = 64.0;
         lots.front_x[0] = 32.0;
-        let make_seed =
-            |seed| make(&lots, 0, &roads, Zone::IndustrialHigh, &mut Rng::new(seed)).unwrap();
+        let make_seed = |seed| {
+            make(
+                &lots,
+                0,
+                &roads,
+                Zone::IndustrialHigh,
+                ParkingPolicy::default(),
+                &mut Rng::new(seed),
+            )
+            .unwrap()
+        };
         let first = make_seed(1);
         assert_eq!(first, make_seed(1));
         for seed in 2..10 {
@@ -351,7 +418,15 @@ mod tests {
         roads.add_road(a, b, RoadClass::Main);
         roads.rebuild_adjacency();
         lots.fit(&roads);
-        let ring = make(&lots, 0, &roads, Zone::CommercialHigh, &mut Rng::new(1)).unwrap();
+        let ring = make(
+            &lots,
+            0,
+            &roads,
+            Zone::CommercialHigh,
+            ParkingPolicy::default(),
+            &mut Rng::new(1),
+        )
+        .unwrap();
         assert!(
             ring.iter().all(|p| p.1 >= 8.0),
             "main road including sidewalks is 16 m wide"
@@ -369,7 +444,15 @@ mod tests {
         roads.add_road(a, c, RoadClass::Main);
         roads.rebuild_adjacency();
         lots.fit(&roads);
-        let ring = make(&lots, 0, &roads, Zone::ResidentialLow, &mut Rng::new(1)).unwrap();
+        let ring = make(
+            &lots,
+            0,
+            &roads,
+            Zone::ResidentialLow,
+            ParkingPolicy::default(),
+            &mut Rng::new(1),
+        )
+        .unwrap();
         assert!(
             ring.iter().all(|p| p.0 >= 14.0),
             "the house must not extend into side-road sidewalk"
@@ -386,7 +469,17 @@ mod tests {
             Zone::CommercialLow,
             Zone::ResidentialHigh,
         ] {
-            assert!(make(&lots, 0, &roads, zone, &mut Rng::new(1)).is_none());
+            assert!(
+                make(
+                    &lots,
+                    0,
+                    &roads,
+                    zone,
+                    ParkingPolicy::default(),
+                    &mut Rng::new(1)
+                )
+                .is_none()
+            );
         }
     }
 }

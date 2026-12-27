@@ -12,4 +12,4 @@ grid 8 4
 24000 fare high
 48000 fare free
 end 60000
-expect hash 4c5d4584cae7d7f2 population 21 buildings 13 trips 42
+expect hash e63bebf765956b2e population 21 buildings 13 trips 71

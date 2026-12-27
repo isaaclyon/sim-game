@@ -4,12 +4,13 @@
 
 import { ZONE_OVERLAY } from '../palette';
 import type { PlantKind, ZonePick } from '../protocol';
-import { RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import { type GarageKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import type { IconName } from './icons';
 import { DESIGN_ROAD } from './own-roads';
 import { PARK_ITEMS } from './park-items';
+import { PARKING_ITEMS } from './parking-items';
 import { PLANT_ITEMS } from './plant-items';
 import { ZONE_PICKS } from './zone-words';
 
@@ -28,6 +29,7 @@ export type Tool =
   | { kind: 'park'; park: ParkKind }
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
+  | { kind: 'garage'; garage: GarageKind }
   /** Draws a bus line stop by stop (ADR 0069). */
   | { kind: 'stop' }
   /** Opens the screen for composing a road (`road-designer.ts`). */
@@ -153,8 +155,9 @@ export const CATEGORIES: Category[] = [
   {
     id: 'roads',
     label: 'Roads',
-    tip: 'Streets, some with bike lanes, one-way or for walkers only, and main roads, some with bus lanes',
+    tip: 'Streets, main roads, custom designs, and parking lots and garages',
     icon: { kind: 'icon', name: 'roads' },
+    figure: 'parking',
     items: [
       {
         id: 'street',
@@ -214,6 +217,7 @@ export const CATEGORIES: Category[] = [
         tool: { kind: 'road', roadClass: RoadClass.BusLanes },
       },
       DESIGN_ROAD,
+      ...PARKING_ITEMS,
     ],
     options: [
       {

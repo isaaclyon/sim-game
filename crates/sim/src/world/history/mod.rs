@@ -11,7 +11,7 @@ mod zones;
 
 use serde::{Deserialize, Serialize};
 
-use super::{Command, ParkKind, SchoolKind, World};
+use super::{Command, GarageKind, ParkKind, SchoolKind, World};
 use crate::check::{Check, ensure};
 use crate::geometry::{Point, Shape};
 use crate::power::PlantKind;
@@ -120,6 +120,11 @@ pub enum Record {
         front: Point,
         looping: bool,
     },
+    Garage {
+        kind: GarageKind,
+        centre: Point,
+        front: Point,
+    },
 }
 
 impl Record {
@@ -135,6 +140,7 @@ impl Record {
             Self::Plant { centre, front, .. }
             | Self::Water { centre, front, .. }
             | Self::Park { centre, front, .. }
+            | Self::Garage { centre, front, .. }
             | Self::School { centre, front, .. }
             | Self::Station { centre, front } => vec![centre, front],
         }
@@ -160,6 +166,7 @@ pub enum StepKind {
     Zone,
     Unzone,
     Crosswalk,
+    Garage(GarageKind),
 }
 
 impl StepKind {
@@ -174,6 +181,7 @@ impl StepKind {
                 | Self::Station
                 | Self::School(_)
                 | Self::Park(_)
+                | Self::Garage(_)
         )
     }
 
@@ -189,6 +197,7 @@ impl StepKind {
             Command::BuildLine { .. } => Self::Line,
             Command::PlaceWater { kind, .. } => Self::Water(kind),
             Command::PlacePark { kind, .. } => Self::Park(kind),
+            Command::PlaceGarage { kind, .. } => Self::Garage(kind),
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
             Command::StartLoop { .. } | Command::PlaceStop { .. } => Self::Stop,

@@ -11,6 +11,7 @@ mod history;
 mod inspect;
 mod land;
 mod overlays;
+mod parking;
 mod parks;
 mod plants;
 mod roads;

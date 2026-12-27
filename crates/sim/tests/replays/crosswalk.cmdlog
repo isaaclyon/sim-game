@@ -20,4 +20,4 @@ map 12 12
 60 delete 180 120
 61 undo
 end 4200
-expect hash bac826d6ceb4354f population 51 buildings 30 trips 10
+expect hash 8d06a0d8e5e354e5 population 57 buildings 30 trips 6

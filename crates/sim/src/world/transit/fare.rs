@@ -9,7 +9,8 @@ use crate::citizen::{CitizenId, Education};
 use crate::world::World;
 
 /// How much longer a dollar makes a trip feel to someone who finished primary school, seconds: a
-/// minute and a half on the clock.
+/// minute and a half on the clock. A dollar of parking feels like more (`Traits::fee_seconds`); the spec
+/// leaves which is right to the owner.
 const FELT_S_PER_DOLLAR: f32 = 5.0;
 
 /// What everyone pays to get on a bus. Free is as buses were before there were fares.

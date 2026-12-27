@@ -14,13 +14,13 @@ pub(super) fn advance(w: &mut World, seconds: u32) {
 pub(super) fn town() -> World {
     let mut w = World::new(
         Config::default(),
-        crate::road::RoadNetwork::generate_lattice(4, 3, 120.0),
+        crate::road::RoadNetwork::generate_lattice(5, 3, 120.0),
         crate::rng::Rng::new(1),
     );
     for (x, zone) in [
         (50.0, Zone::ResidentialLow),
         (170.0, Zone::CommercialLow),
-        (290.0, Zone::IndustrialLow),
+        (410.0, Zone::IndustrialLow),
     ] {
         assert!(w.apply(Command::FillBlock { x, y: 50.0, zone }));
     }
@@ -50,7 +50,9 @@ fn driving_citizen(w: &mut World) -> u32 {
 fn a_trip_runs_from_nothing_to_done_on_foot_or_by_car() {
     let mut w = town();
     let mut walked = false;
-    let mut last: Vec<f32> = Vec::new();
+    let mut last: Vec<f32> = (0..w.citizens.active.len())
+        .map(|c| w.trip_progress(c as u32).map_or(0.0, |t| t.done.max(1e-6)))
+        .collect();
     for _ in 0..30_000 {
         w.tick();
         for c in 0..w.citizens.active.len() {

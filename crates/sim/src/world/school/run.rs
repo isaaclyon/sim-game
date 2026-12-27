@@ -3,9 +3,8 @@
 //! (`residents::schedule`); this module only says where and when.
 
 use crate::building::BuildingId;
-use crate::citizen::CitizenId;
+use crate::citizen::{CitizenId, traits};
 use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
-use crate::rng::mix;
 use crate::world::World;
 
 /// Children set out between these clock seconds: 7:30 and 8:00.
@@ -16,7 +15,6 @@ const OUT_FROM: u32 = 14 * 3600 + 900;
 const OUT_SPREAD: u32 = 35 * 60;
 /// One who gets there late stays at least this long, clock seconds.
 const SHORTEST: u32 = 1800;
-const OUT_SALT: u64 = 0x6265_6c6c;
 
 impl World {
     /// The building of the school child `c` holds a seat at.
@@ -36,7 +34,8 @@ impl World {
     /// Sim seconds child `c`, just arrived, stays at school: until they come out, however long
     /// the way there took.
     pub(in crate::world) fn school_stay(&self, c: CitizenId) -> f32 {
-        let out = OUT_FROM + mix(self.cfg.seed ^ OUT_SALT, u64::from(c)) as u32 % OUT_SPREAD;
+        let out = OUT_FROM
+            + traits::identity_draw(self.cfg.seed, c, traits::SCHOOL_OUT_SALT) as u32 % OUT_SPREAD;
         let left = out.saturating_sub(self.second_of_day()).max(SHORTEST);
         left as f32 / CLOCK_SECONDS_PER_SIM_SECOND as f32
     }

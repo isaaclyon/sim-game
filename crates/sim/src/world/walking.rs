@@ -228,7 +228,7 @@ impl World {
             } else {
                 let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
                 self.forget_walk(agent);
-                if self.reached_stop(c) {
+                if self.reached_stop(c) || self.reached_parked_car(c) {
                     continue;
                 }
                 self.totals.trips_completed += 1;

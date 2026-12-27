@@ -1,7 +1,14 @@
 // The signs across the top: clock, speed, population and money on the green one, what the town
 // wants on the blue one, and the panels behind them. Power, water and fire keep their figures
 // at the head of their boards in the build menu; a figure turns red when something is wrong.
-import { type CityStatus, Era, FIRE_STRIDE, type Stats } from '../protocol';
+import {
+  type CityStatus,
+  Era,
+  FIRE_STRIDE,
+  type ParkingPolicy,
+  type ParkingStats,
+  type Stats,
+} from '../protocol';
 import {
   anHour,
   batteryText,
@@ -22,6 +29,7 @@ import {
   waterAdvice,
   waterFigures,
 } from './figures';
+import { ParkingPolicyPanel } from './parking-policy';
 import type { Popovers } from './popover';
 import { put } from './signs';
 
@@ -36,6 +44,8 @@ export interface TopBarActions {
   setFires(on: boolean): void;
   /** Moves the camera to a sim point. */
   showPoint(x: number, y: number): void;
+  /** Updates city-wide parking requirements and fees. */
+  setParkingPolicy(policy: ParkingPolicy): void;
 }
 const SPEEDS = [0, 1, 3, 10];
 const USES = ['residential', 'commercial', 'offices', 'industrial'] as const;
@@ -56,9 +66,18 @@ export class TopBar {
   private nextFire = 0;
   private firesOn = true;
   private name = '';
+  private readonly parkingPanel: ParkingPolicyPanel;
 
   constructor(byId: Lookup, popovers: Popovers, actions: TopBarActions) {
     this.byId = byId;
+    this.parkingPanel = new ParkingPolicyPanel(
+      byId('parking'),
+      byId('parking-value'),
+      popovers,
+      (msg) => {
+        if (msg.type === 'setParkingPolicy') actions.setParkingPolicy(msg.policy);
+      },
+    );
     this.speeds = SPEEDS.map((s) => byId(`speed-${s}`));
     this.speeds.forEach((b, i) => {
       b.onclick = () => actions.setSpeed(SPEEDS[i]);
@@ -87,6 +106,10 @@ export class TopBar {
 
   setName(name: string) {
     this.name = name;
+  }
+
+  setParking(policy: ParkingPolicy, stats: ParkingStats) {
+    this.parkingPanel.update(policy, stats);
   }
 
   showSpeed(speed: number) {

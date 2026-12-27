@@ -20,6 +20,14 @@ export const STRIP_NAMES = [
   'Barrier',
   'Sidewalk',
   'Platform',
+  'Parking',
+];
+export const BETWEEN_STRIPS: StripKind[] = [
+  StripKind.Trees,
+  StripKind.Median,
+  StripKind.Barrier,
+  StripKind.Platform,
+  StripKind.Parking,
 ];
 const LANES: StripKind[] = [StripKind.Car, StripKind.Bus, StripKind.Bike];
 
@@ -241,6 +249,7 @@ export function noteLines({ notes }: DesignQuote): string[] {
       Note.TurnLanes,
       '+ Turn lanes near junctions: cars that turn wait out of the way of the rest, and get a light of their own',
     ],
+    [Note.Parking, '+ Kerb parking: cars can park along the street'],
     [Note.Walled, '− People cross it only at junctions and crosswalks'],
   ];
   return lines.filter(([bit]) => notes & bit).map(([, text]) => text);

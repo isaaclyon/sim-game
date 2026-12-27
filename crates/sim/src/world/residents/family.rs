@@ -74,6 +74,14 @@ impl World {
         let c = self
             .citizens
             .push(household, b, born, child, &mut self.residents.rng);
+        if !child {
+            let chance = self.home_car_chance(b);
+            if chance != crate::citizen::CAR_OWNERSHIP_PERCENT {
+                self.citizens
+                    .draw_car_chance(c, chance, &mut self.residents.rng);
+            }
+            self.park_at_home(c, b);
+        }
         self.add_member(household, c);
         if !child {
             self.citizens.education[c as usize] = self.arriving_education();
@@ -222,6 +230,7 @@ impl World {
         self.citizens.car_out[i] = false;
         self.citizens.bike_out[i] = false;
         self.citizens.draw_car(c, true, &mut self.residents.rng);
+        self.park_at_home(c, self.homes.building[home as usize]);
         self.schedule_day(c);
         if self.households.members[old].is_empty() {
             self.household_leaves_city(old as HouseholdId);

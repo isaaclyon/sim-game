@@ -1,5 +1,5 @@
 // Which era unlocks what, for the menu and the tools.
-import { Era, PlantKind, RoadClass, Zone } from '../protocol';
+import { Era, GarageKind, PlantKind, RoadClass, Zone } from '../protocol';
 import { isDesign } from '../road-designs';
 import type { Tool } from './catalog';
 
@@ -8,6 +8,7 @@ import type { Tool } from './catalog';
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
   if (tool?.kind === 'stop' || tool?.kind === 'design') return Era.Town;
+  if (tool?.kind === 'garage' && tool.garage === GarageKind.Garage) return Era.Town;
   if (tool?.kind === 'road' && isDesign(tool.roadClass)) return Era.Town;
   if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;
   const big: RoadClass[] = [
