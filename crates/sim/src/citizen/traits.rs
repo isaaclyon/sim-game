@@ -11,7 +11,7 @@
 //!    spots) split smoothly without order-dependent mutable RNG draws or sharp cliffs.
 //! 3. **Two timescales**: fixed-for-life identity draws vs. per-day / per-trip moment draws.
 
-use crate::citizen::CitizenId;
+use crate::citizen::{CitizenId, Education};
 use crate::rng::mix;
 
 // Axis salts (fixed-for-life identity).
@@ -34,8 +34,17 @@ pub(crate) const JOB_CHOICE_SALT: u64 = 0x6a6f_6273_0001;
 pub(crate) const OUTING_CHOICE_SALT: u64 = 0x6f75_7463_0002;
 pub(crate) const PARK_CHOICE_SALT: u64 = 0x7061_7263_0003;
 
-/// Maximum extra seconds a car owner accepts for a bus over driving (ADR 0072).
-const MOST_BUS_TASTE_S: f32 = 90.0;
+/// The slowest bus any car owner takes, against the drive: this many drives longer, or this many
+/// seconds if that is more (ADR 0072). In a busy town a bus to work takes some 80% longer than
+/// the drive, so people have to differ by more than that for a fare, a parking fee or a bus lane to
+/// tip many of them (docs/POLICY-SPEC.md). Counted in drives, a short hop on empty streets stays one by car.
+const MOST_BUS_TASTE: f32 = 1.75;
+const LEAST_BUS_TASTE_S: f32 = 90.0;
+/// Stands in for a drive that cannot be made at all, seconds.
+const FAR_S: f32 = 1e6;
+/// How much longer a dollar makes a trip feel to someone who finished primary school, seconds, from
+/// the least thrifty to the most. It holds for every price: fares and parking alike.
+const DOLLAR_S: (f32, f32) = (10.0, 30.0);
 /// Felt-metre riding ranges for car owners and people without a car (ADR 0070).
 const OWNER_RIDE_M: (f32, f32) = (500.0, 3_000.0);
 const CARLESS_RIDE_M: (f32, f32) = (1_500.0, 7_500.0);
@@ -70,12 +79,12 @@ impl Traits {
         }
     }
 
-    /// Extra seconds (0..=90) a car owner is willing to spend on a bus over driving (ADR 0072).
+    /// Extra seconds a car owner is willing to spend on a bus over a drive of `drive_s` (ADR 0072).
     /// Patient, thrifty citizens accept a slower bus more readily.
-    pub fn bus_taste_s(&self) -> f32 {
+    pub fn bus_taste_s(&self, drive_s: f32) -> f32 {
         let res = unit(identity_draw(self.seed, self.citizen, BUS_RESIDUAL_SALT));
         let score = 0.45 * self.patience + 0.35 * self.thrift + 0.20 * res;
-        score * MOST_BUS_TASTE_S
+        score * (drive_s.min(FAR_S) * MOST_BUS_TASTE).max(LEAST_BUS_TASTE_S)
     }
 
     /// Multiplier on congestion/rush delay when weighing a drive against other modes (`0.95..=1.25`).
@@ -112,10 +121,18 @@ impl Traits {
         100.0 + 250.0 * t
     }
 
-    /// Time-equivalent seconds per dollar of parking fee (`12.5..=40.0` s, ~26.25 mean).
-    /// Thrifty citizens avoid paid parking and walk or take the bus instead.
-    pub fn fee_seconds(&self) -> f32 {
-        12.5 + 27.5 * self.thrift
+    /// How many seconds longer a dollar makes a trip feel (`4.0..=60.0`, 20 for the middle of those
+    /// who finished primary school). It weighs more on the thrifty, and on those whose schooling
+    /// earns them less, in step with what their jobs pay in tax (ADR 0060).
+    pub fn dollar_s(&self, schooling: Education) -> f32 {
+        let dearness = match schooling {
+            Education::None => 2.0,
+            Education::Primary => 1.0,
+            Education::HighSchool => 0.67,
+            Education::University => 0.4,
+        };
+        let (least, most) = DOLLAR_S;
+        (least + (most - least) * self.thrift) * dearness
     }
 
     /// Distance tolerance multiplier (`0.55..=1.65`, centred near `1.0`) for job choice.
@@ -214,10 +231,13 @@ mod tests {
             assert!((0.0..1.0).contains(&a.thrift));
             assert!((0.0..1.0).contains(&a.active));
             assert!((0.0..1.0).contains(&a.reach));
-            assert!((0.0..=90.0).contains(&a.bus_taste_s()));
+            assert!((0.0..=175.0).contains(&a.bus_taste_s(100.0)));
             assert!((0.95..=1.25).contains(&a.traffic_aversion()));
             assert!((100.0..=350.0).contains(&a.parking_walk_m()));
-            assert!((12.5..=40.0).contains(&a.fee_seconds()));
+            assert!((10.0..=30.0).contains(&a.dollar_s(Education::Primary)));
+            assert!(a.bus_taste_s(20.0) <= a.bus_taste_s(300.0));
+            assert!(a.bus_taste_s(f32::INFINITY).is_finite());
+            assert!(a.dollar_s(Education::None) > a.dollar_s(Education::University));
             assert!((0.55..=1.65).contains(&a.commute_scale()));
             assert!((0.60..=1.50).contains(&a.outing_scale()));
         }
@@ -287,12 +307,12 @@ mod tests {
                 n_sed += 1;
             }
             if t.thrift > 0.7 {
-                thrifty_fee += f64::from(t.fee_seconds());
-                thrifty_bus += f64::from(t.bus_taste_s());
+                thrifty_fee += f64::from(t.dollar_s(Education::Primary));
+                thrifty_bus += f64::from(t.bus_taste_s(300.0));
                 n_thr += 1;
             } else if t.thrift < 0.3 {
-                spend_fee += f64::from(t.fee_seconds());
-                spend_bus += f64::from(t.bus_taste_s());
+                spend_fee += f64::from(t.dollar_s(Education::Primary));
+                spend_bus += f64::from(t.bus_taste_s(300.0));
                 n_spd += 1;
             }
             if t.patience > 0.7 {
@@ -305,7 +325,7 @@ mod tests {
         }
         assert!(casual_riders > 400, "casual riders {casual_riders}");
         assert!(active_walk / n_act as f64 > sedentary_walk / n_sed as f64 + 60.0);
-        assert!(thrifty_fee / n_thr as f64 > spend_fee / n_spd as f64 + 10.0);
+        assert!(thrifty_fee / n_thr as f64 > spend_fee / n_spd as f64 + 8.0);
         assert!(thrifty_bus / n_thr as f64 > spend_bus / n_spd as f64 + 10.0);
         assert!(impatient_jam / n_imp as f64 > patient_jam / n_pat as f64 + 0.12);
     }

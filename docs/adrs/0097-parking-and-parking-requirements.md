@@ -1,6 +1,7 @@
 # 0097. Parking and parking requirements
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; a dollar of parking now feels like 10 to 30 seconds by thrift, scaled by schooling, the same as a fare
+  ([policy spec](../POLICY-SPEC.md))
 - Date: 2026-12-27
 - Extends: [0072](0072-people-go-the-quickest-way.md), [0089](0089-a-road-is-a-cross-section.md),
   [0093](0093-side-lanes-and-doors.md)

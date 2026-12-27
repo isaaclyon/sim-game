@@ -1,17 +1,11 @@
 //! What a ride costs, in the whole town at once, and who it keeps off the bus. A trial of the first
 //! priced policy (docs/POLICY-SPEC.md): not saved yet, so a loaded town rides free.
 //!
-//! Citizens have no money. A dollar feels like minutes on the way, and like more of them to those
-//! whose schooling earns them less.
+//! Citizens have no money. A dollar feels like minutes on the way (`Traits::dollar_s`).
 
 use super::LineId;
-use crate::citizen::{CitizenId, Education};
+use crate::citizen::{CitizenId, Traits};
 use crate::world::World;
-
-/// How much longer a dollar makes a trip feel to someone who finished primary school, seconds: a
-/// minute and a half on the clock. A dollar of parking feels like more (`Traits::fee_seconds`); the spec
-/// leaves which is right to the owner.
-const FELT_S_PER_DOLLAR: f32 = 5.0;
 
 /// What everyone pays to get on a bus. Free is as buses were before there were fares.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -40,17 +34,6 @@ impl Fare {
     }
 }
 
-/// How dear a dollar is by schooling, against someone who finished primary school. It follows what
-/// their jobs pay in tax (ADR 0060).
-fn dearness(e: Education) -> f32 {
-    match e {
-        Education::None => 2.0,
-        Education::Primary => 1.0,
-        Education::HighSchool => 0.67,
-        Education::University => 0.4,
-    }
-}
-
 impl World {
     pub fn fare(&self) -> Fare {
         self.transit.fare
@@ -63,8 +46,8 @@ impl World {
 
     /// How many seconds longer the fare makes a trip by bus feel to `c`.
     pub(in crate::world) fn fare_feels_s(&self, c: CitizenId) -> f32 {
-        let dollars = self.transit.fare.dollars() as f32;
-        dollars * FELT_S_PER_DOLLAR * dearness(self.citizens.education[c as usize])
+        let dollar_s = Traits::of(self.cfg.seed, c).dollar_s(self.citizens.education[c as usize]);
+        self.transit.fare.dollars() as f32 * dollar_s
     }
 
     /// `riders` got on a bus: they pay at once.

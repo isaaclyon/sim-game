@@ -61,7 +61,7 @@ fn everyone_who_gets_on_pays_once() {
     }
     // Taxes and upkeep settle on some of those ticks too, a few dollars at a time.
     let due = i64::from(rode) * Fare::High.dollars();
-    assert!(rode > 20, "{rode}");
+    assert!(rode > 10, "{rode}");
     assert!((paid - due).abs() < due / 2, "{paid} for {due}");
 }
 

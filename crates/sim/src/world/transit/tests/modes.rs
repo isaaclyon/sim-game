@@ -318,22 +318,29 @@ fn owners_differ_in_how_much_slower_a_bus_they_take() {
     let owners: Vec<u32> = (adults(&w).into_iter())
         .filter(|&c| w.citizens.owns_car[c as usize])
         .collect();
-    let (mut nearly, mut slower) = (0, 0);
+    let (mut nearly, mut slower, mut asked) = (0, 0, 0);
     for c in owners {
         let i = c as usize;
         w.citizens.destination[i] = Some(to);
         let Some((bus, _)) = w.best_ride(c, to) else {
             continue;
         };
-        // A route repeated until it takes a little less than the bus, or a lot less.
-        let route = |w: &mut World, short: f32| {
+        if bus >= w.on_own_s(c, to, false) {
+            continue;
+        }
+        // A route repeated until the bus takes little longer, or about twice as long.
+        let route = |w: &mut World, drive: f32| {
             let mut route = vec![0];
-            while w.car_s(&route, (0.0, f32::INFINITY), 0.0) < bus - short {
+            while w.car_s(&route, (0.0, f32::INFINITY), 0.0) < drive {
                 route.push(0);
             }
             route
         };
-        let close = route(&mut w, 45.0);
+        if w.citizens.activity[i] == Activity::SchoolRun {
+            continue;
+        }
+        asked += 1;
+        let close = route(&mut w, bus - 45.0);
         assert!(
             w.car_s(&close, (0.0, f32::INFINITY), 0.0) < bus,
             "the car is quicker"
@@ -341,12 +348,12 @@ fn owners_differ_in_how_much_slower_a_bus_they_take() {
         nearly += usize::from(w.leaves_car(c, Some(&close), (0.0, f32::INFINITY)));
         w.leave_transit(c);
         w.citizens.car_out[i] = true;
-        let far = route(&mut w, 150.0);
+        let far = route(&mut w, bus / 2.0);
         slower += usize::from(w.leaves_car(c, Some(&far), (0.0, f32::INFINITY)));
         w.leave_transit(c);
     }
-    assert!(nearly > 5, "{nearly}");
-    assert_eq!(slower, 0);
+    assert!(nearly * 10 > asked * 8, "{nearly} of {asked}");
+    assert!(slower > 5 && slower * 4 < nearly * 3, "{slower} of {asked}");
 }
 
 #[test]

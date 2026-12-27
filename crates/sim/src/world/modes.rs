@@ -119,7 +119,7 @@ impl World {
         });
         let bikes = self.on_own_s(c, to, true) < drive && self.rides_instead(c, to);
         let own = self.on_own_s(c, to, bikes);
-        let taste = traits.bus_taste_s();
+        let taste = traits.bus_taste_s(drive);
         let fare = self.fare_feels_s(c);
         let bus = self.best_ride(c, to);
         let suits = |time: f32| time <= drive + taste && time < own;

@@ -87,36 +87,49 @@ so policies on it wait for that.
 
 ## Milestone 1: what the fare trial showed
 
-A ride is free, $8 or $16. The rider pays on getting on. $8 feels like 12 more minutes on the clock to someone who
-finished primary school, twice that to someone with no schooling and less than half to a graduate. A citizen's card says when they
-would have taken a free bus.
+A ride is free, $8 or $16, paid on getting on. A citizen's card says when they would have taken a free bus.
 
-Measured with parking in the game ([ADR 0097](adrs/0097-parking-and-parking-requirements.md)), in one test town of about
-12,500 people, three seeds, 15 buses on three lines. Cars are those on the bus corridor from 7:00 to 10:00.
+**What makes demand respond** (tuning in `crates/sim/src/citizen/traits.rs`):
 
-| Road | Fare | Boardings a day | Buses cost the city a day | Cars on the corridor |
-|---|---|---|---|---|
-| Bus lanes | Free | 2,869 to 3,024 | $32,400 | 144 to 165 |
-| Bus lanes | $8 | 2,625 to 2,809 | $9,900 to $11,400 | 144 to 156 |
-| Bus lanes | $16 | 2,400 to 2,572 | earn $6,000 to $8,800 | 151 to 159 |
-| Main road | Free | 1,786 to 1,970 | $32,400 | 212 to 235 |
-| Main road | $8 | 1,654 to 1,742 | $18,500 to $19,200 | 219 to 227 |
-| Main road | $16 | 1,486 to 1,613 | $6,600 to $8,600 | 212 to 243 |
+- *A dollar is worth the same everywhere*, for a fare or for parking: 10 to 30 seconds of travel by how thrifty someone is,
+  so $8 feels like 48 minutes on the clock to the middle person who finished primary school. It is twice that for someone with no schooling,
+  two thirds for high school and 0.4 for a graduate.
+- *Car owners differ in how slow a bus they take*: from no slower than the drive to 2.75 times as long, by patience and thrift.
+  Before, nobody took one more than 90 seconds slower. A bus to work was typically 250 seconds slower along bus lanes, so
+  hardly anyone was near enough to the line for a price to tip them.
+- The slack grows with the drive. With a flat allowance, three in four car owners took the bus along empty streets in a small town,
+  the mistake [ADR 0072](adrs/0072-people-go-the-quickest-way.md) was written to end. Now all of them drive there.
 
-- **The money works.** With bus lanes, free buses cost the city about three times what they do at $8. $16 turns a profit.
-- **The traffic does not.** Going from $8 to free brought no change in cars on the corridor that stands out from the
-  differences between seeds. Most of the new riders have no car and would have walked, and few car owners switch.
-- Free buses with a $3 parking fee took 4 to 5% of the cars off the bus lane corridor and 2 to 7% off the main road, against free buses
-  alone. Too small to see.
-- So the promise of this policy, a street that visibly clears, is not kept yet. Fares move riders and money. Something
-  stronger has to move drivers, or car owners have to care more about price.
+Measured in one test town of about 12,500 people, three seeds, 18 buses on three lines. Cars are those on the bus corridor from 7:00 to 10:00.
+
+| Road | Fare | Boardings a day | Of them trips by car owners | Buses cost the city a day | Cars on the corridor |
+|---|---|---|---|---|---|
+| Bus lanes | Free | 4,247 to 4,409 | 2,258 to 2,381 | $38,880 | 112 to 130 |
+| Bus lanes | $8 | 2,951 to 3,135 | 1,243 to 1,388 | $13,800 to $15,300 | 124 to 137 |
+| Bus lanes | $16 | 1,852 to 2,150 | 595 to 842 | $4,500 to $9,200 | 136 to 152 |
+| Main road | Free | 2,418 to 2,909 | 577 to 972 | $38,880 | 190 to 212 |
+| Main road | $8 | 1,432 to 1,633 | 209 to 313 | $25,800 to $27,400 | 216 to 222 |
+| Main road | $16 | 741 to 817 | 22 to 105 | $25,800 to $27,000 | 217 to 241 |
+
+With bus lanes and free buses, by what the city does about parking:
+
+| Required parking at work | Parking fee | Cars on the corridor |
+|---|---|---|
+| As a new town has it | None | 112 to 130 |
+| As a new town has it | $8 | 118 to 130 |
+| None | None | 97 to 101 |
+| None | $8 | 64 to 72 |
+
+- **Fares move people.** Going from $8 to free brings about 40% more boardings and 70 to 85% more bus trips by car owners. Free buses cost the
+  city 2.5 to 2.8 times as much with bus lanes.
+- **$16 is a real choice.** It loses about a third of the riders with bus lanes and half without. Without bus lanes it earns no more than $8.
+- **Free buses alone clear 5 to 17% of the corridor.** Real, but hard to see.
+- **Policies together clear the street.** Free buses, no required parking at work and an $8 parking fee leave about half the cars
+  there are at an $8 fare and nothing else.
+- A parking fee does nothing while every workplace has free stalls of its own, as in a new town. A card for it should say so.
 
 Open for the owner:
 
-- Is the fare a real choice when money is short, or is $16 always right?
 - Should a new town start at $8? Today every town starts free.
-- What should make drivers switch: a stronger charge on driving, or car owners who weigh price more?
-- What is a dollar worth? A dollar of fare feels like 5 seconds of travel to someone who finished primary school. A dollar of parking feels like 12 to 40,
-  by how thrifty the person is. One rule should serve both before council sessions are built.
 
-Rough: the fare is not saved, so a reloaded town rides free again. Saving it needs a save version and an ADR.
+Rough: the fare is not saved, so a reloaded town rides free again. People who have no other way pay without being less happy for it. Saving the fare needs a save version and an ADR.

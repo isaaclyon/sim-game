@@ -125,7 +125,7 @@ impl World {
         let dest_pt = self.building_front(dest);
         let walk_speed = self.citizens.walk_speed[c as usize].max(1.0);
         let traits = Traits::of(self.cfg.seed, c);
-        let fee_per_dollar = traits.fee_seconds();
+        let fee_per_dollar = traits.dollar_s(self.citizens.education[c as usize]);
         let curb_fee_s = f32::from(self.parking.policy.curb_fee) * fee_per_dollar;
         let garage_fee_s = f32::from(self.parking.policy.garage_fee) * fee_per_dollar;
         let day = u64::from(clock_at(self.totals.tick, self.cfg.dt).day);
@@ -427,7 +427,7 @@ impl World {
             return 0.0;
         }
         let traits = Traits::of(self.cfg.seed, c);
-        let fee_per_dollar = traits.fee_seconds();
+        let fee_per_dollar = traits.dollar_s(self.citizens.education[c as usize]);
         let curb_fee_s = f32::from(self.parking.policy.curb_fee) * fee_per_dollar;
         let garage_fee_s = f32::from(self.parking.policy.garage_fee) * fee_per_dollar;
         if let Some((road, _)) = self.building_access(to) {

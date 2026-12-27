@@ -2,7 +2,8 @@
 
 - Status: Accepted; implemented; amended by [0081](0081-shifts-and-outings.md): drivers to work
   count the worst rush of the next six clock hours, a policy to hold cars back that overstates real drives three to
-  four times, and riders not going to work with none
+  four times, and riders not going to work with none; the 0 to 90 seconds of taste for a slower bus now grow with the drive, up to 2.75 times as long, and prices
+  count as time ([policy spec](../POLICY-SPEC.md))
 - Date: 2026-12-22
 - Supersedes: how people choose a bus, and how long they expect to wait, in
   [0069](0069-bus-lines-of-roadside-stops.md)
