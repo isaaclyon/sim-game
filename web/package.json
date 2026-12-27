@@ -5,6 +5,7 @@
   "scripts": {
     "wasm": "../scripts/queue run wasm-pack build ../crates/sim-wasm --target web --out-dir ../../web/src/pkg --out-name sim_wasm",
     "dev": "npm run wasm && vite",
+    "play": "npm run wasm && vite --host 127.0.0.1 --port 5180 --strictPort",
     "build": "../scripts/queue run sh -c 'npm run wasm && tsc --noEmit && vite build \"$@\"' --",
     "typecheck": "../scripts/queue run tsc --noEmit",
     "test": "../scripts/queue run sh -c 'node --experimental-vm-modules --import ./tests/preset-sections.mjs --test ${SIM_QUEUE_THREADS:+--test-concurrency=$SIM_QUEUE_THREADS} test/*.test.mjs tests/*.test.mjs \"$@\"' --",

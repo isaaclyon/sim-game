@@ -13,6 +13,13 @@ Needs Rust (with the `wasm32-unknown-unknown` target), `wasm-pack`, and Node 24+
 cd web && npm install && npm run dev
 ```
 
+To play from another machine on your tailnet, run `npm run play` instead. It always uses port 5180 and
+stops with an error if that port is taken, so only one checkout plays at a time. Share the port once:
+
+```bash
+tailscale serve --bg --https=5180 http://127.0.0.1:5180
+```
+
 The top bar shows the day and time, the speed buttons, population, money, power and R/C/I
 demand, and the save status. Click population, money or power for details; a second click or
 Esc closes them. Power turns red when the town needs more than it has, money turns red in
