@@ -22,6 +22,10 @@ not place controls yet.
   crossing time. Movements that share no conflict point run at the same time.
 - **Don't block the box.** A car enters a junction only after reserving space at the tail of its
   exit lane. Cars never stall inside a junction.
+  *Amended 2026-12-27:* a car that starts its trip on that lane leaves the reserved space alone, and
+  takes turns with the cars waiting at the junction when there is not room for both. It used to
+  take the space: in three towns that blocked a junction for over 5 seconds 72 times in a day, and
+  10 vehicles were given up as stuck. Now none are.
 - **Control is automatic, chosen by shape:**
   - 2 roads: no control.
   - 4+ roads where any road is an avenue: **actuated signal**.

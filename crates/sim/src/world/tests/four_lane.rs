@@ -89,6 +89,29 @@ fn cars_take_the_track_their_next_turn_needs() {
 }
 
 #[test]
+fn a_car_going_straight_on_keeps_clear_of_waiting_left_turners() {
+    let mut world = quiet_crossroads();
+    // One on the left lane and two on the right: by the count alone it would take the left.
+    let aim = (world.junctions).aim(&world.roads, None, IN_E, &[OUT_W], false, None);
+    for (from, index, to) in [(IN_E, 1, OUT_S), (IN_E, 0, OUT_W), (IN_E, 0, OUT_W)] {
+        let agent = wait_at_line(&mut world, from, to, 0);
+        if index == 1 {
+            world.traffic.remove(agent, &world.agents);
+            (world.traffic).enter(Track::new(from, 1), 90.0, agent, &mut world.agents);
+        }
+    }
+    let want = (world.junctions).wanted_track(
+        &world.roads,
+        &world.traffic,
+        &world.agents,
+        IN_E,
+        &aim,
+        None,
+    );
+    assert_eq!(want.index, 0);
+}
+
+#[test]
 fn a_waiting_left_turner_does_not_hold_up_cars_going_straight_on() {
     let mut world = quiet_crossroads();
     let oncoming = waiting_to_enter(&mut world, IN_W, OUT_E, 40);

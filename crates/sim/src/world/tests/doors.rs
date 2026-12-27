@@ -218,8 +218,8 @@ fn cars_that_stop_at_shops_hold_up_nobody_in_the_main_lanes() {
         pace_past_shops(boulevard),
         pace_past_shops(|_| RoadClass::Main),
     );
-    // 15.6 m/s, 14.9 and 14.2. Before people crossed medians in stages (ADR 0094) the road without
-    // side lanes was at 13.2, and the main road at 14.2 too: nobody stops at a door there.
+    // 15.7 m/s, 15.0 and 14.8. Before people crossed medians in stages (ADR 0094) the road without
+    // side lanes was at 13.2, and the main road at 14.2: nobody stops at a door there.
     assert!(
         with > without && with > 1.05 * main,
         "{with} m/s against {without} and {main}"

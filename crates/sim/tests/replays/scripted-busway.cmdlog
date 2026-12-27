@@ -29,4 +29,4 @@ map 14 14
 6000 class -270 0 main
 6100 undo
 end 12000
-expect hash b8212b7bf19e5208 population 67 buildings 36 trips 1381
+expect hash 4acc31cee2350074 population 67 buildings 36 trips 1383

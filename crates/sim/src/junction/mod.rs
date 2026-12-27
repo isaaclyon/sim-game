@@ -19,6 +19,7 @@ mod curve;
 mod emergency;
 mod groups;
 mod movement;
+mod pull_out;
 mod reserve;
 mod signal;
 mod stages;

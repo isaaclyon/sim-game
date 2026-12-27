@@ -51,6 +51,9 @@ were planned for M3; this pulls a simple version into M2.
   it. That costs 6 to 11% of car trips in a jammed town and 1 to 3% of all trips in a dense one
   (less road to queue on), none in a quiet one. In the densest towns about 1 wait on foot in 150 is
   over a minute.
+  *Amended 2026-12-27:* without a light, every car that has waited 20 seconds and has room ahead goes
+  before more people start. Only one used to go between two crowds, and the last of several waited
+  over a minute.
 - **Failures and edits follow ADR 0021.** A walk with no route retries from the activity
   location. Road edits that remove part of a walker's route restart it from there. A car out
   at a demolished building returns home with its owner; relocating households keep their cars.

@@ -36,6 +36,8 @@ Baselines on `846d92a` plus ADR 0062, seed 1, native, Apple Silicon:
   outer on a tie). It stays there to the end of the road. From one main road to the next it
   keeps its track unless the other has at least three cars fewer, since changing crosses the car
   beside it. A car pulling out waits for room on the track it needs.
+  *Amended 2026-12-27:* a car that picks a track as it pulls out or turns in counts each one waiting to turn left
+  as three, unless they have a turn lane. A junction of wide roads with 2 in 8 turning left clears 15% sooner.
 - **The track is a preference.** If the wanted track has no room and the other does, a car
   held for 10 s takes the other. Any turn is allowed from either track, so a detour
   or a wrong track never strands a car; it only conflicts with more traffic.

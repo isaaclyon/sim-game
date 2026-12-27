@@ -16,6 +16,9 @@ const STEP_OFF_S: f32 = 5.0;
 /// Without a light, someone on foot who has waited this long steps off as soon as the road is
 /// clear, and cars that can still stop do, seconds.
 const WALK_PATIENCE_S: f32 = 12.0;
+/// Without a light, every car held this long that has somewhere to go crosses before more people
+/// start, seconds. One car between two crowds left the last of several waiting over a minute.
+const CAR_PATIENCE_S: f32 = 20.0;
 /// With a light, people have this first part of their green to start, seconds. After that a car
 /// waiting to turn over the crossing goes first, or a crowd would use up the whole green.
 const WALK_S: f32 = 8.0;
@@ -255,7 +258,11 @@ impl Junctions {
                 } else if speed > ROLLING {
                     !insists && left / speed < STEP_OFF_S
                 } else {
-                    agents.stuck_ticks[b] > waited
+                    let held = agents.stuck_ticks[b];
+                    held > waited
+                        || u32::from(held) >= ticks(CAR_PATIENCE_S, dt)
+                            && (self.next_track(net, traffic, agents, id, dt))
+                                .is_some_and(|to| self.exit_clear(net, traffic, agents, to))
                 }
         })
     }

@@ -1,7 +1,7 @@
 //! Which track of a main road a car takes, and where tracks meet the junction (ADR 0064, 0089).
 
 use super::groups::Aim;
-use super::{ANGLE_PER_M, INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, wrap};
+use super::{ANGLE_PER_M, INNER_ANGLE, Junctions, LANE_ANGLE, OUTER_ANGLE, Turn, next_lane, wrap};
 use crate::agents::{AgentId, Agents};
 use crate::road::{LaneId, MAX_TRACKS, NodeId, RoadNetwork};
 use crate::traffic::{Track, Traffic};
@@ -11,6 +11,10 @@ pub const TRACK_PATIENCE_S: f32 = 10.0;
 /// A car going straight on keeps its track unless another has this many fewer cars: changing
 /// crosses the path of the car beside it.
 const WORTH_CHANGING: usize = 3;
+/// To a car going straight on, each one waiting to turn left ahead of it counts as this many more.
+/// With 2 in 8 turning left, two wide roads clear the same cars in 322 s instead of 377.
+/// At 4 a whole city makes 1% fewer trips: too many cars avoid the lane.
+const LEFT_COSTS: usize = 2;
 
 impl Junctions {
     /// Works out how far apart each lane's tracks meet the junction. Call after a load.
@@ -59,11 +63,14 @@ impl Junctions {
 
     /// The track of `lane` that a car wants which `aim`s for something: the innermost
     /// to turn left, the kerb's to turn right, and to go straight on or stop the emptiest, with a bias for
-    /// the `current` track of a car already on a main road.
+    /// the `current` track of a car already on a main road. One that picks a
+    /// track anyway keeps clear of cars that wait to turn left, unless they have a turn lane.
     #[inline]
     pub(crate) fn wanted_track(
+        &self,
         net: &RoadNetwork,
         traffic: &Traffic,
+        agents: &Agents,
         lane: LaneId,
         aim: &Aim,
         current: Option<u8>,
@@ -79,15 +86,36 @@ impl Junctions {
             // A trip can end from any track.
             Some(Turn::Straight) | None => {
                 let cars = |t: Track| traffic.queue(t).len();
-                let emptier = |best, t| if cars(t) < cars(best) { t } else { best };
-                let emptiest = open.fold(first, emptier);
                 let own = current.map(|index| Track::within(net, lane, index));
                 // Its own may be the bus lane there, or past a divider.
-                own.filter(|t| aim.open.contains(&t.index))
-                    .filter(|&t| cars(emptiest) + WORTH_CHANGING > cars(t))
-                    .unwrap_or(emptiest)
+                if let Some(own) = own.filter(|t| aim.open.contains(&t.index)) {
+                    let fewest = open.map(cars).fold(cars(first), usize::min);
+                    if fewest + WORTH_CHANGING > cars(own) {
+                        return own;
+                    }
+                }
+                let sorted = aim.turn.is_none() || net.bays(lane)[0].is_some();
+                let cost = |t: Track| match sorted {
+                    true => cars(t),
+                    false => cars(t) + LEFT_COSTS * self.waiting_left(traffic, agents, t),
+                };
+                let cheaper = |best: (usize, Track), t| {
+                    let cost = cost(t);
+                    if cost < best.0 { (cost, t) } else { best }
+                };
+                let rest = aim.tracks(lane).skip(1);
+                rest.fold((cost(first), first), cheaper).1
             }
         }
+    }
+
+    /// How many cars on `track` turn left at its end and are not on their way yet.
+    fn waiting_left(&self, traffic: &Traffic, agents: &Agents, track: Track) -> usize {
+        let left = |&&b: &&AgentId| {
+            !agents.cleared[b as usize]
+                && next_lane(agents, b).is_some_and(|to| self.turn(track.lane, to) == Turn::Left)
+        };
+        traffic.queue(track).iter().filter(left).count()
     }
 
     /// The track of its next lane that driving `agent` would cross into now, if it has a next
@@ -107,7 +135,7 @@ impl Junctions {
         }
         let aim = self.aim_of(net, agents, agent)?;
         let current = (net.tracks(agents.lane[a]) > 1).then_some(agents.on_track[a]);
-        let want = Self::wanted_track(net, traffic, next, &aim, current);
+        let want = self.wanted_track(net, traffic, agents, next, &aim, current);
         let clear = |t: &Track| self.exit_clear(net, traffic, agents, *t);
         if f32::from(agents.stuck_ticks[a]) * dt < TRACK_PATIENCE_S || clear(&want) {
             return Some(want);

@@ -677,11 +677,6 @@ Done when: the game is on Steam.
 
 Only ones the owner has agreed to leave, or that are waiting their turn. Others are fixed before the next feature starts.
 
-- Vehicles can time out at a junction stop line even when the exit has room most of the wait.
-  Run `cargo run --release -p sim --example day_rhythm -- --seed 2 --day 4 --loop --save start.city`,
-  then the same example with `--city start.city --day 4`. Without crosswalks two timed out, at
-  (600,480) and (1080,480). With one crossing at (120i + 40, y) for i = 2…9 and y = 480, 720,
-  four of five had room most of the wait, at (600,480) and (720,480). Revisit with junction lane choice.
 - On a low window the last lines of “Design a road” are cut off until you scroll (ADR 0084).
 - Riders set out and arrive in the middle of a block straight in their lane. Where a bike lane has a car lane outside it,
   they hop across that lane without looking (ADR 0089). It needs a way over from the kerb that waits for a gap.

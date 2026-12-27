@@ -1,6 +1,8 @@
 //! A busy crossing where people and cars keep coming: each gets their turn (ADR 0026).
 use super::*;
 use crate::agents::AgentState;
+use crate::junction::{Leg, StepOff};
+use crate::traffic::SPACING;
 
 /// Arm `k` leaves the centre on lane `2k` and arrives on `2k + 1`; east, north, west, south.
 fn crossing(class: RoadClass) -> World {
@@ -108,4 +110,70 @@ fn a_crowd_and_turning_cars_share_a_green() {
     assert_eq!(stuck, 0);
     assert!(trips > 330, "{trips}");
     assert!(car < 90.0 && person < 90.0, "{car} {person}");
+}
+
+/// From the west, over the crossing and out on the east arm.
+const IN_W: LaneId = 5;
+const OUT_E: LaneId = 0;
+
+/// `crossing` with a car that stands on the east arm where there is room for just one behind it.
+fn nearly_full() -> (World, usize) {
+    let mut w = crossing(RoadClass::Street);
+    w.tick();
+    let last = w.agents.push(0);
+    let a = last as usize;
+    w.agents.path[a] = vec![IN_W, OUT_E];
+    w.agents.path_idx[a] = 1;
+    let pos = w.roads.mouth_before(OUT_E) + SPACING + 0.5;
+    (w.traffic).enter(Track::kerb(OUT_E), pos, last, &mut w.agents);
+    (w, a)
+}
+
+fn may_pull_out(w: &World) -> bool {
+    let track = Track::kerb(OUT_E);
+    (w.junctions).may_pull_out(&w.roads, &w.traffic, &w.agents, track, w.cfg.dt)
+}
+
+#[test]
+fn a_car_pulling_out_leaves_the_room_a_crossing_car_was_promised() {
+    let (mut w, _) = nearly_full();
+    assert!(may_pull_out(&w));
+    let car = wait_at_line(&mut w, IN_W, OUT_E, 0);
+    assert!(may_pull_out(&w));
+    w.agents.cleared[car as usize] = true;
+    assert!(!may_pull_out(&w), "that room is taken");
+}
+
+#[test]
+fn cars_pulling_out_take_turns_with_those_at_the_junction() {
+    let (mut w, last) = nearly_full();
+    let car = wait_at_line(&mut w, IN_W, OUT_E, 50) as usize;
+    assert!(may_pull_out(&w), "one just came over the junction");
+    w.agents.path[last] = vec![OUT_E];
+    w.agents.path_idx[last] = 0;
+    assert!(!may_pull_out(&w), "one just pulled out");
+    w.agents.stuck_ticks[car] = 0;
+    assert!(may_pull_out(&w), "nobody waits");
+}
+
+#[test]
+fn a_car_held_long_goes_before_the_next_crowd_if_it_has_somewhere_to_go() {
+    let step_off = |w: &World| {
+        let leg = Leg {
+            from: 3,
+            to: 6,
+            second: false,
+            path: None,
+        };
+        (w.junctions).step_off(&w.roads, &w.traffic, &w.agents, leg, 400, 1_000, w.cfg.dt)
+    };
+    let mut w = crossing(RoadClass::Street);
+    w.tick();
+    let car = wait_at_line(&mut w, IN_W, OUT_E, 199) as usize;
+    assert_eq!(step_off(&w), StepOff::Go, "they waited longer");
+    w.agents.stuck_ticks[car] = 200;
+    assert_eq!(step_off(&w), StepOff::Wait);
+    let last = w.agents.push(0);
+    (w.traffic).enter(Track::kerb(OUT_E), 5.0, last, &mut w.agents);
+    assert_eq!(step_off(&w), StepOff::Go, "the car has no room ahead");
 }

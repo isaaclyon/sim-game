@@ -249,12 +249,26 @@ impl World {
             // A bus may start before its stop, and halts beside it (ADR 0069).
             let (net, kerb) = (&self.roads, self.agents.kerb[a]);
             let aim = (self.junctions).aim(net, None, path[0], &path[1..], kerb, halts);
-            let want = Junctions::wanted_track(net, &self.traffic, path[0], &aim, None);
+            let want = (self.junctions).wanted_track(
+                net,
+                &self.traffic,
+                &self.agents,
+                path[0],
+                &aim,
+                None,
+            );
             // One that needs a track waits for it: a left-turner in the wrong one blocks both.
             // Pulling out takes as much room as driving on needs, or whoever is on the road
             // behind a full queue never gets in.
             let clear = self.junctions.clear_of(&self.roads, want.lane);
-            let open = self.traffic.has_room(want, clear, &self.agents);
+            let open = self.traffic.has_room(want, clear, &self.agents)
+                && (self.junctions).may_pull_out(
+                    net,
+                    &self.traffic,
+                    &self.agents,
+                    want,
+                    self.cfg.dt,
+                );
             if open {
                 // Past the people crossing there if it fits, not out of nowhere among them.
                 let last = self.traffic.queue(want).back();

@@ -6,8 +6,8 @@
 //! `--rows` leaves all but that many rows of blocks empty. Grows a town of homes, shops, offices, industry, two schools and a bus line, or loads a save,
 //! runs to 05:00 of `--day` (the next day for a save) and counts for 24 hours. `--loop` runs four
 //! buses round a loop instead, and `--apart` leaves 700 m empty between homes and work. `--river` has homes on one bank, work on
-//! the other and one bridge. `--parks` adds public spaces. `--save FILE`
-//! writes the city as it is at 05:00, or at `--hour`, and stops.
+//! the other and one bridge. `--parks` adds public spaces, `--crosswalks` sixteen crossings mid-block, and `--main` makes every
+//! other street a main road. `--save FILE` writes the city as it is at 05:00, or at `--hour`, and stops.
 
 // Reports to stdout; nothing here feeds sim state.
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
@@ -222,6 +222,29 @@ fn main() {
     };
     if args.iter().any(|a| a == "--parks") {
         add_parks(&mut w);
+    }
+    if args.iter().any(|a| a == "--crosswalks") {
+        for y in [480.0, 720.0] {
+            for i in 2..=9 {
+                let x = 120.0 * i as f32 + 40.0;
+                assert!(w.apply(Command::PlaceCrosswalk { x, y }), "{x} {y}");
+            }
+        }
+    }
+    if args.iter().any(|a| a == "--main") {
+        // Every other street becomes a main road; those too close to a building stay.
+        let mids = |n: u32| (0..n).map(|k| k as f32 * 120.0 + 60.0);
+        let class = RoadClass::Main;
+        for line in (0..=8).step_by(2).map(|k| k as f32 * 120.0) {
+            for x in mids(12) {
+                w.apply(Command::SetRoadClass { x, y: line, class });
+            }
+        }
+        for line in (0..=12).step_by(2).map(|k| k as f32 * 120.0) {
+            for y in mids(8) {
+                w.apply(Command::SetRoadClass { x: line, y, class });
+            }
+        }
     }
     let clock = |w: &World| clock_at(w.tick_count(), w.cfg.dt);
     let day = number("--day", clock(&w).day.max(3) + 1);

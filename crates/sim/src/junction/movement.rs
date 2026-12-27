@@ -59,7 +59,7 @@ impl Junctions {
         inside(p2) != inside(q2)
     }
 
-    fn light(&self, node: NodeId, lane: LaneId, turn: Turn) -> Light {
+    pub(super) fn light(&self, node: NodeId, lane: LaneId, turn: Turn) -> Light {
         let n = node as usize;
         if self.control[n] != Control::Signal {
             return Light::Uncontrolled;
