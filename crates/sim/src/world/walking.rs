@@ -231,7 +231,6 @@ impl World {
                 if self.reached_stop(c) || self.reached_parked_car(c) {
                     continue;
                 }
-                self.totals.trips_completed += 1;
                 self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);
                 self.citizen_arrived(c);
             }

@@ -164,7 +164,6 @@ impl World {
                 ]
                 .map(|b| b.and_then(|b| self.side_door(b)));
                 if from == to && doors == [None; 2] {
-                    self.totals.trips_completed += 1;
                     self.citizen_arrived(c);
                     continue;
                 }
@@ -184,7 +183,6 @@ impl World {
                 // Next door at the same junction, with no way round from this side of the road.
                 self.agents.path_idx[a] = 0;
                 self.agents.path[a] = path;
-                self.totals.trips_completed += 1;
                 self.citizen_arrived(c);
                 continue;
             }
@@ -483,14 +481,13 @@ impl World {
             self.truck_arrived(agent);
             return;
         }
-        self.totals.trips_completed += 1;
         if let Some(c) = self.agents.citizen[a] {
-            if self.park_or_cruise(agent, c) {
-                return;
+            if !self.park_or_cruise(agent, c) {
+                self.citizen_arrived(c);
             }
-            self.citizen_arrived(c);
             return;
         }
+        self.totals.trips_completed += 1;
         let dwell = self.rng.range(self.cfg.dwell_min_s, self.cfg.dwell_max_s);
         self.park(agent, dwell);
     }

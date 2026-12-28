@@ -379,7 +379,6 @@ impl World {
             return true;
         };
         if from == to {
-            self.totals.trips_completed += 1;
             self.citizen_arrived(c);
             return true;
         }

@@ -210,7 +210,6 @@ impl World {
             return;
         };
         if destination == self.citizens.location[i] {
-            self.totals.trips_completed += 1;
             self.citizen_arrived(c);
             return;
         }
@@ -229,7 +228,6 @@ impl World {
             return;
         }
         if from == to && self.takes_car(c) {
-            self.totals.trips_completed += 1;
             self.citizen_arrived(c);
             return;
         }
@@ -250,7 +248,10 @@ impl World {
         self.path_queue.push_back(agent);
     }
 
+    /// Count the trip at the destination, never at an intermediate stop, parking search
+    /// or hand-off between driving and walking.
     pub(in crate::world) fn citizen_arrived(&mut self, c: CitizenId) {
+        self.totals.trips_completed += 1;
         let i = c as usize;
         let on_break = self.on_break(c);
         self.citizens.location[i] = self.citizens.destination[i]
