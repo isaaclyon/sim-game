@@ -73,14 +73,18 @@ impl World {
     /// `door` for a bus stop.
     fn stop_door(&self, s: StopId) -> Option<Door> {
         let (road, at) = self.stop_frontage(s)?;
-        let lane = road as usize * 2;
-        let near_start = at * 2.0 <= self.roads.lane_len[lane];
-        let node = if near_start {
-            self.roads.lane_from[lane]
+        Some(self.road_door(road, at))
+    }
+
+    /// A stop or parked car meets the walking network at the nearer end of its road.
+    pub(super) fn road_door(&self, road: RoadId, at: f32) -> Door {
+        let (a, b) = self.roads.road_ends(road);
+        let nearer = if at * 2.0 <= self.roads.lane_len[road as usize * 2] {
+            a
         } else {
-            self.roads.lane_to[lane]
+            b
         };
-        Some((node, road, at))
+        (nearer, road, at)
     }
 
     /// Distance along `lane` of the point `offset` metres along its road's lane `2k`.

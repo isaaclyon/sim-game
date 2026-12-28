@@ -244,7 +244,7 @@ impl World {
 
     /// Works out who can get where, on foot and by car there and back. Rebuild only after
     /// topology changes, so nearby disconnected employers cannot starve reachable ones.
-    fn refresh_resident_connectivity(&mut self) {
+    pub(in crate::world) fn refresh_resident_connectivity(&mut self) {
         let nodes = self.roads.node_count();
         if self.residents.connectivity_version == Some(self.roads.version)
             && self.residents.walk_component.len() == nodes

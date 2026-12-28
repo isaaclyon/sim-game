@@ -168,6 +168,9 @@ pub struct Parking {
     gaps: curbs::Gaps,
     #[serde(skip)]
     pub garage_used: Vec<u16>,
+    /// The road each garage opens onto. Refit after road edits, never per arriving driver.
+    #[serde(skip)]
+    garage_doors: Vec<Option<super::walking::Door>>,
     /// Public sites and kerb layout. Buildings and lots have their own revisions.
     #[serde(skip)]
     pub version: u32,

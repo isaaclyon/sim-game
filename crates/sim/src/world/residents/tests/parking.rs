@@ -27,6 +27,50 @@ fn collect_car() -> (World, u32, u32) {
 }
 
 #[test]
+fn a_nearby_garage_needs_a_way_in_and_out_by_car() {
+    use crate::road::RoadClass;
+    use crate::world::GarageKind;
+
+    let mut w = town();
+    isolate(&mut w);
+    let c = (0..w.citizens.active.len() as u32)
+        .find(|&c| crate::citizen::Traits::of(w.cfg.seed, c).parking_walk_m() > 200.0)
+        .unwrap();
+    driver(&mut w, c);
+    let home = w.home_building(c);
+    w.parking.building_stalls[home as usize] = 0;
+    let a = w.roads.add_node(0.0, -72.0);
+    let b = w.roads.add_node(120.0, -72.0);
+    assert!(w.roads.add_road(a, b, RoadClass::Main));
+    w.sync_roads();
+    assert!(w.apply(Command::PlaceGarage {
+        kind: GarageKind::SurfaceLot,
+        x: 60.0,
+        y: -51.0,
+    }));
+
+    let try_parking = |w: &mut World| {
+        w.unpark_car(c);
+        w.parking.curb_stalls.fill([0; 2]);
+        w.park_at_home(c, home);
+        w.parking.parked_at[c as usize]
+    };
+    assert_eq!(try_parking(&mut w), None, "garage on an island");
+    let origin = w.roads.nearest_node(0.0, 0.0, 1.0).unwrap();
+    assert!(w.roads.add_road(origin, a, RoadClass::Pedestrian));
+    let link = w.roads.road_slots() as u32 - 1;
+    w.sync_roads();
+    w.sync_roadside();
+    assert_eq!(try_parking(&mut w), None, "only a footpath to the garage");
+    w.roads.set_class(link, RoadClass::Main);
+    w.sync_roads();
+    w.sync_roadside();
+    assert_eq!(try_parking(&mut w), Some(ParkingSpot::Garage(0)));
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(try_parking(&mut loaded), Some(ParkingSpot::Garage(0)));
+}
+
+#[test]
 fn an_isolated_stall_does_not_erase_the_driving_route_when_the_walk_fails() {
     let mut w = town();
     isolate(&mut w);

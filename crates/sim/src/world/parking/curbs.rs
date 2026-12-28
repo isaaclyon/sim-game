@@ -21,6 +21,9 @@ impl World {
         if self.parking.curb_key == Some(key) {
             return;
         }
+        if self.parking.curb_key.map(|k| k.0) != Some(self.roads.version) {
+            self.refit_garages();
+        }
         self.parking.curb_key = Some(key);
 
         // Visit each crossing and stop once, not once per road. Most lanes lose no space.

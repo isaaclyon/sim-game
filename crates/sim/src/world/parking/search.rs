@@ -80,15 +80,14 @@ impl World {
     fn spot_door(&self, spot: ParkingSpot) -> Option<Door> {
         match spot {
             ParkingSpot::Building(b) => self.door(b),
-            ParkingSpot::Garage(g) => self.garage_door(g as usize),
+            ParkingSpot::Garage(g) => self.parking.garage_doors.get(g as usize).copied().flatten(),
             ParkingSpot::Road(r, _) => {
                 if !self.roads.is_road_active(r) {
                     return None;
                 }
                 let lane = r as usize * 2;
                 let mid = self.roads.lane_len[lane] * 0.5;
-                let node = self.roads.lane_from[lane];
-                Some((node, r, mid))
+                Some(self.road_door(r, mid))
             }
         }
     }
@@ -96,7 +95,7 @@ impl World {
     /// Finds the best available parking spot for citizen `c` arriving near `at_node` bound for
     /// `dest`, searching within `max_walk` metres of `dest`.
     fn find_parking_spot(
-        &self,
+        &mut self,
         c: CitizenId,
         dest: BuildingId,
         at_node: NodeId,
@@ -110,6 +109,8 @@ impl World {
             return Some(ParkingSpot::Building(dest));
         }
 
+        self.refresh_resident_connectivity();
+        let districts = &self.residents.component;
         let dest_pt = self.building_front(dest);
         let walk_speed = self.citizens.walk_speed[c as usize].max(1.0);
         let traits = Traits::of(self.cfg.seed, c);
@@ -122,6 +123,13 @@ impl World {
         let mut consider = |spot: ParkingSpot, pt: Point, fee_s: f32| {
             let d = (pt.0 - dest_pt.0).hypot(pt.1 - dest_pt.1);
             if d > max_walk {
+                return;
+            }
+            // A footpath or a short distance across the river isn't a return trip by car.
+            let Some((node, _, _)) = self.spot_door(spot) else {
+                return;
+            };
+            if districts[node as usize] != districts[at_node as usize] {
                 return;
             }
             let noise = PARK_NOISE_S * traits.gumbel(traits::PARK_CHOICE_SALT, spot_key(spot), day);
@@ -192,52 +200,23 @@ impl World {
 
     /// Picks a nearby drivable outgoing lane from `node` to visibly cruise for parking.
     fn pick_cruise_lane(&self, c: CitizenId, node: NodeId, last_lane: LaneId) -> Option<LaneId> {
-        let mut candidates: Vec<LaneId> = Vec::new();
-        let u_turn = last_lane ^ 1;
-        let drivable = |l: LaneId| {
-            !self
-                .roads
-                .road_class(l / 2)
-                .side(!l.is_multiple_of(2))
-                .tracks()
-                .is_empty()
-        };
-        for &lane in self.roads.out_lanes(node) {
-            if !drivable(lane) {
-                continue;
-            }
-            if lane != u_turn {
-                candidates.push(lane);
-            }
-        }
-        if candidates.is_empty()
-            && drivable(u_turn)
-            && self.roads.lane_from[u_turn as usize] == node
-        {
-            candidates.push(u_turn);
-        }
-        if candidates.is_empty() {
-            return None;
-        }
-        // Prefer lanes on roads that actually have parking strips.
-        let parked: Vec<LaneId> = candidates
+        let net = &self.roads;
+        let back = last_lane ^ 1;
+        let candidates = net
+            .out_lanes(node)
             .iter()
             .copied()
-            .filter(|&l| {
-                let r = (l / 2) as usize;
-                r < self.parking.curb_stalls.len()
-                    && (self.parking.curb_stalls[r][0] > 0 || self.parking.curb_stalls[r][1] > 0)
-            })
-            .collect();
-        let pool = if parked.is_empty() {
-            &candidates
-        } else {
-            &parked
-        };
-        let pick = traits::moment_draw(self.cfg.seed, c, traits::CRUISE_SALT, self.totals.tick)
-            as usize
-            % pool.len();
-        Some(pool[pick])
+            .filter(|&l| l != back && net.drives(l));
+        // Count and pick in the same lane order, without allocating two lists at every corner.
+        let parking = |&lane: &LaneId| self.parking.curb_stalls[(lane / 2) as usize] != [0; 2];
+        let prefer = candidates.clone().any(|l| parking(&l));
+        let mut pool = candidates.filter(|l| !prefer || parking(l));
+        let count = pool.clone().count();
+        if count == 0 {
+            return (net.drives(back) && net.lane_from[back as usize] == node).then_some(back);
+        }
+        let draw = traits::moment_draw(self.cfg.seed, c, traits::CRUISE_SALT, self.totals.tick);
+        pool.nth(draw as usize % count)
     }
 
     /// Called when a citizen's car finishes its route in `finish_trip`.
