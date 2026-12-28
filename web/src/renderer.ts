@@ -25,7 +25,7 @@ import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
 import { FireLayer } from './fire-layer.ts';
 import { Highlight } from './highlight.ts';
-import { compactMaterial, Lighting, nightMaterial } from './lighting.ts';
+import { Lighting, nightMaterial } from './lighting.ts';
 import { LotLayer } from './lot-scenery/layer.ts';
 import { SKY } from './palette';
 import { ParkLayer } from './park-layer.ts';
@@ -57,7 +57,6 @@ import { ZonePreviewLayer } from './zone-preview.ts';
 
 CameraControls.install({ THREE });
 
-/** Rising buildings, paint flashes and gliding markers skip their motion when asked. */
 const reducedMotion = (): boolean =>
   globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const seconds = () => performance.now() / 1000;
@@ -67,7 +66,6 @@ export class Renderer {
   readonly scene = createSimScene();
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: CameraControls;
-  /** Held-key camera motion; main.ts reports the keys each frame. */
   readonly keyCamera: KeyCamera;
   private readonly clock = new THREE.Clock();
   private readonly detail = new SceneDetail();
@@ -75,7 +73,7 @@ export class Renderer {
   private readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
-    homeMaterial(compactMaterial(nightMaterial(this.lighting.night, this.lighting.lightHour))),
+    homeMaterial(this.lighting.buildingMaterial()),
     undefined,
     this.detail,
   );
@@ -84,10 +82,13 @@ export class Renderer {
   private readonly bridges = new BridgeLayer(this.clearance);
   private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
-  /** Pollution, traffic and services views (ADR 0037, 0057); main.ts feeds the latter two. */
   readonly ground = new DataOverlays();
   private readonly smoke = new SmokeLayer(this.lighting.night);
-  private readonly agents = new AgentLayer(this.scene, nightMaterial(this.lighting.night));
+  private readonly agents = new AgentLayer(
+    this.scene,
+    nightMaterial(this.lighting.night),
+    this.lighting.streetlights,
+  );
   private readonly signals = new SignalLayer(this.scene);
   private readonly streetlights = new StreetlightLayer(nightMaterial(this.lighting.streetlights));
   private readonly tools = new ToolPreview();
@@ -100,11 +101,9 @@ export class Renderer {
   private readonly fire = new FireLayer(this.lighting.night);
   readonly parks = new ParkLayer(nightMaterial(this.lighting.streetlights));
   private readonly schools = new SchoolLayer();
-  /** Bus stops and the way each line's buses drive; the tool and inspector steer it. */
   readonly transit = new TransitLayer();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly look = new THREE.Vector3();
-  /** Called when a mouse or touch drag pans the camera, so follow can let go. */
   onUserPan: (() => void) | null = null;
 
   constructor(container: HTMLElement) {
@@ -489,7 +488,7 @@ export class Renderer {
       this.controls.distance,
     );
     this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
-    this.detail.update(this.scene, this.camera, this.lighting.sun, innerHeight);
+    this.detail.update(this.scene, this.camera, this.lighting.shadowLight, innerHeight);
     this.scenery.update(this.detail);
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());

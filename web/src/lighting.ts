@@ -6,10 +6,18 @@ import { LIGHT, SKY, SKY_LOOK } from './palette.ts';
 const NIGHT_SKY = new THREE.Color(0x101c35);
 const DAY_SKY = new THREE.Color(SKY);
 const DUSK_SKY = new THREE.Color(SKY_LOOK.dusk);
-const WARM = new THREE.Color(0xffb777);
+const WARM = new THREE.Color(0xff9e54);
 const DAY_AMBIENT = new THREE.Color(LIGHT.sky);
-const NIGHT_AMBIENT = new THREE.Color(0x7c9cdb);
+const NIGHT_AMBIENT = new THREE.Color(0x6b8fd4);
+const DAY_GROUND = new THREE.Color(LIGHT.groundBounce);
+const DUSK_GROUND = new THREE.Color(0x6b4c3b);
+const NIGHT_GROUND = new THREE.Color(0x2d241c);
 const DAY_SUN = new THREE.Color(LIGHT.sun);
+const MOON_COLOR = new THREE.Color(0x9bbcff);
+const DAY_FILL = new THREE.Color(0x9fc2f5);
+const DUSK_FILL = new THREE.Color(0xd992a8);
+const NIGHT_FILL = new THREE.Color(0xffb86b);
+const MOON_INTENSITY = 0.42;
 
 /** Smooth sunrise 05:00–07:00 and sunset 17:00–19:00; continuous across midnight. */
 export function daylight(secondOfDay: number): number {
@@ -83,14 +91,21 @@ export function nightMaterial(
  * lookups along vertex normals (`normalBias`) in the vertex shader, so without them the
  * fragment shader redoes that lookup along the face's own normal; otherwise faces would shadow
  * themselves in stripes.
+ *
+ * Also adds subtle ground-contact AO on building bases and, when `streetlights` is supplied,
+ * warm street-level upward light bounce on lower vertical walls at night.
  */
-export function compactMaterial<T extends THREE.MeshLambertMaterial>(material: T): T {
+export function compactMaterial<T extends THREE.MeshLambertMaterial>(
+  material: T,
+  streetlights?: { value: number },
+): T {
   const { onBeforeCompile } = material;
   const key = material.customProgramCacheKey.bind(material);
   material.flatShading = true;
-  material.customProgramCacheKey = () => `${key()}-compact`;
+  material.customProgramCacheKey = () => `${key()}-compact${streetlights ? '-streetbounce' : ''}`;
   material.onBeforeCompile = (shader, renderer) => {
     onBeforeCompile.call(material, shader, renderer);
+    if (streetlights) shader.uniforms.streetlights = streetlights;
     // Faces are evenly coloured, so decoding per vertex matches decoding per pixel.
     shader.vertexShader = shader.vertexShader.replace(
       '#include <color_vertex>',
@@ -104,18 +119,42 @@ export function compactMaterial<T extends THREE.MeshLambertMaterial>(material: T
       'vDirectionalShadowCoord[ i ]',
       '( directionalShadowMatrix[ i ] * vec4( flatWorldPosition + flatWorldNormal * directionalLightShadow.shadowNormalBias, 1.0 ) )',
     );
-    shader.fragmentShader = `#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    const bounceUniform = streetlights ? 'uniform float streetlights;\n' : '';
+    const bounceCode = streetlights
+      ? `totalEmissiveRadiance += vec3( 0.24, 0.15, 0.06 ) * streetlights * wallMask * exp( -max( flatWorldPosition.y, 0.0 ) / 5.5 ) * diffuseColor.rgb;`
+      : '';
+    shader.fragmentShader =
+      `${bounceUniform}#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
       uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];
     #endif
     ${shader.fragmentShader}`.replace(
-      '#include <lights_fragment_begin>',
-      `// The view matrix is a rotation plus a translation, so its transpose undoes the rotation.
+        '#include <lights_fragment_begin>',
+        `// The view matrix is a rotation plus a translation, so its transpose undoes the rotation.
       vec3 flatWorldNormal = ( vec4( normal, 0.0 ) * viewMatrix ).xyz;
       vec3 flatWorldPosition = cameraPosition + ( vec4( - vViewPosition, 0.0 ) * viewMatrix ).xyz;
+      float wallMask = 1.0 - abs( flatWorldNormal.y );
+      float contactAo = mix( 1.0, 0.84 + 0.16 * smoothstep( 0.0, 2.2, flatWorldPosition.y ), wallMask );
+      diffuseColor.rgb *= contactAo * ( 1.0 + 0.05 * max( flatWorldNormal.y, 0.0 ) );
+      ${bounceCode}
       ${lights}`,
-    );
+      );
   };
   return material;
+}
+
+/** One-channel depth target for PCF shadow maps (saves 12 MiB vs RGBA colour attachment). */
+function attachShadowMap(light: THREE.DirectionalLight, size: number) {
+  light.castShadow = true;
+  light.shadow.mapSize.set(size, size);
+  const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
+  depthTexture.compareFunction = THREE.LessEqualCompare;
+  depthTexture.magFilter = depthTexture.minFilter = THREE.LinearFilter;
+  light.shadow.map = new THREE.WebGLRenderTarget(size, size, {
+    format: THREE.RedFormat,
+    depthTexture,
+  });
+  light.shadow.bias = -0.0002;
+  light.shadow.normalBias = 0.3;
 }
 
 export class Lighting {
@@ -125,27 +164,38 @@ export class Lighting {
   readonly lightHour = { value: 6 };
   readonly sky = new THREE.Color(SKY);
   readonly sun = new THREE.DirectionalLight(LIGHT.sun, LIGHT.sunIntensity);
+  /** Cool silver-blue moonlight casting soft directional shadows once the sun sets. */
+  readonly moon = new THREE.DirectionalLight(MOON_COLOR, 0);
+  /** Shadowless opposite-side fill: sky bounce by day, warm urban glow by night. */
+  readonly fill = new THREE.DirectionalLight(DAY_FILL, 0.3);
   readonly ambient = new THREE.HemisphereLight(LIGHT.sky, LIGHT.groundBounce, LIGHT.hemisphere);
   secondOfDay = 21600;
   private readonly target = new THREE.Vector3();
 
   constructor(scene: THREE.Scene) {
     scene.background = this.sky;
-    this.sun.castShadow = true;
-    // PCF reads only the depth texture. Three also allocates a colour attachment;
-    // one red byte there instead of RGBA saves 12 MiB without changing the depth map.
-    const size = 2048;
-    this.sun.shadow.mapSize.set(size, size);
-    const depthTexture = new THREE.DepthTexture(size, size, THREE.UnsignedIntType);
-    depthTexture.compareFunction = THREE.LessEqualCompare;
-    depthTexture.magFilter = depthTexture.minFilter = THREE.LinearFilter;
-    this.sun.shadow.map = new THREE.WebGLRenderTarget(size, size, {
-      format: THREE.RedFormat,
-      depthTexture,
-    });
-    this.sun.shadow.bias = -0.0002;
-    this.sun.shadow.normalBias = 0.3;
-    scene.add(this.sun, this.sun.target, this.ambient);
+    attachShadowMap(this.sun, 2048);
+    attachShadowMap(this.moon, 1024);
+    this.moon.castShadow = false;
+    scene.add(
+      this.sun,
+      this.sun.target,
+      this.moon,
+      this.moon.target,
+      this.fill,
+      this.fill.target,
+      this.ambient,
+    );
+  }
+
+  /** Material for compact tiled buildings: scheduled windows, contact AO and night street bounce. */
+  buildingMaterial(): THREE.MeshLambertMaterial {
+    return compactMaterial(nightMaterial(this.night, this.lightHour), this.streetlights);
+  }
+
+  /** Whichever directional light is currently casting shadows (sun by day, moon by night). */
+  get shadowLight(): THREE.DirectionalLight {
+    return this.sun.castShadow ? this.sun : this.moon;
   }
 
   setTime(secondOfDay: number) {
@@ -156,36 +206,72 @@ export class Lighting {
   /** A bounded shadow map follows the camera focus instead of covering the whole city. */
   update(scene: THREE.Scene, focus: THREE.Vector3, distance: number) {
     const day = daylight(this.secondOfDay);
+    const dusk = 4 * day * (1 - day);
     this.night.value = 1 - day;
     this.streetlights.value = THREE.MathUtils.smoothstep(this.night.value, 0.3, 0.5);
     this.sky
       .copy(NIGHT_SKY)
       .lerp(DAY_SKY, day)
-      .lerp(DUSK_SKY, 4 * day * (1 - day) * 0.6);
+      .lerp(DUSK_SKY, dusk * 0.65);
     if (scene.fog) scene.fog.color.copy(this.sky);
-    this.ambient.intensity = 0.38 + (LIGHT.hemisphere - 0.38) * day;
+    this.ambient.intensity = 0.32 + (LIGHT.hemisphere - 0.32) * day;
     this.ambient.color.copy(NIGHT_AMBIENT).lerp(DAY_AMBIENT, day);
-    this.sun.intensity = LIGHT.sunIntensity * day;
-    this.sun.color.copy(WARM).lerp(DAY_SUN, day);
-    this.sun.castShadow = day > 0;
+    this.ambient.groundColor
+      .copy(NIGHT_GROUND)
+      .lerp(DAY_GROUND, day)
+      .lerp(DUSK_GROUND, dusk * 0.6);
+
     const angle = sunAngle(this.secondOfDay);
     // Focus is world space; lights live under the scene's z reflection.
     this.target.copy(focus);
     scene.worldToLocal(this.target);
+
+    // Primary sun light (daytime & twilight).
+    this.sun.intensity = LIGHT.sunIntensity * day;
+    this.sun.color.copy(WARM).lerp(DAY_SUN, day ** 0.7);
+    this.sun.castShadow = day > 0;
     this.sun.target.position.copy(this.target);
     this.sun.position
       .copy(this.target)
-      .add(new THREE.Vector3(-Math.cos(angle) * 600, Math.max(0.18, Math.sin(angle)) * 800, 350));
+      .add(new THREE.Vector3(-Math.cos(angle) * 600, Math.max(0.12, Math.sin(angle)) * 800, 350));
+
+    // Moonlight takes over shadow casting cleanly at night (at most one shadow map active).
+    const moonPower = THREE.MathUtils.smoothstep(this.night.value, 0.6, 1.0);
+    this.moon.intensity = MOON_INTENSITY * moonPower;
+    this.moon.castShadow = day === 0 && moonPower > 0;
+    this.moon.target.position.copy(this.target);
+    this.moon.position
+      .copy(this.target)
+      .add(
+        new THREE.Vector3(
+          Math.cos(angle) * 600,
+          Math.max(0.28, -Math.sin(angle) * 0.75) * 650,
+          350,
+        ),
+      );
+
+    // Opposite-side fill light gives shaded building faces cool sky or warm city-bounce depth.
+    this.fill.color
+      .copy(NIGHT_FILL)
+      .lerp(DAY_FILL, day)
+      .lerp(DUSK_FILL, dusk * 0.55);
+    this.fill.intensity = 0.22 + 0.14 * day + 0.08 * dusk;
+    this.fill.target.position.copy(this.target);
+    const keyX = day > 0 ? Math.cos(angle) : -Math.cos(angle);
+    this.fill.position.copy(this.target).add(new THREE.Vector3(keyX * 450, 260, -320));
+
     const radius = THREE.MathUtils.clamp(distance * 0.7, 100, 1400);
-    const camera = this.sun.shadow.camera;
-    Object.assign(camera, {
-      left: -radius,
-      right: radius,
-      top: radius,
-      bottom: -radius,
-      near: 1,
-      far: 2400,
-    });
-    camera.updateProjectionMatrix();
+    for (const light of [this.sun, this.moon]) {
+      const camera = light.shadow.camera;
+      Object.assign(camera, {
+        left: -radius,
+        right: radius,
+        top: radius,
+        bottom: -radius,
+        near: 1,
+        far: 2400,
+      });
+      camera.updateProjectionMatrix();
+    }
   }
 }

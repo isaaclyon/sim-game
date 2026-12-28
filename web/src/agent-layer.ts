@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { CAR_DETAIL_PX, Detail, detail, WALKER_DETAIL_PX, WALKER_HIDE_PX } from './agent-lod.ts';
 import { AgentMotion, onFoot } from './agent-motion.ts';
+import { HEADLIGHT_BEAM, headlightMaterial } from './headlights.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
 import { AgentKind } from './protocol.ts';
 import {
@@ -72,6 +73,9 @@ export class AgentLayer {
   private farWalkers?: THREE.InstancedMesh;
   private bikes?: THREE.InstancedMesh;
   private brakes?: THREE.InstancedMesh;
+  private headlights?: THREE.InstancedMesh;
+  private readonly headlightLevel: { value: number };
+  private readonly headlightMat: THREE.MeshBasicMaterial;
   private readonly frustum = new THREE.Frustum();
   private readonly view = new THREE.Matrix4();
   /** What the last draw showed, so a paused, still view is not drawn and uploaded again. */
@@ -105,9 +109,12 @@ export class AgentLayer {
   constructor(
     scene: THREE.Object3D,
     material = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    headlightLevel = { value: 0 },
   ) {
     this.scene = scene;
     this.material = material;
+    this.headlightLevel = headlightLevel;
+    this.headlightMat = headlightMaterial(headlightLevel);
   }
 
   /** `[x, y]` per agent id as last drawn, NaN when hidden; for picking and follow. */
@@ -137,10 +144,12 @@ export class AgentLayer {
     this.view
       .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
       .multiply(this.scene.matrixWorld);
-    const inputs = [prev, curr, t, selected, pxPerMetre, this.trafficView];
+    const beamLevel = Math.round(this.headlightLevel.value * 50) / 50;
+    const inputs = [prev, curr, t, selected, pxPerMetre, this.trafficView, beamLevel];
     if (inputs.every((v, i) => v === this.last[i]) && this.view.equals(this.lastView)) return;
     this.last = inputs;
     this.lastView.copy(this.view);
+    this.headlightMat.opacity = 0.46 * beamLevel;
     const motion = this.motion;
     motion.update(prev, curr, t, seconds);
     const agents = motion.drawn.length / 2;
@@ -211,6 +220,8 @@ export class AgentLayer {
       this.material,
     );
     this.bikes = ensureInstances(this.scene, this.bikes, bikes, BIKE, this.material);
+    const fullVehicles = perModel.reduce((a, b) => a + b, 0);
+    const beamCount = beamLevel > 0.01 ? fullVehicles : 0;
     this.brakes = ensureInstances(
       this.scene,
       this.brakes,
@@ -218,6 +229,14 @@ export class AgentLayer {
       BRAKE_LAMP,
       this.brakeMaterial,
     );
+    this.headlights = ensureInstances(
+      this.scene,
+      this.headlights,
+      beamCount,
+      HEADLIGHT_BEAM,
+      this.headlightMat,
+    );
+    if (this.headlights) this.headlights.renderOrder = 2;
     for (const p of PARTS) {
       const n = walkers * PER_WALKER[p];
       this.figure[p] = ensureInstances(this.scene, this.figure[p], n, FIGURE[p], this.material);
@@ -230,6 +249,7 @@ export class AgentLayer {
     let bk = 0;
     this.hairs = [0, 0];
     let lamps = 0;
+    let beams = 0;
     for (let e = 0; e < count; e++) {
       const d = this.levels[e];
       if (d === Detail.Hidden) continue;
@@ -283,6 +303,10 @@ export class AgentLayer {
       trim.setMatrixAt(used[m], this.matrix);
       trim.setColorAt(used[m], WHITE);
       used[m]++;
+      if (beamCount > 0 && this.headlights) {
+        this.limb.makeTranslation(MODELS[m].length / 2, 0, 0).premultiply(this.matrix);
+        this.headlights.setMatrixAt(beams++, this.limb);
+      }
       if (motion.brakes[e] === 0) continue;
       const lights = this.brakes as THREE.InstancedMesh;
       const [back, height, side] = MODELS[m].tail;
@@ -299,6 +323,7 @@ export class AgentLayer {
     finish(this.farWalkers, fw);
     finish(this.bikes, bk);
     finish(this.brakes, lamps);
+    finish(this.headlights, beams);
     for (const p of PARTS) finish(this.figure[p], w * PER_WALKER[p]);
     finish(this.figure.hair, this.hairs[0]);
     finish(this.figure.longHair, this.hairs[1]);
