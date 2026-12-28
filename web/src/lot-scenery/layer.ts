@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { dropArraysOnUpload, MeshBuilder } from '../building-kit/mesh.ts';
 import { along, ccw, edge, type Pt } from '../building-kit/polygon.ts';
 import { compactMaterial } from '../lighting.ts';
+import { LOT_HEADER, Zone } from '../protocol.ts';
 import type { Level, SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { Dissolve, gardenMaterial, release } from './dissolve.ts';
@@ -15,7 +16,7 @@ interface Tile {
   level: Level;
   extent: THREE.Box3;
   obstacleRevision: number;
-  /** Care, building ID, building and lot records in draw order. */
+  /** Care, building ID, driveway size, building and lot records in draw order. */
   records: Float32Array;
   group: THREE.Group;
   lawns?: Lawns;
@@ -40,6 +41,7 @@ export class LotLayer {
   private buildings: Float32Array = new Float32Array();
   private looks: Int8Array = new Int8Array();
   private ids: Uint32Array = new Uint32Array();
+  private driveways: Uint8Array = new Uint8Array();
   private animate = false;
   private drawnRevision = -1;
 
@@ -57,6 +59,17 @@ export class LotLayer {
     this.animate = animate;
     this.looks = looks;
     this.buildings = data;
+    this.drawnRevision = -1;
+  }
+
+  /** Only the layout changes the garden: cars coming and going never rebuild a tile. */
+  setParking(lots: Float32Array, buildings: number) {
+    this.driveways = new Uint8Array(buildings);
+    for (let i = 0; i < lots.length; i += LOT_HEADER + 2 * lots[i + 8]) {
+      if (lots[i + 2] === Zone.ResidentialLow) {
+        this.driveways[lots[i + 1]] = Math.min(2, lots[i]);
+      }
+    }
     this.drawnRevision = -1;
   }
 
@@ -114,7 +127,8 @@ export class LotLayer {
       if (lot < 0) continue;
       const key = `${Math.floor(rings[lot + 1] / TILE)},${Math.floor(rings[lot + 2] / TILE)}`;
       const list = sites.get(key) ?? [];
-      list.push(this.looks[b] ?? 0, this.ids[b] ?? b);
+      const id = this.ids[b] ?? b;
+      list.push(this.looks[b] ?? 0, id, this.driveways[id] ?? 0);
       for (let i = o; i < o + 6 + 2 * data[o + 5]; i++) list.push(data[i]);
       for (let i = lot; i < lot + 1 + 2 * rings[lot]; i++) list.push(rings[i]);
       sites.set(key, list);
@@ -150,7 +164,7 @@ export class LotLayer {
       const p = new THREE.Vector3();
       let at = 0;
       while (at < list.length) {
-        at += 2;
+        at += 3;
         at += 6 + 2 * list[at + 5];
         const end = at + 1 + 2 * list[at];
         for (at++; at < end; at += 2) extent.expandByPoint(p.set(list[at], 0, list[at + 1]));
@@ -187,10 +201,11 @@ export class LotLayer {
     while (o < list.length) {
       const care = list[o++];
       const id = list[o++];
+      const stalls = list[o++];
       const [zone, height, roof, front, era] = list.subarray(o, o + 5);
       o += 5;
       const building = { care, zone, height, roof, front, era, ring: outline() };
-      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id);
+      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id, stalls);
     }
     const group = tile.group;
     const below = ground.geometry();
@@ -234,7 +249,7 @@ function onlyGardens(before: Float32Array, after: number[]) {
   if (before.length !== after.length) return false;
   for (let o = 0; o < after.length; ) {
     o++;
-    const lot = o + 7 + 2 * after[o + 6];
+    const lot = o + 8 + 2 * after[o + 7];
     const end = lot + 1 + 2 * after[lot];
     for (; o < end; o++) if (before[o] !== after[o]) return false;
   }

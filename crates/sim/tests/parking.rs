@@ -88,13 +88,77 @@ fn removing_an_earlier_road_keeps_parking_on_the_last_live_id() {
     assert_eq!(w.parking_stats().curb_stalls, 68);
     let mut curbs = Vec::new();
     w.write_curb_parking_snapshot(&mut curbs);
-    let sides = curbs.chunks_exact(sim::world::CURB_STRIDE);
-    assert_eq!(sides.len(), 2);
-    for record in sides {
-        assert_eq!(record[4], 1.0);
-    }
+    assert_eq!(curbs.len(), sim::world::CURB_STRIDE);
+    assert_eq!(curbs[4], 1.0);
+    assert_eq!(&curbs[7..], [34., 34.]);
     let loaded = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(loaded.parking_stats(), w.parking_stats());
+}
+
+#[test]
+fn parking_ribbons_follow_the_bend_instead_of_cutting_across_the_block() {
+    let mut w = World::empty(Config::default(), 10, 10);
+    assert!(w.apply(Command::UnlockAll));
+    assert!(w.apply(Command::BuildCurve {
+        ax: 0.0,
+        ay: 0.0,
+        cx: 100.0,
+        cy: 100.0,
+        bx: 200.0,
+        by: 0.0,
+        class: RoadClass::Street,
+        chain: false,
+    }));
+    let mut curbs = Vec::new();
+    w.write_curb_parking_snapshot(&mut curbs);
+    let samples = curbs.chunks_exact(sim::world::CURB_STRIDE);
+    assert!(samples.len() > 2);
+    assert!(samples.clone().any(|s| s[1] > 49.0));
+    for segment in samples {
+        assert!(
+            segment[0] > 0.0 && segment[2] < 200.0,
+            "stop short of the junction"
+        );
+    }
+    // A dozen cars on each side, not a dozen per chord.
+    w.parking.curb_used[0] = [12; 2];
+    let mut parked = Vec::new();
+    w.write_parked_cars(&mut parked);
+    let cars = parked.chunks_exact(sim::world::PARKED_STRIDE);
+    assert_eq!(cars.len(), 24);
+    for (i, car) in cars.enumerate() {
+        let lane = (i / 12) as u32;
+        let at = w.roads.mouth_before(lane) + (i % 12) as f32 * 6.0 + 3.0;
+        let offset = w.roads.side(lane).parking_m().unwrap();
+        let (x, y) = w.roads.lane_point(lane, at, offset);
+        assert_eq!(&car[..3], [x, y, w.roads.lane_heading(lane, at)]);
+    }
+}
+
+#[test]
+fn parked_car_models_stay_clear_of_stops_crossings_and_junctions() {
+    let mut w = street();
+    assert!(w.apply(Command::StartLoop {
+        line: 0,
+        x: 80.0,
+        y: 114.0
+    }));
+    assert!(w.apply(Command::PlaceCrosswalk { x: 160.0, y: 120.0 }));
+    w.parking.curb_used[0] = w.parking.curb_stalls[0];
+    let mut parked = Vec::new();
+    w.write_parked_cars(&mut parked);
+    let cars = parked.chunks_exact(sim::world::PARKED_STRIDE);
+    assert!(cars.len() >= 59);
+    let mut opposite = false;
+    for car in cars {
+        assert!((51.0..=249.0).contains(&car[0]));
+        assert!((car[0] - 160.0).abs() >= 7.0);
+        if (car[0] - 80.0).abs() < 10.0 {
+            assert!(car[1] > 120.0);
+            opposite = true;
+        }
+    }
+    assert!(opposite);
 }
 
 #[test]

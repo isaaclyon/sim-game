@@ -3,11 +3,12 @@ use serde::{Deserialize, Serialize};
 
 use crate::world::World;
 
-/// `[kind, x, y, half, front_x, front_y, stalls, used]` per active public lot or garage.
+/// `[kind, x, y, half, front_x, front_y, stalls, id]` per active lot or garage.
 pub const GARAGE_STRIDE: usize = 8;
-/// `[ax, ay, bx, by, road, side, offset_m, stalls, used, pressure]` per active road side with
-/// curb parking or cruising pressure.
-pub const CURB_STRIDE: usize = 10;
+/// `[ax, ay, bx, by, road, right_offset, left_offset, right_stalls, left_stalls]` per segment.
+pub const CURB_STRIDE: usize = 9;
+/// `[x, y, heading, paint_seed]` per car visible along a kerb.
+pub const PARKED_STRIDE: usize = 4;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParkingStats {
@@ -60,14 +61,13 @@ impl World {
         }
     }
 
-    /// Writes `[kind, x, y, half, front_x, front_y, stalls, used]` per active public lot/garage.
+    /// Static public sites. Occupancy follows separately, indexed by garage ID.
     pub fn write_garage_snapshot(&self, out: &mut Vec<f32>) {
         out.clear();
         for g in self.parking.active_garages() {
             let kind = self.parking.garage_kind[g];
             let (x, y) = self.parking.garage_centre[g];
             let (fx, fy) = self.parking.garage_front[g];
-            let used = self.parking.garage_used.get(g).copied().unwrap_or(0);
             out.extend_from_slice(&[
                 kind as u8 as f32,
                 x,
@@ -76,53 +76,89 @@ impl World {
                 fx,
                 fy,
                 f32::from(kind.stalls()),
-                f32::from(used),
+                g as f32,
             ]);
         }
     }
 
-    /// Writes `[ax, ay, bx, by, road, side, offset_m, stalls, used, pressure]` per rendered
-    /// segment of each road side that has curb parking or cruising pressure.
+    /// Both sides share each chord, trimmed at the junctions. Include roads without stalls:
+    /// they may show pressure when drivers cruise for parking there.
     pub fn write_curb_parking_snapshot(&self, out: &mut Vec<f32>) {
+        use crate::geometry::{dist, lerp};
         out.clear();
-        for road in self.roads.active_roads() {
-            let r = road as usize;
-            let stalls = self.parking.curb_stalls.get(r).copied().unwrap_or([0, 0]);
-            let used = self.parking.curb_used.get(r).copied().unwrap_or([0, 0]);
-            let pressure = self.parking.curb_cruise.get(r).copied().unwrap_or(0.0);
-            let class = self.roads.road_class(road);
-            let (a, b) = self.roads.road_ends(road);
-            let ax = self.roads.node_x[a as usize];
-            let ay = self.roads.node_y[a as usize];
-            let bx = self.roads.node_x[b as usize];
-            let by = self.roads.node_y[b as usize];
-            for side in 0..2 {
-                if stalls[side] == 0 && pressure < 0.05 {
+        let net = &self.roads;
+        out.reserve(net.road_count() * CURB_STRIDE);
+        for road in net.active_roads() {
+            let lane = road * 2;
+            let stalls = self.parking.curb_stalls[road as usize];
+            let offsets = [lane, lane + 1].map(|l| net.side(l).parking_m().unwrap_or(3.1));
+            let start = net.mouth_before(lane);
+            let end = net.lane_len[lane as usize] - net.mouth(lane);
+            let mut at = 0.0;
+            for (_, a, _, b) in net.shape(road).segments() {
+                let len = dist(a, b);
+                let from = (start - at).max(0.0);
+                let to = (end - at).min(len);
+                at += len;
+                if from >= to {
                     continue;
                 }
-                let offset = class.side(side == 1).parking_m().unwrap_or(3.1);
-                let (sa, sb) = if side == 0 {
-                    ((ax, ay), (bx, by))
-                } else {
-                    ((bx, by), (ax, ay))
-                };
-                out.extend_from_slice(&[
-                    sa.0,
-                    sa.1,
-                    sb.0,
-                    sb.1,
+                let p = lerp(a, b, from / len);
+                let q = lerp(a, b, to / len);
+                out.extend([
+                    p.0,
+                    p.1,
+                    q.0,
+                    q.1,
                     road as f32,
-                    side as f32,
-                    offset,
-                    f32::from(stalls[side]),
-                    f32::from(used[side]),
-                    pressure,
+                    offsets[0],
+                    offsets[1],
+                    f32::from(stalls[0]),
+                    f32::from(stalls[1]),
                 ]);
             }
         }
     }
 
-    /// Writes `[stalls, used, zone, bx, by, fx, fy, bw, n, x0, y0, ...]` per active building with
+    /// Lay cars out along each lane once, not once per segment. Use the same offsets and
+    /// clearance as the capacity calculation. A leftover fraction of a stall on either side
+    /// of a crossing need not fit a whole model, so never draw into the junction to fill it.
+    pub fn write_parked_cars(&self, out: &mut Vec<f32>) {
+        use super::curbs::STALL_M;
+        out.clear();
+        let p = &self.parking;
+        let net = &self.roads;
+        for (i, &used) in p.curb_used.as_flattened().iter().enumerate() {
+            if used == 0 {
+                continue;
+            }
+            let lane = i as crate::road::LaneId;
+            let Some(offset) = net.side(lane).parking_m() else {
+                continue;
+            };
+            let mut at = net.mouth_before(lane).max(STALL_M);
+            let end = net.lane_len[i] - net.mouth(lane).max(STALL_M);
+            let mut gaps = p.gaps.get(&lane).into_iter().flatten().peekable();
+            for k in 0..used {
+                while let Some(&&(start, length)) = gaps.peek()
+                    && start < at + STALL_M
+                {
+                    at = at.max(start + length);
+                    gaps.next();
+                }
+                if at + STALL_M > end {
+                    break;
+                }
+                let mid = at + 0.5 * STALL_M;
+                let (x, y) = net.lane_point(lane, mid, offset);
+                let seed = 31 * (i / 2) + 17 * (i % 2) + 13 * usize::from(k);
+                out.extend([x, y, net.lane_heading(lane, mid), seed as f32]);
+                at += STALL_M;
+            }
+        }
+    }
+
+    /// Writes `[stalls, id, zone, bx, by, fx, fy, bw, n, x0, y0, ...]` per active building with
     /// off-street stalls, where `(bx, by)` is the building's front-edge midpoint, `(fx, fy)` is
     /// its outward unit front direction, `bw` is its front-edge width, and `(x0, y0, ...)` is its
     /// lot outline (or building footprint if no lot).
@@ -134,7 +170,6 @@ impl World {
             if stalls == 0 {
                 continue;
             }
-            let used = self.parking.building_used.get(i).copied().unwrap_or(0);
             let lot = self.buildings.lot[i];
             let fp = self.buildings.footprint(b);
             let ring = if lot != crate::building::NO_LOT && self.lots.active[lot as usize] {
@@ -145,39 +180,22 @@ impl World {
             if ring.len() < 3 || fp.len() < 3 {
                 continue;
             }
-            let want = if lot != crate::building::NO_LOT && self.lots.active[lot as usize] {
-                (
-                    self.lots.facing_x[lot as usize],
-                    self.lots.facing_y[lot as usize],
-                )
-            } else {
-                (0.0, 1.0)
-            };
-            let mut best = (-2.0f32, fp[0].0, fp[0].1, want.0, want.1, 6.0f32);
-            for k in 0..fp.len() {
-                let (x0, y0) = fp[k];
-                let (x1, y1) = fp[(k + 1) % fp.len()];
-                let len = (x1 - x0).hypot(y1 - y0);
-                if len < 1.0 {
-                    continue;
-                }
-                // Outward normal of CCW ring edge (x0,y0)->(x1,y1).
-                let nx = (y1 - y0) / len;
-                let ny = -(x1 - x0) / len;
-                let dot = nx * want.0 + ny * want.1;
-                if dot > best.0 {
-                    best = (dot, (x0 + x1) * 0.5, (y0 + y1) * 0.5, nx, ny, len);
-                }
+            let k = self.buildings.front(b, &self.lots);
+            let (x0, y0) = fp[k];
+            let (x1, y1) = fp[(k + 1) % fp.len()];
+            let len = (x1 - x0).hypot(y1 - y0);
+            if len <= 0.0 {
+                continue;
             }
             out.extend_from_slice(&[
                 f32::from(stalls),
-                f32::from(used),
+                b as f32,
                 self.buildings.zone[i] as u8 as f32,
-                best.1,
-                best.2,
-                best.3,
-                best.4,
-                best.5,
+                (x0 + x1) * 0.5,
+                (y0 + y1) * 0.5,
+                (y1 - y0) / len,
+                (x0 - x1) / len,
+                len,
                 ring.len() as f32,
             ]);
             for &(x, y) in ring {

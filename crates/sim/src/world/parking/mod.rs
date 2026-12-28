@@ -14,7 +14,7 @@ use crate::geometry::Point;
 use crate::power::Footprint;
 use crate::road::RoadId;
 
-pub use snapshot::{CURB_STRIDE, GARAGE_STRIDE, ParkingStats};
+pub use snapshot::{CURB_STRIDE, GARAGE_STRIDE, PARKED_STRIDE, ParkingStats};
 pub use supply::{apron_area, structured_parking_factor, structured_shop_factor};
 
 /// Maximum stalls per 10 homes or 10 jobs in `ParkingPolicy` (2.0 per home/job).
@@ -163,6 +163,9 @@ pub struct Parking {
     curb_key: Option<(u32, u32, u32)>,
     #[serde(skip)]
     pub curb_used: Vec<[u16; 2]>,
+    /// Only lanes with stops or crossings need breaks in the row of parked cars.
+    #[serde(skip)]
+    gaps: curbs::Gaps,
     #[serde(skip)]
     pub garage_used: Vec<u16>,
     /// Public sites and kerb layout. Buildings and lots have their own revisions.

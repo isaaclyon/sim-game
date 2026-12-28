@@ -389,14 +389,11 @@ export class Renderer {
   setCutOff = (...args: Parameters<ToolPreview['setCutOff']>) => this.tools.setCutOff(...args);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
-  setGridPreview(
-    roads: Float32Array,
-    dropped: Float32Array,
-    edge: Float32Array,
-    ok: boolean,
-    roadClass: number,
-  ) {
-    this.tools.setGrid(roads, dropped, edge, ok, roadClass);
+  setGridPreview = (...args: Parameters<ToolPreview['setGrid']>) => this.tools.setGrid(...args);
+
+  setParking(frame: Extract<FromWorker, { type: 'parking' }>) {
+    this.ground.parking.update(frame);
+    if (frame.lots) this.lotScenery.setParking(frame.lots, frame.lotUse.length);
   }
 
   /** Draws plants, lines and power badges; see `power` in protocol.ts. */

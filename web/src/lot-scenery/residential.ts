@@ -6,7 +6,7 @@ import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { along, type Edge, edge, type Pt } from '../building-kit/polygon.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { type BoundaryStyle, boundary } from './boundary.ts';
-import { access, fits, reach, rectangle } from './placement.ts';
+import { access, driveway, fits, reach, rectangle } from './placement.ts';
 import { planting } from './planting.ts';
 import { tree } from './props.ts';
 
@@ -24,6 +24,7 @@ export function residentialGeometry(
   lot: Pt[],
   b: Building,
   roads: Clearance,
+  stalls = 0,
 ) {
   const rand = seeded(b.ring);
   const enclosure: BoundaryStyle = (['hedge', 'picket', 'none'] as const)[Math.floor(rand() * 3)];
@@ -38,7 +39,11 @@ export function residentialGeometry(
     occupied.push(path);
   }
 
-  if (frontKind === 1) {
+  if (stalls > 0) {
+    // The Parking layer draws this driveway. Keep trees and fences out of it.
+    const { side, wide, depth } = driveway(front.L, stalls);
+    occupied.push(rectangle(front, front.L / 2 - side, depth / 2, wide, depth));
+  } else if (frontKind === 1) {
     // Prefer parking beside the house. Deep front yards can instead fit a marked forecourt.
     // A wheel stop, not a fictional garage door, explains where the driveway ends.
     let parked = false;

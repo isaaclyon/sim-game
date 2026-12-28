@@ -31,6 +31,7 @@ export function lotGeometry(
   surface = mb,
   lawns = new Lawns(),
   id = 0,
+  stalls = 0,
 ) {
   if (b.zone === Zone.Mixed || b.zone === Zone.Office)
     return commercialGeometry(mb, surface, lot, b, roads);
@@ -45,7 +46,7 @@ export function lotGeometry(
   lawns.add(surface, lot, id, b.care === -1);
   rand(); // Keep existing garden layouts: the first draw used to choose the grass.
   if (surface.far) return;
-  if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads);
+  if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads, stalls);
 
   // Flats: a shared entrance, hedged grounds, planters and a rear garden.
   const front = edge(b.ring, b.front);

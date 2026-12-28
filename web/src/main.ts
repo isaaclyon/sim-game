@@ -228,7 +228,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   ) {
     renderer.ground.receive(msg);
   } else if (msg.type === 'parking') {
-    renderer.ground.parking.update(msg.garages, msg.curbs, msg.lots);
+    renderer.setParking(msg);
     topBar.setParking(msg.policy, msg.stats);
   } else if (msg.type === 'garagePreview') {
     parking.receive(msg);

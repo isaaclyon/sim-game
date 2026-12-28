@@ -4,7 +4,10 @@ use std::collections::BTreeMap;
 use crate::road::LaneId;
 use crate::world::World;
 
-const STALL_M: f32 = 6.0;
+/// Start and length of each break in the row of cars, in the lane's direction.
+pub(super) type Gaps = BTreeMap<LaneId, Vec<(f32, f32)>>;
+
+pub(super) const STALL_M: f32 = 6.0;
 const CROSSING_M: f32 = 8.0;
 const STOP_M: f32 = 14.0;
 
@@ -21,14 +24,21 @@ impl World {
         self.parking.curb_key = Some(key);
 
         // Visit each crossing and stop once, not once per road. Most lanes lose no space.
-        let mut clear = BTreeMap::<LaneId, f32>::new();
-        for (road, _) in self.crosswalks.positions() {
+        let mut gaps = Gaps::new();
+        let mut leave = |lane, at, length: f32| {
+            let start = self.along(lane, at) - 0.5 * length;
+            gaps.entry(lane).or_default().push((start, length));
+        };
+        for (road, at) in self.crosswalks.positions() {
             for lane in [road * 2, road * 2 + 1] {
-                *clear.entry(lane).or_default() += CROSSING_M;
+                leave(lane, at, CROSSING_M);
             }
         }
-        for (lane, _) in self.transit.kerb_stops(&self.roads) {
-            *clear.entry(lane).or_default() += STOP_M;
+        for (lane, at) in self.transit.kerb_stops(&self.roads) {
+            leave(lane, at, STOP_M);
+        }
+        for row in gaps.values_mut() {
+            row.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
         }
 
         let roads = &self.roads;
@@ -46,12 +56,14 @@ impl World {
             for side in 0..2 {
                 let lane = lane + side;
                 if roads.side(lane).parking {
-                    let usable = length - clear.get(&lane).copied().unwrap_or_default();
+                    let clear: f32 = gaps.get(&lane).into_iter().flatten().map(|gap| gap.1).sum();
+                    let usable = length - clear;
                     parking.curb_stalls[road as usize][side as usize] =
                         (usable.max(0.0) / STALL_M).floor() as u16;
                 }
             }
         }
+        parking.gaps = gaps;
         parking.version = parking.version.wrapping_add(1);
         self.rebuild_parking_counts();
     }
