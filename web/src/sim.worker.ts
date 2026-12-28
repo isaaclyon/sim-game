@@ -35,6 +35,7 @@ let frameSentAt = -Infinity;
 let frameDue = false;
 let lastTickMs = 0;
 const spareAgents: ArrayBuffer[] = [];
+let agentBufferBytes = 0;
 
 function post(msg: FromWorker, transfer: Transferable[] = []) {
   self.postMessage(msg, { transfer });
@@ -87,6 +88,7 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   backlogMs = 0;
   last = performance.now();
   buildingsVersion = -1;
+  spareAgents.length = agentBufferBytes = 0;
   zoning.reset();
   buildingsSentAt = -Infinity;
   land.reset();
@@ -106,11 +108,12 @@ let started = false;
 function agentSnapshot(s: Sim): Float32Array {
   const spare = spareAgents.pop();
   let out = spare ? new Float32Array(spare) : new Float32Array();
-  let n = s.agent_snapshot_into(out);
+  const n = s.agent_snapshot_into(out);
   if (n > out.length) {
     out = new Float32Array(Math.ceil(n * 1.25));
-    n = s.agent_snapshot_into(out);
+    s.agent_snapshot_into(out);
   }
+  agentBufferBytes = out.byteLength;
   return out.subarray(0, n);
 }
 
@@ -218,8 +221,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       await cities.save();
       break;
     case 'spareAgents':
-      // Two cover the page's previous and current frames; more would only hold memory.
-      if (spareAgents.length < 2) spareAgents.push(msg.agents.buffer as ArrayBuffer);
+      // Keep at most two. A large city's last buffers can arrive after a reset.
+      if (spareAgents.length < 2 && msg.agents.buffer.byteLength <= agentBufferBytes)
+        spareAgents.push(msg.agents.buffer as ArrayBuffer);
       break;
     case 'newCity':
       await cities.newCity(msg);

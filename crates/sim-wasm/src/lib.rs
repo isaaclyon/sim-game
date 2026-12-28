@@ -21,6 +21,20 @@ mod transit;
 mod utilities;
 mod zoning;
 
+// An output-only Float32Array. With `&mut [f32]` wasm-bindgen would copy the old
+// frame into WASM first, then copy the whole allocation (including slack) back.
+// The built-in set() copies just the borrowed slice before this call returns.
+#[wasm_bindgen]
+extern "C" {
+    pub type Float32Array;
+
+    #[wasm_bindgen(method, getter)]
+    fn length(this: &Float32Array) -> u32;
+
+    #[wasm_bindgen(method)]
+    fn set(this: &Float32Array, values: &[f32]);
+}
+
 #[wasm_bindgen]
 pub struct Sim {
     pub(crate) world: World,
@@ -287,12 +301,13 @@ impl Sim {
     /// `[x, y, heading, speed_ratio, kind]` per agent (see `World::write_agent_snapshot`),
     /// written into the front of `out` when it fits, so the caller can reuse one buffer for
     /// every frame. Returns the snapshot's length in floats; a longer one leaves `out` alone.
-    pub fn agent_snapshot_into(&mut self, out: &mut [f32]) -> usize {
-        self.world.write_agent_snapshot(&mut self.buf);
-        if let Some(front) = out.get_mut(..self.buf.len()) {
-            front.copy_from_slice(&self.buf);
+    pub fn agent_snapshot_into(&mut self, out: &Float32Array) -> usize {
+        let needed = self.world.agents.len() * sim::world::SNAPSHOT_STRIDE;
+        if needed != 0 && needed <= out.length() as usize {
+            self.world.write_agent_snapshot(&mut self.buf);
+            out.set(&self.buf);
         }
-        self.buf.len()
+        needed
     }
 
     /// `[x, y, heading, state]` per signalised approach; see `World::write_signal_snapshot`.
