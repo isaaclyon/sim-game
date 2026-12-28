@@ -266,7 +266,7 @@ report a small bug than wait for a polished one.
   `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
   stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
   3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
-- Council (ADR 0098): `enact` sets a policy (`Policy`: 0 bus fares, 1 parking fees, 2 required parking) to a level 0 to 2
+- Council (ADR 0098): `enact` (with `until`, the `termDay` on screen, or it is refused) sets a policy (`Policy`: 0 bus fares, 1 parking fees, 2 required parking) to a level 0 to 2
   (`enact fares|parking-fees|required-parking <level>` in command logs); refused while its last decision stands, with none left this
   session, or before its era. `council` answers with what is left, days, today's facts and `policies` (`level` null = a mix from
   before), when it changes, at most once a real second, at once on start, edits and pause. `World::empty` starts at the $8 fare,

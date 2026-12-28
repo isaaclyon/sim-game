@@ -6,8 +6,11 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 impl Sim {
-    pub fn enact(&mut self, policy: u8, level: u8) -> bool {
-        Policy::from_u8(policy).is_some_and(|policy| self.apply(Command::Enact { policy, level }))
+    /// Refused too if the decision would no longer stand until day `until`, as the player was told.
+    pub fn enact(&mut self, policy: u8, level: u8, until: u32) -> bool {
+        self.world.term_ends_day() == until
+            && Policy::from_u8(policy)
+                .is_some_and(|policy| self.apply(Command::Enact { policy, level }))
     }
 
     /// `[decisions left, of, day of the next session, day a decision now would run out, riders

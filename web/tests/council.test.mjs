@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Policy } from '../src/protocol.ts';
-import { tools } from './main-harness.mjs';
+import { PRICES, tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
 const last = (t, type) => t.messages.findLast((m) => m.type === type);
@@ -39,16 +39,18 @@ test('decisions go through the worker until the session has none left', async ()
     { ...before.policies[Policy.BusFares] },
     { level: 0, heldUntil: null, unlocked: true },
   );
-  await w.send({ type: 'enact', policy: Policy.BusFares, level: 1 });
+  await w.send({ type: 'enact', policy: Policy.BusFares, level: 1, until: 3 });
+  assert.equal(last(w, 'council').council.left, before.left, 'not the term on show');
+  await w.send({ type: 'enact', policy: Policy.BusFares, level: 1, until: 5 });
   const after = last(w, 'council').council;
   assert.equal(after.left, before.left - 1);
   assert.deepEqual(
     { ...after.policies[Policy.BusFares] },
     { level: 1, heldUntil: 5, unlocked: true },
   );
-  await w.send({ type: 'enact', policy: Policy.BusFares, level: 2 });
+  await w.send({ type: 'enact', policy: Policy.BusFares, level: 2, until: 5 });
   assert.equal(last(w, 'council').council.policies[Policy.BusFares].level, 1, 'it stands');
-  await w.send({ type: 'enact', policy: Policy.ParkingFees, level: 1 });
+  await w.send({ type: 'enact', policy: Policy.ParkingFees, level: 1, until: 5 });
   assert.equal(last(w, 'parking').policy.curbFee, 4);
 });
 
@@ -79,6 +81,10 @@ test('a card says how it stands, and offers a decision only when one can be made
   assert.ok(b.says(0).some((s) => /^3,012 rides yesterday\. Buses cost \$540 an hour/.test(s)));
   assert.ok(!b.says(0).some((s) => s.startsWith('Decide on')), 'nothing to decide as it stands');
   assert.ok(b.says(2).includes('A mix from before the council.'));
+  b.press(2, 'None');
+  assert.ok(b.says(2).includes('Decide on no required parking until day 7'));
+  b.press(2, 'None');
+  assert.ok(b.says(2).includes('A mix from before the council.'), 'a second click lets go');
   b.press(0, 'Free');
   assert.ok(b.says(0).includes('Decide on free buses until day 7'));
   b.show({ left: 0 });
@@ -94,8 +100,12 @@ test('the board sends a decision and counts what is left', async () => {
   b.show();
   assert.equal(b.t.elements['council-count'].textContent, '2');
   b.press(0, 'Free');
+  b.t.reply({ type: 'cityReset', speed: 0, prices: PRICES });
+  b.show();
+  assert.ok(!b.says(0).some((s) => s.startsWith('Decide on')), 'not carried into another city');
+  b.press(0, 'Free');
   b.press(0, 'Decide on free buses');
-  assert.deepEqual({ ...last(b.t, 'enact') }, { type: 'enact', policy: 0, level: 0 });
+  assert.deepEqual({ ...last(b.t, 'enact') }, { type: 'enact', policy: 0, level: 0, until: 7 });
   b.show({ left: 0 });
   assert.equal(b.t.elements['council-count'].hidden, true);
 });

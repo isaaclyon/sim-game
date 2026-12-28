@@ -52,7 +52,7 @@ const POLICIES: Words[] = [
     facts: (c) =>
       c.busCost === 0
         ? 'No buses run yet.'
-        : `${fmt(c.riders)} rides yesterday. Buses cost $${fmt(c.busCost)} an hour, fares bring in $${fmt(c.fares)}.`,
+        : `${fmt(c.riders)} rides yesterday. Buses cost $${fmt(c.busCost)} an hour, fares bring in about $${fmt(c.fares)}.`,
   },
   {
     title: 'Parking fees',
@@ -79,19 +79,19 @@ const POLICIES: Words[] = [
       {
         name: 'All buildings',
         as: 'parking at all new buildings',
-        good: 'New homes and workplaces come with parking of their own',
-        bad: 'It takes land, so less gets built on each lot',
+        good: 'Most new homes and workplaces come with parking of their own',
+        bad: 'More people drive, and new homes lose room to cars',
       },
       {
         name: 'Homes only',
         as: 'parking at new homes only',
-        good: 'New shops, offices and factories can use their whole lot',
-        bad: 'People who drive there look for a place on the street',
+        good: 'Parking at new workplaces is harder, so some go another way',
+        bad: 'Those who still drive look for a place on the street',
       },
       {
         name: 'None',
         as: 'no required parking',
-        good: 'Every new building can use its whole lot',
+        good: 'New houses and flats have more room for people',
         bad: 'New residents look for a place on the street too',
       },
     ],
@@ -165,6 +165,12 @@ export class CouncilBoard {
     popovers.bind(button, board);
   }
 
+  /** Another city: nothing is in hand. */
+  reset() {
+    this.picked.fill(null);
+    this.council = null;
+  }
+
   receive(council: Council) {
     // A decision that went through is no longer in hand.
     council.policies.forEach((p, i) => {
@@ -191,12 +197,14 @@ export class CouncilBoard {
     const decide = h('button', { type: 'button', class: 'primary', hidden: true }, 'Decide');
     decide.onclick = () => {
       const level = this.picked[code];
-      if (level !== null) send({ type: 'enact', policy: code, level });
+      const until = this.council?.termDay;
+      if (level !== null && until) send({ type: 'enact', policy: code, level, until });
     };
     const choices = words.choices.map((choice, level) => {
       const b = h('button', { type: 'button', 'aria-pressed': 'false' }, choice.name);
       b.onclick = () => {
-        this.picked[code] = level === this.council?.policies[code].level ? null : level;
+        const back = level === this.council?.policies[code].level || level === this.picked[code];
+        this.picked[code] = back ? null : level;
         this.draw();
       };
       return b;

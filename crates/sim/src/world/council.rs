@@ -80,10 +80,6 @@ impl Council {
             self.free_from.iter().for_each(|&s| mix(u64::from(s)));
         }
     }
-
-    pub(super) fn is_sound(&self) -> bool {
-        self.free_from.len() <= Policy::ALL.len()
-    }
 }
 
 /// One policy as it stands, for its card.
@@ -119,7 +115,17 @@ impl World {
 
     /// The day session `s` opens.
     fn opens(s: u32) -> u32 {
-        s * SESSION_DAYS + 1
+        s.saturating_mul(SESSION_DAYS).saturating_add(1)
+    }
+
+    /// Whether a loaded council could have come about by now: no decision from a session to come, none
+    /// that stands for longer than a term, and no more of them than are allowed.
+    pub(super) fn council_is_sound(&self) -> bool {
+        let (c, now) = (&self.council, self.session());
+        c.session <= now
+            && c.used <= self.decisions()
+            && c.free_from.len() <= Policy::ALL.len()
+            && (c.free_from.iter()).all(|&s| s <= c.session + TERM_SESSIONS)
     }
 
     /// Decisions a session allows: more with every era.
@@ -314,6 +320,33 @@ mod tests {
         w.apply(Command::SetParkingPolicy(ParkingPolicy { com: 3, ..p }));
         assert_eq!(w.policy(Policy::RequiredParking).level, None);
         assert!(decide(&mut w, Policy::RequiredParking, 0));
+    }
+
+    #[test]
+    fn a_council_that_cannot_have_come_about_is_refused() {
+        let mut w = village();
+        assert!(decide(&mut w, Policy::ParkingFees, 1));
+        assert!(World::load(&w.save().unwrap()).is_ok());
+        let bad = |change: fn(&mut Council)| {
+            let mut w = World::load(&w.save().unwrap()).unwrap();
+            change(&mut w.council);
+            World::load(&w.save().unwrap()).is_err()
+        };
+        assert!(bad(|c| c.free_from[1] = u32::MAX), "held for ever");
+        assert!(bad(|c| c.session = 1), "a session to come");
+        assert!(bad(|c| c.used = 2), "more than a village decides");
+        assert!(bad(|c| c.free_from = vec![0; 4]), "a policy nobody knows");
+    }
+
+    #[test]
+    fn the_fare_counts_in_the_hash_before_there_are_buses() {
+        let [free, high] = [0, 2].map(|level| {
+            let mut w = village();
+            w.apply(Command::UnlockAll);
+            assert!(decide(&mut w, Policy::BusFares, level));
+            w.state_hash()
+        });
+        assert_ne!(free, high);
     }
 
     #[test]

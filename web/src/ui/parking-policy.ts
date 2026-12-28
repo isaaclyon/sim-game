@@ -46,7 +46,7 @@ export class ParkingPolicyPanel {
         {
           'data-tip': tooltip(
             'New buildings need',
-            'Stalls every new building has to come with. They take land, so less gets built.',
+            'Stalls new buildings have to come with. At homes they take room from people.',
           ),
         },
         'New buildings need',

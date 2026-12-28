@@ -34,8 +34,9 @@ export interface Council {
   policies: PolicyState[];
 }
 
-/** Decides that a policy is at a level from now on. Refused if its session or term says no. */
-export type CouncilCommand = { type: 'enact'; policy: Policy; level: number };
+/** Decides that a policy is at a level from now until day `until`, the `termDay` on screen. Refused if
+ * its session or term says no, or that day has moved on; then `council` is sent afresh. */
+export type CouncilCommand = { type: 'enact'; policy: Policy; level: number; until: number };
 
 /** Sent when it changes, at most once a real second; at once on start, edits and pause. */
 export type CouncilMessage = { type: 'council'; council: Council };

@@ -238,8 +238,11 @@ impl Transit {
         self.version = self.version.wrapping_add(1);
     }
 
-    /// Mixes nothing for a city that never had a bus line, so it hashes as before buses.
+    /// Mixes nothing for a city with free buses that never had a line, so it hashes as before buses.
     pub(super) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
+        if self.fare != Fare::Free {
+            mix(u64::MAX - 3 - self.fare as u64);
+        }
         if self.lines.is_empty() {
             return;
         }
@@ -253,9 +256,6 @@ impl Transit {
             mix(u64::from(self.boarded[l][0]) << 32 | u64::from(self.boarded[l][1]));
         }
         mix(u64::from(self.day));
-        if self.fare != Fare::Free {
-            mix(u64::MAX - 3 - self.fare as u64);
-        }
         for s in 0..self.active.len() {
             mix(u64::from(self.active[s]) << 32 | u64::from(self.line_of[s]));
             if self.via[s] {

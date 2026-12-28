@@ -268,10 +268,11 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       }
       break;
     case 'enact':
-      if (cities.ready && sim?.enact(msg.policy, msg.level)) {
+      if (!cities.ready || !sim) break;
+      if (sim.enact(msg.policy, msg.level, msg.until)) {
         cities.changed();
         sendEdits(sim);
-      }
+      } else town.send(sim, true);
       break;
     case 'renameTown':
       if (cities.ready && sim && town.rename(sim, msg.name)) cities.changed();

@@ -49,7 +49,7 @@ test('a line is drawn, run, given buses and taken away through the worker', asyn
   assert.equal(last(w, 'line').line.budget.units, 4, 'answered at once while paused');
   assert.ok(last(w, 'line').line.every < line.every);
   assert.deepEqual([line.fare, ...line.fares], [0, 0, 8, 16], 'generated streets start free');
-  await w.send({ type: 'enact', policy: Policy.BusFares, level: 2 });
+  await w.send({ type: 'enact', policy: Policy.BusFares, level: 2, until: 5 });
   assert.equal(last(w, 'line').line.fare, 2, 'answered at once while paused');
   await w.send({ type: 'deleteRoad', x, y });
   assert.equal(last(w, 'line').line.runs, false);

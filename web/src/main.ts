@@ -175,6 +175,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     notices.set(msg.signs);
   } else if (msg.type === 'cityReset') {
     guide.reset();
+    topBar.council.reset();
     menu.setPrices(msg.prices);
     tools.setPrices(msg.prices);
     inspector.prices = msg.prices;

@@ -14,4 +14,4 @@ map 10 10
 0 fill 160 100 residential-low
 0 fill 160 200 commercial-low
 end 600
-expect hash 967b59dc7c437eab population 23 buildings 21 trips 0
+expect hash 7904b8eeb63ccf52 population 23 buildings 21 trips 0

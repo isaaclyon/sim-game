@@ -62,6 +62,7 @@ fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {
 fn older_versions_load_and_a_version_12_remainder_is_in_cents() {
     let mut w = World::empty(Config::default(), 10, 10);
     w.treasury.carry = 59;
+    w.transit.fare = Default::default(); // Buses were free.
     // An empty town ends with one byte for its empty name, three for its empty tracks, one
     // for no truck budgets, `NO_BUSES`, `NO_LAND` and `NO_STORES`: version 20 lacks the last,
     // version 19 the last two, version 17 the last three, version 16 the last four, versions 14

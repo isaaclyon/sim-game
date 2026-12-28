@@ -3,7 +3,7 @@
 How the player makes policy as the town's mayor, and the order it is built in. It takes up "City policies" from the
 later list in the [roadmap](ROADMAP.md).
 
-Status: draft for the owner. Milestone 1, bus fares, is playable as a trial. Nothing else is begun. Each milestone that
+Status: draft for the owner. Milestones 1 and 2, bus fares and council sessions, are playable. Each milestone that
 changes the save layout or is hard to reverse gets an ADR before it merges.
 
 ## Goal
