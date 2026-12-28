@@ -165,11 +165,31 @@ pub struct Parking {
     pub curb_used: Vec<[u16; 2]>,
     #[serde(skip)]
     pub garage_used: Vec<u16>,
+    /// Public sites and kerb layout. Buildings and lots have their own revisions.
     #[serde(skip)]
     pub version: u32,
+    /// Occupancy, cruising and fees can change without any layout change.
+    #[serde(skip)]
+    pub activity_version: u32,
 }
 
 impl Parking {
+    fn activity_changed(&mut self) {
+        self.activity_version = self.activity_version.wrapping_add(1);
+    }
+
+    pub(super) fn cancel_journey(&mut self, c: CitizenId) {
+        let i = c as usize;
+        if i < self.cruising.len() {
+            if self.cruising[i] != 0 {
+                self.cruising[i] = 0;
+                self.activity_changed();
+            }
+            self.walk_to_car[i] = false;
+            self.walk_from_car[i] = false;
+        }
+    }
+
     pub fn active_garages(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.garage_active.len()).filter(|&i| self.garage_active[i])
     }

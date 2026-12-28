@@ -112,6 +112,30 @@ fn commute() -> (World, u32) {
 }
 
 #[test]
+fn a_stall_change_invalidates_occupancy_but_not_the_layout_or_city_hash() {
+    let mut w = town();
+    isolate(&mut w);
+    w.unpark_car(0);
+    let home = w.home_building(0);
+    let before = w.state_hash();
+    let layout = w.parking.version;
+    let empty = w.parking.activity_version;
+    let used = w.parking.building_used[home as usize];
+    w.park_car(0, ParkingSpot::Building(home));
+    assert_eq!(w.parking.building_used[home as usize], used + 1);
+    let occupied = w.parking.activity_version;
+    assert_ne!(occupied, empty);
+    w.unpark_car(0);
+    assert_eq!(w.parking.building_used[home as usize], used);
+    let free = w.parking.activity_version;
+    assert_ne!(free, occupied);
+    w.unpark_car(0);
+    assert_eq!(w.parking.activity_version, free);
+    assert_eq!(w.parking.version, layout);
+    assert_eq!(w.state_hash(), before);
+}
+
+#[test]
 fn driving_then_walking_counts_once_at_the_door() {
     let (mut w, job) = commute();
     let before = w.totals.trips_completed;

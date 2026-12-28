@@ -36,10 +36,7 @@ fn spot_key(spot: ParkingSpot) -> u64 {
 
 impl World {
     pub(in crate::world) fn park_car(&mut self, c: CitizenId, spot: ParkingSpot) {
-        self.parking.ensure_citizen(c as usize + 1);
-        self.unpark_car(c);
-        self.parking.parked_at[c as usize] = Some(spot);
-        self.inc_spot(spot);
+        self.parking.occupy(c as usize, spot);
         let fee = match spot {
             ParkingSpot::Building(_) => 0,
             ParkingSpot::Road(_, _) => i64::from(self.parking.policy.curb_fee),
@@ -63,28 +60,19 @@ impl World {
         };
         let max_walk = walk_tolerance(self.cfg.seed, c);
         if let Some(spot) = self.find_parking_spot(c, home, node, max_walk) {
-            self.parking.ensure_citizen(c as usize + 1);
-            self.unpark_car(c);
-            self.parking.parked_at[c as usize] = Some(spot);
-            self.inc_spot(spot);
+            self.parking.occupy(c as usize, spot);
         }
     }
 
     pub(in crate::world) fn unpark_car(&mut self, c: CitizenId) {
-        let i = c as usize;
-        if let Some(spot) = self.parking.parked_at.get_mut(i).and_then(Option::take) {
-            self.dec_spot(spot);
-        }
+        self.parking.vacate(c as usize);
     }
 
     pub(in crate::world) fn clear_citizen_parking(&mut self, c: CitizenId) {
         self.unpark_car(c);
-        let i = c as usize;
-        if i < self.parking.cruising.len() {
-            self.parking.cruising[i] = 0;
-            self.parking.walk_to_car[i] = false;
-            self.parking.walk_from_car[i] = false;
-            self.parking.struggled[i] = false;
+        self.parking.cancel_journey(c);
+        if let Some(struggled) = self.parking.struggled.get_mut(c as usize) {
+            *struggled = false;
         }
     }
 
@@ -296,6 +284,7 @@ impl World {
         }
 
         // No stall found: record cruising pressure on this road.
+        self.parking.activity_changed();
         let last_lane = self.agents.lane[a];
         let r = (last_lane / 2) as usize;
         if r < self.parking.curb_cruise.len() {
@@ -426,11 +415,19 @@ impl World {
     /// Periodic parking maintenance: decay cruising pressure and roll hourly fee revenue.
     pub(in crate::world) fn tick_parking(&mut self) {
         if self.totals.tick.is_multiple_of(60) {
+            let mut changed = false;
             for p in &mut self.parking.curb_cruise {
+                if *p == 0.0 {
+                    continue;
+                }
+                changed = true;
                 *p *= 0.92;
                 if *p < 0.01 {
                     *p = 0.0;
                 }
+            }
+            if changed {
+                self.parking.activity_changed();
             }
         }
         let ticks_per_hour =
@@ -439,8 +436,11 @@ impl World {
             && self.totals.tick > 0
             && self.totals.tick.is_multiple_of(ticks_per_hour)
         {
-            self.parking.fee_cents_hour =
-                (self.parking.fee_cents_hour + self.parking.fee_window_cents) / 2;
+            let income = (self.parking.fee_cents_hour + self.parking.fee_window_cents) / 2;
+            if income != self.parking.fee_cents_hour {
+                self.parking.fee_cents_hour = income;
+                self.parking.activity_changed();
+            }
             self.parking.fee_window_cents = 0;
         }
     }
