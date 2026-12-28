@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 29] = [
+const KINDS: [&str; 31] = [
     "spawn",
     "road",
     "curve",
@@ -45,6 +45,8 @@ const KINDS: [&str; 29] = [
     "garage",
     "parking",
     "enact",
+    "enact-in",
+    "district",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -77,6 +79,8 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceVia { .. } => (19, None),
         Command::StartLoop { .. } => (20, None),
         Command::RefitRoads { .. } => (25, None),
+        Command::EnactIn { policy, .. } => (29, Some(format!("enact in a district {policy:?}"))),
+        Command::DrawDistrict { erase, .. } => (30, Some(format!("district erase {erase}"))),
         Command::Enact { policy, .. } => (28, Some(format!("enact {policy:?}"))),
         Command::DefineRoad { layout } => (21, option(&layout.main)),
         Command::ZoneSweep { pick, .. } => (23, Some(format!("pick {pick:?}"))),

@@ -4,6 +4,7 @@
 // them by the Views list's ground overlay.
 
 import * as THREE from 'three';
+import { DistrictLayer } from './district-layer.ts';
 import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
@@ -88,6 +89,8 @@ export class DataOverlays {
   /** The schools view (ADR 0055); it also knows which school stands where. */
   readonly schools = new SchoolView();
   readonly parking = new ParkingLayer();
+  /** The districts (ADR 0099), over any view while one is drawn or the council sits. */
+  readonly districts = new DistrictLayer();
   private readonly sidewalks = new SidewalkView();
   private jams = new Map<number, number>();
 
@@ -99,6 +102,7 @@ export class DataOverlays {
       this.services,
       this.schools.group,
       this.parking.group,
+      this.districts.group,
       this.taxes,
     );
   }

@@ -1,19 +1,14 @@
 // The council board (ADR 0098): a card per policy with how it stands, what each choice brings and
-// costs, and today's figures. The sim says what may be decided; this only words it.
-import type { Council, Policy, PolicyState, ToWorker } from '../protocol';
+// costs, and today's figures, then one per district. The sim says what may be decided.
+import type { Council, Policy, ToWorker } from '../protocol';
+import { DistrictCards } from './council-districts';
 import { h, press } from './dom';
 import { fmt } from './figures';
-import { type IconName, iconSvg } from './icons';
+import type { IconName } from './icons';
+import { type Choice, PolicyCard } from './policy-card';
 import type { Popovers } from './popover';
 import { put } from './signs';
 
-interface Choice {
-  name: string;
-  /** Finishes "Decide on …". */
-  as: string;
-  good: string;
-  bad: string;
-}
 interface Words {
   title: string;
   icon: IconName;
@@ -100,31 +95,6 @@ const POLICIES: Words[] = [
   },
 ];
 
-/** What one card shows, worked out from the sim's answer and the choice in hand. */
-function policyCard(code: Policy, c: Council, picked: number | null) {
-  const words = POLICIES[code];
-  const state: PolicyState = c.policies[code];
-  const shown = picked ?? state.level;
-  const change = picked !== null && picked !== state.level;
-  let status = 'Open';
-  if (!state.unlocked) status = 'Once you are a town';
-  else if (state.heldUntil !== null) status = `Decided until day ${state.heldUntil}`;
-  let refusal = '';
-  if (!state.unlocked) refusal = 'There is nothing to decide until you are a town.';
-  else if (state.heldUntil !== null) refusal = `This stands until day ${state.heldUntil}.`;
-  else if (c.left === 0) refusal = `No decisions left. The next session opens on day ${c.nextDay}.`;
-  return {
-    status,
-    shown,
-    good: shown === null ? '' : `+ ${words.choices[shown].good}`,
-    bad: shown === null ? 'A mix from before the council.' : `− ${words.choices[shown].bad}`,
-    facts: words.facts(c),
-    /** The button's words, or null while what is shown is how it stands. */
-    decide: change ? `Decide on ${words.choices[picked].as} until day ${c.termDay}` : null,
-    refusal: change ? refusal : '',
-  };
-}
-
 /** How the session stands, under the board's title. */
 function sessionText(c: Council): string {
   const next = `The next session opens on day ${c.nextDay}.`;
@@ -134,21 +104,45 @@ function sessionText(c: Council): string {
 
 export class CouncilBoard {
   private council: Council | null = null;
-  /** The choice in hand per policy, not decided yet. */
-  private readonly picked: (number | null)[] = POLICIES.map(() => null);
   private readonly count: HTMLElement;
   private readonly session = h('p', { class: 'advice' });
-  private readonly cards: ((c: Council) => void)[];
+  private readonly cards: PolicyCard[];
+  private readonly districts: DistrictCards;
+  /** Which half of the board shows: what holds for the whole town, or its districts. */
+  private readonly tabs: { button: HTMLElement; page: HTMLElement }[];
+  private tab = 0;
+  private readonly showOnMap: (on: boolean) => void;
 
   constructor(
     button: HTMLElement,
     count: HTMLElement,
     popovers: Popovers,
-    send: (msg: ToWorker) => void,
+    actions: {
+      send(msg: ToWorker): void;
+      districts: { start(): void; showFor(on: boolean): void };
+    },
   ) {
     this.count = count;
-    const made = POLICIES.map((words, code) => this.card(words, code as Policy, send));
-    this.cards = made.map((m) => m.draw);
+    this.cards = POLICIES.map(
+      (words, code) =>
+        new PolicyCard(words, (level, until) =>
+          actions.send({ type: 'enact', policy: code as Policy, level, until }),
+        ),
+    );
+    this.districts = new DistrictCards(actions.send, () => {
+      popovers.close();
+      actions.districts.start();
+    });
+    const town = h('div', {}, ...this.cards.map((c) => c.el));
+    this.tabs = [
+      { name: 'Whole town', page: town },
+      { name: 'Districts', page: this.districts.el },
+    ].map(({ name, page }, i) => {
+      const tab = h('button', { type: 'button', 'aria-pressed': 'false' }, name);
+      tab.onclick = () => this.pick(i);
+      return { button: tab, page };
+    });
+    this.showOnMap = (on) => actions.districts.showFor(on);
     const board = h(
       'section',
       {
@@ -159,23 +153,37 @@ export class CouncilBoard {
       },
       h('h2', {}, 'Council'),
       this.session,
-      ...made.map((m) => m.el),
+      h(
+        'div',
+        { class: 'policy-choices council-tabs', role: 'group', 'aria-label': 'What to decide on' },
+        ...this.tabs.map((t) => t.button),
+      ),
+      ...this.tabs.map((t) => t.page),
     );
     document.body.append(board);
     popovers.bind(button, board);
+    popovers.watch(board, (open) => this.showOnMap(open && this.tab === 1));
+    this.pick(0);
+  }
+
+  /** The districts show on the map only while the board is about them. */
+  private pick(tab: number) {
+    this.tab = tab;
+    this.tabs.forEach(({ button, page }, i) => {
+      press(button, i === tab);
+      page.hidden = i !== tab;
+    });
+    this.showOnMap(tab === 1);
   }
 
   /** Another city: nothing is in hand. */
   reset() {
-    this.picked.fill(null);
+    for (const card of this.cards) card.reset();
+    this.districts.reset();
     this.council = null;
   }
 
   receive(council: Council) {
-    // A decision that went through is no longer in hand.
-    council.policies.forEach((p, i) => {
-      if (this.picked[i] === p.level) this.picked[i] = null;
-    });
     this.council = council;
     this.draw();
   }
@@ -186,59 +194,9 @@ export class CouncilBoard {
     put(this.count, String(c.left));
     if (this.count.hidden !== (c.left === 0)) this.count.hidden = c.left === 0;
     put(this.session, sessionText(c));
-    for (const draw of this.cards) draw(c);
-  }
-
-  private card(words: Words, code: Policy, send: (msg: ToWorker) => void) {
-    const status = h('span', { class: 'policy-status' });
-    const [good, bad, facts, refusal] = ['', '', 'policy-facts', 'policy-refusal'].map((name) =>
-      h('p', { class: name }),
-    );
-    const decide = h('button', { type: 'button', class: 'primary', hidden: true }, 'Decide');
-    decide.onclick = () => {
-      const level = this.picked[code];
-      const until = this.council?.termDay;
-      if (level !== null && until) send({ type: 'enact', policy: code, level, until });
-    };
-    const choices = words.choices.map((choice, level) => {
-      const b = h('button', { type: 'button', 'aria-pressed': 'false' }, choice.name);
-      b.onclick = () => {
-        const back = level === this.council?.policies[code].level || level === this.picked[code];
-        this.picked[code] = back ? null : level;
-        this.draw();
-      };
-      return b;
+    this.cards.forEach((card, code) => {
+      card.draw(c, c.policies[code], POLICIES[code].facts(c));
     });
-    const icon = h('span', { class: 'policy-icon', 'aria-hidden': 'true' });
-    icon.innerHTML = iconSvg(words.icon);
-    const el = h(
-      'article',
-      { class: 'policy', 'aria-label': words.title },
-      icon,
-      h('h3', {}, words.title),
-      status,
-      h('div', { class: 'policy-choices', role: 'group', 'aria-label': words.title }, ...choices),
-      h('div', { class: 'policy-says', 'aria-live': 'polite' }, good, bad),
-      facts,
-      refusal,
-      decide,
-    );
-    const draw = (c: Council) => {
-      const card = policyCard(code, c, this.picked[code]);
-      el.classList.toggle('locked', !c.policies[code].unlocked);
-      put(status, card.status);
-      choices.forEach((b, level) => {
-        press(b, level === card.shown);
-        b.classList.toggle('now', level === c.policies[code].level);
-      });
-      put(good, card.good);
-      put(bad, card.bad);
-      put(facts, card.facts);
-      put(refusal, card.refusal);
-      refusal.hidden = card.refusal === '';
-      decide.hidden = card.decide === null || card.refusal !== '';
-      if (card.decide) put(decide, card.decide);
-    };
-    return { el, draw };
+    this.districts.draw(c);
   }
 }

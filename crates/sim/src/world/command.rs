@@ -164,6 +164,18 @@ pub enum Command {
         policy: super::Policy,
         level: u8,
     },
+    /// The same for one district (ADR 0099).
+    EnactIn {
+        district: u8,
+        policy: super::DistrictPolicy,
+        level: u8,
+    },
+    /// Adds the blocks a drag passes over to the district it starts in, or to a new one if it starts
+    /// in none; with `erase` takes them out of theirs (ADR 0099).
+    DrawDistrict {
+        erase: bool,
+        path: Vec<(f32, f32)>,
+    },
     /// Sets every zone cell whose centre is inside the rectangle with these corners. `Zone::None`
     /// unzones. See ADR 0014.
     PaintZone {

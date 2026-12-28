@@ -15,6 +15,7 @@ export class Popovers {
   private current: Open | null = null;
   /** Every button that opens each panel. */
   private readonly buttons = new Map<HTMLElement, HTMLElement[]>();
+  private readonly watchers = new Map<HTMLElement, (open: boolean) => void>();
 
   /** Panels grow and shrink with their figures, such as the power panel's at nightfall. */
   private readonly resized =
@@ -49,6 +50,11 @@ export class Popovers {
     }
   }
 
+  /** Tells `heard` whenever `panel` opens or closes. */
+  watch(panel: HTMLElement, heard: (open: boolean) => void) {
+    this.watchers.set(panel, heard);
+  }
+
   isOpen(panel: HTMLElement) {
     return this.current?.panel === panel;
   }
@@ -62,6 +68,7 @@ export class Popovers {
     this.close();
     this.current = { button, panel, above };
     panel.hidden = false;
+    this.watchers.get(panel)?.(true);
     for (const b of this.openers(this.current)) b.setAttribute('aria-expanded', 'true');
     this.place();
     this.resized?.observe(panel);
@@ -84,6 +91,7 @@ export class Popovers {
     // Focus inside the panel goes back to the button that opened it.
     const focused = open.panel.contains(document.activeElement);
     open.panel.hidden = true;
+    this.watchers.get(open.panel)?.(false);
     for (const b of this.openers(open)) b.setAttribute('aria-expanded', 'false');
     if (focused) open.button.focus();
     return true;

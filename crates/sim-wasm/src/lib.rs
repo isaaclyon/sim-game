@@ -6,6 +6,7 @@ use wasm_bindgen::prelude::*;
 mod budget;
 mod council;
 mod designs;
+mod districts;
 mod fire;
 mod happiness;
 mod history;

@@ -321,6 +321,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
       setPollution: (cells, layout, mood) =>
         previews.push({ type: 'pollution', cells, layout, mood }),
       receive: (msg) => previews.push(msg),
+      districts: { show() {}, set: (m) => previews.push(m), setPreview: (p) => previews.push(p) },
     };
   }
   const context = createContext({

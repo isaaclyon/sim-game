@@ -1,0 +1,18 @@
+sim-game command log 1
+seed 14
+grid 8 4
+0 fill 40 40 residential-low
+0 fill 40 140 residential-high
+0 fill 240 140 residential-low
+0 fill 640 40 commercial-low
+0 fill 640 140 industrial-low
+0 district add 140 140 240 140 340 140
+0 district add 540 40
+600 enact-in 1 calm-streets 1
+600 district erase 540 40
+1200 road 200 150 300 150 street
+96000 district erase 140 140
+192000 district add 240 140 240 240
+192000 enact-in 1 calm-streets 0
+end 200000
+expect hash 94044d40697496fc population 91 buildings 37 trips 419

@@ -180,6 +180,17 @@ function bulldozerIcon(): THREE.Object3D {
   return meshOf(mb);
 }
 
+/** Six blocks between streets, three of them one district. */
+function districtIcon(): THREE.Object3D {
+  const mb = new MeshBuilder();
+  mb.box([0, 0], 0, 20, 0.3, 13.5, 0, color(0x55595f));
+  const [inside, outside] = [color(0x4f7fd9), color(0xb9c2a8)];
+  for (const [i, x] of [-6.5, 0, 6.5].entries())
+    for (const [j, z] of [-3.2, 3.2].entries())
+      mb.box([x, z], 0.3, 5.4, 0.9, 5.2, 0, i < 2 && i + j < 2 ? inside : outside);
+  return meshOf(mb);
+}
+
 /** A two-tone eraser lying at an angle. */
 function eraserIcon(): THREE.Object3D {
   const mb = new MeshBuilder();
@@ -249,6 +260,7 @@ export function pictureModel(p: Picture): THREE.Object3D {
       if (p.name === 'power') return powerIcon();
       if (p.name === 'water') return waterIcon();
       if (p.name === 'bulldoze') return bulldozerIcon();
+      if (p.name === 'district') return districtIcon();
       return eraserIcon();
   }
 }

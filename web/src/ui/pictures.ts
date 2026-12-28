@@ -18,7 +18,7 @@ const SUN_FROM: [number, number, number] = [-0.55, 0.8, -0.6];
 const MARGIN = 0.06;
 
 /** Category bar icons are small and squarer; everything else is an item card. */
-const isIcon = (p: Picture) => p.kind === 'icon' && p.name !== 'eraser';
+const isIcon = (p: Picture) => p.kind === 'icon' && p.name !== 'eraser' && p.name !== 'district';
 
 /** Linear light to an sRGB byte, by table: pictures are read back from a linear target. */
 const SRGB = Uint8Array.from({ length: 4096 }, (_, i) => {

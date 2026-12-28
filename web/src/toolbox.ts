@@ -4,6 +4,7 @@
 // handling and sim commands. Picking a power, water, fire station or bus tool shows that service's
 // view until it is put away. Tools the city's era has not unlocked are refused with a hint
 // (ADR 0059).
+import { DistrictTool, type DragTool } from './district-tool';
 import { FireTools } from './fire-tools';
 import { ParkingTools } from './parking-tools';
 import { PowerTools, WATER_TOOLS } from './power-tools';
@@ -37,6 +38,7 @@ export class Toolbox {
   readonly schools: SchoolTools;
   readonly stops: StopTools;
   readonly parking: ParkingTools;
+  readonly districts: DistrictTool;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
   private readonly renderer: Renderer;
@@ -74,16 +76,24 @@ export class Toolbox {
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
     this.stops = new StopTools(send, renderer, el.hint, () => this.use(null));
     this.parking = new ParkingTools(send, renderer, el.hint, () => this.use(null));
+    const draw = () => this.use({ kind: 'district', mode: 'add' });
+    this.districts = new DistrictTool(send, renderer, el.hint, draw);
   }
 
   get active() {
-    const { roads, zoning, power, fire, schools, stops, parking } = this;
+    const { roads, power, fire, schools, stops, parking } = this;
     const placing = power.active || fire.active || schools.active || stops.active || parking.active;
-    return roads.mode !== null || zoning.zone !== null || placing;
+    return roads.mode !== null || this.drag !== null || placing;
+  }
+
+  /** The tool in use, if it works by dragging over the ground. */
+  get drag(): DragTool | null {
+    if (this.zoning.zone !== null) return this.zoning;
+    return this.districts.active ? this.districts : null;
   }
 
   get selection(): Selection {
-    const { roads, zoning, power } = this;
+    const { roads, zoning, power, districts } = this;
     const p = power.tool;
     const tool: Tool | null = roads.roadMode
       ? { kind: 'road', roadClass: roads.roadClass }
@@ -105,7 +115,9 @@ export class Toolbox {
                       ? { kind: 'stop' }
                       : this.parking.tool !== null
                         ? { kind: 'garage', garage: this.parking.tool }
-                        : null;
+                        : districts.mode
+                          ? { kind: 'district', mode: districts.mode }
+                          : null;
     const roadMode = roads.roadMode ? this.shape : null;
     return { tool, roadMode, snap: roads.snaps, gridCell: roads.cell, zonePick: zoning.pick };
   }
@@ -157,6 +169,7 @@ export class Toolbox {
     this.parking.set(null);
     this.renderer.showVias(tool?.kind === 'bulldoze');
     this.zoning.set(null);
+    this.districts.set(null);
     this.roads.setMode(null);
     this.hint.clear();
     if (tool) this.hint.picked(tool.kind === 'road' ? this.shape : lesson(tool));
@@ -175,12 +188,20 @@ export class Toolbox {
       this.schools.set(tool);
     else if (tool?.kind === 'stop') this.stops.set(true);
     else if (tool?.kind === 'garage') this.parking.set(tool.garage);
+    else if (tool?.kind === 'district') this.districts.set(tool.mode);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';
     const supply = water ? 'water' : t !== null ? 'power' : null;
     this.views.forTool(this.fire.active ? 'fire' : this.stops.active ? 'buses' : supply);
     this.renderer.renderer.domElement.style.cursor = tool ? 'crosshair' : '';
     this.changed();
+  }
+
+  /** Another city: everything away, and what it was asked is no longer awaited. */
+  reset() {
+    this.use(null);
+    this.zoning.reset();
+    this.districts.reset();
   }
 
   /** The sim's prices, for the placement tools' hints. */
@@ -197,7 +218,7 @@ export class Toolbox {
 
   /** Esc: drops a zoning drag, or puts the tool in use away; false if none was. */
   cancel(): boolean {
-    if (this.stops.finish() || this.zoning.cancelDrag()) return true;
+    if (this.stops.finish() || this.drag?.cancelDrag()) return true;
     if (!this.active) {
       if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.
@@ -298,5 +319,6 @@ function lesson(tool: Tool) {
   if (tool.kind === 'plant') return `plant-${tool.plant}`;
   if (tool.kind === 'water') return `water-${tool.water}`;
   if (tool.kind === 'zone') return tool.zone === Zone.None ? 'unzone' : 'zone';
+  if (tool.kind === 'district') return `district-${tool.mode}`;
   return tool.kind;
 }

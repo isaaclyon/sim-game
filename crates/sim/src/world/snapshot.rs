@@ -435,6 +435,7 @@ impl World {
         self.parks.hash_into(&mut mix);
         self.parking.hash_into(&mut mix);
         self.council.hash_into(&mut mix);
+        self.districts.hash_into(&mut mix);
         self.crosswalks.hash(&mut mix);
         self.hash_strolls(&mut mix);
         self.happiness.hash_into(&mut mix);

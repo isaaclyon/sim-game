@@ -152,12 +152,15 @@ impl ZoneGrid {
 
     /// The zone of the cell containing `(x, y)`, or `None` outside the grid.
     pub fn zone_at(&self, x: f32, y: f32) -> Option<Zone> {
+        Zone::from_u8(self.cells[self.index_at((x, y))? as usize])
+    }
+
+    /// The cell a point is in, or `None` off the grid.
+    pub fn index_at(&self, (x, y): (f32, f32)) -> Option<u32> {
         let c = ((x - self.x0) / ZONE_CELL).floor();
         let r = ((y - self.y0) / ZONE_CELL).floor();
-        if !(c >= 0.0 && r >= 0.0 && c < self.cols as f32 && r < self.rows as f32) {
-            return None;
-        }
-        Zone::from_u8(self.cells[r as usize * self.cols as usize + c as usize])
+        (c >= 0.0 && r >= 0.0 && c < self.cols as f32 && r < self.rows as f32)
+            .then(|| r as u32 * self.cols + c as u32)
     }
 
     /// Sets every cell whose centre lies inside the rectangle with corners `(ax, ay)` and

@@ -82,7 +82,7 @@ so policies on it wait for that.
 
 1. **Bus fares.** Three levels. Built; see below.
 2. **Council sessions.** Sessions, terms and the library, with three citywide policies. Built; see below.
-3. **Districts.** Drawing one, and calm streets in it.
+3. **Districts.** Drawing one, and calm streets in it. Built; see below.
 4. **Petitions**, brought by councilors.
 
 ## Milestone 1: what the fare trial showed
@@ -134,3 +134,23 @@ Built ([ADR 0098](adrs/0098-the-council-decides-policy-in-sessions.md)). The boa
 the decisions left. It has three policies: bus fares, parking fees and required parking. A new town starts at an $8 fare; older saves stay free.
 
 Rough: people who have no other way pay without being less happy for it. A third era would allow three decisions; it is not in the game yet.
+
+## Milestone 3: districts and calm streets
+
+Built ([ADR 0099](adrs/0099-districts-are-ground-the-mayor-draws.md)). A district is drawn by blocks, from the council board or the Zones
+menu, and has a name and a card of its own. Calm streets set 30 km/h on the streets inside, not on main roads or along the edge.
+
+Measured in one saved town of about 12,500 people, without and with the rule:
+
+| District | Cars on its streets | Of them passing through | Cars on the roads around it | Noise at its homes | Cars driving in town |
+|---|---|---|---|---|---|
+| 14 streets, 650 residents | 39.5 to 18.4 | 21.0 to 8.3 | 46.7 to 48.4 | 0.53 to 0.36 | 241 to 236 |
+| 24 streets, 8,400 residents | 32.8 to 19.5 | 4.2 to 0.8 | 25.1 to 26.6 | 0.19 to 0.10 | 241 to 228 |
+| 24 streets, only workplaces | 19.5 to 12.8 | 4.2 to 1.1 | 15.0 to 23.4 | 0 to 0 | 241 to 258 |
+
+- **It does what it says.** About half the cars go, most of them those only passing through, and homes get about a third to a half less noise.
+- **Around homes the price is low**: the roads around it get 4 to 6% more cars. Where people only work it backfires: 56% more
+  around it, 7% more in the whole town, and nobody there to enjoy the quiet.
+- This is a single town, so read the figures as directions.
+
+Rough: nobody complains about a longer way round. Petitions should bring that out.

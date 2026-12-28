@@ -66,18 +66,19 @@ const designer = new RoadDesigner(send, {
   map: renderer,
   showPoint: visit,
   opened() {
-    tools.use(null);
+    tools.reset();
     menu.closeCategory();
     popovers.close();
   },
 });
-const { roads, zoning, power, fire, schools, stops, parking } = tools;
+const { roads, zoning, power, fire, schools, stops, parking, districts } = tools;
 const undoRedo = new HistoryButtons(menu.bar, send, renderer, () => tools.dropDrafts());
 const topBar = new TopBar(byId, popovers, {
   setSpeed,
   openCategory: (id, focus) => menu.openCategory(id, focus),
   setFires: (on) => send({ type: 'setFires', on }),
   showPoint: visit,
+  districts,
   send,
 });
 /** Moves the camera to a place, letting go of anyone it follows. */
@@ -163,6 +164,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     return;
   }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
+  if (districts.receive(msg)) return;
   if (msg.type === 'cityStatus') {
     cityControls.receive(msg);
     topBar.setCity(msg);
@@ -179,12 +181,11 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     menu.setPrices(msg.prices);
     tools.setPrices(msg.prices);
     inspector.prices = msg.prices;
-    tools.use(null);
+    tools.reset();
     menu.closeCategory();
     inspector.select(null);
     stopKeyCamera();
     pointer = null;
-    zoning.reset();
     roads.reset();
     prev = curr = undefined;
     stats = undefined;
@@ -308,8 +309,8 @@ canvas.addEventListener('pointerdown', (e) => {
   downY = e.clientY;
   moved = false;
   if (stops.active) stops.press(e.button, renderer.pick(e.clientX, e.clientY));
-  if (zoning.zone === null || e.button !== 0) return;
-  zoning.press(renderer.pick(e.clientX, e.clientY));
+  if (!tools.drag || e.button !== 0) return;
+  tools.drag.press(renderer.pick(e.clientX, e.clientY));
   // Keep getting moves and the release even if the drag leaves the canvas.
   canvas.setPointerCapture(e.pointerId);
 });
@@ -317,8 +318,8 @@ canvas.addEventListener('pointerup', (e) => {
   // Treat it as a click only if the pointer barely moved, so panning still works.
   const still = Math.hypot(e.clientX - downX, e.clientY - downY) <= 4;
   moved ||= !still;
-  if (zoning.zone !== null) {
-    if (!zoning.release(renderer.pick(e.clientX, e.clientY), moved) && e.button === 2)
+  if (tools.drag) {
+    if (!tools.drag.release(renderer.pick(e.clientX, e.clientY), moved) && e.button === 2)
       tools.use(null);
     return;
   }
@@ -350,7 +351,7 @@ let pointer: { clientX: number; clientY: number } | null = null;
 function hover(e: { clientX: number; clientY: number }) {
   pointer = e;
   moved ||= Math.hypot(e.clientX - downX, e.clientY - downY) > 4;
-  if (zoning.zone !== null) return zoning.hover(renderer.pick(e.clientX, e.clientY), moved);
+  if (tools.drag) return tools.drag.hover(renderer.pick(e.clientX, e.clientY), moved);
   if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
   if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
@@ -361,9 +362,9 @@ function hover(e: { clientX: number; clientY: number }) {
 }
 canvas.addEventListener('pointermove', (e) => {
   // A right press while the left button zones arrives as a move; it drops the drag.
-  if (e.button !== 2 || !zoning.cancelDrag()) hover(e);
+  if (e.button !== 2 || !tools.drag?.cancelDrag()) hover(e);
 });
-canvas.addEventListener('pointercancel', () => zoning.cancelDrag());
+canvas.addEventListener('pointercancel', () => tools.drag?.cancelDrag());
 canvas.addEventListener('pointerleave', (e) => {
   pointer = null;
   viewKey.hover(null, e);
@@ -371,7 +372,7 @@ canvas.addEventListener('pointerleave', (e) => {
   fire.hover(null);
   schools.hover(null);
   stops.hover(null);
-  zoning.leave();
+  tools.drag?.leave();
   roads.leave();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -393,7 +394,7 @@ function moveWithKeys(seconds: number) {
   for (const key of heldCameraKeys) for (let i = 0; i < 3; i++) input[i] += CAMERA_KEYS[key][i];
   // Panning takes the camera back from follow; turning orbits the followed car.
   if (input[0] !== 0 || input[1] !== 0) inspector.setFollow(false);
-  if (renderer.keyCamera.update(input[0], input[1], input[2], seconds)) zoning.cameraMoved();
+  if (renderer.keyCamera.update(input[0], input[1], input[2], seconds)) tools.drag?.cameraMoved();
 }
 function stopKeyCamera() {
   heldCameraKeys.clear();

@@ -702,7 +702,7 @@ Ideas worth keeping that aren't scheduled:
 - Outside connections: highway links, commuters and freight.
 - Trams, then metro.
 - A third era (city: towers, highways) and more councilor slots, once village → town works.
-- City policies: [spec](POLICY-SPEC.md). Council sessions decide bus fares and parking; districts are next.
+- City policies: [spec](POLICY-SPEC.md). Council sessions decide bus fares and parking, and calm streets for a drawn district (ADR 0098, 0099); petitions are next.
 - Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans
   for approval.
 - Shared-seed scenarios with scores to compare with friends.

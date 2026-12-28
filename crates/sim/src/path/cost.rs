@@ -49,9 +49,10 @@ pub(super) fn still_there(g: f32) -> f32 {
     (1.0 - g / QUEUE_FORGOTTEN_S).max(0.0)
 }
 
-/// How much longer than it takes a lane of `class` feels to a driver.
-pub(super) fn dislike(class: RoadClass) -> f32 {
-    match class {
+/// How much longer than it takes `lane` feels to a driver.
+pub(super) fn dislike(net: &RoadNetwork, lane: LaneId) -> f32 {
+    match net.lane_class(lane) {
+        _ if net.is_calm(lane / 2) => CALM,
         RoadClass::Alley | RoadClass::TreeLined => CALM,
         _ => 1.0,
     }

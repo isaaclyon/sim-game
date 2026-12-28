@@ -52,6 +52,17 @@ impl Blocks {
         cells
     }
 
+    /// Every zone cell of block `i`'s ground up to the middle of its roads, without the blocks in it.
+    pub(crate) fn ground_cells(&self, i: usize, grid: &ZoneGrid) -> Vec<u32> {
+        let nested = self.nested(i);
+        (grid.cells_in(self.rect[i]))
+            .filter(|&c| {
+                let at = grid.centre(c);
+                self.contains(i, at) && !nested.iter().any(|&j| self.contains(j, at))
+            })
+            .collect()
+    }
+
     /// Smaller blocks inside block `i`'s bounds: candidates for blocks within it.
     pub(super) fn nested(&self, i: usize) -> Vec<usize> {
         (0..self.len())

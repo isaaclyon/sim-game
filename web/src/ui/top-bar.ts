@@ -46,6 +46,8 @@ export interface TopBarActions {
   setFires(on: boolean): void;
   /** Moves the camera to a sim point. */
   showPoint(x: number, y: number): void;
+  /** Draws districts, and shows them on the map while the council board is open. */
+  districts: { start(): void; showFor(board: boolean): void };
   /** Tells the worker what the council decided. */
   send(msg: ToWorker): void;
 }
@@ -74,7 +76,7 @@ export class TopBar {
   constructor(byId: Lookup, popovers: Popovers, actions: TopBarActions) {
     this.byId = byId;
     const council = byId('council');
-    this.council = new CouncilBoard(council, byId('council-count'), popovers, actions.send);
+    this.council = new CouncilBoard(council, byId('council-count'), popovers, actions);
     this.parkingPanel = new ParkingPolicyPanel(
       byId('parking'),
       byId('parking-value'),

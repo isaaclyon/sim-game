@@ -2,11 +2,13 @@
 // options of their tools. The menu is built from it, so a new tool is one entry here and one
 // picture model in `pictures.ts`. Keys are shown in tooltips; main.ts handles them.
 
+import type { DistrictMode } from '../district-tool';
 import { ZONE_OVERLAY } from '../palette';
 import type { PlantKind, ZonePick } from '../protocol';
 import { type GarageKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
+import { DISTRICT_ITEMS } from './district-items';
 import type { IconName } from './icons';
 import { DESIGN_ROAD } from './own-roads';
 import { PARK_ITEMS } from './park-items';
@@ -32,6 +34,8 @@ export type Tool =
   | { kind: 'garage'; garage: GarageKind }
   /** Draws a bus line stop by stop (ADR 0069). */
   | { kind: 'stop' }
+  /** Draws a district block by block (ADR 0099). */
+  | { kind: 'district'; mode: DistrictMode }
   /** Opens the screen for composing a road (`road-designer.ts`). */
   | { kind: 'design' }
   | { kind: 'bulldoze' };
@@ -58,7 +62,7 @@ export type Picture =
   | { kind: 'bus' }
   | {
       kind: 'icon';
-      name: 'roads' | 'design' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser';
+      name: 'roads' | 'design' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser' | 'district';
     };
 
 /** A stable name for a picture model, so each is drawn once. */
@@ -368,6 +372,7 @@ export const CATEGORIES: Category[] = [
         'U',
         `Nothing new grows here, and what stands closes bit by bit.`,
       ),
+      ...DISTRICT_ITEMS,
     ],
   },
   {

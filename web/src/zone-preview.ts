@@ -126,7 +126,7 @@ function roofs(out: Triangles, list: Float32Array, color: THREE.Color) {
   }
 }
 
-function eachRing(list: Float32Array, use: (ring: Float32Array) => void) {
+export function eachRing(list: Float32Array, use: (ring: Float32Array) => void) {
   for (let i = 0; i < list.length; ) {
     const end = i + 1 + 2 * list[i];
     use(list.subarray(i + 1, end));
@@ -134,7 +134,7 @@ function eachRing(list: Float32Array, use: (ring: Float32Array) => void) {
   }
 }
 
-function outline(out: Triangles, ring: Float32Array, color: THREE.Color) {
+export function outline(out: Triangles, ring: Float32Array, color: THREE.Color) {
   const n = ring.length;
   for (let i = 0; i < n; i += 2) {
     const j = (i + 2) % n;

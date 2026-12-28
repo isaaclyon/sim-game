@@ -273,6 +273,12 @@ report a small bug than wait for a polished one.
   generated streets free. `SetParkingPolicy` sets parking by hand for command logs and tests only.
   `BusLine` carries `fare`, `fares` (dollars each) and `fareIncome`, stats carry `fares` (both estimates from
   yesterday's riders; riders pay on boarding), `citizen` carries `pricedOut`.
+- Districts (ADR 0099): `drawDistrict` and `previewDistrict` take a drag's `path` as zoning does, always whole blocks, and `erase`
+  (`district add|erase x y …` in command logs). `districtPreview` answers with `refusal` (0 none, 1 nothing there, 2 a decision holds its
+  borders, 3 too many), `district`, `isNew` and `outlines` `[n, x0, y0, …]` per block. `districts` carries `cells`, a district byte per zone
+  cell (0 = none), the zones' `layout`, `streets` `[ax, ay, bx, by, calm]` per segment of the streets inside, and `names` with where to
+  write them; sent when a district or the roads change. `enactIn` decides one `DistrictPolicy` (0 calm streets) for a district, with
+  `until` as `enact` (`enact-in 1 calm-streets 1` in command logs); `council.districts` has each one's facts. Ask `roads.is_calm`, never the class, for a road's speed.
 - Parking (ADR 0097): `parking` carries `garages`, `[kind, x, y, half_size, front_x, front_y, stalls, used]`
   per public lot (0) or garage (1); `curbs`, `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight
   piece of each kerb with parking (`CURB_STRIDE`), at the parking strip; `curbCars`, `[x, y, heading, seed]` per car

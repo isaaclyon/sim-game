@@ -1,8 +1,8 @@
 //! Reads the command log text format described in `replay/mod.rs`.
 
 use super::{
-    CLASSES, CommandLog, GARAGES, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS, POLICIES,
-    SCHOOLS, Start, TITLE, WATER, ZONES, design,
+    CLASSES, CommandLog, DISTRICT_POLICIES, DRAWINGS, GARAGES, LOG_VERSION, LogError, Outcome,
+    PARKS, PICKS, PLANTS, POLICIES, SCHOOLS, Start, TITLE, WATER, ZONES, design,
 };
 use crate::Command;
 use crate::road::{Design, Layout, RoadClass};
@@ -42,6 +42,17 @@ impl<'a> Line<'a> {
             Ok(v) => Ok(v),
             Err(_) => self.fail(format!("`{w}` is not a valid {what}")),
         }
+    }
+
+    /// Points to the end of the line, one at least.
+    fn path(&mut self) -> Result<Vec<(f32, f32)>, LogError> {
+        let [x, y] = self.coords()?;
+        let mut path = vec![(x, y)];
+        while self.words.clone().next().is_some() {
+            let [x, y] = self.coords()?;
+            path.push((x, y));
+        }
+        Ok(path)
     }
 
     fn coords<const N: usize>(&mut self) -> Result<[f32; N], LogError> {
@@ -194,12 +205,7 @@ impl<'a> Line<'a> {
             "zone" => {
                 let pick = self.named(&PICKS, "zoning pick")?;
                 let zone = self.named(&ZONES, "zone")?;
-                let [x, y] = self.coords()?;
-                let mut path = vec![(x, y)];
-                while self.words.clone().next().is_some() {
-                    let [x, y] = self.coords()?;
-                    path.push((x, y));
-                }
+                let path = self.path()?;
                 Command::ZoneSweep { pick, path, zone }
             }
             "plant" => {
@@ -269,6 +275,15 @@ impl<'a> Line<'a> {
             "enact" => Command::Enact {
                 policy: self.named(&POLICIES, "policy")?,
                 level: self.number("level")?,
+            },
+            "enact-in" => Command::EnactIn {
+                district: self.number("district")?,
+                policy: self.named(&DISTRICT_POLICIES, "district policy")?,
+                level: self.number("level")?,
+            },
+            "district" => Command::DrawDistrict {
+                erase: self.named(&DRAWINGS, "drawing")?,
+                path: self.path()?,
             },
             other => return self.fail(format!("unknown command `{other}`")),
         })

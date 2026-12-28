@@ -10,6 +10,8 @@ use crate::zone::Zone;
 
 /// Traffic flow follows the cars on a road with this time constant, sim seconds.
 const FLOW_TAU_S: f32 = 600.0;
+/// Noise of a car going by at 30 km/h, next to one at 50: about 3 dB less.
+const CALM_NOISE: f32 = 0.6;
 /// Roads emit from a sample every this many metres along their length.
 const ROAD_SAMPLE_M: f32 = 16.0;
 /// Emission per car of traffic flow.
@@ -109,12 +111,16 @@ impl World {
             let lane = 2 * r as u32;
             let len = self.roads.lane_len[lane as usize];
             let samples = (len / ROAD_SAMPLE_M).ceil().max(1.0);
-            let cars = flow / samples;
+            // `flow` counts the cars on the road, and slower ones are there for longer: what one leaves
+            // behind on its way through a calm street is no more than before, and quieter (ADR 0099).
+            let pace = self.roads.pace(r as u32);
+            let cars = flow / samples * pace;
             let noise = match self.roads.road_class(r as u32).tree_rows() {
                 0 => CAR_NOISE,
                 1 => CAR_NOISE * (1.0 + TREE_NOISE) / 2.0,
                 _ => CAR_NOISE * TREE_NOISE,
-            } * self.side_lane_noise(r as u32);
+            } * self.side_lane_noise(r as u32)
+                * if pace < 1.0 { CALM_NOISE } else { 1.0 };
             for k in 0..samples as u32 {
                 let d = (k as f32 + 0.5) * len / samples;
                 let (x, y) = self.roads.lane_point(lane, d, 0.0);

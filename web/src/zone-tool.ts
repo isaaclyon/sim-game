@@ -1,6 +1,7 @@
 // Zoning interactions only (ADR 0083): collects a drag's path and asks what it would change. The
 // sim picks the blocks, sides and lots. The build menu owns the buttons.
 import type { Vector3 } from 'three';
+import type { DragTool } from './district-tool';
 import { type ToWorker, type Zone, ZonePick, type ZonePreview } from './protocol';
 import { ZonePath } from './zone-path';
 
@@ -12,7 +13,7 @@ interface Drawing {
 
 const PICKS = [ZonePick.Block, ZonePick.Side, ZonePick.Lot, ZonePick.Area];
 
-export class ZoneTool {
+export class ZoneTool implements DragTool {
   /** What a click or drag picks; kept while other tools are in use. */
   pick: ZonePick = ZonePick.Block;
   /** Hears each new answer about what a click or release would do; null when there is none. */

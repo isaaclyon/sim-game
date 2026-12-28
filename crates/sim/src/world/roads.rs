@@ -224,6 +224,9 @@ impl World {
 
     /// Brings everything derived from the roads up to date with them.
     pub(super) fn sync_roads(&mut self) {
+        if self.junctions.is_stale(&self.roads) {
+            self.refresh_calm();
+        }
         self.roads.rebuild_adjacency();
         self.traffic.ensure_lanes(self.roads.lane_count());
         // Tracks are only lost with a change to the roads, so an ordinary tick looks for none.

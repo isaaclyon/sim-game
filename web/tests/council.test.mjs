@@ -25,6 +25,7 @@ const council = {
     { level: 0, ...open },
     { level: null, ...open },
   ],
+  districts: [],
 };
 
 test('decisions go through the worker until the session has none left', async () => {

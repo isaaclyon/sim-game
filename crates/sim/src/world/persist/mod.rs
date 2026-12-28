@@ -43,7 +43,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// builds cannot read (ADR 0095).
 /// Version 32 appends parking supply, requirements, garages and parked cars (ADR 0097).
 /// Version 33 appends the bus fare and the council's decisions (ADR 0098).
-pub const SAVE_VERSION: u32 = 33;
+/// Version 34 appends the districts and what was decided for each (ADR 0099).
+pub const SAVE_VERSION: u32 = 34;
+/// Ends with the council; nobody had drawn a district.
+const NO_DISTRICTS: u32 = 33;
 /// Ends with the parking; every bus was free, and nobody decided on policy.
 const NO_COUNCIL: u32 = 32;
 /// Ends with v31's stage lights; no parking state.
@@ -154,6 +157,7 @@ impl World {
                 &self.parking,
                 self.transit.fare,
                 &self.council,
+                &self.districts,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -267,6 +271,9 @@ impl World {
             (world.transit.fare, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
             (world.council, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        if version > NO_DISTRICTS {
+            (world.districts, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -300,6 +307,7 @@ impl World {
         world.ensure_parks();
         world.ensure_fire();
         world.ensure_schools();
+        world.refresh_calm();
         world.sync_roads();
         world.ensure_transit();
         world.sync_parking_curbs();

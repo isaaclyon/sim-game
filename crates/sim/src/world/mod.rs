@@ -17,6 +17,7 @@ mod demand;
 mod demolish;
 mod designs;
 mod detours;
+mod districts;
 mod doors;
 mod driving;
 mod era;
@@ -83,6 +84,9 @@ pub use config::Config;
 pub use council::{CouncilFacts, Policy};
 pub use crowds::CROWD_STRIDE;
 pub use demand::Demand;
+pub use districts::{
+    DistrictInfo, DistrictPlan, DistrictPolicy, DistrictRefusal, MOST_DISTRICTS, STREET_STRIDE,
+};
 pub use fire::{FIRE_STRIDE, FireStats, STATION_STRIDE};
 pub use grid::{GridPreview, MAX_BLOCKS, MAX_CELL, MIN_CELL};
 pub use happiness::{
@@ -234,6 +238,8 @@ pub struct World {
     pub parking: Parking,
     #[serde(skip)]
     council: council::Council,
+    #[serde(skip)]
+    districts: districts::Districts,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -283,6 +289,7 @@ impl World {
             parks: Parks::default(),
             parking: Parking::default(),
             council: Default::default(),
+            districts: Default::default(),
             name: String::new(),
             transit: Transit::default(),
             quicker: Vec::new(),

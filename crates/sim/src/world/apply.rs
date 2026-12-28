@@ -90,6 +90,12 @@ impl World {
             Command::UnlockAll => self.unlock_all(),
             Command::SetFires { on } => self.set_fires(on),
             Command::Enact { policy, level } => self.enact(policy, level),
+            Command::EnactIn {
+                district,
+                policy,
+                level,
+            } => self.enact_in(district, policy, level),
+            Command::DrawDistrict { erase, path } => self.draw_district(&path, erase),
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),
         };

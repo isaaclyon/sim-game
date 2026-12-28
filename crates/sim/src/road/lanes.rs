@@ -4,7 +4,7 @@ use std::ops::Range;
 
 use super::design::Layout;
 use super::section::Side;
-use super::{LaneId, RoadClass, RoadNetwork, STREET_SPEED, StripKind};
+use super::{ALLEY_SPEED, LaneId, RoadClass, RoadId, RoadNetwork, STREET_SPEED, StripKind};
 
 /// What the tick loop asks of a lane for every car, packed in a word, with how many tracks it has
 /// above the flags: derived from the road's class whenever that is set, and never saved.
@@ -198,11 +198,43 @@ impl RoadNetwork {
         open.start + u8::from(side)..open.end
     }
 
+    /// Whether the council has made `road` a calm street (ADR 0099).
+    pub fn is_calm(&self, road: RoadId) -> bool {
+        self.calm.get(road as usize) == Some(&true)
+    }
+
+    /// Makes these roads calm and no others: 30 km/h, if their class allows more.
+    pub(crate) fn set_calm(&mut self, calm: Vec<bool>) {
+        self.calm = calm;
+        let mut changed = false;
+        for r in 0..self.class.len() {
+            let full = self.class[r].speed();
+            let speed = if self.is_calm(r as RoadId) {
+                full.min(ALLEY_SPEED)
+            } else {
+                full
+            };
+            changed |= self.lane_speed[2 * r] != speed;
+            self.lane_speed[2 * r..2 * r + 2].fill(speed);
+        }
+        if changed {
+            self.adjacency_dirty = true;
+            self.version += 1;
+        }
+    }
+
+    /// The share of its class's speed that `road` is driven at.
+    pub(crate) fn pace(&self, road: RoadId) -> f32 {
+        self.lane_speed[2 * road as usize] / self.class[road as usize].speed()
+    }
+
     /// How long a metre of `lane` feels on a bike (`RoadClass::felt`). A design's bike lane
     /// counts only for its own direction.
     pub fn felt(&self, lane: LaneId) -> f32 {
         if self.side(lane).bike_lane {
             RoadClass::BikeLanes.felt()
+        } else if self.is_calm(lane / 2) {
+            self.lane_class(lane).felt().min(RoadClass::Alley.felt())
         } else {
             self.lane_class(lane).felt()
         }

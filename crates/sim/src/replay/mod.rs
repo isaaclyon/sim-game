@@ -53,7 +53,7 @@ use crate::land::MapKind;
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::{GarageKind, ParkKind, Policy, SchoolKind};
+use crate::world::{DistrictPolicy, GarageKind, ParkKind, Policy, SchoolKind};
 use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -91,6 +91,9 @@ const POLICIES: [(Policy, &str); 3] = [
     (Policy::ParkingFees, "parking-fees"),
     (Policy::RequiredParking, "required-parking"),
 ];
+const DISTRICT_POLICIES: [(DistrictPolicy, &str); 1] =
+    [(DistrictPolicy::CalmStreets, "calm-streets")];
+const DRAWINGS: [(bool, &str); 2] = [(false, "add"), (true, "erase")];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
 const WATER: [(WaterKind, &str); 2] = [(WaterKind::Pump, "pump"), (WaterKind::Tower, "tower")];
@@ -447,6 +450,21 @@ fn command_text(cmd: &Command) -> String {
         Command::SetFires { on } => format!("fires {}", if on { "on" } else { "off" }),
         Command::Enact { policy, level } => {
             format!("enact {} {level}", name(&POLICIES, policy))
+        }
+        Command::EnactIn {
+            district,
+            policy,
+            level,
+        } => format!(
+            "enact-in {district} {} {level}",
+            name(&DISTRICT_POLICIES, policy)
+        ),
+        Command::DrawDistrict { erase, ref path } => {
+            s = format!("district {}", name(&DRAWINGS, erase));
+            for (x, y) in path {
+                write!(s, " {x} {y}").expect("writing to a String");
+            }
+            s
         }
         Command::Undo => "undo".into(),
         Command::Redo => "redo".into(),

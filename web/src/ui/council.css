@@ -78,6 +78,24 @@
   background: var(--white);
   color: var(--paint);
 }
+.council-tabs {
+  margin-bottom: 4px;
+}
+.council-tabs + div .policy:first-child {
+  border-top: none;
+}
+.district-draw {
+  margin-top: 16px;
+  height: 34px;
+  padding: 2px 14px 0;
+  border-radius: 7px;
+  background: var(--lit);
+  font-size: 15px;
+  font-weight: 800;
+}
+.district-draw:hover {
+  box-shadow: 0 0 0 2px var(--white);
+}
 /* How it stands, while another choice is looked at. */
 .policy-choices button.now[aria-pressed="false"]::after {
   content: " · now";
@@ -93,6 +111,10 @@
   margin-top: 7px;
   font-size: 14px;
   color: var(--soft);
+}
+.panel .council-districts > .policy-facts {
+  margin-top: 14px;
+  font-size: 16px;
 }
 .panel .policy-refusal {
   margin-top: 9px;

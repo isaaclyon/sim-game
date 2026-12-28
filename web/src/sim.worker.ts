@@ -3,6 +3,7 @@
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
+import { decide, previewDistrict } from './district-worker';
 import { gridPreview, pointPreview, rawDraft, retryRoad, roadPreview } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import type { Inspected } from './inspect-worker';
@@ -269,9 +270,14 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         });
       }
       break;
+    case 'previewDistrict':
+      previewDistrict(cities.ready ? sim : undefined, msg, post);
+      break;
     case 'enact':
+    case 'enactIn':
+    case 'drawDistrict':
       if (!cities.ready || !sim) break;
-      if (sim.enact(msg.policy, msg.level, msg.until)) {
+      if (decide(sim, msg)) {
         cities.changed();
         sendEdits(sim);
       } else town.send(sim, true);

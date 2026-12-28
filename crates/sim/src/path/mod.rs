@@ -78,7 +78,7 @@ impl Costs<'_> {
             Mode::Ride(_) => return self.net.lane_len[l] * self.net.felt(lane),
         }
         let mut time = self.net.lane_len[l] / self.net.lane_speed[l];
-        time *= cost::dislike(self.net.lane_class(lane));
+        time *= cost::dislike(self.net, lane);
         if let Some(driver) = self.driver {
             // Top 24 bits as a uniform [0, 1), as `Rng::unit` does.
             let unit = (crate::rng::mix(driver, u64::from(lane)) >> 40) as f32 / (1 << 24) as f32;

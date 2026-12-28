@@ -1,5 +1,9 @@
 // Protocol messages for the city council (ADR 0098). The sim decides what may be decided and when.
 
+import type { DistrictCommand, DistrictMessage, DistrictState } from './protocol-districts.ts';
+
+export * from './protocol-districts.ts';
+
 /** By the sim's `Policy` codes. */
 export const Policy = { BusFares: 0, ParkingFees: 1, RequiredParking: 2 } as const;
 export type Policy = (typeof Policy)[keyof typeof Policy];
@@ -32,11 +36,14 @@ export interface Council {
   drivers: number;
   /** By `Policy` code. */
   policies: PolicyState[];
+  districts: DistrictState[];
 }
 
 /** Decides that a policy is at a level from now until day `until`, the `termDay` on screen. Refused if
  * its session or term says no, or that day has moved on; then `council` is sent afresh. */
-export type CouncilCommand = { type: 'enact'; policy: Policy; level: number; until: number };
+export type CouncilCommand =
+  | { type: 'enact'; policy: Policy; level: number; until: number }
+  | DistrictCommand;
 
 /** Sent when it changes, at most once a real second; at once on start, edits and pause. */
-export type CouncilMessage = { type: 'council'; council: Council };
+export type CouncilMessage = { type: 'council'; council: Council } | DistrictMessage;

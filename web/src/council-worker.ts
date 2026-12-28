@@ -1,8 +1,10 @@
 // Worker-side reader of the city council (ADR 0098).
+
+import { readDistricts } from './district-worker';
 import type { Sim } from './pkg/sim_wasm';
 import type { Council, PolicyState } from './protocol';
 
-export function readCouncil(data: Int32Array): Council {
+function readCouncil(data: Int32Array, districts: Council['districts']): Council {
   const [left, decisions, nextDay, termDay, riders, busCost, fares, parked, paying] = data;
   const [workStalls, drivers] = data.subarray(9);
   const policies: PolicyState[] = [];
@@ -27,12 +29,14 @@ export function readCouncil(data: Int32Array): Council {
     workStalls,
     drivers,
     policies,
+    districts,
   };
 }
 
 /** The council if it changed since `sent`, with the key to remember it by. */
 export function changedCouncil(s: Sim, sent: string | null) {
   const data = s.council();
-  const key = data.join();
-  return key === sent ? null : { key, council: readCouncil(data) };
+  const districts = s.districts();
+  const key = `${data.join()}/${districts.join()}`;
+  return key === sent ? null : { key, council: readCouncil(data, readDistricts(s, districts)) };
 }

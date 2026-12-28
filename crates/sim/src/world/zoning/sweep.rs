@@ -41,6 +41,19 @@ impl World {
         true
     }
 
+    /// The blocks a click or drag along `path` passes over, as `Pick::Block` picks them.
+    pub(in crate::world) fn blocks_along(&mut self, path: &[Point]) -> BTreeSet<usize> {
+        if path.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {
+            return BTreeSet::new();
+        }
+        self.refresh_blocks();
+        let streets = Streets::near(&self.roads, bounds(path));
+        (along(path).enumerate())
+            .filter(|&(k, p)| k == 0 || !streets.cover(p))
+            .filter_map(|(_, p)| self.blocks.at(p))
+            .collect()
+    }
+
     fn swept(&mut self, pick: Pick, path: &[Point]) -> Swept {
         let mut out = Swept::default();
         if path.iter().any(|p| !p.0.is_finite() || !p.1.is_finite()) {

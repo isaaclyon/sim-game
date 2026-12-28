@@ -20,7 +20,8 @@ interface StripActions {
 /** Whether `o` can do anything for what is in use: shapes and snaps only while drawing roads,
  * block sizes only for a grid. */
 function optionShown(o: Option, s: Selection) {
-  if (o.action.kind === 'zonePick') return true;
+  // A district is always drawn by whole blocks.
+  if (o.action.kind === 'zonePick') return s.tool?.kind !== 'district';
   if (s.tool?.kind !== 'road') return false;
   if (o.action.kind === 'gridCell') return s.roadMode === 'grid';
   return o.action.kind === 'roadMode' || s.roadMode !== 'upgrade';

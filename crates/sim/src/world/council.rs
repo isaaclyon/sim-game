@@ -109,12 +109,12 @@ pub struct CouncilFacts {
 
 impl World {
     /// The session that is open, from 0.
-    fn session(&self) -> u32 {
+    pub(super) fn session(&self) -> u32 {
         (clock_at(self.totals.tick, self.cfg.dt).day - 1) / SESSION_DAYS
     }
 
     /// The day session `s` opens.
-    fn opens(s: u32) -> u32 {
+    pub(super) fn opens(s: u32) -> u32 {
         s.saturating_mul(SESSION_DAYS).saturating_add(1)
     }
 
@@ -212,17 +212,24 @@ impl World {
                 });
             }
         }
+        let free_from = self.use_decision();
+        let c = &mut self.council;
+        if c.free_from.len() <= p as usize {
+            c.free_from.resize(p as usize + 1, 0);
+        }
+        c.free_from[p as usize] = free_from;
+        true
+    }
+
+    /// Takes one of this session's decisions. Returns the first session it may be made anew.
+    pub(super) fn use_decision(&mut self) -> u32 {
         let session = self.session();
         let c = &mut self.council;
         if c.session != session {
             (c.session, c.used) = (session, 0);
         }
         c.used += 1;
-        if c.free_from.len() <= p as usize {
-            c.free_from.resize(p as usize + 1, 0);
-        }
-        c.free_from[p as usize] = session + TERM_SESSIONS;
-        true
+        session + TERM_SESSIONS
     }
 
     pub fn council_facts(&self) -> CouncilFacts {
