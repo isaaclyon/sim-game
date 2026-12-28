@@ -458,3 +458,26 @@ fn town_before_parking() {
     let copy = World::load(&w.save().unwrap()).unwrap();
     assert_eq!(copy.state_hash(), w.state_hash());
 }
+
+/// Written by 749ab05 on main, before the council (ADR 0098): three bus stops, fees and requirements
+/// of its own. Buses stay free there, and nothing has been decided yet.
+#[test]
+fn town_before_the_council() {
+    use sim::world::{Fare, Policy};
+    let mut w = World::load(include_bytes!("v32.city")).unwrap();
+    assert_eq!(w.stats().population, 1537);
+    assert_eq!((w.fare(), w.decisions_left()), (Fare::Free, 2));
+    assert_eq!(
+        w.policy(Policy::ParkingFees).level,
+        None,
+        "a mix of its own"
+    );
+    assert!(w.apply(Command::Enact {
+        policy: Policy::BusFares,
+        level: 1
+    }));
+    advance(&mut w, 20);
+    let copy = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(copy.fare(), Fare::Standard);
+    assert_eq!(copy.state_hash(), w.state_hash());
+}

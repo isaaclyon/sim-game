@@ -8,7 +8,9 @@ import {
   type ParkingPolicy,
   type ParkingStats,
   type Stats,
+  type ToWorker,
 } from '../protocol';
+import { CouncilBoard } from './council';
 import {
   anHour,
   batteryText,
@@ -44,8 +46,8 @@ export interface TopBarActions {
   setFires(on: boolean): void;
   /** Moves the camera to a sim point. */
   showPoint(x: number, y: number): void;
-  /** Updates city-wide parking requirements and fees. */
-  setParkingPolicy(policy: ParkingPolicy): void;
+  /** Tells the worker what the council decided. */
+  send(msg: ToWorker): void;
 }
 const SPEEDS = [0, 1, 3, 10];
 const USES = ['residential', 'commercial', 'offices', 'industrial'] as const;
@@ -66,17 +68,18 @@ export class TopBar {
   private nextFire = 0;
   private firesOn = true;
   private name = '';
+  readonly council: CouncilBoard;
   private readonly parkingPanel: ParkingPolicyPanel;
 
   constructor(byId: Lookup, popovers: Popovers, actions: TopBarActions) {
     this.byId = byId;
+    const council = byId('council');
+    this.council = new CouncilBoard(council, byId('council-count'), popovers, actions.send);
     this.parkingPanel = new ParkingPolicyPanel(
       byId('parking'),
       byId('parking-value'),
       popovers,
-      (msg) => {
-        if (msg.type === 'setParkingPolicy') actions.setParkingPolicy(msg.policy);
-      },
+      council,
     );
     this.speeds = SPEEDS.map((s) => byId(`speed-${s}`));
     this.speeds.forEach((b, i) => {

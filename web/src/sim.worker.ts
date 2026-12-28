@@ -259,13 +259,18 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     case 'placeGarage':
     case 'previewGarage':
-    case 'setParkingPolicy':
       if (cities.ready && sim) {
         const s = sim;
         overlays.handleParking(s, msg, () => {
           cities.changed();
           sendEdits(s);
         });
+      }
+      break;
+    case 'enact':
+      if (cities.ready && sim?.enact(msg.policy, msg.level)) {
+        cities.changed();
+        sendEdits(sim);
       }
       break;
     case 'renameTown':
@@ -358,7 +363,6 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'placeSchool':
     case 'previewSchool':
     case 'setFires':
-    case 'setFare':
     case 'setUnits':
       if (fire.command(sim, msg, cities.ready) && sim) {
         cities.changed();

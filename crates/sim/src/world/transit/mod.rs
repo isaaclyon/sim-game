@@ -109,9 +109,9 @@ pub struct Transit {
     /// Per line: a one-direction loop even without vias. Saved after the via flags.
     #[serde(skip)]
     pub(super) looping: Vec<bool>,
-    /// What a ride costs. Not saved while fares are on trial.
+    /// What a ride costs. Saved after the world.
     #[serde(skip)]
-    fare: Fare,
+    pub(in crate::world) fare: Fare,
     /// Whom the fare kept off the bus on their trip, for their cards only.
     #[serde(skip)]
     priced_out: std::collections::BTreeSet<CitizenId>,

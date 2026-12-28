@@ -92,11 +92,6 @@ export class ParkingSender {
       if (s.place_garage(msg.kind, msg.x, msg.y)) onEdit();
       return true;
     }
-    if (msg.type === 'setParkingPolicy') {
-      const p = msg.policy;
-      if (s.set_parking_policy(p.res, p.com, p.off, p.ind, p.curbFee, p.garageFee)) onEdit();
-      return true;
-    }
     return false;
   }
 }

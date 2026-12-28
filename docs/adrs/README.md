@@ -103,6 +103,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0095](0095-turn-lanes-in-the-median.md) | Turn lanes take the median's place near junctions | Accepted; implemented |
 | [0096](0096-crowds-slow-people-and-every-road-of-a-design-changes-at-once.md) | Crowds slow people, and every road of a design changes at once | Accepted; implemented |
 | [0097](0097-parking-and-parking-requirements.md) | Parking and parking requirements | Accepted; implemented |
+| [0098](0098-the-council-decides-policy-in-sessions.md) | The council decides policy in sessions | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

@@ -1,7 +1,7 @@
 // Buses (ADR 0069): the worker's messages against the real sim, then the tool and the card.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BusLeg, Zone } from '../src/protocol.ts';
+import { BusLeg, Policy, Zone } from '../src/protocol.ts';
 import { sideways } from '../src/transit-layer.ts';
 import { PRICES, tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
@@ -48,8 +48,8 @@ test('a line is drawn, run, given buses and taken away through the worker', asyn
   await w.send({ type: 'setUnits', x: line.at[0], y: line.at[1], units: 4 });
   assert.equal(last(w, 'line').line.budget.units, 4, 'answered at once while paused');
   assert.ok(last(w, 'line').line.every < line.every);
-  assert.deepEqual([line.fare, ...line.fares], [0, 0, 8, 16], 'free until someone sets a fare');
-  await w.send({ type: 'setFare', fare: 2 });
+  assert.deepEqual([line.fare, ...line.fares], [0, 0, 8, 16], 'generated streets start free');
+  await w.send({ type: 'enact', policy: Policy.BusFares, level: 2 });
   assert.equal(last(w, 'line').line.fare, 2, 'answered at once while paused');
   await w.send({ type: 'deleteRoad', x, y });
   assert.equal(last(w, 'line').line.runs, false);
@@ -152,6 +152,7 @@ test('a stop shows its line on the card, with buses to give it', async () => {
   t.reply({ type: 'line', selection: ask.selection, line });
   const card = t.card();
   assert.match(card, /^Bus line 2$/m);
+  assert.match(t.elements['inspector-fare'].textContent, /^\$8 a ride/);
   assert.match(card, /^31 aboard, 12 waiting$/m);
   assert.match(card, /^Route: One-way loop$/m);
   assert.match(card, /^A bus every: 31 min$/m);

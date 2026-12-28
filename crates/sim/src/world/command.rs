@@ -159,9 +159,10 @@ pub enum Command {
     SetFires {
         on: bool,
     },
-    /// Sets what a ride costs on every bus line.
-    SetFare {
-        fare: super::Fare,
+    /// The council decides that a policy is at a level from now on (ADR 0098).
+    Enact {
+        policy: super::Policy,
+        level: u8,
     },
     /// Sets every zone cell whose centre is inside the rectangle with these corners. `Zone::None`
     /// unzones. See ADR 0014.

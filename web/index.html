@@ -8,6 +8,7 @@
     <link rel="stylesheet" href="/src/ui/top-signs.css" />
     <link rel="stylesheet" href="/src/ui/left-signs.css" />
     <link rel="stylesheet" href="/src/ui/panels.css" />
+    <link rel="stylesheet" href="/src/ui/council.css" />
     <link rel="stylesheet" href="/src/ui/card.css" />
     <link rel="stylesheet" href="/src/ui/lanes.css" />
     <link rel="stylesheet" href="/src/ui/designer.css" />
@@ -41,6 +42,10 @@
         <button type="button" id="wants" class="stack" aria-expanded="false" aria-controls="wants-panel" data-tip="What the town wants&#10;How much people want homes, shops and industry.">
           <span id="wants-label" class="small">First it needs</span>
           <span id="wants-value" class="medium">Somewhere to live</span>
+        </button>
+        <button type="button" id="council" class="icon-button" aria-label="Council" aria-expanded="false" aria-controls="council-panel" data-tip="Council&#10;What the city charges and requires. It meets every two days.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 9.500 12 4l8.500 5.500zM5.500 9.500V18M10 9.500V18M14 9.500V18M18.500 9.500V18M3.500 20.500h17" /></svg>
+          <span id="council-count" class="council-count" hidden>0</span>
         </button>
         <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" data-tip="Views&#10;Colours the map by land value, traffic, power and more. P steps through them.">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></svg>
@@ -132,7 +137,7 @@
 
     <!-- Each figure moves to the row over its board in the build menu. -->
     <div id="figures" hidden>
-      <button type="button" id="parking" class="sign info figure" aria-expanded="false" aria-controls="parking-policy-panel" data-tip="Parking&#10;Supply, cruising, city-wide parking minimums and public fees.">Parking <span id="parking-value">0%</span></button>
+      <button type="button" id="parking" class="sign info figure" aria-expanded="false" aria-controls="parking-policy-panel" data-tip="Parking&#10;Stalls, who is in them, and what the council decided.">Parking <span id="parking-value">0%</span></button>
       <button type="button" id="power" class="sign info figure" aria-expanded="false" aria-controls="power-panel" data-tip="Power&#10;Needed and available, and who goes without.">Power used <span id="power-value">0%</span></button>
       <button type="button" id="water" class="sign info figure" aria-expanded="false" aria-controls="water-panel" data-tip="Water&#10;Needed, pumped and stored, and who goes without.">Water used <span id="water-value">0%</span></button>
       <button type="button" id="fire" class="sign info figure" aria-expanded="false" aria-controls="fire-panel" data-tip="Fire&#10;Stations, trucks and what is burning.">Fire <span id="fire-value">No fires yet</span></button>

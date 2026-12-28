@@ -1,7 +1,7 @@
 //! Thin wasm-bindgen bridge for parking supply, requirements, garages and previews (ADR 0097).
 use crate::Sim;
 use sim::Command;
-use sim::world::{GarageKind, ParkingPolicy};
+use sim::world::GarageKind;
 use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
@@ -17,25 +17,6 @@ impl Sim {
             self.world.write_garage_preview(kind, x, y, &mut v);
         }
         v
-    }
-
-    pub fn set_parking_policy(
-        &mut self,
-        res: u8,
-        com: u8,
-        off: u8,
-        ind: u8,
-        curb_fee: u8,
-        garage_fee: u8,
-    ) -> bool {
-        self.apply(Command::SetParkingPolicy(ParkingPolicy {
-            res,
-            com,
-            off,
-            ind,
-            curb_fee,
-            garage_fee,
-        }))
     }
 
     /// `[res, com, off, ind, curb_fee, garage_fee]`.

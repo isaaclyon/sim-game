@@ -78,7 +78,7 @@ const topBar = new TopBar(byId, popovers, {
   openCategory: (id, focus) => menu.openCategory(id, focus),
   setFires: (on) => send({ type: 'setFires', on }),
   showPoint: visit,
-  setParkingPolicy: (policy) => send({ type: 'setParkingPolicy', policy }),
+  send,
 });
 /** Moves the camera to a place, letting go of anyone it follows. */
 function visit(x: number, y: number) {
@@ -230,6 +230,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else if (msg.type === 'parking') {
     renderer.ground.parking.update(msg.garages, msg.curbs, msg.lots);
     topBar.setParking(msg.policy, msg.stats);
+  } else if (msg.type === 'council') {
+    topBar.council.receive(msg.council);
   } else if (msg.type === 'garagePreview') {
     parking.receive(msg);
   } else if (msg.type === 'parks') {

@@ -80,7 +80,7 @@ export class Inspector {
       setUnits: (units) => {
         if (this.middle) this.send({ type: 'setUnits', ...this.middle, units });
       },
-      setFare: (fare) => this.send({ type: 'setFare', fare }),
+      openCouncil: () => byId('council').click(),
     });
     this.panel = byId('inspector');
     this.followButton = byId('follow') as HTMLButtonElement;

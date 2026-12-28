@@ -10,6 +10,12 @@ use crate::zone::Zone;
 pub const TEST_FUNDS: i64 = 100_000_000;
 
 impl World {
+    /// A player's new city: a village that charges for its buses once it has some (ADR 0098).
+    pub(super) fn start_as_village(&mut self) {
+        self.era = Era::Village;
+        self.set_fare(super::Fare::Standard);
+    }
+
     /// The city's era now.
     pub fn era(&self) -> Era {
         self.era

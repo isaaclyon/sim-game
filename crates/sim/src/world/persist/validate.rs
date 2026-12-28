@@ -38,6 +38,7 @@ impl World {
         self.parks.validate(&self.buildings)?;
         self.parking
             .validate(self.buildings.active.len(), self.citizens.active.len())?;
+        ensure(self.council.is_sound(), "council terms")?;
         self.power.check()?;
         self.water.check(self.buildings.active.len())?;
         self.fire.check(

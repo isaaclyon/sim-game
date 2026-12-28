@@ -6,6 +6,7 @@ export const GarageKind = {
 } as const;
 export type GarageKind = (typeof GarageKind)[keyof typeof GarageKind];
 
+/** What the council has decided (ADR 0098): stalls per ten homes or jobs, and dollars to park. */
 export interface ParkingPolicy {
   res: number;
   com: number;
@@ -31,8 +32,7 @@ export const CURB_STRIDE = 10;
 
 export type ParkingCommand =
   | { type: 'placeGarage'; kind: GarageKind; x: number; y: number }
-  | { type: 'previewGarage'; kind: GarageKind; x: number; y: number; revision: number }
-  | { type: 'setParkingPolicy'; policy: ParkingPolicy };
+  | { type: 'previewGarage'; kind: GarageKind; x: number; y: number; revision: number };
 
 export type ParkingMessage =
   | {

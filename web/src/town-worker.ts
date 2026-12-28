@@ -1,4 +1,5 @@
-// The worker's side of the town's name and problem signs (ADR 0061): it asks the sim.
+// The worker's side of the town's name and problem signs (ADR 0061) and its council (ADR 0098): it asks the sim.
+import { changedCouncil } from './council-worker';
 import type { Sim } from './pkg/sim_wasm';
 import type { Advice, FromWorker } from './protocol';
 
@@ -9,6 +10,7 @@ const STRIDE = 5;
 export class TownSender {
   /** The signs last sent, or null when even an empty list is news. */
   private sent: string | null = null;
+  private council: string | null = null;
   private sentAt = -Infinity;
   private readonly post: (msg: FromWorker) => void;
 
@@ -19,6 +21,7 @@ export class TownSender {
   /** A new city: its name, and its signs from scratch. */
   reset(s: Sim) {
     this.sent = null;
+    this.council = null;
     this.sentAt = -Infinity;
     this.post({ type: 'townName', name: s.town_name() });
   }
@@ -34,6 +37,11 @@ export class TownSender {
     const now = performance.now();
     if (!force && now - this.sentAt < ADVICE_INTERVAL_MS) return;
     this.sentAt = now;
+    const council = changedCouncil(s, this.council);
+    if (council) {
+      this.council = council.key;
+      this.post({ type: 'council', council: council.council });
+    }
     const data = s.advice();
     const key = data.join();
     if (key === this.sent) return;

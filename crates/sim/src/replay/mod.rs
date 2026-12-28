@@ -53,7 +53,7 @@ use crate::land::MapKind;
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::{Fare, GarageKind, ParkKind, SchoolKind};
+use crate::world::{GarageKind, ParkKind, Policy, SchoolKind};
 use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -86,10 +86,10 @@ const PARKS: [(ParkKind, &str); 4] = [
     (ParkKind::Plaza, "plaza"),
     (ParkKind::Playground, "playground"),
 ];
-const FARES: [(Fare, &str); 3] = [
-    (Fare::Free, "free"),
-    (Fare::Standard, "standard"),
-    (Fare::High, "high"),
+const POLICIES: [(Policy, &str); 3] = [
+    (Policy::BusFares, "fares"),
+    (Policy::ParkingFees, "parking-fees"),
+    (Policy::RequiredParking, "required-parking"),
 ];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
@@ -445,7 +445,9 @@ fn command_text(cmd: &Command) -> String {
         }
         Command::UnlockAll => "unlock".to_owned(),
         Command::SetFires { on } => format!("fires {}", if on { "on" } else { "off" }),
-        Command::SetFare { fare } => format!("fare {}", name(&FARES, fare)),
+        Command::Enact { policy, level } => {
+            format!("enact {} {level}", name(&POLICIES, policy))
+        }
         Command::Undo => "undo".into(),
         Command::Redo => "redo".into(),
     }

@@ -1,7 +1,7 @@
 //! Reads the command log text format described in `replay/mod.rs`.
 
 use super::{
-    CLASSES, CommandLog, FARES, GARAGES, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS,
+    CLASSES, CommandLog, GARAGES, LOG_VERSION, LogError, Outcome, PARKS, PICKS, PLANTS, POLICIES,
     SCHOOLS, Start, TITLE, WATER, ZONES, design,
 };
 use crate::Command;
@@ -266,8 +266,9 @@ impl<'a> Line<'a> {
             "fires" => Command::SetFires {
                 on: self.named(&[(true, "on"), (false, "off")], "fires setting")?,
             },
-            "fare" => Command::SetFare {
-                fare: self.named(&FARES, "fare")?,
+            "enact" => Command::Enact {
+                policy: self.named(&POLICIES, "policy")?,
+                level: self.number("level")?,
             },
             other => return self.fail(format!("unknown command `{other}`")),
         })

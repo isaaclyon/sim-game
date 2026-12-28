@@ -77,7 +77,7 @@ fn other_schema_versions_are_unsupported() {
         10,
         11,
         26,
-        33,
+        34,
         99,
         u32::MAX,
     ] {

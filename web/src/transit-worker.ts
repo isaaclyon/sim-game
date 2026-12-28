@@ -31,10 +31,9 @@ export class TransitSender {
   /** Handles a stop command; true if it changed the city. */
   command(
     s: Sim | undefined,
-    msg: Extract<TransitCommand, { type: 'placeStop' | 'previewStop' | 'setFare' }>,
+    msg: Extract<TransitCommand, { type: 'placeStop' | 'previewStop' }>,
     ready: boolean,
   ): boolean {
-    if (msg.type === 'setFare') return ready && !!s?.set_fare(msg.fare);
     const { x, y } = msg;
     const via = msg.via === true && msg.line !== null;
     const there = via ? undefined : s?.line_at(x, y);

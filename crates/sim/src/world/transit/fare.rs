@@ -1,14 +1,16 @@
-//! What a ride costs, in the whole town at once, and who it keeps off the bus. A trial of the first
-//! priced policy (docs/POLICY-SPEC.md): not saved yet, so a loaded town rides free.
+//! What a ride costs, in the whole town at once, and who it keeps off the bus. The council decides
+//! it (ADR 0098).
 //!
 //! Citizens have no money. A dollar feels like minutes on the way (`Traits::dollar_s`).
+
+use serde::{Deserialize, Serialize};
 
 use super::LineId;
 use crate::citizen::{CitizenId, Traits};
 use crate::world::World;
 
 /// What everyone pays to get on a bus. Free is as buses were before there were fares.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum Fare {
     #[default]
@@ -69,6 +71,11 @@ impl World {
             .filter(|&l| !self.transit.lines[l].is_empty())
             .map(|l| self.line_fares(l as LineId))
             .sum()
+    }
+
+    /// People who got on a bus yesterday.
+    pub(in crate::world) fn riders_yesterday(&self) -> u32 {
+        self.transit.boarded.iter().map(|b| b[1]).sum()
     }
 
     /// Notes whether `c` would have taken the bus had it been free, for their card only.

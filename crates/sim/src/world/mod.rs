@@ -8,6 +8,7 @@ mod clearance;
 mod closure;
 mod command;
 mod config;
+mod council;
 mod crosswalk;
 mod crowds;
 mod cycling;
@@ -79,6 +80,7 @@ pub use advice::{ADVICE_STRIDE, Advice, Need};
 pub use budget::{Budget, MAX_UNITS, MIN_UNITS, StationInfo};
 pub use command::Command;
 pub use config::Config;
+pub use council::{CouncilFacts, Policy};
 pub use crowds::CROWD_STRIDE;
 pub use demand::Demand;
 pub use fire::{FIRE_STRIDE, FireStats, STATION_STRIDE};
@@ -229,6 +231,8 @@ pub struct World {
     pub parks: Parks,
     #[serde(skip)]
     pub parking: Parking,
+    #[serde(skip)]
+    council: council::Council,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -277,6 +281,7 @@ impl World {
             schools: Schools::default(),
             parks: Parks::default(),
             parking: Parking::default(),
+            council: Default::default(),
             name: String::new(),
             transit: Transit::default(),
             quicker: Vec::new(),
@@ -347,7 +352,7 @@ impl World {
         let mut world = Self::new(cfg, RoadNetwork::default(), rng);
         world.pollution = Pollution::covering(&zones);
         world.zones = zones;
-        world.era = Era::Village;
+        world.start_as_village();
         world
     }
 
@@ -451,7 +456,7 @@ impl World {
             Command::SetUnits { x, y, units } => self.set_units(x, y, units),
             Command::UnlockAll => self.unlock_all(),
             Command::SetFires { on } => self.set_fires(on),
-            Command::SetFare { fare } => self.set_fare(fare),
+            Command::Enact { policy, level } => self.enact(policy, level),
             Command::Undo => self.undo(),
             Command::Redo => self.redo(),
         };

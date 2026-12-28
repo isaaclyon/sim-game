@@ -53,8 +53,6 @@ export type TransitCommand =
       y: number;
       revision: number;
     }
-  /** Sets what a ride costs on every line, by index of `BusLine.fares`. */
-  | { type: 'setFare'; fare: number }
   /** Selects the line of the bus stop at the point, as `inspectStation` does. A bus is picked
    * with `inspect`. Both answered with `line`. */
   | { type: 'inspectStop'; x: number; y: number; selection: number };

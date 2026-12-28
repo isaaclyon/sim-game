@@ -73,15 +73,15 @@ also build there if asked. The player decides everything; councilors do not vote
 | Green building code | City or district | Less power used | Fewer new homes |
 | Office tax breaks | City or district | More offices | Lost taxes, fewer jobs that need little schooling |
 
-Parking requirements and fees are already in the game with a panel of their own. They become policies in milestone 2.
+Parking requirements and fees are policies too, as three levels each. The sliders they had are gone.
 
 Later: emission limits, power rates, tax rates by use, driving charges for the center. Freight traffic is not simulated,
 so policies on it wait for that.
 
 ## Milestones
 
-1. **Bus fares.** Three levels, set from any bus line's card. Built as a trial; see below.
-2. **Council sessions.** Sessions, terms and the library, with three citywide policies. Fares move here from the bus card.
+1. **Bus fares.** Three levels. Built; see below.
+2. **Council sessions.** Sessions, terms and the library, with three citywide policies. Built; see below.
 3. **Districts.** Drawing one, and calm streets in it.
 4. **Petitions**, brought by councilors.
 
@@ -128,8 +128,9 @@ With bus lanes and free buses, by what the city does about parking:
   there are at an $8 fare and nothing else.
 - A parking fee does nothing while every workplace has free stalls of its own, as in a new town. A card for it should say so.
 
-Open for the owner:
+## Milestone 2: council sessions
 
-- Should a new town start at $8? Today every town starts free.
+Built ([ADR 0098](adrs/0098-the-council-decides-policy-in-sessions.md)). The board opens from the town hall on the blue sign, which counts
+the decisions left. It has three policies: bus fares, parking fees and required parking. A new town starts at an $8 fare; older saves stay free.
 
-Rough: the fare is not saved, so a reloaded town rides free again. People who have no other way pay without being less happy for it. Saving the fare needs a save version and an ADR.
+Rough: people who have no other way pay without being less happy for it. A third era would allow three decisions; it is not in the game yet.

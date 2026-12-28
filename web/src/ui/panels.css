@@ -122,19 +122,6 @@
   font-weight: 600;
   font-size: 14px;
 }
-.parking-row {
-  display: grid;
-  grid-template-columns: 112px 1fr 78px;
-  align-items: center;
-  gap: 10px;
-  margin-top: 8px;
-  font-weight: 600;
-  font-size: 14px;
-}
-.parking-row .num {
-  text-align: right;
-  font-weight: 800;
-}
 .demand {
   display: grid;
   grid-template-columns: auto 190px;

@@ -11,27 +11,15 @@ export interface CardActions {
   pickCitizen(id: number): void;
   /** Gives the station, school or bus line on the card this many trucks, wings or buses. */
   setUnits(units: number): void;
-  /** Sets what a ride costs on every bus line, by its place in the list of prices. */
-  setFare(fare: number): void;
+  /** Opens the council's board, where fares are decided. */
+  openCouncil(): void;
 }
-
-/** Name and what it does, true to the sim, per fare from free up. */
-const FARES = [
-  ['Free buses', '+ Most people ride\n− The city pays the whole cost of its buses'],
-  [
-    'Standard fare',
-    '+ Riders pay toward the buses\n− Some walk, cycle or drive instead, lower earners first',
-  ],
-  ['High fare', '+ More money from each rider\n− Keeps the most people off the bus'],
-];
 
 export class CardView {
   private readonly byId: (id: string) => HTMLElement;
   private readonly actions: CardActions;
   /** Each part's content as last drawn. */
   private drawn: Record<string, string> = {};
-  /** The fare button just pressed, to keep the keyboard on it. */
-  private refocus: number | null = null;
 
   constructor(byId: (id: string) => HTMLElement, actions: CardActions) {
     this.byId = byId;
@@ -103,29 +91,9 @@ export class CardView {
   }
 
   private fare(f: FarePlate): HTMLElement[] {
-    const buttons = f.prices.map((price, i) => {
-      const [name, says] = FARES[i];
-      const button = h(
-        'button',
-        { type: 'button', 'aria-pressed': String(i === f.now) },
-        price ? `$${price}` : 'Free',
-      );
-      button.setAttribute('aria-label', `${name}, ${price ? `$${price} a ride` : 'free'}`);
-      setTip(button, `${name}\n${says}`);
-      button.onclick = () => {
-        this.actions.setFare(i);
-        // The buttons are drawn again once the sim has answered.
-        this.refocus = i;
-      };
-      return button;
-    });
-    const from = this.refocus;
-    this.refocus = null;
-    if (from !== null) queueMicrotask(() => buttons[from]?.focus());
-    return [
-      h('div', {}, h('strong', {}, 'Fare on every line'), h('small', {}, f.income)),
-      h('div', { class: 'fares', role: 'group', 'aria-label': 'Fare on every line' }, ...buttons),
-    ];
+    const open = h('button', { type: 'button', class: 'text-link' }, 'Decided in the council');
+    open.onclick = () => this.actions.openCouncil();
+    return [h('div', {}, h('strong', {}, f.price), h('small', {}, f.income)), open];
   }
 
   private people(rows: PersonRow[], more: number) {

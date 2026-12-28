@@ -42,7 +42,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 31 is laid out like 30; its road designs may have turn lanes and arrows, which older
 /// builds cannot read (ADR 0095).
 /// Version 32 appends parking supply, requirements, garages and parked cars (ADR 0097).
-pub const SAVE_VERSION: u32 = 32;
+/// Version 33 appends the bus fare and the council's decisions (ADR 0098).
+pub const SAVE_VERSION: u32 = 33;
+/// Ends with the parking; every bus was free, and nobody decided on policy.
+const NO_COUNCIL: u32 = 32;
 /// Ends with v31's stage lights; no parking state.
 const NO_PARKING: u32 = 31;
 /// Ends with the crosswalks; people crossed any road in one go.
@@ -149,6 +152,8 @@ impl World {
                 &self.strolls,
                 self.stage_lights(),
                 &self.parking,
+                self.transit.fare,
+                &self.council,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -257,6 +262,10 @@ impl World {
             (world.parking, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         } else {
             world.populate_legacy_stalls();
+        }
+        if version > NO_COUNCIL {
+            (world.transit.fare, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+            (world.council, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));

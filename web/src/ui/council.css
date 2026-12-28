@@ -1,0 +1,104 @@
+/* The council board: a card per policy, with a white sign for its symbol. */
+.council {
+  width: 540px;
+  max-width: calc(100vw - 40px);
+  box-sizing: border-box;
+}
+.council-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  box-sizing: border-box;
+  padding: 2px 4px 0;
+  border-radius: 9px;
+  background: var(--white);
+  color: var(--paint);
+  font-size: 12.5px;
+  font-weight: 800;
+  line-height: 16px;
+  text-align: center;
+}
+#council {
+  position: relative;
+}
+.policy {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  column-gap: 12px;
+  margin-top: 13px;
+  padding-top: 13px;
+  border-top: 2px solid var(--lit);
+}
+.policy-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--paint);
+}
+.policy-icon svg {
+  width: 30px;
+  height: 30px;
+}
+.policy h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.policy-status {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.policy > :nth-child(n + 4) {
+  grid-column: 1 / -1;
+}
+.policy-choices {
+  display: flex;
+  gap: 6px;
+  margin-top: 11px;
+}
+.policy-choices button {
+  flex: 1;
+  height: 36px;
+  padding: 2px 8px 0;
+  border-radius: 7px;
+  background: var(--lit);
+  font-size: 15px;
+  font-weight: 800;
+}
+.policy-choices button:hover {
+  box-shadow: 0 0 0 2px var(--white);
+}
+.policy-choices button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--paint);
+}
+/* How it stands, while another choice is looked at. */
+.policy-choices button.now[aria-pressed="false"]::after {
+  content: " · now";
+  color: var(--soft);
+}
+.policy-says {
+  margin-top: 9px;
+}
+.panel .policy-says p {
+  margin: 2px 0 0;
+}
+.panel .policy-facts {
+  margin-top: 7px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.panel .policy-refusal {
+  margin-top: 9px;
+  font-weight: 800;
+}
+.policy.locked .policy-choices,
+.policy.locked .policy-says {
+  opacity: 0.55;
+}

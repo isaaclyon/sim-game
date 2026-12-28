@@ -54,9 +54,8 @@ export interface Card {
   facts: [string, string][];
 }
 export interface FarePlate {
-  /** Dollars a ride to choose from, free first, and the index of today's. */
-  prices: number[];
-  now: number;
+  /** `$8 a ride`. */
+  price: string;
   /** `$850 an hour from this line`. */
   income: string;
 }
@@ -401,8 +400,7 @@ export function lineCard(l: BusLine): Card {
     land: null,
     budget: budget(l.budget, 'bus', 'buses'),
     fare: {
-      prices: l.fares,
-      now: l.fare,
+      price: l.fares[l.fare] ? `$${l.fares[l.fare]} a ride` : 'Free to ride',
       income: l.fare
         ? `About $${fmt(l.fareIncome)} an hour from this line`
         : 'The city pays for it all',

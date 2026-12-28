@@ -12,7 +12,7 @@ fn at(fare: Fare) -> World {
         y: 115.0,
         units: MAX_UNITS,
     }));
-    assert_eq!(w.apply(Command::SetFare { fare }), fare != Fare::Free);
+    assert_eq!(w.set_fare(fare), fare != Fare::Free);
     w
 }
 
@@ -80,7 +80,7 @@ fn a_fare_weighs_most_on_those_who_earn_least() {
         w.fare_feels_s(0)
     });
     assert!(feels.is_sorted_by(|a, b| a > b), "{feels:?}");
-    assert!(w.apply(Command::SetFare { fare: Fare::Free }));
+    assert!(w.set_fare(Fare::Free));
     assert_eq!(w.fare_feels_s(0), 0.0);
 }
 
@@ -107,12 +107,8 @@ fn a_fare_changes_the_hash_and_the_estimate() {
     w.transit.boarded[0] = [5, 240];
     let free = w.state_hash();
     assert_eq!(w.money().fares, 0);
-    assert!(w.apply(Command::SetFare {
-        fare: Fare::Standard
-    }));
-    assert!(!w.apply(Command::SetFare {
-        fare: Fare::Standard
-    }));
+    assert!(w.set_fare(Fare::Standard));
+    assert!(!w.set_fare(Fare::Standard));
     assert_ne!(w.state_hash(), free);
     assert_eq!(w.money().fares, 80);
     assert_eq!(w.line_info(0).unwrap().fares, 80);

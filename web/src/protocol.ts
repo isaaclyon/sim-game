@@ -1,6 +1,7 @@
 // Messages between the main thread and the sim worker. The worker owns the sim; the main
 // thread only sends commands and draws snapshots.
 
+import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
 import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
 import type { Building, BuildingMessage, Citizen, Plant, Station } from './protocol-inspect.ts';
@@ -22,6 +23,7 @@ import type { TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 import type { ZoningCommand, ZoningMessage } from './protocol-zoning.ts';
 
+export * from './protocol-council.ts';
 export * from './protocol-designs.ts';
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
@@ -40,6 +42,7 @@ export type ToWorker =
   | DesignCommand
   | HistoryCommand
   | LandCommand
+  | CouncilCommand
   | ParkingCommand
   | ServiceCommand
   | TownCommand
@@ -428,6 +431,7 @@ export type FromWorker =
   | HistoryMessage
   | LandMessage
   | OverlayMessage
+  | CouncilMessage
   | ParkingMessage
   | TownMessage
   | TransitMessage

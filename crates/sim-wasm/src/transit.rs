@@ -65,11 +65,6 @@ impl Sim {
         self.buf.clone()
     }
 
-    /// Sets what a ride costs on every line, by `Fare` code; false if refused.
-    pub fn set_fare(&mut self, fare: u8) -> bool {
-        Fare::from_u8(fare).is_some_and(|fare| self.apply(Command::SetFare { fare }))
-    }
-
     /// Dollars a ride, per `Fare` code.
     pub fn fare_prices() -> Vec<u32> {
         Fare::ALL.map(|f| f.dollars() as u32).to_vec()

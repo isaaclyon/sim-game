@@ -9,7 +9,7 @@ type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type CivicCommand =
   | Extract<ToWorker, { type: 'placeStation' | 'previewStation' | 'setFires' }>
   | Extract<ToWorker, { type: 'setUnits' }>
-  | Extract<TransitCommand, { type: 'placeStop' | 'previewStop' | 'setFare' }>
+  | Extract<TransitCommand, { type: 'placeStop' | 'previewStop' }>
   | ParkCommand
   | SchoolCommand;
 
@@ -55,7 +55,7 @@ export class CivicSender {
 
   /** Handles a fire, school or bus stop command; true if it changed the city. */
   command(s: Sim | undefined, msg: CivicCommand, ready: boolean): boolean {
-    if (msg.type === 'placeStop' || msg.type === 'previewStop' || msg.type === 'setFare')
+    if (msg.type === 'placeStop' || msg.type === 'previewStop')
       return this.transit.command(s, msg, ready);
     if (msg.type === 'placeCrosswalk') return ready && !!s?.place_crosswalk(msg.x, msg.y);
     if (msg.type === 'previewCrosswalk') {

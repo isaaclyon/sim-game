@@ -266,9 +266,13 @@ report a small bug than wait for a polished one.
   `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
   stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
   3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
-- Fares (trial, `docs/POLICY-SPEC.md`): `setFare` sets what a ride costs on every line (0 free, 1 standard, 2 high; `fare free|standard|high`
-  in command logs). `BusLine` carries `fare`, `fares` (dollars each) and `fareIncome`, stats carry `fares` (both estimates from
-  yesterday's riders; riders pay on boarding), `citizen` carries `pricedOut`. Not saved yet: a loaded town rides free.
+- Council (ADR 0098): `enact` sets a policy (`Policy`: 0 bus fares, 1 parking fees, 2 required parking) to a level 0 to 2
+  (`enact fares|parking-fees|required-parking <level>` in command logs); refused while its last decision stands, with none left this
+  session, or before its era. `council` answers with what is left, days, today's facts and `policies` (`level` null = a mix from
+  before), when it changes, at most once a real second, at once on start, edits and pause. `World::empty` starts at the $8 fare,
+  generated streets free. `SetParkingPolicy` sets parking by hand for command logs and tests only.
+  `BusLine` carries `fare`, `fares` (dollars each) and `fareIncome`, stats carry `fares` (both estimates from
+  yesterday's riders; riders pay on boarding), `citizen` carries `pricedOut`.
 - Busy sidewalks (ADR 0096): `sidewalks` carries `segments`, `[ax, ay, bx, by, class, road, left, right]` per
   rendered segment of each road with people on its sidewalks (`SIDEWALK_STRIDE`, `CROWD_STRIDE`): how much slower they
   walk for the crowd, 0 = not at all to 1 = the slowest, -1 = nobody there. Sent with `traffic`. Read-only, not saved.
