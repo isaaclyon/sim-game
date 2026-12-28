@@ -182,13 +182,17 @@ export class Renderer {
 
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
-  /** Only new IDs rise, never a city's first snapshot. */
   setBuildings(message: BuildingMessage, rise: boolean) {
-    const { data, ids, looks, paintOnly } = message;
+    const layout = message.paintOnly ? this.buildings.layout : message;
+    if (!layout) return;
+    const { data, ids } = layout;
     const from = rise && !reducedMotion() ? seconds() : null;
-    const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
-    this.buildings.update(data, ids, from, shown);
-    if (!paintOnly) this.smoke.update(data, ids, from);
+    const shown = import.meta.env.DEV ? study(data, ids, message.looks) : message.looks;
+    if (message.paintOnly) this.buildings.setLooks(shown, from);
+    else {
+      this.buildings.update(data, ids, from, shown);
+      this.smoke.update(data, ids, from);
+    }
     this.lotScenery.setBuildings(data, shown, from !== null, ids);
   }
 

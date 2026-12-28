@@ -86,7 +86,11 @@ export class BuildingLayer {
   private readonly care = new Map<number, number>();
   private readonly changing = new Map<number, { from: number; to: number; start: number }>();
   private known = new Set<number>();
-  private last?: { data: Float32Array; ids: Uint32Array; looks: Int8Array };
+  private last?: { data: Float32Array; ids: Uint32Array };
+
+  get layout() {
+    return this.last;
+  }
 
   private readonly material: THREE.Material;
   private readonly style?: Style;
@@ -168,23 +172,45 @@ export class BuildingLayer {
     now: number | null = null,
     looks: Int8Array = new Int8Array(ids.length),
   ) {
-    if (this.last?.looks !== looks) {
-      this.last = { data, ids, looks };
-      if (now === null) this.changing.clear();
-      for (let i = 0; i < ids.length; i++) {
-        const id = ids[i];
-        const from = this.care.get(id) ?? 0;
-        const to = looks[i];
-        if (now !== null && this.known.has(id) && this.changing.get(id)?.to !== to && from !== to)
-          this.changing.set(id, { from, to, start: now });
-        else if (this.changing.get(id)?.to !== to) {
-          this.changing.delete(id);
-          this.care.set(id, to);
-        }
+    this.last = { data, ids };
+    this.readLooks(ids, looks, now);
+    const present = new Set(ids);
+    // A new city can reuse a rising building's ID for a completely different site.
+    for (const [id, r] of this.rising) if (now === null || !present.has(id)) this.settle(id, r);
+    this.retile(data, ids, now);
+    for (const id of this.known)
+      if (!present.has(id)) {
+        this.changing.delete(id);
+        this.care.delete(id);
+      }
+    this.known = present;
+  }
+
+  /** The worker's paint-only snapshot is parallel to the last geometry, even during a rise. */
+  setLooks(looks: Int8Array, now: number | null) {
+    if (!this.last) return;
+    this.readLooks(this.last.ids, looks, now);
+    this.repaint();
+  }
+
+  private readLooks(ids: Uint32Array, looks: Int8Array, now: number | null) {
+    if (now === null) this.changing.clear();
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i];
+      const from = this.care.get(id) ?? 0;
+      const to = looks[i];
+      if (this.changing.get(id)?.to === to) continue;
+      if (now !== null && this.known.has(id) && from !== to)
+        this.changing.set(id, { from, to, start: now });
+      else {
+        this.changing.delete(id);
+        if (to === 0) this.care.delete(id);
+        else this.care.set(id, to);
       }
     }
-    const present = new Set(ids);
-    for (const [id, r] of this.rising) if (!present.has(id)) this.settle(id, r);
+  }
+
+  private retile(data: Float32Array, ids: Uint32Array, now: number | null) {
     const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
     const records = new Map<string, { offset: number; id: number }[]>();
     for (let o = 0, i = 0; o < data.length; o += 6 + 2 * data[o + 5], i++) {
@@ -250,12 +276,6 @@ export class BuildingLayer {
       this.tiles.set(key, next);
       this.draw(next, this.view?.level(extent, tile?.level) ?? 'near');
     }
-    for (const id of this.known)
-      if (!present.has(id)) {
-        this.changing.delete(id);
-        this.care.delete(id);
-      }
-    this.known = present;
     this.repaint();
   }
 
@@ -341,7 +361,7 @@ export class BuildingLayer {
         );
       color.data.needsUpdate = true;
     }
-    if (settled && this.last) this.update(this.last.data, this.last.ids, null, this.last.looks);
+    if (settled && this.last) this.retile(this.last.data, this.last.ids, null);
     return this.rising.size > 0;
   }
 

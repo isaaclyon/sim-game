@@ -61,6 +61,15 @@ test('a new factory smokes only once it has risen', () => {
   assert.equal(visible(10), true);
 });
 
+test('opening a city cannot leave smoke at the old factory with the same ID', () => {
+  const layer = new SmokeLayer();
+  layer.update(snapshot(record(5, 3, 0)), new Uint32Array([1]), 50);
+  layer.update(snapshot(record(5, 3, 230)), new Uint32Array([1]));
+  const stack = layer.stacks.get(1);
+  assert.ok(stack.x >= 230 && stack.x <= 260);
+  assert.equal(stack.from, 0);
+});
+
 test('large cities draw only the chimneys nearest the camera', () => {
   const records = Array.from({ length: MAX_STACKS + 50 }, (_, i) => record(5, 3, i * 40));
   const layer = new SmokeLayer();

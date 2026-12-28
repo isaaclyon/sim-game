@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { BuildingSender } from '../src/buildings-worker.ts';
 import { Sim } from '../src/pkg/sim_wasm.js';
 import { coalSpot, worker as makeWorker, pump } from './worker-harness.mjs';
 
@@ -81,6 +82,46 @@ test('industrial snapshots keep varied roofs and halls until repainting closes t
     'closed industry disappears while the original housing and shops remain',
   );
   s.free();
+});
+
+test('a repaint only transfers condition bytes, never ahead of a new layout', () => {
+  let version = 1;
+  let care = 0;
+  let reads = 0;
+  const sim = {
+    buildings_version: () => version,
+    care_version: () => care,
+    building_snapshot: () => {
+      reads++;
+      return new Float32Array(14);
+    },
+    building_ids: () => new Uint32Array([version]),
+    home_looks: () => new Int8Array([care]),
+  };
+  const sent = [];
+  const sender = new BuildingSender((msg, transfer) => {
+    sent.push(structuredClone(msg, { transfer }));
+    assert.ok(transfer.every((buffer) => buffer.byteLength === 0));
+  });
+  sender.send(sim, false, 0);
+  assert.deepEqual(sent[0].ids, new Uint32Array([1]));
+  care = 1;
+  sender.send(sim, false, 10);
+  assert.equal(sent.length, 1);
+  sender.send(sim, true, 20);
+  assert.deepEqual(sent[1], { type: 'buildings', paintOnly: true, looks: new Int8Array([1]) });
+  assert.equal(reads, 1, 'the worker never asked for unchanged geometry');
+  care = -1;
+  sender.send(sim, false, 200);
+  version++;
+  sender.send(sim, false, 270);
+  assert.deepEqual(sent[2].ids, new Uint32Array([2]));
+  assert.deepEqual(sent[2].looks, new Int8Array([-1]));
+  sender.send(sim, true, 280);
+  assert.equal(sent.length, 3);
+  sender.reset();
+  sender.send(sim, false, 281);
+  assert.equal(sent[3].paintOnly, false, 'the same versions in a new city need full geometry');
 });
 
 async function worker() {

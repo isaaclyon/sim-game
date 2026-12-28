@@ -55,11 +55,38 @@ export class LotLayer {
     animate = false,
     ids: Uint32Array = new Uint32Array(),
   ) {
-    this.ids = ids;
     this.animate = animate;
+    if (
+      animate &&
+      this.drawnRevision === this.clearance.revision &&
+      this.buildings === data &&
+      this.ids === ids
+    ) {
+      this.repaint(looks);
+    } else {
+      this.drawnRevision = -1;
+    }
+    this.ids = ids;
     this.looks = looks;
     this.buildings = data;
-    this.drawnRevision = -1;
+  }
+
+  /** Same sites, same packed order. Only the affected gardens need planting again.
+   * Keep the stable ID in each tile: snapshots can skip parks and unmatched lots. */
+  private repaint(looks: Int8Array) {
+    const changed = new Map<number, number>();
+    for (let i = 0; i < looks.length; i++)
+      if (looks[i] !== this.looks[i]) changed.set(this.ids[i] ?? i, looks[i]);
+    if (!changed.size) return;
+    for (const tile of this.tiles.values()) {
+      const data = tile.records;
+      for (let o = 0; o < data.length; o = nextSite(data, o)) {
+        const care = changed.get(data[o + 1]);
+        if (care === undefined) continue;
+        data[o] = care;
+        if (tile.level !== 'out') tile.pending = true;
+      }
+    }
   }
 
   /** Only the layout changes the garden: cars coming and going never rebuild a tile. */
@@ -243,15 +270,18 @@ export class LotLayer {
   }
 }
 
+function nextSite(data: Float32Array | number[], start: number) {
+  const lot = start + 9 + 2 * data[start + 8];
+  return lot + 1 + 2 * data[lot];
+}
+
 /** Does the tile still have exactly the same buildings and lots? Skip just the care byte
  * before each pair. Geometry changes must never leave a ghost beside a new road. */
 function onlyGardens(before: Float32Array, after: number[]) {
   if (before.length !== after.length) return false;
   for (let o = 0; o < after.length; ) {
-    o++;
-    const lot = o + 8 + 2 * after[o + 7];
-    const end = lot + 1 + 2 * after[lot];
-    for (; o < end; o++) if (before[o] !== after[o]) return false;
+    const end = nextSite(after, o);
+    for (o++; o < end; o++) if (before[o] !== after[o]) return false;
   }
   return true;
 }

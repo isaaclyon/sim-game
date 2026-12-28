@@ -1,5 +1,6 @@
 // Runs the WASM sim on a fixed-timestep clock, off the main thread.
 
+import { BuildingSender } from './buildings-worker';
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
@@ -25,11 +26,7 @@ let tickMs = 100;
 let speed = 1;
 let backlogMs = 0;
 let last = performance.now();
-let buildingsVersion = -1;
-let careVersion = -1;
-let buildingsSentAt = -Infinity;
 let inspected: Inspected | null = null;
-const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
 const FRAME_INTERVAL_MS = 1000 / 60;
 let frameSentAt = -Infinity;
 let frameDue = false;
@@ -41,23 +38,7 @@ function post(msg: FromWorker, transfer: Transferable[] = []) {
   self.postMessage(msg, { transfer });
 }
 
-function sendBuildingsIfChanged(s: Sim, force = false) {
-  const version = s.buildings_version();
-  const care = s.care_version();
-  const paintOnly = version === buildingsVersion;
-  if (paintOnly && care === careVersion) return;
-
-  const now = performance.now();
-  if (!force && now - buildingsSentAt < BUILDING_SNAPSHOT_INTERVAL_MS) return;
-  buildingsVersion = version;
-  buildingsSentAt = now;
-  const data = s.building_snapshot();
-  const ids = s.building_ids();
-  careVersion = care;
-  const looks = s.home_looks();
-  post({ type: 'buildings', data, ids, looks, paintOnly }, [data.buffer, ids.buffer, looks.buffer]);
-}
-
+const buildings = new BuildingSender(post);
 const land = new LandSender(post);
 const fire = new CivicSender(post);
 const power = new PowerSender(post);
@@ -73,7 +54,7 @@ function sendEdits(s: Sim) {
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
   zoning.sendIfChanged(s, true);
-  sendBuildingsIfChanged(s, true);
+  buildings.send(s, true);
   power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
   overlays.send(s, true);
@@ -87,10 +68,9 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  buildingsVersion = -1;
   spareAgents.length = agentBufferBytes = 0;
+  buildings.reset();
   zoning.reset();
-  buildingsSentAt = -Infinity;
   land.reset();
   fire.reset();
   power.reset();
@@ -194,7 +174,7 @@ function step() {
       frameDue = true;
       land.sendIfChanged(sim);
       zoning.sendIfChanged(sim);
-      sendBuildingsIfChanged(sim);
+      buildings.send(sim);
       power.sendIfChanged(sim);
       water.sendIfChanged(sim);
       fire.sendIfChanged(sim);
@@ -253,7 +233,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       speed = msg.speed;
       if (speed === 0 && sim) {
         zoning.sendIfChanged(sim, true);
-        sendBuildingsIfChanged(sim, true);
+        buildings.send(sim, true);
         power.sendIfChanged(sim, true);
         water.sendIfChanged(sim, true);
         fire.sendIfChanged(sim, true);
