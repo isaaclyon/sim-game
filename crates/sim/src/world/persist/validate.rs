@@ -5,8 +5,6 @@ use std::cmp::Reverse;
 
 use crate::agents::AgentState;
 use crate::check::{Check, below, ensure, finite, lens};
-use crate::road::{LaneId, MAX_TRACKS};
-use crate::traffic::Track;
 use crate::world::World;
 use crate::zone::Zone;
 
@@ -129,23 +127,19 @@ impl World {
         }
         // Drivers and lane queues match one to one.
         let mut queued = vec![false; n];
-        for index in 0..MAX_TRACKS as u8 {
-            for lane in 0..self.traffic.queues.len() as LaneId {
-                let track = Track::new(lane, index);
-                let queue = self.traffic.queue(track);
+        for (track, queue) in self.traffic.occupied() {
+            ensure(
+                track.index == 0 || track.index < self.roads.side(track.lane).queues(),
+                "inner tracks",
+            )?;
+            for &agent in queue {
+                let i = agent as usize;
+                let here = a.track(agent) == track;
                 ensure(
-                    index == 0 || queue.is_empty() || index < self.roads.side(lane).queues(),
-                    "inner tracks",
+                    !queued[i] && a.state[i] == AgentState::Driving && here,
+                    "lane queue drivers",
                 )?;
-                for &agent in queue {
-                    let i = agent as usize;
-                    let here = a.track(agent) == track;
-                    ensure(
-                        !queued[i] && a.state[i] == AgentState::Driving && here,
-                        "lane queue drivers",
-                    )?;
-                    queued[i] = true;
-                }
+                queued[i] = true;
             }
         }
         ensure(

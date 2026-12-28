@@ -76,9 +76,8 @@ fn bulldoze_parks_affected_routes_and_updates_signals_while_paused() {
         assert!(
             world
                 .traffic
-                .queues
-                .iter()
-                .all(|q| !q.contains(&(a as AgentId)))
+                .occupied()
+                .all(|(_, q)| !q.contains(&(a as AgentId)))
         );
     }
     assert!(world.entering.is_empty());
@@ -298,9 +297,8 @@ fn splitting_a_road_removes_cars_that_use_it() {
     assert!(
         world
             .traffic
-            .queues
-            .iter()
-            .all(|q| !q.contains(&(on_west as AgentId)))
+            .occupied()
+            .all(|(_, q)| !q.contains(&(on_west as AgentId)))
     );
     for _ in 0..600 {
         world.tick();

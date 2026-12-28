@@ -18,11 +18,7 @@ impl Traffic {
 
     /// Whether every queue is on a track or turn lane there is.
     pub(crate) fn fits(&self, net: &RoadNetwork) -> bool {
-        self.more.iter().enumerate().all(|(k, queues)| {
-            queues.iter().enumerate().all(|(lane, q)| {
-                q.is_empty() || Self::there(net, Track::new(lane as LaneId, k as u8 + 1))
-            })
-        })
+        self.occupied().all(|(track, _)| Self::there(net, track))
     }
 
     /// Moves cars off tracks that a class change took away (ADR 0048), onto the innermost one
@@ -31,28 +27,25 @@ impl Traffic {
     /// space.
     pub fn merge_lost_tracks(&mut self, net: &RoadNetwork, agents: &mut Agents) {
         let mut lost = Vec::new();
-        for (k, queues) in self.more.iter().enumerate() {
-            for (lane, queue) in queues.iter().enumerate() {
-                let track = Track::new(lane as LaneId, k as u8 + 1);
-                if track.index < net.tracks(track.lane) || queue.is_empty() {
-                    continue;
-                }
-                // A turn lane may begin elsewhere now, or be on the other side.
-                let from = net.bay_from(track.lane);
-                let [left, _] = net.bays(track.lane);
-                let hand = if left == Some(track.index) {
-                    Turn::Left
-                } else {
-                    Turn::Right
-                };
-                let there = |&a: &AgentId| {
-                    agents.pos[a as usize] >= from
-                        && (agents.cleared[a as usize]
-                            || turn(net, agents, track.lane, a) == Some(hand))
-                };
-                if !Self::there(net, track) || !queue.iter().all(there) {
-                    lost.push(track);
-                }
+        for (track, queue) in self.occupied() {
+            if track.index < net.tracks(track.lane) {
+                continue;
+            }
+            // A turn lane may begin elsewhere now, or be on the other side.
+            let from = net.bay_from(track.lane);
+            let [left, _] = net.bays(track.lane);
+            let hand = if left == Some(track.index) {
+                Turn::Left
+            } else {
+                Turn::Right
+            };
+            let there = |&a: &AgentId| {
+                agents.pos[a as usize] >= from
+                    && (agents.cleared[a as usize]
+                        || turn(net, agents, track.lane, a) == Some(hand))
+            };
+            if !Self::there(net, track) || !queue.iter().all(there) {
+                lost.push(track);
             }
         }
         for track in lost {

@@ -2,6 +2,7 @@
 //! the world itself is laid out as in earlier versions.
 
 use serde::{Deserialize, Serialize};
+use std::collections::VecDeque;
 
 use crate::agents::{AgentId, AgentState};
 use crate::check::{Check, ensure};
@@ -10,9 +11,9 @@ use crate::traffic::Track;
 use crate::world::World;
 
 #[derive(Default, Serialize, Deserialize)]
-pub(super) struct Tracks {
-    /// Queues that hold cars, front first, by lane and track.
-    queues: Vec<(LaneId, u8, Vec<AgentId>)>,
+pub(super) struct Tracks<Q = Vec<AgentId>> {
+    /// Borrow the live queues on save. Both representations encode the same front-first sequence.
+    queues: Vec<(LaneId, u8, Q)>,
     /// Cars going onto one of these tracks next, and which.
     next: Vec<(AgentId, u8)>,
     /// Reservations that leave or enter one: node, index there, and the two tracks.
@@ -42,19 +43,15 @@ impl From<TwoTracks> for Tracks {
 }
 
 impl World {
-    pub(super) fn tracks(&self) -> Tracks {
+    pub(super) fn tracks(&self) -> Tracks<&VecDeque<AgentId>> {
         let a = &self.agents;
-        let mut queues = Vec::new();
-        for lane in 0..self.traffic.queues.len() as LaneId {
-            for index in 1..MAX_TRACKS as u8 {
-                let queue = self.traffic.queue(Track::new(lane, index));
-                if !queue.is_empty() {
-                    queues.push((lane, index, queue.iter().copied().collect()));
-                }
-            }
-        }
         Tracks {
-            queues,
+            queues: self
+                .traffic
+                .occupied()
+                .filter(|(track, _)| track.index > 0)
+                .map(|(track, queue)| (track.lane, track.index, queue))
+                .collect(),
             next: (0..a.len())
                 .filter(|&i| a.state[i] == AgentState::Driving && a.next_track[i] > 0)
                 .map(|i| (i as AgentId, a.next_track[i]))
@@ -66,7 +63,7 @@ impl World {
     /// Puts `tracks` back into a decoded world, before `validate`. The default puts every car
     /// on its kerb track, as saves before version 16 had them.
     pub(super) fn restore_tracks(&mut self, tracks: Tracks) -> Check {
-        self.traffic.ensure_lanes(self.traffic.queues.len());
+        self.traffic.ensure_lanes(self.traffic.lane_count());
         let n = self.agents.len();
         self.agents.on_track = vec![0; n];
         self.agents.next_track = vec![0; n];
@@ -76,14 +73,14 @@ impl World {
         self.agents.inner = vec![false; n];
         let inner = |index: u8| (1..MAX_TRACKS as u8).contains(&index);
         for (lane, index, cars) in tracks.queues {
-            let known = (lane as usize) < self.traffic.queues.len() && inner(index);
+            let known = (lane as usize) < self.traffic.lane_count() && inner(index);
             ensure(known, "inner tracks")?;
             let queue = self.traffic.queue_mut(Track::new(lane, index));
             ensure(queue.is_empty(), "inner tracks")?;
-            for car in cars {
+            for &car in &cars {
                 *(self.agents.on_track.get_mut(car as usize)).ok_or("inner track cars")? = index;
-                queue.push_back(car);
             }
+            *queue = cars.into();
         }
         for (car, index) in tracks.next {
             ensure(inner(index), "inner track cars")?;

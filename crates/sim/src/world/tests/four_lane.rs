@@ -158,7 +158,9 @@ fn saves_keep_cars_on_their_tracks_and_carry_on_the_same() {
     for _ in 0..20 {
         run(&mut world, 2.3);
         crossing_saved |= !world.junctions.inner_crossings().is_empty();
-        let mut copy = World::load(&world.save().unwrap()).unwrap();
+        let bytes = world.save().unwrap();
+        let mut copy = World::load(&bytes).unwrap();
+        assert_eq!(copy.save().unwrap(), bytes);
         assert_eq!(copy.state_hash(), world.state_hash());
         run(&mut copy, 2.3);
         run(&mut world, 2.3);
