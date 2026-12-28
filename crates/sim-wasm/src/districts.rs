@@ -32,9 +32,18 @@ impl Sim {
         out
     }
 
-    /// `enact` for one district.
-    pub fn enact_in(&mut self, district: u8, policy: u8, level: u8, until: u32) -> bool {
+    /// `enact` for one district, numbered as it was at `version`: a number is used again once its
+    /// district is gone.
+    pub fn enact_in(
+        &mut self,
+        district: u8,
+        policy: u8,
+        level: u8,
+        until: u32,
+        version: u32,
+    ) -> bool {
         self.world.term_ends_day() == until
+            && self.world.districts_version() == version
             && DistrictPolicy::from_u8(policy).is_some_and(|policy| {
                 self.apply(Command::EnactIn {
                     district,

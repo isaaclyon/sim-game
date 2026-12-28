@@ -37,6 +37,8 @@ export interface Council {
   /** By `Policy` code. */
   policies: PolicyState[];
   districts: DistrictState[];
+  /** Changes with the ground or rules of any district: a number may be used again. */
+  districtsVersion: number;
 }
 
 /** Decides that a policy is at a level from now until day `until`, the `termDay` on screen. Refused if

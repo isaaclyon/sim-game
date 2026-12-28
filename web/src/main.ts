@@ -309,8 +309,7 @@ canvas.addEventListener('pointerdown', (e) => {
   downY = e.clientY;
   moved = false;
   if (stops.active) stops.press(e.button, renderer.pick(e.clientX, e.clientY));
-  if (!tools.drag || e.button !== 0) return;
-  tools.drag.press(renderer.pick(e.clientX, e.clientY));
+  if (!tools.press(e.button, renderer.pick(e.clientX, e.clientY))) return;
   // Keep getting moves and the release even if the drag leaves the canvas.
   canvas.setPointerCapture(e.pointerId);
 });
@@ -318,11 +317,7 @@ canvas.addEventListener('pointerup', (e) => {
   // Treat it as a click only if the pointer barely moved, so panning still works.
   const still = Math.hypot(e.clientX - downX, e.clientY - downY) <= 4;
   moved ||= !still;
-  if (tools.drag) {
-    if (!tools.drag.release(renderer.pick(e.clientX, e.clientY), moved) && e.button === 2)
-      tools.use(null);
-    return;
-  }
+  if (tools.release(e.button, renderer.pick(e.clientX, e.clientY), moved)) return;
   if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));

@@ -4,12 +4,14 @@
 
 mod facts;
 
+use std::collections::BTreeSet;
+
 use serde::{Deserialize, Serialize};
 
 use super::World;
-use super::council::TERM_SESSIONS;
 use crate::geometry::Point;
 use crate::road::RoadId;
+use crate::zone::ZONE_CELL as CELL;
 
 pub use facts::{DistrictInfo, STREET_STRIDE};
 
@@ -175,10 +177,50 @@ impl World {
                 plan.cells.extend(cells);
             }
         }
+        if erase {
+            for &p in path {
+                self.take_stray(p, &mut plan);
+            }
+        }
         if plan.cells.is_empty() {
             return refuse(DistrictRefusal::Nothing);
         }
         plan
+    }
+
+    /// District ground outlives its block when a road round it goes, and then no block picks it. Adds
+    /// the piece of such ground at `p` to what `plan` takes out, outlined by its bounds.
+    fn take_stray(&self, p: Point, plan: &mut DistrictPlan) {
+        let id = self.district_at(p);
+        if id == 0 || self.district_held(id) {
+            return;
+        }
+        // A drag may cross the same piece at several points.
+        let mut seen: BTreeSet<u32> = plan.cells.iter().copied().collect();
+        let first = plan.cells.len();
+        let mut bounds = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+        let mut next: Vec<u32> = self.zones.index_at(p).into_iter().collect();
+        while let Some(c) = next.pop() {
+            let (x, y) = self.zones.centre(c);
+            let stray = self.districts.at(c) == id && self.blocks.at((x, y)).is_none();
+            if !stray || !seen.insert(c) {
+                continue;
+            }
+            plan.cells.push(c);
+            let r = CELL / 2.0;
+            bounds = [
+                bounds[0].min(x - r),
+                bounds[1].min(y - r),
+                bounds[2].max(x + r),
+                bounds[3].max(y + r),
+            ];
+            let beside = [(-CELL, 0.0), (CELL, 0.0), (0.0, -CELL), (0.0, CELL)];
+            next.extend((beside.iter()).filter_map(|d| self.zones.index_at((x + d.0, y + d.1))));
+        }
+        if plan.cells.len() > first {
+            let [x0, y0, x1, y1] = bounds;
+            (plan.outlines).push(vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);
+        }
     }
 
     /// `Command::DrawDistrict`. False if it changed nothing.
@@ -274,16 +316,20 @@ impl World {
         self.roads.set_calm(calm);
     }
 
-    /// Whether loaded districts could have come about by now.
+    /// The first session something may be decided again, for everything decided for a district.
+    pub(super) fn district_terms(&self) -> impl Iterator<Item = u32> {
+        (self.districts.rules.iter()).flat_map(|r| r.free_from.iter().copied())
+    }
+
+    /// Whether loaded districts could have come about by now. `council_is_sound` checks their terms.
     pub(super) fn districts_are_sound(&self) -> bool {
         let d = &self.districts;
-        let latest = self.session() + TERM_SESSIONS;
         (d.cells.is_empty() || d.cells.len() == self.zones.cells.len())
             && d.cells.iter().all(|&c| usize::from(c) <= MOST_DISTRICTS)
             && d.rules.len() <= MOST_DISTRICTS
             && d.rules.iter().enumerate().all(|(i, r)| {
                 r.free_from.len() <= DistrictPolicy::ALL.len()
-                    && r.free_from.iter().all(|&s| s <= latest)
+                    && (!r.calm || r.free_from.first().is_some_and(|&s| s != 0))
                     && (*r == Rules::default() || d.exists(i as u8 + 1))
             })
     }

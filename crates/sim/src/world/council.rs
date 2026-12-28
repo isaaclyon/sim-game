@@ -122,10 +122,13 @@ impl World {
     /// that stands for longer than a term, and no more of them than are allowed.
     pub(super) fn council_is_sound(&self) -> bool {
         let (c, now) = (&self.council, self.session());
+        let latest = c.session.saturating_add(TERM_SESSIONS);
+        let terms = || c.free_from.iter().copied().chain(self.district_terms());
         c.session <= now
             && c.used <= self.decisions()
             && c.free_from.len() <= Policy::ALL.len()
-            && (c.free_from.iter()).all(|&s| s <= c.session + TERM_SESSIONS)
+            && terms().all(|s| s <= latest)
+            && terms().filter(|&s| s == latest).count() <= c.used as usize
     }
 
     /// Decisions a session allows: more with every era.

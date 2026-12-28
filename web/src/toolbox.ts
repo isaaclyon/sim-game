@@ -4,6 +4,7 @@
 // handling and sim commands. Picking a power, water, fire station or bus tool shows that service's
 // view until it is put away. Tools the city's era has not unlocked are refused with a hint
 // (ADR 0059).
+import type { Vector3 } from 'three';
 import { DistrictTool, type DragTool } from './district-tool';
 import { FireTools } from './fire-tools';
 import { ParkingTools } from './parking-tools';
@@ -39,6 +40,8 @@ export class Toolbox {
   readonly stops: StopTools;
   readonly parking: ParkingTools;
   readonly districts: DistrictTool;
+  /** The drag tool the button is down with. */
+  private held: DragTool | null = null;
   /** The road shape the road items start with: the last one picked. */
   private shape: RoadMode = 'straight';
   private readonly renderer: Renderer;
@@ -195,6 +198,23 @@ export class Toolbox {
     this.views.forTool(this.fire.active ? 'fire' : this.stops.active ? 'buses' : supply);
     this.renderer.renderer.domElement.style.cursor = tool ? 'crosshair' : '';
     this.changed();
+  }
+
+  /** A button went down over the ground. Returns whether a drag began. */
+  press(button: number, point: Vector3 | null): boolean {
+    this.held = button === 0 ? this.drag : null;
+    this.held?.press(point);
+    return this.held !== null;
+  }
+
+  /** The button came up. Returns whether that was for a drag tool: the one in use, or the one it went
+   * down with, so that a tool picked mid-drag does not take the release for a click. */
+  release(button: number, end: Vector3 | null, moved: boolean): boolean {
+    const { held, drag } = this;
+    this.held = null;
+    if (!drag) return held !== null;
+    if (!drag.release(end, moved) && button === 2) this.use(null);
+    return true;
   }
 
   /** Another city: everything away, and what it was asked is no longer awaited. */

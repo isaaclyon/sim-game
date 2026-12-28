@@ -17,7 +17,10 @@ const STRIDE = 9;
 /** Carries out what the council decided or the mayor drew. Returns whether anything changed. */
 export function decide(s: Sim, msg: Exclude<CouncilCommand, Preview>): boolean {
   if (msg.type === 'enact') return s.enact(msg.policy, msg.level, msg.until);
-  if (msg.type === 'enactIn') return s.enact_in(msg.district, msg.policy, msg.level, msg.until);
+  if (msg.type === 'enactIn') {
+    const { district, policy, level, until, version } = msg;
+    return s.enact_in(district, policy, level, until, version);
+  }
   return s.draw_district(new Float32Array(msg.path), msg.erase);
 }
 
@@ -55,13 +58,11 @@ export function readDistricts(s: Sim, data: Float32Array): DistrictState[] {
 }
 
 /** What the map shows of the districts, which changes with them and, once there are any, the roads. */
-export function districtKey(s: Sim): string {
-  const any = s.districts().length > 0;
-  return any ? `${s.districts_version()}/${s.roads_version()}` : 'none';
+export function districtKey(s: Sim, data: Float32Array): string {
+  return data.length > 0 ? `${s.districts_version()}/${s.roads_version()}` : 'none';
 }
 
-export function districtMap(s: Sim): DistrictMap {
-  const data = s.districts();
+export function districtMap(s: Sim, data: Float32Array): DistrictMap {
   const names: DistrictMap['names'] = [];
   for (let i = 0; i < data.length; i += STRIDE) {
     const [id, x, y, calm] = data.subarray(i, i + STRIDE);

@@ -30,9 +30,12 @@ test('a district is drawn, made calm and then keeps its borders', async () => {
   const [d] = before.districts;
   assert.deepEqual([d.id, d.name, d.calm, d.heldUntil], [1, map.names[0].name, false, null]);
   assert.ok(d.streets > 0);
-  const enact = { type: 'enactIn', district: 1, policy: 0, level: 1 };
+  const version = before.districtsVersion;
+  const enact = { type: 'enactIn', district: 1, policy: 0, level: 1, version };
   await w.send({ ...enact, until: before.termDay + 2 });
   assert.equal(last(w, 'council').council.districts[0].calm, false, 'the day moved on');
+  await w.send({ ...enact, until: before.termDay, version: version - 1 });
+  assert.equal(last(w, 'council').council.districts[0].calm, false, 'its number may be another’s');
   await w.send({ ...enact, until: before.termDay });
   const after = last(w, 'council').council;
   assert.equal(after.left, before.left - 1);
@@ -50,6 +53,7 @@ const council = (districts, over = {}) => ({
     ...{ parked: 0, paying: 0, workStalls: 0, drivers: 0 },
     policies: [0, 1, 2].map(() => ({ level: 0, heldUntil: null, unlocked: true })),
     districts,
+    districtsVersion: 4,
     ...over,
   },
 });
@@ -77,11 +81,26 @@ test('a district has a card, from which its streets are made calm', async () => 
   press('Decide on calm streets until day 5');
   assert.deepEqual(
     { ...last(t, 'enactIn') },
-    { type: 'enactIn', district: 2, policy: 0, level: 1, until: 5 },
+    { type: 'enactIn', district: 2, policy: 0, level: 1, until: 5, version: 4 },
   );
   t.reply(council([{ ...calm, ...figures, streets: 0 }]));
   assert.equal(cards()[0], card, 'the same card, so a choice in hand stays');
   assert.ok(text().some((s) => s.startsWith('No street lies inside it yet')));
   t.reply(council([]));
   assert.equal(cards().length, 0);
+});
+
+test('a tool picked during a drag does not take its release for a click', async () => {
+  const t = await tools();
+  t.pressId('category-zones');
+  t.build('district');
+  t.down(10, 20);
+  t.key('b');
+  t.up(10, 20);
+  assert.ok(!t.messages.some((m) => m.type === 'deleteRoad' || m.type === 'drawDistrict'));
+  t.click(10, 20);
+  assert.ok(
+    t.messages.some((m) => m.type === 'deleteRoad'),
+    'the next click is its own',
+  );
 });

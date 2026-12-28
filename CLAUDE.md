@@ -278,7 +278,7 @@ report a small bug than wait for a polished one.
   borders, 3 too many), `district`, `isNew` and `outlines` `[n, x0, y0, …]` per block. `districts` carries `cells`, a district byte per zone
   cell (0 = none), the zones' `layout`, `streets` `[ax, ay, bx, by, calm]` per segment of the streets inside, and `names` with where to
   write them; sent when a district or the roads change. `enactIn` decides one `DistrictPolicy` (0 calm streets) for a district, with
-  `until` as `enact` (`enact-in 1 calm-streets 1` in command logs); `council.districts` has each one's facts. Ask `roads.is_calm`, never the class, for a road's speed.
+  `until` as `enact` and `version`, the `districtsVersion` on screen (`enact-in 1 calm-streets 1` in command logs); `council.districts` has each one's facts. Ask `roads.is_calm`, never the class, for a road's speed.
 - Parking (ADR 0097): `parking` carries `garages`, `[kind, x, y, half_size, front_x, front_y, stalls, used]`
   per public lot (0) or garage (1); `curbs`, `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight
   piece of each kerb with parking (`CURB_STRIDE`), at the parking strip; `curbCars`, `[x, y, heading, seed]` per car

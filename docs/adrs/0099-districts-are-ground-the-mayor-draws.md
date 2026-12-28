@@ -18,7 +18,8 @@ district kept as a list of either would lose pieces with every edit. Calm street
   outside, so whoever a rule sends away has a way round. This is worked out from the cells and never saved.
 - **Decisions** use `Command::EnactIn { district, policy, level }`: the same session, count and term as the town's.
   `DistrictPolicy` is append-only. While a decision for a district holds, its borders cannot change. A district without ground
-  is gone, and its number may be used again. Undo does not touch districts.
+  is gone, and its number may be used again, so the page sends the `districtsVersion` it saw with a decision. Ground whose block
+  is gone, as after a road round it was bulldozed, stays in the district and is erased piece by piece. Undo does not touch districts.
 - **Calm streets** set 30 km/h on every street inside but main roads. Routes, trip times, buses and fire trucks follow from the
   lower speed. Right of way at junctions stays with the road's class. A car at 30 makes 0.6 of the noise of one at 50; without
   that, slower cars would raise noise, as they stay longer.

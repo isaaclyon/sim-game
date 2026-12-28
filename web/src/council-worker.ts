@@ -4,7 +4,7 @@ import { readDistricts } from './district-worker';
 import type { Sim } from './pkg/sim_wasm';
 import type { Council, PolicyState } from './protocol';
 
-function readCouncil(data: Int32Array, districts: Council['districts']): Council {
+function readCouncil(data: Int32Array): Omit<Council, 'districts' | 'districtsVersion'> {
   const [left, decisions, nextDay, termDay, riders, busCost, fares, parked, paying] = data;
   const [workStalls, drivers] = data.subarray(9);
   const policies: PolicyState[] = [];
@@ -29,14 +29,20 @@ function readCouncil(data: Int32Array, districts: Council['districts']): Council
     workStalls,
     drivers,
     policies,
-    districts,
   };
 }
 
-/** The council if it changed since `sent`, with the key to remember it by. */
-export function changedCouncil(s: Sim, sent: string | null) {
+/** The council if it changed since `sent`, with the key to remember it by. `districts` is the sim's
+ * list, which walks the town and so is read once for all who want it. */
+export function changedCouncil(s: Sim, districts: Float32Array, sent: string | null) {
   const data = s.council();
-  const districts = s.districts();
-  const key = `${data.join()}/${districts.join()}`;
-  return key === sent ? null : { key, council: readCouncil(data, readDistricts(s, districts)) };
+  const districtsVersion = s.districts_version();
+  const key = `${data.join()}/${districts.join()}/${districtsVersion}`;
+  if (key === sent) return null;
+  const council: Council = {
+    ...readCouncil(data),
+    districts: readDistricts(s, districts),
+    districtsVersion,
+  };
+  return { key, council };
 }

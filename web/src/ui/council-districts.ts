@@ -32,6 +32,7 @@ function facts(d: DistrictState): string {
 
 export class DistrictCards {
   readonly el: HTMLElement;
+  private version = 0;
   private readonly cards = new Map<number, PolicyCard>();
   private readonly list = h('div', {});
   private readonly none = h(
@@ -61,6 +62,7 @@ export class DistrictCards {
   }
 
   draw(c: Council) {
+    this.version = c.districtsVersion;
     this.none.hidden = c.districts.length > 0;
     for (const [id, card] of this.cards)
       if (!c.districts.some((d) => d.id === id)) {
@@ -72,6 +74,7 @@ export class DistrictCards {
       if (!card) {
         card = new PolicyCard({ title: d.name, icon: 'calm', choices: CALM }, (level, until) =>
           this.send({
+            version: this.version,
             type: 'enactIn',
             district: d.id,
             policy: DistrictPolicy.CalmStreets,

@@ -42,15 +42,23 @@ fn town_before_districts() {
     assert_eq!(w.stats().population, 1327);
     assert_eq!((w.fare(), w.decisions_left()), (Fare::Standard, 1));
     assert!(w.districts().is_empty());
-    let path = vec![(170.0, 50.0), (290.0, 170.0)];
+    let path = vec![(170.0, 50.0), (290.0, 50.0), (290.0, 170.0), (170.0, 170.0)];
     assert!(w.apply(Command::DrawDistrict { erase: false, path }));
     assert!(w.apply(Command::EnactIn {
         district: 1,
         policy: DistrictPolicy::CalmStreets,
         level: 1,
     }));
+    let streets = |w: &World| {
+        let mut out = Vec::new();
+        w.write_district_streets(&mut out);
+        out
+    };
+    let calm = streets(&w);
+    assert!(!calm.is_empty() && calm.chunks(5).all(|s| s[4] == 1.0));
     advance(&mut w, 20);
     let copy = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(streets(&copy), calm);
     assert_eq!(copy.districts(), w.districts());
     assert_eq!(copy.state_hash(), w.state_hash());
 }

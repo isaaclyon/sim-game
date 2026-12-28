@@ -1,4 +1,5 @@
 //! Full-state saves (ADR 0033): a loaded world matches the saved one and evolves identically.
+mod policy;
 mod rejects;
 
 use sim::road::{Layout, RoadClass};

@@ -192,4 +192,45 @@ fn districts_are_saved_and_impossible_ones_refused() {
     assert!(bad(|d| d.cells.truncate(9)), "half a map");
     assert!(bad(|d| d.rules[0].free_from[0] = 99), "held for ever");
     assert!(bad(|d| d.cells.fill(0)), "rules without ground");
+    assert!(bad(|d| d.rules[0].free_from.clear()), "calm by nobody");
+    assert!(bad(|d| d.rules[0].free_from.push(0)), "a rule unknown");
+    assert!(
+        bad(|d| {
+            d.cells[0] = 2;
+            d.rules.push(d.rules[0].clone());
+        }),
+        "two decided with one decision"
+    );
+}
+
+#[test]
+fn ground_left_without_a_block_can_still_be_taken_out() {
+    let mut w = town();
+    let (a, b) = (block(&w, 0, 0), block(&w, 1, 0));
+    assert!(draw(&mut w, &[a, b], false));
+    assert!(w.apply(Command::DeleteRoad { x: 0.0, y: a.1 }));
+    assert!(w.blocks.at(a).is_none(), "its block is open now");
+    let plan = w.plan_district(&[a], true);
+    assert_eq!(
+        (plan.refusal, plan.outlines.len()),
+        (DistrictRefusal::None, 1)
+    );
+    // Not while a decision holds the borders.
+    assert!(calm(&mut w, 1, true));
+    assert!(!draw(&mut w, &[a], true));
+    go_to(&mut w, 5);
+    assert!(draw(&mut w, &[a, a], true));
+    assert_eq!([w.district_at(a), w.district_at(b)], [0, 1]);
+}
+
+#[test]
+fn the_hash_tells_which_streets_are_calm() {
+    let mut w = town();
+    let inside = quarter(&mut w);
+    assert!(calm(&mut w, 1, true));
+    let hash = w.state_hash();
+    let mut calm = w.calm_roads();
+    calm[inside as usize] = false;
+    w.roads.set_calm(calm);
+    assert_ne!(w.state_hash(), hash);
 }

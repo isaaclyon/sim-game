@@ -24,13 +24,14 @@ export type DistrictCommand =
    * to a new one; `erase` takes them out of theirs. */
   | { type: 'drawDistrict'; path: number[]; erase: boolean }
   | { type: 'previewDistrict'; path: number[]; erase: boolean; revision: number }
-  /** `enact` for one district. */
+  /** `enact` for one district, by its number in the council message with that `districtsVersion`. */
   | {
       type: 'enactIn';
       district: number;
       policy: DistrictPolicy;
       level: number;
       until: number;
+      version: number;
     };
 
 /** Why a drag would change nothing. */

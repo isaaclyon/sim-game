@@ -41,15 +41,16 @@ export class TownSender {
     const now = performance.now();
     if (!force && now - this.sentAt < ADVICE_INTERVAL_MS) return;
     this.sentAt = now;
-    const council = changedCouncil(s, this.council);
+    const all = s.districts();
+    const council = changedCouncil(s, all, this.council);
     if (council) {
       this.council = council.key;
       this.post({ type: 'council', council: council.council });
     }
-    const districts = districtKey(s);
+    const districts = districtKey(s, all);
     if (districts !== this.districts) {
       this.districts = districts;
-      this.post(districtMap(s));
+      this.post(districtMap(s, all));
     }
     const data = s.advice();
     const key = data.join();

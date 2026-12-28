@@ -141,6 +141,8 @@ export class DistrictTool implements DragTool {
       this.refresh();
       return true;
     }
+    // What a drag may do changes with the blocks, and with the terms of decisions.
+    if (msg.type === 'roads' || msg.type === 'council') this.refresh();
     if (msg.type !== 'districtPreview') return false;
     this.inFlight = false;
     if (msg.revision === this.revision && this.mode && this.cursor) {
