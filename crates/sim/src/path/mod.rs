@@ -116,6 +116,8 @@ pub struct Pathfinder {
     stamp: Vec<u32>,
     generation: u32,
     open: BinaryHeap<Open>,
+    /// Shared scratch for tracing a route backwards before sizing the driver's copy.
+    reverse: Vec<LaneId>,
     /// Nodes expanded by the most recent search.
     pub last_expanded: u32,
     // `rejoin` only: the route position of each node on the old route, and suffix costs.
@@ -274,6 +276,20 @@ impl Pathfinder {
         self.search(&costs, &Start::at(from), to, f32::INFINITY, out)
     }
 
+    /// Trace the winning chain once. Let one search buffer grow geometrically, not a
+    /// quarter of a million agents' routes. A shorter trip reuses the space already there.
+    fn trace(&mut self, net: &RoadNetwork, from: NodeId, mut node: NodeId, out: &mut Vec<LaneId>) {
+        debug_assert!(out.is_empty());
+        self.reverse.clear();
+        while node != from {
+            let lane = self.via[node as usize];
+            self.reverse.push(lane);
+            node = net.lane_from[lane as usize];
+        }
+        out.reserve_exact(self.reverse.len());
+        out.extend(self.reverse.iter().rev().copied());
+    }
+
     /// A* from `from` to `to` that leaves nodes farther than `reach` from both ends only by
     /// main roads. Adds its expanded nodes to `last_expanded`.
     fn search(
@@ -330,13 +346,7 @@ impl Pathfinder {
                 break; // Every way there feels too long.
             }
             if node == to {
-                let mut cur = to;
-                while cur != from {
-                    let lane = self.via[cur as usize];
-                    out.push(lane);
-                    cur = net.lane_from[lane as usize];
-                }
-                out.reverse();
+                self.trace(net, from, to, out);
                 return true;
             }
             if g > self.g[node as usize] {
