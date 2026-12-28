@@ -30,6 +30,8 @@ const ACTIONS: Record<StepKind, string> = {
   tower: 'place water tower',
   crosswalk: 'place crosswalk',
   park: 'place public space',
+  parkingLot: 'place parking lot',
+  parkingGarage: 'place parking garage',
   station: 'place fire station',
   primary: 'place primary school',
   high: 'place high school',

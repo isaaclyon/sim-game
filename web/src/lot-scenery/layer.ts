@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { dropArraysOnUpload, MeshBuilder } from '../building-kit/mesh.ts';
 import { along, ccw, edge, type Pt } from '../building-kit/polygon.ts';
 import { compactMaterial } from '../lighting.ts';
-import { LOT_HEADER, Zone } from '../protocol.ts';
 import type { Level, SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { Dissolve, gardenMaterial, release } from './dissolve.ts';
@@ -41,7 +40,7 @@ export class LotLayer {
   private buildings: Float32Array = new Float32Array();
   private looks: Int8Array = new Int8Array();
   private ids: Uint32Array = new Uint32Array();
-  private driveways: Uint8Array = new Uint8Array();
+  private stalls: Uint8Array = new Uint8Array();
   private animate = false;
   private drawnRevision = -1;
 
@@ -54,21 +53,21 @@ export class LotLayer {
     looks: Int8Array = new Int8Array(),
     animate = false,
     ids: Uint32Array = new Uint32Array(),
+    stalls: Uint8Array = new Uint8Array(),
   ) {
-    this.animate = animate;
-    if (
-      animate &&
-      this.drawnRevision === this.clearance.revision &&
-      this.buildings === data &&
-      this.ids === ids
-    ) {
-      this.repaint(looks);
-    } else {
-      this.drawnRevision = -1;
-    }
+    this.stalls = stalls;
     this.ids = ids;
     this.looks = looks;
     this.buildings = data;
+    this.animate = animate;
+    this.drawnRevision = -1;
+  }
+
+  setLooks(looks: Int8Array, animate: boolean) {
+    this.animate = animate;
+    if (animate && this.drawnRevision === this.clearance.revision) this.repaint(looks);
+    else this.drawnRevision = -1;
+    this.looks = looks;
   }
 
   /** Same sites, same packed order. Only the affected gardens need planting again.
@@ -87,17 +86,6 @@ export class LotLayer {
         if (tile.level !== 'out') tile.pending = true;
       }
     }
-  }
-
-  /** Only the layout changes the garden: cars coming and going never rebuild a tile. */
-  setParking(lots: Float32Array, buildings: number) {
-    this.driveways = new Uint8Array(buildings);
-    for (let i = 0; i < lots.length; i += LOT_HEADER + 2 * lots[i + 8]) {
-      if (lots[i + 2] === Zone.ResidentialLow) {
-        this.driveways[lots[i + 1]] = Math.min(2, lots[i]);
-      }
-    }
-    this.drawnRevision = -1;
   }
 
   /** Coalesce roads, parks, lots and buildings from one worker edit before rebuilding. */
@@ -155,7 +143,7 @@ export class LotLayer {
       const key = `${Math.floor(rings[lot + 1] / TILE)},${Math.floor(rings[lot + 2] / TILE)}`;
       const list = sites.get(key) ?? [];
       const id = this.ids[b] ?? b;
-      list.push(this.looks[b] ?? 0, id, this.driveways[id] ?? 0);
+      list.push(this.looks[b] ?? 0, id, this.stalls[b] ?? 0);
       for (let i = o; i < o + 6 + 2 * data[o + 5]; i++) list.push(data[i]);
       for (let i = lot; i < lot + 1 + 2 * rings[lot]; i++) list.push(rings[i]);
       sites.set(key, list);
@@ -231,8 +219,8 @@ export class LotLayer {
       const stalls = list[o++];
       const [zone, height, roof, front, era] = list.subarray(o, o + 5);
       o += 5;
-      const building = { care, zone, height, roof, front, era, ring: outline() };
-      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id, stalls);
+      const building = { care, stalls, zone, height, roof, front, era, ring: outline() };
+      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id);
     }
     const group = tile.group;
     const below = ground.geometry();

@@ -33,8 +33,10 @@ export class BuildingSender {
     } else {
       const data = s.building_snapshot();
       const ids = s.building_ids();
-      this.post({ type: 'buildings', data, ids, looks, paintOnly }, [
+      const stalls = s.building_stalls();
+      this.post({ type: 'buildings', data, ids, looks, stalls, paintOnly }, [
         data.buffer,
+        stalls.buffer,
         ids.buffer,
         looks.buffer,
       ]);

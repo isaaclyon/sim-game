@@ -27,21 +27,21 @@ export interface ParkingStats {
 }
 
 export const GARAGE_STRIDE = 8;
-export const CURB_STRIDE = 9;
+export const CURB_STRIDE = 6;
 export const LOT_HEADER = 9;
-export const PARKED_STRIDE = 4;
+export const CURB_CAR_STRIDE = 4;
 
 /** Layout appears on reset and when changed. An absent section keeps the previous one;
  * an empty array clears it. Occupancy is indexed by stable IDs, not packed record order. */
 export interface ParkingSnapshot {
   /** [kind, x, y, half, frontX, frontY, stalls, garageId] per public site. */
   garages?: Float32Array;
-  /** [ax, ay, bx, by, roadId, offset0, offset1, stalls0, stalls1] per rendered segment. */
+  /** [ax, ay, bx, by, laneId, stalls] per piece of kerb, already at the parking strip. */
   curbs?: Float32Array;
   /** [stalls, buildingId, zone, frontX, frontY, normalX, normalY, width, n, x0, y0, …]. */
   lots?: Float32Array;
   /** Cars at the kerb: [x, y, heading, paintSeed] per model, once even on curves. */
-  parked: Float32Array;
+  curbCars: Float32Array;
   garageUse: Uint16Array;
   lotUse: Uint16Array;
   /** By lane (two per road); cruising pressure is by road. */

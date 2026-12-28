@@ -72,7 +72,7 @@ export class ParkingSender {
       curbUse: s.parking_curb_use(),
       pressure: s.parking_pressure(),
       lotUse: s.parking_lot_use(),
-      parked: s.parked_cars(),
+      curbCars: s.parking_curb_cars(),
     };
     if (sitesChanged) {
       snapshot.garages = s.parking_garages();

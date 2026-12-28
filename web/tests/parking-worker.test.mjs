@@ -2,7 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ParkingSender } from '../src/parking-worker.ts';
 import { Sim } from '../src/pkg/sim_wasm.js';
-import { CURB_STRIDE, GARAGE_STRIDE, LOT_HEADER, PARKED_STRIDE } from '../src/protocol-parking.ts';
+import {
+  CURB_CAR_STRIDE,
+  CURB_STRIDE,
+  GARAGE_STRIDE,
+  LOT_HEADER,
+} from '../src/protocol-parking.ts';
 
 test('parking sends layout on reset and edits, activity at most once a second, nothing when idle', () => {
   const sent = [];
@@ -15,7 +20,7 @@ test('parking sends layout on reset and edits, activity at most once a second, n
   assert.ok(sim.place_garage(0, 180, 140));
   sender.send(sim, true, 0);
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].curbs.length, CURB_STRIDE);
+  assert.equal(sent[0].curbs.length, 2 * CURB_STRIDE);
   assert.equal(sent[0].garages.length, GARAGE_STRIDE);
   assert.equal(sent[0].lots.length, 0);
   sim.tick(60);
@@ -42,7 +47,9 @@ test('parking sends layout on reset and edits, activity at most once a second, n
 
   assert.ok(sim.place_crosswalk(100, 120));
   sender.send(state, true, 2102);
-  assert.equal(sent.at(-1).curbs[7], 32, 'paused edit moves both kerbs');
+  const { curbs } = sent.at(-1);
+  assert.equal(curbs[5], 31, '46 m before and 146 m after the crossing');
+  assert.equal(curbs[5 + CURB_STRIDE], 31, 'paused edit moves both kerbs');
   assert.equal(sent.at(-1).lots, undefined);
   sender.reset();
   sender.send(sim, true, 2103);
@@ -67,7 +74,7 @@ test('real occupancy buffers use stable IDs after edits and agree with the HUD',
   const sum = (a) => a.reduce((n, x) => n + x, 0);
   assert.equal(sum(m.curbUse), m.stats.curbUsed);
   assert.equal(sum(m.lotUse), m.stats.offUsed);
-  assert.equal(m.parked.length, PARKED_STRIDE * m.stats.curbUsed);
+  assert.equal(m.curbCars.length, CURB_CAR_STRIDE * m.stats.curbUsed);
   let off = 0;
   for (let i = 0; i < m.lots.length; i += LOT_HEADER + 2 * m.lots[i + 8]) {
     off += m.lots[i];

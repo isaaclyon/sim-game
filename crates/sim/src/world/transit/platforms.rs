@@ -88,7 +88,7 @@ impl Transit {
     ) -> impl Iterator<Item = (LaneId, f32)> + 'a {
         self.at.iter().enumerate().filter_map(move |(i, &at)| {
             let at = at?;
-            if self.via[i] || self.platform_of(net, i as StopId).is_some() {
+            if !self.active[i] || self.via[i] || self.platform_of(net, i as StopId).is_some() {
                 return None;
             }
             Some((lane_beside(net, at, (self.fx[i], self.fy[i])), at.1))

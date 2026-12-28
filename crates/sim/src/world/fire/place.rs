@@ -94,13 +94,6 @@ impl World {
             .find(|&s| self.fire.footprint(s).contains((x, y), 0.0))
     }
 
-    /// Whether a station overlaps the footprint, so nothing else is placed there.
-    pub(in crate::world) fn station_overlaps(&self, at: Footprint) -> bool {
-        self.fire
-            .active_stations()
-            .any(|s| self.fire.footprint(s).overlaps(at))
-    }
-
     /// Whether a station stands on the lot, so nothing grows there.
     pub(in crate::world) fn station_blocks(&self, lot: crate::lot::LotId) -> bool {
         let ring = self.lots.outline(lot);

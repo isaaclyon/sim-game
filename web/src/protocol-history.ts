@@ -20,6 +20,8 @@ export type StepKind =
   | 'pump'
   | 'tower'
   | 'station'
+  | 'parkingLot'
+  | 'parkingGarage'
   | 'primary'
   | 'high'
   | 'crosswalk'

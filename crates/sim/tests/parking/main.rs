@@ -1,7 +1,7 @@
 //! Integration tests for parking supply, requirements, garages, park-and-walk and cruising (ADR 0097).
 use sim::rng::Rng;
 use sim::road::{Layout, RoadClass, RoadNetwork, StripKind};
-use sim::world::{GarageKind, ParkingPolicy};
+use sim::world::{GarageKind, ParkKind, ParkingPolicy, SchoolKind};
 use sim::{Command, Config, World, Zone};
 
 fn advance(w: &mut World, secs: u32) {
@@ -49,153 +49,7 @@ fn parking_strip_gives_curb_stalls_and_streets_have_defaults() {
     assert!(w.parking_stats().curb_stalls > 20);
 }
 
-fn street() -> World {
-    let mut w = World::empty(Config::default(), 10, 10);
-    assert!(w.apply(Command::UnlockAll));
-    assert!(w.apply(Command::BuildRoad {
-        ax: 40.0,
-        ay: 120.0,
-        bx: 260.0,
-        by: 120.0,
-        class: RoadClass::Street,
-    }));
-    // 220 m minus the two 8 m junction mouths: 34 stalls on each side.
-    assert_eq!(w.parking.curb_stalls, [[34, 34]]);
-    w
-}
-
-fn check_curbs(w: &World, expected: [u16; 2]) {
-    assert_eq!(w.parking.curb_stalls, [expected]);
-    let loaded = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(loaded.parking_stats(), w.parking_stats());
-    assert_eq!(loaded.parking.curb_stalls, w.parking.curb_stalls);
-    assert_eq!(loaded.state_hash(), w.state_hash());
-}
-
-#[test]
-fn removing_an_earlier_road_keeps_parking_on_the_last_live_id() {
-    let mut w = street();
-    assert!(w.apply(Command::BuildRoad {
-        ax: 40.0,
-        ay: 240.0,
-        bx: 260.0,
-        by: 240.0,
-        class: RoadClass::Street,
-    }));
-    assert!(w.apply(Command::DeleteRoad { x: 100.0, y: 120.0 }));
-    assert_eq!(w.roads.road_count(), 1);
-    assert_eq!(w.parking.curb_stalls, [[0, 0], [34, 34]]);
-    assert_eq!(w.parking_stats().curb_stalls, 68);
-    let mut curbs = Vec::new();
-    w.write_curb_parking_snapshot(&mut curbs);
-    assert_eq!(curbs.len(), sim::world::CURB_STRIDE);
-    assert_eq!(curbs[4], 1.0);
-    assert_eq!(&curbs[7..], [34., 34.]);
-    let loaded = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(loaded.parking_stats(), w.parking_stats());
-}
-
-#[test]
-fn parking_ribbons_follow_the_bend_instead_of_cutting_across_the_block() {
-    let mut w = World::empty(Config::default(), 10, 10);
-    assert!(w.apply(Command::UnlockAll));
-    assert!(w.apply(Command::BuildCurve {
-        ax: 0.0,
-        ay: 0.0,
-        cx: 100.0,
-        cy: 100.0,
-        bx: 200.0,
-        by: 0.0,
-        class: RoadClass::Street,
-        chain: false,
-    }));
-    let mut curbs = Vec::new();
-    w.write_curb_parking_snapshot(&mut curbs);
-    let samples = curbs.chunks_exact(sim::world::CURB_STRIDE);
-    assert!(samples.len() > 2);
-    assert!(samples.clone().any(|s| s[1] > 49.0));
-    for segment in samples {
-        assert!(
-            segment[0] > 0.0 && segment[2] < 200.0,
-            "stop short of the junction"
-        );
-    }
-    // A dozen cars on each side, not a dozen per chord.
-    w.parking.curb_used[0] = [12; 2];
-    let mut parked = Vec::new();
-    w.write_parked_cars(&mut parked);
-    let cars = parked.chunks_exact(sim::world::PARKED_STRIDE);
-    assert_eq!(cars.len(), 24);
-    for (i, car) in cars.enumerate() {
-        let lane = (i / 12) as u32;
-        let at = w.roads.mouth_before(lane) + (i % 12) as f32 * 6.0 + 3.0;
-        let offset = w.roads.side(lane).parking_m().unwrap();
-        let (x, y) = w.roads.lane_point(lane, at, offset);
-        assert_eq!(&car[..3], [x, y, w.roads.lane_heading(lane, at)]);
-    }
-}
-
-#[test]
-fn parked_car_models_stay_clear_of_stops_crossings_and_junctions() {
-    let mut w = street();
-    assert!(w.apply(Command::StartLoop {
-        line: 0,
-        x: 80.0,
-        y: 114.0
-    }));
-    assert!(w.apply(Command::PlaceCrosswalk { x: 160.0, y: 120.0 }));
-    w.parking.curb_used[0] = w.parking.curb_stalls[0];
-    let mut parked = Vec::new();
-    w.write_parked_cars(&mut parked);
-    let cars = parked.chunks_exact(sim::world::PARKED_STRIDE);
-    assert!(cars.len() >= 59);
-    let mut opposite = false;
-    for car in cars {
-        assert!((51.0..=249.0).contains(&car[0]));
-        assert!((car[0] - 160.0).abs() >= 7.0);
-        if (car[0] - 80.0).abs() < 10.0 {
-            assert!(car[1] > 120.0);
-            opposite = true;
-        }
-    }
-    assert!(opposite);
-}
-
-#[test]
-fn crossing_reserves_both_kerbs_while_paused_and_through_history() {
-    let mut w = street();
-    assert!(w.apply(Command::PlaceCrosswalk { x: 160.0, y: 120.0 }));
-    check_curbs(&w, [32, 32]);
-    assert!(w.apply(Command::Undo));
-    check_curbs(&w, [34, 34]);
-    assert!(w.apply(Command::Redo));
-    check_curbs(&w, [32, 32]);
-    assert!(w.apply(Command::DeleteRoad { x: 160.0, y: 120.0 }));
-    check_curbs(&w, [34, 34]);
-}
-
-#[test]
-fn bus_stops_reserve_only_the_kerb_they_stand_on_not_the_opposite_one() {
-    let mut w = street();
-    assert!(w.apply(Command::StartLoop {
-        line: 0,
-        x: 80.0,
-        y: 114.0
-    }));
-    check_curbs(&w, [31, 34]);
-    assert!(w.apply(Command::PlaceCrosswalk { x: 160.0, y: 120.0 }));
-    check_curbs(&w, [30, 32]);
-    assert!(w.apply(Command::PlaceStop {
-        line: 0,
-        x: 210.0,
-        y: 126.0
-    }));
-    check_curbs(&w, [30, 30]);
-    assert!(w.apply(Command::Undo));
-    check_curbs(&w, [30, 32]);
-    assert!(w.apply(Command::Redo));
-    check_curbs(&w, [30, 30]);
-}
+mod curbs;
 
 #[test]
 fn parking_requirements_shrink_footprints_and_add_off_street_stalls() {
@@ -304,6 +158,62 @@ fn garages_place_undo_redo_bulldoze_and_round_trip_save() {
     // Bulldoze surface lot.
     assert!(w.apply(Command::DeleteRoad { x: 100.0, y: 75.0 }));
     assert_eq!(w.parking_stats().garage_stalls, 180);
+}
+
+#[test]
+fn nothing_is_placed_or_grown_on_a_public_lot_or_garage() {
+    let mut w = World::new(
+        Config {
+            seed: 11,
+            ignore_demand: true,
+            ..Config::default()
+        },
+        RoadNetwork::generate_lattice(3, 2, 100.0),
+        Rng::new(11),
+    );
+    assert!(w.apply(Command::UnlockAll));
+    for (kind, x) in [(GarageKind::SurfaceLot, 50.0), (GarageKind::Garage, 150.0)] {
+        assert!(w.apply(Command::PlaceGarage { kind, x, y: 25.0 }));
+        let y = 25.0;
+        let over = [
+            Command::PlaceGarage { kind, x, y },
+            Command::PlacePark {
+                kind: ParkKind::Pocket,
+                x,
+                y,
+            },
+            Command::PlaceSchool {
+                kind: SchoolKind::Primary,
+                x,
+                y,
+            },
+            Command::PlaceStation { x, y },
+        ];
+        for command in over {
+            let label = format!("{command:?}");
+            assert!(!w.apply(command), "{label} went over the {kind:?}");
+        }
+    }
+    // Zoned over, the ground still grows nothing while buildings go up around it.
+    assert!(w.apply(Command::PaintZone {
+        ax: 0.0,
+        ay: 0.0,
+        bx: 200.0,
+        by: 100.0,
+        zone: Zone::ResidentialLow,
+    }));
+    advance(&mut w, 240);
+    let sites: Vec<_> = (w.parking.active_garages())
+        .map(|g| w.parking.garage_footprint(g))
+        .collect();
+    assert_eq!(sites.len(), 2);
+    let mut grown = 0;
+    for b in w.buildings.active_buildings() {
+        grown += 1;
+        let ring = w.buildings.footprint(b);
+        assert!(sites.iter().all(|s| !s.hits_ring(ring)), "{ring:?}");
+    }
+    assert!(grown > 5, "only {grown} buildings grew");
 }
 
 #[test]

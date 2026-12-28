@@ -102,9 +102,19 @@ impl Sim {
         self.world.parking.curb_cruise.clone()
     }
 
-    pub fn parked_cars(&self) -> Vec<f32> {
+    /// Per packed building, in building_ids order. This stays fixed for its lifetime.
+    pub fn building_stalls(&self) -> Vec<u8> {
+        let stalls = &self.world.parking.building_stalls;
+        self.world
+            .buildings
+            .active_buildings()
+            .map(|b| stalls.get(b as usize).map_or(0, |&n| n.min(255) as u8))
+            .collect()
+    }
+
+    pub fn parking_curb_cars(&self) -> Vec<f32> {
         let mut out = Vec::new();
-        self.world.write_parked_cars(&mut out);
+        self.world.write_curb_cars(&mut out);
         out
     }
 

@@ -95,7 +95,7 @@ pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, 
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parking::{
-    CURB_STRIDE, GARAGE_STRIDE, GarageKind, PARKED_STRIDE, Parking, ParkingPolicy, ParkingSpot,
+    CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot,
     ParkingStats,
 };
 pub use parks::{ParkKind, Parks};

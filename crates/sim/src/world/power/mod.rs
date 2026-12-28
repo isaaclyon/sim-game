@@ -119,22 +119,10 @@ impl World {
 
     /// Whether `at` is dry, on the map and clear of every other piece.
     pub(super) fn spot_free(&self, at: Footprint) -> bool {
-        let overlaps = self
-            .power
-            .active_plants()
-            .map(|p| self.power.footprint(p))
-            .chain(self.water.active_pieces().map(|p| self.water.footprint(p)))
-            .any(|other| other.overlaps(at));
         let ring = at.ring();
-        !overlaps
+        !self.sites().overlap(at)
             && !self.land.wets(&ring)
             && !ring.iter().any(|&p| self.land.off_map(p))
-            && !self.station_overlaps(at)
-            && !self.school_overlaps(at)
-            && !self
-                .parks
-                .ids()
-                .any(|i| self.parks.footprint(i).overlaps(at))
     }
 
     /// Places a plant at its `plant_spot`, unzoning the land under it and removing the
@@ -296,13 +284,14 @@ impl World {
         emptied
     }
 
-    /// Whether a utility or public space stands on the lot, so nothing new is built there.
+    /// Whether a utility, public space or public parking stands on the lot, so nothing new is built there.
     pub(super) fn lot_blocked(&mut self, lot: LotId) -> bool {
         let key = (
             self.lots.version,
             self.power.version,
             self.water.version,
             self.parks.version,
+            self.parking.version,
         );
         if self.power_cache.blocked_key != Some(key) {
             self.power_cache.blocked = (0..self.lots.len() as LotId)
@@ -329,6 +318,10 @@ impl World {
                 .parks
                 .ids()
                 .any(|i| self.parks.footprint(i).hits_ring(ring))
+            || self
+                .parking
+                .active_garages()
+                .any(|g| self.parking.garage_footprint(g).hits_ring(ring))
             || self.power.active_lines().any(|l| {
                 let (a, b) = self.power.line(l);
                 segment_hits_ring(a, b, ring)

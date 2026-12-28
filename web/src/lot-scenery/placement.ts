@@ -10,15 +10,6 @@ import {
 } from '../building-kit/polygon.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 
-/** The garage, cars, fences and planting must agree on how much of the frontage to leave clear.
- * `side` is measured back along the building's front edge from its midpoint. */
-export function driveway(width: number, stalls: number) {
-  const double = stalls >= 2 && width >= 5;
-  const wide = double ? 4.8 : 2.8;
-  const side = Math.max(0, Math.min(width / 2 - wide / 2, width * 0.28, 3));
-  return { double, wide, side, depth: 6.8 };
-}
-
 /** A rectangle aligned to a building edge, with its centre `out` metres outside it. */
 export function rectangle(e: Edge, s: number, out: number, width: number, depth: number): Pt[] {
   return ccw([

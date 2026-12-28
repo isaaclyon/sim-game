@@ -24,6 +24,10 @@ export function houseDoorAt(b: Building): number {
   return edge(b.ring, b.front).L * (0.35 + seeded(b.ring)() * 0.3);
 }
 
+/** Metres along a front `L` wide to where a garage door ends: always the same end of the house,
+ * clear of the front door. A house too narrow for both has its driveway beside it. */
+export const garageEnd = (L: number) => (L >= 9 ? 0.25 * L + 0.1 : 0.3);
+
 interface Look {
   form: RoofForm;
   /** Roof pitch range in degrees; the style's for plain gables and hips. */
@@ -103,7 +107,8 @@ const porch: Part = (mb, b, box, style, rand, glass) => {
   const h = home(mb, b, box, style, rand, glass, look);
   const e = edge(b.ring, b.front);
   if (e.L < 6 || !convex(b.ring)) return;
-  const [s0, s1] = [Math.max(0.3, h.doorAt - 3), Math.min(e.L - 0.3, h.doorAt + 3)];
+  // Beside the garage, whether or not this house has one.
+  const [s0, s1] = [Math.max(garageEnd(e.L), h.doorAt - 3), Math.min(e.L - 0.3, h.doorAt + 3)];
   const y = 2.7;
   const [a, q] = [along(e, s0), along(e, s1)];
   const [c, d] = [along(e, s1, 1.9), along(e, s0, 1.9)];

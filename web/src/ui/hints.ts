@@ -89,6 +89,8 @@ export function blocked(quote: { clearance?: number } | null) {
     'fire station',
     'school',
     'public space',
+    '', // SHORT, above.
+    'parking lot or garage',
   ][-(quote?.clearance ?? 0)];
   return piece ? `A ${piece} is in the way` : '';
 }

@@ -188,12 +188,14 @@ export class Renderer {
     const { data, ids } = layout;
     const from = rise && !reducedMotion() ? seconds() : null;
     const shown = import.meta.env.DEV ? study(data, ids, message.looks) : message.looks;
-    if (message.paintOnly) this.buildings.setLooks(shown, from);
-    else {
+    if (message.paintOnly) {
+      this.buildings.setLooks(shown, from);
+      this.lotScenery.setLooks(shown, from !== null);
+    } else {
       this.buildings.update(data, ids, from, shown);
       this.smoke.update(data, ids, from);
+      this.lotScenery.setBuildings(data, shown, from !== null, ids, message.stalls);
     }
-    this.lotScenery.setBuildings(data, shown, from !== null, ids);
   }
 
   drawSignals(signals: Float32Array, crosswalks: Float32Array) {
@@ -394,11 +396,6 @@ export class Renderer {
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview = (...args: Parameters<ToolPreview['setGrid']>) => this.tools.setGrid(...args);
-
-  setParking(frame: Extract<FromWorker, { type: 'parking' }>) {
-    this.ground.parking.update(frame);
-    if (frame.lots) this.lotScenery.setParking(frame.lots, frame.lotUse.length);
-  }
 
   /** Draws plants, lines and power badges; see `power` in protocol.ts. */
   setPower(plants: Float32Array, lines: Float32Array, buildings: Float32Array) {

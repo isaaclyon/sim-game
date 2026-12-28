@@ -22,7 +22,7 @@ const fixture = (x = 0, setback = 10) => ({
 const draw = ({ lot, b }, roads = new Clearance(), stalls = 0) => {
   const props = new MeshBuilder();
   const surface = new MeshBuilder();
-  lotGeometry(props, lot, b, roads, surface, undefined, 0, stalls);
+  lotGeometry(props, lot, { ...b, stalls }, roads, surface);
   // Shared corners expanded, so checks can read triangles as runs of three vertices.
   return { props: props.geometry().toNonIndexed(), surface: surface.geometry().toNonIndexed() };
 };
@@ -164,13 +164,18 @@ test('a house with recorded stalls leaves one clear driveway through the front g
   for (let i = 0; i < 32; i++) {
     const x = i * 40;
     const { props, surface } = draw(fixture(x, 6.5), roads, 2);
-    assert.equal(colored(surface, 0x858b87).length, 0, 'no second decorative driveway');
+    const drive = colored(surface, 0x858b87);
+    assert.equal(drive.length, 6, 'one paved rectangle, no second decorative driveway');
+    const left = Math.min(...drive.map(([x]) => x));
+    const right = Math.max(...drive.map(([x]) => x));
     const pos = props.getAttribute('position');
-    // At this width, the parking pad is 4.8 m across and 3 m left of the facade centre.
     for (let k = 0; k < pos.count; k++) {
-      const across = pos.getX(k) - (x + 11);
+      const across = pos.getX(k);
       const depth = pos.getZ(k);
-      assert.ok(Math.abs(across) >= 2.35 || depth >= 6.5, 'tree or fence in a parking stall');
+      assert.ok(
+        across <= left + 0.05 || across >= right - 0.05 || depth >= 6.5,
+        'tree or fence in a parking stall',
+      );
     }
   }
 });

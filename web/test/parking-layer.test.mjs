@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { Fixtures } from '../src/parking/fixtures.ts';
 import { ParkingLayer } from '../src/parking-layer.ts';
 import { Zone } from '../src/protocol.ts';
 import { VEHICLES } from '../src/vehicle-models.ts';
@@ -47,7 +46,7 @@ function layout(n) {
   const garages = [];
   for (let i = 0; i < n; i++) {
     const x = i * 24;
-    curbs.push(x, 24, x + 24, 24, i, 3, 3, 4, 4);
+    curbs.push(x, 21, x + 24, 21, i * 2, 4, x + 24, 27, x, 27, i * 2 + 1, 4);
     garages.push(i % 2, x, 60, 14, 0, 1, 36, i);
   }
   return { lots: lots(n), curbs: new Float32Array(curbs), garages: new Float32Array(garages) };
@@ -59,7 +58,7 @@ function activity(n) {
   const lotUse = new Uint16Array(n + 1);
   lotUse.fill(1, 1);
   return {
-    parked: new Float32Array(parked),
+    curbCars: new Float32Array(parked),
     curbUse: new Uint16Array(2 * n).fill(1),
     garageUse: new Uint16Array(n),
     pressure: new Float32Array(n),
@@ -67,7 +66,7 @@ function activity(n) {
   };
 }
 
-test('hundreds of garages, lots and kerbs share batches; leaving Parking frees both overlay buffers', () => {
+test('hundreds of garages, lots and kerbs share batches; leaving Parking frees the overlay', () => {
   const layer = new ParkingLayer();
   const n = 240;
   layer.update({ ...layout(n), ...activity(n) });
@@ -75,28 +74,34 @@ test('hundreds of garages, lots and kerbs share batches; leaving Parking frees b
   assert.ok(before.length <= VEHICLES.length * 2 + 3);
   const buffers = before.map((m) => m.instanceMatrix);
   layer.setParkingView(true);
-  const overlay = meshes(layer.group).filter((m) => !m.isInstancedMesh && m.visible);
-  assert.equal(overlay.length, 2);
-  const vertices = () => overlay.map((m) => m.geometry.attributes.position?.count ?? 0);
-  assert.deepEqual(vertices(), [12 * n, 6 * n]);
-
+  const overlay = meshes(layer.group).find((m) => m.renderOrder === 6);
+  assert.ok(overlay.visible);
+  const vertices = () => overlay.geometry.attributes.position?.count ?? 0;
+  // Four vertices per driveway, public site and kerb on each side.
+  assert.equal(vertices(), 16 * n);
+  const geometry = overlay.geometry;
+  const old = geometry.attributes.color.getX(0);
   const dynamic = activity(n);
   dynamic.lotUse[1] = 0;
   layer.update(dynamic);
+  assert.equal(overlay.geometry, geometry);
+  assert.notEqual(geometry.attributes.color.getX(0), old, 'activity changes colour in place');
   const current = meshes(layer.group).filter((m) => m.isInstancedMesh);
   assert.equal(current.length, before.length);
   for (const [i, m] of current.entries()) assert.equal(m.instanceMatrix, buffers[i]);
-  const dropped = [];
-  for (const m of overlay) m.geometry.addEventListener('dispose', () => dropped.push(m));
+  let dropped = false;
+  geometry.addEventListener('dispose', () => {
+    dropped = true;
+  });
   layer.setParkingView(false);
-  assert.equal(dropped.length, 2);
-  assert.deepEqual(vertices(), [0, 0]);
+  assert.ok(dropped);
+  assert.equal(vertices(), 0);
   layer.setParkingView(true);
-  assert.deepEqual(vertices(), [12 * n, 6 * n]);
+  assert.equal(vertices(), 16 * n);
 
   // A fresh city must not retain a single visible instance or the old city's large arrays.
   layer.update({ ...layout(0), ...activity(0) });
-  assert.deepEqual(vertices(), [0, 0]);
+  assert.equal(vertices(), 0);
   for (const m of meshes(layer.group)) {
     if (!m.isInstancedMesh) continue;
     assert.equal(m.count, 0);
@@ -107,10 +112,10 @@ test('hundreds of garages, lots and kerbs share batches; leaving Parking frees b
 test('curb cars use the sim pose exactly once, even beside a multi-segment bend', () => {
   const layer = new ParkingLayer();
   const frame = { ...layout(0), ...activity(0) };
-  frame.curbs = new Float32Array([0, 0, 6, 4, 1, 3, 3, 4, 4, 6, 4, 14, 5, 1, 3, 3, 4, 4]);
+  frame.curbs = new Float32Array([0, 0, 6, 4, 2, 4, 6, 4, 14, 5, 2, 4]);
   frame.curbUse = new Uint16Array([0, 0, 1, 0]);
   frame.pressure = new Float32Array(2);
-  frame.parked = new Float32Array([88, 43, Math.PI / 2, 11]);
+  frame.curbCars = new Float32Array([88, 43, Math.PI / 2, 11]);
   layer.update(frame);
   const cars = meshes(layer.group).filter((m) => m.isInstancedMesh && m.count > 0);
   assert.equal(cars.length, 2, 'body and trim');
@@ -125,18 +130,16 @@ test('curb cars use the sim pose exactly once, even beside a multi-segment bend'
 });
 
 test('short front yards stop at the lot edge, with no car poking into the street', () => {
-  const fixtures = new Fixtures();
-  fixtures.setLots(lots(1, 2));
-  assert.equal(fixtures.driveways.length, 0);
-  const batch = meshes(fixtures.group)[0];
-  const matrix = new THREE.Matrix4();
-  batch.getMatrixAt(0, matrix);
-  const pad = new THREE.Box3(
-    new THREE.Vector3(-0.5, -0.5, -0.5),
-    new THREE.Vector3(0.5, 0.5, 0.5),
-  ).applyMatrix4(matrix);
-  assert.ok(pad.max.z <= 6.001);
-  fixtures.setLots(lots(1, 9));
-  assert.equal(fixtures.driveways.length, 1);
-  assert.equal(fixtures.driveways[0].building, 1);
+  const layer = new ParkingLayer();
+  const frame = { ...layout(0), ...activity(0), lotUse: new Uint16Array([0, 1]) };
+  const count = () =>
+    meshes(layer.group)
+      .filter((m) => m.isInstancedMesh)
+      .reduce((n, m) => n + m.count, 0);
+  layer.update({ ...frame, lots: lots(1, 2) });
+  assert.equal(count(), 0, 'car stays inside the garage');
+  layer.update({ ...frame, lots: lots(1, 9) });
+  assert.equal(count(), 2, 'the car at building 1 has a body and trim');
+  layer.update({ ...activity(0), lotUse: new Uint16Array([1, 0]) });
+  assert.equal(count(), 0, 'removed building 0 cannot take over the driveway');
 });

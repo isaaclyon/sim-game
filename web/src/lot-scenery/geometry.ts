@@ -13,7 +13,7 @@ import { Lawns } from './lawn.ts';
 import { fits, rectangle } from './placement.ts';
 import { planting } from './planting.ts';
 import { tree } from './props.ts';
-import { residentialGeometry } from './residential.ts';
+import { homeDriveway, residentialGeometry } from './residential.ts';
 import { townhouseGeometry } from './townhouse.ts';
 
 const paving = new THREE.Color(0xc8bda8);
@@ -31,7 +31,6 @@ export function lotGeometry(
   surface = mb,
   lawns = new Lawns(),
   id = 0,
-  stalls = 0,
 ) {
   if (b.zone === Zone.Mixed || b.zone === Zone.Office)
     return commercialGeometry(mb, surface, lot, b, roads);
@@ -45,8 +44,9 @@ export function lotGeometry(
   // Flat surfaces share the terrain plane without depth writes. Zones and roads draw later.
   lawns.add(surface, lot, id, b.care === -1);
   rand(); // Keep existing garden layouts: the first draw used to choose the grass.
+  const drive = b.zone === 1 && b.stalls ? homeDriveway(surface, lot, b) : null;
   if (surface.far) return;
-  if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads, stalls);
+  if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads, drive);
 
   // Flats: a shared entrance, hedged grounds, planters and a rear garden.
   const front = edge(b.ring, b.front);

@@ -14,7 +14,7 @@ use crate::geometry::Point;
 use crate::power::Footprint;
 use crate::road::RoadId;
 
-pub use snapshot::{CURB_STRIDE, GARAGE_STRIDE, PARKED_STRIDE, ParkingStats};
+pub use snapshot::{CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, ParkingStats};
 pub use supply::{apron_area, structured_parking_factor, structured_shop_factor};
 
 /// Maximum stalls per 10 homes or 10 jobs in `ParkingPolicy` (2.0 per home/job).

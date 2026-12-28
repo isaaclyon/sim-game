@@ -1,14 +1,17 @@
 //! Snapshots and stats for parking garages, curb strips and off-street lots (ADR 0097).
 use serde::{Deserialize, Serialize};
 
+use crate::road::LaneId;
 use crate::world::World;
 
 /// `[kind, x, y, half, front_x, front_y, stalls, id]` per active lot or garage.
 pub const GARAGE_STRIDE: usize = 8;
-/// `[ax, ay, bx, by, road, right_offset, left_offset, right_stalls, left_stalls]` per segment.
-pub const CURB_STRIDE: usize = 9;
+/// `[ax, ay, bx, by, lane, stalls]` per straight piece of kerb, in the lane's direction.
+pub const CURB_STRIDE: usize = 6;
+/// Longest chord of a curved kerb in the Parking view, metres.
+const PIECE: f32 = 6.0;
 /// `[x, y, heading, paint_seed]` per car visible along a kerb.
-pub const PARKED_STRIDE: usize = 4;
+pub const CURB_CAR_STRIDE: usize = 4;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParkingStats {
@@ -81,79 +84,70 @@ impl World {
         }
     }
 
-    /// Both sides share each chord, trimmed at the junctions. Include roads without stalls:
-    /// they may show pressure when drivers cruise for parking there.
+    /// Layout stays put as occupancy and pressure change. Keep the pieces of roads without
+    /// parking too: they can show pressure when drivers cruise there looking for stalls.
     pub fn write_curb_parking_snapshot(&self, out: &mut Vec<f32>) {
-        use crate::geometry::{dist, lerp};
         out.clear();
         let net = &self.roads;
-        out.reserve(net.road_count() * CURB_STRIDE);
+        out.reserve(net.road_count() * 2 * CURB_STRIDE);
         for road in net.active_roads() {
-            let lane = road * 2;
-            let stalls = self.parking.curb_stalls[road as usize];
-            let offsets = [lane, lane + 1].map(|l| net.side(l).parking_m().unwrap_or(3.1));
-            let start = net.mouth_before(lane);
-            let end = net.lane_len[lane as usize] - net.mouth(lane);
-            let mut at = 0.0;
-            for (_, a, _, b) in net.shape(road).segments() {
-                let len = dist(a, b);
-                let from = (start - at).max(0.0);
-                let to = (end - at).min(len);
-                at += len;
-                if from >= to {
+            let curved = net.shape(road).control.is_some();
+            for (side, stalls) in self.parking.curb_stalls[road as usize]
+                .into_iter()
+                .enumerate()
+            {
+                let lane = road * 2 + side as LaneId;
+                let offset = net.side(lane).parking_m().unwrap_or(3.1);
+                let from = net.mouth_before(lane);
+                let length = net.lane_len[lane as usize] - net.mouth(lane) - from;
+                if length < 1.0 {
                     continue;
                 }
-                let p = lerp(a, b, from / len);
-                let q = lerp(a, b, to / len);
-                out.extend([
-                    p.0,
-                    p.1,
-                    q.0,
-                    q.1,
-                    road as f32,
-                    offsets[0],
-                    offsets[1],
-                    f32::from(stalls[0]),
-                    f32::from(stalls[1]),
-                ]);
+                let pieces = if curved {
+                    (length / PIECE).ceil() as usize
+                } else {
+                    1
+                };
+                let mut a = net.lane_point(lane, from, offset);
+                for k in 1..=pieces {
+                    let at = from + length * k as f32 / pieces as f32;
+                    let b = net.lane_point(lane, at, offset);
+                    out.extend([a.0, a.1, b.0, b.1, lane as f32, f32::from(stalls)]);
+                    a = b;
+                }
             }
         }
     }
 
-    /// Lay cars out along each lane once, not once per segment. Use the same offsets and
-    /// clearance as the capacity calculation. A leftover fraction of a stall on either side
-    /// of a crossing need not fit a whole model, so never draw into the junction to fill it.
-    pub fn write_parked_cars(&self, out: &mut Vec<f32>) {
-        use super::curbs::STALL_M;
+    /// Fill real stalls in a stable order, so a departing car never moves its neighbours.
+    /// Reuse one scratch list for all occupied kerbs, not one allocation per lane.
+    pub fn write_curb_cars(&self, out: &mut Vec<f32>) {
+        use super::curbs::{STALL_M, stretches};
         out.clear();
-        let p = &self.parking;
         let net = &self.roads;
-        for (i, &used) in p.curb_used.as_flattened().iter().enumerate() {
+        let mut spots = Vec::new();
+        for (i, &used) in self.parking.curb_used.as_flattened().iter().enumerate() {
             if used == 0 {
                 continue;
             }
-            let lane = i as crate::road::LaneId;
-            let Some(offset) = net.side(lane).parking_m() else {
+            let lane = i as LaneId;
+            let side = net.side(lane);
+            let Some(offset) = side.parking_m() else {
                 continue;
             };
-            let mut at = net.mouth_before(lane).max(STALL_M);
-            let end = net.lane_len[i] - net.mouth(lane).max(STALL_M);
-            let mut gaps = p.gaps.get(&lane).into_iter().flatten().peekable();
-            for k in 0..used {
-                while let Some(&&(start, length)) = gaps.peek()
-                    && start < at + STALL_M
-                {
-                    at = at.max(start + length);
-                    gaps.next();
+            let against = side.tracks().is_empty() && !net.side(lane ^ 1).tracks().is_empty();
+            let turn = if against { std::f32::consts::PI } else { 0.0 };
+            spots.clear();
+            for (first, count) in stretches(net, &self.parking.gaps, lane) {
+                for k in 0..count {
+                    let seed = stall_seed(lane, spots.len() as u32);
+                    spots.push((seed, first + k as f32 * STALL_M));
                 }
-                if at + STALL_M > end {
-                    break;
-                }
-                let mid = at + 0.5 * STALL_M;
-                let (x, y) = net.lane_point(lane, mid, offset);
-                let seed = 31 * (i / 2) + 17 * (i % 2) + 13 * usize::from(k);
-                out.extend([x, y, net.lane_heading(lane, mid), seed as f32]);
-                at += STALL_M;
+            }
+            spots.sort_unstable_by_key(|&(seed, _)| seed);
+            for &(seed, at) in spots.iter().take(usize::from(used)) {
+                let (x, y) = net.lane_point(lane, at, offset);
+                out.extend([x, y, net.lane_heading(lane, at) + turn, (seed >> 12) as f32]);
             }
         }
     }
@@ -204,4 +198,12 @@ impl World {
             }
         }
     }
+}
+
+/// A stall's place in the order they fill, and the look of the car there.
+fn stall_seed(lane: LaneId, stall: u32) -> u32 {
+    let mut n = (lane.wrapping_mul(0x9e37_79b9) ^ stall).wrapping_mul(0x85eb_ca6b);
+    n ^= n >> 13;
+    n = n.wrapping_mul(0xc2b2_ae35);
+    n ^ (n >> 16)
 }
