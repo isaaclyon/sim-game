@@ -93,6 +93,67 @@ fn an_isolated_stall_does_not_erase_the_driving_route_when_the_walk_fails() {
 }
 
 #[test]
+fn a_pedestrian_link_to_the_parked_car_does_not_trap_its_owner() {
+    use crate::road::RoadClass;
+    let mut w = town();
+    isolate(&mut w);
+    driver(&mut w, 0);
+    let job = distant(&w, 0);
+    assign_job(&mut w, 0, job);
+    let origin = w.roads.nearest_node(0.0, 0.0, 1.0).unwrap();
+    let a = w.roads.add_node(0.0, -72.0);
+    let b = w.roads.add_node(120.0, -72.0);
+    assert!(w.roads.add_road(origin, a, RoadClass::Street));
+    let link = w.roads.road_slots() as u32 - 1;
+    assert!(w.roads.add_road(a, b, RoadClass::Street));
+    w.sync_roads();
+    w.sync_roadside();
+    let stall = ParkingSpot::Road(link + 1, 0);
+    w.park_car(0, stall);
+    w.roads.set_class(link, RoadClass::Pedestrian);
+    w.sync_roads();
+    w.sync_roadside();
+    assert_eq!(w.parking.parked_at[0], Some(stall));
+    journey(&mut w, 0, job, Activity::Work);
+    w.tick();
+    assert!(!w.parking.walk_to_car[0]);
+    assert_ne!(w.parking.parked_at[0], Some(stall));
+    for _ in 0..3000 {
+        if w.citizens.destination[0].is_none() {
+            break;
+        }
+        w.tick();
+    }
+    assert_eq!(w.citizens.location[0], job);
+}
+
+#[test]
+fn changing_to_walking_during_pickup_does_not_repeat_the_walk() {
+    let (mut w, _, job) = collect_car();
+    let a = w.citizens.agent[0].unwrap() as usize;
+    for _ in 0..3000 {
+        if w.agents.state[a] == AgentState::AwaitingPath {
+            break;
+        }
+        w.tick();
+    }
+    assert!(w.parking.walk_to_car[0]);
+    assert_eq!(w.agents.state[a], AgentState::AwaitingPath);
+    let spot = w.parking.parked_at[0];
+    w.citizens.car_out[0] = false;
+    w.plan_paths();
+    assert!(!w.parking.walk_to_car[0]);
+    assert_eq!(w.parking.parked_at[0], spot);
+    for _ in 0..6000 {
+        if w.citizens.destination[0].is_none() {
+            break;
+        }
+        w.tick();
+    }
+    assert_eq!(w.citizens.location[0], job);
+}
+
+#[test]
 fn drive_begins_where_the_car_was_collected_even_after_a_save() {
     let (mut w, parked, job) = collect_car();
     let a = w.citizens.agent[0].unwrap() as usize;

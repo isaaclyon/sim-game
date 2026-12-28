@@ -46,17 +46,23 @@ impl World {
             };
             match self.agents.citizen[agent as usize] {
                 None => self.plan_drive(agent, Drive::default()),
-                Some(c) if self.takes_car(c) => self.plan_citizen_drive(agent, c),
-                Some(c) => self.set_out_on_foot(agent, c),
+                Some(c) => {
+                    // A road edit during pickup can make the rest of a break walkable.
+                    let collected = self.parking.finish_pickup(c);
+                    if self.takes_car(c) {
+                        self.plan_citizen_drive(agent, c, collected);
+                    } else {
+                        self.set_out_on_foot(agent, c);
+                    }
+                }
             }
         }
     }
 
-    fn plan_citizen_drive(&mut self, agent: AgentId, c: CitizenId) {
+    fn plan_citizen_drive(&mut self, agent: AgentId, c: CitizenId, collected: bool) {
         // The path budget may defer a request across edits. Resolve current access,
         // rather than routing from stale junctions retained in the vehicle slot.
         let i = c as usize;
-        let collected = self.parking.finish_pickup(c);
         let origin = self.citizens.location[i];
         let dest = self.citizens.destination[i];
         let from = if collected {
@@ -133,10 +139,15 @@ impl World {
             // The search emptied the route; progress through the old one no longer applies.
             self.agents.path_idx[a] = 0;
             // A street turned one-way behind them: they leave the car and walk next time.
-            if let Some(c) = self.agents.citizen[a]
-                && self.only_on_foot(from, to)
-            {
-                self.citizens.car_out[c as usize] = false;
+            if let Some(c) = self.agents.citizen[a] {
+                // The route out may have disappeared during pickup. Retry from the
+                // building rather than walking back to the same stranded car forever.
+                if collected {
+                    self.unpark_car(c);
+                }
+                if self.only_on_foot(from, to) {
+                    self.citizens.car_out[c as usize] = false;
+                }
             }
             self.park(agent, RETRY_AFTER_S);
         }

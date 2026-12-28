@@ -199,14 +199,21 @@ impl World {
     }
 
     /// Picks a nearby drivable outgoing lane from `node` to visibly cruise for parking.
-    fn pick_cruise_lane(&self, c: CitizenId, node: NodeId, last_lane: LaneId) -> Option<LaneId> {
+    fn pick_cruise_lane(
+        &mut self,
+        c: CitizenId,
+        node: NodeId,
+        last_lane: LaneId,
+    ) -> Option<LaneId> {
+        self.refresh_resident_connectivity();
+        let districts = &self.residents.component;
         let net = &self.roads;
         let back = last_lane ^ 1;
-        let candidates = net
-            .out_lanes(node)
-            .iter()
-            .copied()
-            .filter(|&l| l != back && net.drives(l));
+        let candidates = net.out_lanes(node).iter().copied().filter(|&l| {
+            l != back
+                && net.drives(l)
+                && districts[net.lane_to[l as usize] as usize] == districts[node as usize]
+        });
         // Count and pick in the same lane order, without allocating two lists at every corner.
         let parking = |&lane: &LaneId| self.parking.curb_stalls[(lane / 2) as usize] != [0; 2];
         let prefer = candidates.clone().any(|l| parking(&l));
@@ -298,6 +305,8 @@ impl World {
         if let Some(&Some(spot)) = self.parking.parked_at.get(i)
             && spot != ParkingSpot::Building(loc)
             && let (Some(from), Some(to)) = (self.door(loc), self.spot_door(spot))
+            // An edit can cut off an occupied stall without removing its street.
+            && !self.only_on_foot(from.0, to.0)
             && self.launch_parking_walk(agent, c, from, to)
         {
             self.parking.walk_to_car[i] = true;
