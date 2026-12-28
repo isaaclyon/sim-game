@@ -101,7 +101,7 @@ report a small bug than wait for a polished one.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
   count then `[n, x0, y0, …]` per building footprint, or the refusal code of a placed piece in the
   way (-1 power, -2 water, -3 fire station, -4 school, -5 public space, -6 a block too short for its junctions,
-  ADR 0091) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
+  ADR 0091, -7 a parking lot or garage) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
   refused the same way, and `World::sites` is the one list of pieces (ADR 0085). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
   `buildRoad`, `buildGrid`, `setRoadClass` and `deleteRoad` send an `id` and `shown`, the positive

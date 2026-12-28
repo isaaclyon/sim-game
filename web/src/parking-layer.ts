@@ -1,12 +1,34 @@
 // Renders public parking lots & garages, SFH driveways, apartment garage podiums, static
 // parked cars on curbs/lots/driveways, and the Parking data overlay (ADR 0097). Display only.
 import * as THREE from 'three';
+import type { Pt } from './building-kit/polygon.ts';
+import {
+  apron,
+  carOn,
+  carsAcross,
+  driveway,
+  type FrontWall,
+  WALL_GAP,
+} from './parking-driveways.ts';
 import { Zone } from './protocol.ts';
 import { CURB_STRIDE, GARAGE_STRIDE, GarageKind } from './protocol-parking.ts';
 import { VEHICLES, vehicleModel, vehiclePaint } from './vehicle-models.ts';
 
 /** Header floats before the lot ring `[n, x0, y0, ...]` in `lastLots`. */
 const LOT_HEADER = 9;
+
+/** Each building with stalls, from the packed `lots`. */
+function* eachLot(lots: Float32Array) {
+  for (let i = 0, idx = 0; i + LOT_HEADER <= lots.length; idx++) {
+    const [stalls, used, zone, x, y, fx, fy, width, n] = lots.subarray(i, i + LOT_HEADER);
+    i += LOT_HEADER;
+    if (n < 3 || i + n * 2 > lots.length) return;
+    const lot: Pt[] = [];
+    for (const end = i + n * 2; i < end; i += 2) lot.push([lots[i], lots[i + 1]]);
+    const wall: FrontWall = { x, y, fx, fy, width };
+    yield { idx, stalls, used: Math.min(used, stalls), zone, wall, lot };
+  }
+}
 
 function occupancyColor(used: number, stalls: number, pressure: number): number {
   if (pressure > 0.25 || (stalls > 0 && used / stalls >= 0.9)) return 0xd93829;
@@ -213,36 +235,21 @@ export class ParkingLayer {
     }
 
     // 3. Parked cars on SFH driveways.
-    const lots = this.lastLots;
-    for (let i = 0, idx = 0; i + LOT_HEADER <= lots.length; idx++) {
-      const stalls = Math.floor(lots[i]);
-      const used = Math.min(Math.floor(lots[i + 1]), stalls);
-      const zone = Math.floor(lots[i + 2]);
-      const bx = lots[i + 3];
-      const by = lots[i + 4];
-      const fx = lots[i + 5];
-      const fy = lots[i + 6];
-      const bw = lots[i + 7];
-      const n = Math.floor(lots[i + 8]);
-      i += LOT_HEADER;
-      if (n < 3 || i + n * 2 > lots.length) break;
-      i += n * 2;
+    for (const { idx, stalls, used, zone, wall, lot } of eachLot(this.lastLots)) {
       if (zone !== Zone.ResidentialLow || used <= 0) continue;
-      const rx = fy;
-      const ry = -fx;
-      const side = Math.min(bw * 0.28, 3.0);
+      const drive = driveway(lot, wall, stalls);
+      if (!drive) continue;
+      const { x, y, fx, fy } = wall;
       const yaw = -Math.atan2(fy, fx);
-      const count = Math.min(used, 2);
-      for (let k = 0; k < count; k++) {
-        const dist = 2.8;
-        const lat = k === 0 ? side : side - 2.3;
-        const px = bx + fx * dist + rx * lat;
-        const py = by + fy * dist + ry * lat;
+      for (let k = 0; k < Math.min(used, carsAcross(drive)); k++) {
         const seed = Math.abs(idx * 29 + k * 11 + 5);
-        byModel[vehicleModel(seed)].push({
-          x: px,
+        const model = vehicleModel(seed);
+        const at = carOn(drive, k, VEHICLES[model].length);
+        if (!at) continue;
+        byModel[model].push({
+          x: x + fx * at.out + fy * at.side,
           y: 0.06,
-          z: py,
+          z: y + fy * at.out - fx * at.side,
           yaw,
           paint: vehiclePaint(seed),
         });
@@ -285,7 +292,6 @@ export class ParkingLayer {
    * buildings that have off-street parking stalls. */
   private rebuildLotFeatures() {
     this.disposeGroup(this.lotFeatures);
-    const lots = this.lastLots;
     const pads: { x: number; y: number; z: number; yaw: number; sx: number; sz: number }[] = [];
     const doors: {
       x: number;
@@ -306,35 +312,25 @@ export class ParkingLayer {
       sz: number;
     }[] = [];
 
-    for (let i = 0; i + LOT_HEADER <= lots.length; ) {
-      const stalls = Math.floor(lots[i]);
-      const zone = Math.floor(lots[i + 2]);
-      const bx = lots[i + 3];
-      const by = lots[i + 4];
-      const fx = lots[i + 5];
-      const fy = lots[i + 6];
-      const bw = lots[i + 7];
-      const n = Math.floor(lots[i + 8]);
-      i += LOT_HEADER;
-      if (n < 3 || i + n * 2 > lots.length) break;
-      i += n * 2;
+    for (const { stalls, zone, wall, lot } of eachLot(this.lastLots)) {
       if (stalls <= 0) continue;
-
+      const { x: bx, y: by, fx, fy, width: bw } = wall;
       const rx = fy;
       const ry = -fx;
       // Box local +x points along sim (fx, fy) = Three.js (fx, 0, fy) -> yaw = -atan2(fy, fx).
       const yaw = -Math.atan2(fy, fx);
 
       if (zone === Zone.ResidentialLow) {
-        const wide = stalls >= 2 ? 4.8 : 2.8;
-        const side = stalls >= 2 ? Math.min(bw * 0.2, 2.0) : Math.min(bw * 0.28, 3.0);
-        const driveLen = 6.8;
+        const drive = driveway(lot, wall, stalls);
+        if (!drive) continue;
+        const { side, width: wide, depth } = drive;
+        const out = (WALL_GAP + depth) / 2;
         pads.push({
-          x: bx + fx * (driveLen * 0.5 + 0.1) + rx * side,
+          x: bx + fx * out + rx * side,
           y: 0.03,
-          z: by + fy * (driveLen * 0.5 + 0.1) + ry * side,
+          z: by + fy * out + ry * side,
           yaw,
-          sx: driveLen,
+          sx: depth - WALL_GAP,
           sz: wide,
         });
         doors.push({
@@ -349,14 +345,18 @@ export class ParkingLayer {
       } else if (zone === Zone.ResidentialHigh || zone === Zone.Mixed || zone === Zone.Townhouse) {
         const portalW = Math.min(Math.max(bw * 0.48, 3.2), 5.6);
         // Short apron into the garage.
-        pads.push({
-          x: bx + fx * 1.9,
-          y: 0.03,
-          z: by + fy * 1.9,
-          yaw,
-          sx: 3.6,
-          sz: portalW + 0.8,
-        });
+        const paving = apron(lot, wall, portalW + 0.8);
+        if (paving) {
+          const out = (WALL_GAP + paving.depth) / 2;
+          pads.push({
+            x: bx + fx * out,
+            y: 0.03,
+            z: by + fy * out,
+            yaw,
+            sx: paving.depth - WALL_GAP,
+            sz: paving.width,
+          });
+        }
         // Concrete podium surround + dark recessed garage opening.
         surrounds.push({
           x: bx + fx * 0.16,

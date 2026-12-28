@@ -1,7 +1,7 @@
 //! Integration tests for parking supply, requirements, garages, park-and-walk and cruising (ADR 0097).
 use sim::rng::Rng;
 use sim::road::{Layout, RoadClass, RoadNetwork, StripKind};
-use sim::world::{GarageKind, ParkingPolicy};
+use sim::world::{GarageKind, ParkKind, ParkingPolicy, SchoolKind};
 use sim::{Command, Config, World, Zone};
 
 fn advance(w: &mut World, secs: u32) {
@@ -156,6 +156,62 @@ fn garages_place_undo_redo_bulldoze_and_round_trip_save() {
     // Bulldoze surface lot.
     assert!(w.apply(Command::DeleteRoad { x: 100.0, y: 75.0 }));
     assert_eq!(w.parking_stats().garage_stalls, 180);
+}
+
+#[test]
+fn nothing_is_placed_or_grown_on_a_public_lot_or_garage() {
+    let mut w = World::new(
+        Config {
+            seed: 11,
+            ignore_demand: true,
+            ..Config::default()
+        },
+        RoadNetwork::generate_lattice(3, 2, 100.0),
+        Rng::new(11),
+    );
+    assert!(w.apply(Command::UnlockAll));
+    for (kind, x) in [(GarageKind::SurfaceLot, 50.0), (GarageKind::Garage, 150.0)] {
+        assert!(w.apply(Command::PlaceGarage { kind, x, y: 25.0 }));
+        let y = 25.0;
+        let over = [
+            Command::PlaceGarage { kind, x, y },
+            Command::PlacePark {
+                kind: ParkKind::Pocket,
+                x,
+                y,
+            },
+            Command::PlaceSchool {
+                kind: SchoolKind::Primary,
+                x,
+                y,
+            },
+            Command::PlaceStation { x, y },
+        ];
+        for command in over {
+            let label = format!("{command:?}");
+            assert!(!w.apply(command), "{label} went over the {kind:?}");
+        }
+    }
+    // Zoned over, the ground still grows nothing while buildings go up around it.
+    assert!(w.apply(Command::PaintZone {
+        ax: 0.0,
+        ay: 0.0,
+        bx: 200.0,
+        by: 100.0,
+        zone: Zone::ResidentialLow,
+    }));
+    advance(&mut w, 240);
+    let sites: Vec<_> = (w.parking.active_garages())
+        .map(|g| w.parking.garage_footprint(g))
+        .collect();
+    assert_eq!(sites.len(), 2);
+    let mut grown = 0;
+    for b in w.buildings.active_buildings() {
+        grown += 1;
+        let ring = w.buildings.footprint(b);
+        assert!(sites.iter().all(|s| !s.hits_ring(ring)), "{ring:?}");
+    }
+    assert!(grown > 5, "only {grown} buildings grew");
 }
 
 #[test]
