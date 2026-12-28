@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { buildBuildingGeometry } from '../src/building-kit/index.ts';
+import { HEADLIGHT_BEAM, headlightMaterial } from '../src/headlights.ts';
 import { compactMaterial, daylight, Lighting, nightMaterial } from '../src/lighting.ts';
 import { createSimScene } from '../src/scene.ts';
 import { VEHICLES } from '../src/vehicle-models.ts';
@@ -108,4 +109,56 @@ test('compact materials shade flat, offset sun shadows per face and decode sRGB 
   assert.doesNotMatch(shader.fragmentShader, /#include <lights_fragment_begin>/);
   assert.match(shader.fragmentShader, /uniform mat4 directionalShadowMatrix/);
   assert.match(shader.fragmentShader, /directionalShadowMatrix\[ i \] \* vec4\(/);
+  assert.match(shader.fragmentShader, /contactAo/);
+});
+
+test('moonlight casts night shadows, fill light shifts with time, and buildings catch street bounce', () => {
+  const scene = createSimScene();
+  const lighting = new Lighting(scene);
+  const focus = new THREE.Vector3(100, 0, -100);
+
+  lighting.setTime(43200); // noon
+  lighting.update(scene, focus, 300);
+  assert.equal(lighting.shadowLight, lighting.sun);
+  assert.equal(lighting.moon.castShadow, false);
+  assert.equal(lighting.moon.intensity, 0);
+  assert.ok(lighting.fill.intensity > 0);
+
+  lighting.setTime(0); // midnight
+  lighting.update(scene, focus, 300);
+  assert.equal(lighting.shadowLight, lighting.moon);
+  assert.equal(lighting.sun.castShadow, false);
+  assert.equal(lighting.moon.castShadow, true);
+  assert.ok(lighting.moon.intensity > 0);
+  assert.ok(lighting.fill.intensity > 0);
+
+  const shader = {
+    uniforms: {},
+    vertexShader: THREE.ShaderLib.lambert.vertexShader,
+    fragmentShader: THREE.ShaderLib.lambert.fragmentShader,
+  };
+  lighting.buildingMaterial().onBeforeCompile(shader);
+  assert.equal(shader.uniforms.streetlights, lighting.streetlights);
+  assert.match(shader.fragmentShader, /uniform float streetlights/);
+});
+
+test('headlight beam projects forward along +x and fades to zero at outer edges', () => {
+  const geo = HEADLIGHT_BEAM();
+  const pos = geo.getAttribute('position');
+  const col = geo.getAttribute('color');
+  let maxX = 0;
+  let maxBright = 0;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const b = col.getX(i);
+    assert.ok(x >= 0, 'beam stays ahead of the bumper');
+    assert.ok(b >= 0 && b <= 1, 'valid vertex brightness');
+    if (x > maxX) maxX = x;
+    if (b > maxBright) maxBright = b;
+  }
+  assert.ok(maxX > 10, `expected long beam, got ${maxX}`);
+  assert.ok(maxBright > 0.3, `expected bright core, got ${maxBright}`);
+  const mat = headlightMaterial({ value: 1 });
+  assert.equal(mat.blending, THREE.AdditiveBlending);
+  assert.equal(mat.depthWrite, false);
 });

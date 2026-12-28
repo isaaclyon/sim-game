@@ -92,6 +92,7 @@ export class ParkingLayer {
           new THREE.BoxGeometry(size, 0.14, size),
           new THREE.MeshLambertMaterial({ color: 0x3b3f45 }),
         );
+        pad.receiveShadow = true;
         pad.position.y = 0.07;
         root.add(pad);
         // Painted stall rows.
@@ -108,11 +109,15 @@ export class ParkingLayer {
           new THREE.BoxGeometry(size - 1.2, h, size - 1.2),
           new THREE.MeshLambertMaterial({ color: 0x2f343a }),
         );
+        core.castShadow = true;
+        core.receiveShadow = true;
         core.position.y = h / 2;
         root.add(core);
         const deckMat = new THREE.MeshLambertMaterial({ color: 0xbec4ca });
         for (const floorY of [0.3, 3.6, 6.9, 10.2]) {
           const slab = new THREE.Mesh(new THREE.BoxGeometry(size, 0.85, size), deckMat);
+          slab.castShadow = true;
+          slab.receiveShadow = true;
           slab.position.y = floorY;
           root.add(slab);
         }
