@@ -334,7 +334,7 @@ impl World {
         world.sync_roads();
         world.ensure_power();
         world.ensure_water();
-        world.ensure_transit();
+        world.sync_roadside();
         world.refresh_upkeep();
         world
     }
@@ -481,7 +481,7 @@ impl World {
         }
         self.ensure_fire();
         self.ensure_schools();
-        self.ensure_transit();
+        self.sync_roadside();
         if changed {
             self.after_command(chain, captured);
         }

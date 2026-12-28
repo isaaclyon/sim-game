@@ -49,6 +49,90 @@ fn parking_strip_gives_curb_stalls_and_streets_have_defaults() {
     assert!(w.parking_stats().curb_stalls > 20);
 }
 
+fn street() -> World {
+    let mut w = World::empty(Config::default(), 10, 10);
+    assert!(w.apply(Command::UnlockAll));
+    assert!(w.apply(Command::BuildRoad {
+        ax: 40.0,
+        ay: 120.0,
+        bx: 260.0,
+        by: 120.0,
+        class: RoadClass::Street,
+    }));
+    // 220 m minus the two 8 m junction mouths: 34 stalls on each side.
+    assert_eq!(w.parking.curb_stalls, [[34, 34]]);
+    w
+}
+
+fn check_curbs(w: &World, expected: [u16; 2]) {
+    assert_eq!(w.parking.curb_stalls, [expected]);
+    let loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.parking_stats(), w.parking_stats());
+    assert_eq!(loaded.parking.curb_stalls, w.parking.curb_stalls);
+    assert_eq!(loaded.state_hash(), w.state_hash());
+}
+
+#[test]
+fn removing_an_earlier_road_keeps_parking_on_the_last_live_id() {
+    let mut w = street();
+    assert!(w.apply(Command::BuildRoad {
+        ax: 40.0,
+        ay: 240.0,
+        bx: 260.0,
+        by: 240.0,
+        class: RoadClass::Street,
+    }));
+    assert!(w.apply(Command::DeleteRoad { x: 100.0, y: 120.0 }));
+    assert_eq!(w.roads.road_count(), 1);
+    assert_eq!(w.parking.curb_stalls, [[0, 0], [34, 34]]);
+    assert_eq!(w.parking_stats().curb_stalls, 68);
+    let mut curbs = Vec::new();
+    w.write_curb_parking_snapshot(&mut curbs);
+    let sides = curbs.chunks_exact(sim::world::CURB_STRIDE);
+    assert_eq!(sides.len(), 2);
+    for record in sides {
+        assert_eq!(record[4], 1.0);
+    }
+    let loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.parking_stats(), w.parking_stats());
+}
+
+#[test]
+fn crossing_reserves_both_kerbs_while_paused_and_through_history() {
+    let mut w = street();
+    assert!(w.apply(Command::PlaceCrosswalk { x: 160.0, y: 120.0 }));
+    check_curbs(&w, [32, 32]);
+    assert!(w.apply(Command::Undo));
+    check_curbs(&w, [34, 34]);
+    assert!(w.apply(Command::Redo));
+    check_curbs(&w, [32, 32]);
+    assert!(w.apply(Command::DeleteRoad { x: 160.0, y: 120.0 }));
+    check_curbs(&w, [34, 34]);
+}
+
+#[test]
+fn bus_stops_reserve_only_the_kerb_they_stand_on_not_the_opposite_one() {
+    let mut w = street();
+    assert!(w.apply(Command::StartLoop {
+        line: 0,
+        x: 80.0,
+        y: 114.0
+    }));
+    check_curbs(&w, [31, 34]);
+    assert!(w.apply(Command::PlaceCrosswalk { x: 160.0, y: 120.0 }));
+    check_curbs(&w, [30, 32]);
+    assert!(w.apply(Command::PlaceStop {
+        line: 0,
+        x: 210.0,
+        y: 126.0
+    }));
+    check_curbs(&w, [30, 30]);
+    assert!(w.apply(Command::Undo));
+    check_curbs(&w, [30, 32]);
+    assert!(w.apply(Command::Redo));
+    check_curbs(&w, [30, 30]);
+}
+
 #[test]
 fn parking_requirements_shrink_footprints_and_add_off_street_stalls() {
     let build_with = |policy: ParkingPolicy| -> (f32, u32) {

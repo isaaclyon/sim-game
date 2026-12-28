@@ -1,7 +1,6 @@
 //! Snapshots and stats for parking garages, curb strips and off-street lots (ADR 0097).
 use serde::{Deserialize, Serialize};
 
-use crate::road::RoadId;
 use crate::world::World;
 
 /// `[kind, x, y, half, front_x, front_y, stalls, used]` per active public lot or garage.
@@ -86,11 +85,8 @@ impl World {
     /// segment of each road side that has curb parking or cruising pressure.
     pub fn write_curb_parking_snapshot(&self, out: &mut Vec<f32>) {
         out.clear();
-        for r in 0..self.roads.road_count() {
-            let road = r as RoadId;
-            if !self.roads.is_road_active(road) {
-                continue;
-            }
+        for road in self.roads.active_roads() {
+            let r = road as usize;
             let stalls = self.parking.curb_stalls.get(r).copied().unwrap_or([0, 0]);
             let used = self.parking.curb_used.get(r).copied().unwrap_or([0, 0]);
             let pressure = self.parking.curb_cruise.get(r).copied().unwrap_or(0.0);

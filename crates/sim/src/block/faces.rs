@@ -37,7 +37,7 @@ impl Blocks {
     /// Traces the bounded faces of `net`. Needs current adjacency.
     pub fn find(net: &RoadNetwork) -> Self {
         let mut b = Self::default();
-        let slots = net.lane_count() / 2;
+        let slots = net.road_slots();
         b.road_start.push(0);
         let active: Vec<bool> = {
             let mut v = vec![false; slots];

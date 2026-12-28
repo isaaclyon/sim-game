@@ -147,7 +147,7 @@ pub(super) fn replay(
     split: &mut impl FnMut(RoadId, RoadId),
 ) -> Option<Vec<RoadId>> {
     let (gone, back) = (roads(remove), roads(restore));
-    let mut taken = vec![false; net.lane_count() / 2];
+    let mut taken = vec![false; net.road_slots()];
     let mut matched = Vec::with_capacity(gone.len());
     for &g in &gone {
         let ids = find(net, g, &taken)?;

@@ -1,4 +1,5 @@
 //! Parking supply, requirements, park-and-walk and visible cruising (ADR 0097).
+mod curbs;
 mod garages;
 mod search;
 mod snapshot;
@@ -157,6 +158,9 @@ pub struct Parking {
     pub building_used: Vec<u16>,
     #[serde(skip)]
     pub curb_stalls: Vec<[u16; 2]>,
+    /// Road, stop and crossing revisions the kerb capacities were computed from.
+    #[serde(skip)]
+    curb_key: Option<(u32, u32, u32)>,
     #[serde(skip)]
     pub curb_used: Vec<[u16; 2]>,
     #[serde(skip)]

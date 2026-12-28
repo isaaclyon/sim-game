@@ -31,7 +31,7 @@ impl World {
         self.roads.check()?;
         self.zones.check()?;
         self.lots
-            .check(self.zones.cells.len(), self.roads.lane_count() / 2)?;
+            .check(self.zones.cells.len(), self.roads.road_slots())?;
         self.buildings.check(self.lots.len())?;
         self.parks.validate(&self.buildings)?;
         self.parking
@@ -47,8 +47,7 @@ impl World {
             .check(self.buildings.active.len(), self.citizens.child.len())?;
         self.transit
             .check(&self.agents, self.citizens.active.len())?;
-        self.pollution
-            .check(&self.zones, self.roads.lane_count() / 2)?;
+        self.pollution.check(&self.zones, self.roads.road_slots())?;
         self.happiness
             .check(self.households.active.len(), self.pollution.len())?;
         self.junctions.check(&self.roads)?;

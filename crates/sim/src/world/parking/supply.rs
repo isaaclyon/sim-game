@@ -1,15 +1,9 @@
 //! Parking capacity derivation: on-street curbs, off-street building stalls and lot aprons (ADR 0097).
 use super::{ParkingPolicy, ParkingSpot};
 use crate::building::BuildingId;
-use crate::road::RoadId;
 use crate::world::World;
 use crate::zone::Zone;
 
-/// Length of one parallel on-street parking stall, metres.
-const CURB_STALL_M: f32 = 6.0;
-/// Kerb cleared around a crosswalk or bus stop on that side, metres.
-const CLEAR_CROSSING_M: f32 = 8.0;
-const CLEAR_STOP_M: f32 = 14.0;
 /// Surface area reserved per required surface stall on a private lot, square metres.
 const SURFACE_STALL_M2: f32 = 22.0;
 /// Usable floor area consumed by one structured/podium/tuck-under stall, square metres.
@@ -122,45 +116,6 @@ pub fn building_stalls_for(
 }
 
 impl World {
-    /// Recomputes every road's on-street curb parking capacity from road strips, junction mouths,
-    /// crosswalks and bus stops, and reconciles parked cars whose spot disappeared.
-    pub(in crate::world) fn sync_parking_curbs(&mut self) {
-        let road_count = self.roads.road_count();
-        self.parking.curb_stalls.resize(road_count, [0, 0]);
-        self.parking.curb_used.resize(road_count, [0, 0]);
-        self.parking.curb_cruise.resize(road_count, 0.0);
-
-        for r in 0..road_count {
-            let road = r as RoadId;
-            if !self.roads.is_road_active(road) {
-                self.parking.curb_stalls[r] = [0, 0];
-                continue;
-            }
-            let len = self.roads.lane_len[r * 2];
-            let class = self.roads.road_class(road);
-            let mouth_a = self.roads.mouth(road * 2 + 1).max(6.0);
-            let mouth_b = self.roads.mouth(road * 2).max(6.0);
-            let mut usable = (len - mouth_a - mouth_b).max(0.0);
-            // Crosswalks clear both sides of the road.
-            let xings = self.crosswalks.on(road).count() as f32;
-            usable = (usable - xings * CLEAR_CROSSING_M).max(0.0);
-
-            for side in 0..2 {
-                let has = class.side(side == 1).parking;
-                if !has || usable < CURB_STALL_M {
-                    self.parking.curb_stalls[r][side] = 0;
-                    continue;
-                }
-                let lane = road * 2 + side as u32;
-                let stops = self.transit.stops_on_lane(lane) as f32;
-                let side_len = (usable - stops * CLEAR_STOP_M).max(0.0);
-                self.parking.curb_stalls[r][side] =
-                    (side_len / CURB_STALL_M).floor().min(u16::MAX as f32) as u16;
-            }
-        }
-        self.rebuild_parking_counts();
-    }
-
     /// Rebuilds all derived occupancy counters from `parked_at` and evicts any car whose building,
     /// road curb or garage is no longer active or no longer has parking.
     pub(in crate::world) fn rebuild_parking_counts(&mut self) {

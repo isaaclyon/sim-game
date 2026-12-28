@@ -292,8 +292,7 @@ impl World {
         world.ensure_fire();
         world.ensure_schools();
         world.sync_roads();
-        world.ensure_transit();
-        world.sync_parking_curbs();
+        world.sync_roadside();
         world.junctions.measure_tracks(&world.roads);
         world.junctions.measure_stops(&world.roads);
         world.find_doors();
