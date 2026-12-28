@@ -202,5 +202,7 @@ export interface BuildingMessage {
   data: Float32Array;
   ids: Uint32Array;
   looks: Int8Array;
+  /** Off-street parking stalls per building, up to 255 (ADR 0097). */
+  stalls: Uint8Array;
   paintOnly: boolean;
 }

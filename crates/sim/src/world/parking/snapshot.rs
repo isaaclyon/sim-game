@@ -1,14 +1,18 @@
 //! Snapshots and stats for parking garages, curb strips and off-street lots (ADR 0097).
 use serde::{Deserialize, Serialize};
 
-use crate::road::RoadId;
+use crate::road::{LaneId, RoadId};
 use crate::world::World;
 
 /// `[kind, x, y, half, front_x, front_y, stalls, used]` per active public lot or garage.
 pub const GARAGE_STRIDE: usize = 8;
-/// `[ax, ay, bx, by, road, side, offset_m, stalls, used, pressure]` per active road side with
-/// curb parking or cruising pressure.
-pub const CURB_STRIDE: usize = 10;
+/// `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight piece of the kerb of each
+/// road side with parking or cruising pressure.
+pub const CURB_STRIDE: usize = 9;
+/// `[x, y, heading, seed]` per car parked at a kerb.
+pub const CURB_CAR_STRIDE: usize = 4;
+/// Longest straight piece drawn of a curved kerb, metres.
+const PIECE: f32 = 6.0;
 
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ParkingStats {
@@ -82,46 +86,71 @@ impl World {
         }
     }
 
-    /// Writes `[ax, ay, bx, by, road, side, offset_m, stalls, used, pressure]` per rendered
-    /// segment of each road side that has curb parking or cruising pressure.
+    /// Writes the kerbs with parking or cruising pressure (`CURB_STRIDE`), at the parking strip and
+    /// between the junctions.
     pub fn write_curb_parking_snapshot(&self, out: &mut Vec<f32>) {
         out.clear();
-        for r in 0..self.roads.road_count() {
-            let road = r as RoadId;
-            if !self.roads.is_road_active(road) {
-                continue;
-            }
-            let stalls = self.parking.curb_stalls.get(r).copied().unwrap_or([0, 0]);
-            let used = self.parking.curb_used.get(r).copied().unwrap_or([0, 0]);
+        for road in self.roads.active_roads() {
+            let r = road as usize;
             let pressure = self.parking.curb_cruise.get(r).copied().unwrap_or(0.0);
-            let class = self.roads.road_class(road);
-            let (a, b) = self.roads.road_ends(road);
-            let ax = self.roads.node_x[a as usize];
-            let ay = self.roads.node_y[a as usize];
-            let bx = self.roads.node_x[b as usize];
-            let by = self.roads.node_y[b as usize];
             for side in 0..2 {
-                if stalls[side] == 0 && pressure < 0.05 {
+                let (stalls, used) = self.curb_use(road, side);
+                if stalls == 0 && pressure < 0.05 {
                     continue;
                 }
-                let offset = class.side(side == 1).parking_m().unwrap_or(3.1);
-                let (sa, sb) = if side == 0 {
-                    ((ax, ay), (bx, by))
-                } else {
-                    ((bx, by), (ax, ay))
-                };
-                out.extend_from_slice(&[
-                    sa.0,
-                    sa.1,
-                    sb.0,
-                    sb.1,
-                    road as f32,
-                    side as f32,
-                    offset,
-                    f32::from(stalls[side]),
-                    f32::from(used[side]),
-                    pressure,
-                ]);
+                let lane = road * 2 + side as LaneId;
+                let offset = self.roads.side(lane).parking_m().unwrap_or(3.1);
+                let from = self.roads.mouth_before(lane);
+                let length = self.roads.lane_len[lane as usize] - self.roads.mouth(lane) - from;
+                if length < 1.0 {
+                    continue;
+                }
+                let curved = self.roads.shape(road).control.is_some();
+                let pieces = if curved { (length / PIECE).ceil() } else { 1.0 };
+                let at = |k: f32| (self.roads).lane_point(lane, from + length * k / pieces, offset);
+                for k in 0..pieces as usize {
+                    let (a, b) = (at(k as f32), at(k as f32 + 1.0));
+                    out.extend([a.0, a.1, b.0, b.1, road as f32, side as f32]);
+                    out.extend([f32::from(stalls), f32::from(used), pressure]);
+                }
+            }
+        }
+    }
+
+    /// Stalls and parked cars at one side's kerb.
+    fn curb_use(&self, road: RoadId, side: usize) -> (u16, u16) {
+        let of = |all: &[[u16; 2]]| all.get(road as usize).map_or(0, |s| s[side]);
+        let stalls = of(&self.parking.curb_stalls);
+        (stalls, of(&self.parking.curb_used).min(stalls))
+    }
+
+    /// Writes the cars parked at kerbs (`CURB_CAR_STRIDE`). The sim counts them per side; which
+    /// stalls are taken is only for show, in an order that leaves the others standing when one goes.
+    pub fn write_curb_cars(&self, out: &mut Vec<f32>) {
+        out.clear();
+        for road in self.roads.active_roads() {
+            for side in 0..2 {
+                let (_, used) = self.curb_use(road, side);
+                if used == 0 {
+                    continue;
+                }
+                let lane = road * 2 + side as LaneId;
+                let at = self.roads.side(lane);
+                // Beside a one-way street everyone faces the way it goes.
+                let against =
+                    at.tracks().is_empty() && !self.roads.side(lane ^ 1).tracks().is_empty();
+                let mut spots: Vec<(u32, f32)> = (self.curb_spots(lane).into_iter().enumerate())
+                    .map(|(k, d)| (stall_seed(lane, k as u32), d))
+                    .collect();
+                spots.sort_by_key(|&(seed, _)| seed);
+                for &(seed, d) in spots.iter().take(usize::from(used)) {
+                    let p = self
+                        .roads
+                        .lane_point(lane, d, at.parking_m().unwrap_or(3.1));
+                    let heading = self.roads.lane_heading(lane, d);
+                    let turn = if against { std::f32::consts::PI } else { 0.0 };
+                    out.extend([p.0, p.1, heading + turn, (seed >> 12) as f32]);
+                }
             }
         }
     }
@@ -190,4 +219,12 @@ impl World {
             }
         }
     }
+}
+
+/// A stall's place in the order they fill, and the look of the car there.
+fn stall_seed(lane: LaneId, stall: u32) -> u32 {
+    let mut n = (lane.wrapping_mul(0x9e37_79b9) ^ stall).wrapping_mul(0x85eb_ca6b);
+    n ^= n >> 13;
+    n = n.wrapping_mul(0xc2b2_ae35);
+    n ^ (n >> 16)
 }

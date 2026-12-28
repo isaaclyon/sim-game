@@ -266,6 +266,13 @@ report a small bug than wait for a polished one.
   `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
   stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
   3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
+- Parking (ADR 0097): `parking` carries `garages`, `[kind, x, y, half_size, front_x, front_y, stalls, used]`
+  per public lot (0) or garage (1); `curbs`, `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight
+  piece of each kerb with parking (`CURB_STRIDE`), at the parking strip; `curbCars`, `[x, y, heading, seed]` per car
+  parked at one (`CURB_CAR_STRIDE`); and `lots`, each building's stalls. Kerb stalls come from `World::curb_spots`, for
+  both the count and the cars, clear of junctions, crosswalks and that side's bus stops. `buildings` carries a
+  parallel `stalls: Uint8Array`, fixed when built, so gardens leave room for the driveway. Where driveways and garage
+  doors go is `web/src/parking-driveways.ts`, display only.
 - Busy sidewalks (ADR 0096): `sidewalks` carries `segments`, `[ax, ay, bx, by, class, road, left, right]` per
   rendered segment of each road with people on its sidewalks (`SIDEWALK_STRIDE`, `CROWD_STRIDE`): how much slower they
   walk for the crowd, 0 = not at all to 1 = the slowest, -1 = nobody there. Sent with `traffic`. Read-only, not saved.

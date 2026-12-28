@@ -35,7 +35,11 @@ pub(super) struct Spot {
 }
 
 /// The lane of `road` whose right side a stop facing `front` stands on.
-fn lane_beside(net: &RoadNetwork, (road, offset): (RoadId, f32), front: Point) -> LaneId {
+pub(super) fn lane_beside(
+    net: &RoadNetwork,
+    (road, offset): (RoadId, f32),
+    front: Point,
+) -> LaneId {
     let (sin, cos) = net.lane_heading(road * 2, offset).sin_cos();
     road * 2 + u32::from(front.1 * cos - front.0 * sin < 0.0)
 }

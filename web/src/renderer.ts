@@ -184,12 +184,12 @@ export class Renderer {
 
   /** Only new IDs rise, never a city's first snapshot. */
   setBuildings(message: BuildingMessage, rise: boolean) {
-    const { data, ids, looks, paintOnly } = message;
+    const { data, ids, looks, stalls, paintOnly } = message;
     const from = rise && !reducedMotion() ? seconds() : null;
     const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
     this.buildings.update(data, ids, from, shown);
     if (!paintOnly) this.smoke.update(data, ids, from);
-    this.lotScenery.setBuildings(data, shown, from !== null, ids);
+    this.lotScenery.setBuildings(data, shown, from !== null, ids, stalls);
   }
 
   drawSignals(signals: Float32Array, crosswalks: Float32Array) {

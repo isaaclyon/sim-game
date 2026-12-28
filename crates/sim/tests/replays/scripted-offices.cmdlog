@@ -13,4 +13,4 @@ grid 6 6
 2 water 420 305 pump
 4000 fill 180 60 offices
 end 9000
-expect hash 992cd8198f9b5ab6 population 809 buildings 29 trips 229
+expect hash c4d0fcb9ac67364a population 809 buildings 29 trips 229

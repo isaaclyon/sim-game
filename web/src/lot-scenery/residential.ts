@@ -1,9 +1,11 @@
-// Coherent, footprint-seeded house gardens. None of these spaces confer parking or capacity.
+// Coherent, footprint-seeded house gardens, around the driveway of a house with a stall of its own.
+// Nothing else here confers parking or capacity.
 
 import * as THREE from 'three';
 import { type Building, houseDoorAt, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { along, type Edge, edge, type Pt } from '../building-kit/polygon.ts';
+import { driveway, WALL_GAP } from '../parking-driveways.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { type BoundaryStyle, boundary } from './boundary.ts';
 import { access, fits, reach, rectangle } from './placement.ts';
@@ -18,12 +20,24 @@ const soil = new THREE.Color(0x76644c);
 const green = new THREE.Color(0x56794d);
 const flowers = [0xc88791, 0xe0c077, 0xb4a0c7];
 
+/** Paves the driveway of a house with parking (ADR 0097) and returns the ground it takes. */
+export function homeDriveway(surface: MeshBuilder, lot: Pt[], b: Building): Pt[] | null {
+  const front = edge(b.ring, b.front);
+  const drive = driveway(lot, front);
+  if (!drive) return null;
+  const { s, width, depth } = drive;
+  const shape = rectangle(front, s, (WALL_GAP + depth) / 2, width, depth - WALL_GAP);
+  surface.poly(shape, 0, asphalt);
+  return shape;
+}
+
 export function residentialGeometry(
   mb: MeshBuilder,
   surface: MeshBuilder,
   lot: Pt[],
   b: Building,
   roads: Clearance,
+  drive: Pt[] | null = null,
 ) {
   const rand = seeded(b.ring);
   const enclosure: BoundaryStyle = (['hedge', 'picket', 'none'] as const)[Math.floor(rand() * 3)];
@@ -32,12 +46,14 @@ export function residentialGeometry(
   const flower = new THREE.Color(flowers[Math.floor(rand() * flowers.length)]);
   const front = edge(b.ring, b.front);
   const occupied = [b.ring, ...roads.parksNear(lot)];
+  if (drive) occupied.push(drive);
   const path = access(lot, front, houseDoorAt(b), 1.6, 0.08, occupied, roads);
   if (path) {
     surface.poly(path, 0, paving);
     occupied.push(path);
   }
 
+  if (frontKind === 1 && b.stalls) frontKind = 0;
   if (frontKind === 1) {
     // Prefer parking beside the house. Deep front yards can instead fit a marked forecourt.
     // A wheel stop, not a fictional garage door, explains where the driveway ends.

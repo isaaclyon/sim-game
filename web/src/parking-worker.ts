@@ -55,17 +55,19 @@ export class ParkingSender {
     this.sentAt = now;
     const garages = s.parking_garages();
     const curbs = s.parking_curbs();
+    const curbCars = s.parking_curb_cars();
     const lots = s.parking_lots();
     this.post(
       {
         type: 'parking',
         garages,
         curbs,
+        curbCars,
         lots,
         policy: readPolicy(s),
         stats: readParkingStats(s),
       },
-      [garages.buffer, curbs.buffer, lots.buffer],
+      [garages.buffer, curbs.buffer, curbCars.buffer, lots.buffer],
     );
   }
 

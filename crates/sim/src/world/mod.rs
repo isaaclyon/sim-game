@@ -95,7 +95,8 @@ pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, 
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parking::{
-    CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot, ParkingStats,
+    CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot,
+    ParkingStats,
 };
 pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
@@ -370,6 +371,7 @@ impl World {
 
     pub fn apply(&mut self, cmd: Command) -> bool {
         let cmd = self.with_known_class(cmd);
+        let kerbs = parking::moves_kerbs(&cmd);
         if !self.allows(&cmd) {
             return false;
         }
@@ -482,6 +484,10 @@ impl World {
         self.ensure_fire();
         self.ensure_schools();
         self.ensure_transit();
+        // Crosswalks and stops keep the kerb clear, and an edit may have moved them.
+        if changed && (kerbs || roads != self.roads.version) {
+            self.sync_parking_curbs();
+        }
         if changed {
             self.after_command(chain, captured);
         }
