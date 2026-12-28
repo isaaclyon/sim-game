@@ -54,6 +54,19 @@ impl Sim {
         self.buf.clone()
     }
 
+    pub fn parking_curb_cars(&mut self) -> Vec<f32> {
+        self.world.write_curb_cars(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// Off-street stalls per packed building, in `building_ids` order.
+    pub fn building_stalls(&self) -> Vec<u8> {
+        let stalls = &self.world.parking.building_stalls;
+        (self.world.buildings.active_buildings())
+            .map(|b| stalls.get(b as usize).map_or(0, |&n| n.min(255) as u8))
+            .collect()
+    }
+
     pub fn parking_lots(&mut self) -> Vec<f32> {
         self.world.write_lot_parking_snapshot(&mut self.buf);
         self.buf.clone()

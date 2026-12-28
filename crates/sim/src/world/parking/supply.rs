@@ -1,15 +1,17 @@
 //! Parking capacity derivation: on-street curbs, off-street building stalls and lot aprons (ADR 0097).
 use super::{ParkingPolicy, ParkingSpot};
 use crate::building::BuildingId;
-use crate::road::RoadId;
-use crate::world::World;
+use crate::road::{LaneId, RoadId};
+use crate::world::{Command, World};
 use crate::zone::Zone;
 
 /// Length of one parallel on-street parking stall, metres.
-const CURB_STALL_M: f32 = 6.0;
-/// Kerb cleared around a crosswalk or bus stop on that side, metres.
-const CLEAR_CROSSING_M: f32 = 8.0;
-const CLEAR_STOP_M: f32 = 14.0;
+pub(super) const CURB_STALL_M: f32 = 6.0;
+/// Kerb kept clear each way of a crosswalk's middle and of a bus stop on that side, metres.
+const CLEAR_CROSSING_M: f32 = 4.0;
+const CLEAR_STOP_M: f32 = 7.0;
+/// Kerb kept clear before where people cross at a junction, metres.
+const CLEAR_JUNCTION_M: f32 = 2.0;
 /// Surface area reserved per required surface stall on a private lot, square metres.
 const SURFACE_STALL_M2: f32 = 22.0;
 /// Usable floor area consumed by one structured/podium/tuck-under stall, square metres.
@@ -121,7 +123,48 @@ pub fn building_stalls_for(
     capped.min(u64::from(u16::MAX)) as u16
 }
 
+/// Whether `cmd` can add or remove a crosswalk or bus stop, which keep the kerb clear.
+pub(in crate::world) fn moves_kerbs(cmd: &Command) -> bool {
+    matches!(
+        cmd,
+        Command::PlaceCrosswalk { .. }
+            | Command::PlaceStop { .. }
+            | Command::StartLoop { .. }
+            | Command::DeleteRoad { .. }
+            | Command::Undo
+            | Command::Redo
+    )
+}
+
 impl World {
+    /// How far along `lane` the middle of each stall at its kerb is, metres: none near junctions,
+    /// crosswalks or the lane's bus stops.
+    pub(super) fn curb_spots(&self, lane: LaneId) -> Vec<f32> {
+        let net = &self.roads;
+        let mut spots = Vec::new();
+        if !net.is_road_active(lane / 2) || !net.side(lane).parking {
+            return spots;
+        }
+        let len = net.lane_len[lane as usize];
+        let clear = |mouth: f32| mouth.max(6.0) + CLEAR_JUNCTION_M;
+        let along = |at: f32| if lane.is_multiple_of(2) { at } else { len - at };
+        let mut gaps: Vec<(f32, f32)> = (self.crosswalks.on(lane / 2))
+            .map(|at| (along(at), CLEAR_CROSSING_M))
+            .chain((self.transit.stops_beside(net, lane)).map(|at| (along(at), CLEAR_STOP_M)))
+            .collect();
+        gaps.push((len, clear(net.mouth(lane))));
+        gaps.sort_by(|a, b| (a.0 - a.1).total_cmp(&(b.0 - b.1)));
+        let mut from = clear(net.mouth_before(lane));
+        for (at, reach) in gaps {
+            let room = at - reach - from;
+            let n = (room / CURB_STALL_M).max(0.0) as usize;
+            let spare = room - n as f32 * CURB_STALL_M;
+            spots.extend((0..n).map(|k| from + spare / 2.0 + (k as f32 + 0.5) * CURB_STALL_M));
+            from = from.max(at + reach);
+        }
+        spots
+    }
+
     /// Recomputes every road's on-street curb parking capacity from road strips, junction mouths,
     /// crosswalks and bus stops, and reconciles parked cars whose spot disappeared.
     pub(in crate::world) fn sync_parking_curbs(&mut self) {
@@ -136,26 +179,9 @@ impl World {
                 self.parking.curb_stalls[r] = [0, 0];
                 continue;
             }
-            let len = self.roads.lane_len[r * 2];
-            let class = self.roads.road_class(road);
-            let mouth_a = self.roads.mouth(road * 2 + 1).max(6.0);
-            let mouth_b = self.roads.mouth(road * 2).max(6.0);
-            let mut usable = (len - mouth_a - mouth_b).max(0.0);
-            // Crosswalks clear both sides of the road.
-            let xings = self.crosswalks.on(road).count() as f32;
-            usable = (usable - xings * CLEAR_CROSSING_M).max(0.0);
-
             for side in 0..2 {
-                let has = class.side(side == 1).parking;
-                if !has || usable < CURB_STALL_M {
-                    self.parking.curb_stalls[r][side] = 0;
-                    continue;
-                }
-                let lane = road * 2 + side as u32;
-                let stops = self.transit.stops_on_lane(lane) as f32;
-                let side_len = (usable - stops * CLEAR_STOP_M).max(0.0);
-                self.parking.curb_stalls[r][side] =
-                    (side_len / CURB_STALL_M).floor().min(u16::MAX as f32) as u16;
+                let stalls = self.curb_spots(road * 2 + side as u32).len();
+                self.parking.curb_stalls[r][side] = stalls.min(usize::from(u16::MAX)) as u16;
             }
         }
         self.rebuild_parking_counts();

@@ -101,7 +101,7 @@ report a small bug than wait for a polished one.
 - Widening (ADR 0079): `roadClassPreview` and `roadPreview` may carry `clearance`: demolition
   count then `[n, x0, y0, …]` per building footprint, or the refusal code of a placed piece in the
   way (-1 power, -2 water, -3 fire station, -4 school, -5 public space, -6 a block too short for its junctions,
-  ADR 0091) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
+  ADR 0091, -7 a parking lot or garage) then the same per piece. `bulldozePreview` carries it for a road whose removal takes buildings (ADR 0086). New roads are
   refused the same way, and `World::sites` is the one list of pieces (ADR 0085). Lots exclude sidewalks; zone snapshots mask cells under roads
   and refresh on road edits too. Narrowing reveals the paint, not demolished buildings.
   `buildRoad`, `buildGrid`, `setRoadClass` and `deleteRoad` send an `id` and `shown`, the positive
@@ -273,6 +273,13 @@ report a small bug than wait for a polished one.
   generated streets free. `SetParkingPolicy` sets parking by hand for command logs and tests only.
   `BusLine` carries `fare`, `fares` (dollars each) and `fareIncome`, stats carry `fares` (both estimates from
   yesterday's riders; riders pay on boarding), `citizen` carries `pricedOut`.
+- Parking (ADR 0097): `parking` carries `garages`, `[kind, x, y, half_size, front_x, front_y, stalls, used]`
+  per public lot (0) or garage (1); `curbs`, `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight
+  piece of each kerb with parking (`CURB_STRIDE`), at the parking strip; `curbCars`, `[x, y, heading, seed]` per car
+  parked at one (`CURB_CAR_STRIDE`); and `lots`, each building's stalls. Kerb stalls come from `World::curb_spots`, for
+  both the count and the cars, clear of junctions, crosswalks and that side's bus stops. `buildings` carries a
+  parallel `stalls: Uint8Array`, fixed when built, so gardens leave room for the driveway. Where driveways and garage
+  doors go is `web/src/parking-driveways.ts`, display only.
 - Busy sidewalks (ADR 0096): `sidewalks` carries `segments`, `[ax, ay, bx, by, class, road, left, right]` per
   rendered segment of each road with people on its sidewalks (`SIDEWALK_STRIDE`, `CROWD_STRIDE`): how much slower they
   walk for the crowd, 0 = not at all to 1 = the slowest, -1 = nobody there. Sent with `traffic`. Read-only, not saved.

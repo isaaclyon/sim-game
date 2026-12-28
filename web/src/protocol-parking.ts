@@ -28,7 +28,10 @@ export interface ParkingStats {
 }
 
 export const GARAGE_STRIDE = 8;
-export const CURB_STRIDE = 10;
+/** `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight piece of kerb. */
+export const CURB_STRIDE = 9;
+/** `[x, y, heading, seed]` per car parked at a kerb. */
+export const CURB_CAR_STRIDE = 4;
 
 export type ParkingCommand =
   | { type: 'placeGarage'; kind: GarageKind; x: number; y: number }
@@ -39,6 +42,7 @@ export type ParkingMessage =
       type: 'parking';
       garages: Float32Array;
       curbs: Float32Array;
+      curbCars: Float32Array;
       lots: Float32Array;
       policy: ParkingPolicy;
       stats: ParkingStats;

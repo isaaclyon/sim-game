@@ -23,8 +23,8 @@ zero per-tick cost while cars are parked:
   1. **On-street parking (`StripKind::Parking = 8`).** A kerb strip in road designs (2.0–3.0 m,
      default 2.4 m). Plain streets and tree-lined streets include kerb parking on both sides by
      default; main roads, alleys, pedestrian streets and custom designs without a parking strip
-     have none. Capacity per side is `floor(usable_kerb_m / 6.0)` after subtracting junction
-     mouths, crosswalks and bus stops.
+     have none. Capacity per side is the 6 m stalls that fit in each stretch of kerb between
+     junction mouths, crosswalks and the bus stops on that side; parked cars are drawn in them.
   2. **Off-street lot parking.** Every building records its off-street `stalls` when built.
      City-wide parking requirements (`ParkingPolicy`: stalls per 10 homes for residential, per 10
      jobs for commercial, offices and industry) reserve surface parking area (~22 m²/stall) out of

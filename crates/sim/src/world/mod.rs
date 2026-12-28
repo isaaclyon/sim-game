@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 mod advice;
+mod apply;
 mod bays;
 mod budget;
 mod clearance;
@@ -63,7 +64,6 @@ use crate::agents::{AgentId, Agents};
 use crate::block::Blocks;
 use crate::building::Buildings;
 use crate::era::Era;
-use crate::geometry::Shape;
 use crate::junction::Junctions;
 use crate::land::Land;
 use crate::lot::Lots;
@@ -97,7 +97,8 @@ pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, 
 pub use name::{NAME_MAX, suggested_name};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parking::{
-    CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot, ParkingStats,
+    CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot,
+    ParkingStats,
 };
 pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
@@ -371,128 +372,6 @@ impl World {
 
     pub fn tick_count(&self) -> u64 {
         self.totals.tick
-    }
-
-    pub fn apply(&mut self, cmd: Command) -> bool {
-        let cmd = self.with_known_class(cmd);
-        if !self.allows(&cmd) {
-            return false;
-        }
-        let versions = self.site_versions();
-        let roads = self.roads.version;
-        let captured = self.before_command(&cmd);
-        let chain = matches!(cmd, Command::BuildCurve { chain: true, .. });
-        let changed = match cmd {
-            Command::SpawnAgents { count } => self.spawn_agents(count),
-            Command::BuildRoad {
-                ax,
-                ay,
-                bx,
-                by,
-                class,
-            } => self.build_road(
-                Shape {
-                    a: (ax, ay),
-                    b: (bx, by),
-                    control: None,
-                },
-                class,
-            ),
-            Command::BuildCurve {
-                ax,
-                ay,
-                cx,
-                cy,
-                bx,
-                by,
-                class,
-                ..
-            } => self.build_road(
-                Shape {
-                    a: (ax, ay),
-                    b: (bx, by),
-                    control: Some((cx, cy)),
-                },
-                class,
-            ),
-            Command::BuildGrid { .. } => self.build_grid(&cmd),
-            Command::DefineRoad { layout } => self.define_road(layout),
-            Command::RefitRoads { from, to } => self.refit_roads(from, to),
-            Command::SetRoadClass { x, y, class } => self.set_road_class(x, y, class),
-            Command::PlaceCrosswalk { x, y } => self.place_crosswalk((x, y)),
-            Command::DeleteRoad { x, y } => {
-                self.bulldoze_stop(x, y)
-                    || self.bulldoze_crosswalk(x, y)
-                    || self.bulldoze_station(x, y)
-                    || self.bulldoze_school(x, y)
-                    || self.bulldoze_park(x, y)
-                    || self.bulldoze_garage(x, y)
-                    || self.bulldoze_power(x, y)
-                    || self.bulldoze_water(x, y)
-                    || self.demolish(x, y)
-                    || self.clear_ruin(x, y)
-                    || self.delete_road(x, y)
-            }
-            Command::PlacePlant { kind, x, y } => self.place_plant(kind, x, y),
-            Command::PlaceWater { kind, x, y } => self.place_water(kind, x, y),
-            Command::BuildLine { ax, ay, bx, by } => self.build_line(ax, ay, bx, by),
-            Command::PaintZone {
-                ax,
-                ay,
-                bx,
-                by,
-                zone,
-            } => self.paint_zone(ax, ay, bx, by, zone),
-            Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
-            Command::ZoneSweep { pick, path, zone } => self.zone_sweep(pick, &path, zone),
-            Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
-            Command::PlaceGarage { kind, x, y } => self.place_garage(kind, x, y).is_some(),
-            Command::SetParkingPolicy(policy) => self.set_parking_policy(policy),
-            Command::PlaceStation { x, y } => self.place_station(x, y),
-            Command::PlaceVia { line, x, y } => self.place_via(line, x, y),
-            Command::StartLoop { line, x, y } => self.place_stop(line, x, y, true),
-            Command::PlaceStop { line, x, y } => self.place_stop(line, x, y, false),
-            Command::PlaceSchool { kind, x, y } => self.place_school(kind, x, y),
-            Command::SetUnits { x, y, units } => self.set_units(x, y, units),
-            Command::UnlockAll => self.unlock_all(),
-            Command::SetFires { on } => self.set_fires(on),
-            Command::Enact { policy, level } => self.enact(policy, level),
-            Command::Undo => self.undo(),
-            Command::Redo => self.redo(),
-        };
-        if roads != self.roads.version {
-            self.refit_crosswalks();
-        }
-        let now = self.site_versions();
-        self.ensure_parks();
-        if versions != now {
-            self.buildings.reconcile(
-                &self.lots,
-                &self.zones,
-                self.totals.tick,
-                self.cfg.dt,
-                self.cfg.seed,
-            );
-            self.reconcile_closures();
-            self.reconcile_residents();
-        }
-        self.ensure_power();
-        self.ensure_water();
-        if roads != self.roads.version && self.zones.any_zoned() {
-            // A different road surface may hide or reveal painted cells (ADR 0079).
-            self.zones.version = self.zones.version.wrapping_add(1);
-        }
-        if roads != self.roads.version || versions[2..4] != now[2..4] {
-            self.refresh_upkeep();
-        }
-        self.ensure_fire();
-        self.ensure_schools();
-        self.ensure_transit();
-        if changed {
-            self.after_command(chain, captured);
-        }
-        self.count_crowds();
-        changed
     }
 }
 

@@ -1,7 +1,7 @@
 //! Integration tests for parking supply, requirements, garages, park-and-walk and cruising (ADR 0097).
 use sim::rng::Rng;
 use sim::road::{Layout, RoadClass, RoadNetwork, StripKind};
-use sim::world::{GarageKind, ParkingPolicy};
+use sim::world::{CURB_CAR_STRIDE, GarageKind, ParkKind, ParkingPolicy, SchoolKind};
 use sim::{Command, Config, World, Zone};
 
 fn advance(w: &mut World, secs: u32) {
@@ -156,6 +156,62 @@ fn garages_place_undo_redo_bulldoze_and_round_trip_save() {
     // Bulldoze surface lot.
     assert!(w.apply(Command::DeleteRoad { x: 100.0, y: 75.0 }));
     assert_eq!(w.parking_stats().garage_stalls, 180);
+}
+
+#[test]
+fn nothing_is_placed_or_grown_on_a_public_lot_or_garage() {
+    let mut w = World::new(
+        Config {
+            seed: 11,
+            ignore_demand: true,
+            ..Config::default()
+        },
+        RoadNetwork::generate_lattice(3, 2, 100.0),
+        Rng::new(11),
+    );
+    assert!(w.apply(Command::UnlockAll));
+    for (kind, x) in [(GarageKind::SurfaceLot, 50.0), (GarageKind::Garage, 150.0)] {
+        assert!(w.apply(Command::PlaceGarage { kind, x, y: 25.0 }));
+        let y = 25.0;
+        let over = [
+            Command::PlaceGarage { kind, x, y },
+            Command::PlacePark {
+                kind: ParkKind::Pocket,
+                x,
+                y,
+            },
+            Command::PlaceSchool {
+                kind: SchoolKind::Primary,
+                x,
+                y,
+            },
+            Command::PlaceStation { x, y },
+        ];
+        for command in over {
+            let label = format!("{command:?}");
+            assert!(!w.apply(command), "{label} went over the {kind:?}");
+        }
+    }
+    // Zoned over, the ground still grows nothing while buildings go up around it.
+    assert!(w.apply(Command::PaintZone {
+        ax: 0.0,
+        ay: 0.0,
+        bx: 200.0,
+        by: 100.0,
+        zone: Zone::ResidentialLow,
+    }));
+    advance(&mut w, 240);
+    let sites: Vec<_> = (w.parking.active_garages())
+        .map(|g| w.parking.garage_footprint(g))
+        .collect();
+    assert_eq!(sites.len(), 2);
+    let mut grown = 0;
+    for b in w.buildings.active_buildings() {
+        grown += 1;
+        let ring = w.buildings.footprint(b);
+        assert!(sites.iter().all(|s| !s.hits_ring(ring)), "{ring:?}");
+    }
+    assert!(grown > 5, "only {grown} buildings grew");
 }
 
 #[test]
@@ -323,4 +379,51 @@ fn arriving_residents_park_overflow_cars_on_street_curbs() {
         ps.curb_used > 0,
         "townhouse residents should immediately park on street curbs: {ps:?}"
     );
+}
+
+#[test]
+fn kerb_cars_follow_curves_and_leave_crosswalks_and_stops_clear() {
+    let mut w = World::empty(Config::default(), 10, 10);
+    assert!(w.apply(Command::UnlockAll));
+    assert!(w.apply(Command::BuildCurve {
+        ax: 40.0,
+        ay: 40.0,
+        cx: 240.0,
+        cy: 40.0,
+        bx: 240.0,
+        by: 240.0,
+        class: RoadClass::Street,
+        chain: false,
+    }));
+    let before = w.parking_stats().curb_stalls;
+    let (lane, mid) = (0, w.roads.lane_len[0] / 2.0);
+    let (x, y) = w.roads.lane_point(lane, mid, 0.0);
+    assert!(w.apply(Command::PlaceCrosswalk { x, y }));
+    let crossed = w.parking_stats().curb_stalls;
+    assert!(crossed < before, "{crossed} of {before} with a crosswalk");
+    let stop = w.roads.lane_point(lane, mid + 50.0, 6.0);
+    assert!(w.apply(Command::StartLoop {
+        line: 0,
+        x: stop.0,
+        y: stop.1,
+    }));
+    let stalls = w.parking_stats().curb_stalls;
+    assert!(stalls < crossed, "{stalls} of {crossed} with a stop");
+    // A loaded city has the same kerbs as the one that was saved.
+    let loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.parking_stats(), w.parking_stats());
+
+    // Fill the kerbs: every car drawn is beside the road, clear of the crosswalk.
+    w.parking.curb_used = w.parking.curb_stalls.clone();
+    let mut cars = Vec::new();
+    w.write_curb_cars(&mut cars);
+    assert_eq!(cars.len(), stalls as usize * CURB_CAR_STRIDE);
+    let len = w.roads.lane_len[0] as usize;
+    for car in cars.chunks(CURB_CAR_STRIDE) {
+        let away = |p: (f32, f32)| (p.0 - car[0]).hypot(p.1 - car[1]);
+        let road = (0..len).map(|d| away(w.roads.lane_point(lane, d as f32, 0.0)));
+        let off = road.fold(f32::INFINITY, f32::min);
+        assert!((1.0..5.0).contains(&off), "{off} m from the middle");
+        assert!(away((x, y)) > 6.0, "on the crosswalk");
+    }
 }

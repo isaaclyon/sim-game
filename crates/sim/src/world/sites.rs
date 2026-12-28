@@ -33,7 +33,7 @@ pub(super) struct Ground {
 }
 
 impl World {
-    /// The one list of pieces no road may cross. A new kind of piece adds a line here, and its
+    /// The one list of pieces no road may cross and no other piece may overlap. A new kind of piece adds a line here, and its
     /// name to `blocked` in `web/src/ui/hints.ts`.
     pub(super) fn sites(&self) -> Sites {
         let (power, water, fire, schools) = (&self.power, &self.water, &self.fire, &self.schools);
@@ -60,6 +60,11 @@ impl World {
 impl Sites {
     pub(super) fn is_empty(&self) -> bool {
         self.0.is_empty() && self.1.is_empty()
+    }
+
+    /// Whether a piece overlaps a new one at `at`.
+    pub(super) fn overlap(&self, at: Footprint) -> bool {
+        self.0.iter().any(|&(_, site)| site.overlaps(at))
     }
 
     /// Whether a piece stands in block `b`.

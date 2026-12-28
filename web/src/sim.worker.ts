@@ -54,7 +54,9 @@ function sendBuildingsIfChanged(s: Sim, force = false) {
   const ids = s.building_ids();
   careVersion = care;
   const looks = s.home_looks();
-  post({ type: 'buildings', data, ids, looks, paintOnly }, [data.buffer, ids.buffer, looks.buffer]);
+  const stalls = s.building_stalls();
+  const buffers = [data.buffer, ids.buffer, looks.buffer, stalls.buffer];
+  post({ type: 'buildings', data, ids, looks, stalls, paintOnly }, buffers);
 }
 
 const land = new LandSender(post);
