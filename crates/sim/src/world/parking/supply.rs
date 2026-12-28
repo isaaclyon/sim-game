@@ -165,8 +165,8 @@ impl World {
             if valid {
                 self.inc_spot(spot);
             } else {
+                // Keep any walk to the missing car a pickup. It will retry, not arrive.
                 self.parking.parked_at[c] = None;
-                self.parking.walk_to_car[c] = false;
             }
         }
     }
@@ -224,7 +224,6 @@ impl World {
         for c in 0..self.parking.parked_at.len() {
             if self.parking.parked_at[c] == Some(spot) {
                 self.parking.parked_at[c] = None;
-                self.parking.walk_to_car[c] = false;
                 self.dec_spot(spot);
             }
         }

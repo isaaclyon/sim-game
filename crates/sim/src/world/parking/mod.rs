@@ -141,7 +141,7 @@ pub struct Parking {
     pub parked_at: Vec<Option<ParkingSpot>>,
     /// Remaining cruise legs for each citizen (0 = not cruising).
     pub cruising: Vec<u8>,
-    /// True while walking from current building to `parked_at` before driving.
+    /// Walking to `parked_at`, until the path queue takes the hand-off to driving.
     pub walk_to_car: Vec<bool>,
     /// True while walking from `parked_at` to `destination` after parking.
     pub walk_from_car: Vec<bool>,
@@ -201,6 +201,13 @@ impl Parking {
             self.walk_from_car.resize(len, false);
             self.struggled.resize(len, false);
         }
+    }
+
+    /// A driver who just walked to the car starts there, not at their last building.
+    pub(super) fn finish_pickup(&mut self, c: CitizenId) -> bool {
+        self.walk_to_car
+            .get_mut(c as usize)
+            .is_some_and(std::mem::take)
     }
 
     pub(crate) fn ensure_buildings(&mut self, len: usize) {

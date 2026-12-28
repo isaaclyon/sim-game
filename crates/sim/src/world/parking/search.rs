@@ -323,94 +323,46 @@ impl World {
         false
     }
 
-    /// If `c` is about to drive and their car is parked away from `location`, starts a walk to
-    /// the parked car and returns `true`. Otherwise unparks from `location` and returns `false`.
+    /// If the car is parked elsewhere, walk to it before driving.
     pub(in crate::world) fn maybe_walk_to_car(&mut self, agent: AgentId, c: CitizenId) -> bool {
         let i = c as usize;
-        self.parking.ensure_citizen(i + 1);
         let loc = self.citizens.location[i];
-        let Some(spot) = self.parking.parked_at[i] else {
-            return false;
-        };
-        if spot == ParkingSpot::Building(loc) {
-            self.unpark_car(c);
-            return false;
-        }
-        if let (Some(from), Some(to)) = (self.door(loc), self.spot_door(spot))
+        if let Some(&Some(spot)) = self.parking.parked_at.get(i)
+            && spot != ParkingSpot::Building(loc)
+            && let (Some(from), Some(to)) = (self.door(loc), self.spot_door(spot))
             && self.launch_parking_walk(agent, c, from, to)
         {
             self.parking.walk_to_car[i] = true;
             return true;
         }
-        self.unpark_car(c);
         false
     }
 
-    /// Called when a walker finishes their walk in `advance_walkers`. Returns `true` if the walk
-    /// was to their parked car (and the car leg is now queued).
-    pub(in crate::world) fn reached_parked_car(&mut self, c: CitizenId) -> bool {
+    pub(in crate::world) fn parked_node(&self, c: CitizenId) -> Option<NodeId> {
+        self.spot_door(self.parking.parked_at[c as usize]?)
+            .map(|d| d.0)
+    }
+
+    /// Wait for a route from the car before releasing its stall. Even if an edit took the
+    /// stall away, this walk isn't a completed trip: the path queue will retry it.
+    pub(in crate::world) fn reached_parked_car(&mut self, agent: AgentId, c: CitizenId) -> bool {
         let i = c as usize;
-        if i >= self.parking.walk_to_car.len() {
-            return false;
-        }
-        if self.parking.walk_from_car[i] {
-            self.parking.walk_from_car[i] = false;
-            return false;
-        }
-        if !self.parking.walk_to_car[i] {
-            return false;
-        }
-        self.parking.walk_to_car[i] = false;
-        let spot_node = self.parking.parked_at[i]
-            .and_then(|s| self.spot_door(s))
-            .map(|d| d.0);
-        self.unpark_car(c);
-        let Some(dest) = self.citizens.destination[i] else {
-            return false;
-        };
-        let Some(agent) = self.citizens.agent[i] else {
-            return false;
-        };
-        let (Some(from), Some(to)) = (
-            spot_node.or_else(|| self.building_node(self.citizens.location[i])),
-            self.building_node(dest),
-        ) else {
-            self.schedule_activity(c, 15.0);
-            return true;
-        };
-        if from == to {
-            self.citizen_arrived(c);
+        if self.parking.walk_to_car.get(i) == Some(&true) {
+            self.agents.state[agent as usize] = AgentState::AwaitingPath;
+            self.path_queue.push_back(agent);
             return true;
         }
-        let a = agent as usize;
-        self.agents.node[a] = from;
-        self.agents.dest[a] = to;
-        self.agents.state[a] = AgentState::AwaitingPath;
-        self.path_queue.push_back(agent);
-        true
+        if let Some(walk) = self.parking.walk_from_car.get_mut(i) {
+            *walk = false;
+        }
+        false
     }
 
     /// Launches a short foot leg between two doors for park-and-walk.
     fn launch_parking_walk(&mut self, agent: AgentId, c: CitizenId, from: Door, to: Door) -> bool {
-        let a = agent as usize;
-        let mut path = std::mem::take(&mut self.agents.path[a]);
-        let Some((start, end)) = self.find_way(from, to, None, &mut path) else {
-            self.agents.path[a] = path;
+        if self.start_walk_leg(agent, c, from, to, None).is_none() {
             return false;
-        };
-        let speed = self.own_speed(c, path[0]);
-        let agents = &mut self.agents;
-        agents.lane[a] = path[0];
-        agents.path[a] = path;
-        agents.path_idx[a] = 0;
-        agents.pos[a] = start;
-        agents.walk_end[a] = end;
-        agents.speed[a] = speed;
-        agents.node[a] = from.0;
-        agents.dest[a] = to.0;
-        agents.stuck_ticks[a] = 0;
-        agents.cleared[a] = false;
-        agents.state[a] = AgentState::Walking;
+        }
         self.settle_turn(agent);
         self.walking.push(agent);
         true

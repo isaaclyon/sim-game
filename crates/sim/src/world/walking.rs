@@ -119,25 +119,10 @@ impl World {
             return false;
         };
         let a = agent as usize;
-        let mut path = std::mem::take(&mut self.agents.path[a]);
         let ride = self.citizens.bike_out[i].then_some(f32::INFINITY);
-        let Some((start, end)) = self.find_way(from, to, ride, &mut path) else {
-            self.agents.path[a] = path;
+        let Some(was) = self.start_walk_leg(agent, c, from, to, ride) else {
             return false;
         };
-        let speed = self.own_speed(c, path[0]);
-        let agents = &mut self.agents;
-        agents.lane[a] = path[0];
-        agents.path[a] = path;
-        agents.path_idx[a] = 0;
-        agents.pos[a] = start;
-        agents.walk_end[a] = end;
-        agents.speed[a] = speed;
-        agents.node[a] = from.0;
-        agents.dest[a] = to.0;
-        agents.stuck_ticks[a] = 0;
-        agents.cleared[a] = false;
-        let was = std::mem::replace(&mut agents.state[a], AgentState::Walking);
         if ride.is_none() {
             let reached = self.plan_sides(
                 agent,
@@ -165,9 +150,40 @@ impl World {
         true
     }
 
+    /// Starts a leg between two doors, whether they're buildings, stops or parking.
+    /// Return the previous state in case the sidewalk planner can't finish the route.
+    pub(super) fn start_walk_leg(
+        &mut self,
+        agent: AgentId,
+        c: CitizenId,
+        from: Door,
+        to: Door,
+        ride: Option<f32>,
+    ) -> Option<AgentState> {
+        let a = agent as usize;
+        let mut path = std::mem::take(&mut self.agents.path[a]);
+        let ends = self.find_way(from, to, ride, &mut path);
+        self.agents.path[a] = path;
+        let (start, end) = ends?;
+        let lane = self.agents.path[a][0];
+        let speed = self.own_speed(c, lane);
+        let agents = &mut self.agents;
+        agents.lane[a] = lane;
+        agents.path_idx[a] = 0;
+        agents.pos[a] = start;
+        agents.walk_end[a] = end;
+        agents.speed[a] = speed;
+        agents.node[a] = from.0;
+        agents.dest[a] = to.0;
+        agents.stuck_ticks[a] = 0;
+        agents.cleared[a] = false;
+        Some(std::mem::replace(&mut agents.state[a], AgentState::Walking))
+    }
+
     /// Writes the lanes from one door to another into `path`: the shortest walk, or with
     /// `ride` the calmest ride, looking no farther than that many felt metres. Answers where on
     /// the first lane it starts and on the last it ends, or `None` without a way.
+    /// On failure, keep the driving route that a walk to a parked car would replace.
     pub(super) fn find_way(
         &mut self,
         (from, from_road, from_at): Door,
@@ -175,8 +191,8 @@ impl World {
         ride: Option<f32>,
         path: &mut Vec<LaneId>,
     ) -> Option<(f32, f32)> {
-        path.clear();
         if from_road == to_road {
+            path.clear();
             let lane = from_road * 2 + u32::from(to_at < from_at);
             path.push(lane);
             return Some((self.along(lane, from_at), self.along(lane, to_at)));
@@ -201,6 +217,7 @@ impl World {
             first = 0;
             from_road * 2 + u32::from(self.roads.lane_to[from_road as usize * 2] != from)
         };
+        path.clear();
         path.push(lane);
         let start = self.along(lane, from_at);
         let mut last = route.len();
@@ -228,7 +245,7 @@ impl World {
             } else {
                 let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
                 self.forget_walk(agent);
-                if self.reached_stop(c) || self.reached_parked_car(c) {
+                if self.reached_stop(c) || self.reached_parked_car(agent, c) {
                     continue;
                 }
                 self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);

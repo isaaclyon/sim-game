@@ -1,5 +1,98 @@
 use super::*;
 use crate::agents::AgentState;
+use crate::world::ParkingSpot;
+
+fn collect_car() -> (World, u32, u32) {
+    let mut w = town();
+    isolate(&mut w);
+    driver(&mut w, 0);
+    let job = distant(&w, 0);
+    assign_job(&mut w, 0, job);
+    let home = w.building_node(w.home_building(0)).unwrap();
+    let work = w.building_node(job).unwrap();
+    let road = w
+        .roads
+        .active_roads()
+        .find(|&r| {
+            let (a, b) = w.roads.road_ends(r);
+            a != home && a != work && b == home && w.parking.curb_stalls[r as usize][0] > 0
+        })
+        .unwrap();
+    let node = w.roads.road_ends(road).0;
+    w.park_car(0, ParkingSpot::Road(road, 0));
+    journey(&mut w, 0, job, Activity::Work);
+    w.tick();
+    assert!(w.parking.walk_to_car[0]);
+    (w, node, job)
+}
+
+#[test]
+fn an_isolated_stall_does_not_erase_the_driving_route_when_the_walk_fails() {
+    let mut w = town();
+    isolate(&mut w);
+    driver(&mut w, 0);
+    let job = distant(&w, 0);
+    let a = w.roads.add_node(410.0, 0.0);
+    let b = w.roads.add_node(530.0, 0.0);
+    assert!(w.roads.add_road(a, b, crate::road::RoadClass::Street));
+    w.sync_roads();
+    w.sync_roadside();
+    let island = w.roads.out_lanes(a)[0] / 2;
+    w.park_car(0, ParkingSpot::Road(island, 0));
+    journey(&mut w, 0, job, Activity::Work);
+    w.plan_paths();
+    let agent = w.citizens.agent[0].unwrap() as usize;
+    assert_eq!(w.agents.state[agent], AgentState::Entering);
+    assert!(!w.agents.path[agent].is_empty());
+    w.enter_lanes();
+    assert_eq!(w.agents.state[agent], AgentState::Driving);
+}
+
+#[test]
+fn drive_begins_where_the_car_was_collected_even_after_a_save() {
+    let (mut w, parked, job) = collect_car();
+    let a = w.citizens.agent[0].unwrap() as usize;
+    for _ in 0..3000 {
+        if w.agents.state[a] == AgentState::AwaitingPath {
+            break;
+        }
+        w.tick();
+    }
+    assert_eq!(w.agents.state[a], AgentState::AwaitingPath);
+    let mut loaded = World::load(&w.save().unwrap()).unwrap();
+    for world in [&mut w, &mut loaded] {
+        world.plan_paths();
+        assert_eq!(world.agents.state[a], AgentState::Entering);
+        let first = world.agents.path[a][0];
+        assert_eq!(world.roads.lane_from[first as usize], parked);
+        assert_eq!(world.citizens.destination[0], Some(job));
+        assert!(!world.parking.walk_to_car[0]);
+        assert!(world.parking.parked_at[0].is_none());
+    }
+    assert_eq!(w.state_hash(), loaded.state_hash());
+}
+
+#[test]
+fn eviction_during_pickup_does_not_finish_the_journey_at_the_empty_stall() {
+    let (mut w, _, job) = collect_car();
+    let before = w.totals.trips_completed;
+    let spot = w.parking.parked_at[0].unwrap();
+    w.evict_spot(spot);
+    for _ in 0..3000 {
+        w.tick();
+        if w.agents.state[w.citizens.agent[0].unwrap() as usize] == AgentState::Dormant {
+            break;
+        }
+    }
+    assert_eq!(w.citizens.destination[0], Some(job));
+    assert_eq!(w.citizens.location[0], w.home_building(0));
+    assert_eq!(w.totals.trips_completed, before);
+    assert_eq!(
+        w.agents.state[w.citizens.agent[0].unwrap() as usize],
+        AgentState::Dormant
+    );
+    assert!(w.citizens.due[0] > w.totals.tick && w.citizens.due[0] < u64::MAX);
+}
 
 /// Set the driver off while work still has room; a full lot on arrival forces a parking search.
 fn commute() -> (World, u32) {
