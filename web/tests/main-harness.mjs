@@ -140,6 +140,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     constructor() {
       worker = this;
     }
+    addEventListener() {}
     postMessage(msg) {
       messages.push(msg);
     }

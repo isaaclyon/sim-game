@@ -285,7 +285,7 @@ export function fakeDocument(htmlFile) {
 
 /** The parts of `Lighting` that main.ts reaches; `times` gets every time it is set to. */
 export const fakeLighting = (times) => ({
-  secondOfDay: 21600,
+  secondOfDay: 43200,
   setTime(time) {
     times.push(time);
     this.secondOfDay = time;

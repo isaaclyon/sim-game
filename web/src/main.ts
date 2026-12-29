@@ -7,6 +7,7 @@ import { Renderer } from './renderer';
 import { setMouths } from './road-junctions';
 import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
+import { byId } from './ui/by-id';
 import { BULLDOZE, CATEGORIES } from './ui/catalog';
 import { DaylightSetting } from './ui/daylight-setting';
 import { DebugPanel } from './ui/debug-panel';
@@ -14,6 +15,7 @@ import { Guide } from './ui/guide';
 import { HistoryButtons } from './ui/history-buttons';
 import { NewTown, randomSeed } from './ui/new-town';
 import { Notices } from './ui/notices';
+import { Opening } from './ui/opening';
 import { Popovers } from './ui/popover';
 import { RoadDesigner } from './ui/road-designer';
 import { Tips } from './ui/tips';
@@ -22,15 +24,10 @@ import { renameable } from './ui/town-name';
 import { ViewKeyPanel } from './ui/view-key';
 import { Views } from './ui/views';
 
-const byId = (id: string): HTMLElement => {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`missing #${id} in index.html`);
-  return el;
-};
-
 const renderer = new Renderer(document.body);
 const sound = new AmbientSound(byId('sound') as HTMLButtonElement);
 const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
+new Opening(byId('opening'), worker);
 const send = (msg: ToWorker) => worker.postMessage(msg);
 const cityControls = new CityControls(send, byId, import.meta.env.DEV);
 const popovers = new Popovers();
@@ -486,8 +483,7 @@ function frame() {
   inspector.update(seconds);
   // A camera move slides the ground under a still cursor; ask again what the cursor is over.
   if (renderer.render() && pointer) hover(pointer);
-  const hour = stats ? renderer.lighting.secondOfDay : 43200;
-  sound.update(now / 1000, curr, hour, renderer.listener());
+  sound.update(now / 1000, curr, renderer.lighting.secondOfDay, renderer.listener());
   topBar.draw(stats, Date.now());
   guide.draw(stats, tools.active);
   // The welcome sign leaves room for one more.
