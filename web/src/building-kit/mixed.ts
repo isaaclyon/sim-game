@@ -1,5 +1,6 @@
 // Flats over shops (ADR 0067): a glazed 4 m shop storey along the street with 3 m floors of
 // flats above, and a door to the flats beside the shop window. Party walls stay plain.
+
 import * as THREE from 'three';
 import { balconies, door, pane, rooftop, shopfront, windows } from './facade.ts';
 import type { MeshBuilder } from './mesh.ts';
@@ -8,6 +9,7 @@ import { along, convex, edge } from './polygon.ts';
 import { flatRoofed, roofed, roofPlanes } from './roof.ts';
 import type { Style } from './style.ts';
 import { band, cornice, PROUD, plinth } from './trim.ts';
+import { blocks } from './upper.ts';
 
 /** Height of the shops, as the sim's `SHOP_STOREY`. */
 const SHOP = 4;
@@ -130,7 +132,19 @@ const garden: Part = (mb, b, box, style, rand, glass) => {
   windows(mb, inner, () => b.height, attic, glass, null);
 };
 
+const highStreet = blocks(SHOP, STOREY, shops);
+
 export const MIXED: Archetype[] = [
+  highStreet('corner-house', 'hip', 24, 'frame', 1.5),
+  highStreet('avenue', 'flat', 0, 'shelves', 2.1, 2),
+  highStreet('merchants', 'gable', 28, 'plain', 1.1),
+  highStreet('shophouse', 'saltbox', 36, 'balconies', 1.5),
+  highStreet('arcade', 'barrel', 0, 'shelves', 1.7),
+  highStreet('boarding-house', 'jerkinhead', 31, 'balconies', 1.2, 1.5),
+  highStreet('mews', 'shed', 12, 'frame', 1.6, 2.4),
+  highStreet('esplanade', 'mansard', 9, 'shelves', 1.1, 1.8),
+  highStreet('quarter', 'hip', 18, 'balconies', 1.9, 2.8),
+  highStreet('guildhall', 'gable', 18, 'frame', 1.9, 1.6),
   { name: 'terrace', draw: terrace },
   { name: 'render', draw: render },
   { name: 'mansard', draw: mansard },

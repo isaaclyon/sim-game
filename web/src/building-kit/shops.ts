@@ -16,7 +16,8 @@ import {
   turned,
 } from './parts.ts';
 import { along, convex, edge } from './polygon.ts';
-import { flatRoofed, roofed, roofPlanes } from './roof.ts';
+import { flatRoofed, lowRoof, type RoofForm, roofed, roofPlanes } from './roof.ts';
+import { skyline } from './skyline.ts';
 import type { Style } from './style.ts';
 import { band, plinth } from './trim.ts';
 
@@ -182,7 +183,52 @@ const hipped: Archetype = { name: 'hip', draw: hip };
 const falseFronted: Archetype = { name: 'false-front', draw: falseFront };
 const gableFronted: Archetype = { name: 'gable-front', draw: gableFront };
 
+function shop(
+  name: string,
+  form: RoofForm,
+  pitch: number,
+  striped: boolean,
+  profile?: number[],
+): Archetype {
+  return {
+    name,
+    draw(mb, b, box, style, rand, glass) {
+      const s = shell(style, rand);
+      const cloth = awning(style, rand);
+      if (form === 'flat' || !convex(b.ring)) flatTop(mb, b, s);
+      else
+        roofed(
+          mb,
+          b.ring,
+          0,
+          lowRoof(form, turned(frontBox(b, box)), b.height, pitch, 2.7),
+          s.wall,
+          s.roof,
+          0.12,
+        );
+      trading(mb, b, style, s.wall, glass, {
+        awning: cloth,
+        stripes: striped ? new THREE.Color(style.comLow.canopy) : undefined,
+      });
+      if (profile) skyline(mb, b, profile, s.wall, cloth);
+    },
+  };
+}
+const market = [
+  shop('bakery', 'gambrel', 12, true),
+  shop('inn', 'jerkinhead', 35, false),
+  shop('grocer', 'saltbox', 38, true),
+  shop('apothecary', 'flat', 0, false, [0.6, 1.3, 2, 1.3, 0.6]),
+  shop('outfitter', 'flat', 0, true, [1.6, 0.55, 0.55, 1.6]),
+];
+
 export const SHOPS: Archetype[] = [
+  ...market,
+  shop('florist', 'barrel', 0, true),
+  shop('arcade', 'arch', 0, false),
+  shop('salon', 'shed', 12, false),
+  shop('boutique', 'mansard', 8, true),
+  shop('kiosk', 'flat', 0, false, [0.65, 0.65, 2.4]),
   { name: 'flat', draw: flat },
   hipped,
   falseFronted,
@@ -194,4 +240,10 @@ export const SHOPS: Archetype[] = [
 ];
 
 /** Village shops (ADR 0059): pitched roofs and false fronts, no diners or chrome canopies. */
-export const VILLAGE_SHOPS: Archetype[] = [hipped, falseFronted, gableFronted, gableFronted];
+export const VILLAGE_SHOPS: Archetype[] = [
+  ...market,
+  hipped,
+  falseFronted,
+  gableFronted,
+  gableFronted,
+];

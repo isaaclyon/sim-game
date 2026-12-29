@@ -19,7 +19,7 @@ import {
   turn,
 } from './parts.ts';
 import { along, at, type Box, clip, convex, edge, type Pt } from './polygon.ts';
-import { flatRoofed, roofed, roofPlanes } from './roof.ts';
+import { flatRoofed, lowRoof, type RoofForm, roofed, roofPlanes } from './roof.ts';
 import type { Style } from './style.ts';
 import { PROUD, plinth } from './trim.ts';
 
@@ -293,7 +293,84 @@ const silos: Part = (mb, b, box, style, rand, glass) => {
 
 const brickWorks = works('brick', brick);
 
+// Keep the ridge under the chimney even on very broad industrial sites.
+function yard(name: string, form: RoofForm, pitch: number, brick: boolean): Works {
+  return works(name, (mb, b, box, style, rand, glass) => {
+    const s = style.industry;
+    const wall = pick(brick ? s.brick : s.metal, rand());
+    if (!convex(b.ring)) return shed(mb, b, b.ring, b.height, wall, style, glass);
+    roofed(mb, b.ring, 0, lowRoof(form, box, b.height, pitch, 8), wall, roofColour(b, style));
+    finish(
+      mb,
+      b,
+      b.ring,
+      b.height,
+      style,
+      glass,
+      { w: brick ? 1.3 : 3, gap: brick ? 1 : 1.6 },
+      pick(s.doors, rand()),
+    );
+  });
+}
+const craft = [
+  yard('smithy', 'hip', 22, true),
+  yard('stable', 'saltbox', 28, false),
+  yard('kiln', 'jerkinhead', 24, true),
+  yard('barn', 'gable', 20, false),
+];
+
+/** Rooftop equipment laid out in banks along the long axis of the hall. */
+export function plant(
+  name: string,
+  kind: 'vent' | 'hopper' | 'lantern' | 'cooler',
+  count: number,
+  radius: number,
+  rise: number,
+): Works {
+  return works(name, (mb, b, box, style, rand, glass) => {
+    const s = style.industry;
+    const wall = pick(kind === 'hopper' ? s.brick : s.metal, rand());
+    shed(mb, b, b.ring, b.height, wall, style, glass);
+    const steel = new THREE.Color(s.steel);
+    const cap = pick(s.silo, rand());
+    const rot = turn(box.u);
+    const h = b.height;
+    const r = Math.min(radius, (box.L * 0.8) / count, box.W * 0.65);
+    for (let i = 0; i < count; i++) {
+      const c = at(box, box.L * ((2 * i + 1) / count - 1), 0);
+      if (!roomFor(b.ring, c, r)) continue;
+      switch (kind) {
+        case 'hopper':
+          silo(mb, c, h, r, rise - 1, 1, cap, steel);
+          mb.cylinder(c, h + rise * 0.55, r + 0.08, 0.35, 12, steel);
+          break;
+        case 'cooler':
+          mb.cylinder(c, h, r, rise * 0.7, 10, cap, r * 0.65);
+          mb.cylinder(c, h + rise * 0.7, r * 0.65, rise * 0.3, 10, cap, r * 0.83);
+          mb.cylinder(c, h + rise, r * 0.7, 0.05, 10, steel);
+          break;
+        case 'vent':
+          mb.box(c, h, r * 1.4, rise, r * 1.4, rot, steel);
+          mb.cylinder(c, h + rise, r * 0.65, 0.48, 10, cap);
+          mb.cylinder(c, h + rise + 0.48, r * 0.48, 0.06, 10, steel);
+          break;
+        case 'lantern':
+          mb.box(c, h, r, rise, r * 1.7, rot, glass);
+          mb.box(c, h + rise, r * 1.12, 0.24, r * 1.8, rot, cap);
+          break;
+      }
+    }
+  });
+}
+
 export const WORKSHOPS: Works[] = [
+  ...craft,
+  yard('joinery', 'shed', 13, false),
+  yard('carriage', 'barrel', 0, true),
+  plant('printworks', 'lantern', 3, 3, 1.6),
+  plant('cold-store', 'vent', 4, 2, 1.2),
+  plant('dairy', 'hopper', 2, 3.6, 4),
+  plant('depot', 'vent', 1, 5, 2.8),
   works('portal', portal),
   works('monitor', monitor),
   works('arch', arch),
@@ -302,5 +379,5 @@ export const WORKSHOPS: Works[] = [
   works('silos', silos),
 ];
 
-/** Village workshops (ADR 0059): the classic shed and brick works, no modern units. */
-export const VILLAGE_WORKSHOPS: Works[] = [classic, classic, brickWorks];
+/** Village workshops (ADR 0059): traditional sheds and brick works, no modern units. */
+export const VILLAGE_WORKSHOPS: Works[] = [...craft, classic, classic, brickWorks];

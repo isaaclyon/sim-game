@@ -50,7 +50,8 @@ const town = new TownSender(post);
 const designs = new DesignSender(post);
 
 /** After an edit: zoning can add alleys, and road edits can recut lots (ADR 0016). */
-function sendEdits(s: Sim) {
+function sendEdits(s: Sim, cue?: Extract<FromWorker, { type: 'editSound' }>['cue']) {
+  if (cue) post({ type: 'editSound', cue });
   designs.sendIfChanged(s); // Undo can put one back on the road board.
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
@@ -248,7 +249,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         const s = sim;
         overlays.handleParking(s, msg, () => {
           cities.changed();
-          sendEdits(s);
+          sendEdits(s, 'build');
         });
       }
       break;
@@ -261,7 +262,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       if (!cities.ready || !sim) break;
       if (decide(sim, msg)) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, msg.type === 'drawDistrict' ? 'brush' : 'tap');
       } else town.send(sim, true);
       break;
     case 'renameTown':
@@ -274,7 +275,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'refitRoads':
       if (cities.ready && sim && designs.receive(sim, msg)) {
         cities.changed();
-        if (msg.type === 'refitRoads') sendEdits(sim);
+        if (msg.type === 'refitRoads') sendEdits(sim, 'build');
       }
       break;
     case 'spawn':
@@ -291,7 +292,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const end: [number, number] | null = built?.length === 2 ? [built[0], built[1]] : null;
       if (end && sim) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'build');
       }
       post({
         type: 'buildResult',
@@ -313,7 +314,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
           : sim.delete_road(msg.x, msg.y))
       ) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, msg.type === 'deleteRoad' ? 'remove' : 'build');
       }
       break;
     case 'placePlant':
@@ -326,13 +327,13 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
           : sim.place_water(msg.kind, msg.x, msg.y))
       ) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'build');
       }
       break;
     case 'buildLine':
       if (buildLine(sim, msg, cities.ready, post) && sim) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'build');
       }
       break;
     case 'undo':
@@ -340,7 +341,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'previewHistory':
       if (historyCommand(sim, msg, cities.ready, post) && sim) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'tap');
       }
       break;
     case 'placeStop':
@@ -357,7 +358,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'setUnits':
       if (fire.command(sim, msg, cities.ready) && sim) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, msg.type.startsWith('place') ? 'build' : 'tap');
       }
       break;
     case 'previewPlant':
@@ -383,19 +384,19 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'paintZone':
       if (cities.ready && sim?.paint_zone(msg.ax, msg.ay, msg.bx, msg.by, msg.zone)) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'brush');
       }
       break;
     case 'fillBlock':
       if (cities.ready && sim?.fill_block(msg.x, msg.y, msg.zone)) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'brush');
       }
       break;
     case 'sweepZone':
       if (cities.ready && sim && sweepZones(sim, msg, post)) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'brush');
       }
       break;
     case 'previewZones':
@@ -421,7 +422,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         !!sim && cities.ready && sim.build_grid_draft(points, cursor, msg.cell, msg.class);
       if (success && sim) {
         cities.changed();
-        sendEdits(sim);
+        sendEdits(sim, 'build');
       }
       post({ type: 'buildResult', id: msg.id, success, end: null });
       break;

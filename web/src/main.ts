@@ -151,6 +151,7 @@ function drawMenu() {
 
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
+  if (msg.type === 'editSound') return sound.play(msg.cue);
   if (msg.type === 'fire') {
     topBar.setFires(msg.fires);
     notices.setFires(msg.fires);

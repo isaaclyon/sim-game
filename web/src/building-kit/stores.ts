@@ -4,9 +4,10 @@
 import * as THREE from 'three';
 import { pane, rooftop, shopfront } from './facade.ts';
 import type { MeshBuilder } from './mesh.ts';
-import { type Archetype, type Building, type Part, pick, turn } from './parts.ts';
-import { along, edge } from './polygon.ts';
-import { flatRoofed } from './roof.ts';
+import { type Archetype, type Building, frontBox, type Part, pick, turn, turned } from './parts.ts';
+import { along, convex, edge } from './polygon.ts';
+import { flatRoofed, lowRoof, type RoofForm, roofed } from './roof.ts';
+import { skyline } from './skyline.ts';
 import type { Style } from './style.ts';
 import { cornice, PROUD, plinth } from './trim.ts';
 
@@ -136,7 +137,52 @@ const fin: Part = (mb, b, box, style, rand, glass) => {
   rooftop(mb, b.ring, box, b.height, 2, false, rand, new THREE.Color(style.rooftop));
 };
 
+function emporium(
+  name: string,
+  form: RoofForm,
+  pitch: number,
+  bay: Front['bay'],
+  profile?: number[],
+): Archetype {
+  return {
+    name,
+    draw(mb, b, box, style, rand, glass) {
+      const wall = pick(style.comHigh.stone, rand());
+      const roof = new THREE.Color(style.comHigh.copper);
+      const sign = pick(style.awnings, rand());
+      if (form === 'flat' || !convex(b.ring))
+        flatRoofed(mb, b.ring, 0, b.height, wall, roof, 0.4, wall);
+      else
+        roofed(
+          mb,
+          b.ring,
+          0,
+          lowRoof(form, turned(frontBox(b, box)), b.height, pitch, 4.5),
+          wall,
+          roof,
+        );
+      trading(mb, b, style, glass, {
+        awning: bay[0] < 3 ? sign : null,
+        stripes: white(),
+        sign,
+        bay,
+      });
+      if (profile) skyline(mb, b, profile, sign, white());
+    },
+  };
+}
+
 export const STORES: Archetype[] = [
+  emporium('exchange', 'hip', 18, [2.6, 1]),
+  emporium('food-hall', 'barrel', 0, [3, 0.6]),
+  emporium('market-hall', 'gable', 24, [2, 0.6]),
+  emporium('gallery', 'shed', 10, [3.2, 0.5]),
+  emporium('grand', 'mansard', 8, [1.6, 1]),
+  emporium('warehouse', 'gambrel', 12, [2.4, 1]),
+  emporium('cinema', 'flat', 0, [4, 1], [0.8, 1.8, 3.2, 1.8, 0.8]),
+  emporium('bookshop', 'flat', 0, [1.5, 0.8], [2, 0.6, 2, 0.6, 2]),
+  emporium('showroom', 'flat', 0, [4, 0.4], [3.5, 1.4, 0.7, 0.7]),
+  emporium('theatre', 'flat', 0, [2.8, 0.8], [2.8, 0.8, 1.6, 0.8, 2.8]),
   { name: 'parade', draw: parade },
   { name: 'brick', draw: brick },
   { name: 'piers', draw: piers },

@@ -95,6 +95,32 @@ export function roofPlanes(form: RoofForm, box: Box, eave: number, pitchDeg = 0)
   }
 }
 
+/** Fit a roof under a height budget without flattening its ridge. All symmetric
+ * forms peak over the centre; a shed peaks at the back and a saltbox off-centre. */
+export function lowRoof(
+  form: RoofForm,
+  box: Box,
+  eave: number,
+  pitch: number,
+  limit: number,
+): Plane[] {
+  const planes = roofPlanes(form, box, eave, pitch);
+  const rise =
+    form === 'shed'
+      ? 2 * box.W * tan(pitch)
+      : form === 'saltbox'
+        ? 0.6 * box.W * tan(pitch)
+        : roofAt(planes, box.c) - eave;
+  if (rise > limit) {
+    const scale = limit / rise;
+    for (const plane of planes) {
+      plane.slope *= scale;
+      plane.base = eave + (plane.base - eave) * scale;
+    }
+  }
+  return planes;
+}
+
 export const roofAt = (planes: Plane[], p: Pt) =>
   planes.reduce((m, pl) => Math.min(m, height(pl, p)), Infinity);
 

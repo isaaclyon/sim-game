@@ -16,9 +16,21 @@ const ring = (x) => [
 ];
 const building = (zone, era, x) => ({ zone, height: 6, roof: 0, front: 0, era, ring: ring(x) });
 const VILLAGE_DESIGNS = {
-  1: ['cottage', 'thatched', 'gable', 'saltbox', 'jerkinhead', 'porch'],
-  3: ['hip', 'false-front', 'gable-front'],
-  5: ['classic', 'brick'],
+  1: [
+    'cottage',
+    'thatched',
+    'gable',
+    'saltbox',
+    'jerkinhead',
+    'porch',
+    'dutch',
+    'lodge',
+    'pavilion',
+    'chalet',
+    'croft',
+  ],
+  3: ['hip', 'false-front', 'gable-front', 'inn', 'apothecary', 'grocer', 'outfitter', 'bakery'],
+  5: ['classic', 'brick', 'stable', 'kiln', 'barn', 'smithy'],
 };
 
 test('village buildings draw only village designs, and keep them beside town ones', () => {
