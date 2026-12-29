@@ -1,15 +1,15 @@
 // Levels are remembered per browser, independently of the main mute switch.
-const groups = ['interactions', 'ambience', 'vehicles'] as const;
+const groups = ['interactions', 'ambience', 'vehicles', 'music'] as const;
 export type Group = (typeof groups)[number];
 export type Channels = Record<Group, GainNode>;
 
 export class Volume {
-  private values = { interactions: 80, ambience: 80, vehicles: 80 };
+  private values = { interactions: 80, ambience: 80, vehicles: 80, music: 45 };
   private channels?: Channels;
 
   constructor() {
     for (const group of groups) {
-      const key = 'volume-' + group;
+      const key = `volume-${group}`;
       const saved = localStorage.getItem(key);
       if (saved !== null && Number(saved) >= 0 && Number(saved) <= 100)
         this.values[group] = Number(saved);
@@ -30,6 +30,10 @@ export class Volume {
     return (this.values[group] / 80) ** 2;
   }
 
+  get musicEnabled() {
+    return this.values.music > 0;
+  }
+
   connect(ctx: AudioContext, master: GainNode): Channels {
     const channel = (group: Group) => {
       const node = ctx.createGain();
@@ -41,6 +45,7 @@ export class Volume {
       interactions: channel('interactions'),
       ambience: channel('ambience'),
       vehicles: channel('vehicles'),
+      music: channel('music'),
     };
     return this.channels;
   }

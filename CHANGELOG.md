@@ -6,6 +6,8 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ### Added
 
+- **Town music** changes with the hour and the size and bustle of your town. Set Music separately under Volume and weather.
+
 - **Spatial audio** follows passing vehicles and footsteps. Volume and weather in the menu lets you choose the sounds of wind, rain or thunder.
 - **Town sounds** follow the camera from the riverbank to the shops. Adjust interactions, ambience and vehicles separately under Volume in the menu.
 

@@ -12,6 +12,7 @@ import {
 import { Volume } from './sound-volume';
 import { WeatherSound } from './sound-weather';
 import { type EventSound, type Place, places, Soundscape } from './soundscape';
+import { Soundtrack } from './soundtrack';
 
 /** Seconds between mix updates; the volume ramps hide the steps. */
 const MIX_EVERY = 0.25;
@@ -52,6 +53,7 @@ interface Button {
 }
 
 export class AmbientSound {
+  private readonly music = new Soundtrack();
   private readonly volume = new Volume();
   private readonly weather = new WeatherSound();
   private at?: Listener;
@@ -134,7 +136,16 @@ export class AmbientSound {
   }
 
   receive(msg: FromWorker) {
-    if (msg.type === 'frame') this.weather.time(msg.stats.day, msg.stats.secondOfDay);
+    if (msg.type === 'frame') {
+      this.weather.time(msg.stats.day, msg.stats.secondOfDay);
+      this.music.hear(
+        msg.stats,
+        this.on &&
+          this.volume.musicEnabled &&
+          this.graph?.ctx.state === 'running' &&
+          !document.hidden,
+      );
+    }
     if (msg.type === 'roadPreview') {
       const g = this.graph;
       if (msg.points.length < 4) this.lastLength = 0;
@@ -152,6 +163,7 @@ export class AmbientSound {
       }
     }
     if (msg.type === 'cityReset') {
+      this.music.reset();
       if (this.graph) {
         for (const source of this.graph.playing) source.stop();
       }
@@ -184,6 +196,7 @@ export class AmbientSound {
     this.at = at;
     if (seconds - this.mixedAt >= MIX_EVERY) {
       this.mixedAt = seconds;
+      this.music.update(g, this.volume.musicEnabled);
       this.mix = ambientMix(agents, this.buildings, at, secondOfDay);
       const sky = this.weather.mix();
       const {

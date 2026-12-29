@@ -146,6 +146,10 @@ The point where the toy starts to look like a place.
   traffic at altitude. Wind, showers and storms follow the city clock or a listening preference
   and have no simulation effects. Morning birds, afternoon mowing, dinner chatter, paving,
   electrical connections and the end of a building rise have their own cues.
+- Instrumental music (implemented). Six pieces generated with OpenAI Sound, with a brief
+  flourish when a village becomes a town. The sim clock, population, era and number of people
+  travelling guide the choice. Music follows the real hour in town even with Always daytime on.
+  There are quiet breaks between pieces and a separate volume slider.
 - Juice (implemented): new buildings take 9.6 seconds to build: scaffolding (steel
   standards, timber decks, rails and a brace) goes up, the building climbs inside it in pale,
   unfinished materials with dark windows, then the scaffolding comes down; freshly painted zone cells flash a lighter shade and fade;

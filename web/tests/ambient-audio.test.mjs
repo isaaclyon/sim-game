@@ -12,6 +12,7 @@ async function audio(firstGesture) {
   const param = (value = 0) => ({
     value,
     calls: [],
+    cancelScheduledValues() {},
     setTargetAtTime(...args) {
       this.calls.push(args);
     },
@@ -95,7 +96,7 @@ async function audio(firstGesture) {
   };
   const context = createContext({
     Math: math,
-    fetch: async (url) => ({ arrayBuffer: async () => url }),
+    fetch: async (url) => ({ ok: true, arrayBuffer: async () => url }),
     AudioContext,
     document,
     GainNode: nodeClass('gain'),
@@ -410,4 +411,65 @@ test('paving follows valid road drafts, with a gap between roller sounds', async
     samples(ctx).map((n) => n.buffer.url),
     ['./sound/asphalt.wav'],
   );
+});
+
+function musicFrame(t, seconds, hour, era = 0, population = 0) {
+  t.sound.receive({
+    type: 'frame',
+    stats: {
+      day: 1,
+      secondOfDay: hour * 3600,
+      era,
+      population,
+      townPopulation: 1500,
+      walking: 0,
+      cycling: 0,
+      driving: 0,
+    },
+  });
+  t.update(seconds, cars(0), 50, hour * 3600);
+}
+const music = (t) => samples(t.ctx).filter((n) => n.buffer.url.startsWith('./music/'));
+
+test('the soundtrack follows the clock, fades at dusk and leaves a gap without repeating', async () => {
+  const t = await audio();
+  musicFrame(t, 0, 6);
+  await new Promise(setImmediate);
+  assert.equal(music(t)[0].buffer.url, './music/orchard.mp3');
+  musicFrame(t, 15, 20);
+  assert.equal(music(t)[0].stopped, 18);
+  musicFrame(t, 19, 20);
+  await new Promise(setImmediate);
+  assert.equal(music(t)[1].buffer.url, './music/lanterns.mp3');
+  music(t)[1].onended();
+  musicFrame(t, 20, 21);
+  await new Promise(setImmediate);
+  assert.equal(music(t).length, 2);
+  musicFrame(t, 50, 21);
+  await new Promise(setImmediate);
+  assert.equal(music(t)[2].buffer.url, './music/windows.mp3');
+});
+
+test('only reaching town during play gets a flourish, and city reset drops pending music', async () => {
+  const t = await audio();
+  musicFrame(t, 0, 8);
+  t.sound.receive({ type: 'cityReset' });
+  musicFrame(t, 1, 13, 1, 3200);
+  await new Promise(setImmediate);
+  assert.deepEqual(
+    music(t).map((n) => n.buffer.url),
+    ['./music/tram.mp3'],
+  );
+  t.sound.receive({ type: 'cityReset' });
+  musicFrame(t, 2, 13, 0, 1200);
+  await new Promise(setImmediate);
+  assert.equal(music(t)[1].buffer.url, './music/footbridge.mp3');
+  musicFrame(t, 3, 13, 1, 1500);
+  musicFrame(t, 4, 13, 1, 1500);
+  await new Promise(setImmediate);
+  assert.equal(music(t)[2].buffer.url, './music/charter.mp3');
+  music(t)[2].onended();
+  musicFrame(t, 6, 13, 1, 1500);
+  await new Promise(setImmediate);
+  assert.equal(music(t)[3].buffer.url, './music/market.mp3');
 });
