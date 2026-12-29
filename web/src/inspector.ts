@@ -101,6 +101,11 @@ export class Inspector {
     );
   }
 
+  /** Something is selected, whether or not its card is up yet. */
+  get open(): boolean {
+    return this.subject !== null;
+  }
+
   get isFollowing(): boolean {
     return this.following;
   }

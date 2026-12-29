@@ -5,7 +5,7 @@
 import type { DistrictMode } from '../district-tool';
 import { ZONE_OVERLAY } from '../palette';
 import type { PlantKind, ZonePick } from '../protocol';
-import { type GarageKind, RoadClass, SchoolKind, Snap, WaterKind, Zone } from '../protocol';
+import { type GarageKind, RoadClass, SchoolKind, WaterKind, Zone } from '../protocol';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import { DISTRICT_ITEMS } from './district-items';
@@ -14,11 +14,10 @@ import { DESIGN_ROAD } from './own-roads';
 import { PARK_ITEMS } from './park-items';
 import { PARKING_ITEMS } from './parking-items';
 import { PLANT_ITEMS } from './plant-items';
+import { ROAD_OPTIONS, type RoadMode } from './road-options';
 import { ZONE_PICKS } from './zone-words';
 
-/** How the road tool works: draw a road of a shape, lay a grid of blocks, or click roads to
- * change their class. */
-export type RoadMode = 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade';
+export type { RoadMode };
 
 /** What an item switches on. */
 export type Tool =
@@ -127,15 +126,6 @@ const zone = (
   tool: { kind: 'zone', zone: z },
   stripe: css(ZONE_OVERLAY[z] ?? 0x9aa6b4),
 });
-/** The grid's block sizes in metres (ADR 0049): multiples of the 8 m zone cell. */
-const GRID_CELLS = [48, 64, 80, 96, 112];
-const gridCell = (cell: number): Option => ({
-  id: `grid-${cell}`,
-  label: `${cell} m`,
-  tip: `Lay the grid in ${cell} m blocks.`,
-  group: 'Block size',
-  action: { kind: 'gridCell', cell },
-});
 
 const water = (group: string, id: string, label: string, kind: WaterKind, tip: string): Item => ({
   id,
@@ -223,67 +213,7 @@ export const CATEGORIES: Category[] = [
       DESIGN_ROAD,
       ...PARKING_ITEMS,
     ],
-    options: [
-      {
-        id: 'straight',
-        icon: 'straight',
-        label: 'Straight',
-        tip: 'Click the start, then the end.',
-        key: 'R',
-        action: { kind: 'roadMode', mode: 'straight' },
-      },
-      {
-        id: 'curve',
-        icon: 'curve',
-        label: 'Curve',
-        tip: 'Click the start, a bend point, then the end.',
-        key: 'V',
-        action: { kind: 'roadMode', mode: 'curve' },
-      },
-      {
-        id: 'continuous-curve',
-        icon: 'winding',
-        label: 'Winding',
-        tip: 'A chain of smoothly joined curves.',
-        action: { kind: 'roadMode', mode: 'continuous' },
-      },
-      {
-        id: 'grid-road',
-        icon: 'grid',
-        label: 'Grid',
-        tip: 'Click the start and the end of the first edge, then click to fill whole blocks.',
-        action: { kind: 'roadMode', mode: 'grid' },
-      },
-      {
-        id: 'upgrade-road',
-        icon: 'upgrade',
-        label: 'Upgrade',
-        tip: 'Click a road to give it the chosen type; alleys become streets.',
-        action: { kind: 'roadMode', mode: 'upgrade' },
-      },
-      {
-        id: 'snap-angle',
-        label: 'Angle',
-        tip: 'Snap to 15° steps from the road you start on.',
-        group: 'Snaps',
-        action: { kind: 'snap', flag: Snap.Angle },
-      },
-      {
-        id: 'snap-guides',
-        label: 'Guide lines',
-        tip: 'Line up with nearby road ends.',
-        group: 'Snaps',
-        action: { kind: 'snap', flag: Snap.Guides },
-      },
-      {
-        id: 'snap-length',
-        label: 'Length',
-        tip: 'Snap lengths to whole 8 m cells.',
-        group: 'Snaps',
-        action: { kind: 'snap', flag: Snap.Length },
-      },
-      ...GRID_CELLS.map(gridCell),
-    ],
+    options: ROAD_OPTIONS,
   },
   {
     id: 'zones',

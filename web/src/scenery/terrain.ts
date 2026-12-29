@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
-import { GROUND, WATER } from '../palette.ts';
+import { WATER } from '../palette.ts';
 import { hilly, liftAt } from '../relief.ts';
-import { type Field, type Land, RIVER_HALF } from './land.ts';
+import { type Biome, biomeOf } from './biome.ts';
+import type { Field } from './fields.ts';
+import { type Land, RIVER_HALF } from './land.ts';
 import { hash2 } from './noise.ts';
 
 /** How finely `groundPlane` looks under a triangle: this many steps along each side. */
@@ -31,6 +33,18 @@ export function groundPlane(a: Pt, b: Pt, c: Pt): [number, number, number] {
   return [(uh * vy - vh * uy) / area, (vh * ux - uh * vx) / area, over + PLANE_MARGIN];
 }
 
+const over = new THREE.Color();
+
+/** Bares the rock of steep ground and lays snow on high ground, over its own `color`. */
+export function weather(color: THREE.Color, biome: Biome, slope: number, height: number) {
+  const { ground, snowLine } = biome;
+  if (slope >= 0.24) {
+    over.set(slope >= 0.48 ? ground.cliffDark : ground.cliff);
+    color.lerp(over, Math.min(1, (slope - 0.24) / 0.11));
+  } else if (snowLine !== null && height > snowLine)
+    color.lerp(over.set(ground.snow), Math.min(1, (height - snowLine) / 22));
+}
+
 /** Jittered triangles `cell` metres wide, each coloured by the patch under its centre. */
 export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   const [x0, y0, x1, y1] = land.extent;
@@ -54,14 +68,20 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 6), 6)
     : null;
   const color = new THREE.Color();
+  const { ground } = land.biome;
   let n = 0;
   const paint = (attr: THREE.InterleavedBufferAttribute, a: Pt, b: Pt, c: Pt) => {
     const [cx, cy] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
-    color.set(GROUND[land.patch(cx, cy)]);
+    color.set(ground[land.patch(cx, cy)]);
+    const plane = planes ? groundPlane(a, b, c) : null;
+    if (plane) {
+      const height = (liftAt(...a) + liftAt(...b) + liftAt(...c)) / 3;
+      weather(color, land.biome, Math.hypot(plane[0], plane[1]), height);
+      planes?.set(plane, n * 6 + (attr === first ? 0 : 3));
+    }
     // A faint per-triangle shade keeps large patches from looking flat.
     color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
     attr.setXYZ(n, color.r, color.g, color.b);
-    planes?.set(groundPlane(a, b, c), n * 6 + (attr === first ? 0 : 3));
   };
   for (let i = i0; i < i1; i++)
     for (let k = k0; k < k1; k++) {
@@ -107,6 +127,7 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
 /** With `hills` it hides what is behind it, as flat ground never does, and has `landPlane` for `lift`. */
 export function groundMaterial(hills = false) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: hills });
+  material.customProgramCacheKey = () => `ground-${hills}`;
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;
@@ -170,7 +191,7 @@ function ribbon(mb: MeshBuilder, a: Pt, b: Pt, half: number, color: THREE.Color)
 }
 
 /** Crop rows 7 m apart, alternating slightly in shade. */
-export function fieldsGeometry(fields: Field[]): THREE.BufferGeometry {
+export function fieldsGeometry(fields: Field[], biome: Biome = biomeOf()): THREE.BufferGeometry {
   const mb = new MeshBuilder();
   const color = new THREE.Color();
   for (const { corners, crop } of fields) {
@@ -179,7 +200,7 @@ export function fieldsGeometry(fields: Field[]): THREE.BufferGeometry {
     const [vx, vy] = [(d[0] - a[0]) / depth, (d[1] - a[1]) / depth];
     for (let s = 0, row = 0; s < depth - 0.5; s += 7, row++) {
       const t = Math.min(depth, s + 6.4);
-      color.set(GROUND[crop]).multiplyScalar(row % 2 ? 0.94 : 1);
+      color.set(biome.ground[crop]).multiplyScalar(row % 2 ? 0.94 : 1);
       const at = (p: Pt, m: number): Pt => [p[0] + vx * m, p[1] + vy * m];
       mb.poly([at(a, s), at(b, s), at(b, t), at(a, t)], 0, color);
     }

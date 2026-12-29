@@ -123,6 +123,7 @@ test('signs say what the town lacks, point the way, and lead there and to its bo
   assert.match(el['view-advice'].textContent, /345 children have no seat/);
   assert.ok(signs(t).every((s) => !s.includes('345')));
   t.pressId('menu-button');
+  t.pressId('menu-tab-settings');
   t.pressId('signs-setting');
   t.frame();
   assert.deepEqual(signs(t), [], 'and they can be turned off');

@@ -101,7 +101,7 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
   show({ population: 0, unemployed: 0, unemploymentPercent: 0 });
   assert.equal(t.elements['population-value'].textContent, 'Nobody lives here yet');
   assert.equal(t.elements['pop-unemployed'].textContent, '0 (0.0%)');
-  assert.match(t.elements.menu.textContent, /W A S D or drag/, 'camera help is in the ☰ menu');
+  assert.match(t.elements.menu.textContent, /MoveWASDor drag/, 'camera help is in the ☰ menu');
 });
 
 test('toolbar shortcuts leave modified, repeated and native control keys alone', async () => {

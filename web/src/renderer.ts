@@ -43,13 +43,13 @@ import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
-import { liftAt, setRelief } from './relief.ts';
+import type { BuildingMessage, Climate, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import { hilly, liftAt, setContours } from './relief.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
-import { Scenery } from './scenery/index.ts';
+import { COUNTRYSIDE, Scenery } from './scenery/index.ts';
 import { SchoolLayer } from './school-layer.ts';
 import { SignalLayer } from './signal-layer.ts';
 import { Sky } from './sky.ts';
@@ -184,7 +184,7 @@ export class Renderer {
       const span = Math.max(x1 - x0, y1 - y0);
       // The countryside reaches past the pan boundary. Hills carry on from it until well inside
       // solid fog from any camera position, so the land never visibly ends.
-      const land = span * 0.35;
+      const land = span * COUNTRYSIDE;
       this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land], span * 6);
       this.scene.fog = new THREE.Fog(SKY, span * 1.3, span * 3);
       frameMap(this.controls, bounds, segments.length === 0);
@@ -192,9 +192,8 @@ export class Renderer {
   }
 
   /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
-  setLand(river: Float32Array, edges: Float32Array, heights: Int16Array = new Int16Array()) {
-    setRelief(heights, edges);
-    this.power.river = this.scenery.setRiver(river, edges);
+  setLand(r: Float32Array, e: Float32Array, h: Int16Array = new Int16Array(), c?: Climate) {
+    this.power.river = this.scenery.setLand(r, e, h, c);
   }
 
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
@@ -394,6 +393,8 @@ export class Renderer {
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
   setGridPreview = (...args: Parameters<ToolPreview['setGrid']>) => this.tools.setGrid(...args);
+  setContours = setContours;
+  liftAt = (x: number, y: number) => (hilly() ? liftAt(x, y) : null);
 
   /** Draws plants, lines and power badges; see `power` in protocol.ts. */
   setPower(plants: Float32Array, lines: Float32Array, buildings: Float32Array) {

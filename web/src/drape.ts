@@ -29,6 +29,22 @@ const LIFT = `
   landWorld.y += landUp;
   mvPosition = viewMatrix * landWorld;`;
 
+/** Topographic contour lines drawn on hilly ground while laying roads: minor every 2 m, major every 10 m. */
+const CONTOURS = `
+  if (contourOpacity > 0.01) {
+    float landH = landLift(vLandAt);
+    if (landH > 0.25) {
+      float fw = max(fwidth(landH), 0.001);
+      float minor = abs(fract(landH / 2.0 - 0.5) - 0.5) * 2.0 / fw;
+      float major = abs(fract(landH / 10.0 - 0.5) - 0.5) * 10.0 / fw;
+      float mLine = 1.0 - smoothstep(0.4, 1.35, minor);
+      float MLine = 1.0 - smoothstep(0.6, 1.65, major);
+      float fade = smoothstep(0.25, 1.0, landH);
+      float ink = max(mLine * 0.22, MLine * 0.48) * contourOpacity * fade;
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.24, 0.21, 0.16), ink);
+    }
+  }`;
+
 /**
  * The ground's depth is that of its triangle's plane (`groundPlane`) lowered by as much as a road may
  * lie below it, so what lies on it never sinks in, from whatever side it is seen. Scaling the plane
@@ -55,14 +71,22 @@ export function lift(material: THREE.Material, ground = false) {
   patched.add(material);
   const compile = material.onBeforeCompile;
   const key = material.customProgramCacheKey.bind(material);
-  material.customProgramCacheKey = () => `${key()}-land${ground}`;
+  // By default the key is the text of `onBeforeCompile`, which from here on is the same for every
+  // lifted material: without their own, fields could be given the ground's shader.
+  const own = key();
+  material.customProgramCacheKey = () => `${own}${key()}-land${ground}`;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
     if (shader.uniforms.landMap) return;
     Object.assign(shader.uniforms, reliefUniforms);
     const { project_vertex, worldpos_vertex } = THREE.ShaderChunk;
-    const project = project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', LIFT);
-    shader.vertexShader = `${RELIEF_GLSL}\n${shader.vertexShader}`
+    const groundVarying = ground ? 'varying vec2 vLandAt;\n' : '';
+    const groundSet = ground ? '\nvLandAt = vec2(landWorld.x, -landWorld.z);' : '';
+    const project = project_vertex.replace(
+      'mvPosition = modelViewMatrix * mvPosition;',
+      LIFT + groundSet,
+    );
+    shader.vertexShader = `${groundVarying}${RELIEF_GLSL}\n${shader.vertexShader}`
       .replace('#include <project_vertex>', ground ? project + SINK : project)
       .replace(
         '#include <worldpos_vertex>',
@@ -71,6 +95,13 @@ export function lift(material: THREE.Material, ground = false) {
           'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y += landUp;',
         ),
       );
+    if (ground) {
+      shader.fragmentShader =
+        `uniform float contourOpacity;\nvarying vec2 vLandAt;\n${RELIEF_GLSL}\n${shader.fragmentShader}`.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>\n${CONTOURS}`,
+        );
+    }
   };
   material.needsUpdate = true;
 }

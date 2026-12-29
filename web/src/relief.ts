@@ -1,21 +1,39 @@
 // How high the land is (ADR 0100): the sim's heights, for the shaders that lift the city onto them
 // and for what the page places itself. Flat until a hilly map's `land` message. Display only.
 import * as THREE from 'three';
+import { beyond, type Height } from './relief-beyond.ts';
 
-/** The land climbs back down to the plain over this many metres past the map. */
+/** The land climbs back down to the plain over this many metres past what is known of it. */
 const FADE = 2000;
 /** Slopes are lit as if this much steeper, so gentle hills still read as hills. */
 const RELIEF = 3.5;
 
-let field: { x0: number; y0: number; cell: number; cols: number; rows: number } | null = null;
-let heights: Int16Array = new Int16Array();
+interface Grid {
+  x0: number;
+  y0: number;
+  cell: number;
+  cols: number;
+  rows: number;
+}
+
+let field: Grid | null = null;
+/** Metres per grid point, the river's bed counted as the plain. */
+let heights: Float32Array = new Float32Array();
 let top = 0;
+let wild: Height = () => 0;
 
 export const reliefUniforms = {
   landMap: { value: flatMap() },
   /** The corner, the cell and how far the land reaches past the map before it is flat. */
   landBox: { value: new THREE.Vector4(0, 0, 1, FADE) },
+  /** 1 while contour lines should show on hilly ground (road tool active), 0 otherwise. */
+  contourOpacity: { value: 0 },
 };
+
+/** Shows or hides topographic contour lines on hilly ground (display only). */
+export function setContours(on: boolean) {
+  reliefUniforms.contourOpacity.value = on && hilly() ? 1 : 0;
+}
 
 function flatMap() {
   const map = new THREE.DataTexture(new Float32Array(1), 1, 1, THREE.RedFormat, THREE.FloatType);
@@ -23,14 +41,22 @@ function flatMap() {
   return map;
 }
 
-/** `cm` is a height per grid point, row by row, over `edges`; empty for a flat map. */
-export function setRelief(cm: Int16Array, edges: ArrayLike<number>) {
+/** `cm` is a height per grid point, row by row, over `edges`; empty for a flat map. The land carries
+ * on for `margin` metres past them, coming down to the water that `shore` gives the distance to. */
+export function setRelief(
+  cm: Int16Array,
+  edges: ArrayLike<number>,
+  margin = 0,
+  shore: Height = () => Infinity,
+) {
   reliefUniforms.landMap.value.dispose();
-  heights = cm;
+  heights = new Float32Array();
+  wild = () => 0;
   field = null;
   top = 0;
   if (!cm.length) {
     reliefUniforms.landMap.value = flatMap();
+    reliefUniforms.contourOpacity.value = 0;
     return;
   }
   const [x0, y0, x1, y1] = [edges[0], edges[1], edges[2], edges[3]];
@@ -38,17 +64,52 @@ export function setRelief(cm: Int16Array, edges: ArrayLike<number>) {
   const [w, h, n] = [x1 - x0, y1 - y0, cm.length];
   const cell = (w + h + Math.sqrt((w + h) ** 2 + 4 * (n - 1) * w * h)) / (2 * (n - 1));
   const cols = Math.round(w / cell) + 1;
-  field = { x0, y0, cell: w / (cols - 1), cols, rows: n / cols };
-  const metres = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
-    metres[i] = Math.max(cm[i], 0) / 100;
-    top = Math.max(top, metres[i]);
-  }
-  const map = new THREE.DataTexture(metres, cols, n / cols, THREE.RedFormat, THREE.FloatType);
+  const step = w / (cols - 1);
+  heights = Float32Array.from(cm, (h) => Math.max(h, 0) / 100);
+  for (const h of heights) top = Math.max(top, h);
+  field = { x0, y0, cell: step, cols, rows: n / cols };
+  const [inner, known] = [field, heights];
+  if (margin > 0) {
+    wild = beyond((x, y) => sample(inner, known, x, y), [x0, y0, x1, y1], shore);
+    const pad = Math.ceil(margin / step);
+    const wide = { x0: x0 - pad * step, y0: y0 - pad * step, cell: step };
+    field = { ...wide, cols: cols + 2 * pad, rows: inner.rows + 2 * pad };
+    heights = new Float32Array(field.cols * field.rows);
+    for (let k = 0, o = 0; k < field.rows; k++)
+      for (let i = 0; i < field.cols; i++, o++) {
+        const [u, v] = [i - pad, k - pad];
+        heights[o] =
+          u >= 0 && v >= 0 && u < cols && v < inner.rows
+            ? known[v * cols + u]
+            : wild(wide.x0 + i * step, wide.y0 + k * step);
+      }
+  } else wild = liftAt;
+  const map = new THREE.DataTexture(
+    heights,
+    field.cols,
+    field.rows,
+    THREE.RedFormat,
+    THREE.FloatType,
+  );
   map.needsUpdate = true;
   reliefUniforms.landMap.value = map;
-  reliefUniforms.landBox.value.set(x0, y0, field.cell, FADE);
+  reliefUniforms.landBox.value.set(field.x0, field.y0, step, FADE);
 }
+
+/** The height at a point of a grid, or at the nearest on its edge. */
+function sample(g: Grid, h: Float32Array, x: number, y: number): number {
+  const s = Math.min(Math.max((x - g.x0) / g.cell, 0), g.cols - 1.001);
+  const t = Math.min(Math.max((y - g.y0) / g.cell, 0), g.rows - 1.001);
+  const [i, k] = [Math.floor(s), Math.floor(t)];
+  const o = k * g.cols + i;
+  const low = h[o] + (h[o + 1] - h[o]) * (s - i);
+  const high = h[o + g.cols] + (h[o + g.cols + 1] - h[o + g.cols]) * (s - i);
+  return low + (high - low) * (t - k);
+}
+
+/** Metres above the plain anywhere, out to the horizon: past what the shaders know, for land
+ * built with its height in it. */
+export const wildLift: Height = (x, y) => wild(x, y);
 
 export const hilly = () => field !== null;
 /** Metres to the highest top. */
@@ -58,16 +119,10 @@ export const summit = () => top;
 export function liftAt(x: number, y: number): number {
   if (!field) return 0;
   const { x0, y0, cell, cols, rows } = field;
-  const [u, v] = [(x - x0) / cell, (y - y0) / cell];
-  const s = Math.min(Math.max(u, 0), cols - 1.001);
-  const t = Math.min(Math.max(v, 0), rows - 1.001);
-  const [i, k] = [Math.floor(s), Math.floor(t)];
-  const at = (o: number) => Math.max(heights[o], 0);
-  const o = k * cols + i;
-  const low = at(o) + (at(o + 1) - at(o)) * (s - i);
-  const high = at(o + cols) + (at(o + cols + 1) - at(o + cols)) * (s - i);
-  const beyond = Math.min((Math.hypot(u - s, v - t) * cell) / FADE, 1);
-  return ((low + (high - low) * (t - k)) / 100) * (1 - beyond * beyond * (3 - 2 * beyond));
+  const dx = Math.max(x0 - x, 0, x - x0 - (cols - 1) * cell);
+  const dy = Math.max(y0 - y, 0, y - y0 - (rows - 1) * cell);
+  const past = Math.min(Math.hypot(dx, dy) / FADE, 1);
+  return sample(field, heights, x, y) * (1 - past * past * (3 - 2 * past));
 }
 
 export const RELIEF_GLSL = `

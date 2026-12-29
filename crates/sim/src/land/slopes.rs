@@ -9,6 +9,8 @@ use crate::road::RoadNetwork;
 
 /// Highest the land may be in any save, centimetres.
 pub(super) const SUMMIT: i16 = 20_000;
+/// Slope at or above this (metres of rise per metre horizontally, ~19°) is an unbuildable cliff (ADR 0102).
+pub(crate) const CLIFF_GRADE: f32 = 0.35;
 /// Broad hills and the bumps on them: height and distance between tops, metres.
 const BROAD: (f32, f32) = (71.0, 900.0);
 const BUMPS: (f32, f32) = (8.0, 380.0);
@@ -90,6 +92,68 @@ pub(super) fn raise(seed: u64, heights: &mut [i16], cols: u32, rows: u32) {
     }
 }
 
+/// Maps `t` in `[0, 1]` through `steps` terraces; higher `sharpness` flattens plateaus and steepens risers.
+fn terrace(t: f32, steps: f32, sharpness: f32) -> f32 {
+    if sharpness <= 0.001 {
+        return t;
+    }
+    let u = t.clamp(0.0, 1.0) * steps;
+    let base = u.floor();
+    let frac = u - base;
+    let half_band = 0.5 * (1.0 - sharpness * 0.88);
+    let riser = ease(frac, 0.5 - half_band, 0.5 + half_band);
+    (base + riser) / steps
+}
+
+/// Raises dry land for a custom map (ADR 0102), blending rolling hills with stark cliffs and mesas.
+pub(super) fn raise_custom(
+    seed: u64,
+    heights: &mut [i16],
+    cols: u32,
+    rows: u32,
+    relief: u8,
+    cliffs: u8,
+) {
+    if relief == 0 && cliffs == 0 {
+        return;
+    }
+    let (cols, rows) = (cols as usize, rows as usize);
+    let away = from_river(heights, cols, rows);
+    let seed = mix(seed, 0x636c_6966_6673);
+    let (broad, mid, ridge_s, bumps, mask) = (
+        mix(seed, 1),
+        mix(seed, 2),
+        mix(seed, 3),
+        mix(seed, 4),
+        mix(seed, 5),
+    );
+    let relief_f = f32::from(relief) / 100.0;
+    let cliff_f = f32::from(cliffs) / 100.0;
+    let max_h = 28.0 + 132.0 * relief_f.max(cliff_f * 0.45);
+    let middle = (cols as f32 / 2.0, rows as f32 / 2.0);
+    for (k, h) in heights.iter_mut().enumerate().filter(|(_, h)| **h >= 0) {
+        let (i, j) = ((k % cols) as f32, (k / cols) as f32);
+        let (x, y) = (i * LAND_CELL, j * LAND_CELL);
+        let site = dist((i, j), middle) * LAND_CELL;
+        let region = ease(noise(mask, x / 1100.0, y / 1100.0), 0.28, 0.72);
+        let local_cliff = cliff_f * (0.35 + 0.65 * region);
+        // Cliffs can rise closer to shores/valleys to form bluffs and gorges; smooth hills keep wide valleys.
+        let v_lo = VALLEY.0 * (1.0 - 0.65 * local_cliff);
+        let v_hi = VALLEY.1 * (1.0 - 0.68 * local_cliff);
+        let room = ease(away[k], v_lo, v_hi) * ease(site, SITE.0, 620.0);
+        let b = (noise(broad, x / 950.0, y / 950.0) - 0.16).max(0.0) / 0.84;
+        let m = noise(mid, x / 420.0, y / 420.0);
+        let ridge = 1.0 - (2.0 * noise(ridge_s, x / 540.0, y / 540.0) - 1.0).abs();
+        let raw = (0.72 * b + 0.28 * m) * (1.0 - 0.30 * local_cliff)
+            + ridge * ridge * (0.30 * local_cliff);
+        let shaped = terrace(raw, 3.0, local_cliff);
+        let detail =
+            (6.0 + 6.0 * relief_f) * noise(bumps, x / 220.0, y / 220.0) * (1.0 - 0.7 * local_cliff);
+        let rise = max_h * shaped + detail * shaped.min(0.5);
+        *h = (rise * room * 100.0).round().clamp(0.0, f32::from(SUMMIT)) as i16;
+    }
+}
+
 impl Land {
     /// Whether any of it is higher than the plain.
     pub fn has_hills(&self) -> bool {
@@ -102,6 +166,64 @@ impl Land {
             return 0.0;
         }
         (self.height_cm(p.0.into(), p.1.into()).max(0.0) / 100.0) as f32
+    }
+
+    /// Exact terrain slope (rise over run, metres per metre) at `p`; 0 on flat maps.
+    pub fn slope(&self, p: Point) -> f32 {
+        if !self.hilly {
+            return 0.0;
+        }
+        let cell = |v: f64, origin: f32, n: u32| {
+            let v = ((v - f64::from(origin)) / f64::from(LAND_CELL)).clamp(0.0, f64::from(n - 1));
+            let i = (v.floor() as usize).min(n as usize - 2);
+            (i, v - i as f64)
+        };
+        let ((i, u), (j, v)) = (
+            cell(p.0.into(), self.x0, self.cols),
+            cell(p.1.into(), self.y0, self.rows),
+        );
+        let (a, c) = (self.sample(i, j), self.sample(i + 1, j + 1));
+        let (dx, dy) = if u >= v {
+            let b = self.sample(i + 1, j);
+            (b - a, c - b)
+        } else {
+            let d = self.sample(i, j + 1);
+            (c - d, d - a)
+        };
+        let run = f64::from(LAND_CELL) * 100.0;
+        ((dx * dx + dy * dy).sqrt() / run) as f32
+    }
+
+    /// Whether `p` is dry ground too steep to build on (ADR 0102).
+    pub fn on_cliff(&self, p: Point) -> bool {
+        self.hilly && !self.in_river(p) && self.slope(p) >= CLIFF_GRADE
+    }
+
+    /// Whether any point along `shape` lies on an unbuildable cliff.
+    pub(crate) fn crosses_cliff(&self, shape: Shape) -> bool {
+        if !self.hilly {
+            return false;
+        }
+        let leg = |a: Point, b: Point| {
+            let n = (dist(a, b) / STEP).ceil().max(1.0) as u32;
+            (0..=n).any(|k| self.on_cliff(crate::geometry::lerp(a, b, k as f32 / n as f32)))
+        };
+        match shape.control {
+            None => leg(shape.a, shape.b),
+            Some(_) => shape.segments().any(|(_, a, _, b)| leg(a, b)),
+        }
+    }
+
+    /// Whether any point along the perimeter of `ring` lies on a cliff.
+    pub(crate) fn ring_on_cliff(&self, ring: &[Point]) -> bool {
+        if !self.hilly || ring.is_empty() {
+            return false;
+        }
+        (0..ring.len()).any(|i| {
+            let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+            let n = (dist(a, b) / STEP).ceil().max(1.0) as u32;
+            (0..n).any(|k| self.on_cliff(crate::geometry::lerp(a, b, k as f32 / n as f32)))
+        })
     }
 
     /// Every height in centimetres, row by row from the corner of `edges`; empty without hills.

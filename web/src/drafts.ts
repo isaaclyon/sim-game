@@ -152,3 +152,110 @@ export function retryRoad(
   post(answer.msg, answer.transfer);
   return true;
 }
+
+/** Answers `previewParallel`: offsets the nearest road in the sim, then previews it as a road. */
+export function parallelPreview(
+  sim: Sim | undefined,
+  msg: Extract<ToWorker, { type: 'previewParallel' }>,
+): Answer {
+  const pts = sim?.parallel_points(msg.x, msg.y, msg.offset);
+  if (!pts?.length) {
+    const empty = () => new Float32Array();
+    const stops = empty();
+    const points = empty();
+    const guides = empty();
+    const angles = empty();
+    const reclass = empty();
+    const bridges = empty();
+    return {
+      msg: {
+        type: 'roadPreview',
+        revision: msg.revision,
+        stops,
+        points,
+        guides,
+        angles,
+        length: 0,
+        angle: Number.NaN,
+        cost: null,
+        affordable: false,
+        reclass,
+        land: { refusal: 0, cost: 0, bridges },
+      },
+      transfer: [
+        stops.buffer,
+        points.buffer,
+        guides.buffer,
+        angles.buffer,
+        reclass.buffer,
+        bridges.buffer,
+      ],
+    };
+  }
+  return roadPreview(sim, {
+    type: 'previewRoad',
+    revision: msg.revision,
+    class: msg.class,
+    points: [...pts],
+    plan: true,
+  });
+}
+
+/** Answers `previewPreset`: `[cost, length, n, ...segments]` for cul-de-sacs and crescents. */
+export function presetPreview(
+  sim: Sim | undefined,
+  msg: Extract<ToWorker, { type: 'previewPreset' }>,
+): Answer {
+  const raw = rawDraft(msg);
+  const d = sim?.preset_draft(msg.kind, raw, msg.class) ?? new Float32Array([Number.NaN, 0, 0]);
+  const [price, length, count] = d;
+  const roads = d.slice(3, 3 + 6 * count);
+  const edge = new Float32Array(
+    msg.points.length >= 6 ? [msg.points[0], msg.points[1], msg.points[3], msg.points[4]] : [],
+  );
+  const cost = Number.isNaN(price) ? null : price;
+  const affordable = cost !== null && !!sim?.can_afford(cost);
+  return {
+    msg: { type: 'presetPreview', revision: msg.revision, roads, edge, length, cost, affordable },
+    transfer: [roads.buffer, edge.buffer],
+  };
+}
+
+/** Answers any road, grid, parallel or organic preset preview request. */
+export function draftPreview(
+  sim: Sim | undefined,
+  msg: Extract<
+    ToWorker,
+    { type: 'previewRoad' | 'previewGrid' | 'previewParallel' | 'previewPreset' }
+  >,
+): Answer {
+  if (msg.type === 'previewRoad') return roadPreview(sim, msg);
+  if (msg.type === 'previewGrid') return gridPreview(sim, msg);
+  if (msg.type === 'previewParallel') return parallelPreview(sim, msg);
+  return presetPreview(sim, msg);
+}
+
+/** Builds a parallel offset road or organic preset, returning whether the world changed. */
+export function buildOrganic(
+  sim: Sim | undefined,
+  ready: boolean,
+  msg: Extract<ToWorker, { type: 'buildParallel' | 'buildPreset' }>,
+  post: (m: FromWorker, transfer?: Transferable[]) => void,
+): boolean | 'retry' {
+  if (msg.type === 'buildParallel') {
+    const pts = sim && ready ? sim.parallel_points(msg.x, msg.y, msg.offset) : null;
+    if (sim && pts?.length) {
+      const roadMsg = {
+        type: 'buildRoad' as const,
+        id: msg.id,
+        shown: msg.shown,
+        points: [...pts],
+        class: msg.class,
+      };
+      if (retryRoad(sim, roadMsg, post)) return 'retry';
+      return !!sim.build_draft(pts, msg.class)?.length;
+    }
+    return false;
+  }
+  return !!sim && ready && sim.build_preset_draft(msg.kind, rawDraft(msg), msg.class);
+}

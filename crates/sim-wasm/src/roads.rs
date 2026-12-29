@@ -155,6 +155,35 @@ impl Sim {
             .grid_command(points, cursor_of(cursor), cell, class);
         cmd.is_some_and(|cmd| self.apply(cmd))
     }
+
+    /// Raw `[x, y, 0]` draft points for a road parallel to the one nearest `(x, y)` at `offset`
+    /// metres on the cursor's side; empty if no road is in reach.
+    pub fn parallel_points(&self, x: f32, y: f32, offset: f32) -> Vec<f32> {
+        self.world.parallel_draft_points(x, y, offset)
+    }
+
+    /// Previews an organic preset (`kind`: 0 = cul-de-sac, 1 = crescent) through guided raw
+    /// `[x, y, snap]` points (plus optional reach); writes `[cost, length, n, ...segments]`.
+    pub fn preset_draft(&mut self, kind: u32, points: &[f32], class: u32) -> Vec<f32> {
+        match self.world.class_of(class) {
+            Some(class) => self
+                .world
+                .write_preset_draft(kind, points, class, &mut self.buf),
+            None => self.buf.clear(),
+        }
+        self.buf.clone()
+    }
+
+    /// Builds the organic preset `preset_draft` previews as one chained curve undo step.
+    pub fn build_preset_draft(&mut self, kind: u32, points: &[f32], class: u32) -> bool {
+        let Some(class) = self.world.class_of(class) else {
+            return false;
+        };
+        let Some(cmds) = self.world.preset_commands(kind, points, class) else {
+            return false;
+        };
+        cmds.into_iter().all(|cmd| self.apply(cmd))
+    }
 }
 
 fn cursor_of(cursor: &[f32]) -> Option<(f32, f32)> {

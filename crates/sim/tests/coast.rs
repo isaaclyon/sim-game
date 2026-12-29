@@ -17,19 +17,72 @@ fn city(kind: MapKind, seed: u64) -> World {
     w
 }
 
-/// The shore straight from the middle of the map, and the way to the water there.
+/// The shore nearest the middle of the map, and the unit direction toward the water there.
 fn shore(w: &World) -> (P, P) {
     let b = w.bounds();
-    let (x, y) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
-    for d in 1..400 {
-        for way in [(0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0)] {
-            let p = (x + way.0 * 5.0 * d as f32, y + way.1 * 5.0 * d as f32);
-            if w.land.in_river(p) {
-                return (p, way);
+    let mid = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    let mut raw = Vec::new();
+    w.land.write_river(&mut raw);
+    let mut best = (f32::MAX, (0.0, 0.0), (0.0, -1.0));
+    let mut i = 0;
+    while i < raw.len() {
+        let n = raw[i] as usize;
+        let pts: Vec<P> = (0..n)
+            .map(|k| (raw[i + 1 + 2 * k], raw[i + 2 + 2 * k]))
+            .collect();
+        i += 1 + 2 * n;
+        for k in 0..n {
+            let (a, c) = (pts[k], pts[(k + 1) % n]);
+            let (dx, dy) = (c.0 - a.0, c.1 - a.1);
+            let len = dx.hypot(dy);
+            if len < 1e-3 {
+                continue;
+            }
+            let mx = (a.0 + c.0) * 0.5;
+            let my = (a.1 + c.1) * 0.5;
+            let d = (mx - mid.0).hypot(my - mid.1);
+            if d < best.0 {
+                // Rings run with water on the left: (-dy, dx) / len points into the water.
+                best = (d, (mx, my), (-dy / len, dx / len));
             }
         }
     }
-    panic!("no water");
+    assert!(best.0 < f32::MAX, "no water");
+    (best.1, best.2)
+}
+
+/// Another point on the shore at least `away` metres from `from`.
+fn far_shore(w: &World, from: P, away: f32) -> P {
+    let b = w.bounds();
+    let mut raw = Vec::new();
+    w.land.write_river(&mut raw);
+    let mut i = 0;
+    while i < raw.len() {
+        let n = raw[i] as usize;
+        let pts: Vec<P> = (0..n)
+            .map(|k| (raw[i + 1 + 2 * k], raw[i + 2 + 2 * k]))
+            .collect();
+        i += 1 + 2 * n;
+        for k in 0..n {
+            let (a, c) = (pts[k], pts[(k + 1) % n]);
+            let (mx, my) = ((a.0 + c.0) * 0.5, (a.1 + c.1) * 0.5);
+            let inset = 400.0;
+            if mx > b[0] + inset
+                && mx < b[2] - inset
+                && my > b[1] + inset
+                && my < b[3] - inset
+                && (mx - from.0).hypot(my - from.1) >= away
+            {
+                let (dx, dy) = (c.0 - a.0, c.1 - a.1);
+                let len = dx.hypot(dy);
+                if len > 1e-3 {
+                    // 10 m inland from the shore.
+                    return (mx + dy / len * 10.0, my - dx / len * 10.0);
+                }
+            }
+        }
+    }
+    panic!("no far shore");
 }
 
 /// A point `back` metres inland from the shore and `side` metres along it.
@@ -99,7 +152,7 @@ fn a_beach_lies_on_the_shore_with_a_road_behind_it() {
 #[test]
 fn beaches_are_refused_without_a_road_or_a_sea() {
     let (w, at) = seafront(62.0);
-    assert_eq!(reason(&w, from_shore(at, 10.0, 600.0)), 1.0, "no road");
+    assert_eq!(reason(&w, far_shore(&w, at.0, 600.0)), 1.0, "no road");
     assert_eq!(
         reason(&w, from_shore(at, 300.0, 0.0)),
         7.0,
@@ -114,10 +167,10 @@ fn beaches_are_refused_without_a_road_or_a_sea() {
 #[test]
 fn a_pump_by_the_sea_draws_no_more_than_inland() {
     let output = |w: &World, p: P| w.water_output(WaterKind::Pump, p.0, p.1);
-    let (sea, at) = seafront(20.0);
+    let (sea, at) = seafront(40.0);
     let mut river = city(MapKind::River, 4);
     let bank = shore(&river);
-    let ends = [-160.0, 160.0].map(|s| from_shore(bank, 20.0, s));
+    let ends = [-160.0, 160.0].map(|s| from_shore(bank, 40.0, s));
     street(&mut river, ends[0], ends[1]);
     assert_eq!(output(&sea, from_shore(at, 40.0, 0.0)), PUMP_OUTPUT);
     assert_eq!(

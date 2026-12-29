@@ -26,7 +26,7 @@ test('city buttons wait for startup; saving is acknowledged only by worker statu
   assert.equal(t.elements['menu-button'].attributes['aria-expanded'], 'true');
   t.press(save);
   assert.deepEqual({ ...t.messages.at(-1) }, { type: 'saveCity' });
-  assert.match(t.elements['save-status'].textContent, /Unsaved/);
+  assert.match(t.elements['save-status'].textContent, /Not saved yet/);
   t.key('Escape');
   assert.equal(t.elements.menu.hidden, true, 'Esc closes the menu');
   const badge = t.elements['save-badge'];
@@ -43,54 +43,79 @@ test('city buttons wait for startup; saving is acknowledged only by worker statu
   assert.equal(badge.hidden, true, 'a save that worked takes no room');
 });
 
-test('a new town is chosen by its map and starts only from its own button', async () => {
+const settle = () => new Promise(setImmediate);
+
+test('a new town is chosen by preset, sliders or randomize and starts from its button', async () => {
   const t = await tools();
   t.reply(status({ ready: false, error: 'Saved city is damaged.' }));
-  const button = t.elements['new-city'];
-  const panel = t.elements['new-town'];
-  assert.equal(button.disabled, false, 'a broken save can be replaced');
+  const panel = t.elements['menu-new'];
+  assert.equal(t.elements['new-town-start'].disabled, false, 'a broken save can be replaced');
+  t.pressId('menu-button');
   assert.equal(panel.hidden, true);
-  button.onclick();
+  t.pressId('menu-tab-new');
   assert.equal(panel.hidden, false);
-  const kinds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0];
-  const asked = t.messages.slice(-10);
-  assert.ok(
-    asked.every((m, i) => m.type === 'previewMap' && m.map === kinds[i]),
-    'every map but the flat one has a picture, and choosing starts nothing',
-  );
-  const cards = t.elements['new-town-maps'].children;
-  const pressed = () => kinds.filter((_, i) => cards[i].attributes['aria-pressed'] === 'true');
-  assert.deepEqual(pressed(), [1]);
+  const first = t.messages.at(-1);
+  assert.equal(first.type, 'previewMap');
+  assert.equal(first.map, 1);
 
-  const reply = { type: 'mapPreview', bounds: [0, 0, 4000, 4000], heights: new Int16Array() };
+  const presets = t.elements['new-town-maps'].children;
+  const pressed = () =>
+    presets.filter((p) => p.attributes['aria-pressed'] === 'true').map((p) => p.textContent);
+  assert.deepEqual(pressed(), ['River']);
+
+  const reply = {
+    type: 'mapPreview',
+    bounds: [0, 0, 4000, 4000],
+    heights: new Int16Array(),
+    climate: { warmth: 50, lushness: 60, forest: 45 },
+  };
   const ys = [1000, 1500, 2000, 2500, 3000];
   const banks = [...ys.map((y) => [2400, y]), ...ys.reverse().map((y) => [2300, y])];
   const river = new Float32Array([banks.length, ...banks.flat()]);
-  const picture = (i) => cards[i].children[0].querySelector('path')?.getAttribute('d') ?? '';
-  t.reply({ ...reply, map: 3, seed: asked[2].seed + 1, river });
-  assert.equal(picture(2), '', 'an answer about another map is not shown');
-  t.reply({ ...reply, map: 3, seed: asked[2].seed, river });
-  assert.match(picture(2), /^M/);
-  assert.equal(picture(0), '');
+  const picture = () =>
+    t.elements['new-town-preview'].querySelector('path')?.getAttribute('d') ?? '';
+  t.reply({ ...reply, map: 1, seed: first.seed, rev: first.rev - 1, river });
+  assert.equal(picture(), '', 'a stale preview answer is ignored');
+  t.reply({ ...reply, map: 1, seed: first.seed, rev: first.rev, river });
+  assert.match(picture(), /^M/);
 
-  cards[2].onclick();
-  assert.deepEqual(pressed(), [3]);
+  // Clicking a biome preset sends custom settings.
+  const desert = presets.find((p) => p.textContent === 'Desert');
+  desert.onclick();
+  const desertMsg = t.messages.at(-1);
+  assert.equal(desertMsg.type, 'previewMap');
+  assert.ok(
+    desertMsg.settings && desertMsg.settings.warmth > 80 && desertMsg.settings.lushness < 20,
+  );
+
+  // Randomize generates new custom settings and seed.
+  t.elements['randomize-map'].onclick();
+  const randMsg = t.messages.at(-1);
+  assert.equal(randMsg.type, 'previewMap');
+  assert.ok(randMsg.settings);
   t.elements['another-map'].onclick();
   const second = t.messages.at(-1);
-  assert.deepEqual([second.type, second.map], ['previewMap', 3]);
-  assert.notEqual(second.seed, asked[2].seed);
-  t.elements['new-town-start'].onclick();
-  assert.deepEqual({ ...t.messages.at(-1) }, { type: 'newCity', map: 3, seed: second.seed });
-  assert.equal(panel.hidden, true);
+  assert.equal(second.type, 'previewMap');
+  assert.notEqual(second.seed, randMsg.seed);
 
-  const before = t.messages.length;
-  button.onclick();
-  assert.equal(t.messages.length, before + 1, 'only the map used up is asked for again');
-  assert.deepEqual(pressed(), [3]);
-  cards[10].onclick();
+  t.pressId('new-town-start');
+  await settle();
+  const started = t.messages.at(-1);
+  assert.equal(started.type, 'newCity');
+  assert.equal(started.seed, second.seed);
+  assert.deepEqual(started.settings, randMsg.settings);
+  assert.equal(t.elements.menu.hidden, true);
+
+  // Selecting Flat disables New seed and starts a flat city.
+  t.pressId('menu-button');
+  t.pressId('menu-tab-new');
+  const flat = presets.find((p) => p.textContent === 'Flat');
+  flat.onclick();
   assert.equal(t.elements['another-map'].disabled, true);
-  t.elements['new-town-start'].onclick();
+  t.pressId('new-town-start');
+  await settle();
   assert.equal(t.messages.at(-1).map, 0);
+  assert.equal(t.messages.at(-1).settings, undefined);
 });
 
 test('city reset clears tools, follow and interpolation, and synchronizes pause controls', async () => {

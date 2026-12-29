@@ -16,8 +16,14 @@ export class Volume {
       const input = document.getElementById(key) as HTMLInputElement | null;
       if (!input) continue;
       input.value = String(this.values[group]);
+      const words = document.getElementById(`${key}-value`);
+      const show = () => {
+        if (words) words.textContent = this.values[group] ? `${this.values[group]}%` : 'Off';
+      };
+      show();
       input.oninput = () => {
         this.values[group] = input.valueAsNumber;
+        show();
         localStorage.setItem(key, input.value);
         const node = this.channels?.[group];
         if (node) node.gain.setTargetAtTime(this.gain(group), node.context.currentTime, 0.018);

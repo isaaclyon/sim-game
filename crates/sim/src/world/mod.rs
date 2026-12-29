@@ -30,6 +30,7 @@ mod modes;
 mod money;
 mod name;
 mod one_way;
+mod organic;
 mod outings;
 mod overlays;
 pub(crate) mod parking;

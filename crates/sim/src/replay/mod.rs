@@ -49,7 +49,7 @@ mod parse;
 
 use std::fmt::{self, Write};
 
-use crate::land::MapKind;
+use crate::land::{MapKind, MapSettings};
 use crate::power::PlantKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
@@ -131,6 +131,8 @@ pub enum Start {
     /// `World::on_map`: no roads, and the rivers the seed makes on this kind of map (ADR 0074,
     /// 0080). The game.
     Map(MapKind),
+    /// `World::on_custom`: dynamic map from sliders (ADR 0102).
+    Custom(MapSettings),
 }
 
 /// The word that starts a log on each kind of map.
@@ -226,6 +228,14 @@ impl CommandLog {
         }
     }
 
+    /// A log starting from a dynamic custom map (ADR 0102).
+    pub fn on_custom(settings: MapSettings, seed: u64, cols: u32, rows: u32) -> Self {
+        Self {
+            start: Start::Custom(settings.clamped()),
+            ..Self::new(seed, cols, rows)
+        }
+    }
+
     /// The fresh world this log starts from: the game's default configuration and this seed.
     pub fn world(&self) -> World {
         let cfg = Config {
@@ -235,6 +245,7 @@ impl CommandLog {
         match self.start {
             Start::Grid => World::generate(cfg, self.cols, self.rows),
             Start::Map(kind) => World::on_map(kind, cfg, self.cols, self.rows),
+            Start::Custom(s) => World::on_custom(s, cfg, self.cols, self.rows),
         }
     }
 
@@ -281,11 +292,17 @@ impl fmt::Display for CommandLog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "{TITLE} {LOG_VERSION}")?;
         writeln!(f, "seed {}", self.seed)?;
-        let start = match self.start {
-            Start::Grid => "grid",
-            Start::Map(kind) => name(&MAPS, kind),
-        };
-        writeln!(f, "{start} {} {}", self.cols, self.rows)?;
+        match self.start {
+            Start::Grid => writeln!(f, "grid {} {}", self.cols, self.rows)?,
+            Start::Map(kind) => writeln!(f, "{} {} {}", name(&MAPS, kind), self.cols, self.rows)?,
+            Start::Custom(s) => {
+                write!(f, "custom {} {}", self.cols, self.rows)?;
+                for v in [s.water, s.shoreline, s.lakes, s.relief, s.cliffs, s.forest, s.warmth, s.lushness] {
+                    write!(f, " {v}")?;
+                }
+                writeln!(f)?;
+            }
+        }
         for (tick, cmd) in &self.commands {
             writeln!(f, "{tick} {}", command_text(cmd))?;
         }

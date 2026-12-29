@@ -31,7 +31,20 @@ interface Mouth {
   centre: number;
   half: number;
   slope: number;
+  /** Which way a peninsula's shore turns off to the mainland behind it, or 0. */
+  flare: -1 | 0 | 1;
 }
+
+/** A peninsula widens into its mainland past the map: how far sideways its shores end up going per
+ * metre out, and over how many metres they turn. */
+const FLARE = 2.6;
+const FLARE_TURN = 1300;
+/** Its bays and capes: how far each kind moves the shore, over how many metres out. They never
+ * outdo `FLARE`, so the shore does not double back. */
+const CAPES: [number, number][] = [
+  [900, 720],
+  [270, 230],
+];
 
 /** An outline and the outlines of the islands in it. */
 export interface Water {
@@ -130,34 +143,68 @@ export class River {
     const c = shore.find((p) => Math.abs(p[axis] - edge) >= INSIDE) ?? shore[shore.length - 1];
     const depth = Math.abs(c[axis] - edge);
     const slope = depth > 0 ? (a[1 - axis] - c[1 - axis]) / depth : 0;
-    return { axis, way: side < 2 ? -1 : 1, edge, centre: a[1 - axis], half: 0, slope };
+    return { axis, way: side < 2 ? -1 : 1, edge, centre: a[1 - axis], half: 0, slope, flare: 0 };
   }
 
   private sea(from: Mouth, to: Mouth, rim: Pt[]): Sea {
+    // Both shores leave by one side and the sea goes round the other three: a peninsula.
+    if (from.axis === to.axis && from.way === to.way && this.cornersOf(rim).length === 4) {
+      from.flare = from.centre < to.centre ? -1 : 1;
+      to.flare = from.flare === 1 ? -1 : 1;
+    }
     return { from, to, rim, outline: new Outline(this.seaOutline({ from, to, rim }, FAR_OUT)) };
+  }
+
+  /** The corners of the map on a stretch of its edge. */
+  private cornersOf(rim: Pt[]): Pt[] {
+    const [x0, y0, x1, y1] = this.edges;
+    return rim.slice(1, -1).filter(([x, y]) => (x === x0 || x === x1) && (y === y0 || y === y1));
   }
 
   /** The sea past the map for `reach` metres, its shore first. */
   private seaOutline({ from, to, rim }: Omit<Sea, 'outline'>, reach: number): Pt[] {
-    const [x0, y0, x1, y1] = this.edges;
-    // Out along one end of the coast, round the corners the sea has, and in along the other.
-    const corners = rim
-      .slice(1, -1)
-      .filter(([x, y]) => (x === x0 || x === x1) && (y === y0 || y === y1))
-      .map(([x, y]): Pt => [x === x0 ? x - reach : x + reach, y === y0 ? y - reach : y + reach]);
+    const [x0, y0] = this.edges;
     const [out, back] = [this.shore(from, reach), this.shore(to, reach).reverse()];
+    // Past where a peninsula's shore left the frame sideways, the corner is on the mainland.
+    const inland = (p: Pt) =>
+      [from, to].some((m, i) => {
+        const last = i ? back[0] : out[out.length - 1];
+        return (
+          m.flare !== 0 &&
+          p[m.axis] === m.edge &&
+          p[1 - m.axis] === this.edges[m.flare < 0 ? 1 - m.axis : 3 - m.axis] &&
+          Math.abs(last[m.axis] - m.edge) < reach
+        );
+      });
+    // Out along one end of the coast, round the corners the sea has, and in along the other.
+    const corners = this.cornersOf(rim)
+      .filter((p) => !inland(p))
+      .map(([x, y]): Pt => [x === x0 ? x - reach : x + reach, y === y0 ? y - reach : y + reach]);
     // The far end of each stands on the frame the corners are on.
     return [...out, ...corners, ...back, ...rim.slice(1, -1).reverse()];
   }
 
   private shore(m: Mouth, reach: number): Pt[] {
     const out: Pt[] = [];
-    const at = (d: number) => {
+    // Where the frame ends sideways, which only a peninsula's shore gets to.
+    const end = this.edges[m.flare < 0 ? 1 - m.axis : 3 - m.axis] + m.flare * reach;
+    const beyond = (d: number) => m.flare !== 0 && (this.middle(m, d)[0] - end) * m.flare >= 0;
+    const at = (d: number, across = this.middle(m, d)[0]) => {
       const along = m.edge + m.way * d;
-      const [across] = this.middle(m, d);
       out.push(m.axis ? [across, along] : [along, across]);
     };
-    for (let d = 0, step = 10; d < reach; d += step, step *= 1.03) at(d);
+    for (let d = 0, last = 0, step = 10; d < reach; last = d, d += step, step *= 1.03) {
+      if (beyond(d)) {
+        for (let k = 0; k < 30; k++) {
+          const middle = (last + d) / 2;
+          if (beyond(middle)) d = middle;
+          else last = middle;
+        }
+        at(d, end);
+        return out;
+      }
+      at(d);
+    }
     at(reach);
     return out;
   }
@@ -241,15 +288,30 @@ export class River {
       centre,
       half: Math.abs(across(a) - across(b)) / 2,
       slope: depth > 0 ? (centre - (across(c) + across(d)) / 2) / depth : 0,
+      flare: 0,
     };
   }
 
   /** The middle of a river `past` metres after it leaves the map, and how it slopes there. */
-  private middle({ centre, slope }: Mouth, past: number): [number, number] {
+  private middle({ centre, slope, flare }: Mouth, past: number): [number, number] {
     const left = Math.exp(-past / EASE);
+    const turn = Math.hypot(past, FLARE_TURN);
+    let [capes, bend] = [0, 0];
+    if (flare)
+      for (const [size, length] of CAPES) {
+        // The two shores differ.
+        const at = past / length + flare;
+        capes += size * (Math.sin(at) - Math.sin(flare));
+        bend += (size / length) * Math.cos(at);
+      }
     return [
-      centre + slope * EASE * (1 - left) + SWING * (1 - Math.cos(past / SWING_LENGTH)),
-      slope * left + (SWING / SWING_LENGTH) * Math.sin(past / SWING_LENGTH),
+      centre +
+        slope * EASE * (1 - left) +
+        SWING * (1 - Math.cos(past / SWING_LENGTH)) +
+        flare * (FLARE * (turn - FLARE_TURN) + capes * (past / turn)),
+      slope * left +
+        (SWING / SWING_LENGTH) * Math.sin(past / SWING_LENGTH) +
+        flare * (FLARE + bend) * (past / turn),
     ];
   }
 

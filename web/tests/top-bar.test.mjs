@@ -2,68 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { tools } from './main-harness.mjs';
-
-const STATS = {
-  tick: 0,
-  day: 2,
-  secondOfDay: 8 * 3600 + 5 * 60,
-  population: 1234,
-  children: 234,
-  unemployed: 56,
-  unemploymentPercent: 4.538087,
-  demand: { residential: 60, commercial: 0, offices: 0, industrial: -60 },
-  power: {
-    supply: 0,
-    starter: 150,
-    used: 0,
-    demand: 120,
-    unpowered: 0,
-    waiting: 0,
-    stored: 0,
-    capacity: 0,
-    discharging: 0,
-    charging: 0,
-    reserve: 0,
-    lasts: 0,
-    batteriesShort: false,
-    fuel: 0,
-  },
-  water: { supply: 0, used: 0, demand: 0, stored: 0, capacity: 0, dry: 0, waiting: 0 },
-  fire: {
-    enabled: true,
-    threshold: 1000,
-    stations: 0,
-    trucks: 0,
-    freeTrucks: 0,
-    burning: 0,
-    unattended: 0,
-    covered: 0,
-    saved: 0,
-    destroyed: 0,
-  },
-  happiness: { average: 50, complaints: [0, 0, 0, 0, 0, 0, 0] },
-  education: { adults: [0, 0, 0, 0], unschooled: 0 },
-  agents: 9,
-  parked: 3,
-  awaitingPath: 0,
-  entering: 0,
-  driving: 2,
-  walking: 4,
-  cycling: 3,
-  walksCompleted: 1,
-  tripsCompleted: 4,
-  despawnedStuck: 7,
-  pathsFailed: 8,
-  despawnedByEdit: 9,
-  balance: 100_000,
-  taxes: 0,
-  homeTaxes: 0,
-  fares: 0,
-  jobTaxes: 0,
-  grant: 0,
-  upkeep: 0,
-  utilities: 0,
-};
+import { STATS } from './stats.mjs';
 
 function show(t, changes = {}) {
   t.reply({
@@ -78,7 +17,9 @@ function show(t, changes = {}) {
 
 /** IDs of the page's top-level parts that are showing. */
 const showing = (t) =>
-  t.document.body.children.filter((el) => !el.hidden).map((el) => el.id || el.localName);
+  t.document.body.children
+    .filter((el) => !el.hidden && (el.localName !== 'dialog' || el.open))
+    .map((el) => el.id || el.localName);
 
 test('while playing, only the top bar and the category bar show', async () => {
   const t = await tools();
@@ -167,11 +108,7 @@ test('a panel opened from the keyboard takes focus, and gives it back when it cl
   t.key('Escape');
   assert.equal(focused(), 'money');
   el['menu-button'].click({ detail: 0 });
-  assert.equal(focused(), 'sound', 'the first control that can take focus');
-  t.reply({ type: 'cityStatus', ready: true, busy: false, dirty: false, savedAt: 0, error: null });
-  t.key('Escape');
-  el['menu-button'].click({ detail: 0 });
-  assert.equal(focused(), 'save-city');
+  assert.equal(focused(), 'menu-tab-town', 'the first control that can take focus');
 });
 
 test('power turns red when the town needs more than it has, and its panel says why', async () => {

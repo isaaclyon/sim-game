@@ -118,3 +118,42 @@ test('the sea goes on past the map and its coast runs on from both ends', () => 
   for (const bank of river.outline(1000))
     assert.equal(Math.max(...river.seaside(bank)), 0, 'a river has none');
 });
+
+test('a peninsula widens into a mainland past the map', () => {
+  // Land 1000 m wide leaves by the top; the sea has the other three sides.
+  const [x0, y0, x1, y1] = EDGES;
+  const [a, b] = [(x0 + x1) / 2 - 500, (x0 + x1) / 2 + 500];
+  const shore = [
+    [x0, y1],
+    [x0, y0],
+    [x1, y0],
+    [x1, y1],
+    [b, y1],
+    [b, (y0 + y1) / 2],
+    [a, (y0 + y1) / 2],
+    [a, y1],
+  ];
+  const sea = new River(new Float32Array(flat(shore)), EDGES);
+  const middle = (a + b) / 2;
+  for (const side of [-1, 1]) {
+    assert.ok(sea.distance(middle + side * 5000, y1 + 6000) > 300, 'mainland');
+    assert.ok(sea.distance(middle + side * 5000, y1 + 200) < -100, 'sea beside the neck');
+    assert.ok(sea.distance(middle + side * 5000, y0 - 3000) < -100, 'open sea');
+  }
+  // However far it is drawn, what is filled as sea is what is counted as sea.
+  for (const reach of [800, 5000, 45000]) {
+    const [ring] = sea.seasBeyond(reach);
+    const holds = (x, y) =>
+      ring.reduce((inside, [ax, ay], i) => {
+        const [bx, by] = ring[(i + 1) % ring.length];
+        return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !inside : inside;
+      }, false);
+    for (const out of [100, 700, 4000, 30000])
+      for (const across of [-40000, -9000, -700, 0, 700, 9000, 40000]) {
+        if (out >= reach || Math.abs(across) >= reach) continue;
+        const [x, y] = [middle + across, y1 + out];
+        const d = sea.distance(x, y);
+        if (Math.abs(d) > 30) assert.equal(holds(x, y), d < 0, `${reach}: ${across}, ${out}`);
+      }
+  }
+});

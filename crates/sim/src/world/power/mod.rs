@@ -121,7 +121,7 @@ impl World {
     pub(super) fn spot_free(&self, at: Footprint) -> bool {
         let ring = at.ring();
         !self.sites().overlap(at)
-            && !self.land.wets(&ring)
+            && !self.land.blocked_ring(&ring)
             && !ring.iter().any(|&p| self.land.off_map(p))
     }
 
@@ -198,7 +198,7 @@ impl World {
             self.snap_line_end(bx, by, (ax, ay)),
         ];
         // A line may cross the river, but its poles stand on land (ADR 0074).
-        let stands = |(p, _): &(Point, End)| !self.land.in_river(*p) && !self.land.off_map(*p);
+        let stands = |(p, _): &(Point, End)| !self.land.unbuildable(*p) && !self.land.off_map(*p);
         let fits = self.power.line_fits(ends[0].0, ends[1].0) && ends.iter().all(stands);
         fits.then_some(ends)
     }

@@ -14,6 +14,8 @@ export const LandRefusal = {
   Junction: 3,
   /** It would leave the map. */
   OffMap: 4,
+  /** It would cross an unbuildable cliff (ADR 0102). */
+  Cliff: 5,
 } as const;
 export type LandRefusal = (typeof LandRefusal)[keyof typeof LandRefusal];
 
@@ -42,25 +44,54 @@ export interface BridgeDraft {
   bridges: Float32Array;
 }
 
+/** Biome and climate of a map, each 0–100 (ADR 0102). */
+export interface Climate {
+  warmth: number;
+  lushness: number;
+  forest: number;
+}
+
+export const TEMPERATE: Climate = { warmth: 50, lushness: 60, forest: 45 };
+
+/** Sliders for dynamic map generation, each 0–100 (ADR 0102). */
+export interface MapSettings {
+  water: number;
+  shoreline: number;
+  lakes: number;
+  relief: number;
+  cliffs: number;
+  forest: number;
+  warmth: number;
+  lushness: number;
+}
+
 export type LandCommand =
   /** The UI must confirm before requesting a fresh city and replacing the save. It starts
-   * on a map of this kind, with the rivers `seed` makes. */
-  | { type: 'newCity'; map: MapKind; seed: number }
-  /** Asks what `seed` would make of a kind of map. Answered with `mapPreview`. Changes nothing. */
-  | { type: 'previewMap'; map: MapKind; seed: number };
+   * on a map of this kind (or dynamic `settings`), with the land `seed` makes. */
+  | { type: 'newCity'; map: MapKind; seed: number; settings?: MapSettings }
+  /** Asks what `seed` would make of a kind of map or `settings`. Answered with `mapPreview`. */
+  | { type: 'previewMap'; map: MapKind; seed: number; settings?: MapSettings; rev?: number };
 
 export type LandMessage =
   /** The city's rivers, once after every `cityReset` and before its roads: `[n, x0, y0, …]` per
    * ring of their edge, the river on the left, so islands run clockwise; `edges` is `[minX, minY,
    * maxX, maxY]`, where they leave the map. Both empty on a flat map. `heights` is each grid point's
-   * height in centimetres, row by row over `edges`, empty without hills. They never change. */
-  | { type: 'land'; river: Float32Array; edges: Float32Array; heights: Int16Array }
-  /** `river` and `heights` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
+   * height in centimetres, row by row over `edges`, empty without hills. `climate` is its biome. */
+  | {
+      type: 'land';
+      river: Float32Array;
+      edges: Float32Array;
+      heights: Int16Array;
+      climate: Climate;
+    }
+  /** `river`, `heights` and `climate` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
   | {
       type: 'mapPreview';
       map: MapKind;
       seed: number;
+      rev?: number;
       river: Float32Array;
       heights: Int16Array;
       bounds: [number, number, number, number];
+      climate: Climate;
     };

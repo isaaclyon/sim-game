@@ -47,7 +47,6 @@ const detail = { surf: 'gull', homes: 'dog', works: 'metal' } as const;
 const STORAGE_KEY = 'sound';
 
 interface Button {
-  textContent: string | null;
   setAttribute(key: string, value: string): void;
   onclick: ((event: never) => unknown) | null;
 }
@@ -265,7 +264,6 @@ export class AmbientSound {
   }
 
   private drawButton() {
-    this.button.textContent = `Sound ${this.on ? 'on' : 'off'}`;
     this.button.setAttribute('aria-pressed', String(this.on));
   }
 

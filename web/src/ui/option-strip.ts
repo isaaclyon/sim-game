@@ -23,8 +23,8 @@ function optionShown(o: Option, s: Selection) {
   // A district is always drawn by whole blocks.
   if (o.action.kind === 'zonePick') return s.tool?.kind !== 'district';
   if (s.tool?.kind !== 'road') return false;
-  if (o.action.kind === 'gridCell') return s.roadMode === 'grid';
-  return o.action.kind === 'roadMode' || s.roadMode !== 'upgrade';
+  if (o.action.kind === 'gridCell') return s.roadMode === 'grid' || s.roadMode === 'parallel';
+  return o.action.kind === 'roadMode' || (s.roadMode !== 'upgrade' && s.roadMode !== 'parallel');
 }
 
 function optionOn(o: Option, s: Selection) {

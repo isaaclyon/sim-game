@@ -89,7 +89,13 @@ impl World {
 
     /// What a pump standing at `at` gives now.
     pub(super) fn pump_gives(&self, at: Footprint) -> u32 {
-        pump_output(self.ground_under(at), self.land.feeds_pump(at.centre))
+        let river = self.land.feeds_pump(at.centre);
+        let base = pump_output(self.ground_under(at), river);
+        if river {
+            base
+        } else {
+            (base as f32 * self.land.climate().groundwater_scale()).round() as u32
+        }
     }
 
     /// Brings the allocation up to date with roads, water, buildings, lots, ground pollution

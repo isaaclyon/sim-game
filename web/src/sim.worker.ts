@@ -5,7 +5,7 @@ import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
 import { decide, previewDistrict } from './district-worker';
-import { gridPreview, pointPreview, rawDraft, retryRoad, roadPreview } from './drafts';
+import { buildOrganic, draftPreview, pointPreview, rawDraft, retryRoad } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import type { Inspected } from './inspect-worker';
 import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
@@ -211,7 +211,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       await cities.newCity(msg);
       break;
     case 'previewMap':
-      land.preview(msg.map, msg.seed);
+      land.preview(msg.map, msg.seed, msg.settings, msg.rev);
       break;
     case 'openCity':
       await cities.open(msg.bytes);
@@ -409,9 +409,22 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       break;
     }
     case 'previewRoad':
-    case 'previewGrid': {
-      const answer = msg.type === 'previewRoad' ? roadPreview(sim, msg) : gridPreview(sim, msg);
-      post(answer.msg, answer.transfer);
+    case 'previewGrid':
+    case 'previewParallel':
+    case 'previewPreset': {
+      const a = draftPreview(sim, msg);
+      post(a.msg, a.transfer);
+      break;
+    }
+    case 'buildParallel':
+    case 'buildPreset': {
+      const res = buildOrganic(sim, cities.ready, msg, post);
+      if (res === 'retry') break;
+      if (res && sim) {
+        cities.changed();
+        sendEdits(sim, 'build');
+      }
+      post({ type: 'buildResult', id: msg.id, success: res, end: null });
       break;
     }
     case 'buildGrid': {

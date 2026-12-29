@@ -1,89 +1,221 @@
-// Starting a new town (ADR 0074, 0080): a picture of each kind of map to choose from, and another
-// one for the asking. The sim makes every map; this draws what it answers.
-import { type FromWorker, MapKind, type ToWorker } from '../protocol';
+// Starting a new town (ADR 0074, 0080, 0102): live preview, quick presets, dynamic sliders
+// and Randomize. The sim builds every map; this only asks and draws what it answers.
+import { type FromWorker, MapKind, type MapSettings, type ToWorker } from '../protocol';
 import { h, press } from './dom';
-import { MAPS, mapPicture } from './map-kinds';
+import { type MapPreset, mapPicture, PRESETS } from './map-kinds';
 
 type Preview = Extract<FromWorker, { type: 'mapPreview' }>;
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
-interface Card {
-  map: MapKind;
-  button: HTMLButtonElement;
-  picture: HTMLElement;
-  /** The seed of the map in the picture; null until it was asked for. */
-  seed: number | null;
+interface SliderSpec {
+  key: keyof MapSettings;
+  label: string;
+  format: (v: number) => string;
+}
+
+const SLIDERS: SliderSpec[] = [
+  { key: 'water', label: 'Water', format: (v) => `${v}%` },
+  { key: 'shoreline', label: 'Shoreline', format: (v) => (v === 0 ? 'Inland' : `${v}%`) },
+  { key: 'lakes', label: 'Lakes', format: (v) => (v === 0 ? 'None' : `${v}%`) },
+  { key: 'relief', label: 'Terrain height', format: (v) => (v === 0 ? 'Flat' : `${v}%`) },
+  { key: 'cliffs', label: 'Cliffs', format: (v) => (v === 0 ? 'Smooth' : `${v}%`) },
+  { key: 'forest', label: 'Forest', format: (v) => `${v}%` },
+  {
+    key: 'warmth',
+    label: 'Warmth',
+    format: (v) => (v < 25 ? 'Cold' : v < 45 ? 'Cool' : v <= 62 ? 'Mild' : v < 82 ? 'Warm' : 'Hot'),
+  },
+  {
+    key: 'lushness',
+    label: 'Lushness',
+    format: (v) => (v < 22 ? 'Arid' : v < 45 ? 'Dry' : v <= 72 ? 'Green' : 'Lush'),
+  },
+];
+
+interface SliderRow {
+  spec: SliderSpec;
+  input: HTMLInputElement;
+  out: HTMLElement;
 }
 
 export class NewTown {
   private readonly send: (msg: ToWorker) => void;
-  private readonly panel: HTMLElement;
+  private readonly preview: HTMLElement;
   private readonly again: HTMLButtonElement;
-  private readonly cards: Card[];
-  private chosen: Card;
+  private readonly presetButtons: { preset: MapPreset; button: HTMLButtonElement }[];
+  private readonly sliders: SliderRow[];
+  private settings: MapSettings = { ...PRESETS[0].settings };
+  private classic: MapKind | null = PRESETS[0].classic ?? null;
+  private seed = randomSeed();
+  private rev = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
 
-  /** `started` runs once a town was asked for. */
+  /** `leave` asks whether the town in play may go; `started` runs once a new one was asked for. */
   constructor(
     byId: (id: string) => HTMLElement,
     send: (msg: ToWorker) => void,
+    leave: () => Promise<boolean>,
     started: () => void,
   ) {
     this.send = send;
-    this.panel = byId('new-town');
+    this.preview = byId('new-town-preview');
     this.again = byId('another-map') as HTMLButtonElement;
-    this.cards = MAPS.map(({ map, name, tip }) => {
-      const picture = h('span', { class: 'map-picture' });
-      picture.innerHTML = mapPicture([], 0, 0);
-      const props = { type: 'button', class: 'map-card', 'data-tip': tip };
-      const button = h('button', props, picture, name);
-      const card: Card = { map, button, picture, seed: null };
-      button.onclick = () => this.choose(card);
-      return card;
+
+    this.presetButtons = PRESETS.map((preset) => {
+      const props = { type: 'button', class: 'map-preset', 'data-tip': preset.tip };
+      const button = h('button', props, preset.name);
+      button.onclick = () => this.applyPreset(preset);
+      return { preset, button };
     });
-    this.chosen = this.cards[0];
-    byId('new-town-maps').append(...this.cards.map((c) => c.button));
-    this.again.onclick = () => this.ask(this.chosen);
-    byId('new-town-start').onclick = () => {
-      const { map, seed } = this.chosen;
-      this.toggle(false);
-      started();
-      this.send({ type: 'newCity', map, seed: seed ?? randomSeed() });
-      // The next town gets a map of its own.
-      this.chosen.seed = null;
+    byId('new-town-maps').append(...this.presetButtons.map((p) => p.button));
+
+    this.sliders = SLIDERS.map((spec) => {
+      const out = h('span', { class: 'map-slider-val' }, spec.format(this.settings[spec.key]));
+      const input = h('input', {
+        type: 'range',
+        min: '0',
+        max: '100',
+        value: String(this.settings[spec.key]),
+        'aria-label': spec.label,
+      });
+      input.oninput = () => {
+        const v = Number(input.value);
+        this.settings = { ...this.settings, [spec.key]: v };
+        out.textContent = spec.format(v);
+        this.classic = null;
+        this.syncButtons();
+        this.schedulePreview();
+      };
+      const row = h(
+        'label',
+        { class: 'map-slider' },
+        h('span', { class: 'map-slider-head' }, spec.label, out),
+        input,
+      );
+      byId('new-town-sliders').append(row);
+      return { spec, input, out };
+    });
+
+    byId('randomize-map').onclick = () => this.randomize();
+    this.again.onclick = () => {
+      this.seed = randomSeed();
+      this.requestPreview();
     };
-    byId('new-city').onclick = () => this.toggle(this.panel.hidden === true);
-    this.toggle(false);
+    byId('new-town-start').onclick = async () => {
+      if (!(await leave())) return;
+      started();
+      if (this.classic !== null) {
+        this.send({ type: 'newCity', map: this.classic, seed: this.seed });
+      } else {
+        this.send({
+          type: 'newCity',
+          map: MapKind.Flat,
+          seed: this.seed,
+          settings: { ...this.settings },
+        });
+      }
+      this.seed = randomSeed();
+    };
+    this.preview.innerHTML = mapPicture([], 0, 0);
+    this.syncButtons();
   }
 
-  private toggle(open: boolean) {
-    this.panel.hidden = !open;
-    if (!open) return;
-    this.choose(this.chosen);
-    for (const card of this.cards) if (card.seed === null) this.ask(card);
+  /** Draws the map in hand, once its page of the menu is open. */
+  open() {
+    this.requestPreview();
   }
 
-  private choose(card: Card) {
-    this.chosen = card;
-    for (const c of this.cards) press(c.button, c === card);
-    // There is only one flat map.
-    this.again.disabled = card.map === MapKind.Flat;
+  private applyPreset(preset: MapPreset) {
+    this.settings = { ...preset.settings };
+    this.classic = preset.classic ?? null;
+    this.seed = randomSeed();
+    this.syncSliders();
+    this.syncButtons();
+    this.requestPreview();
   }
 
-  private ask(card: Card) {
-    if (card.map === MapKind.Flat) return;
-    card.seed = randomSeed();
-    this.send({ type: 'previewMap', map: card.map, seed: card.seed });
+  private randomize() {
+    const pick = (max = 100) => Math.floor(Math.random() * (max + 1));
+    const hasCoast = Math.random() < 0.45;
+    const hasLakes = Math.random() < 0.55;
+    const relief = pick();
+    this.settings = {
+      water: pick(),
+      shoreline: hasCoast ? 15 + pick(85) : 0,
+      lakes: hasLakes ? 15 + pick(85) : 0,
+      relief,
+      cliffs: relief > 15 && Math.random() < 0.65 ? pick() : 0,
+      forest: pick(),
+      warmth: pick(),
+      lushness: pick(),
+    };
+    this.classic = null;
+    this.seed = randomSeed();
+    this.syncSliders();
+    this.syncButtons();
+    this.requestPreview();
   }
 
-  receive({ map, seed, river, bounds: [x0, y0, x1, y1], heights }: Preview) {
-    const card = this.cards.find((c) => c.map === map);
-    if (!card || card.seed !== seed) return;
-    // Grid points are 16 m apart from the map's corner.
+  private syncSliders() {
+    for (const { spec, input, out } of this.sliders) {
+      const v = this.settings[spec.key];
+      input.value = String(v);
+      out.textContent = spec.format(v);
+    }
+  }
+
+  private syncButtons() {
+    for (const { preset, button } of this.presetButtons) {
+      const active =
+        this.classic !== null
+          ? preset.classic === this.classic
+          : preset.classic === undefined &&
+            SLIDERS.every(({ key }) => preset.settings[key] === this.settings[key]);
+      press(button, active);
+    }
+    this.again.disabled = this.classic === MapKind.Flat;
+  }
+
+  private schedulePreview() {
+    if (this.timer !== null) clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      this.requestPreview();
+    }, 75);
+  }
+
+  private requestPreview() {
+    this.rev++;
+    if (this.classic === MapKind.Flat) {
+      this.preview.innerHTML = mapPicture([], 0, 0);
+      return;
+    }
+    if (this.classic !== null) {
+      this.send({ type: 'previewMap', map: this.classic, seed: this.seed, rev: this.rev });
+    } else {
+      this.send({
+        type: 'previewMap',
+        map: MapKind.Flat,
+        seed: this.seed,
+        settings: { ...this.settings },
+        rev: this.rev,
+      });
+    }
+  }
+
+  receive({ rev, seed, river, bounds: [x0, y0, x1, y1], heights, climate }: Preview) {
+    if (rev !== undefined ? rev !== this.rev : seed !== this.seed) return;
     const cols = Math.ceil((x1 - x0) / 16) + 1;
-    const at = (x: number, y: number) =>
-      heights[Math.round((y - y0) / 16) * cols + Math.round((x - x0) / 16)] / 100;
+    const at = (x: number, y: number) => {
+      const i = Math.max(0, Math.min(cols - 1, Math.round((x - x0) / 16)));
+      const j = Math.max(
+        0,
+        Math.min(Math.floor(heights.length / cols) - 1, Math.round((y - y0) / 16)),
+      );
+      return (heights[j * cols + i] ?? 0) / 100;
+    };
     const hills = heights.length ? at : undefined;
-    card.picture.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills);
+    this.preview.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills, climate);
   }
 }

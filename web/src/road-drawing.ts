@@ -3,6 +3,10 @@ export type Ground = { x: number; z: number };
 export interface Drawing {
   /** Ground metres one screen pixel spans at the point; 0 off the ground. */
   metresPerPixel(clientX: number, clientY: number): number;
+  /** Shows or hides topographic contour lines on hilly ground. */
+  setContours?(on: boolean): void;
+  /** Height in metres above the plain on hilly maps, or null on flat maps. */
+  liftAt?(x: number, y: number): number | null;
   setPreview(
     stops: Float32Array | null,
     a: Ground | null,

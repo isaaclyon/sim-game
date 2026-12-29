@@ -4,22 +4,32 @@
 // The sim guides and plans every point; this module only keeps the clicks, asks one question at
 // a time about the latest cursor position, and draws the answers.
 
-import { type FromWorker, LandRefusal, RoadClass, Snap, type ToWorker } from './protocol';
-import type { Drawing, Ground } from './road-drawing';
-import type { HintLine } from './ui/hint-line';
 import {
-  aroundText,
-  blocked,
-  LAND_REFUSALS,
-  losses,
-  type Quote,
-  quoteText,
-  roadCount,
-  roadHelp,
-} from './ui/hints';
+  type FromWorker,
+  LandRefusal,
+  type PresetKind,
+  RoadClass,
+  Snap,
+  type ToWorker,
+} from './protocol';
+import type { Drawing, Ground } from './road-drawing';
+import { stageOf } from './road-grade';
+import { showBulldoze, showGrid, showPreset, showRoad, showUpgrade } from './road-preview';
+import type { HintLine } from './ui/hint-line';
+import { blocked, type Quote, roadHelp } from './ui/hints';
 import { Readout } from './ui/readout';
 
-export type RoadMode = 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze' | null;
+export type RoadMode =
+  | 'straight'
+  | 'curve'
+  | 'continuous'
+  | 'parallel'
+  | 'culdesac'
+  | 'crescent'
+  | 'grid'
+  | 'upgrade'
+  | 'bulldoze'
+  | null;
 /** A clicked point with the snap flags it was clicked with. */
 type Clicked = Ground & { snap: number };
 type Screen = { clientX: number; clientY: number };
@@ -54,6 +64,7 @@ export class RoadTool {
   private quote: Quote = null;
   private pendingQuote: Quote = null;
   private snap = SNAP_ALL;
+  private village = false;
   private shift = false;
   // One sim-owned preview in flight, using only the latest cursor position.
   private revision = 0;
@@ -100,6 +111,7 @@ export class RoadTool {
     this.previousControl = null;
     this.pendingBuild = null;
     this.refused = false;
+    this.draw.setContours?.(this.roadMode);
     this.invalidate();
     // The hint line is shared: clear it only if this tool was the one using it.
     if (mode) this.updateHelp();
@@ -124,6 +136,11 @@ export class RoadTool {
   setCell(cell: number) {
     this.cell = cell;
     this.roadsChanged();
+  }
+
+  /** In the village era, roads starting on open ground skip global map-axis angle lock. */
+  setVillage(on: boolean) {
+    this.village = on;
   }
 
   /** Holding Shift places points freely; the preview follows at once. */
@@ -157,12 +174,35 @@ export class RoadTool {
     if (this.mode === 'bulldoze') this.send({ type: 'deleteRoad', id, ...warning, x: p.x, y: p.z });
     else if (this.mode === 'upgrade')
       this.send({ type: 'setRoadClass', id, ...warning, x: p.x, y: p.z, class: this.roadClass });
-    else if (this.clicked.length < (this.needsControl() || this.mode === 'grid' ? 2 : 1))
+    else if (this.mode === 'parallel') {
+      this.pendingBuild = id;
+      this.pendingQuote = this.quote;
+      this.send({
+        type: 'buildParallel',
+        id,
+        ...warning,
+        x: p.x,
+        y: p.z,
+        offset: this.cell,
+        class: this.roadClass,
+      });
+    } else if (this.clicked.length < (this.needsControl() || this.mode === 'grid' ? 2 : 1))
       this.clicked.push({ ...p, snap: this.flags() });
     else if (this.mode === 'grid') {
       this.pendingBuild = id;
       this.pendingQuote = this.quote;
       this.send({ type: 'buildGrid', id, ...warning, ...this.gridQuestion(p) });
+    } else if (this.presetKind() !== null) {
+      this.pendingBuild = id;
+      this.pendingQuote = this.quote;
+      this.send({
+        type: 'buildPreset',
+        id,
+        kind: this.presetKind() as PresetKind,
+        points: this.points(p),
+        reach: this.reach(),
+        class: this.roadClass,
+      });
     } else {
       this.pendingBuild = id;
       this.pendingQuote = this.quote;
@@ -177,6 +217,7 @@ export class RoadTool {
       });
     }
     this.refused = false;
+    this.draw.setContours?.(this.roadMode);
     this.invalidate();
     this.retryAt = p;
     this.updateHelp();
@@ -199,16 +240,49 @@ export class RoadTool {
       msg.type === 'roadPreview' ||
       msg.type === 'bulldozePreview' ||
       msg.type === 'roadClassPreview' ||
-      msg.type === 'gridPreview'
+      msg.type === 'gridPreview' ||
+      msg.type === 'presetPreview'
     ) {
       this.inFlight = false;
       if (msg.revision === this.revision && this.cursor) {
-        const lost = msg.type === 'gridPreview' ? msg.lost : msg.clearance;
+        const lost =
+          msg.type === 'gridPreview'
+            ? msg.lost
+            : msg.type === 'presetPreview'
+              ? undefined
+              : msg.clearance;
         this.shown = lost && lost[0] > 0 ? lost : undefined;
-        if (msg.type === 'roadPreview' && this.drawing) this.showRoad(msg);
-        if (msg.type === 'bulldozePreview' && this.mode === 'bulldoze') this.showBulldoze(msg);
-        if (msg.type === 'roadClassPreview' && this.mode === 'upgrade') this.showUpgrade(msg);
-        if (msg.type === 'gridPreview' && this.mode === 'grid') this.showGrid(msg);
+        if (msg.type === 'roadPreview' && this.drawing) {
+          ({
+            refused: this.refused,
+            land: this.land,
+            quote: this.quote,
+          } = showRoad(this.draw, this.readout, this.screen, this.roadClass, this.planAsked, msg));
+          this.updateHelp();
+        }
+        if (msg.type === 'bulldozePreview' && this.mode === 'bulldoze')
+          showBulldoze(this.draw, this.readout, this.screen, msg);
+        if (msg.type === 'roadClassPreview' && this.mode === 'upgrade') {
+          this.quote = showUpgrade(this.draw, this.readout, this.screen, this.roadClass, msg);
+          this.updateHelp();
+        }
+        if (msg.type === 'gridPreview' && this.mode === 'grid') {
+          ({
+            refused: this.refused,
+            land: this.land,
+            quote: this.quote,
+          } = showGrid(this.draw, this.readout, this.screen, this.roadClass, msg));
+          this.updateHelp();
+        }
+        if (msg.type === 'presetPreview' && this.presetKind() !== null) {
+          const title = this.mode === 'culdesac' ? 'Cul-de-sac' : 'Crescent';
+          ({
+            refused: this.refused,
+            land: this.land,
+            quote: this.quote,
+          } = showPreset(this.draw, this.readout, this.screen, this.roadClass, title, msg));
+          this.updateHelp();
+        }
       }
       this.sendPreview();
     } else if (msg.type === 'buildResult') {
@@ -221,7 +295,7 @@ export class RoadTool {
         return;
       }
       if (this.pendingBuild !== msg.id) return;
-      if (this.mode === 'grid' && msg.success) this.clicked = [];
+      if ((this.mode === 'grid' || this.presetKind() !== null) && msg.success) this.clicked = [];
       // The guided end is already on the network, so it keeps its place without snapping.
       else if (msg.end) {
         this.previousControl = msg.control ? { x: msg.control[0], z: msg.control[1] } : null;
@@ -248,132 +322,13 @@ export class RoadTool {
     }
   }
 
-  /** What a click would remove; a sign only if a road takes buildings or crossings with it. */
-  private showBulldoze(msg: Extract<FromWorker, { type: 'bulldozePreview' }>) {
-    const { clearance, crosswalksLost } = losses(msg.clearance);
-    this.draw.setBulldozePreview(msg.segment);
-    this.draw.setCutOff(undefined, msg.clearance);
-    if (!msg.clearance?.length || !this.screen) return this.readout.hide();
-    const direct =
-      crosswalksLost &&
-      msg.segment.length === 10 &&
-      msg.segment[0] === msg.segment[8] &&
-      msg.segment[1] === msg.segment[9];
-    if (direct) return this.readout.hide();
-    this.readout.show(this.screen, 'Remove this road', '', {
-      cost: null,
-      affordable: true,
-      clearance,
-      crosswalksLost,
-    });
-  }
-
-  /** The road a click would change, at its new class's width, and its price. */
-  private showUpgrade(msg: Extract<FromWorker, { type: 'roadClassPreview' }>) {
-    const barred = (msg.clearance?.[0] ?? 0) < 0;
-    this.draw.setUpgradePreview(msg.segment, msg.affordable && !barred, this.roadClass);
-    this.draw.setCutOff(msg.cutOff, msg.clearance, barred);
-    this.quote =
-      msg.segment.length > 0
-        ? {
-            cost: msg.cost,
-            affordable: msg.affordable,
-            ...losses(msg.clearance),
-            cutOff: msg.cutOff?.[0],
-          }
-        : null;
-    if (msg.from === null || !this.screen) this.readout.hide();
-    else this.readout.upgrade(this.screen, msg.from, this.roadClass, this.quote);
-    this.updateHelp();
-  }
-
   /** A tool that draws roads from clicked points. */
   private get drawing() {
     return this.roadMode && this.mode !== 'upgrade';
   }
 
-  private showRoad(msg: Extract<FromWorker, { type: 'roadPreview' }>) {
-    const pts = msg.points;
-    const at = (i: number): Ground => ({ x: pts[2 * i], z: pts[2 * i + 1] });
-    const n = pts.length / 2;
-    if (n === 0) {
-      this.draw.setPreview(null, null, null);
-      this.draw.setGuides(null);
-      this.draw.setAngles(null);
-      this.refused = true;
-      this.land = LandRefusal.None;
-      this.quote = null;
-      this.readout.hide();
-      this.updateHelp();
-      return;
-    }
-    if (!this.planAsked && n === 2) {
-      // A curve's control guide, not a road. Only the sim evaluates the actual Bézier curve.
-      this.draw.setPreview(new Float32Array([pts[0], pts[1], 0, pts[2], pts[3], -1]), at(0), at(1));
-    } else
-      this.draw.setPreview(
-        msg.stops,
-        n > 1 ? at(0) : null,
-        at(n - 1),
-        this.roadClass,
-        msg.reclass,
-        msg.land.bridges,
-      );
-    this.draw.setCutOff(msg.cutOff, msg.clearance, (msg.clearance?.[0] ?? 0) < 0);
-    this.draw.setGuides(msg.guides);
-    this.draw.setAngles(msg.angles);
-    this.land = msg.land.refusal;
-    this.refused = this.planAsked && msg.stops.length === 0 && (n > 1 || this.land > 0);
-    this.quote =
-      this.planAsked && n > 1 && !this.refused
-        ? {
-            cost: msg.cost,
-            affordable: msg.affordable,
-            changes: roadCount(msg.reclass),
-            ...losses(msg.clearance),
-            cutOff: msg.cutOff?.[0],
-            bridge: msg.land.cost,
-          }
-        : null;
-    this.showReadout(this.planAsked && (n > 1 || this.land) ? '' : null, msg.length, msg.angle);
-    this.updateHelp();
-  }
-
-  /** The grid the sim would build: its new legs, the edges it leaves out, guides and price. */
-  private showGrid(msg: Extract<FromWorker, { type: 'gridPreview' }>) {
-    const edge = msg.points;
-    const planned = msg.roads.length > 0;
-    this.draw.setGridPreview(msg.roads, msg.dropped, edge, msg.affordable, this.roadClass);
-    this.draw.setCutOff(undefined, joined(msg.lost, msg.clearance));
-    this.draw.setGuides(msg.guides);
-    this.draw.setAngles(msg.angles);
-    this.refused = !planned;
-    this.land = LandRefusal.None;
-    const { clearance } = msg;
-    if (planned)
-      this.quote = {
-        cost: msg.cost,
-        affordable: msg.affordable,
-        ...losses(msg.lost),
-        ...(clearance ? { around: aroundText(clearance) } : {}),
-      };
-    // Pieces are in the way of every road the grid would add.
-    else this.quote = clearance ? { cost: null, affordable: true, clearance: clearance[0] } : null;
-    const blocks = `${Math.abs(msg.cols)} × ${Math.abs(msg.rows)} blocks`;
-    this.showReadout(edge.length === 4 ? (msg.cols ? blocks : '') : null, msg.length, msg.angle);
-    this.updateHelp();
-  }
-
-  /** A sign by the cursor: `title`, or the length for an empty one, then price and angle. Null
-   * hides it. */
-  private showReadout(title: string | null, length: number, angle: number) {
-    if (title === null || !this.screen) return this.readout.hide();
-    if (this.refused && this.land)
-      return this.readout.refuse(this.screen, LAND_REFUSALS[this.land]);
-    const metres = `${Math.round(length)} m`;
-    const degrees = Number.isNaN(angle) ? '' : `${Math.round(angle)}°`;
-    const about = [quoteText(this.quote), title ? metres : '', degrees].filter(Boolean).join(', ');
-    this.readout.show(this.screen, title || metres, about, this.quote);
+  private presetKind(): PresetKind | null {
+    return this.mode === 'culdesac' ? 0 : this.mode === 'crescent' ? 1 : null;
   }
 
   private needsControl() {
@@ -384,7 +339,8 @@ export class RoadTool {
   }
 
   private flags() {
-    return this.shift ? 0 : this.snap;
+    if (this.shift) return 0;
+    return this.village && this.mode !== 'grid' ? this.snap | Snap.FreeAxis : this.snap;
   }
 
   /** `[x, y, snap]` per clicked point, then `end` with the current flags. */
@@ -438,6 +394,29 @@ export class RoadTool {
       this.send({ type: 'previewRoadClass', revision, x: b.x, y: b.z, class: this.roadClass });
       return;
     }
+    if (this.mode === 'parallel') {
+      this.planAsked = true;
+      this.send({
+        type: 'previewParallel',
+        revision,
+        x: b.x,
+        y: b.z,
+        offset: this.cell,
+        class: this.roadClass,
+      });
+      return;
+    }
+    if (this.presetKind() !== null && this.clicked.length > 0) {
+      this.send({
+        type: 'previewPreset',
+        revision,
+        kind: this.presetKind() as PresetKind,
+        points: this.points(b),
+        reach: this.reach(),
+        class: this.roadClass,
+      });
+      return;
+    }
     if (this.mode === 'grid' && this.clicked.length > 0) {
       this.send({ type: 'previewGrid', revision, ...this.gridQuestion(b) });
       return;
@@ -469,23 +448,9 @@ export class RoadTool {
 
   private updateHelp() {
     if (!this.mode) return;
-    const n = this.clicked.length;
-    const stage =
-      this.mode === 'grid'
-        ? (['gridStart', 'edge', 'area'] as const)[n]
-        : !n
-          ? 'start'
-          : this.needsControl() && n === 1
-            ? 'control'
-            : 'end';
-    // The sign by the cursor says what is too dear, until the click that is refused for it.
+    const stage = stageOf(this.mode, this.clicked.length, this.needsControl());
     const unpaid = !this.cursor && this.quote?.affordable === false;
     const refused = this.refused ? 'shape' : unpaid ? 'money' : null;
     this.el.help.say(...roadHelp(this.mode, stage, this.roadClass, refused, this.quote, this.land));
   }
-}
-
-/** Both lists of `[count, n, x0, y0, …]` as one, counted as the first there is. */
-function joined(a?: Float32Array, b?: Float32Array) {
-  return a && b ? new Float32Array([...a, ...b.subarray(1)]) : (a ?? b);
 }

@@ -5,8 +5,10 @@
 mod bridge;
 mod canvas;
 mod check;
+mod climate;
 mod coasts;
 mod courses;
+mod custom;
 mod kind;
 #[cfg(test)]
 mod kinds_tests;
@@ -19,6 +21,7 @@ mod tests;
 
 pub use bridge::Refusal;
 pub(crate) use bridge::{build_rate, upkeep_rate};
+pub use climate::{Climate, MapSettings};
 pub use kind::MapKind;
 pub(crate) use shore::SHORE_NOTABLE;
 pub(crate) use slopes::VIEW_NOTABLE;
@@ -62,6 +65,8 @@ pub struct Land {
     clip: Vec<Ring>,
     /// What everything below `BRINK` lies in.
     low: Option<Rect>,
+    /// Biome and climate of this map (ADR 0102); temperate by default.
+    climate: Climate,
 }
 
 /// What a save holds: the steps from each height to the next, which are small and pack well.
@@ -80,10 +85,24 @@ impl Land {
         }
         let [cols, rows] = grid_size(bounds);
         let heights = kind::heights(kind, seed, bounds, cols, rows);
-        Self::of(bounds, cols, rows, heights)
+        Self::of(bounds, cols, rows, heights, Climate::TEMPERATE)
     }
 
-    fn of(bounds: Rect, cols: u32, rows: u32, heights: Vec<i16>) -> Self {
+    /// The land of a dynamic custom map (ADR 0102), over at least `bounds`.
+    pub(crate) fn custom(settings: MapSettings, seed: u64, bounds: Rect) -> Self {
+        let climate = settings.climate();
+        let [cols, rows] = grid_size(bounds);
+        let heights = custom::heights(settings, seed, bounds, cols, rows);
+        if heights.is_empty() {
+            return Self {
+                climate,
+                ..Self::default()
+            };
+        }
+        Self::of(bounds, cols, rows, heights, climate)
+    }
+
+    fn of(bounds: Rect, cols: u32, rows: u32, heights: Vec<i16>, climate: Climate) -> Self {
         let mut land = Self {
             x0: bounds[0],
             y0: bounds[1],
@@ -91,6 +110,7 @@ impl Land {
             rows,
             hilly: heights.iter().any(|&h| h > 0),
             heights,
+            climate: climate.clamped(),
             ..Self::default()
         };
         land.rings = outline::trace(&land);
@@ -113,6 +133,21 @@ impl Land {
 
     pub fn is_flat(&self) -> bool {
         self.heights.is_empty()
+    }
+
+    /// Biome and climate of this map (ADR 0102).
+    pub fn climate(&self) -> Climate {
+        self.climate
+    }
+
+    /// Whether a point cannot be built on (water or cliff).
+    pub(crate) fn unbuildable(&self, p: Point) -> bool {
+        self.in_river(p) || self.on_cliff(p)
+    }
+
+    /// Whether a footprint ring touches water or an unbuildable cliff.
+    pub(crate) fn blocked_ring(&self, ring: &[Point]) -> bool {
+        self.wets(ring) || self.ring_on_cliff(ring)
     }
 
     /// `[min_x, min_y, max_x, max_y]` of the grid, where rivers leave the map; empty on a flat one.
@@ -312,11 +347,18 @@ impl Land {
         }
     }
 
-    /// The land `saved` holds, over a map of `bounds`.
-    pub(crate) fn restore(saved: SavedLand, bounds: Rect) -> Result<Self, &'static str> {
+    /// The land `saved` holds, over a map of `bounds`, with `climate`.
+    pub(crate) fn restore(
+        saved: SavedLand,
+        bounds: Rect,
+        climate: Climate,
+    ) -> Result<Self, &'static str> {
         let SavedLand { cols, rows, steps } = saved;
         if steps.is_empty() && cols == 0 && rows == 0 {
-            return Ok(Self::default());
+            return Ok(Self {
+                climate: climate.clamped(),
+                ..Self::default()
+            });
         }
         crate::check::ensure(
             [cols, rows] == grid_size(bounds) && steps.len() == cols as usize * rows as usize,
@@ -336,13 +378,18 @@ impl Land {
                 .all(|h| (SEABED..=slopes::SUMMIT).contains(h)),
             "land heights",
         )?;
-        Ok(Self::of(bounds, cols, rows, heights))
+        Ok(Self::of(bounds, cols, rows, heights, climate))
     }
 
     pub(crate) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
-        // Nothing for a flat map, so cities from before the land keep their hashes.
+        // Nothing for a flat temperate map, so cities from before the land keep their hashes.
         for &h in &self.heights {
             mix(h as u16 as u64);
+        }
+        if !self.climate.is_temperate() {
+            for b in self.climate.as_bytes() {
+                mix(u64::from(b));
+            }
         }
     }
 }

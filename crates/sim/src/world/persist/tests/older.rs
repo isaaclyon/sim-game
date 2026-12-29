@@ -7,8 +7,8 @@ const NO_BUSES: usize = 15;
 /// Bytes after those in a save for a flat map.
 const NO_LAND: usize = 3;
 /// Empty battery, via, line mode, five park, two design, two crosswalk and three stage lists at the
-/// end of a save, then the fare, a council that decided nothing and no districts.
-const NO_STORES: usize = 15 + 4 + 2;
+/// end of a save, then the fare, a council that decided nothing, no districts and 3 bytes of climate.
+const NO_STORES: usize = 15 + 4 + 2 + 3;
 
 #[test]
 fn dense_owners_migrate_to_smaller_saves_without_changing_the_world() {

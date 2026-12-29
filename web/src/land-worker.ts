@@ -1,12 +1,35 @@
 // Sends the river once per city, and the roads and their bridges when they change (ADR 0074).
 // Worker side: only passes on the WASM answers.
 import { Sim } from './pkg/sim_wasm';
-import type { BridgeDraft, FromWorker, LandRefusal, MapKind } from './protocol';
+import {
+  type BridgeDraft,
+  type Climate,
+  type FromWorker,
+  type LandRefusal,
+  type MapKind,
+  type MapSettings,
+  TEMPERATE,
+} from './protocol';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type Bounds = [number, number, number, number];
 /** The game's maps, in blocks each way. */
 const MAP = 60;
+
+export const encodeSettings = (s: MapSettings) =>
+  new Uint8Array([
+    s.water,
+    s.shoreline,
+    s.lakes,
+    s.relief,
+    s.cliffs,
+    s.forest,
+    s.warmth,
+    s.lushness,
+  ]);
+
+const decodeClimate = (c: Uint8Array): Climate =>
+  c.length >= 3 ? { warmth: c[0], lushness: c[1], forest: c[2] } : TEMPERATE;
 
 export class LandSender {
   private readonly post: Post;
@@ -28,7 +51,8 @@ export class LandSender {
       this.landSent = true;
       const river = s.river_outline();
       const heights = s.land_heights();
-      this.post({ type: 'land', river, edges: s.land_edges(), heights }, [
+      const climate = decodeClimate(s.land_climate());
+      this.post({ type: 'land', river, edges: s.land_edges(), heights, climate }, [
         river.buffer,
         heights.buffer,
       ]);
@@ -47,12 +71,23 @@ export class LandSender {
     ]);
   }
 
-  preview(map: MapKind, seed: number) {
-    const d = Sim.map_preview(map, seed, MAP, MAP);
+  preview(map: MapKind, seed: number, settings?: MapSettings, rev?: number) {
+    let d: Float32Array;
+    let heights: Int16Array;
+    let climate: Climate;
+    if (settings) {
+      const packed = encodeSettings(settings);
+      d = Sim.custom_preview(packed, seed, MAP, MAP);
+      heights = Sim.custom_heights(packed, seed, MAP, MAP);
+      climate = { warmth: settings.warmth, lushness: settings.lushness, forest: settings.forest };
+    } else {
+      d = Sim.map_preview(map, seed, MAP, MAP);
+      heights = Sim.map_heights(map, seed, MAP, MAP);
+      climate = TEMPERATE;
+    }
     const river = d.slice(4);
     const bounds = [...d.subarray(0, 4)] as Bounds;
-    const heights = Sim.map_heights(map, seed, MAP, MAP);
-    this.post({ type: 'mapPreview', map, seed, river, bounds, heights }, [
+    this.post({ type: 'mapPreview', map, seed, rev, river, bounds, heights, climate }, [
       river.buffer,
       heights.buffer,
     ]);

@@ -15,6 +15,8 @@ pub const GUIDES: u8 = 2;
 pub const LENGTH: u8 = 4;
 /// Continue a curve using the previous control point in the third raw point.
 pub const CONTINUE: u8 = 8;
+/// Skip map-axis angle snapping when starting on open ground (keep relative-to-road snapping).
+pub const FREE_AXIS: u8 = 16;
 pub const ALL: u8 = ANGLE | GUIDES | LENGTH;
 
 /// Road ends further than this from the cursor offer no guide lines, metres.
@@ -201,16 +203,19 @@ fn guide(
     if snap & ANGLE != 0
         && let Some(a) = anchor
     {
+        let curve_end = before.len() >= 2;
         let refs = match before {
             [.., p, c] => vec![unit((p.0 - c.0, p.1 - c.1))],
             _ => joined_roads(net, a),
         };
-        let refs = if refs.is_empty() {
+        let refs = if refs.is_empty() && snap & FREE_AXIS == 0 {
             vec![(1.0, 0.0)]
         } else {
             refs
         };
-        lines.extend(angle_line(a, &refs, cursor, reach));
+        // Curves use half the angle-snap pull so bends stay fluid unless lined up on purpose.
+        let scale = if curve_end { 0.5 } else { 1.0 };
+        lines.extend(angle_line(a, &refs, cursor, reach * scale, scale));
     }
     if snap & GUIDES != 0 {
         alignment_lines(net, anchor, cursor, GUIDE_SNAP.max(reach), &mut lines);
@@ -280,8 +285,9 @@ fn guide(
 }
 
 /// The 15° step from `a` closest to the cursor, within its tolerance: an angle, or `floor`
-/// metres for right angles, less for other steps in the same proportion.
-fn angle_line(a: Point, refs: &[Point], cursor: Point, floor: f32) -> Option<Line> {
+/// metres for right angles, less for other steps in the same proportion. `scale` softens
+/// the pull on curves.
+fn angle_line(a: Point, refs: &[Point], cursor: Point, floor: f32, scale: f32) -> Option<Line> {
     let v = (cursor.0 - a.0, cursor.1 - a.1);
     let len = dist(a, cursor);
     if len < 1.0 {
@@ -301,8 +307,8 @@ fn angle_line(a: Point, refs: &[Point], cursor: Point, floor: f32) -> Option<Lin
                 1
             } else {
                 2
-            }];
-            let reach = (len * tolerance).max(floor * tolerance / TOLERANCE[0]);
+            }] * scale;
+            let reach = (len * tolerance).max(floor * tolerance / (TOLERANCE[0] * scale));
             if off <= reach && best.is_none_or(|b| off < b.off) {
                 best = Some(Line {
                     origin: a,

@@ -1,6 +1,5 @@
 import { Playback } from './agent-playback';
 import { AmbientSound } from './ambient-sound';
-import { CityControls } from './city-controls';
 import { Inspector } from './inspector';
 import { Era, type FromWorker, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
@@ -9,11 +8,11 @@ import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
 import { byId } from './ui/by-id';
 import { BULLDOZE, CATEGORIES } from './ui/catalog';
-import { DaylightSetting } from './ui/daylight-setting';
 import { DebugPanel } from './ui/debug-panel';
+import { GameMenu } from './ui/game-menu';
 import { Guide } from './ui/guide';
 import { HistoryButtons } from './ui/history-buttons';
-import { NewTown, randomSeed } from './ui/new-town';
+import { randomSeed } from './ui/new-town';
 import { Notices } from './ui/notices';
 import { Opening } from './ui/opening';
 import { Popovers } from './ui/popover';
@@ -29,11 +28,9 @@ const sound = new AmbientSound(byId('sound') as HTMLButtonElement);
 const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
 new Opening(byId('opening'), worker);
 const send = (msg: ToWorker) => worker.postMessage(msg);
-const cityControls = new CityControls(send, byId, import.meta.env.DEV);
 const popovers = new Popovers();
-const newTown = new NewTown(byId, send, () => popovers.close());
+const gameMenu = new GameMenu(byId, popovers, send, renderer.lighting, import.meta.env.DEV);
 new Tips();
-new DaylightSetting(byId('daylight-setting'), renderer.lighting);
 const debug = new DebugPanel(byId('debug'));
 const menu = new BuildMenu(
   byId('build-menu'),
@@ -105,6 +102,7 @@ views.onChange = (view) => viewKey.show(view);
 for (const [heading, button] of [
   ['guide-name', 'guide-rename'],
   ['town-name', 'town-rename'],
+  ['menu-town-name', 'menu-rename'],
 ])
   renameable(byId(heading), byId(button), (name) => send({ type: 'renameTown', name }));
 // Pan keys held when follow starts are ignored until released, so they cannot fight it.
@@ -166,14 +164,13 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     return;
   }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
-  if (districts.receive(msg)) return;
+  if (districts.receive(msg) || gameMenu.receive(msg)) return;
   if (msg.type === 'cityStatus') {
-    cityControls.receive(msg);
+    gameMenu.setCity(msg);
     topBar.setCity(msg);
-  } else if (msg.type === 'cityFile' || msg.type === 'commandLog') {
-    void cityControls.receiveFile(msg);
   } else if (msg.type === 'townName') {
     topBar.setName(msg.name);
+    gameMenu.setName(msg.name);
     byId('guide-name').textContent = byId('town-name').textContent = msg.name;
   } else if (msg.type === 'advice') {
     notices.set(msg.signs);
@@ -196,9 +193,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     playback.reset();
     setSpeed(msg.speed);
   } else if (msg.type === 'land') {
-    renderer.setLand(msg.river, msg.edges, msg.heights);
-  } else if (msg.type === 'mapPreview') {
-    newTown.receive(msg);
+    renderer.setLand(msg.river, msg.edges, msg.heights, msg.climate);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
     setMouths(msg.segments, msg.mouths, msg.bays);
@@ -206,11 +201,11 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.setBridges(msg.bridges);
     roadsSeen = true;
     zoning.cityChanged();
-    // Retry a hover sent before WASM was ready, or after the topology changed.
     roads.roadsChanged();
   } else if (
     msg.type === 'roadPreview' ||
     msg.type === 'gridPreview' ||
+    msg.type === 'presetPreview' ||
     msg.type === 'bulldozePreview' ||
     msg.type === 'roadClassPreview' ||
     msg.type === 'buildResult'
@@ -418,10 +413,13 @@ addEventListener('focusin', (e) => {
 
 function cancel() {
   if (popovers.close() || designer.close() || tools.cancel() || menu.closeCategory()) return;
-  inspector.select(null);
+  if (inspector.open) return inspector.select(null);
+  stopKeyCamera();
+  gameMenu.open();
 }
 
 addEventListener('keydown', (e) => {
+  if (gameMenu.key(e)) return;
   if (!(e.target as HTMLElement | null)?.closest?.(TEXT_ENTRY))
     if (designer.undoKey(e) || undoRedo.key(e)) return;
   if (!['Meta', 'Control', 'Shift'].includes(e.key)) undoRedo.cancelKey();
@@ -465,7 +463,8 @@ addEventListener('keydown', (e) => {
 // swaps what is being built, instead of pressing that control again.
 document.addEventListener('click', (e) => {
   const control = document.activeElement as HTMLElement | null;
-  if (e.detail > 0 && control?.closest('button')) control.blur();
+  if (e.detail > 0 && control?.closest('button, input[type="range"]') && !control.closest('dialog'))
+    control.blur();
 });
 
 // --- frame loop ---
@@ -487,6 +486,7 @@ function frame() {
   if (renderer.render() && pointer) hover(pointer);
   sound.update(now / 1000, curr, renderer.lighting.secondOfDay, renderer.listener(), speed > 0);
   topBar.draw(stats, Date.now());
+  gameMenu.draw(stats, Date.now());
   guide.draw(stats, tools.active);
   // The welcome sign leaves room for one more.
   viewKey.draw();

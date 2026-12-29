@@ -64,7 +64,7 @@ impl World {
                 let rect = [a.0.min(b.0), a.1.min(b.1), a.0.max(b.0), a.1.max(b.1)];
                 out.rect = Some(rect);
                 (out.cells).extend(self.zones.cells_in(rect));
-                (out.cells).retain(|&c| !self.land.in_river(self.zones.centre(c)));
+                (out.cells).retain(|&c| !self.land.unbuildable(self.zones.centre(c)));
                 let [x0, y0, x1, y1] = rect;
                 out.outlines
                     .push(vec![(x0, y0), (x1, y0), (x1, y1), (x0, y1)]);

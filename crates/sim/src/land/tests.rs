@@ -162,14 +162,31 @@ fn a_flat_map_has_nothing_in_the_way() {
 #[test]
 fn saved_land_comes_back_as_it_was() {
     let land = Land::new(MapKind::River, 5, MAP);
-    let back = Land::restore(land.saved(), MAP).unwrap();
+    let back = Land::restore(land.saved(), MAP, Climate::TEMPERATE).unwrap();
     assert!(back.heights == land.heights && back.rings == land.rings);
-    assert!(Land::restore(SavedLand::default(), MAP).unwrap().is_flat());
+    assert!(
+        Land::restore(SavedLand::default(), MAP, Climate::TEMPERATE)
+            .unwrap()
+            .is_flat()
+    );
     let short = [MAP[0], MAP[1], MAP[2] - 64.0, MAP[3]];
-    assert_eq!(Land::restore(land.saved(), short).err(), Some("land size"));
+    assert_eq!(
+        Land::restore(land.saved(), short, Climate::TEMPERATE).err(),
+        Some("land size")
+    );
     for wild in [i16::MAX, slopes::SUMMIT + 1, BED - 1, i16::MIN] {
-        let mut saved = Land::of(MAP, land.cols, land.rows, land.heights.clone()).saved();
+        let mut saved = Land::of(
+            MAP,
+            land.cols,
+            land.rows,
+            land.heights.clone(),
+            Climate::TEMPERATE,
+        )
+        .saved();
         saved.steps[0] = wild;
-        assert_eq!(Land::restore(saved, MAP).err(), Some("land heights"));
+        assert_eq!(
+            Land::restore(saved, MAP, Climate::TEMPERATE).err(),
+            Some("land heights")
+        );
     }
 }

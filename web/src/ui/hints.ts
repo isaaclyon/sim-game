@@ -35,6 +35,7 @@ export const LAND_REFUSALS: Record<LandRefusal, string> = {
   [LandRefusal.Bend]: 'A bridge must be straight',
   [LandRefusal.Junction]: 'No junctions on a bridge',
   [LandRefusal.OffMap]: 'Off the edge of the map',
+  [LandRefusal.Cliff]: 'Too steep — cannot build on a cliff',
 };
 
 /** What each road class is called on signs. */
@@ -140,6 +141,11 @@ const STAGES = {
   start: 'Click the road start.',
   control: 'Click the bend control point, then the road end.',
   end: 'Click the road end.',
+  parallel: 'Move beside an existing road to choose the side, then click to build.',
+  culdesacStart: 'Click where the cul-de-sac leaves a road.',
+  culdesacEnd: 'Move out for the turning circle, then click to build.',
+  crescentStart: 'Click on a road where the crescent sits.',
+  crescentEnd: 'Pull out to set the arch depth and side, then click to build.',
   gridStart: 'Click where the grid starts.',
   edge: 'Click the end of the first edge to set the angle.',
   area: 'Move to stretch the grid in whole blocks, then click to build.',
@@ -150,7 +156,16 @@ export type Hint = [news: string, how: string];
 
 /** Help for the road and bulldoze tools. Prices and warnings are on the sign by the cursor. */
 export function roadHelp(
-  tool: 'straight' | 'curve' | 'continuous' | 'grid' | 'upgrade' | 'bulldoze',
+  tool:
+    | 'straight'
+    | 'curve'
+    | 'continuous'
+    | 'parallel'
+    | 'culdesac'
+    | 'crescent'
+    | 'grid'
+    | 'upgrade'
+    | 'bulldoze',
   stage: keyof typeof STAGES,
   road: RoadClass,
   refused: 'shape' | 'money' | null,
@@ -170,9 +185,15 @@ export function roadHelp(
     ? ''
     : tool === 'continuous'
       ? 'Cannot build here. Move the end ahead, away from overlaps or short joins.'
-      : tool === 'grid'
-        ? 'Nothing to build here. Move the grid off the roads in its way.'
-        : 'Cannot build here. Move the end away from overlaps or short joins.';
+      : tool === 'parallel'
+        ? 'No road in reach, or the offset road does not fit here.'
+        : tool === 'culdesac'
+          ? 'Pull farther out for room to fit the turning circle.'
+          : tool === 'crescent'
+            ? 'Pull farther out from the road for the crescent to fit.'
+            : tool === 'grid'
+              ? 'Nothing to build here. Move the grid off the roads in its way.'
+              : 'Cannot build here. Move the end away from overlaps or short joins.';
   const reason = blocked(quote);
   const news = { shape: reason ? `${reason}.` : problem, money: `${quoteText(quote)}.` };
   return [

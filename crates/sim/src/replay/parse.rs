@@ -5,6 +5,7 @@ use super::{
     PARKS, PICKS, PLANTS, POLICIES, SCHOOLS, Start, TITLE, WATER, ZONES, design,
 };
 use crate::Command;
+use crate::land::MapSettings;
 use crate::road::{Design, Layout, RoadClass};
 
 struct Line<'a> {
@@ -325,17 +326,41 @@ pub(super) fn parse(text: &str) -> Result<CommandLog, LogError> {
     let seed = seed_line.number("seed")?;
     seed_line.done()?;
     let mut grid = next("map")?;
-    let start = match grid.word("map")? {
-        "grid" => Start::Grid,
+    let (start, cols, rows) = match grid.word("map")? {
+        "grid" => (
+            Start::Grid,
+            grid.number("column count")?,
+            grid.number("row count")?,
+        ),
+        "custom" => {
+            let (cols, rows) = (grid.number("column count")?, grid.number("row count")?);
+            let s = MapSettings {
+                water: grid.number("water")?,
+                shoreline: grid.number("shoreline")?,
+                lakes: grid.number("lakes")?,
+                relief: grid.number("relief")?,
+                cliffs: grid.number("cliffs")?,
+                forest: grid.number("forest")?,
+                warmth: grid.number("warmth")?,
+                lushness: grid.number("lushness")?,
+            }
+            .clamped();
+            (Start::Custom(s), cols, rows)
+        }
         other => match super::MAPS.iter().find(|(_, word)| *word == other) {
-            Some(&(kind, _)) => Start::Map(kind),
+            Some(&(kind, _)) => (
+                Start::Map(kind),
+                grid.number("column count")?,
+                grid.number("row count")?,
+            ),
             None => {
                 let words = super::MAPS.map(|(_, word)| format!("`{word}`")).join(", ");
-                return grid.fail(format!("expected {words} or `grid`, found `{other}`"));
+                return grid.fail(format!(
+                    "expected {words}, `custom` or `grid`, found `{other}`"
+                ));
             }
         },
     };
-    let (cols, rows) = (grid.number("column count")?, grid.number("row count")?);
     grid.done()?;
 
     let mut log = CommandLog::new(seed, cols, rows);

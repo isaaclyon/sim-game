@@ -5,11 +5,14 @@ import * as THREE from 'three';
 import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
-import { hilly } from '../relief.ts';
+import { type Climate, TEMPERATE } from '../protocol-land.ts';
+import { hilly, setRelief } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
+import { biomeOf } from './biome.ts';
 import type { Clearance } from './clearance.ts';
+import { samples } from './fields.ts';
 import { hills } from './hills.ts';
-import { type Field, Land } from './land.ts';
+import { Land } from './land.ts';
 import { River } from './river.ts';
 import { riverMeshes } from './river-bed.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
@@ -27,12 +30,15 @@ const WILD_MARGIN = 5;
 /** Street trees root in the ground, clear of the river and the ends of bridges. */
 const BANK_MARGIN = 12;
 const GROUND_CELL = 40;
+/** The countryside reaches this much of the map's size past it. */
+export const COUNTRYSIDE = 0.35;
 
 export class Scenery {
   readonly group = new THREE.Group();
   private readonly clearance: Clearance;
   private land?: Land;
   private river: River | null = null;
+  private climate: Climate = TEMPERATE;
   private reach = 0;
   private wild: Float64Array = new Float64Array();
   private fields?: THREE.Mesh;
@@ -51,10 +57,20 @@ export class Scenery {
     this.rebuild(extent, reach);
   }
 
-  /** The sim's rivers, as in the `land` message; empty for a flat map. Call before `setExtent`. */
-  setRiver(rings: Float32Array, edges: Float32Array): River | null {
-    this.river = rings.length ? new River(rings, edges) : null;
-    return this.river;
+  /** The sim's rivers and heights, as in the `land` message; both empty for a flat map. Call
+   * before `setExtent`. */
+  setLand(
+    rings: Float32Array,
+    edges: Float32Array,
+    heights: Int16Array = new Int16Array(),
+    climate: Climate = TEMPERATE,
+  ): River | null {
+    const river = rings.length ? new River(rings, edges) : null;
+    this.river = river;
+    this.climate = climate;
+    const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
+    setRelief(heights, edges, margin, river ? (x, y) => river.distance(x, y) : undefined);
+    return river;
   }
 
   private rebuild(extent: [number, number, number, number], reach: number, forest?: Forest) {
@@ -71,7 +87,8 @@ export class Scenery {
     for (const material of materials) material.dispose();
     this.group.clear();
     this.reach = reach;
-    const land = new Land(extent, this.river);
+    const biome = biomeOf(this.climate);
+    const land = new Land(extent, this.river, biome);
     this.land = land;
     const outer = hills(land, reach, -11);
     outer.userData = LEVEL;
@@ -81,7 +98,7 @@ export class Scenery {
     // anything else, so roads and the zone overlay cover them.
     const ground = groundMaterial(hilly());
     if (hilly()) lift(ground, true);
-    this.group.add(flat(groundGeometry(land, GROUND_CELL), ground, -10));
+    this.group.add(flat(groundGeometry(land, hilly() ? 28 : GROUND_CELL), ground, -10));
     if (land.river) this.group.add(...riverMeshes(land.river, reach, -9, hilly()));
     else this.group.add(flat(waterGeometry(land, reach), material, -9));
     // The extent and seed are enough to restore the hills, groves, ground and water.
@@ -97,7 +114,7 @@ export class Scenery {
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     this.group.add(this.fields);
     this.wild = wildTrees(land);
-    this.trees = forest ?? new Forest();
+    this.trees = forest ?? new Forest(biome);
     this.group.add(this.trees.group);
     this.drawnRevision = -1;
   }
@@ -131,11 +148,9 @@ export class Scenery {
     if (this.drawnRevision === c.revision || !this.land || !this.trees || !this.fields) return;
     this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
-    const fields = this.land.fields.filter((f: Field) =>
-      [...f.corners, centre(f)].every(([x, y]) => open(x, y)),
-    );
+    const fields = this.land.fields.filter((f) => samples(f).every(([x, y]) => open(x, y)));
     this.fields.geometry.dispose();
-    this.fields.geometry = fieldsGeometry(fields);
+    this.fields.geometry = fieldsGeometry(fields, this.land.biome);
     dropArraysOnUpload(this.fields.geometry);
     this.trees.index(
       [
@@ -152,11 +167,6 @@ export class Scenery {
       open,
     );
   }
-}
-
-function centre(f: Field): [number, number] {
-  const [a, , c] = f.corners;
-  return [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
 }
 
 function flat(geometry: THREE.BufferGeometry, material: THREE.Material, order: number) {

@@ -6,6 +6,7 @@ import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
 import type { Building, BuildingMessage, Citizen, Plant, Station } from './protocol-inspect.ts';
 import type { BridgeDraft, LandCommand, LandMessage, MapKind } from './protocol-land.ts';
+import type { OrganicCommand, OrganicMessage } from './protocol-organic.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type { ParkingCommand, ParkingMessage } from './protocol-parking.ts';
 import type {
@@ -28,6 +29,7 @@ export * from './protocol-designs.ts';
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-land.ts';
+export * from './protocol-organic.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-parking.ts';
 export * from './protocol-services.ts';
@@ -42,6 +44,7 @@ export type ToWorker =
   | DesignCommand
   | HistoryCommand
   | LandCommand
+  | OrganicCommand
   | CouncilCommand
   | ParkingCommand
   | ServiceCommand
@@ -199,6 +202,7 @@ export const Snap = {
   Guides: 2,
   Length: 4,
   Continue: 8,
+  FreeAxis: 16,
 } as const;
 
 /** Zone cell values, matching the sim's `Zone` (ADR 0014). Density is part of the zone. */
@@ -475,17 +479,14 @@ export type FromWorker =
   | { type: 'citizen'; selection: number; citizen: Citizen | null }
   /** Selected building, or null on a miss or after demolition. Answers inspectBuilding. */
   | { type: 'building'; selection: number; building: Building | null }
-  /** Selected fire station, or null once it is gone. Answers inspectStation. */
   | { type: 'station'; selection: number; station: Station | null }
-  /** Selected plant or battery, or null once it is gone. Answers inspectPlant. */
   | { type: 'plant'; selection: number; plant: Plant | null }
+  | OrganicMessage
   /**
    * `agents` is `[x, y, heading, speedRatio, kind]` per agent id (`AGENT_STRIDE`); speedRatio
-   * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053).
-   * `signals` is `[x, y, heading, state]` per signalised approach, at its stop line; state is
-   * 0 = red, 1 = green, 2 = protected-left green. `history` is what undo and redo would do
-   * (ADR 0051). Sent after ticks at most about 60 times a real second, and after edits. The
-   * agents view may sit in a larger reused buffer; return it with `spareAgents` once replaced.
+   * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053). `signals` is `[x, y, heading, state]`
+   * per signalised approach (0 red, 1 green, 2 protected-left). `history` is undo/redo (ADR 0051).
+   * Return replaced agent buffers with `spareAgents`.
    */
   | {
       type: 'frame';

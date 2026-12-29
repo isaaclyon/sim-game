@@ -1,70 +1,121 @@
-// The maps a new town can start on (ADR 0080): their names, what each asks of the player, and a
-// picture of one.
-import { GROUND, TREES, WATER } from '../palette';
-import { MapKind } from '../protocol';
+// Map presets and SVG map preview (ADR 0080, 0102): classic shapes plus dynamic biome/terrain
+// presets, and a live preview reflecting water, hills, cliffs, snow and forest coverage.
+import { WATER } from '../palette.ts';
+import { type Climate, MapKind, type MapSettings, TEMPERATE } from '../protocol.ts';
+import { biomeOf } from '../scenery/biome.ts';
 
-export interface MapChoice {
-  map: MapKind;
+export interface MapPreset {
   name: string;
-  /** What it is, then what it is good for and what it costs, as the board's tips say it. */
   tip: string;
+  /** Classic generator to use if sliders are untouched; omit for custom-only presets. */
+  classic?: MapKind;
+  settings: MapSettings;
 }
 
-export const MAPS: MapChoice[] = [
+const base = (over: Partial<MapSettings>): MapSettings => ({
+  water: 30,
+  shoreline: 0,
+  lakes: 0,
+  relief: 0,
+  cliffs: 0,
+  forest: TEMPERATE.forest,
+  warmth: TEMPERATE.warmth,
+  lushness: TEMPERATE.lushness,
+  ...over,
+});
+
+export const PRESETS: MapPreset[] = [
   {
-    map: MapKind.River,
     name: 'River',
     tip: 'River\nOne river runs past your first streets.\n+ One bridge opens the far bank\n− About $50,000 to cross',
+    classic: MapKind.River,
+    settings: base({ water: 28 }),
   },
   {
-    map: MapKind.WideRiver,
-    name: 'Wide river',
-    tip: 'Wide river\nA river twice as wide.\n+ Room to grow before you need to cross\n− About $100,000 to cross',
+    name: 'Lakes',
+    tip: 'Lakes\nFreshwater lakes scattered across rolling woods.\n+ Lakeside homes and full-output pumps\n− Winding corridors between basins',
+    settings: base({ water: 25, lakes: 70, relief: 25, forest: 65, lushness: 75 }),
   },
   {
-    map: MapKind.Delta,
-    name: 'Delta',
-    tip: 'Delta\nThe river splits, and you start on an island.\n+ Narrow channels and a lot of riverside\n− Every way out is a bridge',
-  },
-  {
-    map: MapKind.Confluence,
-    name: 'Two rivers',
-    tip: 'Two rivers\nYou start on the point where two rivers meet.\n+ Riverside on two sides\n− Two rivers to cross',
-  },
-  {
-    map: MapKind.RiverBend,
-    name: 'River bend',
-    tip: 'River bend\nThe river runs round three sides of your town, past an island or two.\n+ Riverside all round\n− One way out without a bridge',
-  },
-  {
-    map: MapKind.Hills,
     name: 'Hills',
     tip: 'Hills\nA river valley with hills on both sides.\n+ Homes with a view pay more\n− Roads cost more and trips take longer uphill',
+    classic: MapKind.Hills,
+    settings: base({ water: 28, relief: 55 }),
   },
   {
-    map: MapKind.Coast,
+    name: 'Highlands',
+    tip: 'Highlands\nSteep cliffs, plateaus and highland lochs.\n+ Dramatic mesas with high-value views\n− Steep cliffs block roads and zones',
+    settings: base({
+      water: 30,
+      lakes: 45,
+      relief: 80,
+      cliffs: 75,
+      forest: 50,
+      warmth: 35,
+      lushness: 55,
+    }),
+  },
+  {
+    name: 'Desert',
+    tip: 'Desert\nSun-baked mesas, canyons and scarce water.\n+ Warm climate and sweeping red-rock cliffs\n− Arid ground cuts inland pump output in half',
+    settings: base({
+      water: 22,
+      lakes: 15,
+      relief: 60,
+      cliffs: 80,
+      forest: 5,
+      warmth: 92,
+      lushness: 8,
+    }),
+  },
+  {
+    name: 'Alpine',
+    tip: 'Alpine\nSnow-capped ridges, dense pines and cold lakes.\n+ Mountain views and thick timberlands\n− Cold climate and steep rock faces',
+    settings: base({
+      water: 35,
+      lakes: 60,
+      relief: 90,
+      cliffs: 70,
+      forest: 85,
+      warmth: 12,
+      lushness: 70,
+    }),
+  },
+  {
     name: 'Coast',
-    tip: 'Coast\nA long shore with the sea on one side.\n+ Seafront homes pay more, and there is room behind them\n− Sea water is salt: pumps draw less than by a river',
+    tip: 'Coast\nA long shore with the sea on one side.\n+ Seafront homes pay more\n− Sea water is salt: pumps draw less',
+    classic: MapKind.Coast,
+    settings: base({ water: 20, shoreline: 25 }),
   },
   {
-    map: MapKind.Bay,
     name: 'Bay',
-    tip: 'Bay\nYou start on a bay where a river comes out, with an island in it.\n+ Seafront and riverside\n− Bridges to the far bank and the island',
+    tip: 'Bay\nA bay where a river meets the sea, with an island.\n+ Seafront and riverside\n− Bridges to the far bank and island',
+    classic: MapKind.Bay,
+    settings: base({ water: 45, shoreline: 55 }),
   },
   {
-    map: MapKind.HillyCoast,
     name: 'Hilly coast',
-    tip: 'Hilly coast\nA bay with hills behind it.\n+ Seafront below and homes with a view above\n− Roads cost more and trips take longer uphill',
+    tip: 'Hilly coast\nA bay with coastal hills behind it.\n+ Seafront below and views above\n− Climbing roads cost more',
+    classic: MapKind.HillyCoast,
+    settings: base({ water: 20, shoreline: 55, relief: 55 }),
   },
   {
-    map: MapKind.Peninsula,
     name: 'Peninsula',
-    tip: 'Peninsula\nThe sea is on three sides, with an island beside it.\n+ Seafront all round\n− Little room, and one way out by land',
+    tip: 'Peninsula\nThe sea on three sides, with an island beside it.\n+ Seafront all round\n− Little room, one way out by land',
+    classic: MapKind.Peninsula,
+    settings: base({ water: 30, shoreline: 85 }),
   },
   {
-    map: MapKind.Flat,
+    name: 'Delta',
+    tip: 'Delta\nThe river splits around islands.\n+ Narrow channels and lots of riverside\n− Every way out is a bridge',
+    classic: MapKind.Delta,
+    settings: base({ water: 80 }),
+  },
+  {
     name: 'Flat',
-    tip: 'Flat\nOpen land with nothing in the way.\n+ No bridges to pay for\n− No riverside',
+    tip: 'Flat\nOpen land with nothing in the way.\n+ No bridges or slopes to pay for\n− No riverside or views',
+    classic: MapKind.Flat,
+    settings: base({ water: 0, shoreline: 0, lakes: 0, relief: 0, cliffs: 0 }),
   },
 ];
 
@@ -74,31 +125,60 @@ const VIEW = [3600, 2400];
 const SKIP = 3;
 
 const hex = (c: number) => `#${c.toString(16).padStart(6, '0')}`;
-/** Woods in every picture, as shares of the view: x, y and size. */
-const WOODS = [
-  [0.09, 0.16, 105],
-  [0.14, 0.24, 135],
-  [0.06, 0.29, 82],
-  [0.9, 0.8, 127],
-  [0.84, 0.88, 90],
-  [0.94, 0.9, 97],
-  [0.3, 0.9, 90],
-  [0.72, 0.1, 97],
-  [0.78, 0.15, 75],
+
+/** Potential wood clusters in the preview, shown progressively as `forest` increases. */
+const WOODS: [number, number, number][] = [
+  [0.09, 0.16, 115],
+  [0.14, 0.24, 140],
+  [0.9, 0.8, 130],
+  [0.84, 0.88, 95],
+  [0.3, 0.9, 95],
+  [0.72, 0.1, 105],
+  [0.06, 0.29, 90],
+  [0.94, 0.9, 105],
+  [0.78, 0.15, 85],
+  [0.24, 0.18, 120],
+  [0.62, 0.84, 130],
+  [0.18, 0.72, 110],
+  [0.82, 0.36, 125],
+  [0.42, 0.16, 115],
+  [0.54, 0.78, 110],
+  [0.34, 0.62, 100],
 ];
 
-/** Bands of ever higher ground, each a little lighter, with their south-east sides in shade. */
-function hillShade(height: (x: number, y: number) => number, x0: number, y0: number): string {
+/** Elevation bands, snow caps, and steep cliff shading. */
+function hillShade(
+  height: (x: number, y: number) => number,
+  x0: number,
+  y0: number,
+  cliffHex: string,
+  snowLine: number | null,
+  snowHex: string,
+): string {
   const [w, d] = VIEW;
-  const size = 50;
+  const size = 48;
+  const slopeAt = (x: number, y: number) =>
+    Math.hypot(height(x + 16, y) - height(x - 16, y), height(x, y + 16) - height(x, y - 16)) / 32;
   const layers = [
-    ...[12, 24, 36, 48, 60].map((from) => ({
+    ...[14, 30, 50, 75, 105].map((from) => ({
       on: (x: number, y: number) => height(x, y) > from,
-      paint: 'fill="#fff" stroke="#fff" opacity="0.13"',
+      paint: 'fill="#fff" stroke="#fff" opacity="0.11"',
     })),
     {
-      on: (x: number, y: number) => height(x - size, y + size) - height(x + size, y - size) > 4,
-      paint: 'fill="#23402a" stroke="#23402a" opacity="0.16"',
+      on: (x: number, y: number) => height(x - size, y + size) - height(x + size, y - size) > 5,
+      paint: 'fill="#1d2b22" stroke="#1d2b22" opacity="0.14"',
+    },
+    ...(snowLine !== null
+      ? [
+          {
+            on: (x: number, y: number) => height(x, y) > snowLine,
+            paint: `fill="${snowHex}" stroke="${snowHex}" opacity="0.72"`,
+          },
+        ]
+      : []),
+    {
+      on: (x: number, y: number) => height(x, y) > 0 && slopeAt(x, y) >= 0.34,
+      paint: `fill="${cliffHex}" stroke="${cliffHex}" opacity="0.78"`,
     },
   ];
   return layers
@@ -112,22 +192,23 @@ function hillShade(height: (x: number, y: number) => number, x0: number, y0: num
           path += `M${from} ${v}H${u}V${v + size}H${from}Z`;
           from = -1;
         }
-      return `<path d="${path}" stroke-width="8" ${paint}/>`;
+      return path ? `<path d="${path}" stroke-width="6" ${paint}/>` : '';
     })
     .join('');
 }
 
-/** A picture of a map: `river` rings as in the `land` message, around the middle `(cx, cy)`,
- * with `height` in metres by place where there are hills. */
+/** A picture of a map: `river` rings as in the `land` message, around `(cx, cy)`,
+ * with `height` in metres and `climate` biome tinting. */
 export function mapPicture(
   river: ArrayLike<number>,
   cx: number,
   cy: number,
   height?: (x: number, y: number) => number,
+  climate: Climate = TEMPERATE,
 ): string {
   const [w, d] = VIEW;
   const [x0, y0] = [cx - w / 2, cy - d / 2];
-  // Points far outside are moved to a frame round the view, which changes nothing in it.
+  const biome = biomeOf(climate);
   const near = (v: number, size: number) => Math.round(Math.min(Math.max(v, -200), size + 200));
   let path = '';
   for (let i = 0; i < river.length; i += 1 + 2 * river[i]) {
@@ -138,12 +219,18 @@ export function mapPicture(
     }
     if (points.length > 2) path += `M${points.join('L')}Z`;
   }
-  const woods = WOODS.map(
-    ([x, y, r]) => `<circle cx="${x * w}" cy="${y * d}" r="${r}" fill="${hex(TREES.canopy[0])}"/>`,
-  ).join('');
+  const treeCount = Math.round((climate.forest / 100) * WOODS.length);
+  const scale = 0.75 + (climate.forest / 100) * 0.55;
+  const treeColor = hex(biome.coniferShare > 0.55 ? biome.conifer : biome.canopy[0]);
+  const woods = WOODS.slice(0, treeCount)
+    .map(
+      ([x, y, r]) =>
+        `<circle cx="${x * w}" cy="${y * d}" r="${Math.round(r * scale)}" fill="${treeColor}"/>`,
+    )
+    .join('');
   const shore = `stroke="${hex(WATER.shore)}" stroke-width="36" stroke-linejoin="round"`;
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-    <rect width="${w}" height="${d}" fill="${hex(GROUND.grass)}"/>${woods}
-    ${height ? hillShade(height, x0, y0) : ''}
+    <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${woods}
+    ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/></svg>`;
 }

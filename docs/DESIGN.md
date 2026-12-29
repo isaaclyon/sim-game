@@ -52,6 +52,15 @@ says why a design is no road; `+` and `−` lines say what a good one brings and
 and barriers are only for looks. The pavements at either end are strips to widen like the rest and cannot be taken out. Nothing says
 that a wider one is quicker to walk until it is. A draft of an uneven road shows its lanes, with an arrow on each.
 
+## The menu
+
+☰, or Esc with nothing left to put away, opens one sign in the middle of the window with a page each for the
+town, a new town, settings and controls. It keeps its size from page to page, and a click beside it closes it
+without touching the town. The town runs on behind it, so sound can be heard while it is set. A choice gets a row
+with its name and one line, a setting a switch, and a key its cap. Whatever cannot be undone asks first
+on a sign of our own (`ask.ts`), never the browser's: red is on the answer that loses something, and Enter and
+Esc keep what is there.
+
 ## Saying things
 
 - A sign states what is wrong and where, in the sim's numbers. It never promises a result.

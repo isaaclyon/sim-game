@@ -226,8 +226,12 @@ test('every control has an accessible name, is a native control, and shows its p
     assert.notEqual(el.attributes.tabindex, '-1', `${el.id} can be reached with Tab`);
   }
   const clickable = all.filter((el) => el.onclick || el.events.click);
+  // A click beside the menu or a question closes it, as Esc does from the keyboard.
+  const beside = ['menu-scrim', 'ask'];
   assert.deepEqual(
-    clickable.filter((el) => !el.matches('button, input')),
+    clickable
+      .filter((el) => !el.matches('button, input') && !beside.includes(el.id))
+      .map((el) => el.id || el.localName),
     [],
     'only native controls take clicks, so Enter and Space work on all of them',
   );

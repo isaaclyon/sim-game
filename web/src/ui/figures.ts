@@ -246,7 +246,7 @@ function ago(ms: number) {
 /** The short save status in the top bar; red only for an error. While the clock runs the city
  * always has changes since its last save, so the time of that save is what it shows. */
 export function saveBadge(s: CityStatus | null, now: number): { text: string; error: boolean } {
-  if (!s || (s.busy && !s.ready)) return { text: 'Opening city…', error: false };
+  if (!s || (s.busy && !s.ready)) return { text: 'Opening your town…', error: false };
   if (s.busy) return { text: 'Saving…', error: false };
   if (s.error) return { text: s.error, error: true };
   if (s.savedAt === null) return { text: 'Not saved yet', error: false };

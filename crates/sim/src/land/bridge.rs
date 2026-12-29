@@ -18,6 +18,8 @@ pub enum Refusal {
     Junction = 3,
     /// It would leave a map that has an edge.
     OffMap = 4,
+    /// It would cross an unbuildable cliff (ADR 0102).
+    Cliff = 5,
 }
 
 /// How much more than a main road's the bridge of a road wider than one costs.
@@ -59,6 +61,9 @@ impl Land {
                     Join::Split(_) if self.needs_bridge(p) => return Some(Refusal::Junction),
                     _ => {}
                 }
+            }
+            if self.crosses_cliff(leg) {
+                return Some(Refusal::Cliff);
             }
             leg.control?;
             if leg.segments().any(|(_, _, _, p)| self.off_map(p)) {

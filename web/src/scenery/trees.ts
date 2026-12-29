@@ -4,11 +4,13 @@ import * as THREE from 'three';
 import { dropArrayOnUpload } from '../building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from '../instances.ts';
 import { TREES } from '../palette.ts';
+import { hilly, liftAt } from '../relief.ts';
 import { roadEnds } from '../road-bends.ts';
 import { bedTrees } from '../road-dividers.ts';
 import { roadHalfWidth } from '../road-widths.ts';
 import { CELL, PointTiles, type SceneDetail } from '../scene-detail.ts';
 import { Uprights, uprightPoses } from '../upright.ts';
+import { type Biome, biomeOf } from './biome.ts';
 import type { Clearance } from './clearance.ts';
 import type { Land } from './land.ts';
 import { hash2, rng } from './noise.ts';
@@ -29,23 +31,33 @@ export function wildTrees(land: Land): Float64Array {
   const [x0, y0, x1, y1] = land.extent;
   const r = rng(4242);
   const out: number[] = [];
+  const hasHills = hilly();
+  const steep = (x: number, y: number) =>
+    hasHills &&
+    Math.hypot(liftAt(x + 8, y) - liftAt(x - 8, y), liftAt(x, y + 8) - liftAt(x, y - 8)) / 16 >=
+      0.32;
   const add = (x: number, y: number, scale: number) => {
-    if (land.waterDistance(x, y) > 4) out.push(x, y, scale);
+    if (land.waterDistance(x, y) > 4 && !steep(x, y) && !land.inField(x, y)) out.push(x, y, scale);
   };
+  const { coniferShare, scatterChance } = land.biome;
   for (let y = y0; y < y1; y += 16)
     for (let x = x0; x < x1; x += 16) {
       const [px, py] = [x + (r() - 0.5) * 13, y + (r() - 0.5) * 13];
       if (land.woods(px, py)) {
-        const sign = r() < 0.3 ? -1 : 1;
+        const sign = r() < coniferShare ? -1 : 1;
         add(px, py, sign * (0.8 + r() * 0.5));
       }
     }
-  for (let y = y0; y < y1; y += 45)
-    for (let x = x0; x < x1; x += 45) {
-      const [px, py] = [x + r() * 40, y + r() * 40];
-      if (r() < 0.14 && !land.woods(px, py) && land.waterDistance(px, py) > 8)
-        add(px, py, 0.7 + r() * 0.5);
-    }
+  if (scatterChance > 0) {
+    for (let y = y0; y < y1; y += 45)
+      for (let x = x0; x < x1; x += 45) {
+        const [px, py] = [x + r() * 40, y + r() * 40];
+        if (r() < scatterChance && !land.woods(px, py) && land.waterDistance(px, py) > 8) {
+          const sign = r() < coniferShare * 0.5 ? -1 : 1;
+          add(px, py, sign * (0.7 + r() * 0.5));
+        }
+      }
+  }
   for (const f of land.fields) for (const [x, y] of f.hedge) add(x, y, 0.6 + r() * 0.35);
   return new Float64Array(out);
 }
@@ -183,20 +195,23 @@ const DISTANT = () => new THREE.OctahedronGeometry(1.18, 0);
  * round canopies tilt in all directions and vary in colour. */
 export class TreeLayer {
   readonly group = new THREE.Group();
-  private readonly cones = new Uprights(
-    new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0),
-    new THREE.MeshLambertMaterial({ flatShading: true, color: TREES.conifer }),
-  );
+  private readonly cones: Uprights;
   private readonly trunks = new Uprights(
     new THREE.CylinderGeometry(0.22, 0.22, 1, 5).translate(0, 0.5, 0),
     new THREE.MeshLambertMaterial({ flatShading: true, color: TREES.trunk }),
   );
   private readonly material = new THREE.MeshLambertMaterial({ flatShading: true });
+  private readonly canopyPalette: [number, number, number];
   private canopies?: THREE.InstancedMesh;
 
   private readonly far: boolean;
-  constructor(far = false) {
+  constructor(far = false, biome: Biome = biomeOf()) {
     this.far = far;
+    this.canopyPalette = biome.canopy;
+    this.cones = new Uprights(
+      new THREE.ConeGeometry(1, 1, 6).translate(0, 0.5, 0),
+      new THREE.MeshLambertMaterial({ flatShading: true, color: biome.conifer }),
+    );
     for (const { mesh } of [this.trunks, this.cones]) {
       mesh.castShadow = mesh.receiveShadow = true;
       this.group.add(mesh);
@@ -273,7 +288,10 @@ export class TreeLayer {
       p.set(t.x, trunkH + rad * 0.85, t.y);
       s.set(rad, rad * (0.85 + r * 0.15), rad);
       canopies.setMatrixAt(crown, m.compose(p, q, s));
-      canopies.setColorAt(crown++, c.set(street ? TREES.street : TREES.canopy[Math.floor(r * 3)]));
+      canopies.setColorAt(
+        crown++,
+        c.set(street ? TREES.street : this.canopyPalette[Math.floor(r * 3)]),
+      );
     }
     if (!this.far) this.trunks.set(trunks);
     else this.trunks.mesh.visible = false;
@@ -296,13 +314,13 @@ class Grove {
   private near?: TreeLayer;
   private far?: TreeLayer;
 
-  update(group: THREE.Group, roads: Tree[], wild: Float64Array, view?: SceneDetail) {
+  update(group: THREE.Group, roads: Tree[], wild: Float64Array, biome: Biome, view?: SceneDetail) {
     this.cells.update(view, (indices, far) => {
       const key = far ? 'far' : 'near';
       let layer = this[key];
       if (!layer) {
         if (!indices.length) return;
-        layer = new TreeLayer(far);
+        layer = new TreeLayer(far, biome);
         this[key] = layer;
         group.add(layer.group);
       }
@@ -326,7 +344,12 @@ class Grove {
 export class Forest {
   readonly group = new THREE.Group();
   private readonly groves = new Map<string, Grove>();
+  private readonly biome: Biome;
   private street: Tree[] = [];
+
+  constructor(biome: Biome = biomeOf()) {
+    this.biome = biome;
+  }
 
   index(street: Tree[], wild: Float64Array, open: (x: number, y: number) => boolean) {
     this.street = street;
@@ -346,6 +369,7 @@ export class Forest {
   }
 
   update(wild: Float64Array, view?: SceneDetail) {
-    for (const grove of this.groves.values()) grove.update(this.group, this.street, wild, view);
+    for (const grove of this.groves.values())
+      grove.update(this.group, this.street, wild, this.biome, view);
   }
 }

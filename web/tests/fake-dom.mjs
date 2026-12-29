@@ -215,6 +215,14 @@ export class FakeElement {
     return 0;
   }
   setPointerCapture() {}
+  /** A `<dialog>`: only whether it is open. */
+  showModal() {
+    this.open = true;
+  }
+  close() {
+    this.open = false;
+    this.onclose?.({ target: this });
+  }
   select() {}
   /** Failed assertions print `<button#id>` instead of walking the whole page. */
   [inspect.custom]() {

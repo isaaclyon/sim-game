@@ -1,0 +1,403 @@
+/* The ☰ menu: pages behind tabs down its left side, over a scrim that takes the clicks beside
+   it. Its size stays put as the pages change. */
+.menu-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  background: rgba(10, 25, 15, 0.35);
+}
+.panel.game-menu {
+  inset: 0;
+  display: grid;
+  grid-template-columns: 178px minmax(0, 1fr);
+  width: min(800px, 100vw - 32px);
+  max-width: none;
+  height: min(636px, 100vh - 32px);
+  max-height: none;
+  margin: auto;
+  padding: 6px;
+  overflow: hidden;
+}
+.menu-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 22px 12px;
+  background: rgba(0, 0, 0, 0.16);
+  border-radius: 7px 0 0 7px;
+}
+.game-menu .menu-tabs button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: 46px;
+  box-shadow: none;
+  font-size: 16.5px;
+}
+.game-menu .menu-tabs button[aria-selected="true"],
+.game-menu .menu-tabs button[aria-selected="true"]:hover:enabled {
+  background: var(--white);
+  color: var(--blue);
+}
+.menu-page {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 25px 30px 22px;
+  scrollbar-color: var(--white) transparent;
+}
+.game-menu .menu-page h2 {
+  margin: 0 50px 14px 0;
+  font-size: 25px;
+}
+.game-menu .menu-page h3 {
+  margin: 22px 0 8px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.panel.game-menu .icon-button {
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+  padding: 0;
+  box-shadow: none;
+}
+
+/* As tall as the name it stands in for. */
+.menu-page .name-input {
+  margin: -6px 0;
+}
+
+/* A control's name with a line about it. */
+.game-menu .words {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: normal;
+}
+.game-menu .words strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.game-menu .words small {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--soft);
+}
+
+/* The town */
+.menu-page .name-row {
+  justify-content: flex-start;
+  align-items: baseline;
+  margin: 0 50px 0 0;
+}
+.game-menu .menu-page .name-row h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.panel .facts {
+  margin: 2px 0 0;
+  color: var(--soft);
+}
+.save-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 18px;
+  padding: 13px 14px 12px 16px;
+  border-radius: 9px;
+  background: var(--lit);
+}
+.panel.game-menu .save-row .primary {
+  width: auto;
+  margin: 0;
+}
+.save-row .status {
+  font-size: 16px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+.save-row:has([data-error="true"]) {
+  --soft: var(--white);
+  background: var(--red);
+}
+.menu-rows {
+  display: grid;
+  gap: 7px;
+}
+.game-menu button.menu-row {
+  justify-content: flex-start;
+  gap: 15px;
+  width: 100%;
+  min-height: 58px;
+  padding: 7px 16px 5px;
+}
+#share-status {
+  margin-top: 12px;
+  font-weight: 700;
+}
+#share-status:empty {
+  display: none;
+}
+#share-status[data-error="true"] {
+  padding: 8px 12px 6px;
+  border-radius: 7px;
+  background: var(--red);
+}
+#share-url {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font: 13px var(--mono);
+}
+#command-log {
+  margin-top: 14px;
+  color: var(--soft);
+}
+
+/* A new town: the map beside the presets, and what can be changed about it below. */
+.menu-page.new-town:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+}
+.map-choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 216px;
+  gap: 14px;
+}
+.map-preview {
+  align-self: start;
+  box-shadow: 0 0 0 2px var(--white);
+}
+.map-presets,
+.map-sliders {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.map-presets {
+  align-content: space-between;
+  gap: 5px;
+}
+.game-menu .map-presets button {
+  min-height: 32px;
+  padding: 2px 4px 0;
+  font-size: 14px;
+}
+.map-sliders {
+  gap: 9px 26px;
+  margin: 18px 0;
+}
+.map-slider {
+  display: grid;
+  gap: 1px;
+  font-size: 14.5px;
+}
+.map-slider-head {
+  display: flex;
+  justify-content: space-between;
+}
+.map-slider-val {
+  color: var(--soft);
+}
+.new-town .menu-actions {
+  position: sticky;
+  bottom: -22px;
+  margin: auto 0 -22px;
+  padding: 10px 0 22px;
+  background: var(--blue);
+}
+.panel.game-menu #new-town-start {
+  width: auto;
+  margin: 0 0 0 auto;
+  padding-inline: 24px;
+}
+
+/* Settings */
+.game-menu input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  height: 20px;
+  margin: 0;
+  appearance: none;
+  background: none;
+  cursor: pointer;
+}
+.game-menu input[type="range"]::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.38);
+}
+.game-menu input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.38);
+}
+.game-menu input[type="range"]::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  appearance: none;
+  border-radius: 50%;
+  background: var(--white);
+}
+.game-menu input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--white);
+}
+.game-menu button.switch {
+  gap: 20px;
+  min-height: 52px;
+  padding: 6px 12px 4px;
+  margin: 0 -12px;
+  width: calc(100% + 24px);
+  box-shadow: none;
+}
+.game-menu button.switch[aria-pressed="true"] {
+  background: none;
+  color: inherit;
+}
+.game-menu button.switch:hover:enabled {
+  background: var(--lit);
+}
+/* The switch itself: its knob is filled and to the right when on. */
+.switch::after {
+  content: "";
+  flex: none;
+  width: 46px;
+  height: 26px;
+  box-sizing: border-box;
+  border: 2px solid var(--white);
+  border-radius: 13px;
+  background: radial-gradient(circle at 11px 50%, var(--white) 6.5px, transparent 7.5px);
+}
+.switch[aria-pressed="true"]::after {
+  background: radial-gradient(circle at 31px 50%, var(--blue) 7.5px, var(--white) 8.5px);
+}
+.sound-mix {
+  display: grid;
+  gap: 9px;
+  margin: 6px 0 0;
+}
+.switch[aria-pressed="false"] + .sound-mix {
+  opacity: 0.5;
+}
+.sound-mix label {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr) 46px;
+  align-items: center;
+  gap: 12px;
+}
+.sound-mix output {
+  text-align: right;
+}
+.sound-mix select {
+  grid-column: 2 / -1;
+  justify-self: start;
+  padding: 6px 8px 4px;
+  border: 2px solid var(--white);
+  border-radius: 7px;
+  background: var(--blue);
+  color: inherit;
+  font: inherit;
+}
+
+/* Controls */
+.key-groups {
+  columns: 2;
+  column-gap: 34px;
+}
+.key-groups section {
+  break-inside: avoid;
+  padding-bottom: 14px;
+}
+.game-menu .menu-page .key-groups h3 {
+  margin: 0 0 6px;
+}
+.keys {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 3px 12px;
+  margin: 0;
+  font-size: 14.5px;
+  line-height: 1.25;
+}
+.keys dd {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0;
+  min-height: 23px;
+}
+.keys span {
+  color: var(--soft);
+  text-align: right;
+}
+.keys kbd {
+  min-width: 24px;
+  height: 23px;
+  box-sizing: border-box;
+  padding: 3px 6px 0;
+  border-radius: 5px;
+  background: var(--white);
+  color: var(--ink);
+  font: 800 13.5px / 1.3 var(--font);
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  .panel.game-menu {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .menu-tabs {
+    flex-direction: row;
+    padding: 10px 58px 10px 10px;
+    border-radius: 7px 7px 0 0;
+  }
+  .game-menu .menu-tabs button {
+    flex: 1;
+    justify-content: center;
+    min-height: 40px;
+    padding-inline: 6px;
+    font-size: 14.5px;
+  }
+  .menu-tabs svg {
+    display: none;
+  }
+  .panel.game-menu .icon-button {
+    top: 15px;
+    right: 14px;
+  }
+  .menu-page {
+    padding: 20px 18px;
+  }
+  .map-choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .map-preview {
+    height: 190px;
+    aspect-ratio: auto;
+  }
+  .map-presets {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .key-groups {
+    columns: 1;
+  }
+}

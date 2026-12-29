@@ -13,6 +13,8 @@
     <link rel="stylesheet" href="/src/ui/lanes.css" />
     <link rel="stylesheet" href="/src/ui/designer.css" />
     <link rel="stylesheet" href="/src/ui/build-menu.css" />
+    <link rel="stylesheet" href="/src/ui/ask.css" />
+    <link rel="stylesheet" href="/src/ui/game-menu.css" />
     <link rel="stylesheet" href="/src/ui/tips.css" />
     <link rel="stylesheet" href="/src/ui/opening.css" />
   </head>
@@ -52,7 +54,7 @@
         <button type="button" id="views" class="icon-button" aria-label="Views" aria-expanded="false" data-tip="Views&#10;Colours the map by land value, traffic, power and more. P steps through them.">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></svg>
         </button>
-        <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-tip="Menu&#10;Save, share, sound and controls.">
+        <button type="button" id="menu-button" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu" data-tip="Menu&#10;Save, share, new town, settings and controls.&#10;Key: Esc">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
         </button>
       </div>
@@ -188,65 +190,92 @@
       </div>
     </section>
 
-    <section id="menu" class="sign info panel menu" aria-label="Menu" hidden>
-      <h2>Your town</h2>
-      <div class="menu-actions">
-        <button type="button" id="save-city" disabled data-tip="Save&#10;The town also saves itself every minute.">Save</button>
-        <button type="button" id="new-city" disabled data-tip="New town&#10;Starts again on an empty map." aria-controls="new-town">New town</button>
-        <button type="button" id="open-city" disabled data-tip="Open file&#10;Opens a town file someone sent you.">Open file…</button>
-        <button type="button" id="download-city" disabled data-tip="Download&#10;Saves this town as a file to send or keep.">Download</button>
-        <button type="button" id="copy-link" disabled data-tip="Copy link&#10;The link opens a copy of this town.">Copy link</button>
-        <button type="button" id="command-log" hidden data-tip="Command log&#10;Every command since this town started, for replay tests.">Command log</button>
+    <div id="menu-scrim" class="menu-scrim" hidden></div>
+    <section id="menu" class="sign info panel centred game-menu" role="dialog" aria-label="Menu" hidden>
+      <div id="menu-tabs" class="menu-tabs" role="tablist" aria-label="Menu" aria-orientation="vertical">
+        <button type="button" role="tab" id="menu-tab-town" aria-controls="menu-town"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.500h18M5 20.500V10l5-3.500 5 3.500v10.500M15 12.500h4v8M8.500 12.500h3M8.500 16h3" /></svg><span>Town</span></button>
+        <button type="button" role="tab" id="menu-tab-new" aria-controls="menu-new"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2.500 6 2.500 6-2.500V18l-6 2.500L9 18l-6 2.500zM9 3.500V18M15 6v14.500" /></svg><span>New town</span></button>
+        <button type="button" role="tab" id="menu-tab-settings" aria-controls="menu-settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5" /></svg><span>Settings</span></button>
+        <button type="button" role="tab" id="menu-tab-controls" aria-controls="menu-controls"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.500h18v11H3zM7 10.500h.01M11 10.500h.01M15 10.500h.01M8 14h8" /></svg><span>Controls</span></button>
       </div>
-      <div id="new-town" class="new-town" hidden>
-        <fieldset id="new-town-maps" class="maps" aria-label="Map"></fieldset>
-        <div class="menu-actions">
-          <button type="button" id="another-map">Another map</button>
-          <button type="button" id="new-town-start">Start</button>
+      <button type="button" id="menu-close" class="icon-button corner" aria-label="Close menu" data-tip="Close&#10;Key: Esc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg></button>
+
+      <div id="menu-town" class="menu-page" role="tabpanel" aria-labelledby="menu-tab-town">
+        <div class="name-row">
+          <h2 id="menu-town-name">Your town</h2>
+          <button type="button" id="menu-rename" class="text-link">Rename</button>
         </div>
-        <p class="note">Replaces this town and its save.</p>
+        <p id="menu-town-facts" class="facts">Nobody lives here yet</p>
+        <div class="save-row">
+          <div class="words">
+            <div id="save-status" class="status" role="status" aria-live="polite" aria-atomic="true">Opening your town…</div>
+            <small>Saves itself every minute, in this browser only.</small>
+          </div>
+          <button type="button" id="save-city" class="primary" disabled>Save now</button>
+        </div>
+        <h3>Share or keep a copy</h3>
+        <div class="menu-rows">
+          <button type="button" id="copy-link" class="menu-row" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.700 0l3-3A4 4 0 0 0 13 5.300l-1 1M14 10a4 4 0 0 0-5.700 0l-3 3A4 4 0 0 0 11 18.700l1-1" /></svg><span class="words"><strong>Copy a link</strong><small>Friends who open it get a copy of their own.</small></span></button>
+          <button type="button" id="download-city" class="menu-row" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.500l5 5 5-5M4.500 20h15" /></svg><span class="words"><strong>Download a file</strong><small>A copy that stays if this browser’s data is cleared.</small></span></button>
+          <button type="button" id="open-city" class="menu-row" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 19V5.500h6l2 2.500h9v11z" /></svg><span class="words"><strong>Open a file…</strong><small>Plays a downloaded town in place of this one.</small></span></button>
+        </div>
+        <input type="file" id="open-city-file" accept=".city,application/octet-stream" aria-label="Town file" hidden />
+        <div id="share-status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
+        <input type="text" id="share-url" readonly hidden aria-label="Share link" />
+        <button type="button" id="command-log" class="text-link" hidden data-tip="Command log&#10;Every command since this town started, for replay tests.">Download the command log</button>
       </div>
-      <input type="file" id="open-city-file" accept=".city,application/octet-stream" aria-label="Town file" hidden />
-      <div id="save-status" class="status" role="status" aria-live="polite" aria-atomic="true">Opening city…</div>
-      <div id="share-status" class="status" role="status" aria-live="polite" aria-atomic="true"></div>
-      <input type="text" id="share-url" readonly hidden aria-label="Share link" />
-      <p id="save-note" class="note">Your town lives in this browser and saves itself every minute. Clearing browser data removes it. Shared links and files give friends their own copy.</p>
-      <h3>Settings</h3>
-      <div class="menu-actions">
-        <button type="button" id="sound" aria-pressed="true" data-tip="Sound&#10;Follows the camera.&#10;Key: N">Sound on</button>
-        <button type="button" id="signs-setting" aria-pressed="true" data-tip="Problem signs&#10;Signs on the left that say what the town lacks.">Problem signs</button>
-        <button type="button" id="daylight-setting" aria-pressed="false" data-tip="Always daytime&#10;Stays light while the clock runs on.">Always daytime</button>
+
+      <div id="menu-new" class="menu-page new-town" role="tabpanel" aria-labelledby="menu-tab-new" hidden>
+        <h2>New town</h2>
+        <div class="map-choice">
+          <div id="new-town-preview" class="map-picture map-preview"></div>
+          <fieldset id="new-town-maps" class="map-presets" aria-label="Map presets"></fieldset>
+        </div>
+        <fieldset id="new-town-sliders" class="map-sliders" aria-label="Map settings"></fieldset>
+        <div class="menu-actions">
+          <button type="button" id="randomize-map" data-tip="Randomize&#10;Picks random terrain, water and climate settings.">Randomize</button>
+          <button type="button" id="another-map" data-tip="New seed&#10;Draws another map with these settings.">New seed</button>
+          <button type="button" id="new-town-start" class="primary" disabled>Start here</button>
+        </div>
       </div>
-      <details class="sound-mix">
-        <summary>Volume and weather</summary>
-        <label>Interactions <input type="range" id="volume-interactions" aria-label="Interactions volume" value="80" /></label>
-        <label>Ambience <input type="range" id="volume-ambience" aria-label="Ambience volume" value="80" /></label>
-        <label>Vehicles <input type="range" id="volume-vehicles" aria-label="Vehicles volume" value="80" /></label>
-        <label>Music <input type="range" id="volume-music" aria-label="Music volume" value="45" /></label>
-        <label>Weather
-          <select id="weather-sound" aria-label="Weather sounds">
-            <option value="auto">Automatic</option>
-            <option value="clear">Clear</option>
-            <option value="wind">Wind</option>
-            <option value="rain">Rain</option>
-            <option value="storm">Thunderstorm</option>
-          </select>
-        </label>
-      </details>
-      <h3>Controls</h3>
-      <dl class="keys">
-        <dt>Move</dt><dd>W A S D or drag</dd>
-        <dt>Turn</dt><dd>Q E or right-drag</dd>
-        <dt>Zoom</dt><dd>Mouse wheel</dd>
-        <dt>Inspect</dt><dd>Click a car, walker or building</dd>
-        <dt>Speed</dt><dd>Space pauses, 1 2 3</dd>
-        <dt>Views</dt><dd>P steps through them</dd>
-        <dt>Find</dt><dd>/ finds anything to build</dd>
-        <dt>Change</dt><dd>Tab swaps what you are building</dd>
-        <dt>Cancel</dt><dd>Esc or right-click</dd>
-        <dt>Debug</dt><dd>` shows frame timings</dd>
-      </dl>
+
+      <div id="menu-settings" class="menu-page" role="tabpanel" aria-labelledby="menu-tab-settings" hidden>
+        <h2>Settings</h2>
+        <button type="button" id="sound" class="switch" aria-pressed="true"><span class="words"><strong>Sound</strong><small>What you hear follows the camera.</small></span></button>
+        <div class="sound-mix">
+          <label>Interactions <input type="range" id="volume-interactions" aria-label="Interactions volume" value="80" /><output id="volume-interactions-value"></output></label>
+          <label>Ambience <input type="range" id="volume-ambience" aria-label="Ambience volume" value="80" /><output id="volume-ambience-value"></output></label>
+          <label>Vehicles <input type="range" id="volume-vehicles" aria-label="Vehicles volume" value="80" /><output id="volume-vehicles-value"></output></label>
+          <label>Music <input type="range" id="volume-music" aria-label="Music volume" value="45" /><output id="volume-music-value"></output></label>
+          <label>Weather
+            <select id="weather-sound" aria-label="Weather sounds">
+              <option value="auto">Automatic</option>
+              <option value="clear">Clear</option>
+              <option value="wind">Wind</option>
+              <option value="rain">Rain</option>
+              <option value="storm">Thunderstorm</option>
+            </select>
+          </label>
+        </div>
+        <h3>Display</h3>
+        <button type="button" id="signs-setting" class="switch" aria-pressed="true"><span class="words"><strong>Problem signs</strong><small>Signs on the left say what the town lacks.</small></span></button>
+        <button type="button" id="daylight-setting" class="switch" aria-pressed="false"><span class="words"><strong>Always daytime</strong><small>Stays light while the clock runs on.</small></span></button>
+      </div>
+
+      <div id="menu-controls" class="menu-page" role="tabpanel" aria-labelledby="menu-tab-controls" hidden>
+        <h2>Controls</h2>
+        <div id="menu-keys" class="key-groups"></div>
+      </div>
     </section>
+
+    <dialog id="ask" class="sign ask" aria-labelledby="ask-title" aria-describedby="ask-about">
+      <h2 id="ask-title">Are you sure?</h2>
+      <p id="ask-about"></p>
+      <div class="ask-answers">
+        <button type="button" id="ask-no">No</button>
+        <button type="button" id="ask-yes" class="stop">Yes</button>
+      </div>
+    </dialog>
 
     <pre id="debug" class="debug" hidden></pre>
 

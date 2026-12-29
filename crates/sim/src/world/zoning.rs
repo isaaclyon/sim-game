@@ -55,7 +55,7 @@ impl World {
     /// Sets the dry cells in the rectangle with these corners.
     pub(super) fn paint_zone(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: Zone) -> bool {
         let land = &self.land;
-        let changed = (self.zones).paint_where(ax, ay, bx, by, zone, |p| !land.in_river(p));
+        let changed = (self.zones).paint_where(ax, ay, bx, by, zone, |p| !land.unbuildable(p));
         if !changed.is_empty() {
             self.after_zoning([ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)], &changed);
         }

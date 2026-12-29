@@ -136,6 +136,7 @@ export class Toolbox {
     this.needed = needed;
     if (era === this.era) return;
     this.era = era;
+    this.roads.setVillage(era === Era.Village);
     // A refused tool's hint is out of date once the era changes.
     if (this.lockHint) {
       this.lockHint = false;
@@ -256,7 +257,8 @@ export class Toolbox {
     if (action.kind === 'roadMode') this.setShape(action.mode);
     else if (action.kind === 'gridCell') {
       this.roads.setCell(action.cell);
-      this.setShape('grid');
+      if (this.shape !== 'parallel') this.setShape('grid');
+      else this.changed();
     } else if (action.kind === 'zonePick') {
       this.zoning.setPick(action.pick);
       this.pickChanged();

@@ -87,12 +87,17 @@ test('opening a file asks first; cancel sends nothing', async () => {
   assert.equal(t.elements['open-city'].disabled, false, 'a damaged save can be replaced');
   input.files = [{ arrayBuffer: async () => city.buffer }];
   const count = t.messages.length;
-  await input.onchange();
+  let chosen = input.onchange();
+  assert.match(t.asked(), /replaces your current town/);
+  assert.equal(t.document.activeElement.id, 'ask-no', 'the safe answer has the focus');
+  t.pressId('ask-no');
+  await chosen;
+  assert.equal(t.asked(), null);
   assert.equal(t.messages.length, count);
-  assert.match(t.confirm.prompts.at(-1), /replaces your current city/);
-  t.confirm.answer = true;
   input.files = [{ arrayBuffer: async () => city.buffer }];
-  await input.onchange();
+  chosen = input.onchange();
+  t.pressId('ask-yes');
+  await chosen;
   assert.equal(t.messages.at(-1).type, 'openCity');
   same(t.messages.at(-1).bytes, city);
   t.reply(status({ busy: true }));
@@ -110,7 +115,7 @@ test('a city link opens once on first visit, then leaves the address', async () 
   const opens = t.messages.filter((m) => m.type === 'openCity');
   assert.equal(opens.length, 1);
   same(opens[0].bytes, city);
-  assert.equal(t.confirm.prompts.length, 0, 'nothing to lose, so no question');
+  assert.equal(t.asked(), null, 'nothing to lose, so no question');
   t.reply(status());
   await settle();
   assert.equal(t.messages.filter((m) => m.type === 'openCity').length, 1);
@@ -120,10 +125,13 @@ test('a city link asks before replacing a saved city and reports damage', async 
   const link = await cityLink(city, 'https://example.test/game/');
   const kept = await tools({ hash: new URL(link).hash });
   kept.reply(status());
-  await until(() => kept.confirm.prompts.length > 0);
-  assert.match(kept.confirm.prompts.at(-1), /Open this city/);
+  await until(() => kept.asked());
+  assert.match(kept.asked(), /Open this town/);
+  // Esc, as the browser closes a dialog.
+  kept.elements.ask.close();
+  await settle();
   assert.equal(kept.messages.filter((m) => m.type === 'openCity').length, 0);
-  assert.match(kept.elements['share-status'].textContent, /Kept your city/);
+  assert.match(kept.elements['share-status'].textContent, /Kept your town/);
 
   const damaged = await tools({ hash: '#city=AAAA' });
   damaged.reply(status({ savedAt: null }));
@@ -136,12 +144,13 @@ test('a city link pasted into a running game asks first, even before its first s
   const link = await cityLink(city, 'https://example.test/game/');
   const t = await tools();
   t.reply(status({ savedAt: null, dirty: true }));
-  t.confirm.answer = true;
   t.page.hash = new URL(link).hash;
   t.event('hashchange');
+  await until(() => t.asked());
+  assert.match(t.asked(), /Open this town/);
+  t.pressId('ask-yes');
   await until(() => t.messages.some((m) => m.type === 'openCity'));
   assert.deepEqual(t.page.replaced, ['/game/']);
-  assert.match(t.confirm.prompts.at(-1), /Open this city/);
   same(t.messages.filter((m) => m.type === 'openCity')[0].bytes, city);
 });
 

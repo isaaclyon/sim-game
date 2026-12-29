@@ -14,7 +14,7 @@ const EDGES = new Float32Array([-800, -800, 800, 800]);
 test('power poles in the river reach down to its water', () => {
   const low = (river) => {
     const layer = new PowerLayer();
-    layer.river = new Scenery(new Clearance()).setRiver(river, EDGES);
+    layer.river = new Scenery(new Clearance()).setLand(river, EDGES);
     layer.set(NONE, new Float32Array([200, 0, 500, 0]), NONE);
     return new THREE.Box3().setFromObject(layer.group).min.y;
   };
@@ -43,6 +43,6 @@ test('street trees keep off a bridge and its ends', () => {
     return n;
   };
   assert.ok(near() > 5);
-  scenery.setRiver(RINGS, EDGES);
+  scenery.setLand(RINGS, EDGES);
   assert.equal(near(), 0);
 });

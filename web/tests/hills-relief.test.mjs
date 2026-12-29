@@ -6,8 +6,8 @@ import { drape, lift, liftedWith } from '../src/drape.ts';
 import { Lighting } from '../src/lighting.ts';
 import { ParkLayer } from '../src/park-layer.ts';
 import { ParkingOverlay } from '../src/parking-overlay.ts';
-import { liftAt, meetLand, setRelief, summit } from '../src/relief.ts';
-import { groundPlane } from '../src/scenery/terrain.ts';
+import { liftAt, meetLand, setRelief, summit, wildLift } from '../src/relief.ts';
+import { groundMaterial, groundPlane } from '../src/scenery/terrain.ts';
 import { subdivide } from '../src/subdivide.ts';
 
 /** A map 320 m square in cells of 16 m that climbs 1 m in 10 to the east, with a river at x = 0. */
@@ -189,5 +189,29 @@ test('the sun shines at the ground it is aimed at, not above it', () => {
   sun.target.position.set(300, 20, 0);
   drape(scene);
   assert.equal(sun.target.position.y, 20);
+  flat();
+});
+
+test('lifted materials with shaders of their own never share a compiled one', () => {
+  const [plain, ground, hilly] = [
+    new THREE.MeshLambertMaterial(),
+    groundMaterial(false),
+    groundMaterial(true),
+  ];
+  for (const m of [plain, ground, hilly]) lift(m);
+  assert.equal(new Set([plain, ground, hilly].map((m) => m.customProgramCacheKey())).size, 3);
+});
+
+test('hills, cliffs and snow carry on past the map and come down to the water', () => {
+  const cm = new Int16Array(N * N).fill(5000);
+  // The water lies 1 km north of the map.
+  setRelief(cm, [0, 0, 320, 320], 2000, (_x, y) => Math.abs(1320 - y));
+  near(liftAt(160, 160), 50);
+  near(liftAt(-1500, 160), 50);
+  near(liftAt(160, 1320), 0);
+  near(wildLift(-30000, -4000), 50);
+  assert.ok(liftAt(321, 160) > 49.9, 'no step at the edge of the map');
+  setRelief(cm, [0, 0, 320, 320]);
+  near(liftAt(160 - 5000, 160), 0);
   flat();
 });

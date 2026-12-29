@@ -34,6 +34,8 @@ export function renameable(
       else if (e.key === 'Escape') close(false);
       else return;
       e.stopPropagation();
+      // Or this same Enter would press the button that gets the focus, and start over.
+      e.preventDefault?.();
       button.focus();
     };
     input.onblur = () => close(true);

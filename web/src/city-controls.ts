@@ -1,10 +1,17 @@
 import { cityFromLink, cityLink } from './city-share';
 import type { CityStatus, FromWorker, ToWorker } from './protocol';
+import type { Ask, Question } from './ui/ask';
+import { saveBadge } from './ui/figures';
+import { put } from './ui/signs';
 
 type Lookup = (id: string) => HTMLElement;
 type Reply = Extract<FromWorker, { type: 'cityFile' | 'commandLog' }>;
-const OPEN_PROMPT =
-  'Open this city? It replaces your current city and its saved progress. This cannot be undone.';
+const OPEN_QUESTION: Question = {
+  title: 'Open this town?',
+  about: 'It replaces your current town and its save. This cannot be undone.',
+  yes: 'Open it',
+  no: 'Keep my town',
+};
 
 function download(name: string, data: BlobPart, type: string) {
   const a = document.createElement('a');
@@ -17,6 +24,7 @@ function download(name: string, data: BlobPart, type: string) {
 /** Save and share controls report worker acknowledgements, never an optimistic success. */
 export class CityControls {
   private readonly send: (message: ToWorker) => void;
+  private readonly ask: Ask;
   private readonly save: HTMLButtonElement;
   private readonly newCity: HTMLButtonElement;
   private readonly share: HTMLButtonElement[];
@@ -30,10 +38,11 @@ export class CityControls {
   /** A city from the page's link, opened once the startup city has settled. */
   private linked: Promise<Uint8Array | null> | null = null;
 
-  constructor(send: (message: ToWorker) => void, byId: Lookup, dev = false) {
+  constructor(send: (message: ToWorker) => void, byId: Lookup, ask: Ask, dev = false) {
     this.send = send;
+    this.ask = ask;
     this.save = byId('save-city') as HTMLButtonElement;
-    this.newCity = byId('new-city') as HTMLButtonElement;
+    this.newCity = byId('new-town-start') as HTMLButtonElement;
     this.status = byId('save-status');
     this.shareStatus = byId('share-status');
     this.linkField = byId('share-url') as HTMLInputElement;
@@ -57,7 +66,7 @@ export class CityControls {
     fileInput.onchange = async () => {
       const file = fileInput.files?.[0];
       fileInput.value = '';
-      if (file && confirm(OPEN_PROMPT)) this.open(new Uint8Array(await file.arrayBuffer()));
+      if (file && (await ask(OPEN_QUESTION))) this.open(new Uint8Array(await file.arrayBuffer()));
     };
     log.onclick = () => send({ type: 'commandLog' });
     this.readLink();
@@ -85,12 +94,12 @@ export class CityControls {
   private export(kind: 'download' | 'link') {
     this.exporting = kind;
     this.linkField.hidden = true;
-    this.note(kind === 'link' ? 'Making a link…' : 'Preparing the city file…');
+    this.note(kind === 'link' ? 'Making a link…' : 'Preparing the file…');
     this.send({ type: 'exportCity' });
   }
 
   private open(bytes: Uint8Array) {
-    this.note('Opening the shared city…');
+    this.note('Opening the town…');
     this.opening = 'sent';
     this.send({ type: 'openCity', bytes });
   }
@@ -105,8 +114,8 @@ export class CityControls {
       const bytes = await linked;
       if (!bytes) return;
       const fresh = !ask && status.ready && status.savedAt === null && !status.error;
-      if (fresh || confirm(OPEN_PROMPT)) this.open(bytes);
-      else this.note('Kept your city. The shared city was not opened.');
+      if (fresh || (await this.ask(OPEN_QUESTION))) this.open(bytes);
+      else this.note('Kept your town. The other one was not opened.');
     } catch (error) {
       this.note(error instanceof Error ? error.message : String(error), true);
     }
@@ -126,46 +135,42 @@ export class CityControls {
     this.share[0].disabled = this.share[1].disabled = !message.ready || message.busy;
     this.share[2].disabled = message.busy;
     this.status.dataset.error = String(!!message.error);
-    const saved =
-      message.savedAt === null ? '' : `Saved at ${new Date(message.savedAt).toLocaleTimeString()}`;
-    this.status.textContent = message.busy
-      ? message.ready
-        ? 'Saving city…'
-        : 'Opening city…'
-      : (message.error ??
-        (message.dirty
-          ? `Unsaved changes${saved ? ` · ${saved}` : ''}`
-          : saved || 'No saved city yet.'));
+    this.draw(Date.now());
+  }
+
+  /** Says when the town was last saved; `now` is the wall clock. */
+  draw(now: number) {
+    if (this.last) put(this.status, saveBadge(this.last, now).text);
   }
 
   async receiveFile(message: Reply) {
     if (message.type === 'commandLog') {
       if (message.text === null)
-        return this.note('No command log: this city was opened, not started here.', true);
+        return this.note('No command log: this town was opened, not started here.', true);
       return download(`city-${Date.now()}.cmdlog`, message.text, 'text/plain');
     }
     const kind = this.exporting;
     this.exporting = null;
     if (!kind) return;
-    if (!message.bytes) return this.note(message.error ?? 'Could not export the city.', true);
+    if (!message.bytes) return this.note(message.error ?? 'Could not copy the town.', true);
     if (kind === 'download') {
       download(
         `city-${Date.now()}.city`,
         message.bytes as Uint8Array<ArrayBuffer>,
         'application/octet-stream',
       );
-      return this.note('Downloaded. Send the file; friends open it with Open file.');
+      return this.note('Downloaded. To play it, choose Open a file.');
     }
     const link = await cityLink(message.bytes, location.href);
-    if (!link) return this.note('This city is too big for a link. Use Download instead.', true);
+    if (!link) return this.note('This town is too big for a link. Download a file instead.', true);
     this.linkField.value = link;
     this.linkField.hidden = false;
     try {
       await navigator.clipboard.writeText(link);
-      this.note('Link copied. Anyone who opens it gets their own copy of this city.');
+      this.note('Link copied. Anyone who opens it gets their own copy of this town.');
     } catch {
       this.linkField.select();
-      this.note('Copy the link below. Anyone who opens it gets their own copy of this city.');
+      this.note('Copy the link below. Anyone who opens it gets their own copy of this town.');
     }
   }
 }

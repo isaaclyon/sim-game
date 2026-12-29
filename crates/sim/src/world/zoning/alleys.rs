@@ -25,7 +25,7 @@ pub(super) struct Cuts {
 /// Block `b`'s cells out of the river, where nothing can be zoned (ADR 0074).
 pub(super) fn dry_cells(blocks: &Blocks, b: usize, zones: &ZoneGrid, land: &Land) -> Vec<Cell> {
     let mut cells = blocks.cells(b, zones);
-    cells.retain(|c| !land.in_river(c.at));
+    cells.retain(|c| !land.unbuildable(c.at));
     cells
 }
 

@@ -179,6 +179,38 @@ fn only_coasts_have_a_sea() {
     }
 }
 
+/// Shoreline maps vary genuinely in shape and island placement across seeds.
+#[test]
+fn coast_shorelines_vary_across_seeds() {
+    let middle = ((MAP[0] + MAP[2]) / 2.0, (MAP[1] + MAP[3]) / 2.0);
+    for kind in COASTS {
+        let mut nearest = Vec::new();
+        let mut land_shares = Vec::new();
+        for seed in 0..24 {
+            let land = Land::new(kind, seed, MAP);
+            let on = land.seashore(middle, 1100.0, 20.0).expect("seashore").0;
+            nearest.push(dist(middle, on));
+            let dry = land.heights.iter().filter(|&&h| h >= EDGE).count();
+            land_shares.push(dry as f32 / land.heights.len() as f32);
+        }
+        let span = |vs: &[f32]| {
+            vs.iter().copied().fold(f32::NEG_INFINITY, f32::max)
+                - vs.iter().copied().fold(f32::INFINITY, f32::min)
+        };
+        assert!(
+            span(&nearest) > 250.0,
+            "{kind:?}: shore distance barely varies ({})",
+            span(&nearest)
+        );
+        let mean = land_shares.iter().sum::<f32>() / land_shares.len() as f32;
+        assert!(
+            span(&land_shares) / mean > 0.08,
+            "{kind:?}: land area barely varies ({} / {mean})",
+            span(&land_shares)
+        );
+    }
+}
+
 /// A map smaller than the game's still gets land, whatever the promises are worth there.
 #[test]
 fn small_maps_do_not_fail() {

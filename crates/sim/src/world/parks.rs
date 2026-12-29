@@ -90,7 +90,6 @@ struct Walk {
 const WALK: f32 = 320.;
 /// A beach is reached over the grass from a road this far off, metres.
 const BEACH_ROAD_M: f32 = 60.;
-const SEASIDE_SALT: u64 = 0x7365_6173;
 impl Parks {
     pub fn ids(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.kind.len()).filter(|&i| self.active[i])
@@ -195,10 +194,9 @@ impl World {
         }
         Some((road, self.building_front(b)))
     }
-    /// Whether `day` is one for the beach: three in five are, by the city's seed. On the others
-    /// few people go (ADR 0101).
+    /// Whether `day` is one for the beach, scaled by the map's warmth (ADR 0101, 0102).
     pub fn warm_day(&self, day: u32) -> bool {
-        crate::rng::mix(self.cfg.seed ^ SEASIDE_SALT, u64::from(day)) % 5 < 3
+        self.land.climate().warm_day(self.cfg.seed, day)
     }
     /// The same for the day it is.
     pub fn warm_today(&self) -> bool {
@@ -255,7 +253,7 @@ impl World {
         let ring = at.ring();
         if ring.iter().any(|&p| self.land.off_map(p)) {
             2
-        } else if self.land.wets(&ring) {
+        } else if self.land.blocked_ring(&ring) {
             3
         } else if !self.spot_free(at) {
             6

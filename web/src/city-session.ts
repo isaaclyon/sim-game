@@ -1,11 +1,12 @@
 // Persistence lifecycle runs in the existing worker; JavaScript never decodes sim state.
 import { type CityStorage, cityStorage } from './city-storage';
+import { encodeSettings } from './land-worker';
 import { Sim } from './pkg/sim_wasm';
-import type { CityStatus, ToWorker } from './protocol';
+import type { CityStatus, MapSettings, ToWorker } from './protocol';
 
 type Options = Extract<ToWorker, { type: 'init' }>;
-/** What a fresh city stands on (ADR 0074). */
-type Place = Pick<Options, 'seed' | 'map'>;
+/** What a fresh city stands on (ADR 0074, 0102). */
+type Place = Pick<Options, 'seed' | 'map'> & { settings?: MapSettings };
 const AUTOSAVE_MS = 60_000;
 
 export class CitySession {
@@ -81,11 +82,15 @@ export class CitySession {
     return loading;
   }
 
-  private create({ seed, map }: Place) {
+  private create({ seed, map, settings }: Place) {
     const options = this.options;
     if (!options) throw new Error('The game is still starting.');
     const { cols, rows } = options;
-    const sim = options.grid ? new Sim(seed, cols, rows) : Sim.on_map(map ?? 0, seed, cols, rows);
+    const sim = options.grid
+      ? new Sim(seed, cols, rows)
+      : settings
+        ? Sim.on_custom(encodeSettings(settings), seed, cols, rows)
+        : Sim.on_map(map ?? 0, seed, cols, rows);
     sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
     if (options.test) sim.unlock_all();
     if (options.agents > 0) sim.spawn_agents(options.agents);
@@ -112,7 +117,7 @@ export class CitySession {
   save() {
     const sim = this.sim;
     if (!this.ready || !sim || this.operations) return this.queue;
-    return this.run(() => this.persist(sim), 'Could not save your city. Try Save city again');
+    return this.run(() => this.persist(sim), 'Could not save your city. Try Save now again');
   }
 
   /** The current city's save bytes, for sharing. Changes nothing. */

@@ -13,7 +13,7 @@ use self::tracks::{Tracks, TwoTracks};
 use super::World;
 use crate::check::ensure;
 use crate::citizen::CitizenId;
-use crate::land::{Land, SavedLand};
+use crate::land::{Climate, Land, SavedLand};
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older versions are
@@ -44,7 +44,10 @@ const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Version 32 appends parking supply, requirements, garages and parked cars (ADR 0097).
 /// Version 33 appends the bus fare and the council's decisions (ADR 0098).
 /// Version 34 appends the districts and what was decided for each (ADR 0099).
-pub const SAVE_VERSION: u32 = 34;
+/// Version 35 appends the map's climate (ADR 0102).
+pub const SAVE_VERSION: u32 = 35;
+/// Ends with the districts; every city is temperate.
+const TEMPERATE_ONLY: u32 = 34;
 /// Ends with the council; nobody had drawn a district.
 const NO_DISTRICTS: u32 = 33;
 /// Ends with the parking; every bus was free, and nobody decided on policy.
@@ -158,6 +161,7 @@ impl World {
                 self.transit.fare,
                 &self.council,
                 &self.districts,
+                self.land.climate(),
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -274,6 +278,10 @@ impl World {
         if version > NO_DISTRICTS {
             (world.districts, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
         }
+        let mut climate = Climate::TEMPERATE;
+        if version > TEMPERATE_ONLY {
+            (climate, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -287,7 +295,7 @@ impl World {
         world.validate().map_err(SaveError::Invalid)?;
         world.roads.measure_mouths_loaded();
         ensure(world.traffic.fits(&world.roads), "turn lanes").map_err(SaveError::Invalid)?;
-        world.land = Land::restore(land, world.bounds()).map_err(SaveError::Invalid)?;
+        world.land = Land::restore(land, world.bounds(), climate).map_err(SaveError::Invalid)?;
         world
             .restore_stage_lights(lights)
             .map_err(SaveError::Invalid)?;

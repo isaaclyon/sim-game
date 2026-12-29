@@ -97,7 +97,6 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   // Ground metres per screen pixel; `pick` maps pixels to metres one to one.
   const zoom = { metresPerPixel: 1 };
   const clock = { now: 0, cameraMoved: false };
-  const confirm = { answer: false, prompts: [] };
   // City sharing: the page URL, downloads made and text copied.
   const page = {
     /** What `setTimeout` was asked to run; the tests run it. */
@@ -367,10 +366,6 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     HTMLElement: FakeElement,
     URL,
     Worker,
-    confirm: (prompt) => {
-      confirm.prompts.push(prompt);
-      return confirm.answer;
-    },
     performance: { now: () => clock.now },
     requestAnimationFrame: (fn) => {
       frame = fn;
@@ -460,7 +455,11 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     pressId: (id) => press(elements[id]),
     card: () => cardText(elements.inspector),
     pictures,
-    confirm,
+    /** What the question sign asks, or null while it is away. */
+    asked: () =>
+      elements.ask.open
+        ? `${elements['ask-title'].textContent} ${elements['ask-about'].textContent}`
+        : null,
     page,
     frame: () => frame(),
     messages,

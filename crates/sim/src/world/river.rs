@@ -2,7 +2,7 @@
 
 use super::{Config, World};
 use crate::geometry::Shape;
-use crate::land::{self, Land, MapKind, Refusal};
+use crate::land::{self, Land, MapKind, MapSettings, Refusal};
 use crate::pollution::POLLUTION_CELL;
 use crate::road::RoadClass;
 use crate::snap::{self, Join};
@@ -20,6 +20,15 @@ impl World {
     pub fn on_map(kind: MapKind, cfg: Config, cols: u32, rows: u32) -> Self {
         let mut world = Self::empty(cfg, cols, rows);
         world.land = Land::new(kind, world.cfg.seed, world.bounds());
+        world.fit_shore();
+        world.value_land();
+        world
+    }
+
+    /// A fresh city on a dynamic custom map (ADR 0102).
+    pub fn on_custom(settings: MapSettings, cfg: Config, cols: u32, rows: u32) -> Self {
+        let mut world = Self::empty(cfg, cols, rows);
+        world.land = Land::custom(settings, world.cfg.seed, world.bounds());
         world.fit_shore();
         world.value_land();
         world
@@ -99,6 +108,7 @@ impl World {
             Join::New if self.land.off_map(at) => Some(Refusal::OffMap),
             Join::New if self.land.needs_bridge(at) => Some(Refusal::End),
             Join::Split(_) if self.land.needs_bridge(at) => Some(Refusal::Junction),
+            _ if self.land.on_cliff(at) => Some(Refusal::Cliff),
             _ => None,
         }
     }

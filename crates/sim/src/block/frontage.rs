@@ -66,7 +66,7 @@ impl Blocks {
             return;
         }
         let mut cells = self.cells(i, grid);
-        cells.retain(|c| !land.in_river(c.at));
+        cells.retain(|c| !land.unbuildable(c.at));
         let sides = self.sides(i);
         let roads = self.roads_near(self.rect[i]);
         let fronts: Vec<Front> = self
@@ -75,7 +75,7 @@ impl Blocks {
             .map(|p| {
                 let lane = 2 * p.road + LaneId::from(!p.left);
                 let mut cells = p.cells;
-                cells.retain(|&c| !land.in_river(grid.centre(c)));
+                cells.retain(|&c| !land.unbuildable(grid.centre(c)));
                 Front {
                     side: sides.get(&lane).copied().unwrap_or(lane),
                     outline: p.ring.iter().map(|&q| poly::to_point(q)).collect(),

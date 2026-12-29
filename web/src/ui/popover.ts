@@ -29,6 +29,9 @@ export class Popovers {
         const target = e.target as Node | null;
         const open = this.current;
         if (!open || !target) return;
+        // The scrim closes the menu itself once the click is over, so the town never gets the rest
+        // of it; a question over a panel is still about that panel.
+        if ((target as Element).closest?.('.menu-scrim, dialog')) return;
         if (open.panel.contains(target) || this.openers(open).some((b) => b.contains(target)))
           return;
         this.close();
@@ -106,7 +109,8 @@ export class Popovers {
   /** Keeps the open panel beside its button and on screen, as its content changes size. */
   place() {
     const open = this.current;
-    if (!open) return;
+    // The ☰ menu stands in the middle of the window whatever opened it (game-menu.css).
+    if (!open || open.panel.classList.contains('centred')) return;
     const r = open.button.getBoundingClientRect();
     // Clear of the whole sign the button is on, not only of the button.
     const sign = (open.button.closest('.sign') ?? open.button).getBoundingClientRect();
