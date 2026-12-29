@@ -29,9 +29,17 @@ const LIFT = `
   landWorld.y += landUp;
   mvPosition = viewMatrix * landWorld;`;
 
-/** The ground lies a little deeper than drawn, so what lies on it never sinks in. */
+/**
+ * The ground's depth is that of its triangle's plane (`groundPlane`) lowered by as much as a road may
+ * lie below it, so what lies on it never sinks in, from whatever side it is seen. Scaling the plane
+ * away from the camera lowers it: by the same metres near and far, and at any tilt. The last
+ * bit is for how coarse depths get far away.
+ */
 const SINK = `
-  vec4 landDeep = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 1.0 / max(length(mvPosition.xyz), 1.0) + 0.002), 1.0);
+  float landAbove = cameraPosition.y - landWorld.y
+    - dot(landPlane.xy, vec2(cameraPosition.x - landWorld.x, landWorld.z - cameraPosition.z));
+  float landDeeper = min(landPlane.z / max(landAbove, 0.001), 1.0) + 0.002;
+  vec4 landDeep = projectionMatrix * vec4(mvPosition.xyz * (1.0 + landDeeper), 1.0);
   gl_Position.z = landDeep.z / landDeep.w * gl_Position.w;`;
 
 const patched = new WeakSet<THREE.Material>();
@@ -41,7 +49,7 @@ export function liftedWith(copy: THREE.Material, original: THREE.Material) {
   if (patched.has(original)) patched.add(copy);
 }
 
-/** Teaches a material to raise its vertices; `ground` for the land itself. */
+/** Teaches a material to raise its vertices; `ground` for the land itself (`groundMaterial`). */
 export function lift(material: THREE.Material, ground = false) {
   if (patched.has(material) || material instanceof THREE.ShaderMaterial) return;
   patched.add(material);

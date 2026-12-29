@@ -7,6 +7,7 @@ import { Lighting } from '../src/lighting.ts';
 import { ParkLayer } from '../src/park-layer.ts';
 import { ParkingOverlay } from '../src/parking-overlay.ts';
 import { liftAt, meetLand, setRelief, summit } from '../src/relief.ts';
+import { groundPlane } from '../src/scenery/terrain.ts';
 import { subdivide } from '../src/subdivide.ts';
 
 /** A map 320 m square in cells of 16 m that climbs 1 m in 10 to the east, with a river at x = 0. */
@@ -28,6 +29,21 @@ test('the page finds the height of the land between its grid points and past its
   near(liftAt(420 + 5000, 0), 0);
   flat();
   assert.equal(liftAt(260, 0), 0);
+});
+
+test('the ground makes room for a road in a dip that its triangle bridges', () => {
+  slope();
+  const [x, y, even] = groundPlane([200, 0], [240, 0], [200, 40]);
+  near(x, 0.1);
+  near(y, 0);
+  const cm = new Int16Array(N * N);
+  for (let k = 0; k < cm.length; k++) cm[k] = Math.abs((k % N) - 10) * 160;
+  setRelief(cm, [100, -50, 420, 270]);
+  // The dip's bottom is at x = 260, two metres below the triangle's edge.
+  const [across, , dip] = groundPlane([240, 0], [280, 0], [260, 40]);
+  near(across, 0);
+  near(dip - even, 2);
+  flat();
 });
 
 test('a ray meets the side of the hill, not the plain under it', () => {

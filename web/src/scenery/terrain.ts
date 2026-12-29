@@ -3,8 +3,33 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
 import { GROUND, WATER } from '../palette.ts';
+import { hilly, liftAt } from '../relief.ts';
 import { type Field, type Land, RIVER_HALF } from './land.ts';
 import { hash2 } from './noise.ts';
+
+/** How finely `groundPlane` looks under a triangle: this many steps along each side. */
+const PLANE_STEPS = 4;
+/** What lies on the ground is drawn in pieces too, which cut a little below the land's bumps, metres. */
+const PLANE_MARGIN = 0.5;
+
+/**
+ * The plane of a ground triangle whose corners stand on the land: its slope along x and y, and how
+ * far below it, in metres, a road may lie because the triangle bridges a dip.
+ */
+export function groundPlane(a: Pt, b: Pt, c: Pt): [number, number, number] {
+  const [ha, hb, hc] = [liftAt(...a), liftAt(...b), liftAt(...c)];
+  const [ux, uy, uh] = [b[0] - a[0], b[1] - a[1], hb - ha];
+  const [vx, vy, vh] = [c[0] - a[0], c[1] - a[1], hc - ha];
+  const area = ux * vy - uy * vx;
+  let over = 0;
+  for (let i = 0; i <= PLANE_STEPS; i++)
+    for (let k = 0; k <= PLANE_STEPS - i; k++) {
+      const [u, v] = [i / PLANE_STEPS, k / PLANE_STEPS];
+      const land = liftAt(a[0] + ux * u + vx * v, a[1] + uy * u + vy * v);
+      over = Math.max(over, ha + uh * u + vh * v - land);
+    }
+  return [(uh * vy - vh * uy) / area, (vh * ux - uh * vx) / area, over + PLANE_MARGIN];
+}
 
 /** Jittered triangles `cell` metres wide, each coloured by the patch under its centre. */
 export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
@@ -25,6 +50,9 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
   const first = new THREE.InterleavedBufferAttribute(paints, 3, 0, true);
   const second = new THREE.InterleavedBufferAttribute(paints, 3, 4, true);
+  const planes = hilly()
+    ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 6), 6)
+    : null;
   const color = new THREE.Color();
   let n = 0;
   const paint = (attr: THREE.InterleavedBufferAttribute, a: Pt, b: Pt, c: Pt) => {
@@ -33,6 +61,7 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     // A faint per-triangle shade keeps large patches from looking flat.
     color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
     attr.setXYZ(n, color.r, color.g, color.b);
+    planes?.set(groundPlane(a, b, c), n * 6 + (attr === first ? 0 : 3));
   };
   for (let i = i0; i < i1; i++)
     for (let k = k0; k < k1; k++) {
@@ -63,6 +92,10 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   g.setAttribute('cd', cd);
   g.setAttribute('color', first);
   g.setAttribute('second', second);
+  if (planes) {
+    g.setAttribute('plane', new THREE.InterleavedBufferAttribute(planes, 3, 0));
+    g.setAttribute('secondPlane', new THREE.InterleavedBufferAttribute(planes, 3, 3));
+  }
   g.boundingSphere = new THREE.Sphere(
     new THREE.Vector3(((i0 + i1) * cell) / 2, 0, ((k0 + k1) * cell) / 2),
     (Math.hypot(i1 - i0, k1 - k0) * cell) / 2,
@@ -71,19 +104,21 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
 }
 
 /** Expand the shared ground template before Lambert lighting and shadow lookup. */
-/** With `hills` it hides what is behind it, as flat ground never does. */
+/** With `hills` it hides what is behind it, as flat ground never does, and has `landPlane` for `lift`. */
 export function groundMaterial(hills = false) {
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: hills });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;
+      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;' : ''}
       ${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `vec2 point = position.x < 1.5
         ? (position.x < 0.5 ? ab.xy : ab.zw)
         : (position.x < 2.5 ? cd.xy : cd.zw);
       vec3 transformed = vec3(point.x, 0.0, point.y);
-      if (position.y > 0.5) vColor.rgb = second;`,
+      if (position.y > 0.5) vColor.rgb = second;
+      ${hills ? 'landPlane = position.y > 0.5 ? secondPlane : plane;' : ''}`,
     );
   };
   return material;

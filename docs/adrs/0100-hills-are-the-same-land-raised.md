@@ -23,6 +23,9 @@ found that hills look good at once, and need a few rules before they change what
 - **The page builds every layer flat and lifts it when drawn** (`web/src/drape.ts`): each vertex rises in the shader by
   the height under it, long triangles are cut up first, and models with a place of their own move up whole. Buildings stand
   level at the highest point of their footprint, with walls down to the lowest. A map without hills runs none of this.
+- **The ground hides less than it covers.** Ground and roads are cut into different triangles, so a ground triangle over a
+  dip can pass a metre or more above the road in it. The ground is therefore depth-tested as if lower, by what each of its triangles
+  needs (`groundPlane`), measured straight down so that it holds from every camera angle.
 
 ## Consequences
 
