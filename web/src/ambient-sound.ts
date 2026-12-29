@@ -6,9 +6,9 @@ const MIX_EVERY = 0.25;
 /** Seconds for a layer's volume to cover about two thirds of a change. */
 const RAMP = 0.6;
 /** Overall volume and each layer's volume at full mix. */
-const MASTER = 0.35;
+const MASTER = 0.8;
 const LAYER = { traffic: 0.45, birds: 0.2 };
-const levels = { tap: 0.3, build: 0.8, brush: 0.34, remove: 0.44, bird: 0.8, car: 0.85 };
+const levels = { tap: 0.72, build: 0.95, brush: 0.68, remove: 0.75, bird: 0.8, car: 0.85 };
 type Clip = keyof typeof levels;
 const STORAGE_KEY = 'sound';
 
@@ -32,6 +32,7 @@ export class AmbientSound {
   private mixedAt = Number.NEGATIVE_INFINITY;
   private mix: AmbientMix = { traffic: 0, birds: 0 };
   private lastTap = -Infinity;
+  private pendingTap = false;
   private nextPass = 0;
   /** Audio-clock time of the next bird call. */
   private nextCall = 0;
@@ -61,7 +62,14 @@ export class AmbientSound {
 
   play(cue: Exclude<Clip, 'bird' | 'car'>) {
     const g = this.graph;
-    if (!this.on || g?.ctx.state !== 'running' || document.hidden) return;
+    if (!this.on || !g || document.hidden) return;
+    // A click can arrive before its pointerdown has finished unlocking and decoding audio.
+    if (cue === 'tap' && (!g.clips.tap || g.ctx.state !== 'running')) {
+      this.pendingTap = true;
+      return;
+    }
+    if (g.ctx.state !== 'running') return;
+    this.pendingTap = false;
     const now = g.ctx.currentTime;
     // A button and its worker acknowledgement can both request a tap.
     if (cue === 'tap' && now - this.lastTap < 0.09) return;
@@ -73,8 +81,10 @@ export class AmbientSound {
     this.on = !this.on;
     localStorage.setItem(STORAGE_KEY, this.on ? 'on' : 'off');
     this.drawButton();
-    this.start();
-    this.applyPower();
+    this.pendingTap = this.on;
+    this.lastTap = -Infinity;
+    if (this.graph) this.applyPower();
+    else this.start();
   }
 
   /** The buildings snapshot (see `buildings` in protocol.ts), whenever it changes. */
@@ -107,9 +117,14 @@ export class AmbientSound {
 
   /** Builds the audio graph on the first user gesture, if sound is on. */
   private start() {
-    if (this.graph || !this.on || typeof AudioContext === 'undefined') return;
-    this.graph = buildGraph(new AudioContext());
+    if (!this.on || typeof AudioContext === 'undefined') return;
+    if (this.graph?.ctx.state === 'running') return;
+    this.graph ??= buildGraph(new AudioContext(), () => this.flushTap());
     this.applyPower();
+  }
+
+  private flushTap() {
+    if (this.pendingTap) this.play('tap');
   }
 
   /** Plays while on and visible, otherwise suspends the audio clock to save power. */
@@ -117,9 +132,12 @@ export class AmbientSound {
     const g = this.graph;
     if (!g) return;
     const play = this.on && document.visibilityState !== 'hidden';
-    g.master.gain.setTargetAtTime(play ? MASTER : 0, g.ctx.currentTime, 0.1);
-    if (play) void g.ctx.resume();
-    else void g.ctx.suspend();
+    if (play) {
+      void g.ctx.resume().then(() => this.flushTap());
+    } else {
+      this.pendingTap = false;
+      void g.ctx.suspend();
+    }
   }
 
   /** Sparse traffic has separate, quiet passes, not an uninterrupted noise bed. */
@@ -152,9 +170,9 @@ export class AmbientSound {
   }
 }
 
-function buildGraph(ctx: AudioContext): Graph {
+function buildGraph(ctx: AudioContext, tapReady: () => void): Graph {
   const master = ctx.createGain();
-  master.gain.value = 0;
+  master.gain.value = MASTER;
   master.connect(ctx.destination);
   const layer = () => {
     const gain = ctx.createGain();
@@ -169,13 +187,14 @@ function buildGraph(ctx: AudioContext): Graph {
       .then((data) => ctx.decodeAudioData(data))
       .then((buffer) => {
         clips[name] = buffer;
+        if (name === 'tap') tapReady();
       })
       .catch(() => console.warn(`Could not load sound: ${name}`));
   }
   return { ctx, master, clips, layers: { traffic: layer(), birds: layer() } };
 }
 
-// Never queue clicks during loading. Ambient layers can try again on the next frame.
+// Ambient layers can try again on the next frame.
 function sample(g: Graph, name: Clip, out: AudioNode, at: number, side: number) {
   const buffer = g.clips[name];
   if (!buffer) return false;

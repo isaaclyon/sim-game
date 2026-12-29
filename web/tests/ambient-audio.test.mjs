@@ -5,7 +5,7 @@ import test from 'node:test';
 import { createContext, SourceTextModule } from 'node:vm';
 
 /** Records Web Audio scheduling and connections; it does not assess how the mix sounds. */
-async function audio() {
+async function audio(firstGesture) {
   const contexts = [];
   const events = new Map();
   const stored = new Map();
@@ -123,6 +123,7 @@ async function audio() {
   const button = { setAttribute() {}, textContent: '', onclick: null };
   const sound = new module.namespace.AmbientSound(button);
   events.get('pointerdown')();
+  firstGesture?.(sound);
   await new Promise(setImmediate);
   const ctx = contexts[0];
   return {
@@ -223,4 +224,28 @@ test('open land gets spaced daytime calls and no night calls', async () => {
     samples(t.ctx).map((node) => node.buffer.url),
     ['./sound/bird.wav'],
   );
+});
+
+test('a first click during decode plays once, unless muted before loading finishes', async () => {
+  const first = await audio((sound) => {
+    sound.play('tap');
+    sound.play('tap');
+  });
+  assert.equal(samples(first.ctx).length, 1);
+  const muted = await audio((sound) => {
+    sound.play('tap');
+    sound.toggle();
+  });
+  assert.equal(samples(muted.ctx).length, 0);
+});
+
+test('enabling audio confirms it and the next gesture resumes an interrupted context', async () => {
+  const { ctx, sound, events } = await audio();
+  sound.toggle();
+  sound.toggle();
+  await new Promise(setImmediate);
+  assert.equal(samples(ctx)[0].buffer.url, './sound/tap.wav');
+  ctx.state = 'suspended';
+  events.get('pointerdown')();
+  assert.equal(ctx.state, 'running');
 });
