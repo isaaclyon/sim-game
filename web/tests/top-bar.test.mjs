@@ -83,6 +83,7 @@ const showing = (t) =>
 test('while playing, only the top bar and the category bar show', async () => {
   const t = await tools();
   show(t);
+  t.elements.opening.remove(); // As `Opening` does.
   assert.deepEqual(showing(t), ['top-bar', 'left-signs', 'build-menu']);
   const menu = t.elements['build-menu'].children.filter((el) => !el.hidden);
   assert.deepEqual(

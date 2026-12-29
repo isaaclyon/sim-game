@@ -172,9 +172,9 @@ export class Lighting {
   /** Shadowless opposite-side fill: sky bounce by day, warm urban glow by night. */
   readonly fill = new THREE.DirectionalLight(DAY_FILL, 0.3);
   readonly ambient = new THREE.HemisphereLight(LIGHT.sky, LIGHT.groundBounce, LIGHT.hemisphere);
-  /** The time of day the light shows: the city's, or `HELD_TIME` while it is held. */
-  secondOfDay = 21600;
-  private clock = 21600;
+  /** The time of day the light shows: the city's, noon before there is one, or `HELD_TIME` while it is held. */
+  secondOfDay = 43200;
+  private clock = 43200;
   private held = false;
   private readonly target = new THREE.Vector3();
 

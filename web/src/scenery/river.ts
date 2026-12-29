@@ -46,7 +46,7 @@ interface Sea {
   to: Mouth;
   /** The map's edge between them, corners included. */
   rim: Pt[];
-  outline: Pt[];
+  outline: Outline;
 }
 
 export class River {
@@ -134,7 +134,7 @@ export class River {
   }
 
   private sea(from: Mouth, to: Mouth, rim: Pt[]): Sea {
-    return { from, to, rim, outline: this.seaOutline({ from, to, rim }, FAR_OUT) };
+    return { from, to, rim, outline: new Outline(this.seaOutline({ from, to, rim }, FAR_OUT)) };
   }
 
   /** The sea past the map for `reach` metres, its shore first. */
@@ -248,7 +248,7 @@ export class River {
         const [centre, slope] = this.middle(m, past);
         shore = Math.min(shore, Math.abs(across - centre) / Math.hypot(1, slope));
       }
-      best = Math.min(best, holds(outline, [x, y]) ? -shore : shore);
+      best = Math.min(best, outline.holds(x, y) ? -shore : shore);
     }
     return best;
   }
@@ -287,8 +287,44 @@ export class River {
       .filter((r) => area(r) > 0)
       .map((outer): Water => ({ outer, islands: [] }));
     for (const island of this.rings.filter((r) => area(r) < 0))
-      (waters.find((w) => holds(w.outer, island[0])) ?? waters[0])?.islands.push(island);
+      (waters.find((w) => new Outline(w.outer).holds(...island[0])) ?? waters[0])?.islands.push(
+        island,
+      );
     return waters;
+  }
+}
+
+/** Metres of `y` in one strip of an `Outline`. */
+const STRIP = 256;
+
+/** A ring asked about many times over: `holds`, looking only at the sides near a point's `y`. */
+class Outline {
+  private readonly ring: Pt[];
+  /** Per strip, `[ax, ay, bx, by]` of each side that reaches into it; found when first asked. */
+  private readonly strips = new Map<number, number[]>();
+
+  constructor(ring: Pt[]) {
+    this.ring = ring;
+  }
+
+  holds(x: number, y: number): boolean {
+    const strip = Math.floor(y / STRIP);
+    let sides = this.strips.get(strip);
+    if (!sides) {
+      const [low, high] = [strip * STRIP, (strip + 1) * STRIP];
+      sides = this.ring.flatMap((a, i) => {
+        const b = this.ring[(i + 1) % this.ring.length];
+        return Math.max(a[1], b[1]) >= low && Math.min(a[1], b[1]) <= high ? [...a, ...b] : [];
+      });
+      this.strips.set(strip, sides);
+    }
+    let inside = false;
+    for (let i = 0; i < sides.length; i += 4) {
+      const [ay, by] = [sides[i + 1], sides[i + 3]];
+      if (ay > y !== by > y && x < sides[i] + ((sides[i + 2] - sides[i]) * (y - ay)) / (by - ay))
+        inside = !inside;
+    }
+    return inside;
   }
 }
 
@@ -300,14 +336,4 @@ function area(ring: Pt[]): number {
     const b = ring[(i + 1) % ring.length];
     return sum + a[0] * b[1] - b[0] * a[1];
   }, 0);
-}
-
-function holds(ring: Pt[], [x, y]: Pt): boolean {
-  let inside = false;
-  for (const [i, a] of ring.entries()) {
-    const b = ring[(i + 1) % ring.length];
-    if (a[1] > y !== b[1] > y && x < a[0] + ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]))
-      inside = !inside;
-  }
-  return inside;
 }

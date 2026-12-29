@@ -1,0 +1,27 @@
+/* Covers the page until the town is on it. */
+.opening {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  background: #d9e4e6;
+  transition: opacity 0.4s;
+}
+.opening.done {
+  opacity: 0;
+  pointer-events: none;
+}
+.opening p {
+  margin: 0;
+  padding: 18px 28px 16px;
+  font-size: 22px;
+  font-weight: 800;
+  /* A town that opens at once needs no sign. */
+  animation: opening-sign 0.2s 0.4s backwards;
+}
+@keyframes opening-sign {
+  from {
+    opacity: 0;
+  }
+}
