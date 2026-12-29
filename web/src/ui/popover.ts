@@ -72,6 +72,8 @@ export class Popovers {
     for (const b of this.openers(this.current)) b.setAttribute('aria-expanded', 'true');
     this.place();
     this.resized?.observe(panel);
+    // The window too, as it sets how much room there is.
+    this.resized?.observe(document.documentElement);
     if (!focus) return;
     const controls = panel.querySelectorAll<HTMLElement>('button:not([disabled]):not([hidden])');
     // Not one in a part of the panel that is folded away.
@@ -115,6 +117,9 @@ export class Popovers {
       Math.max(r.left + r.width / 2 - width / 2, EDGE_PX),
       innerWidth - width - EDGE_PX,
     );
+    // Its top moves with the signs over it, which wrap in a narrow window: never past the screen.
+    const room = open.above ? sign.top : innerHeight - sign.bottom;
+    open.panel.style.maxHeight = `${Math.max(room - GAP_PX - EDGE_PX, 0)}px`;
     open.panel.style.left = `${Math.max(left, EDGE_PX)}px`;
     if (open.above) {
       open.panel.style.top = '';

@@ -57,6 +57,9 @@ that a wider one is quicker to walk until it is. A draft of an uneven road shows
 - A sign states what is wrong and where, in the sim's numbers. It never promises a result.
 - A view always has a key: its colours in words, one line on how to read it, and the sign for
   what the town lacks there.
+- A panel never runs past the screen. The council board keeps its title and tabs in place while its cards
+  scroll. A card gives today's figures, then the choices, then what the one in hand brings and costs. A policy
+  whose era has not come is one line, after those that can be decided.
 - People have names, houses are named after their family, and places are named by what they are,
   never by an ID.
 - Red and yellow are never the only signal: each comes with words or a symbol.

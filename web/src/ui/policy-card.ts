@@ -17,12 +17,11 @@ export interface Choice {
 function describe(choices: Choice[], state: PolicyState, c: Council, picked: number | null) {
   const shown = picked ?? state.level;
   const change = picked !== null && picked !== state.level;
-  let status = 'Open';
+  let status = '';
   if (!state.unlocked) status = 'Once you are a town';
   else if (state.heldUntil !== null) status = `Decided until day ${state.heldUntil}`;
   let refusal = '';
-  if (!state.unlocked) refusal = 'There is nothing to decide until you are a town.';
-  else if (state.heldUntil !== null) refusal = `This stands until day ${state.heldUntil}.`;
+  if (state.heldUntil !== null) refusal = `This stands until day ${state.heldUntil}.`;
   else if (c.left === 0) refusal = `No decisions left. The next session opens on day ${c.nextDay}.`;
   return {
     status,
@@ -66,9 +65,11 @@ export class PolicyCard {
         const back = level === this.last?.state.level || level === this.picked;
         this.picked = back ? null : level;
         this.redraw();
+        this.reveal();
       };
       return b;
     });
+    // What is so today comes before the choice, and what a choice brings right after it.
     const icon = h('span', { class: 'policy-icon', 'aria-hidden': 'true' });
     icon.innerHTML = iconSvg(words.icon);
     const [good, bad, facts, refusal] = this.lines;
@@ -78,13 +79,13 @@ export class PolicyCard {
       icon,
       h('h3', {}, words.title),
       this.status,
+      facts,
       h(
         'div',
         { class: 'policy-choices', role: 'group', 'aria-label': words.title },
         ...this.buttons,
       ),
       h('div', { class: 'policy-says', 'aria-live': 'polite' }, good, bad),
-      facts,
       refusal,
       this.decide,
     );
@@ -101,6 +102,12 @@ export class PolicyCard {
     if (this.picked === state.level) this.picked = null;
     this.last = { c, state, facts };
     this.redraw();
+  }
+
+  /** Brings what a choice leads to into view: it may lie below the edge of the board. */
+  private reveal() {
+    const last = [this.decide, this.lines[3], this.lines[1]].find((el) => !el.hidden);
+    last?.scrollIntoView?.({ block: 'nearest' });
   }
 
   private redraw() {

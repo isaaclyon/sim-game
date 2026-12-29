@@ -65,7 +65,7 @@ async function board() {
   return {
     t,
     show: (over = {}) => t.reply({ type: 'council', council: { ...council, ...over } }),
-    session: () => el.querySelector('.advice').textContent,
+    session: () => el.querySelector('.council-left').textContent,
     says: (i) => seen(card(i)).map((e) => e.textContent),
     press: (i, name) =>
       seen(card(i))
@@ -77,8 +77,7 @@ async function board() {
 test('a card says how it stands, and offers a decision only when one can be made', async () => {
   const b = await board();
   b.show();
-  assert.match(b.session(), /^2 decisions left to make/);
-  assert.ok(b.says(0).includes('Open'));
+  assert.match(b.session(), /^2 decisions left$/);
   assert.ok(b.says(0).some((s) => /^3,012 rides yesterday\. Buses cost \$540 an hour/.test(s)));
   assert.ok(!b.says(0).some((s) => s.startsWith('Decide on')), 'nothing to decide as it stands');
   assert.ok(b.says(2).includes('A mix from before the council.'));
@@ -94,6 +93,19 @@ test('a card says how it stands, and offers a decision only when one can be made
   b.show({ policies: council.policies.map((p) => ({ ...p, heldUntil: 7 })) });
   assert.ok(b.says(0).includes('Decided until day 7'));
   assert.ok(b.says(0).includes('This stands until day 7.'));
+});
+
+test('a policy whose era has not come is marked, and the rest are not', async () => {
+  const b = await board();
+  const locked = { ...council.policies[0], unlocked: false };
+  b.show({ left: 1, policies: [locked, ...council.policies.slice(1)] });
+  assert.equal(b.session(), '1 decision left');
+  assert.ok(b.says(0).includes('Once you are a town'));
+  const cards = b.t.document.getElementById('council-panel').querySelectorAll('article');
+  assert.deepEqual(
+    [...cards].map((c) => c.classList.contains('locked')),
+    [true, false, false],
+  );
 });
 
 test('the board sends a decision and counts what is left', async () => {

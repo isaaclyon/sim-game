@@ -20,6 +20,7 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ### Changed
 
+- **Council board:** What is left to decide stands at the top, each card reads from today's figures to choices to effects, and the board always fits the screen.
 - **Trees:** Only tree-lined streets and planted beds have rows of trees now. Ordinary streets have a stray one here and there, and gardens grow their own.
 - **Opening a town:** Towns by the sea open about five times as fast, and a sign covers the page until the town is drawn.
 - **Views:** Twelve views replace the two lists. One shows at a time, each with a key that explains its colours.

@@ -1,8 +1,53 @@
-/* The council board: a card per policy, with a white sign for its symbol. */
-.council {
+/* The council board: a card per policy, with a white sign for its symbol. The title and tabs stay
+   while the cards scroll, clear of the line inside the sign's edge. */
+.panel.council {
+  display: flex;
+  flex-direction: column;
   width: 540px;
   max-width: calc(100vw - 40px);
   box-sizing: border-box;
+  overflow: hidden;
+  padding-bottom: 8px;
+}
+.council-head {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.council-head h2 {
+  grid-row: span 2;
+  margin: 0;
+  font-size: 24px;
+}
+.panel .council-head p {
+  margin: 0;
+  line-height: 1.25;
+  text-align: right;
+}
+.panel .council-left {
+  font-size: 17px;
+  font-weight: 800;
+}
+.panel .council-next {
+  font-size: 14px;
+  color: var(--soft);
+}
+.council-body {
+  min-height: 0;
+  overflow-y: auto;
+  /* Room for the ring around a button, and a fade where there is more. */
+  margin: 8px -16px 0;
+  padding: 12px 16px 18px;
+  scroll-padding: 18px;
+  scrollbar-color: var(--white) transparent;
+  mask-image: linear-gradient(transparent, #000 12px calc(100% - 18px), transparent);
+}
+/* Takes back the first card's margin, whichever card that is: a locked one goes last. */
+.council-town,
+.council-districts > div:not(:empty) {
+  display: flex;
+  flex-direction: column;
+  margin-top: -16px;
 }
 .council-count {
   position: absolute;
@@ -28,12 +73,14 @@
   grid-template-columns: 44px 1fr auto;
   align-items: center;
   column-gap: 12px;
-  margin-top: 13px;
-  padding-top: 13px;
+  margin-top: 16px;
+  padding-top: 16px;
   border-top: 2px solid var(--lit);
 }
 .policy-icon {
   display: grid;
+  grid-row: span 2;
+  align-self: start;
   place-items: center;
   width: 44px;
   height: 44px;
@@ -48,13 +95,17 @@
 .policy h3 {
   margin: 0;
   font-size: 18px;
+  line-height: 1.2;
 }
 .policy-status {
   font-size: 14px;
   font-weight: 600;
   color: var(--soft);
 }
-.policy > :nth-child(n + 4) {
+.policy > .policy-facts {
+  grid-column: 2 / -1;
+}
+.policy > :nth-child(n + 5) {
   grid-column: 1 / -1;
 }
 .policy-choices {
@@ -79,10 +130,7 @@
   color: var(--paint);
 }
 .council-tabs {
-  margin-bottom: 4px;
-}
-.council-tabs + div .policy:first-child {
-  border-top: none;
+  margin-top: 14px;
 }
 .district-draw {
   margin-top: 16px;
@@ -98,7 +146,7 @@
 }
 /* How it stands, while another choice is looked at. */
 .policy-choices button.now[aria-pressed="false"]::after {
-  content: " · now";
+  content: "(now)";
   color: var(--soft);
 }
 .policy-says {
@@ -106,21 +154,31 @@
 }
 .panel .policy-says p {
   margin: 2px 0 0;
+  padding-left: 0.95em;
+  text-indent: -0.95em;
 }
 .panel .policy-facts {
-  margin-top: 7px;
+  margin: 0;
+  line-height: 1.3;
   font-size: 14px;
   color: var(--soft);
 }
 .panel .council-districts > .policy-facts {
-  margin-top: 14px;
+  margin-top: 4px;
   font-size: 16px;
 }
 .panel .policy-refusal {
   margin-top: 9px;
   font-weight: 800;
 }
-.policy.locked .policy-choices,
-.policy.locked .policy-says {
-  opacity: 0.55;
+/* What cannot be decided yet is one line, after what can. */
+.policy.locked {
+  order: 1;
+}
+.policy.locked .policy-icon {
+  grid-row: auto;
+  opacity: 0.6;
+}
+.policy.locked > :nth-child(n + 4) {
+  display: none;
 }

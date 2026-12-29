@@ -95,17 +95,19 @@ const POLICIES: Words[] = [
   },
 ];
 
-/** How the session stands, under the board's title. */
-function sessionText(c: Council): string {
-  const next = `The next session opens on day ${c.nextDay}.`;
-  if (c.left === 0) return `Nothing left to decide. ${next}`;
-  return `${c.left} ${c.left === 1 ? 'decision' : 'decisions'} left to make. ${next}`;
+/** What this session has left, beside the board's title. */
+function leftText(c: Council): string {
+  if (c.left === 0) return 'No decisions left';
+  return `${c.left} ${c.left === 1 ? 'decision' : 'decisions'} left`;
 }
 
 export class CouncilBoard {
   private council: Council | null = null;
   private readonly count: HTMLElement;
-  private readonly session = h('p', { class: 'advice' });
+  private readonly left = h('p', { class: 'council-left' });
+  private readonly next = h('p', { class: 'council-next' });
+  /** Scrolls under the title and tabs, which stay. */
+  private readonly body: HTMLElement;
   private readonly cards: PolicyCard[];
   private readonly districts: DistrictCards;
   /** Which half of the board shows: what holds for the whole town, or its districts. */
@@ -133,7 +135,7 @@ export class CouncilBoard {
       popovers.close();
       actions.districts.start();
     });
-    const town = h('div', {}, ...this.cards.map((c) => c.el));
+    const town = h('div', { class: 'council-town' }, ...this.cards.map((c) => c.el));
     this.tabs = [
       { name: 'Whole town', page: town },
       { name: 'Districts', page: this.districts.el },
@@ -143,6 +145,7 @@ export class CouncilBoard {
       return { button: tab, page };
     });
     this.showOnMap = (on) => actions.districts.showFor(on);
+    this.body = h('div', { class: 'council-body' }, ...this.tabs.map((t) => t.page));
     const board = h(
       'section',
       {
@@ -151,14 +154,13 @@ export class CouncilBoard {
         'aria-label': 'Council',
         hidden: true,
       },
-      h('h2', {}, 'Council'),
-      this.session,
+      h('div', { class: 'council-head' }, h('h2', {}, 'Council'), this.left, this.next),
       h(
         'div',
         { class: 'policy-choices council-tabs', role: 'group', 'aria-label': 'What to decide on' },
         ...this.tabs.map((t) => t.button),
       ),
-      ...this.tabs.map((t) => t.page),
+      this.body,
     );
     document.body.append(board);
     popovers.bind(button, board);
@@ -173,6 +175,7 @@ export class CouncilBoard {
       press(button, i === tab);
       page.hidden = i !== tab;
     });
+    this.body.scrollTop = 0;
     this.showOnMap(tab === 1);
   }
 
@@ -193,7 +196,8 @@ export class CouncilBoard {
     if (!c) return;
     put(this.count, String(c.left));
     if (this.count.hidden !== (c.left === 0)) this.count.hidden = c.left === 0;
-    put(this.session, sessionText(c));
+    put(this.left, leftText(c));
+    put(this.next, `Next session on day ${c.nextDay}`);
     this.cards.forEach((card, code) => {
       card.draw(c, c.policies[code], POLICIES[code].facts(c));
     });

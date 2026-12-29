@@ -37,6 +37,7 @@ test('a panel that grows while open keeps its margin to the window edge', async 
   natural = 390;
   for (const run of resized) run();
   assert.equal(panel.style.left, '870px', '20 px from the edge');
+  assert.equal(panel.style.maxHeight, '672px', 'no taller than the room over its button');
   popovers.close();
   assert.equal(resized.length, 0);
 });
