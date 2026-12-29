@@ -314,6 +314,7 @@ export interface CityStatus {
 }
 
 export type FromWorker =
+  | { type: 'editSound'; cue: 'tap' | 'build' | 'remove' | 'brush' }
   | CityStatus
   /** The current city's opaque save bytes, or null with a readable error. */
   | { type: 'cityFile'; bytes: Uint8Array | null; error: string | null }

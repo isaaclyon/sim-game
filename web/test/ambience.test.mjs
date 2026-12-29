@@ -100,3 +100,7 @@ test('daylight fades in at dawn and out at dusk', () => {
   assert.ok(h(20) > 0 && h(20) < 1);
   assert.equal(h(22), 0);
 });
+
+test('bicycles do not play engine sounds', () => {
+  assert.equal(ambientMix(agents([0, 0, 1, 5]), none, at(0, 0), NOON).traffic, 0);
+});

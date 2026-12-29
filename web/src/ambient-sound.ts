@@ -1,9 +1,4 @@
-// Quiet, short engine pass-bys and birds, synthesised with Web Audio. No continuous noise loops
-// or sound generated just because buildings exist. `ambience.ts` decides what is audible.
-//
-// Browsers only allow audio after a click or key press, so the audio graph is built on the first
-// one. Sound pauses while the tab is hidden, and the on/off choice is remembered.
-
+// Short, local recordings. Only successful edits get a cue from the worker.
 import { type AmbientMix, ambientMix, buildingCentres, type Listener } from './ambience';
 
 /** Seconds between mix updates; the volume ramps hide the steps. */
@@ -13,8 +8,8 @@ const RAMP = 0.6;
 /** Overall volume and each layer's volume at full mix. */
 const MASTER = 0.35;
 const LAYER = { traffic: 0.45, birds: 0.2 };
-/** Average seconds between bird calls at full birdsong. */
-const BIRD_GAP = 1.2;
+const levels = { tap: 0.3, build: 0.8, brush: 0.34, remove: 0.44, bird: 0.8, car: 0.85 };
+type Clip = keyof typeof levels;
 const STORAGE_KEY = 'sound';
 
 interface Button {
@@ -26,6 +21,7 @@ interface Button {
 interface Graph {
   ctx: AudioContext;
   master: GainNode;
+  clips: Partial<Record<Clip, AudioBuffer>>;
   layers: Record<keyof AmbientMix, GainNode>;
 }
 
@@ -35,6 +31,7 @@ export class AmbientSound {
   private buildings: Float32Array = new Float32Array();
   private mixedAt = Number.NEGATIVE_INFINITY;
   private mix: AmbientMix = { traffic: 0, birds: 0 };
+  private lastTap = -Infinity;
   private nextPass = 0;
   /** Audio-clock time of the next bird call. */
   private nextCall = 0;
@@ -49,7 +46,26 @@ export class AmbientSound {
     const start = () => this.start();
     addEventListener('pointerdown', start);
     addEventListener('keydown', start);
+    document.addEventListener(
+      'click',
+      (event) => {
+        const target = event.target;
+        if (!(target instanceof Element)) return;
+        const control = target.closest('button:enabled');
+        if (control && control.id !== 'sound') this.play('tap');
+      },
+      true,
+    );
     document.addEventListener('visibilitychange', () => this.applyPower());
+  }
+
+  play(cue: Exclude<Clip, 'bird' | 'car'>) {
+    const g = this.graph;
+    if (!this.on || g?.ctx.state !== 'running' || document.hidden) return;
+    const now = g.ctx.currentTime;
+    // A button and its worker acknowledgement can both request a tap.
+    if (cue === 'tap' && now - this.lastTap < 0.09) return;
+    if (sample(g, cue, g.master, now, 0) && cue === 'tap') this.lastTap = now;
   }
 
   /** Turns sound on or off, and remembers the choice. */
@@ -115,7 +131,8 @@ export class AmbientSound {
     }
     this.nextPass = Math.max(this.nextPass, now);
     if (this.nextPass < now + 0.3) {
-      trafficPass(g.ctx, g.layers.traffic, this.nextPass);
+      const side = Math.random() < 0.5 ? -0.55 : 0.55;
+      if (!sample(g, 'car', g.layers.traffic, this.nextPass, side)) return;
       this.nextPass += (1.5 + Math.random() * 1.5) / Math.sqrt(this.mix.traffic);
     }
   }
@@ -128,9 +145,9 @@ export class AmbientSound {
       return;
     }
     this.nextCall = Math.max(this.nextCall, now);
-    while (this.nextCall < now + 0.3) {
-      birdCall(g.ctx, g.layers.birds, this.nextCall);
-      this.nextCall += (-Math.log(1 - Math.random()) * BIRD_GAP) / this.mix.birds;
+    if (this.nextCall < now + 0.3) {
+      if (!sample(g, 'bird', g.layers.birds, this.nextCall, Math.random() * 1.4 - 0.7)) return;
+      this.nextCall += (5 + Math.random() * 8) / Math.sqrt(this.mix.birds);
     }
   }
 }
@@ -145,61 +162,39 @@ function buildGraph(ctx: AudioContext): Graph {
     gain.connect(master);
     return gain;
   };
-  return { ctx, master, layers: { traffic: layer(), birds: layer() } };
+  const clips: Graph['clips'] = {};
+  for (const name of Object.keys(levels) as Clip[]) {
+    fetch(`./sound/${name}.wav`)
+      .then((response) => response.arrayBuffer())
+      .then((data) => ctx.decodeAudioData(data))
+      .then((buffer) => {
+        clips[name] = buffer;
+      })
+      .catch(() => console.warn(`Could not load sound: ${name}`));
+  }
+  return { ctx, master, clips, layers: { traffic: layer(), birds: layer() } };
 }
 
-/** A soft engine fundamental and overtone, with a short pass-by envelope instead of hiss. */
-function trafficPass(ctx: AudioContext, out: AudioNode, at: number) {
-  const duration = 2.4 + Math.random() * 0.6;
-  const base = 58 + Math.random() * 34;
-  const direction = Math.random() < 0.5 ? -1 : 1;
-  const pan = new StereoPannerNode(ctx, { pan: direction * 0.45 });
-  pan.pan.setValueAtTime(direction * 0.45, at);
-  pan.pan.linearRampToValueAtTime(-direction * 0.45, at + duration);
-  const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 280, Q: 0.5 });
-  const env = new GainNode(ctx, { gain: 0 });
-  env.gain.setValueAtTime(0, at);
-  env.gain.linearRampToValueAtTime(0.12, at + 0.4);
-  env.gain.linearRampToValueAtTime(0.07, at + duration * 0.55);
-  env.gain.linearRampToValueAtTime(0, at + duration);
-  env.connect(filter).connect(pan).connect(out);
-  const engine = new OscillatorNode(ctx, { type: 'triangle', frequency: base });
-  const overtone = new OscillatorNode(ctx, { type: 'sine', frequency: base * 2 });
-  const blend = new GainNode(ctx, { gain: 0.16 });
-  engine.connect(env);
-  overtone.connect(blend).connect(env);
-  for (const [osc, pitch] of [
-    [engine, base],
-    [overtone, base * 2],
-  ] as const) {
-    osc.frequency.setValueAtTime(pitch * 1.06, at);
-    osc.frequency.linearRampToValueAtTime(pitch * 0.88, at + duration);
-    osc.start(at);
-    osc.stop(at + duration + 0.02);
+// Never queue clicks during loading. Ambient layers can try again on the next frame.
+function sample(g: Graph, name: Clip, out: AudioNode, at: number, side: number) {
+  const buffer = g.clips[name];
+  if (!buffer) return false;
+  const source = g.ctx.createBufferSource();
+  source.buffer = buffer;
+  const rate = 0.92 + Math.random() * 0.16;
+  source.playbackRate.value = rate;
+  const volume = new GainNode(g.ctx, { gain: levels[name] });
+  const pan = new StereoPannerNode(g.ctx, { pan: side });
+  if (name === 'car') {
+    pan.pan.setValueAtTime(side, at);
+    pan.pan.linearRampToValueAtTime(-side, at + buffer.duration / rate);
   }
-  overtone.onended = () => {
-    for (const node of [engine, overtone, blend, env, filter, pan]) node.disconnect();
+  source.connect(volume).connect(pan).connect(out);
+  source.onended = () => {
+    source.disconnect();
+    volume.disconnect();
+    pan.disconnect();
   };
-}
-
-/** A few quick rising or falling chirps at `at`, panned somewhere left or right. */
-function birdCall(ctx: AudioContext, out: AudioNode, at: number) {
-  const pan = new StereoPannerNode(ctx, { pan: Math.random() * 1.6 - 0.8 });
-  pan.connect(out);
-  const base = 2500 + Math.random() * 2000;
-  const sweep = (Math.random() < 0.5 ? 1 : -1) * (400 + Math.random() * 900);
-  const chirps = 2 + Math.floor(Math.random() * 4);
-  for (let i = 0; i < chirps; i++) {
-    const t = at + i * 0.11;
-    const osc = new OscillatorNode(ctx, { frequency: base });
-    osc.frequency.setValueAtTime(base, t);
-    osc.frequency.linearRampToValueAtTime(base + sweep, t + 0.08);
-    const env = new GainNode(ctx, { gain: 0 });
-    env.gain.setValueAtTime(0, t);
-    env.gain.linearRampToValueAtTime(0.6, t + 0.01);
-    env.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    osc.connect(env).connect(pan);
-    osc.start(t);
-    osc.stop(t + 0.1);
-  }
+  source.start(at);
+  return true;
 }

@@ -135,7 +135,9 @@ The point where the toy starts to look like a place.
 - Lighting and shadows, and a day/night cycle that follows the sim clock (lit windows, headlights).
 - Varied vehicles (cars, vans, trucks), and detailed pedestrian figures in place of the M2
   placeholders.
-- Ambient sound (implemented): soft engine pass-bys near moving cars and daytime birds.
+- Sound (implemented): buttons tap, construction lands with a wooden knock, zoning brushes
+  across paper and bulldozing crunches. Six short WAVs generated with OpenAI Sound, trimmed and
+  mixed locally, include passing engines near moving vehicles and birds on open land by day.
   No continuous traffic or building-noise loops. Sparse traffic stays quiet, stopped/hidden
   cars are silent, and zooming out only reduces volume rather than collecting more sources.
 - Juice (implemented): new buildings take 9.6 seconds to build: scaffolding (steel
