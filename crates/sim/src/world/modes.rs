@@ -48,7 +48,9 @@ impl World {
         self.note_priced_out(c, false);
         if at_home {
             // A school run is always by car: the children could not walk it.
-            let by_car = self.buildings.zone[to as usize] != Zone::PublicSpace;
+            // Nor does anyone drive to a public space, but for a beach (ADR 0101).
+            let by_car = self.buildings.zone[to as usize] != Zone::PublicSpace
+                || self.park_kind(to) == Some(super::ParkKind::Beach);
             self.citizens.car_out[i] = self.citizens.owns_car[i]
                 && by_car
                 && (self.citizens.activity[i] == Activity::SchoolRun

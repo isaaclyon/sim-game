@@ -1,6 +1,6 @@
 // Schools, crosswalks and public spaces share the roadside placement tool (ADRs 0055, 0082).
 import type { Spot } from './power-tools';
-import type { FromWorker, Prices, ToWorker } from './protocol';
+import { type FromWorker, ParkKind, type Prices, type ToWorker } from './protocol.ts';
 import type { Tool } from './ui/catalog';
 import type { HintLine } from './ui/hint-line';
 import { shortText } from './ui/hints';
@@ -163,7 +163,14 @@ export class SchoolTools {
         reason ? '' : 'Click a road between junctions. People press the button to cross.',
       );
     if (this.tool.kind === 'park')
-      return this.help.say(reason, reason ? '' : 'Click beside a road. Clears buildings.');
+      return this.help.say(
+        reason,
+        reason
+          ? ''
+          : this.tool.park === ParkKind.Beach
+            ? 'Click by the sea, near a road.'
+            : 'Click beside a road. Clears buildings.',
+      );
     const short = shortText(
       NAMES[this.tool.school],
       this.prices?.schools[this.tool.school],

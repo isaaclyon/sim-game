@@ -184,7 +184,7 @@ fn empty_map_logs_start_without_roads_and_round_trip() {
     assert_eq!(
         error(head),
         "line 3: expected `map`, `river`, `wide-river`, `delta`, `confluence`, `river-bend`, \
-         `hills` or `grid`, found `mesh`"
+         `hills`, `coast`, `bay`, `hilly-coast`, `peninsula` or `grid`, found `mesh`"
     );
 }
 

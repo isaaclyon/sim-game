@@ -52,7 +52,11 @@ export const PARK_ITEMS = [
   } satisfies Item,
 ];
 export function parkCard(
-  { park: k = ParkKind.Pocket, visitors: here = 0, warm }: Pick<Building, 'park' | 'visitors' | 'warm'>,
+  {
+    park: k = ParkKind.Pocket,
+    visitors: here = 0,
+    warm,
+  }: Pick<Building, 'park' | 'visitors' | 'warm'>,
   prices: Prices,
 ): Card {
   const { upkeep, open, close, visitors } = prices.parks[k];
@@ -68,7 +72,9 @@ export function parkCard(
     facts: [
       ...(warm === undefined
         ? []
-        : [['Today', warm ? 'Warm, a day for the beach' : 'Too cool for most'] as [string, string]]),
+        : [
+            ['Today', warm ? 'Warm, a day for the beach' : 'Too cool for most'] as [string, string],
+          ]),
       ['Hours', `${open}:00 – ${close}:00`],
       ['Here now', `${here} of ${visitors} people`],
       ['Upkeep', `$${upkeep} an hour`],

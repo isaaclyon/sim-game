@@ -108,7 +108,9 @@ export function readBuilding(s: Sim, id: number): Building | null {
     closing: v.closing,
     powered: v.powered,
     watered: v.watered,
-    ...(v.park === undefined ? {} : { park: v.park as Building['park'] }),
+    ...(v.park === undefined
+      ? {}
+      : { park: v.park as Building['park'], visitors: v.visitors, warm: v.warm }),
     seats: v.seats ?? null,
     pupils: v.pupils ?? null,
     taxCents: v.tax_cents,

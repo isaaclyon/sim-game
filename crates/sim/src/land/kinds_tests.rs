@@ -179,34 +179,6 @@ fn only_coasts_have_a_sea() {
     }
 }
 
-#[test]
-#[ignore = "a picture of each coast"]
-fn show_coasts() {
-    for kind in COASTS {
-        for seed in 0..2 {
-            let land = Land::new(kind, seed, MAP);
-            println!("{kind:?} {seed}");
-            for j in (0..40).rev() {
-                let line: String = (0..80)
-                    .map(|i| {
-                        let p = (
-                            MAP[0] + 50.0 + i as f32 * 100.0,
-                            MAP[1] + 100.0 + j as f32 * 200.0,
-                        );
-                        match land.height_cm(p.0.into(), p.1.into()) as i32 {
-                            ..-560 => '~',
-                            ..-240 => '=',
-                            _ if i == 40 && j == 20 => 'X',
-                            h => char::from(b".123456789"[(h.max(0) / 1000) as usize % 10]),
-                        }
-                    })
-                    .collect();
-                println!("{line}");
-            }
-        }
-    }
-}
-
 /// A map smaller than the game's still gets land, whatever the promises are worth there.
 #[test]
 fn small_maps_do_not_fail() {

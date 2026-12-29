@@ -114,6 +114,6 @@ test('the sign by the cursor prices the bridge, or says why there cannot be one'
     cost: null,
     land: { refusal: LandRefusal.End, cost: 0, bridges: new Float32Array() },
   });
-  assert.match(sign.textContent, /cannot end over the river/);
+  assert.match(sign.textContent, /cannot end over the water/);
   assert.equal(sign.classList.contains('refused'), true);
 });

@@ -181,6 +181,52 @@ fn the_beach_fills_on_warm_days() {
     );
 }
 
+/// Homes a kilometre inland: those with a car take it to the beach and park it.
+#[test]
+fn people_drive_to_a_beach_too_far_to_walk() {
+    let (mut w, at) = seafront(62.0);
+    street(
+        &mut w,
+        from_shore(at, 62.0, 0.0),
+        from_shore(at, 1200.0, 0.0),
+    );
+    for back in [1000.0, 1100.0, 1200.0] {
+        let ends = [-160.0, 160.0].map(|s| from_shore(at, back, s));
+        street(&mut w, ends[0], ends[1]);
+    }
+    for side in [-160.0, 160.0] {
+        let ends = [1000.0, 1200.0].map(|b| from_shore(at, b, side));
+        street(&mut w, ends[0], ends[1]);
+    }
+    for (back, side) in [(1050.0, -80.0), (1050.0, 80.0), (1150.0, 80.0)] {
+        let (x, y) = from_shore(at, back, side);
+        let zone = Zone::Townhouse;
+        assert!(w.apply(Command::FillBlock { x, y, zone }));
+    }
+    assert!(w.apply(Command::SetFires { on: false }));
+    assert!(w.apply(beach(from_shore(at, 10.0, 0.0))));
+    let sand = w.parks.building[0];
+    let (mut drove, mut parked) = (0, 0);
+    let mut there = Vec::new();
+    for _ in 0..120_000 {
+        w.tick();
+        let c = &w.citizens;
+        there.resize(c.active.len(), false);
+        for (i, was) in there.iter_mut().enumerate() {
+            let now = c.active[i] && c.location[i] == sand && c.destination[i].is_none();
+            if now && !*was && c.car_out[i] {
+                drove += 1;
+                parked += usize::from(w.parking.parked_at[i].is_some());
+            }
+            *was = now;
+        }
+    }
+    assert!(
+        drove > 5 && parked == drove,
+        "{drove} drove, {parked} parked"
+    );
+}
+
 /// The session on the coast in `replays/` lays its beach.
 #[test]
 fn the_recorded_beach_stands() {

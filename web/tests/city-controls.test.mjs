@@ -87,7 +87,7 @@ test('a new town is chosen by its map and starts only from its own button', asyn
   button.onclick();
   assert.equal(t.messages.length, before + 1, 'only the map used up is asked for again');
   assert.deepEqual(pressed(), [3]);
-  cards[6].onclick();
+  cards[10].onclick();
   assert.equal(t.elements['another-map'].disabled, true);
   t.elements['new-town-start'].onclick();
   assert.equal(t.messages.at(-1).map, 0);

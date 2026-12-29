@@ -3,6 +3,7 @@ import test from 'node:test';
 import * as THREE from 'three';
 import { ParkLayer } from '../src/park-layer.ts';
 import { ParkKind } from '../src/protocol.ts';
+import { parkCard } from '../src/ui/park-items.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
@@ -38,6 +39,12 @@ test('public space prices, preview, stable picking, inspection and removal', asy
   await w.send({ type: 'inspectBuilding', building: ids[0], selection: 3 });
   const { building } = last(w, 'building');
   assert.equal(building.park, kind);
+  assert.equal(building.visitors, 0);
+  assert.equal(building.warm, undefined, 'only a beach has its days');
+  const beach = { park: ParkKind.Beach, visitors: 7, warm: true };
+  const facts = Object.fromEntries(parkCard(beach, prices).facts);
+  assert.equal(facts['Here now'], '7 of 120 people');
+  assert.match(facts.Today, /Warm/);
   assert.equal(building.zone, 12);
   assert.equal(building.ground.length, 8);
   await w.send({ type: 'deleteRoad', x: parks[1], y: parks[2] });
@@ -56,5 +63,5 @@ test('public space prices, preview, stable picking, inspection and removal', asy
   const ask = last(t, 'previewPark');
   assert.equal(ask.kind, kind);
   t.reply({ type: 'parkPreview', revision: ask.revision, reason: 3, outline: preview.outline });
-  assert.match(t.elements['build-hint'].textContent, /river/);
+  assert.match(t.elements['build-hint'].textContent, /in the water/);
 });
