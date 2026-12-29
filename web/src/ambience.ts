@@ -21,6 +21,7 @@ export interface Listener {
   x: number;
   y: number;
   distance: number;
+  river?: Pick<import('./scenery/river').River, 'distance' | 'seaAt'> | null;
 }
 
 /** Buildings as `[x, y, height]` per building: footprint centre and height in metres. */
@@ -44,6 +45,8 @@ export function buildingCentres(data: Float32Array): Float32Array {
 const HEARING_RADIUS = 120;
 /** Camera distance at which sound drops to half; there is no minimum-volume floor. */
 const HALF_DISTANCE = 180;
+export const proximity = (at: Listener) =>
+  1 / (1 + (Math.max(at.distance, 0) / HALF_DISTANCE) ** 2);
 /** Weighted moving-car count that brings traffic to about two thirds of full volume. */
 const TRAFFIC_FULL = 24;
 const OPEN_FULL = 25;
@@ -70,7 +73,7 @@ export function ambientMix(
   at: Listener,
   secondOfDay: number,
 ): AmbientMix {
-  const near = 1 / (1 + (Math.max(at.distance, 0) / HALF_DISTANCE) ** 2);
+  const near = proximity(at);
   const weight = (x: number, y: number) => {
     const d = Math.hypot(x - at.x, y - at.y);
     return d < HEARING_RADIUS ? (1 - d / HEARING_RADIUS) ** 2 : 0;

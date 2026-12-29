@@ -319,7 +319,8 @@ export class Renderer {
   /** Where ambient sound is heard: the sim point the camera looks at, and its distance. */
   listener(): Listener {
     this.scene.worldToLocal(this.controls.getTarget(this.look, false));
-    return { x: this.look.x, y: this.look.z, distance: this.controls.distance };
+    const { x, z: y } = this.look;
+    return { x, y, distance: this.controls.distance, river: this.power.river };
   }
 
   /** Point on the ground in scene-local (sim x, y as x, z), or null for sky and distant hills. */

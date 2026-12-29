@@ -148,6 +148,7 @@ function drawMenu() {
 
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
+  sound.receive(msg);
   if (msg.type === 'editSound') return sound.play(msg.cue);
   if (msg.type === 'fire') {
     topBar.setFires(msg.fires);
@@ -251,7 +252,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.setBuildings(msg, buildingsSeen);
     if (msg.paintOnly) return;
     buildingsSeen = true;
-    sound.setBuildings(msg.data);
+    sound.setBuildings(msg.data, msg.ids);
     zoning.cityChanged();
     roads.buildingsChanged();
     undoRedo.buildingsChanged();
@@ -483,7 +484,7 @@ function frame() {
   inspector.update(seconds);
   // A camera move slides the ground under a still cursor; ask again what the cursor is over.
   if (renderer.render() && pointer) hover(pointer);
-  sound.update(now / 1000, curr, renderer.lighting.secondOfDay, renderer.listener());
+  sound.update(now / 1000, curr, renderer.lighting.secondOfDay, renderer.listener(), speed > 0);
   topBar.draw(stats, Date.now());
   guide.draw(stats, tools.active);
   // The welcome sign leaves room for one more.

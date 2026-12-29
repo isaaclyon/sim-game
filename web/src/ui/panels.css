@@ -426,3 +426,23 @@
 .readout .change small {
   margin-top: 5px;
 }
+
+.sound-mix {
+  margin-top: 12px;
+  font-weight: 700;
+}
+.sound-mix summary {
+  cursor: pointer;
+}
+.sound-mix label {
+  display: grid;
+  grid-template-columns: 105px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.sound-mix input {
+  min-width: 0;
+  accent-color: var(--white);
+  cursor: pointer;
+}

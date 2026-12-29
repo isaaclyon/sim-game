@@ -90,6 +90,7 @@ async function audio(firstGesture) {
   math.random = () => 0.5;
   const document = {
     visibilityState: 'visible',
+    getElementById: () => null,
     addEventListener: (name, fn) => events.set(name, fn),
   };
   const context = createContext({
@@ -141,6 +142,7 @@ async function audio(firstGesture) {
 const cars = (n, ratio = 1) =>
   new Float32Array(Array.from({ length: n }, (_, i) => [i, 0, 0, ratio, 0]).flat());
 const samples = (ctx) => ctx.nodes.filter((node) => node.kind === 'buffer');
+const engines = (ctx) => samples(ctx).filter((node) => node.buffer.url.endsWith('car.wav'));
 
 test('a town with buildings but no drivers has no ongoing traffic or static loop', async () => {
   const t = await audio();
@@ -162,29 +164,27 @@ test('a town with buildings but no drivers has no ongoing traffic or static loop
   t.sound.setBuildings(new Float32Array(buildings.flat()));
   for (let second = 0; second < 10; second++) t.update(second, cars(0));
   for (let second = 10; second < 20; second++) t.update(second, cars(0), 3000, 12 * 3600);
-  assert.equal(samples(t.ctx).length, 0, 'no engine voices without drivers');
+  assert.equal(engines(t.ctx).length, 0, 'no engine voices without drivers');
 });
 
 test('moving cars get brief engine voices that stop and release their audio nodes', async () => {
   const t = await audio();
   t.update(0, cars(20));
-  const voices = samples(t.ctx);
+  const voices = engines(t.ctx);
   assert.ok(voices.length > 0, 'nearby moving traffic schedules a passing engine');
   for (const voice of voices) {
     assert.equal(voice.buffer.url, './sound/car.wav');
     assert.ok(!voice.loop);
   }
-  for (const voice of voices) voice.onended?.();
-  const transient = t.ctx.nodes.filter(
-    (node) => node.started || node.kind === 'pan' || node.kind === 'filter',
-  );
+  for (const voice of samples(t.ctx)) voice.onended?.();
+  const transient = t.ctx.nodes.filter((node) => node.kind === 'buffer' || node.kind === 'pan');
   assert.ok(
     transient.every((node) => node.disconnected),
     'finished voices release their connections',
   );
   const count = voices.length;
   for (let second = 1; second < 10; second++) t.update(second, cars(20, 0));
-  assert.equal(samples(t.ctx).length, count, 'stopped traffic schedules no more pass-bys');
+  assert.equal(engines(t.ctx).length, count, 'stopped traffic schedules no more pass-bys');
 });
 
 test('muting and hiding the tab suspend sound without queuing traffic bursts', async () => {
@@ -192,16 +192,16 @@ test('muting and hiding the tab suspend sound without queuing traffic bursts', a
   t.sound.toggle();
   t.update(1, cars(30));
   assert.equal(t.ctx.state, 'suspended');
-  assert.equal(samples(t.ctx).length, 0);
+  assert.equal(engines(t.ctx).length, 0);
   t.sound.toggle();
   t.update(20, cars(30));
-  assert.ok(samples(t.ctx).length === 1, 'resuming schedules only one engine, not missed events');
-  const count = samples(t.ctx).length;
+  assert.ok(engines(t.ctx).length === 1, 'resuming schedules only one engine, not missed events');
+  const count = engines(t.ctx).length;
   t.document.visibilityState = 'hidden';
   t.events.get('visibilitychange')();
   t.update(21, cars(30));
   assert.equal(t.ctx.state, 'suspended');
-  assert.equal(samples(t.ctx).length, count);
+  assert.equal(engines(t.ctx).length, count);
 });
 
 test('each interaction plays its own sample and respects mute', async () => {
@@ -222,7 +222,7 @@ test('open land gets spaced daytime calls and no night calls', async () => {
   t.update(30, cars(0));
   assert.deepEqual(
     samples(t.ctx).map((node) => node.buffer.url),
-    ['./sound/bird.wav'],
+    ['./sound/bird.wav', './sound/night.wav'],
   );
 });
 
@@ -248,4 +248,62 @@ test('enabling audio confirms it and the next gesture resumes an interrupted con
   ctx.state = 'suspended';
   events.get('pointerdown')();
   assert.equal(ctx.state, 'running');
+});
+
+test('the shore blends into a river and is quiet inland', async () => {
+  const { sound, ctx } = await audio();
+  const river = { distance: (x) => x, seaAt: (_, y) => y };
+  const visit = (s, x, y) => {
+    ctx.currentTime = s;
+    sound.update(s, undefined, 43200, { x, y, distance: 45, river });
+  };
+  visit(0, 0, 1);
+  visit(1, 0, 0);
+  visit(2, 400, 0);
+  assert.deepEqual(
+    samples(ctx).map((node) => node.buffer.url),
+    ['./sound/surf.wav', './sound/bird.wav', './sound/stream.wav'],
+  );
+  for (const name of ['surf', 'stream'])
+    assert.equal(sound.graph.scene[name].gain.calls.at(-1)[0], 0);
+});
+
+test('a loaded town is quiet until it grows, parks need visitors, and each zone has a sound', async () => {
+  const { sound, ctx, update } = await audio();
+  const buildings = (zones) =>
+    sound.setBuildings(
+      new Float32Array(zones.flatMap((z) => [z, 5, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3])),
+      new Uint32Array(zones.map((_, i) => i)),
+    );
+  const heard = () => samples(ctx).map((n) => n.buffer.url.split('/').pop());
+  buildings([1, 3, 6, 12]);
+  update(0, cars(0), 45, 43200);
+  assert.deepEqual(heard(), ['homes.wav', 'shops.wav', 'works.wav', 'bird.wav']);
+  sound.receive({ type: 'visitors', people: new Uint32Array([3, 42, 19, 1]) });
+  buildings([1, 3, 6, 12, 2]);
+  update(1, cars(0), 45, 43200);
+  assert.deepEqual(heard().slice(-2), ['park.wav', 'hammer.wav']);
+  sound.receive({ type: 'cityReset' });
+  buildings([1, 3, 6, 12, 2, 1]);
+  update(20, cars(0), 45, 43200);
+  assert.equal(heard().filter((name) => name === 'hammer.wav').length, 1);
+  assert.equal(heard().filter((name) => name === 'park.wav').length, 1);
+});
+
+test('a bus must come to a halt near a stop and nearby moving vehicles get distinct cues', async () => {
+  const { sound, ctx, update } = await audio();
+  sound.receive({ type: 'transit', stops: new Float32Array([2, 0, 1, 0, 1]) });
+  const traffic = (ratio, x = 0) =>
+    new Float32Array([x, 0, 0, ratio, 4, 0, 0, 0, 1, 5, 0, 2, 0, 1, 2, ...cars(10, 0.05)]);
+  update(0, traffic(0));
+  update(1, traffic(1));
+  update(2, traffic(0, 60));
+  assert.equal(
+    samples(ctx).some((n) => n.buffer.url.includes('bus')),
+    false,
+  );
+  update(3, traffic(1));
+  update(4, traffic(0));
+  for (const cue of ['bus', 'siren', 'bell', 'horn'])
+    assert.equal(samples(ctx).filter((n) => n.buffer.url === `./sound/${cue}.wav`).length, 1);
 });

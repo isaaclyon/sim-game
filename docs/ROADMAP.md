@@ -137,10 +137,11 @@ The point where the toy starts to look like a place.
 - Varied vehicles (cars, vans, trucks), and detailed pedestrian figures in place of the M2
   placeholders.
 - Sound (implemented): buttons tap, construction lands with a wooden knock, zoning brushes
-  across paper and bulldozing crunches. Six short WAVs generated with OpenAI Sound, trimmed and
-  mixed locally, include passing engines near moving vehicles and birds on open land by day.
-  No continuous traffic or building-noise loops. Sparse traffic stays quiet, stopped/hidden
-  cars are silent, and zooming out only reduces volume rather than collecting more sources.
+  across paper and bulldozing crunches. The camera hears surf and gulls, running water, crickets at night,
+  neighbourhoods by building use and parks with visitors. Nearby construction, moving fire trucks
+  and bikes, buses stopping by a stop and clusters of slow cars get occasional sounds. Only moving
+  vehicles produce engine passes. Zooming out reduces volume. Interactions, ambience and vehicles
+  have separate levels under Volume. The WAVs were generated with OpenAI Sound and mixed locally.
 - Juice (implemented): new buildings take 9.6 seconds to build: scaffolding (steel
   standards, timber decks, rails and a brace) goes up, the building climbs inside it in pale,
   unfinished materials with dark windows, then the scaffolding comes down; freshly painted zone cells flash a lighter shade and fade;

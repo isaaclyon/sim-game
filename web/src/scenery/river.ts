@@ -167,10 +167,36 @@ export class River {
     return this.seas.map((s) => this.seaOutline(s, reach));
   }
 
+  private readonly coast = new WeakMap<Bank, number[]>();
+
+  /** Blend between river and sea at the nearest stretch of bank, as drawn on the ground. */
+  seaAt(x: number, y: number): number {
+    if (!this.seas.length) return 0;
+    let best = Infinity;
+    let sea = 0;
+    for (const bank of this.banks) {
+      const weights = this.seaside(bank);
+      for (let i = 1; i < bank.length; i++) {
+        const [a, b] = bank[i - 1];
+        const dx = bank[i][0] - a;
+        const dy = bank[i][1] - b;
+        const along = ((x - a) * dx + (y - b) * dy) / (dx * dx + dy * dy || 1);
+        const t = Math.max(0, Math.min(1, along));
+        const d = (x - a - t * dx) ** 2 + (y - b - t * dy) ** 2;
+        if (d >= best) continue;
+        best = d;
+        sea = weights[i - 1] * (1 - t) + weights[i] * t;
+      }
+    }
+    return sea;
+  }
+
   /** How much of the sea's shore each point of a bank is: 1 on it, 0 on a river, and between
    * where a river comes out. */
   seaside(bank: Bank): number[] {
     if (!this.seas.length) return bank.map(() => 0);
+    const cached = this.coast.get(bank);
+    if (cached) return cached;
     const wide = bank.map((p, i) => {
       const [a, b] = [bank[Math.max(i - 1, 0)], bank[Math.min(i + 1, bank.length - 1)]];
       const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
@@ -187,10 +213,12 @@ export class River {
       return open ? 1 : 0;
     });
     const n = 6;
-    return wide.map((_, i) => {
+    const weights = wide.map((_, i) => {
       const some = wide.slice(Math.max(0, i - n), i + n + 1);
       return some.reduce<number>((sum, v) => sum + v, 0) / some.length;
     });
+    this.coast.set(bank, weights);
+    return weights;
   }
 
   private mouth(before: Bank, after: Bank): Mouth {

@@ -92,6 +92,7 @@ test('the sea goes on past the map and its coast runs on from both ends', () => 
     [1100, 350],
   ];
   const sea = new River(new Float32Array([...flat(shore), ...flat(islet)]), EDGES);
+  assert.equal(sea.seaAt(1000, 700), 1);
   assert.equal(sea.beyond(5000).length, 0, 'it is no river');
   assert.equal(sea.seasBeyond(5000).length, 1);
   for (const p of [

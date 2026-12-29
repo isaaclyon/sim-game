@@ -6,6 +6,8 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ### Added
 
+- **Town sounds** follow the camera from the riverbank to the shops. Adjust interactions, ambience and vehicles separately under Volume in the menu.
+
 - **Always daytime:** A setting in the menu keeps it light outside while the clock runs on.
 - **Six kinds of map:** Start a town on a river, a wide river, a delta, the point where two rivers meet, a river bend with islands, or flat land. Each card shows the map you will get, and Another map draws a new one.
 - **Road signs:** The whole interface is redrawn as road signs. Boards group what you can build and fold to a strip while you build, roads show their lanes, and `/` finds anything by name.

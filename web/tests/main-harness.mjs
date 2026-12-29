@@ -123,6 +123,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   // The build menu's pictures: which models it asked for, and the data URLs it got back.
   const pictures = { asked: [] };
   class AmbientSound {
+    receive() {}
     toggle() {
       sound.toggles++;
     }

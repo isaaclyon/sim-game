@@ -1,0 +1,111 @@
+// Sound follows snapshots only. Positions are in sim metres and elapsed time is audio time.
+
+import { daylight, type Listener, proximity } from './ambience';
+import type { FromWorker } from './protocol';
+
+export const places = ['surf', 'stream', 'night', 'homes', 'shops', 'works', 'park'] as const;
+export type Place = (typeof places)[number];
+export type EventSound = 'hammer' | 'bell' | 'bus' | 'horn' | 'siren';
+type Volumes<T extends string> = Record<T, number>;
+
+export class Soundscape {
+  private zones: number[] = [];
+  private lastId = -1;
+  private seen = false;
+  private growth: number[] = [];
+  private visitors = new Set<number>();
+  private stops: Float32Array = new Float32Array();
+  private movingBuses = new Set<number>();
+  private ids: Uint32Array = new Uint32Array();
+
+  receive(msg: FromWorker) {
+    if (msg.type === 'transit') this.stops = msg.stops;
+    if (msg.type === 'visitors') {
+      this.visitors.clear();
+      for (let i = 0; i < msg.people.length; i += 4) this.visitors.add(msg.people[i]);
+    }
+  }
+
+  buildings(data: Float32Array, ids: Uint32Array, centres: Float32Array, audible = true) {
+    this.zones = [];
+    const previous = this.lastId;
+    for (let i = 0; i < data.length; i += 6 + 2 * data[i + 5]) {
+      const zone = data[i];
+      const k = this.zones.length;
+      this.zones.push(zone);
+      if (audible && this.seen && ids[k] > previous && zone !== 7 && zone !== 8 && zone !== 12)
+        this.growth.push(centres[k * 3], centres[k * 3 + 1]);
+    }
+    this.seen = true;
+    this.ids = ids;
+    this.lastId = Math.max(previous, ids[ids.length - 1] ?? -1);
+  }
+
+  mix(
+    at: Listener,
+    time: number,
+    centres: Float32Array,
+    agents: Float32Array | undefined,
+    running: boolean,
+  ) {
+    const near = proximity(at);
+    const day = daylight(time);
+    const local = (x: number, y: number) =>
+      Math.max(0, 1 - Math.hypot(at.x - x, at.y - y) / 125) ** 2;
+    const distance = at.river?.distance(at.x, at.y) ?? Infinity;
+    const shore = Math.max(0, 1 - Math.abs(distance) / 155);
+    const sea = shore ? (at.river?.seaAt(at.x, at.y) ?? 0) : 0;
+    const land = Math.max(0, Math.min(1, 1 + distance / 60));
+    const levels: Volumes<Place> = {
+      surf: shore * sea,
+      stream: shore * (1 - sea),
+      night: land * (1 - day),
+      homes: 0,
+      shops: 0,
+      works: 0,
+      park: 0,
+    };
+    for (let k = 0; k < this.zones.length; k++) {
+      const w = local(centres[k * 3], centres[k * 3 + 1]);
+      if (!w) continue;
+      const z = this.zones[k];
+      if (z === 1 || z === 2 || z === 11) levels.homes += w * 0.3;
+      if (z === 3 || z === 4 || z === 9 || z === 10) levels.shops += w * 0.5;
+      if (z === 5 || z === 6) levels.works += w * 0.6;
+      if (z === 12 && this.visitors.has(this.ids[k])) levels.park += w * 1.5;
+    }
+    levels.night /= 1 + levels.shops + levels.works;
+    for (const name of ['homes', 'shops', 'works', 'park'] as const)
+      levels[name] = Math.min(1, levels[name]) * day;
+    for (const name of places) levels[name] *= near;
+
+    const events: Volumes<EventSound> = { hammer: 0, siren: 0, bus: 0, horn: 0, bell: 0 };
+    for (let i = 0; i < this.growth.length; i += 2)
+      events.hammer = Math.max(events.hammer, local(this.growth[i], this.growth[i + 1]) * near);
+    this.growth.length = 0;
+    let slow = 0;
+    const moving = new Set<number>();
+    if (agents && running)
+      for (let i = 0; i < agents.length; i += 5) {
+        const speed = agents[i + 3],
+          kind = agents[i + 4];
+        if (speed < 0) continue;
+        if (kind === 4 && speed > 0) moving.add(i);
+        const x = agents[i],
+          y = agents[i + 1];
+        if (Math.abs(x - at.x) > 125 || Math.abs(y - at.y) > 125) continue;
+        const w = local(x, y) * near;
+        if (kind === 2 && speed > 0) events.siren = Math.max(events.siren, w);
+        if (kind === 5 && speed > 0) events.bell = Math.max(events.bell, w);
+        if (kind === 0 && speed < 0.12 && w > 0.08) slow++;
+        if (kind === 4 && speed === 0 && this.movingBuses.has(i)) {
+          for (let j = 0; j < this.stops.length; j += 5)
+            if (Math.hypot(x - this.stops[j], y - this.stops[j + 1]) < 12)
+              events.bus = Math.max(events.bus, w);
+        }
+      }
+    this.movingBuses = moving;
+    if (slow >= 8) events.horn = near * Math.min(1, slow / 16);
+    return { levels, events, land };
+  }
+}
