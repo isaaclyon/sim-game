@@ -109,9 +109,7 @@ async function audio() {
   async function source(name) {
     if (modules.has(name)) return modules.get(name);
     const module = new SourceTextModule(
-      stripTypeScriptTypes(readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8'), {
-        mode: 'transform',
-      }),
+      stripTypeScriptTypes(readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8')),
       { context },
     );
     modules.set(name, module);

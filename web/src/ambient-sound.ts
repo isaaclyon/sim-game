@@ -39,7 +39,10 @@ export class AmbientSound {
   /** Audio-clock time of the next bird call. */
   private nextCall = 0;
 
-  constructor(private readonly button: Button) {
+  private readonly button: Button;
+
+  constructor(button: Button) {
+    this.button = button;
     this.on = localStorage.getItem(STORAGE_KEY) !== 'off';
     button.onclick = () => this.toggle();
     this.drawButton();
