@@ -45,11 +45,11 @@ impl ParkKind {
             Self::Park => [1.5, 0., 3., 2.5],
             Self::Plaza => [2.5, 0., 1.5, 0.8],
             Self::Playground => [0.2, 0., 0.4, 3.],
-            Self::Beach => [0.6, 0., 5., 3.],
+            Self::Beach => [0.6, 1.5, 14., 6.],
         }
     }
     pub fn hours(self) -> (u8, u8) {
-        [(6, 22), (6, 22), (6, 24), (7, 20), (8, 21)][self as usize]
+        [(6, 22), (6, 22), (6, 24), (7, 20), (8, 20)][self as usize]
     }
     pub fn capacity(self) -> u32 {
         [12, 96, 64, 24, 120][self as usize]
@@ -167,6 +167,22 @@ impl World {
         (0..c.active.len())
             .filter(|&i| c.active[i] && c.location[i] == b && c.destination[i].is_none())
             .count() as u32
+    }
+    /// `[building, citizen, figure, child]` per person at a public space, in citizen ID order:
+    /// the figure is the agent they are drawn as when they walk, child is 1 for a child.
+    pub fn write_visitors(&self, out: &mut Vec<u32>) {
+        out.clear();
+        if self.parks.ids().next().is_none() {
+            return;
+        }
+        let c = &self.citizens;
+        for i in 0..c.active.len() {
+            let at = c.location[i];
+            if c.active[i] && c.destination[i].is_none() && self.park_kind(at).is_some() {
+                let id = i as u32;
+                out.extend([at, id, c.agent[i].unwrap_or(id), u32::from(c.child[i])]);
+            }
+        }
     }
     pub(super) fn park_access(&self, b: u32) -> Option<(crate::road::RoadId, Point)> {
         let i = self.parks.building.binary_search(&b).ok()?;

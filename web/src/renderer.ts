@@ -147,6 +147,7 @@ export class Renderer {
       this.water.group,
       this.fire.group,
       this.parks.group,
+      this.parks.people.group,
       this.schools.group,
       this.transit.group,
       this.smoke.group,
@@ -488,6 +489,7 @@ export class Renderer {
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);
+    this.parks.people.look(this.camera);
     drape(this.scene);
     this.renderer.render(this.scene, this.camera);
     return moved;

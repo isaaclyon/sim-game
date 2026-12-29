@@ -257,6 +257,8 @@ report a small bug than wait for a polished one.
   Like schools they have a service building (zone 12, never painted), drawn from `parks` instead;
   `parkPreview` carries a closed site and refusal `reason`. `Sim.park_facts` gives cost, upkeep,
   opening and closing hours and nominal capacity per kind. `Site` bit 1024 = nearby public space.
+  `visitors` sends `people`, `[building, citizen, figure, child]` per person at one (`VISITOR_STRIDE`), figure being
+  the agent they are drawn as, on change and at most once a real second; the places they take there are the page's.
 - Buses (ADR 0069, 0078): `placeStop`/`previewStop` take `line` (null = new) and a point;
   `via: true` adds a pass-through point instead (`stop x y line` or `via x y line` in logs).
   New lines start with `stop x y line loop` and serve each stop once per round. Older lines

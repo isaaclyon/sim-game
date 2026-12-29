@@ -278,8 +278,9 @@ impl World {
             Activity::Shop | Activity::Break => {
                 let beach = self.park_kind(self.citizens.location[i]) == Some(ParkKind::Beach);
                 let seconds = if beach && self.citizens.activity[i] == Activity::Shop {
-                    // One to two hours of the clock.
-                    200 + self.residents.rng.below(201)
+                    // One to two hours of the clock, or twice that without a job to be back for.
+                    let long = if self.citizens.job[i].is_none() { 2 } else { 1 };
+                    long * (200 + self.residents.rng.below(201))
                 } else {
                     // 6 to 30 clock minutes.
                     20 + self.residents.rng.below(81)

@@ -13,10 +13,15 @@ type CivicCommand =
   | ParkCommand
   | SchoolCommand;
 
+/** Who is at which public space is sent at most this often. */
+const VISITORS_INTERVAL_MS = 1000;
+
 export class CivicSender {
   private readonly fire: FireSender;
   private readonly transit: TransitSender;
   private readonly post: Post;
+  private visitors: Uint32Array | null = null;
+  private visitorsAt = -Infinity;
   private parksSent = -1;
   private schoolsSent = -1;
 
@@ -31,6 +36,8 @@ export class CivicSender {
     this.fire.reset();
     this.transit.reset();
     this.parksSent = -1;
+    this.visitors = null;
+    this.visitorsAt = -Infinity;
     this.schoolsSent = -1;
   }
 
@@ -46,11 +53,23 @@ export class CivicSender {
       const ids = s.park_ids();
       this.post({ type: 'parks', parks, ids }, [parks.buffer, ids.buffer]);
     }
+    this.sendVisitors(s, force);
     const version = s.schools_version();
     if (version === this.schoolsSent) return;
     this.schoolsSent = version;
     const schools = s.schools();
     this.post({ type: 'schools', schools }, [schools.buffer]);
+  }
+
+  private sendVisitors(s: Sim, force: boolean) {
+    const now = performance.now();
+    if (!force && now - this.visitorsAt < VISITORS_INTERVAL_MS) return;
+    this.visitorsAt = now;
+    const people = s.park_visitors();
+    const old = this.visitors;
+    if (old?.length === people.length && people.every((v, i) => v === old[i])) return;
+    this.visitors = people.slice();
+    this.post({ type: 'visitors', people }, [people.buffer]);
   }
 
   /** Handles a fire, school or bus stop command; true if it changed the city. */

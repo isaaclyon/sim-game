@@ -24,6 +24,12 @@ impl Sim {
         self.world.write_parks(&mut self.buf);
         self.buf.clone()
     }
+    /// See `World::write_visitors`.
+    pub fn park_visitors(&self) -> Vec<u32> {
+        let mut v = vec![];
+        self.world.write_visitors(&mut v);
+        v
+    }
     pub fn park_facts() -> Vec<u32> {
         ParkKind::ALL
             .into_iter()

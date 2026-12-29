@@ -59,6 +59,7 @@ export interface PlantPrice extends Price {
   fuel: number;
 }
 
+export const VISITOR_STRIDE = 4;
 /** Public spaces (ADR 0082), by sim ParkKind. */
 export const ParkKind = { Pocket: 0, Park: 1, Plaza: 2, Playground: 3, Beach: 4 } as const;
 export type ParkKind = (typeof ParkKind)[keyof typeof ParkKind];
@@ -278,6 +279,9 @@ export type ServiceMessage =
   | { type: 'schools'; schools: Float32Array }
   /** [kind,x,y,half,frontX,frontY] per public space with parallel stable building IDs (ADR 0082). */
   | { type: 'parks'; parks: Float32Array; ids: Uint32Array }
+  /** Who is at a public space, `[building, citizen, figure, child]` each (`VISITOR_STRIDE`): the
+   * agent ID they are drawn as and 1 for a child. Sent when it changes, at most once a real second. */
+  | { type: 'visitors'; people: Uint32Array }
   /** 0 fits, 1 off road, 2 pedestrian, 3 junction/end, 4 bridge, 5 crossing, 6 bus stop, 7 money. */
   | { type: 'crosswalkPreview'; reason: number; outline: Float32Array; revision: number }
   /** Closed site. 0 fits, 1 no road, 2 off map, 3 wet, 4 hits road, 5 too dear, 6 occupied. */

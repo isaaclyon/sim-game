@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
-import { WATER } from './palette.ts';
+import { ParkPeople } from './park-people.ts';
+import { SHADES, type Site } from './park-spots.ts';
 import { ParkKind } from './protocol.ts';
 import { liftAt } from './relief.ts';
 
@@ -24,20 +25,15 @@ function beach() {
   const box = (x: number, z: number, y: number, [w, h, l]: number[], c: THREE.Color) =>
     m.box([x, z], y, w, h, l, 0, c);
   const h = modelHalf[ParkKind.Beach];
-  box(0, 0, 0, [2 * h, 0.05, 2 * h], color(WATER.shore));
   // Boards from the road down to the sand.
   for (let z = 2; z < h; z += 1.1) box(0, z, 0.12, [2.4, 0.08, 0.9], wood);
   const shades = [red, gold, blue, path];
-  [-13, -8.6, -4.4, 4.2, 8.8, 13].forEach((x, i) => {
-    for (const [row, z] of [-10.5, -4, 3].entries()) {
-      if ((i + 2 * row) % 5 === 4) continue;
-      const at = z + ((i * 7 + row * 3) % 5) * 0.4;
-      m.cylinder([x, at], 0.12, 0.07, 2.3, 6, path);
-      m.cylinder([x, at], 2.1, 1.7, 0.75, 8, shades[(i + row) % 4], 0.12);
-      box(x + 1.2, at - 0.6, 0.12, [0.8, 0.28, 2], path);
-      box(x - 1.1, at + 0.3, 0.12, [0.9, 0.05, 1.9], shades[(i + row + 2) % 4]);
-    }
-  });
+  for (const { x, z, n } of SHADES) {
+    m.cylinder([x, z], 0.12, 0.07, 2.3, 6, path);
+    m.cylinder([x, z], 2.1, 1.7, 0.75, 8, shades[n % 4], 0.12);
+    box(x + 1.2, z - 0.6, 0.12, [0.8, 0.28, 2], path);
+    box(x - 1.1, z + 0.3, 0.12, [0.9, 0.05, 1.9], shades[(n + 2) % 4]);
+  }
   // The lifeguard looks out from between the rows.
   for (const x of [-0.7, 0.7])
     for (const z of [-12.7, -11.3]) box(x, z, 0.1, [0.16, 2.2, 0.16], path);
@@ -47,6 +43,9 @@ function beach() {
   for (const x of [-0.9, 0.9]) box(x, -11.2, 2.2, [0.1, 1.9, 0.1], path);
   return m.geometry();
 }
+/** A beach's bare sand is the shore's own, so this is what a click on it finds. */
+const SAND = new THREE.BoxGeometry(32, 0.05, 32);
+
 function geometry(k: ParkKind) {
   if (k === ParkKind.Beach) return beach();
   const m = new MeshBuilder();
@@ -158,10 +157,18 @@ export class ParkLayer {
   private batches = new Map<ParkKind, THREE.InstancedMesh>();
   private ids = new Map<THREE.Object3D, number[]>();
   private material: THREE.Material;
+  readonly people = new ParkPeople();
   constructor(material: THREE.Material) {
     this.material = material;
   }
   set(data: Float32Array, building: Uint32Array) {
+    const sites = new Map<number, Site>();
+    building.forEach((id, i) => {
+      const [kind, x, y, half, fx, fy] = data.subarray(i * 6, i * 6 + 6);
+      const scale = half / modelHalf[kind];
+      sites.set(id, { kind: kind as ParkKind, x, y, scale, turn: Math.atan2(fx, fy) });
+    });
+    this.people.setSites(sites);
     for (const kind of Object.values(ParkKind)) {
       const indices: number[] = [];
       for (let i = 0; i < building.length; i++) if (data[6 * i] === kind) indices.push(i);
@@ -198,15 +205,17 @@ export class ParkLayer {
     this.group.updateWorldMatrix(true, true);
     let best: { distance: number; id: number } | null = null;
     const [at, probe] = [new THREE.Matrix4(), new THREE.Mesh(undefined, this.material)];
-    for (const mesh of this.batches.values()) {
-      probe.geometry = mesh.geometry;
+    for (const [kind, mesh] of this.batches) {
       this.ids.get(mesh)?.forEach((id, j) => {
         mesh.getMatrixAt(j, at);
         // The shader lifts them onto the hills; the matrices are of the flat city.
         at.elements[13] += liftAt(at.elements[12], at.elements[14]);
         probe.matrixWorld.multiplyMatrices(mesh.matrixWorld, at);
-        const hit = ray.intersectObject(probe, false)[0];
-        if (hit && (!best || hit.distance < best.distance)) best = { distance: hit.distance, id };
+        for (const shape of kind === ParkKind.Beach ? [mesh.geometry, SAND] : [mesh.geometry]) {
+          probe.geometry = shape;
+          const hit = ray.intersectObject(probe, false)[0];
+          if (hit && (!best || hit.distance < best.distance)) best = { distance: hit.distance, id };
+        }
       });
     }
     return best;

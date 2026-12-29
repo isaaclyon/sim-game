@@ -23,7 +23,8 @@ river has to follow from the heights.
   which of the two it is near. Bridges, roads, lots and everything else treat both alike.
 - **A beach is a fifth public space** (ADR 0082). It lies along the nearest seashore, turned to it, with a road within
   60 m of its landward edge, where the others stand at a kerb. People drive to it if it is too far to walk, which they
-  do for no other public space. An outing there lasts one to two hours, against half an hour at most in a park.
+  do for no other public space. An outing there lasts one to
+  two hours, or two to four for those without a job, against half an hour at most in a park.
 - **Three days in five are warm**, by the city's seed and the day's number. On others a beach keeps a tenth of its
   draw. The game has no weather or seasons to show this, so the beach's card says it, and how many are there now.
 - **The page carries the sea on past the map.** Where the water meets the edge of the map for more than 900 m it is the
@@ -34,6 +35,9 @@ river has to follow from the heights.
 
 - The start of a peninsula is small and nearly all of it is near the sea, so its land is dear from the start.
 - A beach has no stalls of its own, so those who drive look for a space on the streets behind it.
-- People on a beach are counted but not drawn, as in parks.
+- People at a beach, park, plaza or playground are drawn there. The sim says who is at which one; the page gives
+  each a towel, a bench or a place to stand for as long as they stay. They do not walk about.
+- Beaches share the town's day out: with 6,500 people, three of them reach about 30 to 40 each on a warm day and
+  thirteen about 10 to 15 (on `grown_town --map 7 --seed 1 --north -300`).
 - A harbour, ferries, cliffs and tides are left out. Dirt carried downstream comes next on the roadmap and would end
   in the sea.

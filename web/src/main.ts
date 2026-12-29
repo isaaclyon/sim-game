@@ -238,6 +238,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     parking.receive(msg);
   } else if (msg.type === 'parks') {
     renderer.setParks(msg.parks, msg.ids);
+  } else if (msg.type === 'visitors') {
+    renderer.parks.people.set(msg.people);
   } else if (msg.type === 'lots') {
     renderer.setLots(msg.rings);
   } else if (msg.type === 'zoneColors') {

@@ -64,13 +64,34 @@ interface Side {
   sea: number[];
 }
 
-/** Each point pushed into the river by `d`, keeping the band's width round bends. */
-function inward(bank: Bank, by: (i: number) => number): Pt[] {
+/** Each point pushed into the river by `by`, keeping the band's width round bends. The way out to
+ * `sea` is evened out over as much of the shore, or its small bends would fray a wide band. */
+function inward(bank: Bank, by: (i: number) => number, sea: number[]): Pt[] {
+  const evenly = (i: number, reach: number): Pt => {
+    const walk = (step: 1 | -1): Pt => {
+      let left = reach;
+      let k = i;
+      while (left > 0) {
+        // An island's shore goes all the way round.
+        if (!bank[k + step] && bank[0] === bank[bank.length - 1])
+          k = step > 0 ? 0 : bank.length - 1;
+        if (!bank[k + step]) break;
+        left -= Math.hypot(bank[k + step][0] - bank[k][0], bank[k + step][1] - bank[k][1]);
+        k += step;
+      }
+      return bank[k];
+    };
+    return side(walk(-1), walk(1));
+  };
   const side = (a: Pt, b: Pt): Pt => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
   };
   return bank.map((p, i) => {
+    if (sea[i] > 0.5) {
+      const [x, y] = evenly(i, Math.max(Math.abs(by(i)), 24));
+      return [p[0] + x * by(i), p[1] + y * by(i)];
+    }
     const before = side(bank[Math.max(i - 1, 0)], bank[Math.max(i, 1)]);
     const after = side(bank[Math.min(i, bank.length - 2)], bank[Math.min(i + 1, bank.length - 1)]);
     const [x, y] = [before[0] + after[0], before[1] + after[1]];
@@ -89,7 +110,7 @@ function band(
   [y0, y1]: [number, number],
   color: THREE.Color,
 ) {
-  const at = (k: 0 | 1) => inward(bank, (i) => river[k] + (coast[k] - river[k]) * sea[i]);
+  const at = (k: 0 | 1) => inward(bank, (i) => river[k] + (coast[k] - river[k]) * sea[i], sea);
   const [a, b] = [at(0), at(1)];
   for (let i = 0; i + 1 < bank.length; i++)
     mb.quad(

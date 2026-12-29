@@ -152,13 +152,20 @@ fn the_beach_fills_on_warm_days() {
     let sand = w.parks.building[0];
     let (mut warm, mut cool) = ((0, 0), (0, 0));
     let mut seaside = 0;
+    let mut people = Vec::new();
     let day_of = |w: &World| sim::clock::clock_at(w.stats().tick, w.cfg.dt).day;
     for day in 1..=20 {
         let mut most = 0;
         let today = w.warm_today();
         while w.warm_today() == today && day_of(&w) == day {
             w.tick();
-            most = most.max(w.visitors(sand));
+            let here = w.visitors(sand);
+            if here > most {
+                most = here;
+                w.write_visitors(&mut people);
+                assert_eq!(people.len(), 4 * here as usize);
+                assert!(people.chunks(4).all(|p| p[0] == sand && p[3] <= 1));
+            }
         }
         // The town needs a few days to fill.
         if day >= 4 {
