@@ -177,6 +177,8 @@ export class Lighting {
     attachShadowMap(this.sun, 2048);
     attachShadowMap(this.moon, 1024);
     this.moon.castShadow = false;
+    // They follow the camera's focus, which is on the ground already.
+    for (const light of [this.sun, this.moon, this.fill]) light.target.userData.level = true;
     scene.add(
       this.sun,
       this.sun.target,

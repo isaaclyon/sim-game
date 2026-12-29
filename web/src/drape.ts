@@ -6,7 +6,7 @@
 // Buildings see to themselves (`building-kit/stand.ts`), and so does the river, which is level.
 import * as THREE from 'three';
 import { hilly, liftAt, RELIEF_GLSL, reliefUniforms, summit } from './relief.ts';
-import { subdivide } from './subdivide.ts';
+import { subdivide, subdivideLines } from './subdivide.ts';
 
 /** Put in `userData` to leave an object and what is in it alone. */
 export const LEVEL = { level: true };
@@ -36,6 +36,11 @@ const SINK = `
 
 const patched = new WeakSet<THREE.Material>();
 
+/** For a copy whose `onBeforeCompile` calls the original's: lifted there already, so not again. */
+export function liftedWith(copy: THREE.Material, original: THREE.Material) {
+  if (patched.has(original)) patched.add(copy);
+}
+
 /** Teaches a material to raise its vertices; `ground` for the land itself. */
 export function lift(material: THREE.Material, ground = false) {
   if (patched.has(material) || material instanceof THREE.ShaderMaterial) return;
@@ -45,6 +50,7 @@ export function lift(material: THREE.Material, ground = false) {
   material.customProgramCacheKey = () => `${key()}-land${ground}`;
   material.onBeforeCompile = (shader, renderer) => {
     compile.call(material, shader, renderer);
+    if (shader.uniforms.landMap) return;
     Object.assign(shader.uniforms, reliefUniforms);
     const { project_vertex, worldpos_vertex } = THREE.ShaderChunk;
     const project = project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', LIFT);
@@ -142,6 +148,10 @@ export function drape(scene: THREE.Object3D) {
       if (mesh instanceof THREE.Mesh && !copies && !many && p && !cut.has(p)) {
         subdivide(mesh.geometry);
         cut.add(mesh.geometry.getAttribute('position'));
+      }
+      if (o instanceof THREE.Line && p && !cut.has(p)) {
+        subdivideLines(o);
+        cut.add(o.geometry.getAttribute('position'));
       }
       if (mesh.frustumCulled && p) grow(many ? mesh : mesh.geometry);
     }

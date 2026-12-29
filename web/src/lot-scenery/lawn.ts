@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { inside, type Pt } from '../building-kit/polygon.ts';
+import { spread } from '../subdivide.ts';
 
 // Linear scale in sRGB bytes. Even the best lawn belongs beside the town's meadow grass.
 const LOW = [177, 162, 119];
@@ -80,7 +81,7 @@ interface Patch {
 export class Lawns {
   private patches: Patch[] = [];
   private grid?: LandGrid;
-  private colors?: THREE.InterleavedBuffer;
+  private geometry?: THREE.BufferGeometry;
   private moving = false;
 
   add(surface: MeshBuilder, lot: Pt[], id: number, dry: boolean) {
@@ -107,13 +108,16 @@ export class Lawns {
   attach(geometry: THREE.BufferGeometry) {
     if (!this.patches.length) return;
     const attr = geometry.getAttribute('color') as THREE.InterleavedBufferAttribute;
-    this.colors = attr.data.setUsage(THREE.DynamicDrawUsage);
+    this.geometry = geometry;
+    attr.data.setUsage(THREE.DynamicDrawUsage);
     // Undo dropArraysOnUpload only for these live bytes.
-    this.colors.onUpload(() => {});
+    attr.data.onUpload(() => {});
   }
 
   update(grid: LandGrid | undefined, now: number, animate: boolean) {
-    const colors = this.colors;
+    // Looked up each time: hills cut the tile's long triangles and give it new buffers.
+    const color = this.geometry?.getAttribute('color') as THREE.InterleavedBufferAttribute;
+    const colors = color?.data;
     if (!colors || !grid || (!this.moving && grid === this.grid)) return;
     const resample = !this.grid || grid.layout.some((v, i) => v !== this.grid?.layout[i]);
     let changed = false;
@@ -145,6 +149,8 @@ export class Lawns {
       }
     }
     this.grid = grid;
-    if (changed) colors.needsUpdate = true;
+    if (!changed) return;
+    spread(this.geometry as THREE.BufferGeometry, 'color');
+    colors.needsUpdate = true;
   }
 }

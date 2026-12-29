@@ -71,6 +71,7 @@ export class ZoneOverlay {
   private flash?: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private flashStart = 0;
   private cells?: Uint8Array;
+  private layout = '';
 
   constructor() {
     this.group.visible = false;
@@ -90,25 +91,24 @@ export class ZoneOverlay {
     // Row 0 of the texture is the grid's first row, at v = 0, which the geometry puts at y0.
     const texture = zoneTexture(cells, cols, rows);
     if (!this.zones) {
-      const geom = new THREE.BufferGeometry();
-      geom.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
-      geom.setIndex([0, 1, 2, 0, 2, 3]);
       // Unzoned texels are discarded; zoned ones blend over the ground.
-      this.zones = new THREE.Mesh(geom, zoneMaterial(TINTS, 0.05, OFF_LOTS));
+      this.zones = new THREE.Mesh(new THREE.BufferGeometry(), zoneMaterial(TINTS, 0.05, OFF_LOTS));
       this.zones.renderOrder = 1;
       this.zones.frustumCulled = false;
       this.group.add(this.zones);
     }
     // Another city's map can be another size.
-    const [x1, y1] = [x0 + cols * size, y0 + rows * size];
-    const corners = [x0, 0, y0, x1, 0, y0, x1, 0, y1, x0, 0, y1];
-    const geometry = this.zones.geometry;
-    const position = geometry.getAttribute('position');
-    if (!position) geometry.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
-    else {
-      position.array.set(corners);
-      position.needsUpdate = true;
-      geometry.computeBoundingSphere();
+    if (`${layout}` !== this.layout) {
+      this.layout = `${layout}`;
+      const [x1, y1] = [x0 + cols * size, y0 + rows * size];
+      const corners = [x0, 0, y0, x1, 0, y0, x1, 0, y1, x0, 0, y1];
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(corners, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+      geom.setIndex([0, 1, 2, 0, 2, 3]);
+      this.zones.geometry.dispose();
+      this.zones.geometry = geom;
+      if (this.flash) this.flash.geometry = geom;
     }
     this.zones.material.map?.dispose();
     this.zones.material.map = texture;

@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { standOnLand } from '../src/building-kit/stand.ts';
-import { drape } from '../src/drape.ts';
+import { drape, lift, liftedWith } from '../src/drape.ts';
+import { Lighting } from '../src/lighting.ts';
+import { ParkLayer } from '../src/park-layer.ts';
+import { ParkingOverlay } from '../src/parking-overlay.ts';
 import { liftAt, meetLand, setRelief, summit } from '../src/relief.ts';
 import { subdivide } from '../src/subdivide.ts';
 
@@ -98,5 +101,77 @@ test('a model with a place of its own moves up once, on a base; a flat map moves
   near(plant.position.y, 17);
   assert.equal(plant.children.length, 2);
   assert.ok(new THREE.Box3().setFromObject(plant).min.y < 15);
+  flat();
+});
+
+test('parks are clicked where they are drawn, up the hill', () => {
+  const parks = new ParkLayer(new THREE.MeshLambertMaterial());
+  parks.set(new Float32Array([1, 400, 0, 20, 0, 1]), new Uint32Array([7]));
+  const along = (y) => {
+    const ray = new THREE.Raycaster(
+      new THREE.Vector3(200, y, 0),
+      new THREE.Vector3(1, -0.004, 0).normalize(),
+    );
+    return parks.hit(ray)?.id;
+  };
+  flat();
+  assert.equal(along(1), 7);
+  slope();
+  assert.equal(along(1), undefined);
+  assert.equal(along(31), 7);
+  flat();
+});
+
+test('a copy of a lifted material is lifted once', () => {
+  const original = new THREE.MeshLambertMaterial();
+  lift(original);
+  const copy = original.clone();
+  copy.customProgramCacheKey = original.customProgramCacheKey;
+  copy.onBeforeCompile = (shader, renderer) => original.onBeforeCompile(shader, renderer);
+  liftedWith(copy, original);
+  lift(copy);
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader };
+  copy.onBeforeCompile(shader);
+  assert.equal(shader.vertexShader.split('float landLift(').length, 2);
+  assert.equal(copy.customProgramCacheKey(), original.customProgramCacheKey());
+});
+
+test('a long kerb that fills up changes colour all along', () => {
+  slope();
+  const overlay = new ParkingOverlay();
+  const scene = new THREE.Scene().add(overlay.mesh);
+  overlay.update(new Float32Array([120, 0, 320, 0, 0, 10]), []);
+  drape(scene);
+  overlay.recolor({ garageUse: [], lotUse: [], curbUse: [10], pressure: [0] });
+  const c = overlay.mesh.geometry.getAttribute('color');
+  assert.ok(c.count > 4);
+  for (let i = 0; i < c.count; i++) near(c.getX(i), c.getX(0), 1e-5);
+  assert.ok(c.getX(0) > c.getY(0), 'red');
+  flat();
+});
+
+test('a long draft line bends with the land and keeps its dashes', () => {
+  slope();
+  const points = [new THREE.Vector3(120, 0.1, 0), new THREE.Vector3(320, 0.1, 0)];
+  const line = new THREE.LineSegments(
+    new THREE.BufferGeometry().setFromPoints(points),
+    new THREE.LineDashedMaterial(),
+  );
+  line.computeLineDistances();
+  drape(new THREE.Scene().add(line));
+  const p = line.geometry.getAttribute('position');
+  assert.equal(p.count, 10);
+  assert.equal(line.geometry.getAttribute('lineDistance').count, 10);
+  near(p.getX(9), 320);
+  flat();
+});
+
+test('the sun shines at the ground it is aimed at, not above it', () => {
+  slope();
+  const scene = new THREE.Scene();
+  const { sun } = new Lighting(scene);
+  sun.target.position.set(300, 20, 0);
+  drape(scene);
+  assert.equal(sun.target.position.y, 20);
   flat();
 });

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { liftedWith } from '../drape.ts';
 
 /** Compile the same program for settled and changing gardens. Compiling a new shader on the
  * first change can stall the whole town. The common case skips the mask entirely. */
@@ -44,6 +45,7 @@ export class Dissolve {
           original.onBeforeCompile(shader, renderer);
           shader.uniforms.gardenBlend.value = blend;
         };
+        liftedWith(masked, original);
         mesh.material = masked;
       }
     }

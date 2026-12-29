@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import type { Pt } from './building-kit/polygon.ts';
 import { CURB_STRIDE, type ParkingSnapshot } from './protocol-parking.ts';
+import { spread } from './subdivide.ts';
 
 const STRIP = 2.2;
 const RED = new THREE.Color(0xd93829);
@@ -87,6 +88,7 @@ export class ParkingOverlay {
       const alpha = !stalls && cruising < 0.05 ? 0 : kind === KERB ? 0.72 : 0.42;
       for (; k < p[i]; k++) colors.setXYZW(k, c.r, c.g, c.b, alpha);
     }
+    spread(this.mesh.geometry, 'color');
     colors.needsUpdate = true;
   }
 

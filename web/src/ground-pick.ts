@@ -1,6 +1,8 @@
 // Where a point on the screen meets the ground, hills included.
 import * as THREE from 'three';
-import { meetLand } from './relief.ts';
+import { hilly, meetLand } from './relief.ts';
+
+const SLACK = 3;
 
 export class GroundPicker {
   private readonly scene: THREE.Scene;
@@ -21,6 +23,15 @@ export class GroundPicker {
     const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.camera);
+    return ray;
+  }
+
+  /** A ray for models: on a hilly map it ends where it goes into the ground, with some slack for
+   * models that dip into a slope, so nothing behind a hill is hit. */
+  sight(clientX: number, clientY: number): THREE.Raycaster {
+    const ray = this.ray(clientX, clientY);
+    const ground = hilly() && meetLand(ray.ray);
+    if (ground) ray.far = ground.distanceTo(ray.ray.origin) + SLACK;
     return ray;
   }
 

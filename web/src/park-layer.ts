@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
 import { ParkKind } from './protocol.ts';
+import { liftAt } from './relief.ts';
 
 const modelHalf = [7, 22, 14, 9];
 const color = (c: number) => new THREE.Color(c);
@@ -162,11 +163,21 @@ export class ParkLayer {
       mesh.boundingSphere = null;
     }
   }
-  hit(ray: THREE.Raycaster) {
+  hit(ray: THREE.Raycaster): { distance: number; id: number } | null {
     this.group.updateWorldMatrix(true, true);
-    const h = ray.intersectObject(this.group)[0];
-    if (!h || h.instanceId === undefined) return null;
-    const id = this.ids.get(h.object)?.[h.instanceId];
-    return id === undefined ? null : { distance: h.distance, id };
+    let best: { distance: number; id: number } | null = null;
+    const [at, probe] = [new THREE.Matrix4(), new THREE.Mesh(undefined, this.material)];
+    for (const mesh of this.batches.values()) {
+      probe.geometry = mesh.geometry;
+      this.ids.get(mesh)?.forEach((id, j) => {
+        mesh.getMatrixAt(j, at);
+        // The shader lifts them onto the hills; the matrices are of the flat city.
+        at.elements[13] += liftAt(at.elements[12], at.elements[14]);
+        probe.matrixWorld.multiplyMatrices(mesh.matrixWorld, at);
+        const hit = ray.intersectObject(probe, false)[0];
+        if (hit && (!best || hit.distance < best.distance)) best = { distance: hit.distance, id };
+      });
+    }
+    return best;
   }
 }

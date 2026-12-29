@@ -282,7 +282,7 @@ export class Renderer {
 
   /** What `Thing` stands under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
-    return thingUnder(this.picker.ray(clientX, clientY), this.pick(clientX, clientY), {
+    return thingUnder(this.picker.sight(clientX, clientY), this.pick(clientX, clientY), {
       parks: this.parks,
       buildings: this.buildings,
       schools: this.schools.group,
