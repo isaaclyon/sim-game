@@ -73,9 +73,8 @@ fn daily_work_repeats_without_overlapping_trips_or_growing_vehicle_slots() {
         if let Some(a) = w.citizens.agent[0] {
             let queued = w
                 .traffic
-                .queues
-                .iter()
-                .flatten()
+                .occupied()
+                .flat_map(|(_, queue)| queue)
                 .filter(|&&id| id == a)
                 .count();
             assert!(queued <= 1);

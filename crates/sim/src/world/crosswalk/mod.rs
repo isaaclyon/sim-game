@@ -22,6 +22,9 @@ const STOP: f32 = 16.;
 
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Crosswalks {
+    /// Placement edits, independent of the lights changing as time passes.
+    #[serde(skip)]
+    pub(super) version: u32,
     sites: Vec<Site>,
     walks: BTreeMap<u32, walking::Walk>,
 }
@@ -71,6 +74,9 @@ impl Crosswalks {
         self.sites.iter().all(|s| {
             World::site(&built, s.on, 0.6).is_some_and(|new| has_room(&built, new.road, new.at))
         })
+    }
+    pub(super) fn positions(&self) -> impl Iterator<Item = (RoadId, f32)> + '_ {
+        self.sites.iter().map(|s| (s.road, s.at))
     }
     /// Where along `road` its crosswalks are.
     pub(super) fn on(&self, road: RoadId) -> impl Iterator<Item = f32> + '_ {
@@ -173,19 +179,21 @@ impl World {
             return false;
         }
         self.treasury.balance -= COST;
-        self.crosswalks.sites.push(s);
+        self.add_crosswalk(s);
+        true
+    }
+    fn add_crosswalk(&mut self, site: Site) {
+        self.crosswalks.sites.push(site);
+        self.crosswalks.version = self.crosswalks.version.wrapping_add(1);
         self.fit_stage_lights();
         self.refresh_upkeep();
-        true
     }
     pub(super) fn restore_crosswalk(&mut self, p: Point) {
         if let Some(mut s) = Self::site(&self.roads, p, 0.6)
             && self.refusal(&self.roads, &s, false) == 0
         {
             s.on = p;
-            self.crosswalks.sites.push(s);
-            self.fit_stage_lights();
-            self.refresh_upkeep()
+            self.add_crosswalk(s);
         }
     }
     pub(super) fn crosswalk_losses(&self, net: &RoadNetwork) -> Vec<Point> {
@@ -228,6 +236,7 @@ impl World {
     }
     pub(super) fn remove_crosswalk(&mut self, i: usize) {
         self.crosswalks.sites.remove(i);
+        self.crosswalks.version = self.crosswalks.version.wrapping_add(1);
         self.prune_walks();
         self.refresh_upkeep()
     }

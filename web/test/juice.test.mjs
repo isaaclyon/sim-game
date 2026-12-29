@@ -32,6 +32,21 @@ test("a city's first buildings appear at once; later growth rises, then joins it
   assert.equal(layer.group.children[0].geometry.groups.length, 2);
 });
 
+test('finishing one building does not settle its younger neighbour or cancel a repaint', () => {
+  const layer = new BuildingLayer(new THREE.MeshBasicMaterial());
+  layer.update(snapshot(0), new Uint32Array([0]));
+  layer.update(snapshot(0, 20), new Uint32Array([0, 1]), 0);
+  layer.update(snapshot(0, 20, 40), new Uint32Array([0, 1, 2]), 4);
+  layer.setLooks(new Int8Array([-1, 0, 0]), RISE_SECONDS - 1);
+  assert.equal(layer.animate(RISE_SECONDS + 0.1), true);
+  assert.equal(layer.group.children.length, 3);
+  assert.equal(layer.animate(RISE_SECONDS + 5), false);
+  assert.equal(layer.group.children.length, 1);
+  const tile = layer.group.children[0].geometry;
+  assert.equal(tile.getAttribute('homeCare').array[0], -127);
+  assert.equal(tile.groups.length, 3);
+});
+
 test('without a start time, or when demolished mid-rise, nothing is left rising', () => {
   const layer = new BuildingLayer(new THREE.MeshBasicMaterial());
   layer.update(snapshot(0), new Uint32Array([0]));

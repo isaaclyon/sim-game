@@ -68,7 +68,7 @@ export class OverlaySender {
     this.sendSchools(s, force, now);
     this.sendTaxes(s, force, now);
     this.sendPollution(s, force, now);
-    this.parking.send(s, force);
+    this.parking.send(s, force, now);
   }
 
   private sendPollution(s: Sim, force: boolean, now: number) {

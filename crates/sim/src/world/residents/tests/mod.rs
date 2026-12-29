@@ -11,6 +11,7 @@ mod employment;
 mod family;
 mod occupancy;
 mod outings;
+mod parking;
 mod rhythm;
 mod schedules;
 mod trips;

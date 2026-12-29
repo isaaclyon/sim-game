@@ -1,4 +1,5 @@
 //! Parking supply, requirements, park-and-walk and visible cruising (ADR 0097).
+mod curbs;
 mod garages;
 mod search;
 mod snapshot;
@@ -14,7 +15,6 @@ use crate::power::Footprint;
 use crate::road::RoadId;
 
 pub use snapshot::{CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, ParkingStats};
-pub(in crate::world) use supply::moves_kerbs;
 pub use supply::{apron_area, structured_parking_factor, structured_shop_factor};
 
 /// Maximum stalls per 10 homes or 10 jobs in `ParkingPolicy` (2.0 per home/job).
@@ -141,7 +141,7 @@ pub struct Parking {
     pub parked_at: Vec<Option<ParkingSpot>>,
     /// Remaining cruise legs for each citizen (0 = not cruising).
     pub cruising: Vec<u8>,
-    /// True while walking from current building to `parked_at` before driving.
+    /// Walking to `parked_at`, until the path queue takes the hand-off to driving.
     pub walk_to_car: Vec<bool>,
     /// True while walking from `parked_at` to `destination` after parking.
     pub walk_from_car: Vec<bool>,
@@ -158,15 +158,44 @@ pub struct Parking {
     pub building_used: Vec<u16>,
     #[serde(skip)]
     pub curb_stalls: Vec<[u16; 2]>,
+    /// Road, stop and crossing revisions the kerb capacities were computed from.
+    #[serde(skip)]
+    curb_key: Option<(u32, u32, u32)>,
     #[serde(skip)]
     pub curb_used: Vec<[u16; 2]>,
+    /// Only lanes with stops or crossings need breaks in the row of parked cars.
+    #[serde(skip)]
+    gaps: curbs::Gaps,
     #[serde(skip)]
     pub garage_used: Vec<u16>,
+    /// The road each garage opens onto. Refit after road edits, never per arriving driver.
+    #[serde(skip)]
+    garage_doors: Vec<Option<super::walking::Door>>,
+    /// Public sites and kerb layout. Buildings and lots have their own revisions.
     #[serde(skip)]
     pub version: u32,
+    /// Occupancy, cruising and fees can change without any layout change.
+    #[serde(skip)]
+    pub activity_version: u32,
 }
 
 impl Parking {
+    fn activity_changed(&mut self) {
+        self.activity_version = self.activity_version.wrapping_add(1);
+    }
+
+    pub(super) fn cancel_journey(&mut self, c: CitizenId) {
+        let i = c as usize;
+        if i < self.cruising.len() {
+            if self.cruising[i] != 0 {
+                self.cruising[i] = 0;
+                self.activity_changed();
+            }
+            self.walk_to_car[i] = false;
+            self.walk_from_car[i] = false;
+        }
+    }
+
     pub fn active_garages(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.garage_active.len()).filter(|&i| self.garage_active[i])
     }
@@ -198,6 +227,13 @@ impl Parking {
             self.walk_from_car.resize(len, false);
             self.struggled.resize(len, false);
         }
+    }
+
+    /// A driver who just walked to the car starts there, not at their last building.
+    pub(super) fn finish_pickup(&mut self, c: CitizenId) -> bool {
+        self.walk_to_car
+            .get_mut(c as usize)
+            .is_some_and(std::mem::take)
     }
 
     pub(crate) fn ensure_buildings(&mut self, len: usize) {

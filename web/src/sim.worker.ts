@@ -1,5 +1,6 @@
 // Runs the WASM sim on a fixed-timestep clock, off the main thread.
 
+import { BuildingSender } from './buildings-worker';
 import { CitySession } from './city-session';
 import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
@@ -26,40 +27,19 @@ let tickMs = 100;
 let speed = 1;
 let backlogMs = 0;
 let last = performance.now();
-let buildingsVersion = -1;
-let careVersion = -1;
-let buildingsSentAt = -Infinity;
 let inspected: Inspected | null = null;
-const BUILDING_SNAPSHOT_INTERVAL_MS = 250;
 const FRAME_INTERVAL_MS = 1000 / 60;
 let frameSentAt = -Infinity;
 let frameDue = false;
 let lastTickMs = 0;
 const spareAgents: ArrayBuffer[] = [];
+let agentBufferBytes = 0;
 
 function post(msg: FromWorker, transfer: Transferable[] = []) {
   self.postMessage(msg, { transfer });
 }
 
-function sendBuildingsIfChanged(s: Sim, force = false) {
-  const version = s.buildings_version();
-  const care = s.care_version();
-  const paintOnly = version === buildingsVersion;
-  if (paintOnly && care === careVersion) return;
-
-  const now = performance.now();
-  if (!force && now - buildingsSentAt < BUILDING_SNAPSHOT_INTERVAL_MS) return;
-  buildingsVersion = version;
-  buildingsSentAt = now;
-  const data = s.building_snapshot();
-  const ids = s.building_ids();
-  careVersion = care;
-  const looks = s.home_looks();
-  const stalls = s.building_stalls();
-  const buffers = [data.buffer, ids.buffer, looks.buffer, stalls.buffer];
-  post({ type: 'buildings', data, ids, looks, stalls, paintOnly }, buffers);
-}
-
+const buildings = new BuildingSender(post);
 const land = new LandSender(post);
 const fire = new CivicSender(post);
 const power = new PowerSender(post);
@@ -75,7 +55,7 @@ function sendEdits(s: Sim) {
   fire.sendIfChanged(s, true);
   land.sendIfChanged(s);
   zoning.sendIfChanged(s, true);
-  sendBuildingsIfChanged(s, true);
+  buildings.send(s, true);
   power.sendIfChanged(s, true);
   water.sendIfChanged(s, true);
   overlays.send(s, true);
@@ -89,9 +69,9 @@ const cities = new CitySession(post, (next, initialSpeed) => {
   speed = initialSpeed;
   backlogMs = 0;
   last = performance.now();
-  buildingsVersion = -1;
+  spareAgents.length = agentBufferBytes = 0;
+  buildings.reset();
   zoning.reset();
-  buildingsSentAt = -Infinity;
   land.reset();
   fire.reset();
   power.reset();
@@ -109,11 +89,12 @@ let started = false;
 function agentSnapshot(s: Sim): Float32Array {
   const spare = spareAgents.pop();
   let out = spare ? new Float32Array(spare) : new Float32Array();
-  let n = s.agent_snapshot_into(out);
+  const n = s.agent_snapshot_into(out);
   if (n > out.length) {
     out = new Float32Array(Math.ceil(n * 1.25));
-    n = s.agent_snapshot_into(out);
+    s.agent_snapshot_into(out);
   }
+  agentBufferBytes = out.byteLength;
   return out.subarray(0, n);
 }
 
@@ -194,7 +175,7 @@ function step() {
       frameDue = true;
       land.sendIfChanged(sim);
       zoning.sendIfChanged(sim);
-      sendBuildingsIfChanged(sim);
+      buildings.send(sim);
       power.sendIfChanged(sim);
       water.sendIfChanged(sim);
       fire.sendIfChanged(sim);
@@ -221,8 +202,9 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       await cities.save();
       break;
     case 'spareAgents':
-      // Two cover the page's previous and current frames; more would only hold memory.
-      if (spareAgents.length < 2) spareAgents.push(msg.agents.buffer as ArrayBuffer);
+      // Keep at most two. A large city's last buffers can arrive after a reset.
+      if (spareAgents.length < 2 && msg.agents.buffer.byteLength <= agentBufferBytes)
+        spareAgents.push(msg.agents.buffer as ArrayBuffer);
       break;
     case 'newCity':
       await cities.newCity(msg);
@@ -252,7 +234,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       speed = msg.speed;
       if (speed === 0 && sim) {
         zoning.sendIfChanged(sim, true);
-        sendBuildingsIfChanged(sim, true);
+        buildings.send(sim, true);
         power.sendIfChanged(sim, true);
         water.sendIfChanged(sim, true);
         fire.sendIfChanged(sim, true);

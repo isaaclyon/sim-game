@@ -1,7 +1,13 @@
 // Worker-side sender and command handler for parking snapshots, garages and policy (ADR 0097).
 
 import type { Sim } from './pkg/sim_wasm';
-import type { FromWorker, ParkingCommand, ParkingPolicy, ParkingStats } from './protocol';
+import type {
+  FromWorker,
+  ParkingCommand,
+  ParkingPolicy,
+  ParkingSnapshot,
+  ParkingStats,
+} from './protocol';
 
 const PARKING_INTERVAL_MS = 1000;
 
@@ -35,6 +41,9 @@ function readParkingStats(s: Sim): ParkingStats {
 
 export class ParkingSender {
   private version = -1;
+  private activity = -1;
+  private buildings = -1;
+  private lots = -1;
   private sentAt = -Infinity;
   private readonly post: (msg: FromWorker, transfer?: Transferable[]) => void;
 
@@ -43,32 +52,42 @@ export class ParkingSender {
   }
 
   reset() {
-    this.version = -1;
+    this.version = this.activity = this.buildings = this.lots = -1;
     this.sentAt = -Infinity;
   }
 
-  send(s: Sim, force = false) {
+  send(s: Sim, force = false, now = performance.now()) {
+    if (!force && now - this.sentAt < PARKING_INTERVAL_MS) return;
     const version = s.parking_version();
-    const now = performance.now();
-    if (!force && version === this.version && now - this.sentAt < PARKING_INTERVAL_MS) return;
-    this.version = version;
-    this.sentAt = now;
-    const garages = s.parking_garages();
-    const curbs = s.parking_curbs();
-    const curbCars = s.parking_curb_cars();
-    const lots = s.parking_lots();
+    const activity = s.parking_activity_version();
+    const buildings = s.buildings_version();
+    const lots = s.lots_version();
+    const sitesChanged = version !== this.version;
+    const lotsChanged = buildings !== this.buildings || lots !== this.lots;
+    if (!sitesChanged && !lotsChanged && activity === this.activity) return;
+
+    // On the common path only counts and the kerb car poses cross the worker boundary.
+    const snapshot: ParkingSnapshot = {
+      garageUse: s.parking_garage_use(),
+      curbUse: s.parking_curb_use(),
+      pressure: s.parking_pressure(),
+      lotUse: s.parking_lot_use(),
+      curbCars: s.parking_curb_cars(),
+    };
+    if (sitesChanged) {
+      snapshot.garages = s.parking_garages();
+      snapshot.curbs = s.parking_curbs();
+    }
+    if (lotsChanged) snapshot.lots = s.parking_lots();
     this.post(
-      {
-        type: 'parking',
-        garages,
-        curbs,
-        curbCars,
-        lots,
-        policy: readPolicy(s),
-        stats: readParkingStats(s),
-      },
-      [garages.buffer, curbs.buffer, curbCars.buffer, lots.buffer],
+      { type: 'parking', ...snapshot, policy: readPolicy(s), stats: readParkingStats(s) },
+      Object.values(snapshot).map((data) => data.buffer),
     );
+    this.version = version;
+    this.activity = activity;
+    this.buildings = buildings;
+    this.lots = lots;
+    this.sentAt = now;
   }
 
   handle(s: Sim, msg: ParkingCommand, onEdit: () => void): boolean {

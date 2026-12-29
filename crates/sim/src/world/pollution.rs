@@ -53,7 +53,7 @@ impl World {
             return;
         }
         let alpha = (every as f32 * self.cfg.dt / FLOW_TAU_S).min(1.0);
-        let roads = self.roads.lane_count() / 2;
+        let roads = self.roads.road_slots();
         let p = &mut self.pollution;
         p.flow.resize(roads, 0.0);
         for (r, flow) in p.flow.iter_mut().enumerate() {

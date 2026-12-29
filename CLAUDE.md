@@ -185,9 +185,10 @@ report a small bug than wait for a polished one.
   Zone is the building's original use; 7 = primary school, 8 = high school are placed
   schools (ADR 0055), which the page draws from `schools` instead. The worker sends a parallel `ids: Uint32Array`, one
   stable building ID per packed record in the same message (ADR 0029), and parallel `looks: Int8Array`
-  (-1 run-down, 0 ordinary or not a home, 1 well kept, ADR 0087). `paintOnly` means only the looks
-  changed. The card gets `condition` (0 ordinary, 1 well kept, 2–6 run-down after no power, no water,
-  dirty air, noise or unhappy residents respectively, null for non-homes). Sent whole on look or buildings version changes,
+  (-1 run-down, 0 ordinary or not a home, 1 well kept, ADR 0087). `paintOnly` sends just `looks`,
+  ordered as in this city's last full snapshot. The card gets `condition` (0 ordinary, 1 well kept,
+  2–6 run-down after no power, no water, dirty air, noise or unhappy residents respectively, null
+  for non-homes). Sent whole on buildings version changes,
   including growth, closure removals (ADR 0023)
   and removals from paused road edits. Growth snapshots are capped at four
   per real second; start, edits and pause flush immediately.
@@ -279,10 +280,13 @@ report a small bug than wait for a polished one.
   cell (0 = none), the zones' `layout`, `streets` `[ax, ay, bx, by, calm]` per segment of the streets inside, and `names` with where to
   write them; sent when a district or the roads change. `enactIn` decides one `DistrictPolicy` (0 calm streets) for a district, with
   `until` as `enact` and `version`, the `districtsVersion` on screen (`enact-in 1 calm-streets 1` in command logs); `council.districts` has each one's facts. Ask `roads.is_calm`, never the class, for a road's speed.
-- Parking (ADR 0097): `parking` carries `garages`, `[kind, x, y, half_size, front_x, front_y, stalls, used]`
-  per public lot (0) or garage (1); `curbs`, `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight
-  piece of each kerb with parking (`CURB_STRIDE`), at the parking strip; `curbCars`, `[x, y, heading, seed]` per car
-  parked at one (`CURB_CAR_STRIDE`); and `lots`, each building's stalls. Kerb stalls come from `World::curb_spots`, for
+- Parking (ADR 0097): on reset or layout change, `parking` carries `garages`,
+  `[kind, x, y, half_size, front_x, front_y, stalls, id]` per public lot (0) or garage (1);
+  `curbs`, `[ax, ay, bx, by, lane, stalls]` per straight piece of kerb (`CURB_STRIDE`); and
+  `lots`, `[stalls, buildingId, zone, x, y, front_x, front_y, width, n, x0, y0, …]`.
+  Missing sections keep their layout. Occupancy is `garageUse`, `curbUse` and `lotUse` by garage, lane
+  and building ID, `pressure` by road ID, and `curbCars` is `[x, y, heading, seed]` per car at the kerb
+  (`CURB_CAR_STRIDE`). Kerb stalls come from `parking::curbs::stretches`, for
   both the count and the cars, clear of junctions, crosswalks and that side's bus stops. `buildings` carries a
   parallel `stalls: Uint8Array`, fixed when built, so gardens leave room for the driveway. Where driveways and garage
   doors go is `web/src/parking-driveways.ts`, display only.

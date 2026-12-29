@@ -13,4 +13,4 @@ grid 8 4
 96000 enact required-parking 1
 192000 enact fares 0
 end 200000
-expect hash 343dad16efde46ad population 24 buildings 13 trips 251
+expect hash 7e60d7c12aeb5616 population 24 buildings 13 trips 222

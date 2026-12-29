@@ -1,13 +1,12 @@
 //! Every way a player changes the world, and what has to follow it.
 
-use super::{Command, World, parking};
+use super::{Command, World};
 use crate::geometry::Shape;
 
 impl World {
     /// Carries out a command; false if it was refused or changed nothing.
     pub fn apply(&mut self, cmd: Command) -> bool {
         let cmd = self.with_known_class(cmd);
-        let kerbs = parking::moves_kerbs(&cmd);
         if !self.allows(&cmd) {
             return false;
         }
@@ -126,11 +125,7 @@ impl World {
         }
         self.ensure_fire();
         self.ensure_schools();
-        self.ensure_transit();
-        // Crosswalks and stops keep the kerb clear, and an edit may have moved them.
-        if changed && (kerbs || roads != self.roads.version) {
-            self.sync_parking_curbs();
-        }
+        self.sync_roadside();
         if changed {
             self.after_command(chain, captured);
         }

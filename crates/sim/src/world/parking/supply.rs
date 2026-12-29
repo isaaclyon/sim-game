@@ -1,17 +1,9 @@
 //! Parking capacity derivation: on-street curbs, off-street building stalls and lot aprons (ADR 0097).
 use super::{ParkingPolicy, ParkingSpot};
 use crate::building::BuildingId;
-use crate::road::{LaneId, RoadId};
-use crate::world::{Command, World};
+use crate::world::World;
 use crate::zone::Zone;
 
-/// Length of one parallel on-street parking stall, metres.
-pub(super) const CURB_STALL_M: f32 = 6.0;
-/// Kerb kept clear each way of a crosswalk's middle and of a bus stop on that side, metres.
-const CLEAR_CROSSING_M: f32 = 4.0;
-const CLEAR_STOP_M: f32 = 7.0;
-/// Kerb kept clear before where people cross at a junction, metres.
-const CLEAR_JUNCTION_M: f32 = 2.0;
 /// Surface area reserved per required surface stall on a private lot, square metres.
 const SURFACE_STALL_M2: f32 = 22.0;
 /// Usable floor area consumed by one structured/podium/tuck-under stall, square metres.
@@ -123,70 +115,43 @@ pub fn building_stalls_for(
     capped.min(u64::from(u16::MAX)) as u16
 }
 
-/// Whether `cmd` can add or remove a crosswalk or bus stop, which keep the kerb clear.
-pub(in crate::world) fn moves_kerbs(cmd: &Command) -> bool {
-    matches!(
-        cmd,
-        Command::PlaceCrosswalk { .. }
-            | Command::PlaceStop { .. }
-            | Command::StartLoop { .. }
-            | Command::DeleteRoad { .. }
-            | Command::Undo
-            | Command::Redo
-    )
+impl super::Parking {
+    fn occupied_mut(&mut self, spot: ParkingSpot) -> Option<&mut u16> {
+        match spot {
+            ParkingSpot::Building(b) => self.building_used.get_mut(b as usize),
+            ParkingSpot::Road(r, side) => self
+                .curb_used
+                .get_mut(r as usize)?
+                .get_mut(usize::from(side)),
+            ParkingSpot::Garage(g) => self.garage_used.get_mut(g as usize),
+        }
+    }
+
+    fn count_car(&mut self, spot: ParkingSpot) {
+        if let Some(used) = self.occupied_mut(spot) {
+            *used = used.saturating_add(1);
+        }
+    }
+
+    pub(super) fn occupy(&mut self, c: usize, spot: ParkingSpot) {
+        self.ensure_citizen(c + 1);
+        self.vacate(c);
+        self.parked_at[c] = Some(spot);
+        self.count_car(spot);
+        self.activity_changed();
+    }
+
+    pub(super) fn vacate(&mut self, c: usize) {
+        if let Some(spot) = self.parked_at.get_mut(c).and_then(Option::take) {
+            if let Some(used) = self.occupied_mut(spot) {
+                *used = used.saturating_sub(1);
+            }
+            self.activity_changed();
+        }
+    }
 }
 
 impl World {
-    /// How far along `lane` the middle of each stall at its kerb is, metres: none near junctions,
-    /// crosswalks or the lane's bus stops.
-    pub(super) fn curb_spots(&self, lane: LaneId) -> Vec<f32> {
-        let net = &self.roads;
-        let mut spots = Vec::new();
-        if !net.is_road_active(lane / 2) || !net.side(lane).parking {
-            return spots;
-        }
-        let len = net.lane_len[lane as usize];
-        let clear = |mouth: f32| mouth.max(6.0) + CLEAR_JUNCTION_M;
-        let along = |at: f32| if lane.is_multiple_of(2) { at } else { len - at };
-        let mut gaps: Vec<(f32, f32)> = (self.crosswalks.on(lane / 2))
-            .map(|at| (along(at), CLEAR_CROSSING_M))
-            .chain((self.transit.stops_beside(net, lane)).map(|at| (along(at), CLEAR_STOP_M)))
-            .collect();
-        gaps.push((len, clear(net.mouth(lane))));
-        gaps.sort_by(|a, b| (a.0 - a.1).total_cmp(&(b.0 - b.1)));
-        let mut from = clear(net.mouth_before(lane));
-        for (at, reach) in gaps {
-            let room = at - reach - from;
-            let n = (room / CURB_STALL_M).max(0.0) as usize;
-            let spare = room - n as f32 * CURB_STALL_M;
-            spots.extend((0..n).map(|k| from + spare / 2.0 + (k as f32 + 0.5) * CURB_STALL_M));
-            from = from.max(at + reach);
-        }
-        spots
-    }
-
-    /// Recomputes every road's on-street curb parking capacity from road strips, junction mouths,
-    /// crosswalks and bus stops, and reconciles parked cars whose spot disappeared.
-    pub(in crate::world) fn sync_parking_curbs(&mut self) {
-        let road_count = self.roads.road_count();
-        self.parking.curb_stalls.resize(road_count, [0, 0]);
-        self.parking.curb_used.resize(road_count, [0, 0]);
-        self.parking.curb_cruise.resize(road_count, 0.0);
-
-        for r in 0..road_count {
-            let road = r as RoadId;
-            if !self.roads.is_road_active(road) {
-                self.parking.curb_stalls[r] = [0, 0];
-                continue;
-            }
-            for side in 0..2 {
-                let stalls = self.curb_spots(road * 2 + side as u32).len();
-                self.parking.curb_stalls[r][side] = stalls.min(usize::from(u16::MAX)) as u16;
-            }
-        }
-        self.rebuild_parking_counts();
-    }
-
     /// Rebuilds all derived occupancy counters from `parked_at` and evicts any car whose building,
     /// road curb or garage is no longer active or no longer has parking.
     pub(in crate::world) fn rebuild_parking_counts(&mut self) {
@@ -194,9 +159,7 @@ impl World {
             .building_used
             .resize(self.buildings.active.len(), 0);
         self.parking.building_used.fill(0);
-        for u in &mut self.parking.curb_used {
-            *u = [0, 0];
-        }
+        self.parking.curb_used.fill([0; 2]);
         self.parking
             .garage_used
             .resize(self.parking.garage_active.len(), 0);
@@ -222,8 +185,9 @@ impl World {
                 }
                 ParkingSpot::Road(r, side) => {
                     let i = r as usize;
-                    let s = usize::from(side & 1);
-                    self.roads.is_road_active(r)
+                    let s = usize::from(side);
+                    s < 2
+                        && self.roads.is_road_active(r)
                         && i < self.parking.curb_stalls.len()
                         && self.parking.curb_used[i][s] < self.parking.curb_stalls[i][s]
                 }
@@ -234,71 +198,28 @@ impl World {
                 }
             };
             if valid {
-                self.inc_spot(spot);
+                self.parking.count_car(spot);
             } else {
+                // Keep any walk to the missing car a pickup. It will retry, not arrive.
                 self.parking.parked_at[c] = None;
-                self.parking.walk_to_car[c] = false;
-            }
-        }
-    }
-
-    pub(super) fn inc_spot(&mut self, spot: ParkingSpot) {
-        match spot {
-            ParkingSpot::Building(b) => {
-                let i = b as usize;
-                if i < self.parking.building_used.len() {
-                    self.parking.building_used[i] = self.parking.building_used[i].saturating_add(1);
-                }
-            }
-            ParkingSpot::Road(r, side) => {
-                let i = r as usize;
-                let s = usize::from(side & 1);
-                if i < self.parking.curb_used.len() {
-                    self.parking.curb_used[i][s] = self.parking.curb_used[i][s].saturating_add(1);
-                }
-            }
-            ParkingSpot::Garage(g) => {
-                let i = g as usize;
-                if i < self.parking.garage_used.len() {
-                    self.parking.garage_used[i] = self.parking.garage_used[i].saturating_add(1);
-                }
-            }
-        }
-    }
-
-    pub(super) fn dec_spot(&mut self, spot: ParkingSpot) {
-        match spot {
-            ParkingSpot::Building(b) => {
-                let i = b as usize;
-                if i < self.parking.building_used.len() {
-                    self.parking.building_used[i] = self.parking.building_used[i].saturating_sub(1);
-                }
-            }
-            ParkingSpot::Road(r, side) => {
-                let i = r as usize;
-                let s = usize::from(side & 1);
-                if i < self.parking.curb_used.len() {
-                    self.parking.curb_used[i][s] = self.parking.curb_used[i][s].saturating_sub(1);
-                }
-            }
-            ParkingSpot::Garage(g) => {
-                let i = g as usize;
-                if i < self.parking.garage_used.len() {
-                    self.parking.garage_used[i] = self.parking.garage_used[i].saturating_sub(1);
-                }
             }
         }
     }
 
     /// Removes every car parked at `spot` (used when a building or garage is demolished).
     pub(in crate::world) fn evict_spot(&mut self, spot: ParkingSpot) {
-        for c in 0..self.parking.parked_at.len() {
-            if self.parking.parked_at[c] == Some(spot) {
-                self.parking.parked_at[c] = None;
-                self.parking.walk_to_car[c] = false;
-                self.dec_spot(spot);
+        let Some(used) = self.parking.occupied_mut(spot) else {
+            return;
+        };
+        if std::mem::take(used) == 0 {
+            return;
+        }
+        for parked in &mut self.parking.parked_at {
+            if *parked == Some(spot) {
+                *parked = None;
             }
         }
+        self.parking.activity_changed();
     }
 
     /// Assigns off-street stalls to newly registered building `b` from the current policy and

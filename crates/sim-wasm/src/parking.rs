@@ -44,32 +44,59 @@ impl Sim {
         self.world.parking.version
     }
 
-    pub fn parking_garages(&mut self) -> Vec<f32> {
-        self.world.write_garage_snapshot(&mut self.buf);
-        self.buf.clone()
+    pub fn parking_activity_version(&self) -> u32 {
+        self.world.parking.activity_version
     }
 
-    pub fn parking_curbs(&mut self) -> Vec<f32> {
-        self.world.write_curb_parking_snapshot(&mut self.buf);
-        self.buf.clone()
+    // The layout buffers leave with the message. No second copy in the frame scratch space.
+    pub fn parking_garages(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.world.write_garage_snapshot(&mut out);
+        out
     }
 
-    pub fn parking_curb_cars(&mut self) -> Vec<f32> {
-        self.world.write_curb_cars(&mut self.buf);
-        self.buf.clone()
+    pub fn parking_curbs(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.world.write_curb_parking_snapshot(&mut out);
+        out
     }
 
-    /// Off-street stalls per packed building, in `building_ids` order.
+    pub fn parking_lots(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.world.write_lot_parking_snapshot(&mut out);
+        out
+    }
+
+    pub fn parking_lot_use(&self) -> Vec<u16> {
+        self.world.parking.building_used.clone()
+    }
+
+    pub fn parking_garage_use(&self) -> Vec<u16> {
+        self.world.parking.garage_used.clone()
+    }
+
+    pub fn parking_curb_use(&self) -> Vec<u16> {
+        self.world.parking.curb_used.as_flattened().to_vec()
+    }
+
+    pub fn parking_pressure(&self) -> Vec<f32> {
+        self.world.parking.curb_cruise.clone()
+    }
+
+    /// Per packed building, in building_ids order. This stays fixed for its lifetime.
     pub fn building_stalls(&self) -> Vec<u8> {
         let stalls = &self.world.parking.building_stalls;
-        (self.world.buildings.active_buildings())
+        self.world
+            .buildings
+            .active_buildings()
             .map(|b| stalls.get(b as usize).map_or(0, |&n| n.min(255) as u8))
             .collect()
     }
 
-    pub fn parking_lots(&mut self) -> Vec<f32> {
-        self.world.write_lot_parking_snapshot(&mut self.buf);
-        self.buf.clone()
+    pub fn parking_curb_cars(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.world.write_curb_cars(&mut out);
+        out
     }
 
     /// `[cost, upkeep, stalls]` per `GarageKind`.

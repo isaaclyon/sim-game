@@ -19,10 +19,10 @@ const fixture = (x = 0, setback = 10) => ({
   lot: rect(x, 0, 28, 48),
   b: { zone: 1, height: 6, roof: 0, front: 0, ring: rect(x + 7, setback, 14, 14) },
 });
-const draw = ({ lot, b }, roads = new Clearance()) => {
+const draw = ({ lot, b }, roads = new Clearance(), stalls = 0) => {
   const props = new MeshBuilder();
   const surface = new MeshBuilder();
-  lotGeometry(props, lot, b, roads, surface);
+  lotGeometry(props, lot, { ...b, stalls }, roads, surface);
   // Shared corners expanded, so checks can read triangles as runs of three vertices.
   return { props: props.geometry().toNonIndexed(), surface: surface.geometry().toNonIndexed() };
 };
@@ -155,6 +155,27 @@ test('front gates stay open for both footpaths and driveways', () => {
             'no fence or planting crosses the entrance',
           );
       }
+    }
+  }
+});
+
+test('a house with recorded stalls leaves one clear driveway through the front garden', () => {
+  const roads = new Clearance();
+  for (let i = 0; i < 32; i++) {
+    const x = i * 40;
+    const { props, surface } = draw(fixture(x, 6.5), roads, 2);
+    const drive = colored(surface, 0x858b87);
+    assert.equal(drive.length, 6, 'one paved rectangle, no second decorative driveway');
+    const left = Math.min(...drive.map(([x]) => x));
+    const right = Math.max(...drive.map(([x]) => x));
+    const pos = props.getAttribute('position');
+    for (let k = 0; k < pos.count; k++) {
+      const across = pos.getX(k);
+      const depth = pos.getZ(k);
+      assert.ok(
+        across <= left + 0.05 || across >= right - 0.05 || depth >= 6.5,
+        'tree or fence in a parking stall',
+      );
     }
   }
 });

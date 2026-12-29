@@ -2,9 +2,7 @@
 use super::{GarageKind, ParkingSpot};
 use crate::era::Era;
 use crate::frontage::frontage;
-use crate::geometry::Point;
 use crate::power::{COAL_SETBACK, COAL_SNAP, Footprint};
-use crate::road::RoadId;
 use crate::world::World;
 use crate::world::walking::Door;
 
@@ -64,6 +62,8 @@ impl World {
         self.parking.garage_centre.push(at.centre);
         self.parking.garage_front.push(at.front);
         self.parking.garage_used.push(0);
+        let door = self.garage_door(id);
+        self.parking.garage_doors.push(door);
         self.parking.version = self.parking.version.wrapping_add(1);
         self.refresh_upkeep();
         id
@@ -74,6 +74,7 @@ impl World {
             return false;
         }
         self.parking.garage_active[id] = false;
+        self.parking.garage_doors[id] = None;
         self.evict_spot(ParkingSpot::Garage(id as u32));
         self.parking.version = self.parking.version.wrapping_add(1);
         self.refresh_upkeep();
@@ -104,9 +105,15 @@ impl World {
         true
     }
 
-    /// Nearest road and front point for public garage `g`.
-    pub(super) fn garage_access(&self, g: usize) -> Option<(RoadId, Point)> {
-        if self.parking.garage_active.get(g) != Some(&true) {
+    pub(super) fn refit_garages(&mut self) {
+        self.parking.garage_doors = (0..self.parking.garage_active.len())
+            .map(|g| self.garage_door(g))
+            .collect();
+    }
+
+    /// A garage needs a road open to cars at its front.
+    fn garage_door(&self, g: usize) -> Option<Door> {
+        if !self.parking.garage_active[g] {
             return None;
         }
         let fp = self.parking.garage_footprint(g);
@@ -114,23 +121,12 @@ impl World {
             fp.centre.0 + fp.front.0 * fp.half,
             fp.centre.1 + fp.front.1 * fp.half,
         );
-        let f = frontage(&self.roads, edge, fp.half + COAL_SNAP)?;
-        Some((f.road, edge))
-    }
-
-    /// Door for walking to/from public garage `g`.
-    pub(super) fn garage_door(&self, g: usize) -> Option<Door> {
-        let (road, edge) = self.garage_access(g)?;
-        let at = self
-            .roads
-            .off_wide_junctions(road, self.roads.road_offset(road, edge));
-        let lane = road as usize * 2;
-        let near_start = at * 2.0 <= self.roads.lane_len[lane];
-        let node = if near_start {
-            self.roads.lane_from[lane]
-        } else {
-            self.roads.lane_to[lane]
-        };
-        Some((node, road, at))
+        let road = frontage(&self.roads, edge, fp.half + COAL_SNAP)?.road;
+        let net = &self.roads;
+        if !net.drives(road * 2) && !net.drives(road * 2 + 1) {
+            return None;
+        }
+        let at = net.off_wide_junctions(road, net.road_offset(road, edge));
+        Some(self.road_door(road, at))
     }
 }

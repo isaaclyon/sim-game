@@ -27,11 +27,7 @@ impl World {
         }
         self.citizens.destination[i] = None;
         self.citizens.due[i] = u64::MAX;
-        if i < self.parking.cruising.len() {
-            self.parking.cruising[i] = 0;
-            self.parking.walk_to_car[i] = false;
-            self.parking.walk_from_car[i] = false;
-        }
+        self.parking.cancel_journey(c);
         self.release_riders(c);
     }
 

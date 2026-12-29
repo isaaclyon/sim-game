@@ -35,11 +35,7 @@ pub(super) struct Spot {
 }
 
 /// The lane of `road` whose right side a stop facing `front` stands on.
-pub(super) fn lane_beside(
-    net: &RoadNetwork,
-    (road, offset): (RoadId, f32),
-    front: Point,
-) -> LaneId {
+fn lane_beside(net: &RoadNetwork, (road, offset): (RoadId, f32), front: Point) -> LaneId {
     let (sin, cos) = net.lane_heading(road * 2, offset).sin_cos();
     road * 2 + u32::from(front.1 * cos - front.0 * sin < 0.0)
 }
@@ -84,6 +80,21 @@ fn edge_m(net: &RoadNetwork, road: RoadId, lane: Option<LaneId>) -> f32 {
 }
 
 impl Transit {
+    /// Lanes with stops beside the kerb, once per stop. A via takes no space. A platform
+    /// can become a kerb stop when an edit removes its island.
+    pub(in crate::world) fn kerb_stops<'a>(
+        &'a self,
+        net: &'a RoadNetwork,
+    ) -> impl Iterator<Item = (LaneId, f32)> + 'a {
+        self.at.iter().enumerate().filter_map(move |(i, &at)| {
+            let at = at?;
+            if !self.active[i] || self.via[i] || self.platform_of(net, i as StopId).is_some() {
+                return None;
+            }
+            Some((lane_beside(net, at, (self.fx[i], self.fy[i])), at.1))
+        })
+    }
+
     /// The lane whose platform stop `s` stands on, if its road has one there.
     pub(super) fn platform_of(&self, net: &RoadNetwork, s: StopId) -> Option<LaneId> {
         let i = s as usize;

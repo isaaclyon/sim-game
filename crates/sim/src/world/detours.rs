@@ -45,12 +45,7 @@ impl World {
         ) else {
             return false;
         };
-        self.detour.extend_from_slice(&route[j + 1..]);
-        let path = &mut self.agents.path[a];
-        path.truncate(idx + 1);
-        path.extend_from_slice(&self.detour);
-        self.agents.look_ahead(agent);
-        self.totals.detours += 1;
+        self.take_detour(agent, idx + 1, j + 1);
         true
     }
 
@@ -89,12 +84,17 @@ impl World {
         }) else {
             return false;
         };
-        self.detour.extend_from_slice(&route[j + 1..]);
-        let path = &mut self.agents.path[a];
-        path.truncate(idx + 2);
-        path.extend_from_slice(&self.detour);
+        self.take_detour(agent, idx + 2, j + 1);
+        true
+    }
+
+    /// Replace just the blocked stretch. A trip round the block should neither copy the
+    /// rest of a cross-town route into scratch nor double its allocation for two more lanes.
+    fn take_detour(&mut self, agent: AgentId, start: usize, skipped: usize) {
+        let path = &mut self.agents.path[agent as usize];
+        path.reserve_exact(self.detour.len().saturating_sub(skipped));
+        path.splice(start..start + skipped, self.detour.iter().copied());
         self.agents.look_ahead(agent);
         self.totals.detours += 1;
-        true
     }
 }

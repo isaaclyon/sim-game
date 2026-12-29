@@ -347,7 +347,7 @@ impl World {
         world.sync_roads();
         world.ensure_power();
         world.ensure_water();
-        world.ensure_transit();
+        world.sync_roadside();
         world.refresh_upkeep();
         world
     }

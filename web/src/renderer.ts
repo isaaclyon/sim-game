@@ -182,14 +182,20 @@ export class Renderer {
 
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
-  /** Only new IDs rise, never a city's first snapshot. */
   setBuildings(message: BuildingMessage, rise: boolean) {
-    const { data, ids, looks, stalls, paintOnly } = message;
+    const layout = message.paintOnly ? this.buildings.layout : message;
+    if (!layout) return;
+    const { data, ids } = layout;
     const from = rise && !reducedMotion() ? seconds() : null;
-    const shown = import.meta.env.DEV ? study(data, ids, looks) : looks;
-    this.buildings.update(data, ids, from, shown);
-    if (!paintOnly) this.smoke.update(data, ids, from);
-    this.lotScenery.setBuildings(data, shown, from !== null, ids, stalls);
+    const shown = import.meta.env.DEV ? study(data, ids, message.looks) : message.looks;
+    if (message.paintOnly) {
+      this.buildings.setLooks(shown, from);
+      this.lotScenery.setLooks(shown, from !== null);
+    } else {
+      this.buildings.update(data, ids, from, shown);
+      this.smoke.update(data, ids, from);
+      this.lotScenery.setBuildings(data, shown, from !== null, ids, message.stalls);
+    }
   }
 
   drawSignals(signals: Float32Array, crosswalks: Float32Array) {
@@ -389,15 +395,7 @@ export class Renderer {
   setCutOff = (...args: Parameters<ToolPreview['setCutOff']>) => this.tools.setCutOff(...args);
 
   /** The grid a click would build; see `ToolPreview.setGrid` (ADR 0049). */
-  setGridPreview(
-    roads: Float32Array,
-    dropped: Float32Array,
-    edge: Float32Array,
-    ok: boolean,
-    roadClass: number,
-  ) {
-    this.tools.setGrid(roads, dropped, edge, ok, roadClass);
-  }
+  setGridPreview = (...args: Parameters<ToolPreview['setGrid']>) => this.tools.setGrid(...args);
 
   /** Draws plants, lines and power badges; see `power` in protocol.ts. */
   setPower(plants: Float32Array, lines: Float32Array, buildings: Float32Array) {

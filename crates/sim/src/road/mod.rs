@@ -105,6 +105,11 @@ impl RoadNetwork {
         self.roads.len()
     }
 
+    /// Storage length for an array indexed by RoadId, including removed roads.
+    pub(crate) fn road_slots(&self) -> usize {
+        self.road_active.len()
+    }
+
     /// Tombstone query that remains valid before the adjacency cache is rebuilt.
     pub fn is_road_active(&self, road: RoadId) -> bool {
         self.road_active.get(road as usize) == Some(&true)

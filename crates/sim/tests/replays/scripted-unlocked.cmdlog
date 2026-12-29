@@ -21,4 +21,4 @@ map 20 20
 6000 class 120 120 street
 7000 class 120 120 main
 end 9000
-expect hash d84b79b0af216750 population 826 buildings 51 trips 819
+expect hash 9859ec65b6d90f3c population 826 buildings 51 trips 818

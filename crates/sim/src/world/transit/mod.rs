@@ -391,20 +391,6 @@ impl Transit {
         )
     }
 
-    /// Where along `lane`'s road the bus stops on its side are (ADR 0097).
-    pub(in crate::world) fn stops_beside<'a>(
-        &'a self,
-        net: &'a crate::road::RoadNetwork,
-        lane: crate::road::LaneId,
-    ) -> impl Iterator<Item = f32> + 'a {
-        (0..self.active.len()).filter_map(move |i| {
-            let at = self.at.get(i).copied()??;
-            let front = (self.fx[i], self.fy[i]);
-            let here = self.active[i] && !self.via[i] && at.0 == lane / 2;
-            (here && platforms::lane_beside(net, at, front) == lane).then_some(at.1)
-        })
-    }
-
     /// Whether any active bus stop is within `radius` metres of `pt` (ADR 0097).
     pub(in crate::world) fn has_stop_near(&self, pt: crate::geometry::Point, radius: f32) -> bool {
         let r2 = radius * radius;

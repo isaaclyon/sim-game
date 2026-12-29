@@ -69,9 +69,8 @@ fn road_invalidation_recovers_last_activity_and_reuses_same_identity() {
     assert_eq!(w.citizens.agent[0], Some(a));
     assert!(
         w.traffic
-            .queues
-            .iter()
-            .flatten()
+            .occupied()
+            .flat_map(|(_, queue)| queue)
             .filter(|&&id| id == a)
             .count()
             <= 1

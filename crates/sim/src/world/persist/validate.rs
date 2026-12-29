@@ -5,8 +5,6 @@ use std::cmp::Reverse;
 
 use crate::agents::AgentState;
 use crate::check::{Check, below, ensure, finite, lens};
-use crate::road::{LaneId, MAX_TRACKS};
-use crate::traffic::Track;
 use crate::world::World;
 use crate::zone::Zone;
 
@@ -33,7 +31,7 @@ impl World {
         self.roads.check()?;
         self.zones.check()?;
         self.lots
-            .check(self.zones.cells.len(), self.roads.lane_count() / 2)?;
+            .check(self.zones.cells.len(), self.roads.road_slots())?;
         self.buildings.check(self.lots.len())?;
         self.parks.validate(&self.buildings)?;
         self.parking
@@ -51,8 +49,7 @@ impl World {
             .check(self.buildings.active.len(), self.citizens.child.len())?;
         self.transit
             .check(&self.agents, self.citizens.active.len())?;
-        self.pollution
-            .check(&self.zones, self.roads.lane_count() / 2)?;
+        self.pollution.check(&self.zones, self.roads.road_slots())?;
         self.happiness
             .check(self.households.active.len(), self.pollution.len())?;
         self.junctions.check(&self.roads)?;
@@ -131,23 +128,19 @@ impl World {
         }
         // Drivers and lane queues match one to one.
         let mut queued = vec![false; n];
-        for index in 0..MAX_TRACKS as u8 {
-            for lane in 0..self.traffic.queues.len() as LaneId {
-                let track = Track::new(lane, index);
-                let queue = self.traffic.queue(track);
+        for (track, queue) in self.traffic.occupied() {
+            ensure(
+                track.index == 0 || track.index < self.roads.side(track.lane).queues(),
+                "inner tracks",
+            )?;
+            for &agent in queue {
+                let i = agent as usize;
+                let here = a.track(agent) == track;
                 ensure(
-                    index == 0 || queue.is_empty() || index < self.roads.side(lane).queues(),
-                    "inner tracks",
+                    !queued[i] && a.state[i] == AgentState::Driving && here,
+                    "lane queue drivers",
                 )?;
-                for &agent in queue {
-                    let i = agent as usize;
-                    let here = a.track(agent) == track;
-                    ensure(
-                        !queued[i] && a.state[i] == AgentState::Driving && here,
-                        "lane queue drivers",
-                    )?;
-                    queued[i] = true;
-                }
+                queued[i] = true;
             }
         }
         ensure(

@@ -67,6 +67,25 @@ fn town(cols: u32, rows: u32, main_row: Option<u32>) -> RoadNetwork {
 }
 
 #[test]
+fn a_long_route_does_not_keep_twice_the_space_and_the_next_search_reuses_it() {
+    let net = town(130, 1, None);
+    let mut pf = Pathfinder::default();
+    let mut path = Vec::new();
+    assert!(pf.find(&net, &[], None, 0, 129, &mut path));
+    assert_eq!(path.len(), 129);
+    let capacity = path.capacity();
+    assert!(
+        capacity < 256,
+        "a city full of long trips kept {capacity} lanes per car"
+    );
+    assert!(pf.find(&net, &[], None, 2, 0, &mut path));
+    assert_eq!(path, [3, 1]);
+    assert_eq!(path.capacity(), capacity);
+    assert!(pf.find(&net, &[], None, 4, 4, &mut path));
+    assert!(path.is_empty());
+}
+
+#[test]
 fn drivers_spread_over_equally_good_routes() {
     // Corner to corner across a street grid: many routes tie on free-flow time.
     let net = town(6, 6, None);

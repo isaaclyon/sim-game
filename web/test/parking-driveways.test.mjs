@@ -89,10 +89,11 @@ test('a minute of parking moves cars without building anything again', () => {
   const layer = new ParkingLayer();
   const [garages, doors] = layer.group.children;
   const snapshot = (used) => ({
-    garages: new Float32Array([0, 50, 50, 14, 0, 1, 36, used]),
-    curbs: new Float32Array(),
+    garageUse: new Uint16Array([used]),
+    lotUse: new Uint16Array([used]),
+    curbUse: new Uint16Array(),
+    pressure: new Float32Array(),
     curbCars: new Float32Array([1, 2, 0, 7]),
-    lots: new Float32Array([1, used, 1, 0, 0, 0, 1, 12, 4, ...lot(8).flat()]),
   });
   const cars = () => {
     let n = 0;
@@ -101,7 +102,12 @@ test('a minute of parking moves cars without building anything again', () => {
     });
     return n / 2;
   };
-  layer.update(snapshot(0));
+  layer.update({
+    ...snapshot(0),
+    garages: new Float32Array([0, 50, 50, 14, 0, 1, 36, 0]),
+    curbs: new Float32Array(),
+    lots: new Float32Array([1, 0, 1, 0, 0, 0, 1, 12, 4, ...lot(8).flat()]),
+  });
   const built = [garages.geometry, doors.geometry];
   assert.ok(built.every((g) => g.getAttribute('position').count > 0));
   assert.equal(cars(), 1);
@@ -116,8 +122,12 @@ test('a minute of parking moves cars without building anything again', () => {
 test('the Parking view colours kerbs, private stalls and public lots over the road surface', () => {
   const layer = new ParkingLayer();
   layer.update({
-    garages: new Float32Array([1, 50, 50, 16, 0, 1, 180, 180]),
-    curbs: new Float32Array([0, 0, 20, 0, 0, 0, 3, 0, 0]),
+    garages: new Float32Array([1, 50, 50, 16, 0, 1, 180, 0]),
+    garageUse: new Uint16Array([180]),
+    lotUse: new Uint16Array([0]),
+    curbs: new Float32Array([0, 0, 20, 0, 0, 3]),
+    curbUse: new Uint16Array([0, 0]),
+    pressure: new Float32Array([0]),
     curbCars: new Float32Array(),
     lots: new Float32Array([2, 0, 1, 0, 0, 0, 1, 12, 4, ...lot(8).flat()]),
   });

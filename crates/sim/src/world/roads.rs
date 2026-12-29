@@ -239,8 +239,14 @@ impl World {
             self.find_doors();
             self.settle_turns();
             self.traffic.wake_all();
-            self.sync_parking_curbs();
         }
+    }
+
+    /// Only after crosswalks have been refitted and stops have found their new lanes can
+    /// parking tell which kerbs still have room. Never evict a car halfway through an edit.
+    pub(super) fn sync_roadside(&mut self) {
+        self.ensure_transit();
+        self.sync_parking_curbs();
     }
 
     pub(super) fn delete_road(&mut self, x: f32, y: f32) -> bool {

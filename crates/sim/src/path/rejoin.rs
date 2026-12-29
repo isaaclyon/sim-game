@@ -132,13 +132,7 @@ impl Pathfinder {
 
         self.turns = turns;
         let (_, end) = best.filter(|b| b.0 <= stay)?;
-        let mut cur = end;
-        while cur != from {
-            let lane = self.via[cur as usize];
-            out.push(lane);
-            cur = net.lane_from[lane as usize];
-        }
-        out.reverse();
+        self.trace(net, from, end, out);
         Some(self.on_route[end as usize] as usize)
     }
 }

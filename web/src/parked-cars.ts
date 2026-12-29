@@ -1,6 +1,8 @@
-// Parked cars, on kerbs, public lots and driveways (ADR 0097). Display only.
+// One pair of instanced meshes per car model, shared by kerbs, public lots and driveways.
 import * as THREE from 'three';
-import { VEHICLES, type VehicleModel, vehicleModel, vehiclePaint } from './vehicle-models.ts';
+import { drawFirst, ensureInstances } from './instances.ts';
+import { CURB_CAR_STRIDE, type ParkingSnapshot } from './protocol-parking.ts';
+import { VEHICLES, vehicleModel, vehiclePaint } from './vehicle-models.ts';
 
 /** Kerb stalls are 6 m; longer vehicles would touch their neighbours. */
 const LONGEST = 5.5;
@@ -11,86 +13,64 @@ export function parkedModel(seed: number): number {
   return VEHICLES[m].length > LONGEST ? 0 : m;
 }
 
-class Fleet {
-  readonly group = new THREE.Group();
-  private readonly model: VehicleModel;
-  private meshes: THREE.InstancedMesh[] = [];
-  private room = 0;
-  private count = 0;
+type Visit = (seed: number, x: number, up: number, z: number, yaw: number) => void;
 
-  constructor(model: VehicleModel) {
-    this.model = model;
+/** Static poses in the order spaces fill: [owner ID, slot, seed, x, z, heading]. */
+function cars(
+  { curbCars, garageUse, lotUse }: ParkingSnapshot,
+  publicLots: Float32Array,
+  driveways: Float32Array,
+  visit: Visit,
+) {
+  for (let i = 0; i < curbCars.length; i += CURB_CAR_STRIDE) {
+    visit(curbCars[i + 3], curbCars[i], 0.04, curbCars[i + 1], -curbCars[i + 2]);
   }
-
-  start() {
-    this.count = 0;
-  }
-
-  add(matrix: THREE.Matrix4, paint: THREE.Color) {
-    if (this.count === this.room) this.grow();
-    for (const mesh of this.meshes) mesh.setMatrixAt(this.count, matrix);
-    this.meshes[0].setColorAt(this.count, paint);
-    this.count++;
-  }
-
-  finish() {
-    for (const mesh of this.meshes) {
-      mesh.count = this.count;
-      mesh.visible = this.count > 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  const occupied = (places: Float32Array, used: Uint16Array, up: number) => {
+    for (let i = 0; i < places.length; i += 6) {
+      if (places[i + 1] < used[places[i]])
+        visit(places[i + 2], places[i + 3], up, places[i + 4], -places[i + 5]);
     }
-  }
-
-  /** Doubles the room, keeping the cars added so far, and the models and materials. */
-  private grow() {
-    const old = this.meshes;
-    this.room = Math.max(64, this.room * 2);
-    const parts = old.length
-      ? old.map((m) => [m.geometry, m.material] as const)
-      : ([
-          [this.model.body(), new THREE.MeshLambertMaterial({ color: 0xffffff })],
-          [this.model.trim(), new THREE.MeshLambertMaterial({ vertexColors: true })],
-        ] as const);
-    this.meshes = parts.map(([geometry, material], i) => {
-      const mesh = new THREE.InstancedMesh(geometry, material, this.room);
-      mesh.frustumCulled = false;
-      if (i === 0) mesh.setColorAt(0, new THREE.Color());
-      const from = old[i];
-      if (from) {
-        mesh.instanceMatrix.array.set(from.instanceMatrix.array);
-        if (from.instanceColor) mesh.instanceColor?.array.set(from.instanceColor.array);
-        from.dispose();
-      }
-      return mesh;
-    });
-    this.group.clear();
-    this.group.add(...this.meshes);
-  }
+  };
+  occupied(publicLots, garageUse, 0.14);
+  occupied(driveways, lotUse, 0.03);
 }
 
 export class ParkedCars {
   readonly group = new THREE.Group();
-  private readonly fleets = VEHICLES.map((v) => new Fleet(v));
-  private readonly at = new THREE.Object3D();
+  private readonly body = new THREE.MeshLambertMaterial();
+  private readonly trim = new THREE.MeshLambertMaterial({ vertexColors: true });
+  private readonly bodies: THREE.InstancedMesh[] = [];
+  private readonly trims: THREE.InstancedMesh[] = [];
+  private readonly count = new Uint32Array(VEHICLES.length);
+  private readonly pose = new THREE.Object3D();
 
-  constructor() {
-    this.group.add(...this.fleets.map((f) => f.group));
-  }
-
-  start() {
-    for (const f of this.fleets) f.start();
-  }
-
-  /** A car at the sim's `(x, y)`, facing `heading`, `up` metres above the ground. */
-  add(seed: number, x: number, y: number, heading: number, up: number) {
-    this.at.position.set(x, up, y);
-    this.at.rotation.set(0, -heading, 0);
-    this.at.updateMatrix();
-    this.fleets[parkedModel(seed)].add(this.at.matrix, vehiclePaint(seed));
-  }
-
-  finish() {
-    for (const f of this.fleets) f.finish();
+  update(frame: ParkingSnapshot, garages: Float32Array, driveways: Float32Array) {
+    // Count first, then write directly into the batches. No object or colour per car.
+    const { count, bodies, trims, group, pose } = this;
+    count.fill(0);
+    cars(frame, garages, driveways, (seed) => {
+      count[parkedModel(seed)]++;
+    });
+    for (const [m, model] of VEHICLES.entries()) {
+      if (!count[m] && !bodies[m]) continue;
+      bodies[m] = ensureInstances(group, bodies[m], count[m], model.body, this.body);
+      trims[m] = ensureInstances(group, trims[m], count[m], model.trim, this.trim);
+    }
+    count.fill(0);
+    cars(frame, garages, driveways, (seed, x, y, z, yaw) => {
+      const m = parkedModel(seed);
+      const i = count[m]++;
+      pose.position.set(x, y, z);
+      pose.rotation.y = yaw;
+      pose.updateMatrix();
+      bodies[m].setMatrixAt(i, pose.matrix);
+      bodies[m].setColorAt(i, vehiclePaint(seed));
+      trims[m].setMatrixAt(i, pose.matrix);
+    });
+    for (let m = 0; m < count.length; m++) {
+      if (!bodies[m]) continue;
+      drawFirst(bodies[m], count[m]);
+      drawFirst(trims[m], count[m]);
+    }
   }
 }

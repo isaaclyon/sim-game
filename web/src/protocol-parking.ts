@@ -28,25 +28,38 @@ export interface ParkingStats {
 }
 
 export const GARAGE_STRIDE = 8;
-/** `[ax, ay, bx, by, road, side, stalls, used, pressure]` per straight piece of kerb. */
-export const CURB_STRIDE = 9;
-/** `[x, y, heading, seed]` per car parked at a kerb. */
+export const CURB_STRIDE = 6;
+export const LOT_HEADER = 9;
 export const CURB_CAR_STRIDE = 4;
+
+/** Layout appears on reset and when changed. An absent section keeps the previous one;
+ * an empty array clears it. Occupancy is indexed by stable IDs, not packed record order. */
+export interface ParkingSnapshot {
+  /** [kind, x, y, half, frontX, frontY, stalls, garageId] per public site. */
+  garages?: Float32Array;
+  /** [ax, ay, bx, by, laneId, stalls] per piece of kerb, already at the parking strip. */
+  curbs?: Float32Array;
+  /** [stalls, buildingId, zone, frontX, frontY, normalX, normalY, width, n, x0, y0, …]. */
+  lots?: Float32Array;
+  /** Cars at the kerb: [x, y, heading, paintSeed] per model, once even on curves. */
+  curbCars: Float32Array;
+  garageUse: Uint16Array;
+  lotUse: Uint16Array;
+  /** By lane (two per road); cruising pressure is by road. */
+  curbUse: Uint16Array;
+  pressure: Float32Array;
+}
 
 export type ParkingCommand =
   | { type: 'placeGarage'; kind: GarageKind; x: number; y: number }
   | { type: 'previewGarage'; kind: GarageKind; x: number; y: number; revision: number };
 
 export type ParkingMessage =
-  | {
+  | (ParkingSnapshot & {
       type: 'parking';
-      garages: Float32Array;
-      curbs: Float32Array;
-      curbCars: Float32Array;
-      lots: Float32Array;
       policy: ParkingPolicy;
       stats: ParkingStats;
-    }
+    })
   | {
       type: 'garagePreview';
       kind: GarageKind;

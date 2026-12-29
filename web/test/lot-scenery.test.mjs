@@ -362,6 +362,26 @@ test('park edits reopen and close a gap in neighbouring yard scenery', () => {
   assert.notEqual(during, layer.group.children[0]);
 });
 
+test('paint-only updates find the right gardens without looking up lots again', () => {
+  const clearance = new Clearance();
+  clearance.setLots(packedLots(lot, rect(300, 0, 28, 40)));
+  const layer = new LotLayer(clearance);
+  const view = { level: () => 'near', canRefine: () => false };
+  const data = packedBuildings(building(), { ...building(), ring: rect(307, 6, 14, 14) });
+  const ids = new Uint32Array([9, 37]);
+  layer.setBuildings(data, new Int8Array(2), false, ids, new Uint8Array([1, 2]));
+  layer.update(view, 0);
+  clearance.lotAt = () => assert.fail('repeated lot lookup');
+  layer.setLooks(new Int8Array([0, -1]), true);
+  layer.update(view, 1);
+  const tiles = [...layer.tiles.values()];
+  assert.equal(tiles.length, 2);
+  assert.equal(tiles[0].records[0], 0);
+  assert.equal(tiles[1].records[0], -1);
+  assert.equal(tiles[1].records[2], 2, 'a repaint keeps the previous snapshot’s stalls');
+  assert.equal(tiles[1].pending, true);
+});
+
 test('a garden change waits for frame budget and releases the old tile and blend materials', () => {
   const clearance = new Clearance();
   clearance.setLots(packedLots(lot));
@@ -372,7 +392,7 @@ test('a garden change waits for frame budget and releases the old tile and blend
   layer.update(view, 0);
   const old = layer.group.children[0];
   const settled = old.children[0].material;
-  layer.setBuildings(data, new Int8Array([-1]), true);
+  layer.setLooks(new Int8Array([-1]), true);
   layer.update(view, 1);
   assert.equal(layer.group.children.length, 1);
   view.canRefine = () => true;

@@ -4,7 +4,7 @@ impl World {
         self.sync_roads();
         self.ensure_fire();
         self.ensure_schools();
-        self.ensure_transit();
+        self.sync_roadside();
         self.tick_closures();
         self.ensure_power();
         self.ensure_water();

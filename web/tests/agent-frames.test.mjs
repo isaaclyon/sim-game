@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Sim } from '../src/pkg/sim_wasm.js';
+import { AGENT_STRIDE } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
@@ -47,6 +49,47 @@ test('the worker refills an agent buffer the page hands back instead of allocati
   const grown = frames(w).at(-1).agents;
   assert.equal(grown.length, first.length);
   assert.ok(grown.buffer.byteLength > grown.byteLength, 'headroom for more agents');
+});
+
+test('a small city drops big-city frame buffers, including late returns after reset', async () => {
+  const w = await worker(5000);
+  w.ready();
+  await w.init;
+  const big = frames(w).at(-1).agents;
+  const small = new Sim(42, 3, 3);
+  small.spawn_agents(30);
+  const bytes = small.save();
+  small.free();
+  await w.send({ type: 'spareAgents', agents: big });
+  await w.send({ type: 'openCity', bytes });
+  const check = () => {
+    const agents = frames(w).at(-1).agents;
+    assert.equal(agents.length, 30 * AGENT_STRIDE);
+    assert.ok(agents.buffer.byteLength <= 2 * agents.byteLength, 'no old-city allocation');
+  };
+  check();
+  await w.send({ type: 'spareAgents', agents: big });
+  await w.send({ type: 'setSpeed', speed: 1 });
+  w.advance(110);
+  check();
+});
+
+test('the WASM agent writer respects a view, its unused tail and too-small buffers', () => {
+  const sim = new Sim(18, 3, 3);
+  sim.spawn_agents(25);
+  sim.tick(5);
+  const n = 25 * AGENT_STRIDE;
+  const out = new Float32Array(n + 11).fill(9876);
+  assert.equal(sim.agent_snapshot_into(out.subarray(3, 3 + n - 1)), n);
+  assert.ok(out.every((v) => v === 9876));
+  assert.equal(sim.agent_snapshot_into(out.subarray(3)), n);
+  assert.ok(out.subarray(0, 3).every((v) => v === 9876));
+  assert.ok(out.subarray(n + 3).every((v) => v === 9876));
+  const frame = new Float32Array(n);
+  assert.equal(sim.agent_snapshot_into(frame), n);
+  assert.ok(frame.some((v) => v !== 0));
+  assert.deepEqual(frame, out.subarray(3, 3 + n));
+  sim.free();
 });
 
 test('the page returns each frame it stops drawing to the worker', async () => {

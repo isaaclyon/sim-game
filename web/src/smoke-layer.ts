@@ -121,7 +121,8 @@ export class SmokeLayer {
     for (let o = 0, i = 0; o < data.length; o += 6 + 2 * data[o + 5], i++) {
       const [zone, height, roof, front, era, n] = data.subarray(o, o + 6);
       if (!isIndustry(zone)) continue;
-      const known = this.stacks.get(ids[i]);
+      // An immediate snapshot can belong to another city with the same IDs.
+      const known = now === null ? undefined : this.stacks.get(ids[i]);
       if (known) {
         next.set(ids[i], known);
         continue;

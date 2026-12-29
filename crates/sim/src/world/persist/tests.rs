@@ -2,6 +2,7 @@
 use super::*;
 use crate::agents::AgentState;
 use crate::road::RoadClass;
+use crate::traffic::Track;
 use crate::water::WaterKind;
 use crate::{Command, Config, Zone};
 use std::cmp::Reverse;
@@ -73,7 +74,9 @@ fn dangling_ids_are_refused() {
     assert_eq!(refused(&w), SaveError::Invalid("agent routes"));
 
     let mut w = town();
-    w.traffic.queues[0].push_back(w.agents.len() as u32);
+    w.traffic
+        .queue_mut(Track::kerb(0))
+        .push_back(w.agents.len() as u32);
     assert_eq!(refused(&w), SaveError::Invalid("queued agents"));
 
     let mut w = town();
@@ -261,7 +264,7 @@ fn drivers_and_lane_queues_must_match() {
         .iter()
         .position(|&s| s == AgentState::Parked)
         .unwrap();
-    w.traffic.queues[0].push_back(a as u32);
+    w.traffic.queue_mut(Track::kerb(0)).push_back(a as u32);
     assert_eq!(refused(&w), SaveError::Invalid("lane queue drivers"));
 }
 

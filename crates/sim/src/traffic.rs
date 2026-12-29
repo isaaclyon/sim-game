@@ -11,6 +11,9 @@ mod join;
 mod lost;
 mod track;
 
+#[cfg(test)]
+mod tests;
+
 pub use track::Track;
 
 use serde::{Deserialize, Serialize};
@@ -34,13 +37,16 @@ const SIGHT: f32 = 70.0;
 /// A stopped car does not bother to close a gap smaller than this, metres.
 const CLOSE: f32 = 0.05;
 
+type Queue = VecDeque<AgentId>;
+
 #[derive(Default, Serialize, Deserialize)]
 pub struct Traffic {
-    /// Per lane, the cars on its kerb track, front vehicle first.
-    pub queues: Vec<VecDeque<AgentId>>,
-    /// The same for the tracks from 1 inward. Saved after the world (`persist::tracks`).
+    /// Every lane has a kerb queue, front vehicle first. It is part of the original save layout.
+    queues: Vec<Queue>,
+    /// Per lane, allocate only up to the innermost track a car has used. Most streets need
+    /// none of the five possible extra queues. Saved after the world (`persist::tracks`).
     #[serde(skip)]
-    more: [Vec<VecDeque<AgentId>>; MAX_TRACKS - 1],
+    more: Vec<Vec<Queue>>,
     /// Per lane and track, how many cars at the front stand still behind a first car that may not
     /// go. They are skipped until it may, or one leaves the queue. Derived: safe to forget.
     #[serde(skip)]
@@ -61,15 +67,16 @@ pub struct Traffic {
 }
 
 impl Traffic {
+    pub(crate) fn lane_count(&self) -> usize {
+        self.queues.len()
+    }
+
     pub fn ensure_lanes(&mut self, lane_count: usize) {
-        if self.queues.len() < lane_count {
-            self.queues.resize_with(lane_count, VecDeque::new);
-        }
-        for queues in &mut self.more {
-            queues.resize_with(self.queues.len(), VecDeque::new);
-        }
-        self.still.resize(self.queues.len(), [0; MAX_TRACKS]);
-        self.halting.resize(self.queues.len(), false);
+        let lanes = lane_count.max(self.lane_count());
+        self.queues.resize_with(lanes, Queue::new);
+        self.more.resize_with(lanes, Vec::new);
+        self.still.resize(lanes, [0; MAX_TRACKS]);
+        self.halting.resize(lanes, false);
     }
 
     /// A red light or a queue across the box. The same car may see several crossings.
@@ -111,37 +118,58 @@ impl Traffic {
         self.still.fill([0; MAX_TRACKS]);
     }
 
-    pub fn queue(&self, track: Track) -> &VecDeque<AgentId> {
+    pub fn queue(&self, track: Track) -> &Queue {
+        static EMPTY: Queue = Queue::new();
         let lane = track.lane as usize;
-        let side = match track.index {
-            0 => &self.queues,
-            index => &self.more[index as usize - 1],
-        };
-        &side[lane]
+        match track.index {
+            0 => &self.queues[lane],
+            index => self.more[lane].get(index as usize - 1).unwrap_or(&EMPTY),
+        }
     }
 
     /// For taking cars off `track`; `enter` puts them on.
-    pub fn queue_mut(&mut self, track: Track) -> &mut VecDeque<AgentId> {
+    pub fn queue_mut(&mut self, track: Track) -> &mut Queue {
         self.still[track.lane as usize][track.index as usize] = 0;
         self.side_mut(track)
     }
 
-    fn side_mut(&mut self, track: Track) -> &mut VecDeque<AgentId> {
+    fn side_mut(&mut self, track: Track) -> &mut Queue {
         let lane = track.lane as usize;
-        let side = match track.index {
-            0 => &mut self.queues,
-            index => &mut self.more[index as usize - 1],
-        };
-        &mut side[lane]
+        let index = track.index as usize;
+        if index == 0 {
+            return &mut self.queues[lane];
+        }
+        let inner = &mut self.more[lane];
+        if inner.len() < index {
+            assert!(index < MAX_TRACKS);
+            // Most multi-track lanes have just one inner queue, not Vec's initial four.
+            inner.reserve_exact(index - inner.len());
+            inner.resize_with(index, Queue::new);
+        }
+        &mut inner[index - 1]
+    }
+
+    fn lane_queues(&self, lane: usize) -> impl Iterator<Item = &Queue> {
+        self.queues
+            .get(lane)
+            .into_iter()
+            .chain(self.more.get(lane).into_iter().flatten())
     }
 
     /// Every car on `lane`, the kerb track's first; none for a lane without queues yet.
     pub fn cars(&self, lane: LaneId) -> impl Iterator<Item = AgentId> + '_ {
-        let lane = lane as usize;
-        (std::iter::once(&self.queues).chain(&self.more))
-            .filter_map(move |side| side.get(lane))
-            .flatten()
-            .copied()
+        self.lane_queues(lane as usize).flatten().copied()
+    }
+
+    /// All nonempty queues in lane and track order, including tracks just removed by an edit.
+    pub(crate) fn occupied(&self) -> impl Iterator<Item = (Track, &Queue)> {
+        (0..self.lane_count()).flat_map(|lane| {
+            self.lane_queues(lane)
+                .enumerate()
+                .filter_map(move |(index, q)| {
+                    (!q.is_empty()).then_some((Track::new(lane as LaneId, index as u8), q))
+                })
+        })
     }
 
     /// The cars on `lane` in the tracks a car takes to drive through or, if `kerb`, a bus.
@@ -243,13 +271,8 @@ impl Traffic {
 impl Traffic {
     /// Internal consistency of loaded lane queues (ADR 0033).
     pub(crate) fn check(&self, lanes: usize, agents: usize) -> crate::check::Check {
-        crate::check::ensure(
-            self.queues.len() <= lanes && self.more.iter().all(|q| q.len() == self.queues.len()),
-            "lane queues",
-        )?;
-        let queued = (self.queues.iter())
-            .chain(self.more.iter().flatten())
-            .flatten();
+        crate::check::ensure(self.lane_count() <= lanes, "lane queues")?;
+        let queued = self.occupied().flat_map(|(_, queue)| queue);
         crate::check::below(queued, agents, "queued agents")
     }
 }

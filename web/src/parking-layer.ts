@@ -7,20 +7,9 @@ import { along, type Edge, type Pt } from './building-kit/polygon.ts';
 import { ParkedCars, parkedModel } from './parked-cars.ts';
 import { apron, carsOn, driveway, frontWall, portal } from './parking-driveways.ts';
 import { ParkingOverlay } from './parking-overlay.ts';
-import { type FromWorker, Zone } from './protocol.ts';
-import { CURB_CAR_STRIDE, GARAGE_STRIDE, GarageKind } from './protocol-parking.ts';
+import { Zone } from './protocol.ts';
+import { GARAGE_STRIDE, GarageKind, LOT_HEADER, type ParkingSnapshot } from './protocol-parking.ts';
 import { agentHash, VEHICLES } from './vehicle-models.ts';
-
-type Snapshot = Pick<
-  Extract<FromWorker, { type: 'parking' }>,
-  'garages' | 'curbs' | 'curbCars' | 'lots'
->;
-
-/** Header floats before the lot ring `[n, x0, y0, ...]` in `lots`. */
-const LOT_HEADER = 9;
-/** Where cars used are in each record of `garages` and `lots`: all that changes by the minute. */
-const GARAGE_USED = 7;
-const LOT_USED = 1;
 
 const ASPHALT = new THREE.Color(0x3b3f45);
 const PAINT = new THREE.Color(0xd8dce0);
@@ -40,7 +29,7 @@ const STALL = 5;
 /** Each building with stalls, from the packed `lots`. */
 function* eachLot(lots: Float32Array) {
   for (let i = 0; i + LOT_HEADER <= lots.length; ) {
-    const [stalls, used, zone, x, y, fx, fy, width, n] = lots.subarray(i, i + LOT_HEADER);
+    const [stalls, id, zone, x, y, fx, fy, width, n] = lots.subarray(i, i + LOT_HEADER);
     i += LOT_HEADER;
     if (n < 3 || i + n * 2 > lots.length) return;
     const lot: Pt[] = [];
@@ -48,16 +37,16 @@ function* eachLot(lots: Float32Array) {
     const wall = frontWall(x, y, fx, fy, width);
     // Its place, not its turn in the list, so its cars stay the same when others are built.
     const seed = Math.imul(Math.round(x * 8), 31) ^ Math.round(y * 8);
-    yield { seed, stalls, used: Math.min(used, stalls), zone, wall, lot };
+    yield { seed, stalls, id, zone, wall, lot };
   }
 }
 
 /** Each public lot or garage, and the edge of its site that faces the road. */
 function* eachGarage(garages: Float32Array) {
   for (let i = 0; i + GARAGE_STRIDE <= garages.length; i += GARAGE_STRIDE) {
-    const [kind, x, y, half, fx, fy, stalls, used] = garages.subarray(i, i + GARAGE_STRIDE);
+    const [kind, x, y, half, fx, fy, stalls, id] = garages.subarray(i, i + GARAGE_STRIDE);
     const front = frontWall(x + fx * half, y + fy * half, fx, fy, half * 2);
-    yield { kind, front, stalls, used, seed: Math.round(x * 8 + y * 64) };
+    yield { kind, front, stalls, id, seed: Math.round(x * 8 + y * 64) };
   }
 }
 
@@ -75,19 +64,17 @@ export function lotStall(size: number, k: number) {
   };
 }
 
-/** Whether two packed lists differ in more than how many cars are parked. */
-function sameButUsed(a: Float32Array, b: Float32Array, header: number, used: number, n = -1) {
-  if (a.length !== b.length) return false;
-  for (let o = 0; o < a.length; ) {
-    const end = o + header + (n < 0 ? 0 : 2 * a[o + n]);
-    for (let i = o; i < end; i++) if (a[i] !== b[i] && i !== o + used) return false;
-    o = end;
-  }
-  return true;
-}
-
-const NONE = new Float32Array(0);
-const EMPTY: Snapshot = { garages: NONE, curbs: NONE, curbCars: NONE, lots: NONE };
+const NONE = new Float32Array();
+const EMPTY: ParkingSnapshot = {
+  garages: NONE,
+  curbs: NONE,
+  lots: NONE,
+  curbCars: NONE,
+  garageUse: new Uint16Array(),
+  lotUse: new Uint16Array(),
+  curbUse: new Uint16Array(),
+  pressure: NONE,
+};
 
 export class ParkingLayer {
   readonly group = new THREE.Group();
@@ -96,7 +83,12 @@ export class ParkingLayer {
   private readonly doors = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
   private readonly cars = new ParkedCars();
   private readonly overlay = new ParkingOverlay();
-  private shown: Snapshot = EMPTY;
+  private shown: ParkingSnapshot = EMPTY;
+  private sites: Float32Array = NONE;
+  private lots: Float32Array = NONE;
+  private curbs: Float32Array = NONE;
+  private driveways: Float32Array = NONE;
+  private publicLots: Float32Array = NONE;
 
   constructor() {
     this.garages.castShadow = this.garages.receiveShadow = true;
@@ -107,18 +99,27 @@ export class ParkingLayer {
   }
 
   setParkingView(on: boolean) {
+    if (on === this.overlay.mesh.visible) return;
     this.overlay.mesh.visible = on;
     if (on) this.drawOverlay();
     else this.overlay.clear();
   }
 
-  update(next: Snapshot) {
-    const was = this.shown;
+  update(next: ParkingSnapshot) {
     this.shown = next;
-    if (!sameButUsed(was.garages, next.garages, GARAGE_STRIDE, GARAGE_USED)) this.drawGarages();
-    if (!sameButUsed(was.lots, next.lots, LOT_HEADER, LOT_USED, LOT_HEADER - 1)) this.drawDoors();
-    this.drawCars();
-    if (this.overlay.mesh.visible) this.drawOverlay();
+    if (next.garages) {
+      this.sites = next.garages;
+      this.drawGarages();
+    }
+    if (next.lots) {
+      this.lots = next.lots;
+      this.drawDoors();
+    }
+    if (next.curbs) this.curbs = next.curbs;
+    this.cars.update(next, this.publicLots, this.driveways);
+    if (!this.overlay.mesh.visible) return;
+    if (next.garages || next.lots || next.curbs) this.drawOverlay();
+    else this.overlay.recolor(next);
   }
 
   clear() {
@@ -131,11 +132,11 @@ export class ParkingLayer {
   }
 
   private drawOverlay() {
-    const { curbs, lots, garages } = this.shown;
-    const own = [...eachLot(lots)];
-    const open = Array.from(eachGarage(garages), ({ kind, front, stalls, used }) => ({
+    const own = eachLot(this.lots);
+    const open = Array.from(eachGarage(this.sites), ({ kind, front, stalls, id }) => ({
       stalls,
-      used,
+      id,
+      public: true,
       lot: [
         along(front, 0),
         along(front, front.L),
@@ -144,26 +145,51 @@ export class ParkingLayer {
       ],
       up: kind === GarageKind.SurfaceLot ? 0.22 : ROOF + 0.2,
     }));
-    this.overlay.update(curbs, [...own, ...open]);
+    this.overlay.update(this.curbs, [...own, ...open]);
+    this.overlay.recolor(this.shown);
   }
 
   private drawGarages() {
     const mb = new MeshBuilder();
-    for (const { kind, front } of eachGarage(this.shown.garages)) {
-      if (kind === GarageKind.SurfaceLot) surfaceLot(mb, front);
-      else deck(mb, front);
+    const places: number[] = [];
+    for (const { kind, front, id, seed } of eachGarage(this.sites)) {
+      if (kind !== GarageKind.SurfaceLot) {
+        deck(mb, front);
+        continue;
+      }
+      surfaceLot(mb, front);
+      // A half-empty lot is not full at one end. Sort only when the layout changes.
+      const order = Array.from({ length: DEEP * ROWS }, (_, k) => k);
+      order.sort((a, b) => agentHash(seed + a, 5) - agentHash(seed + b, 5));
+      order.forEach((k, slot) => {
+        const { s, back } = lotStall(front.L, k);
+        const turned = agentHash(seed + k, 6) < 0.3 ? Math.PI : 0;
+        const heading = Math.atan2(front.u[1], front.u[0]) + turned;
+        places.push(id, slot, seed + k, ...along(front, s, -back), heading);
+      });
     }
+    this.publicLots = new Float32Array(places);
     this.replace(this.garages, mb);
   }
 
   /** Garage doors, and the aprons of flats; the gardens draw the driveways of houses. */
   private drawDoors() {
     const mb = new MeshBuilder();
-    for (const { zone, wall, lot } of eachLot(this.shown.lots)) {
+    const places: number[] = [];
+    for (const { zone, wall, lot, seed, id, stalls } of eachLot(this.lots)) {
       const rot = turn(wall.u);
       if (zone === Zone.ResidentialLow) {
         const drive = driveway(lot, wall);
-        if (!drive?.door) continue;
+        if (!drive) continue;
+        const lengths = Array.from(
+          { length: Math.min(stalls, 3) },
+          (_, k) => VEHICLES[parkedModel(seed + k)].length,
+        );
+        const heading = Math.atan2(wall.n[1], wall.n[0]);
+        carsOn(drive, lengths).forEach((out, k) => {
+          places.push(id, k, seed + k, ...along(wall, drive.s, out), heading);
+        });
+        if (!drive.door) continue;
         const { s, door } = drive;
         mb.box(along(wall, s, 0.08), 0, door + 0.36, 2.42, 0.16, rot, SLAB);
         mb.box(along(wall, s, 0.12), 0, door, 2.2, 0.16, rot, PANEL);
@@ -181,49 +207,8 @@ export class ParkingLayer {
       mb.box(along(wall, door.s, 0.16), 0, door.width + 0.8, 3.1, 0.36, rot, SLAB);
       mb.box(along(wall, door.s, 0.24), 0, door.width, 2.6, 0.24, rot, DOOR);
     }
+    this.driveways = new Float32Array(places);
     this.replace(this.doors, mb);
-  }
-
-  private drawCars() {
-    const { garages, curbCars, lots } = this.shown;
-    this.cars.start();
-    for (let i = 0; i + CURB_CAR_STRIDE <= curbCars.length; i += CURB_CAR_STRIDE)
-      this.cars.add(curbCars[i + 3], curbCars[i], curbCars[i + 1], curbCars[i + 2], 0.04);
-    for (const { kind, front, used, seed } of eachGarage(garages)) {
-      if (kind !== GarageKind.SurfaceLot) continue;
-      // In an order of their own, so a half-empty lot is not full at one end.
-      const order = Array.from({ length: DEEP * ROWS }, (_, k) => k);
-      order.sort((a, b) => agentHash(seed + a, 5) - agentHash(seed + b, 5));
-      for (const k of order.slice(0, used)) {
-        const { s, back } = lotStall(front.L, k);
-        const turned = agentHash(seed + k, 6) < 0.3 ? Math.PI : 0;
-        this.cars.add(
-          seed + k,
-          ...along(front, s, -back),
-          Math.atan2(front.u[1], front.u[0]) + turned,
-          0.14,
-        );
-      }
-    }
-    for (const { seed, used, zone, wall, lot } of eachLot(lots)) {
-      if (zone !== Zone.ResidentialLow || used <= 0) continue;
-      const drive = driveway(lot, wall);
-      if (!drive) continue;
-      const seeds = Array.from({ length: Math.min(used, 3) }, (_, k) => seed + k);
-      const places = carsOn(
-        drive,
-        seeds.map((n) => VEHICLES[parkedModel(n)].length),
-      );
-      places.forEach((out, k) => {
-        this.cars.add(
-          seeds[k],
-          ...along(wall, drive.s, out),
-          Math.atan2(wall.n[1], wall.n[0]),
-          0.03,
-        );
-      });
-    }
-    this.cars.finish();
   }
 }
 

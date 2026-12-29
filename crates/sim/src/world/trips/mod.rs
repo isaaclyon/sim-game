@@ -1,12 +1,11 @@
 //! Agent trips: spawning, parking, routing, lane entry, junction exits and detours.
+mod planning;
 
 use std::cmp::Reverse;
 
 use super::World;
 use crate::agents::{AgentId, AgentState};
-use crate::citizen::{CitizenId, traits};
 use crate::junction::{Junctions, TRACK_PATIENCE_S, Verdict};
-use crate::path::queue_delay;
 use crate::road::{LaneId, RoadId};
 use crate::traffic::{SPACING, Track, Traffic};
 
@@ -110,132 +109,6 @@ impl World {
             self.agents.dest[a] = dest;
             self.agents.state[a] = AgentState::AwaitingPath;
             self.path_queue.push_back(agent);
-        }
-    }
-
-    /// Works out what the cars on each lane cost whoever joins it (ADR 0071), for `plan_paths`
-    /// and detours. The search shares it between a main road's tracks. Reads the cars in memory
-    /// order: at LA size, going lane by lane costs several times as much.
-    pub(in crate::world) fn measure_queues(&mut self) {
-        self.lane_delay.clear();
-        self.lane_delay.resize(self.roads.lane_count(), 0.0);
-        let agents = &self.agents;
-        for ((state, &lane), &speed) in agents.state.iter().zip(&agents.lane).zip(&agents.speed) {
-            if *state == AgentState::Driving {
-                self.lane_delay[lane as usize] += queue_delay(speed);
-            }
-        }
-        // Buses in their own lane are in nobody's way.
-        for (a, _) in agents.kerb.iter().enumerate().filter(|&(_, &k)| k) {
-            let lane = agents.lane[a];
-            if agents.state[a] == AgentState::Driving
-                && agents.on_track[a] == 0
-                && self.roads.keeps_kerb(lane)
-            {
-                self.lane_delay[lane as usize] -= queue_delay(agents.speed[a]);
-            }
-        }
-    }
-
-    pub(super) fn plan_paths(&mut self) {
-        for _ in 0..self.cfg.path_budget {
-            let Some(agent) = self.path_queue.pop_front() else {
-                break;
-            };
-            let a = agent as usize;
-            let mut doors = [None; 2];
-            // The path budget may defer a request across road edits. Resolve current access,
-            // rather than routing from stale junctions retained in the vehicle slot.
-            if let Some(c) = self.agents.citizen[a] {
-                let i = c as usize;
-                if !self.takes_car(c) {
-                    self.set_out_on_foot(agent, c);
-                    continue;
-                }
-                let from = self.building_node(self.citizens.location[i]);
-                let to = self.citizens.destination[i].and_then(|b| self.building_node(b));
-                let (Some(from), Some(to)) = (from, to) else {
-                    self.retry_citizen_trip(c);
-                    continue;
-                };
-                doors = [
-                    Some(self.citizens.location[i]),
-                    self.citizens.destination[i],
-                ]
-                .map(|b| b.and_then(|b| self.side_door(b)));
-                if from == to && doors == [None; 2] {
-                    self.totals.trips_completed += 1;
-                    self.citizen_arrived(c);
-                    continue;
-                }
-                self.agents.node[a] = from;
-                self.agents.dest[a] = to;
-            }
-            let mut path = std::mem::take(&mut self.agents.path[a]);
-            let (from, to) = (self.agents.node[a], self.agents.dest[a]);
-            // A citizen's route taste follows their identity; non-citizen vehicles use their slot.
-            let driver = traits::driver_seed(self.cfg.seed, self.agents.citizen[a], agent);
-            let halt = self.find_drive(driver, (from, to), doors, &mut path);
-            let found = halt.is_some();
-            if !found
-                && from == to
-                && let Some(c) = self.agents.citizen[a]
-            {
-                // Next door at the same junction, with no way round from this side of the road.
-                self.agents.path_idx[a] = 0;
-                self.agents.path[a] = path;
-                self.totals.trips_completed += 1;
-                self.citizen_arrived(c);
-                continue;
-            }
-            // How long the drive takes is known now: they may go another way after all.
-            let route = found.then_some(&path[..]);
-            let start =
-                (doors[0].filter(|&(lane, _)| path.first() == Some(&lane))).map_or(0.0, |d| d.1);
-            let ends = (start, halt.unwrap_or(f32::INFINITY));
-            let leaves = (self.agents.citizen[a]).filter(|&c| self.leaves_car(c, route, ends));
-            if let Some(c) = leaves {
-                self.set_out_on_foot(agent, c);
-                continue;
-            }
-            self.agents.path[a] = path;
-            if self.agents.citizen[a].is_some_and(|c| self.maybe_walk_to_car(agent, c)) {
-                continue;
-            }
-            if found {
-                self.totals.paths_found += 1;
-                if let Some(&last) = self.agents.path[a].last() {
-                    self.agents.dest[a] = self.roads.lane_to[last as usize];
-                }
-                self.set_door(agent, ends.1);
-                self.agents.path_idx[a] = 0;
-                self.agents.speed[a] = 0.0;
-                self.agents.state[a] = AgentState::Entering;
-                self.entering.push(agent);
-            } else {
-                self.totals.paths_failed += 1;
-                // The search emptied the route; progress through the old one no longer applies.
-                self.agents.path_idx[a] = 0;
-                // A street turned one-way behind them: they leave the car and walk next time.
-                if let Some(c) = self.agents.citizen[a]
-                    && self.only_on_foot(from, to)
-                {
-                    self.citizens.car_out[c as usize] = false;
-                }
-                self.park(agent, RETRY_AFTER_S);
-            }
-        }
-    }
-
-    /// Sends `c`, in slot `agent`, on their way on foot or by bike, perhaps to a stop.
-    fn set_out_on_foot(&mut self, agent: AgentId, c: CitizenId) {
-        if self.plan_walk(agent, c, None) {
-            self.totals.paths_found += 1;
-            self.walking.push(agent);
-        } else {
-            self.totals.paths_failed += 1;
-            self.shun_buses(c);
-            self.retry_citizen_trip(c);
         }
     }
 
@@ -483,14 +356,13 @@ impl World {
             self.truck_arrived(agent);
             return;
         }
-        self.totals.trips_completed += 1;
         if let Some(c) = self.agents.citizen[a] {
-            if self.park_or_cruise(agent, c) {
-                return;
+            if !self.park_or_cruise(agent, c) {
+                self.citizen_arrived(c);
             }
-            self.citizen_arrived(c);
             return;
         }
+        self.totals.trips_completed += 1;
         let dwell = self.rng.range(self.cfg.dwell_min_s, self.cfg.dwell_max_s);
         self.park(agent, dwell);
     }

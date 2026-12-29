@@ -194,17 +194,13 @@ export interface Building extends Place {
  * Era is the `Era` the building went up in, kept for life; it picks the look (ADR 0059).
  * Closing buildings stay until they empty out (ADR 0023). `ids` contains the stable ID
  * for each packed record in this same message, never a snapshot index.
+ * `stalls` holds off-street parking per building, capped at 255 (ADR 0097).
  * `looks` is parallel: -1 run-down, 0 ordinary or not a home, 1 well kept (ADR 0087).
- * `paintOnly` means only these bytes changed, not the geometry or IDs.
+ * `paintOnly` carries only these bytes in the order of the last full snapshot in this city.
  * Growth and closure are coalesced to at most four snapshots per real second. Start, edits and pause
  * flush immediately, so paused road edits never leave displaced buildings visible.
  */
-export interface BuildingMessage {
-  type: 'buildings';
-  data: Float32Array;
-  ids: Uint32Array;
-  looks: Int8Array;
-  /** Off-street parking stalls per building, up to 255 (ADR 0097). */
-  stalls: Uint8Array;
-  paintOnly: boolean;
-}
+export type BuildingMessage = { type: 'buildings'; looks: Int8Array } & (
+  | { paintOnly: true }
+  | { paintOnly: false; data: Float32Array; ids: Uint32Array; stalls: Uint8Array }
+);

@@ -36,10 +36,7 @@ fn spot_key(spot: ParkingSpot) -> u64 {
 
 impl World {
     pub(in crate::world) fn park_car(&mut self, c: CitizenId, spot: ParkingSpot) {
-        self.parking.ensure_citizen(c as usize + 1);
-        self.unpark_car(c);
-        self.parking.parked_at[c as usize] = Some(spot);
-        self.inc_spot(spot);
+        self.parking.occupy(c as usize, spot);
         let fee = match spot {
             ParkingSpot::Building(_) => 0,
             ParkingSpot::Road(_, _) => i64::from(self.parking.policy.curb_fee),
@@ -63,28 +60,19 @@ impl World {
         };
         let max_walk = walk_tolerance(self.cfg.seed, c);
         if let Some(spot) = self.find_parking_spot(c, home, node, max_walk) {
-            self.parking.ensure_citizen(c as usize + 1);
-            self.unpark_car(c);
-            self.parking.parked_at[c as usize] = Some(spot);
-            self.inc_spot(spot);
+            self.parking.occupy(c as usize, spot);
         }
     }
 
     pub(in crate::world) fn unpark_car(&mut self, c: CitizenId) {
-        let i = c as usize;
-        if let Some(spot) = self.parking.parked_at.get_mut(i).and_then(Option::take) {
-            self.dec_spot(spot);
-        }
+        self.parking.vacate(c as usize);
     }
 
     pub(in crate::world) fn clear_citizen_parking(&mut self, c: CitizenId) {
         self.unpark_car(c);
-        let i = c as usize;
-        if i < self.parking.cruising.len() {
-            self.parking.cruising[i] = 0;
-            self.parking.walk_to_car[i] = false;
-            self.parking.walk_from_car[i] = false;
-            self.parking.struggled[i] = false;
+        self.parking.cancel_journey(c);
+        if let Some(struggled) = self.parking.struggled.get_mut(c as usize) {
+            *struggled = false;
         }
     }
 
@@ -92,15 +80,14 @@ impl World {
     fn spot_door(&self, spot: ParkingSpot) -> Option<Door> {
         match spot {
             ParkingSpot::Building(b) => self.door(b),
-            ParkingSpot::Garage(g) => self.garage_door(g as usize),
+            ParkingSpot::Garage(g) => self.parking.garage_doors.get(g as usize).copied().flatten(),
             ParkingSpot::Road(r, _) => {
                 if !self.roads.is_road_active(r) {
                     return None;
                 }
                 let lane = r as usize * 2;
                 let mid = self.roads.lane_len[lane] * 0.5;
-                let node = self.roads.lane_from[lane];
-                Some((node, r, mid))
+                Some(self.road_door(r, mid))
             }
         }
     }
@@ -108,7 +95,7 @@ impl World {
     /// Finds the best available parking spot for citizen `c` arriving near `at_node` bound for
     /// `dest`, searching within `max_walk` metres of `dest`.
     fn find_parking_spot(
-        &self,
+        &mut self,
         c: CitizenId,
         dest: BuildingId,
         at_node: NodeId,
@@ -122,6 +109,8 @@ impl World {
             return Some(ParkingSpot::Building(dest));
         }
 
+        self.refresh_resident_connectivity();
+        let districts = &self.residents.component;
         let dest_pt = self.building_front(dest);
         let walk_speed = self.citizens.walk_speed[c as usize].max(1.0);
         let traits = Traits::of(self.cfg.seed, c);
@@ -134,6 +123,13 @@ impl World {
         let mut consider = |spot: ParkingSpot, pt: Point, fee_s: f32| {
             let d = (pt.0 - dest_pt.0).hypot(pt.1 - dest_pt.1);
             if d > max_walk {
+                return;
+            }
+            // A footpath or a short distance across the river isn't a return trip by car.
+            let Some((node, _, _)) = self.spot_door(spot) else {
+                return;
+            };
+            if districts[node as usize] != districts[at_node as usize] {
                 return;
             }
             let noise = PARK_NOISE_S * traits.gumbel(traits::PARK_CHOICE_SALT, spot_key(spot), day);
@@ -203,53 +199,31 @@ impl World {
     }
 
     /// Picks a nearby drivable outgoing lane from `node` to visibly cruise for parking.
-    fn pick_cruise_lane(&self, c: CitizenId, node: NodeId, last_lane: LaneId) -> Option<LaneId> {
-        let mut candidates: Vec<LaneId> = Vec::new();
-        let u_turn = last_lane ^ 1;
-        let drivable = |l: LaneId| {
-            !self
-                .roads
-                .road_class(l / 2)
-                .side(!l.is_multiple_of(2))
-                .tracks()
-                .is_empty()
-        };
-        for &lane in self.roads.out_lanes(node) {
-            if !drivable(lane) {
-                continue;
-            }
-            if lane != u_turn {
-                candidates.push(lane);
-            }
+    fn pick_cruise_lane(
+        &mut self,
+        c: CitizenId,
+        node: NodeId,
+        last_lane: LaneId,
+    ) -> Option<LaneId> {
+        self.refresh_resident_connectivity();
+        let districts = &self.residents.component;
+        let net = &self.roads;
+        let back = last_lane ^ 1;
+        let candidates = net.out_lanes(node).iter().copied().filter(|&l| {
+            l != back
+                && net.drives(l)
+                && districts[net.lane_to[l as usize] as usize] == districts[node as usize]
+        });
+        // Count and pick in the same lane order, without allocating two lists at every corner.
+        let parking = |&lane: &LaneId| self.parking.curb_stalls[(lane / 2) as usize] != [0; 2];
+        let prefer = candidates.clone().any(|l| parking(&l));
+        let mut pool = candidates.filter(|l| !prefer || parking(l));
+        let count = pool.clone().count();
+        if count == 0 {
+            return (net.drives(back) && net.lane_from[back as usize] == node).then_some(back);
         }
-        if candidates.is_empty()
-            && drivable(u_turn)
-            && self.roads.lane_from[u_turn as usize] == node
-        {
-            candidates.push(u_turn);
-        }
-        if candidates.is_empty() {
-            return None;
-        }
-        // Prefer lanes on roads that actually have parking strips.
-        let parked: Vec<LaneId> = candidates
-            .iter()
-            .copied()
-            .filter(|&l| {
-                let r = (l / 2) as usize;
-                r < self.parking.curb_stalls.len()
-                    && (self.parking.curb_stalls[r][0] > 0 || self.parking.curb_stalls[r][1] > 0)
-            })
-            .collect();
-        let pool = if parked.is_empty() {
-            &candidates
-        } else {
-            &parked
-        };
-        let pick = traits::moment_draw(self.cfg.seed, c, traits::CRUISE_SALT, self.totals.tick)
-            as usize
-            % pool.len();
-        Some(pool[pick])
+        let draw = traits::moment_draw(self.cfg.seed, c, traits::CRUISE_SALT, self.totals.tick);
+        pool.nth(draw as usize % count)
     }
 
     /// Called when a citizen's car finishes its route in `finish_trip`.
@@ -296,6 +270,7 @@ impl World {
         }
 
         // No stall found: record cruising pressure on this road.
+        self.parking.activity_changed();
         let last_lane = self.agents.lane[a];
         let r = (last_lane / 2) as usize;
         if r < self.parking.curb_cruise.len() {
@@ -323,95 +298,48 @@ impl World {
         false
     }
 
-    /// If `c` is about to drive and their car is parked away from `location`, starts a walk to
-    /// the parked car and returns `true`. Otherwise unparks from `location` and returns `false`.
+    /// If the car is parked elsewhere, walk to it before driving.
     pub(in crate::world) fn maybe_walk_to_car(&mut self, agent: AgentId, c: CitizenId) -> bool {
         let i = c as usize;
-        self.parking.ensure_citizen(i + 1);
         let loc = self.citizens.location[i];
-        let Some(spot) = self.parking.parked_at[i] else {
-            return false;
-        };
-        if spot == ParkingSpot::Building(loc) {
-            self.unpark_car(c);
-            return false;
-        }
-        if let (Some(from), Some(to)) = (self.door(loc), self.spot_door(spot))
+        if let Some(&Some(spot)) = self.parking.parked_at.get(i)
+            && spot != ParkingSpot::Building(loc)
+            && let (Some(from), Some(to)) = (self.door(loc), self.spot_door(spot))
+            // An edit can cut off an occupied stall without removing its street.
+            && !self.only_on_foot(from.0, to.0)
             && self.launch_parking_walk(agent, c, from, to)
         {
             self.parking.walk_to_car[i] = true;
             return true;
         }
-        self.unpark_car(c);
         false
     }
 
-    /// Called when a walker finishes their walk in `advance_walkers`. Returns `true` if the walk
-    /// was to their parked car (and the car leg is now queued).
-    pub(in crate::world) fn reached_parked_car(&mut self, c: CitizenId) -> bool {
+    pub(in crate::world) fn parked_node(&self, c: CitizenId) -> Option<NodeId> {
+        self.spot_door(self.parking.parked_at[c as usize]?)
+            .map(|d| d.0)
+    }
+
+    /// Wait for a route from the car before releasing its stall. Even if an edit took the
+    /// stall away, this walk isn't a completed trip: the path queue will retry it.
+    pub(in crate::world) fn reached_parked_car(&mut self, agent: AgentId, c: CitizenId) -> bool {
         let i = c as usize;
-        if i >= self.parking.walk_to_car.len() {
-            return false;
-        }
-        if self.parking.walk_from_car[i] {
-            self.parking.walk_from_car[i] = false;
-            return false;
-        }
-        if !self.parking.walk_to_car[i] {
-            return false;
-        }
-        self.parking.walk_to_car[i] = false;
-        let spot_node = self.parking.parked_at[i]
-            .and_then(|s| self.spot_door(s))
-            .map(|d| d.0);
-        self.unpark_car(c);
-        let Some(dest) = self.citizens.destination[i] else {
-            return false;
-        };
-        let Some(agent) = self.citizens.agent[i] else {
-            return false;
-        };
-        let (Some(from), Some(to)) = (
-            spot_node.or_else(|| self.building_node(self.citizens.location[i])),
-            self.building_node(dest),
-        ) else {
-            self.schedule_activity(c, 15.0);
-            return true;
-        };
-        if from == to {
-            self.totals.trips_completed += 1;
-            self.citizen_arrived(c);
+        if self.parking.walk_to_car.get(i) == Some(&true) {
+            self.agents.state[agent as usize] = AgentState::AwaitingPath;
+            self.path_queue.push_back(agent);
             return true;
         }
-        let a = agent as usize;
-        self.agents.node[a] = from;
-        self.agents.dest[a] = to;
-        self.agents.state[a] = AgentState::AwaitingPath;
-        self.path_queue.push_back(agent);
-        true
+        if let Some(walk) = self.parking.walk_from_car.get_mut(i) {
+            *walk = false;
+        }
+        false
     }
 
     /// Launches a short foot leg between two doors for park-and-walk.
     fn launch_parking_walk(&mut self, agent: AgentId, c: CitizenId, from: Door, to: Door) -> bool {
-        let a = agent as usize;
-        let mut path = std::mem::take(&mut self.agents.path[a]);
-        let Some((start, end)) = self.find_way(from, to, None, &mut path) else {
-            self.agents.path[a] = path;
+        if self.start_walk_leg(agent, c, from, to, None).is_none() {
             return false;
-        };
-        let speed = self.own_speed(c, path[0]);
-        let agents = &mut self.agents;
-        agents.lane[a] = path[0];
-        agents.path[a] = path;
-        agents.path_idx[a] = 0;
-        agents.pos[a] = start;
-        agents.walk_end[a] = end;
-        agents.speed[a] = speed;
-        agents.node[a] = from.0;
-        agents.dest[a] = to.0;
-        agents.stuck_ticks[a] = 0;
-        agents.cleared[a] = false;
-        agents.state[a] = AgentState::Walking;
+        }
         self.settle_turn(agent);
         self.walking.push(agent);
         true
@@ -475,11 +403,19 @@ impl World {
     /// Periodic parking maintenance: decay cruising pressure and roll hourly fee revenue.
     pub(in crate::world) fn tick_parking(&mut self) {
         if self.totals.tick.is_multiple_of(60) {
+            let mut changed = false;
             for p in &mut self.parking.curb_cruise {
+                if *p == 0.0 {
+                    continue;
+                }
+                changed = true;
                 *p *= 0.92;
                 if *p < 0.01 {
                     *p = 0.0;
                 }
+            }
+            if changed {
+                self.parking.activity_changed();
             }
         }
         let ticks_per_hour =
@@ -488,8 +424,11 @@ impl World {
             && self.totals.tick > 0
             && self.totals.tick.is_multiple_of(ticks_per_hour)
         {
-            self.parking.fee_cents_hour =
-                (self.parking.fee_cents_hour + self.parking.fee_window_cents) / 2;
+            let income = (self.parking.fee_cents_hour + self.parking.fee_window_cents) / 2;
+            if income != self.parking.fee_cents_hour {
+                self.parking.fee_cents_hour = income;
+                self.parking.activity_changed();
+            }
             self.parking.fee_window_cents = 0;
         }
     }

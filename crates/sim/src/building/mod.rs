@@ -384,6 +384,16 @@ impl Buildings {
         true
     }
 
+    /// One front edge for the building, its garage door and its driveway.
+    pub(crate) fn front(&self, b: BuildingId, lots: &Lots) -> usize {
+        let lot = self.lot[b as usize];
+        if lot == NO_LOT {
+            return 0; // A service building's first edge is its front.
+        }
+        let i = lot as usize;
+        front_edge(self.footprint(b), (lots.facing_x[i], lots.facing_y[i]))
+    }
+
     /// `[zone, height, roof, front, era, n, x0, y0, …]` per active building in id order, not
     /// indexed by id. `front` is the footprint edge (from point `front` to the next) facing the
     /// lot's road; it is derived here for drawing and is not stored or hashed. `era` is the
@@ -393,13 +403,7 @@ impl Buildings {
         for b in self.active_buildings() {
             let i = b as usize;
             let ring = self.footprint(b);
-            // A service building's first edge is its front.
-            let front = if self.lot[i] == NO_LOT {
-                0
-            } else {
-                let lot = self.lot[i] as usize;
-                front_edge(ring, (lots.facing_x[lot], lots.facing_y[lot]))
-            };
+            let front = self.front(b, lots);
             out.extend([
                 self.zone[i] as u8 as f32,
                 self.height[i],
