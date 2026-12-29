@@ -4,7 +4,7 @@
 // thing and its smoke leaves from the top.
 import * as THREE from 'three';
 import { rooftop, windows } from './facade.ts';
-import { finish, roofColour, shed, type Works, works } from './industry.ts';
+import { finish, plant, roofColour, shed, type Works, works } from './industry.ts';
 import type { MeshBuilder } from './mesh.ts';
 import {
   type Building,
@@ -179,6 +179,16 @@ function dome(mb: MeshBuilder, c: Pt, r: number, col: THREE.Color) {
 }
 
 export const FACTORIES: Works[] = [
+  plant('refinery', 'hopper', 5, 3, 8.6),
+  plant('brewery', 'hopper', 3, 5, 6),
+  plant('blast-furnace', 'hopper', 1, 6, 9),
+  plant('foundry', 'vent', 2, 5.5, 4.2),
+  plant('assembly', 'lantern', 5, 3, 2.6),
+  plant('turbine', 'cooler', 2, 6, 8),
+  plant('processing', 'cooler', 4, 3.8, 6),
+  plant('paper-mill', 'lantern', 2, 6.4, 4),
+  plant('smelter', 'vent', 6, 2.7, 3),
+  plant('distillery', 'cooler', 1, 8, 8.9),
   works('hall', hall),
   works('tanks', tanks),
   works('cement', cement),

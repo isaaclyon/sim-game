@@ -1,5 +1,6 @@
 // Apartments: dense homes on the whole lot, with party walls to their neighbours. Only the
 // front grows bays, galleries or dormers, so nothing reaches into the next building.
+
 import * as THREE from 'three';
 import { balconies, pane, rooftop, windows } from './facade.ts';
 import type { MeshBuilder } from './mesh.ts';
@@ -8,6 +9,7 @@ import { along, at, convex, edge, type Pt } from './polygon.ts';
 import { flatRoofed, roofed, roofPlanes } from './roof.ts';
 import type { Style } from './style.ts';
 import { band, cornice, PROUD, plinth } from './trim.ts';
+import { blocks } from './upper.ts';
 
 const floorsOf = (h: number) => Math.floor(h / 3);
 const ROWS = { storey: 3, h: 1.4, w: 1.4, gap: 1.2 };
@@ -167,7 +169,21 @@ const gabled: Part = (mb, b, box, style, rand, glass) => {
     balconies(mb, b.ring, b.front, floorsOf(b.height), new THREE.Color(style.resHigh.parapet));
 };
 
+const apartment = blocks(0, 3, (mb, b, style) =>
+  plinth(mb, b.ring, 0.6, new THREE.Color(style.plinth)),
+);
+
 export const FLATS: Archetype[] = [
+  apartment('belvedere', 'hip', 22, 'balconies', 1.6, 2),
+  apartment('court', 'flat', 0, 'frame', 1.1, 3),
+  apartment('loggia', 'barrel', 0, 'balconies', 1.8),
+  apartment('maisonette', 'saltbox', 32, 'plain', 1.3),
+  apartment('chambers', 'jerkinhead', 28, 'frame', 1.2),
+  apartment('sun-decks', 'shed', 9, 'shelves', 2.1),
+  apartment('skyline', 'gable', 24, 'shelves', 1.6, 2.5),
+  apartment('co-op', 'hip', 15, 'plain', 1.9),
+  apartment('penthouse', 'mansard', 8, 'balconies', 1.2, 3),
+  apartment('lofts', 'barrel', 0, 'frame', 2.2, 1.6),
   { name: 'slab', draw: slab },
   { name: 'mansard', draw: mansard },
   { name: 'terraced', draw: terraced },

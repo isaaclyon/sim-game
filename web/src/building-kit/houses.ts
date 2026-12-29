@@ -151,7 +151,99 @@ const jerkinhead: Archetype = {
 };
 const porched: Archetype = { name: 'porch', draw: porch };
 
+// Country houses share the village palette and avoid modern cladding.
+const country: Archetype[] = [
+  {
+    name: 'chalet',
+    draw: plain({
+      form: 'gable',
+      ridge: 'across',
+      pitch: [24, 28],
+      overhang: 0.9,
+      window: { w: 1.7, h: 1.5 },
+    }),
+  },
+  {
+    name: 'croft',
+    draw: plain({
+      form: 'saltbox',
+      ridge: 'across',
+      pitch: [47, 52],
+      chimney: 1,
+      window: { w: 0.8, gap: 1.1 },
+    }),
+  },
+  {
+    name: 'dutch',
+    draw: plain({
+      form: 'gambrel',
+      ridge: 'across',
+      pitch: [9, 14],
+      overhang: 0.12,
+      window: { w: 1, h: 1.6 },
+    }),
+  },
+  {
+    name: 'lodge',
+    draw: plain({
+      form: 'jerkinhead',
+      ridge: 'across',
+      pitch: [44, 48],
+      overhang: 0.65,
+      chimney: 1,
+    }),
+  },
+  {
+    name: 'pavilion',
+    draw: plain({ form: 'hip', pitch: [17, 21], overhang: 0.85, window: { w: 2, gap: 0.9 } }),
+  },
+];
+
 export const HOUSES: Archetype[] = [
+  ...country,
+  {
+    name: 'studio',
+    draw: plain({
+      form: 'barrel',
+      ridge: 'across',
+      slate: true,
+      chimney: 0,
+      window: { w: 2, h: 1.6 },
+    }),
+  },
+  {
+    name: 'vault',
+    draw: plain({ form: 'arch', ridge: 'front', overhang: 0.08, window: { w: 1, gap: 0.7 } }),
+  },
+  {
+    name: 'ranch',
+    draw: plain({
+      form: 'gable',
+      pitch: [12, 15],
+      overhang: 0.75,
+      slate: true,
+      window: { w: 2.2, gap: 0.8, h: 1 },
+    }),
+  },
+  {
+    name: 'courtyard',
+    draw: plain({
+      form: 'flat',
+      overhang: 0.6,
+      slate: true,
+      chimney: 0,
+      window: { w: 1.6, gap: 0.6, h: 1.8, sill: 0.5 },
+    }),
+  },
+  {
+    name: 'loft',
+    draw: plain({
+      form: 'shed',
+      ridge: 'across',
+      pitch: [15, 18],
+      window: { w: 1, gap: 0.8, h: 1.7 },
+    }),
+  },
   gable,
   { name: 'hip', draw: plain({ form: 'hip' }) },
   saltbox,
@@ -170,6 +262,7 @@ export const HOUSES: Archetype[] = [
 
 /** Village homes (ADR 0059): steep roofs with deep eaves and a chimney, small windows. */
 export const VILLAGE_HOUSES: Archetype[] = [
+  ...country,
   {
     name: 'cottage',
     draw: plain({

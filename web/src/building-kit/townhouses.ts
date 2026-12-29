@@ -6,6 +6,7 @@ import { pane } from './facade.ts';
 import type { MeshBuilder } from './mesh.ts';
 import { type Archetype, type Building, type Part, pick, roomFor, seeded, turn } from './parts.ts';
 import { along, type Edge, edge, type Pt } from './polygon.ts';
+import { skyline } from './skyline.ts';
 import type { Style } from './style.ts';
 import { PROUD, surround } from './trim.ts';
 
@@ -391,7 +392,42 @@ const brownBay: Archetype = { name: 'brownstone-bay', draw: house({ ...BROWN, ba
 const brickBay: Archetype = { name: 'brick-bay', draw: house({ ...BRICK, bay: 2 }) };
 const creamBay: Archetype = { name: 'cream-bay', draw: house({ ...CREAM, bay: 3 }) };
 
-export const TOWNHOUSES: Archetype[] = [brownstone, brownBay, brick, brickBay, cream, creamBay];
+function row(name: string, look: Look, profile: number[]): [Archetype, Archetype] {
+  const design = (bay?: number): Archetype => {
+    const draw = house({ ...look, bay });
+    return {
+      name: bay ? `${name}-bay` : name,
+      draw(mb, b, box, style, rand, glass) {
+        draw(mb, b, box, style, rand, glass);
+        skyline(
+          mb,
+          b,
+          profile,
+          pick(look.walls(style.townhouse), rand()),
+          pick(look.cornice(style.townhouse), rand()),
+        );
+      },
+    };
+  };
+  return [design(), design(2)];
+}
+const rows = [
+  row('brick-dutch', BRICK, [0.65, 1.2, 1.8, 1.2, 0.65]),
+  row('cream-towers', CREAM, [1.5, 0.65, 0.65, 1.5]),
+  row('brownstone-tablet', BROWN, [0.6, 1.15, 0.6]),
+  row('brick-castle', BRICK, [1.2, 0.65, 1.2, 0.65, 1.2]),
+  row('brownstone-offset', BROWN, [0.65, 0.9, 1.2, 1.6]),
+];
+
+export const TOWNHOUSES: Archetype[] = [
+  brownstone,
+  brownBay,
+  brick,
+  brickBay,
+  cream,
+  creamBay,
+  ...rows.flat(),
+];
 
 /** What most houses of a stretch share, by a hash of the ground they stand on: rows were built
  * a few houses at a time. The rest are any design. */
@@ -400,6 +436,7 @@ const RUNS: [Archetype, Archetype][] = [
   [brownstone, brownBay],
   [brick, brickBay],
   [cream, creamBay],
+  ...rows,
 ];
 
 export function townhouseDesign(b: Building): Archetype {

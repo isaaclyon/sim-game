@@ -1,6 +1,7 @@
 // Towers on the whole lot: offices, and the stores of cities from before offices had a zone
 // (ADR 0075), which keep their shop windows. Upper floors are 4 m. Designs that step back or
 // grow a crown need a convex footprint and fall back to the plain block otherwise.
+
 import * as THREE from 'three';
 import { Zone } from '../protocol.ts';
 import { pane, rooftop, shopfront, windows } from './facade.ts';
@@ -10,6 +11,7 @@ import { along, at, convex, edge, obb, type Pt } from './polygon.ts';
 import { flatRoofed, roofed, roofPlanes } from './roof.ts';
 import type { Style } from './style.ts';
 import { band, PROUD, plinth } from './trim.ts';
+import { blocks } from './upper.ts';
 
 /** Upper-floor window rows on floors starting at `first`, below a roof at `top`. */
 const upper = (first: number, top: number) => ({
@@ -216,7 +218,19 @@ const curtain: Part = (mb, b, box, style, rand, glass) => {
   rooftop(mb, b.ring, box, b.height, 2, false, rand, new THREE.Color(style.rooftop));
 };
 
+const tower = blocks(4, 4, (mb, b, style) => street(mb, b, style, null));
+
 export const OFFICES: Archetype[] = [
+  tower('bank', 'hip', 21, 'frame', 1.3),
+  tower('atrium', 'barrel', 0, 'shelves', 2.8, 2),
+  tower('agency', 'shed', 12, 'plain', 1.6),
+  tower('headquarters', 'mansard', 7, 'frame', 1.8, 3),
+  tower('summit', 'gable', 32, 'shelves', 1.1),
+  tower('lantern', 'hip', 32, 'plain', 2.5, 4),
+  tower('bureau', 'flat', 0, 'shelves', 2.2),
+  tower('spire', 'jerkinhead', 36, 'frame', 1.1, 2.5),
+  tower('hangar', 'barrel', 0, 'plain', 2),
+  tower('cascade', 'shed', 15, 'shelves', 1.8, 3.5),
   { name: 'office', draw: office },
   { name: 'curtain', draw: curtain },
   { name: 'ribbon', draw: ribbon },
