@@ -4,7 +4,7 @@ import { extname } from 'node:path';
 import { createContext, SourceTextModule, SyntheticModule } from 'node:vm';
 
 import * as protocol from '../src/protocol.ts';
-import { FakeElement, fakeDocument } from './fake-dom.mjs';
+import { FakeElement, fakeDocument, fakeLighting } from './fake-dom.mjs';
 
 // Exercise main.ts's event handlers without a WebGL context or a running clock. `catalog`, if
 // given, may change the build menu's list (`src/ui/catalog.ts`) before the menu is built.
@@ -146,9 +146,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   }
   class Renderer {
     onUserPan = null;
-    setTime(time) {
-      lightingTimes.push(time);
-    }
+    lighting = fakeLighting(lightingTimes);
+    setTime = (time) => this.lighting.setTime(time);
     setEra(era) {
       this.era = era;
     }
@@ -473,6 +472,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     buildings,
     sound,
     lightingTimes,
+    dayHeld: () => renderer.lighting.held,
     rendererEra: () => renderer.era,
     userPan: () => renderer.onUserPan?.(),
     down: (x, y) => canvas.events.pointerdown({ clientX: x, clientY: y, button: 0 }),

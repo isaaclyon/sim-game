@@ -25,6 +25,9 @@ export function daylight(secondOfDay: number): number {
   return THREE.MathUtils.smoothstep(hour, 5, 7) * (1 - THREE.MathUtils.smoothstep(hour, 17, 19));
 }
 
+/** Mid-morning: full daylight, with shadows long enough to show shapes. */
+const HELD_TIME = 10 * 3600;
+
 /** Radians the sun has turned since sunrise at 06:00; it sets at pi. */
 const sunAngle = (secondOfDay: number) => (secondOfDay / 86400) * Math.PI * 2 - Math.PI / 2;
 
@@ -169,7 +172,10 @@ export class Lighting {
   /** Shadowless opposite-side fill: sky bounce by day, warm urban glow by night. */
   readonly fill = new THREE.DirectionalLight(DAY_FILL, 0.3);
   readonly ambient = new THREE.HemisphereLight(LIGHT.sky, LIGHT.groundBounce, LIGHT.hemisphere);
+  /** The time of day the light shows: the city's, or `HELD_TIME` while it is held. */
   secondOfDay = 21600;
+  private clock = 21600;
+  private held = false;
   private readonly target = new THREE.Vector3();
 
   constructor(scene: THREE.Scene) {
@@ -200,9 +206,17 @@ export class Lighting {
     return this.sun.castShadow ? this.sun : this.moon;
   }
 
-  setTime(secondOfDay: number) {
+  setTime(clock: number) {
+    this.clock = clock;
+    const secondOfDay = this.held ? HELD_TIME : clock;
     this.secondOfDay = secondOfDay;
     this.lightHour.value = (((secondOfDay % 86400) + 86400) % 86400) / 3600;
+  }
+
+  /** Keeps it light whatever the city's clock says; false goes back to the clock. */
+  holdDay(on: boolean) {
+    this.held = on;
+    this.setTime(this.clock);
   }
 
   /** A bounded shadow map follows the camera focus instead of covering the whole city. */

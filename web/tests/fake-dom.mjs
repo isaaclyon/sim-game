@@ -282,3 +282,15 @@ export function fakeDocument(htmlFile) {
   document.activeElement = document.body;
   return document;
 }
+
+/** The parts of `Lighting` that main.ts reaches; `times` gets every time it is set to. */
+export const fakeLighting = (times) => ({
+  secondOfDay: 21600,
+  setTime(time) {
+    times.push(time);
+    this.secondOfDay = time;
+  },
+  holdDay(on) {
+    this.held = on;
+  },
+});

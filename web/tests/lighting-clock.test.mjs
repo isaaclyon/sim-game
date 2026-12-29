@@ -80,3 +80,13 @@ test('lighting receives sim snapshot time and never advances from animation fram
   t.reply(snapshot(0));
   assert.equal(t.lightingTimes.at(-1), 0, 'midnight is taken directly from the sim');
 });
+
+test('the menu holds the daylight and lets it go', async () => {
+  const t = await tools();
+  assert.equal(t.dayHeld(), false);
+  t.elements['daylight-setting'].onclick();
+  assert.equal(t.dayHeld(), true);
+  assert.equal(t.elements['daylight-setting'].getAttribute('aria-pressed'), 'true');
+  t.elements['daylight-setting'].onclick();
+  assert.equal(t.dayHeld(), false);
+});

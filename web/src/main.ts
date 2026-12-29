@@ -8,6 +8,7 @@ import { setMouths } from './road-junctions';
 import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
 import { BULLDOZE, CATEGORIES } from './ui/catalog';
+import { DaylightSetting } from './ui/daylight-setting';
 import { DebugPanel } from './ui/debug-panel';
 import { Guide } from './ui/guide';
 import { HistoryButtons } from './ui/history-buttons';
@@ -35,6 +36,7 @@ const cityControls = new CityControls(send, byId, import.meta.env.DEV);
 const popovers = new Popovers();
 const newTown = new NewTown(byId, send, () => popovers.close());
 new Tips();
+new DaylightSetting(byId('daylight-setting'), renderer.lighting);
 const debug = new DebugPanel(byId('debug'));
 const menu = new BuildMenu(
   byId('build-menu'),
@@ -483,7 +485,8 @@ function frame() {
   inspector.update(seconds);
   // A camera move slides the ground under a still cursor; ask again what the cursor is over.
   if (renderer.render() && pointer) hover(pointer);
-  sound.update(now / 1000, curr, stats?.secondOfDay ?? 43200, renderer.listener());
+  const hour = stats ? renderer.lighting.secondOfDay : 43200;
+  sound.update(now / 1000, curr, hour, renderer.listener());
   topBar.draw(stats, Date.now());
   guide.draw(stats, tools.active);
   // The welcome sign leaves room for one more.

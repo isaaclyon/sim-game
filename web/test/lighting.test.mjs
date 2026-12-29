@@ -19,6 +19,26 @@ test('daylight is smooth through dawn, dusk and midnight', () => {
   }
 });
 
+test('held daylight ignores the clock, and lets go to the time it is by then', () => {
+  const scene = createSimScene();
+  const lighting = new Lighting(scene);
+  const nightAt = () => {
+    lighting.update(scene, new THREE.Vector3(), 300);
+    return [lighting.night.value, lighting.streetlights.value];
+  };
+  lighting.setTime(0);
+  assert.deepEqual(nightAt(), [1, 1]);
+  lighting.holdDay(true);
+  assert.deepEqual(nightAt(), [0, 0]);
+  const hour = lighting.lightHour.value;
+  lighting.setTime(82800);
+  assert.deepEqual(nightAt(), [0, 0]);
+  assert.equal(lighting.lightHour.value, hour);
+  lighting.holdDay(false);
+  assert.equal(lighting.lightHour.value, 23);
+  assert.deepEqual(nightAt(), [1, 1]);
+});
+
 test('paused lighting holds time while shadows follow the reflected camera focus', () => {
   const scene = createSimScene();
   const lighting = new Lighting(scene);

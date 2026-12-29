@@ -83,7 +83,7 @@ export class Renderer {
   private readonly clock = new THREE.Clock();
   private readonly detail = new SceneDetail();
   private readonly roads = new RoadSurface();
-  private readonly lighting = new Lighting(this.scene);
+  readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
   private readonly buildings = new BuildingLayer(
     homeMaterial(this.lighting.buildingMaterial()),
