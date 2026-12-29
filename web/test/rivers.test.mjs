@@ -75,3 +75,45 @@ test('islands are left out of the water', () => {
   assert.ok(covers(307, 453) && covers(1451, 853) && covers(1551, 1703));
   assert.ok(!covers(1101, 853) && !covers(1101, 1703));
 });
+
+test('the sea goes on past the map and its coast runs on from both ends', () => {
+  // The sea fills the bottom of the map, with an islet near its shore.
+  const shore = [
+    [0, 0],
+    [2000, 0],
+    [2000, 500],
+    [1000, 700],
+    [0, 500],
+  ];
+  const islet = [
+    [900, 350],
+    [900, 450],
+    [1100, 450],
+    [1100, 350],
+  ];
+  const sea = new River(new Float32Array([...flat(shore), ...flat(islet)]), EDGES);
+  assert.equal(sea.beyond(5000).length, 0, 'it is no river');
+  assert.equal(sea.seasBeyond(5000).length, 1);
+  for (const p of [
+    [1000, -3000],
+    [-4000, 0],
+    [6000, -2000],
+    [1000, -1],
+  ])
+    assert.ok(sea.distance(...p) < -100, `${p} is out at sea`);
+  for (const p of [
+    [-3000, 2500],
+    [5000, 2500],
+    [1000, 3000],
+  ])
+    assert.ok(sea.distance(...p) > 100, `${p} is land`);
+  for (const bank of sea.outline(1000)) {
+    const [a, b] = bank;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const left = [a[0] - ((b[1] - a[1]) / l) * 10, a[1] + ((b[0] - a[0]) / l) * 10];
+    assert.ok(sea.distance(...left) < 0, `${bank[0]}`);
+    assert.ok(Math.min(...sea.seaside(bank)) > 0.5, 'all of it is seashore, behind the islet too');
+  }
+  for (const bank of river.outline(1000))
+    assert.equal(Math.max(...river.seaside(bank)), 0, 'a river has none');
+});

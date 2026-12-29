@@ -5,6 +5,7 @@
 mod bridge;
 mod canvas;
 mod check;
+mod coasts;
 mod courses;
 mod kind;
 #[cfg(test)]
@@ -34,6 +35,8 @@ pub const LAND_CELL: f32 = 16.0;
 pub(crate) const EDGE: i16 = -240;
 /// The riverbed, centimetres.
 const BED: i16 = -560;
+/// The bed of the sea, centimetres. Being deeper than any river is what makes it the sea (ADR 0101).
+const SEABED: i16 = -1000;
 /// How far the ground falls towards the river and under it, centimetres a metre.
 const FALL: f32 = 10.0;
 /// A road whose centreline is this close to the river stands on a bridge, metres: its kerb and
@@ -157,6 +160,24 @@ impl Land {
     /// Whether the point is in the river.
     pub fn in_river(&self, p: Point) -> bool {
         self.height_cm(p.0.into(), p.1.into()) < f64::from(EDGE)
+    }
+
+    /// Whether the open sea is within `reach` metres.
+    pub(crate) fn sea_within(&self, (x, y): Point, reach: f32) -> bool {
+        if self.is_flat() {
+            return false;
+        }
+        let cells = |v: f32, origin: f32, n: u32| {
+            let at = |v: f32| ((v - origin) / LAND_CELL).clamp(0.0, (n - 1) as f32);
+            at(v - reach).ceil() as u32..=at(v + reach).floor() as u32
+        };
+        cells(y, self.y0, self.rows).any(|j| {
+            cells(x, self.x0, self.cols).any(|i| {
+                let p = self.at(i as i32, j as i32);
+                self.heights[(j * self.cols + i) as usize] < BED
+                    && crate::geometry::dist(p, (x, y)) <= reach
+            })
+        })
     }
 
     /// Whether a road's centreline here would stand on a bridge.
@@ -310,7 +331,9 @@ impl Land {
             })
             .collect();
         crate::check::ensure(
-            heights.iter().all(|h| (BED..=slopes::SUMMIT).contains(h)),
+            heights
+                .iter()
+                .all(|h| (SEABED..=slopes::SUMMIT).contains(h)),
             "land heights",
         )?;
         Ok(Self::of(bounds, cols, rows, heights))

@@ -38,6 +38,7 @@ export const WATER = {
   deep: 0x5e97b8,
   mid: 0x71a8c4,
   shallow: 0x8cbdcf,
+  surf: 0xd5e8ea,
   shore: 0xe0d3a8,
   bank: 0xb8ae8c,
 };

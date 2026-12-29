@@ -106,6 +106,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0098](0098-the-council-decides-policy-in-sessions.md) | The council decides policy in sessions | Accepted; implemented |
 | [0099](0099-districts-are-ground-the-mayor-draws.md) | Districts are ground the mayor draws | Accepted; implemented |
 | [0100](0100-hills-are-the-same-land-raised.md) | Hills are the same land, raised | Accepted; implemented |
+| [0101](0101-the-sea-is-deep-water-and-beaches-lie-on-it.md) | The sea is deep water, and beaches lie on its shore | Accepted; implemented; amends 0074, 0080, 0082 |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

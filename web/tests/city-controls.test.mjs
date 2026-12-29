@@ -52,8 +52,8 @@ test('a new town is chosen by its map and starts only from its own button', asyn
   assert.equal(panel.hidden, true);
   button.onclick();
   assert.equal(panel.hidden, false);
-  const kinds = [1, 2, 3, 4, 5, 6, 0];
-  const asked = t.messages.slice(-6);
+  const kinds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 0];
+  const asked = t.messages.slice(-10);
   assert.ok(
     asked.every((m, i) => m.type === 'previewMap' && m.map === kinds[i]),
     'every map but the flat one has a picture, and choosing starts nothing',

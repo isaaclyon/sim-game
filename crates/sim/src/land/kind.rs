@@ -1,7 +1,7 @@
 //! The kinds of map a new city can start on (ADR 0080), and making the land of each from a seed.
 
 use super::canvas::Canvas;
-use super::{check, courses, river, slopes};
+use super::{check, coasts, courses, river, slopes};
 use crate::block::Rect;
 use crate::rng::{Rng, mix};
 
@@ -22,10 +22,18 @@ pub enum MapKind {
     RiverBend = 5,
     /// The first kind of river in a valley, with hills on either side (ADR 0100).
     Hills = 6,
+    /// The sea along one side (ADR 0101).
+    Coast = 7,
+    /// The middle on a bay with an island in it, and a river that comes out beside it.
+    Bay = 8,
+    /// A bay with hills behind it.
+    HillyCoast = 9,
+    /// The sea on three sides.
+    Peninsula = 10,
 }
 
 impl MapKind {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 11] = [
         Self::Flat,
         Self::River,
         Self::WideRiver,
@@ -33,6 +41,10 @@ impl MapKind {
         Self::Confluence,
         Self::RiverBend,
         Self::Hills,
+        Self::Coast,
+        Self::Bay,
+        Self::HillyCoast,
+        Self::Peninsula,
     ];
 
     pub fn from_u8(v: u8) -> Option<Self> {
@@ -58,8 +70,11 @@ pub(super) fn heights(kind: MapKind, seed: u64, bounds: Rect, cols: u32, rows: u
         _ => {
             // Only a map much smaller than the game's can fail them all: it keeps the last.
             for k in 0..TRIES {
-                let (heights, pieces) = attempt(kind, seed, k, bounds, cols, rows);
+                let (mut heights, pieces) = attempt(kind, seed, k, bounds, cols, rows);
                 if k + 1 == TRIES || check::playable(&heights, cols, rows, pieces).is_ok() {
+                    if kind == MapKind::HillyCoast {
+                        slopes::raise(seed, &mut heights, cols, rows);
+                    }
                     return heights;
                 }
             }
@@ -85,9 +100,16 @@ pub(super) fn attempt(
     let plan = match kind {
         MapKind::Delta => courses::delta(&mut rng, loose),
         MapKind::Confluence => courses::confluence(&mut rng, loose),
+        MapKind::Coast => coasts::open(&mut rng, loose),
+        MapKind::Bay => coasts::bay(&mut rng, loose),
+        MapKind::HillyCoast => coasts::cove(&mut rng, loose),
+        MapKind::Peninsula => coasts::peninsula(&mut rng, loose),
         _ => courses::bend(&mut rng, loose),
     };
     let mut canvas = Canvas::new(bounds, cols, rows, rng.below(8));
+    if let Some((coast, behind)) = &plan.sea {
+        canvas.sea(coast, behind);
+    }
     for course in &plan.rivers {
         canvas.river(course);
     }

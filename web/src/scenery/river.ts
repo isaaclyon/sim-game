@@ -11,8 +11,17 @@ const SWING = 260;
 const SWING_LENGTH = 1500;
 /** The way a river leaves is read this far inside the map. */
 const INSIDE = 40;
+/** Further out than anything asks how far the sea is, metres. */
+const FAR_OUT = 100_000;
 
-/** Where a river leaves the map. */
+/** A river's mouth is never this wide, metres; anything wider is the sea (ADR 0101). */
+const SEA_WIDTH = 900;
+/** The shore is the sea's if one of these distances out from it is farther from any bank than
+ * the middle of a river, metres. */
+const OFFSHORE = [90, 180, 300];
+const RIVER_DEEP = 60;
+
+/** Where a river, or one end of a coast, leaves the map. */
 interface Mouth {
   /** Which coordinate runs out of the map, 0 = x or 1 = y, which way, and where it leaves. */
   axis: 0 | 1;
@@ -30,6 +39,16 @@ export interface Water {
   islands: Pt[][];
 }
 
+/** The sea past the map: its coast runs on from both ends, `from` with the sea on its left going
+ * out and `to` coming in. */
+interface Sea {
+  from: Mouth;
+  to: Mouth;
+  /** The map's edge between them, corners included. */
+  rim: Pt[];
+  outline: Pt[];
+}
+
 export class River {
   /** The sim's outline: closed rings, the river on their left. */
   readonly rings: Pt[][] = [];
@@ -37,6 +56,7 @@ export class River {
   private readonly edges: readonly number[];
   private readonly banks: Bank[] = [];
   private readonly mouths: Mouth[] = [];
+  private readonly seas: Sea[] = [];
   private readonly index: Banks;
 
   /** `rings` and `edges` as in the `land` message, not empty. */
@@ -80,8 +100,97 @@ export class River {
     }
     this.banks.push(...mine);
     // The river leaves between the end of one bank and the start of the next.
-    for (const [i, before] of mine.entries())
-      this.mouths.push(this.mouth(before, mine[(i + 1) % mine.length]));
+    for (const [i, before] of mine.entries()) {
+      const after = mine[(i + 1) % mine.length];
+      const rim = this.rim(ring, before[before.length - 1], after[0]);
+      const wide = rim.slice(1).reduce((sum, p, k) => sum + away(p, rim[k]), 0);
+      if (wide < SEA_WIDTH) this.mouths.push(this.mouth(before, after));
+      else this.seas.push(this.sea(this.end([...before].reverse()), this.end(after), rim));
+    }
+  }
+
+  /** The part of `ring` that runs along the map's edge from `a` to `b`. */
+  private rim(ring: Pt[], a: Pt, b: Pt): Pt[] {
+    const from = ring.indexOf(a);
+    const out = [a];
+    for (let k = 1; k <= ring.length; k++) {
+      const p = ring[(from + k) % ring.length];
+      out.push(p);
+      if (p === b) break;
+    }
+    return out;
+  }
+
+  /** Where a coast leaves the map, from the points of its shore there inwards. */
+  private end(shore: Pt[]): Mouth {
+    const a = shore[0];
+    const side = this.edges.findIndex((e, i) => a[i % 2] === e);
+    const axis = (side % 2) as 0 | 1;
+    const edge = this.edges[side];
+    const c = shore.find((p) => Math.abs(p[axis] - edge) >= INSIDE) ?? shore[shore.length - 1];
+    const depth = Math.abs(c[axis] - edge);
+    const slope = depth > 0 ? (a[1 - axis] - c[1 - axis]) / depth : 0;
+    return { axis, way: side < 2 ? -1 : 1, edge, centre: a[1 - axis], half: 0, slope };
+  }
+
+  private sea(from: Mouth, to: Mouth, rim: Pt[]): Sea {
+    return { from, to, rim, outline: this.seaOutline({ from, to, rim }, FAR_OUT) };
+  }
+
+  /** The sea past the map for `reach` metres, its shore first. */
+  private seaOutline({ from, to, rim }: Omit<Sea, 'outline'>, reach: number): Pt[] {
+    const [x0, y0, x1, y1] = this.edges;
+    // Out along one end of the coast, round the corners the sea has, and in along the other.
+    const corners = rim
+      .slice(1, -1)
+      .filter(([x, y]) => (x === x0 || x === x1) && (y === y0 || y === y1))
+      .map(([x, y]): Pt => [x === x0 ? x - reach : x + reach, y === y0 ? y - reach : y + reach]);
+    const [out, back] = [this.shore(from, reach), this.shore(to, reach).reverse()];
+    // The far end of each stands on the frame the corners are on.
+    return [...out, ...corners, ...back, ...rim.slice(1, -1).reverse()];
+  }
+
+  private shore(m: Mouth, reach: number): Pt[] {
+    const out: Pt[] = [];
+    const at = (d: number) => {
+      const along = m.edge + m.way * d;
+      const [across] = this.middle(m, d);
+      out.push(m.axis ? [across, along] : [along, across]);
+    };
+    for (let d = 0, step = 10; d < reach; d += step, step *= 1.03) at(d);
+    at(reach);
+    return out;
+  }
+
+  /** The seas past the map, for filling. */
+  seasBeyond(reach: number): Pt[][] {
+    return this.seas.map((s) => this.seaOutline(s, reach));
+  }
+
+  /** How much of the sea's shore each point of a bank is: 1 on it, 0 on a river, and between
+   * where a river comes out. */
+  seaside(bank: Bank): number[] {
+    if (!this.seas.length) return bank.map(() => 0);
+    const wide = bank.map((p, i) => {
+      const [a, b] = [bank[Math.max(i - 1, 0)], bank[Math.min(i + 1, bank.length - 1)]];
+      const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+      const l = away(a, b) || 1;
+      // Out from the shore and to both sides, to see past an island close by.
+      const open = OFFSHORE.some((d) =>
+        [-0.87, 0, 0.87].some((side) => {
+          const ahead = side ? 0.5 : 1;
+          const x = p[0] + ((dx * side - dy * ahead) / l) * d;
+          const y = p[1] + ((dy * side + dx * ahead) / l) * d;
+          return this.distance(x, y) < -RIVER_DEEP;
+        }),
+      );
+      return open ? 1 : 0;
+    });
+    const n = 6;
+    return wide.map((_, i) => {
+      const some = wide.slice(Math.max(0, i - n), i + n + 1);
+      return some.reduce<number>((sum, v) => sum + v, 0) / some.length;
+    });
   }
 
   private mouth(before: Bank, after: Bank): Mouth {
@@ -130,6 +239,17 @@ export class River {
       const [centre, slope] = this.middle(m, past);
       best = Math.min(best, (Math.abs(across - centre) - m.half) / Math.hypot(1, slope));
     }
+    for (const { from, to, outline } of this.seas) {
+      let shore = Math.abs(inside);
+      for (const m of [from, to]) {
+        const [out, across] = m.axis ? [y, x] : [x, y];
+        const past = (out - m.edge) * m.way;
+        if (past <= 0) continue;
+        const [centre, slope] = this.middle(m, past);
+        shore = Math.min(shore, Math.abs(across - centre) / Math.hypot(1, slope));
+      }
+      best = Math.min(best, holds(outline, [x, y]) ? -shore : shore);
+    }
     return best;
   }
 
@@ -156,6 +276,8 @@ export class River {
       const turn = (b[0] - a[0]) * (high[0][1] - a[1]) - (b[1] - a[1]) * (high[0][0] - a[0]);
       out.push(turn > 0 ? low : [...low].reverse(), turn > 0 ? [...high].reverse() : high);
     }
+    for (const { from, to } of this.seas)
+      out.push(this.shore(from, reach), this.shore(to, reach).reverse());
     return out;
   }
 
@@ -169,6 +291,8 @@ export class River {
     return waters;
   }
 }
+
+const away = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 /** Twice the area inside a ring, negative if it runs clockwise. */
 function area(ring: Pt[]): number {

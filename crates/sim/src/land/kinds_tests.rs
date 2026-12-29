@@ -7,7 +7,21 @@ use crate::geometry::dist;
 
 const MAP: Rect = [-480.0, -480.0, 7560.0, 7560.0];
 /// The kinds that are drawn, checked and tried again.
-const DRAWN: [MapKind; 3] = [MapKind::Delta, MapKind::Confluence, MapKind::RiverBend];
+const DRAWN: [MapKind; 7] = [
+    MapKind::Delta,
+    MapKind::Confluence,
+    MapKind::RiverBend,
+    MapKind::Coast,
+    MapKind::Bay,
+    MapKind::HillyCoast,
+    MapKind::Peninsula,
+];
+const COASTS: [MapKind; 4] = [
+    MapKind::Coast,
+    MapKind::Bay,
+    MapKind::HillyCoast,
+    MapKind::Peninsula,
+];
 
 fn passes(kind: MapKind, seed: u64, k: u32) -> Result<(), &'static str> {
     let [cols, rows] = grid_size(MAP);
@@ -143,7 +157,54 @@ fn seeds_and_kinds_make_their_own_land_every_time() {
     for kind in MapKind::ALL {
         assert_eq!(MapKind::from_u8(kind as u8), Some(kind));
     }
-    assert_eq!(MapKind::from_u8(7), None);
+    assert_eq!(MapKind::from_u8(11), None);
+}
+
+/// The sea is near the town on every coast, a river is never taken for it, and only its shore
+/// counts as seaside.
+#[test]
+fn only_coasts_have_a_sea() {
+    let middle = ((MAP[0] + MAP[2]) / 2.0, (MAP[1] + MAP[3]) / 2.0);
+    for kind in MapKind::ALL.into_iter().skip(1) {
+        for seed in 0..12 {
+            let land = Land::new(kind, seed, MAP);
+            let coast = COASTS.contains(&kind);
+            assert_eq!(land.by_the_sea(middle, 1100.0), coast, "{kind:?} {seed}");
+            assert!(!land.by_the_sea(middle, 250.0), "{kind:?} {seed}");
+            assert_eq!(
+                land.has_hills(),
+                matches!(kind, MapKind::Hills | MapKind::HillyCoast)
+            );
+        }
+    }
+}
+
+#[test]
+#[ignore = "a picture of each coast"]
+fn show_coasts() {
+    for kind in COASTS {
+        for seed in 0..2 {
+            let land = Land::new(kind, seed, MAP);
+            println!("{kind:?} {seed}");
+            for j in (0..40).rev() {
+                let line: String = (0..80)
+                    .map(|i| {
+                        let p = (
+                            MAP[0] + 50.0 + i as f32 * 100.0,
+                            MAP[1] + 100.0 + j as f32 * 200.0,
+                        );
+                        match land.height_cm(p.0.into(), p.1.into()) as i32 {
+                            ..-560 => '~',
+                            ..-240 => '=',
+                            _ if i == 40 && j == 20 => 'X',
+                            h => char::from(b".123456789"[(h.max(0) / 1000) as usize % 10]),
+                        }
+                    })
+                    .collect();
+                println!("{line}");
+            }
+        }
+    }
 }
 
 /// A map smaller than the game's still gets land, whatever the promises are worth there.

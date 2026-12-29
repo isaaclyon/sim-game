@@ -43,7 +43,15 @@ fn pieces((x, y): Point) -> Vec<(Command, f32)> {
         [SchoolKind::Primary, SchoolKind::High]
             .map(|kind| (Command::PlaceSchool { x, y, kind }, -4.)),
     );
-    all.extend(ParkKind::ALL.map(|kind| (Command::PlacePark { x, y, kind }, -5.)));
+    all.extend(
+        [
+            ParkKind::Pocket,
+            ParkKind::Park,
+            ParkKind::Plaza,
+            ParkKind::Playground,
+        ]
+        .map(|kind| (Command::PlacePark { x, y, kind }, -5.)),
+    );
     all
 }
 

@@ -80,6 +80,10 @@ pub struct BuildingView {
     /// A school's seats and seats taken (ADR 0055); `None` for anything else.
     pub seats: Option<u32>,
     pub park: Option<u8>,
+    /// People at a public space now.
+    pub visitors: Option<u32>,
+    /// For a beach, whether today is warm enough to draw people.
+    pub warm: Option<bool>,
     pub pupils: Option<u32>,
     /// Taxes in cents per clock hour, and how many adults or filled jobs pay them (ADR 0060).
     pub tax_cents: u32,
@@ -109,6 +113,9 @@ impl Sim {
             watered: self.world.building_watered(id),
             seats: school.map(|s| s.seats),
             park: self.world.park_kind(id).map(|k| k as u8),
+            visitors: self.world.park_kind(id).map(|_| self.world.visitors(id)),
+            warm: (self.world.park_kind(id) == Some(sim::world::ParkKind::Beach))
+                .then(|| self.world.warm_today()),
             pupils: school.map(|s| s.pupils),
             tax_cents: b.tax_cents,
             payers: b.payers,

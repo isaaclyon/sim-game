@@ -4,6 +4,7 @@ use crate::agents::AgentState;
 use crate::citizen::{Activity, CitizenId};
 use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, clock_at};
 use crate::rng::mix;
+use crate::world::ParkKind;
 use crate::world::outings::{Purpose, Want};
 use std::cmp::Reverse;
 
@@ -275,8 +276,14 @@ impl World {
             Activity::School => self.schedule_activity(c, self.school_stay(c)),
             Activity::SchoolRun => self.school_run_arrived(c),
             Activity::Shop | Activity::Break => {
-                // 6 to 30 clock minutes.
-                let seconds = 20 + self.residents.rng.below(81);
+                let beach = self.park_kind(self.citizens.location[i]) == Some(ParkKind::Beach);
+                let seconds = if beach && self.citizens.activity[i] == Activity::Shop {
+                    // One to two hours of the clock.
+                    200 + self.residents.rng.below(201)
+                } else {
+                    // 6 to 30 clock minutes.
+                    20 + self.residents.rng.below(81)
+                };
                 self.schedule_activity(c, seconds as f32);
             }
         }

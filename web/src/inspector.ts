@@ -162,7 +162,7 @@ export class Inspector {
     }
     this.draw(
       building.park !== undefined && this.prices
-        ? parkCard(building.park, this.prices)
+        ? parkCard(building, this.prices)
         : buildingCard(building),
     );
   }

@@ -1,4 +1,4 @@
-import { ParkKind, type Prices } from '../protocol.ts';
+import { type Building, ParkKind, type Prices } from '../protocol.ts';
 import type { Card } from './cards';
 import type { Item } from './catalog';
 
@@ -42,8 +42,19 @@ export const PARK_ITEMS = [
     'An extra lift for children nearby',
     'Takes more room than a pocket park',
   ),
+  {
+    id: 'beach',
+    label: 'Beach',
+    group: 'Parks',
+    tool: { kind: 'park', park: ParkKind.Beach },
+    picture: { kind: 'park', park: ParkKind.Beach },
+    tip: 'Sand and parasols by the sea, with a road close behind.\n+ On warm days people come from all over town\n− Nearly empty on cool days',
+  } satisfies Item,
 ];
-export function parkCard(k: ParkKind, prices: Prices): Card {
+export function parkCard(
+  { park: k = ParkKind.Pocket, visitors: here = 0, warm }: Pick<Building, 'park' | 'visitors' | 'warm'>,
+  prices: Prices,
+): Card {
   const { upkeep, open, close, visitors } = prices.parks[k];
   return {
     title: PARK_ITEMS[k].label,
@@ -55,8 +66,11 @@ export function parkCard(k: ParkKind, prices: Prices): Card {
     land: null,
     budget: null,
     facts: [
+      ...(warm === undefined
+        ? []
+        : [['Today', warm ? 'Warm, a day for the beach' : 'Too cool for most'] as [string, string]]),
       ['Hours', `${open}:00 – ${close}:00`],
-      ['Room for', `${visitors} people`],
+      ['Here now', `${here} of ${visitors} people`],
       ['Upkeep', `$${upkeep} an hour`],
       ['Nearby land', 'More valuable, quieter'],
       [

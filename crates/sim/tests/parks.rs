@@ -25,7 +25,8 @@ fn parks_log() {
 }
 #[test]
 fn price_site_and_history() {
-    for kind in ParkKind::ALL {
+    // A beach goes on a shore, not beside a road.
+    for kind in ParkKind::ALL.into_iter().filter(|&k| k != ParkKind::Beach) {
         let mut w = street();
         let mut out = vec![];
         let start = w.money();

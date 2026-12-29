@@ -6,33 +6,36 @@ use crate::geometry::Point;
 use crate::rng::Rng;
 
 /// Well past the edge of the map, where a course may start and end.
-const OUT: f32 = 5200.0;
+pub(super) const OUT: f32 = 5200.0;
 /// Where a course is pulled straight towards the map's edge, 4 km from the middle.
 const RIM: f32 = 4300.0;
 /// Water between an island and the bank is about this wide, metres: more than a lot is deep, so
 /// none reaches over it.
 const CHANNEL: f32 = 68.0;
 
+#[derive(Default)]
 pub(super) struct Plan {
+    /// The shore of the sea, and the points that close it round the land.
+    pub sea: Option<(Vec<Pull>, Vec<Point>)>,
     pub rivers: Vec<Vec<Pull>>,
     pub islands: Vec<Vec<Pull>>,
     /// Pieces of land the rivers should leave, islands included.
     pub pieces: usize,
 }
 
-struct Dice<'a> {
-    rng: &'a mut Rng,
-    loose: f32,
+pub(super) struct Dice<'a> {
+    pub rng: &'a mut Rng,
+    pub loose: f32,
 }
 
 impl Dice<'_> {
     /// `v`, or up to `by` more or less.
-    fn near(&mut self, v: f32, by: f32) -> f32 {
+    pub(super) fn near(&mut self, v: f32, by: f32) -> f32 {
         v + self.rng.range(-by, by) * self.loose
     }
 
     /// Points a river `half` metres each way is pulled to, each up to `by` metres off.
-    fn course(&mut self, half: f32, by: f32, points: &[Point]) -> Vec<Pull> {
+    pub(super) fn course(&mut self, half: f32, by: f32, points: &[Point]) -> Vec<Pull> {
         points
             .iter()
             .map(|&(x, y)| {
@@ -44,7 +47,7 @@ impl Dice<'_> {
 
     /// A river's way on from about `(x, y)` out of the side of the map it faces, wandering.
     /// `x` is how far it has come towards that side and `aim` where along the side it leaves.
-    fn leave(&mut self, half: f32, x: f32, y: f32, aim: f32) -> Vec<Pull> {
+    pub(super) fn leave(&mut self, half: f32, x: f32, y: f32, aim: f32) -> Vec<Pull> {
         let aim = self.near(aim, 500.0);
         let steps = ((RIM - x) / 650.0).round().max(1.0);
         let mut out: Vec<Pull> = (1..steps as u32)
@@ -67,15 +70,15 @@ fn on(course: &[Pull], k: usize) -> Point {
     ((a.0 + 4.0 * c.0 + b.0) / 6.0, (a.1 + 4.0 * c.1 + b.1) / 6.0)
 }
 
-fn turned(course: Vec<Pull>, by: impl Fn(Point) -> Point) -> Vec<Pull> {
+pub(super) fn turned(course: Vec<Pull>, by: impl Fn(Point) -> Point) -> Vec<Pull> {
     course.into_iter().map(|(p, half)| (by(p), half)).collect()
 }
 
-fn left((x, y): Point) -> Point {
+pub(super) fn left((x, y): Point) -> Point {
     (-x, y)
 }
 
-fn up((x, y): Point) -> Point {
+pub(super) fn up((x, y): Point) -> Point {
     (y, x)
 }
 
@@ -111,6 +114,7 @@ pub(super) fn confluence(rng: &mut Rng, loose: f32) -> Plan {
         rivers.push(course);
     }
     Plan {
+        sea: None,
         rivers,
         islands: Vec::new(),
         pieces: 3,
@@ -173,6 +177,7 @@ pub(super) fn bend(rng: &mut Rng, loose: f32) -> Plan {
     first.append(&mut middle);
     first.extend(last);
     Plan {
+        sea: None,
         rivers: vec![first],
         islands,
         pieces,
@@ -229,6 +234,7 @@ pub(super) fn delta(rng: &mut Rng, loose: f32) -> Plan {
         rivers.push(stem.iter().copied().chain(arm).collect());
     }
     Plan {
+        sea: None,
         rivers,
         islands: Vec::new(),
         pieces: 6,

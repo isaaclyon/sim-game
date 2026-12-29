@@ -2,7 +2,7 @@
 //! that choosing, opening hours and staffing know about a place, so a new kind of place needs
 //! one more arm there. A place is a building, for saves, routes and doors alike.
 
-use super::World;
+use super::{ParkKind, World};
 use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId, Traits, traits};
 use crate::clock::{SECONDS_PER_DAY, clock_at};
@@ -40,6 +40,8 @@ const LATE_UNTIL: u32 = 24 * HOUR;
 const NIGHT_WORKERS_RISE: u32 = 13 * HOUR;
 /// Out, and there and back.
 const OUTING: u32 = 2 * HOUR;
+/// How much of its draw a beach keeps on a day that is not warm.
+const COOL_DAY: f32 = 0.1;
 const VENUE_SALT: u64 = 0x7665_6e75;
 
 /// Why someone goes out.
@@ -103,10 +105,14 @@ impl World {
     pub(in crate::world) fn venue(&self, b: BuildingId) -> Option<Venue> {
         if let Some(kind) = self.park_kind(b) {
             let (opens, closes) = kind.hours();
+            let mut appeal = kind.appeal();
+            if kind == ParkKind::Beach && !self.warm_today() {
+                appeal = appeal.map(|a| a * COOL_DAY);
+            }
             return Some(Venue {
                 opens: u32::from(opens) * HOUR,
                 closes: u32::from(closes) * HOUR,
-                appeal: kind.appeal(),
+                appeal,
             });
         }
         let zone = self.buildings.zone[b as usize];
@@ -155,7 +161,7 @@ impl World {
     }
 
     /// Whether `c` would go from `origin` to `b` for an outing: anywhere but a public space, and
-    /// to one of those only on foot or by bike.
+    /// to one of those only on foot or by bike. A beach is worth the drive.
     pub(in crate::world) fn near_enough(
         &self,
         c: CitizenId,
@@ -163,6 +169,7 @@ impl World {
         b: BuildingId,
     ) -> bool {
         self.buildings.zone[b as usize] != Zone::PublicSpace
+            || self.park_kind(b) == Some(ParkKind::Beach)
             || self.walkable(origin, b, self.citizens.walk_limit[c as usize])
             || self.rideable(c, origin, b)
     }

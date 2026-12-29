@@ -1,6 +1,6 @@
 //! Whether made land is worth playing on (ADR 0080).
 
-use super::{BRINK, EDGE, LAND_CELL};
+use super::{BED, BRINK, EDGE, LAND_CELL};
 
 /// The middle of the map is dry this far each way, metres: room for the first streets.
 const SITE: f32 = 250.0;
@@ -56,7 +56,10 @@ pub(super) fn playable(
     let corners = [0, cols - 1, cols + rows - 2, 2 * cols + rows - 3, rim.len()];
     let mut last = None;
     for k in (0..rim.len()).filter(|&k| !land[rim[k]]) {
-        if corners.iter().any(|&c| metres(c.abs_diff(k)) < MOUTH_GAP) {
+        // The sea leaves where it likes, its shallows included.
+        let near = k.saturating_sub(8)..(k + 9).min(rim.len());
+        let sea = near.into_iter().any(|k| heights[rim[k]] < BED);
+        if !sea && corners.iter().any(|&c| metres(c.abs_diff(k)) < MOUTH_GAP) {
             return Err("a river leaving by a corner");
         }
         if last.is_some_and(|l| k - l > 1 && metres(k - l) < MOUTH_GAP) {

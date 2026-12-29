@@ -1,7 +1,7 @@
 //! Drawing rivers and islands into the land's heights (ADR 0080). Only adds, multiplies, divides
 //! and takes square roots, so every machine draws the same.
 
-use super::{BED, EDGE, FALL, LAND_CELL};
+use super::{BED, EDGE, FALL, LAND_CELL, SEABED};
 use crate::block::Rect;
 use crate::geometry::{Point, lerp, project};
 
@@ -26,6 +26,8 @@ pub(super) struct Canvas {
     turn: u32,
     /// Metres from the river's edge at each grid point, negative in it.
     dry: Vec<f32>,
+    /// Whether it is at sea, where the bed is deeper.
+    sea: Vec<bool>,
 }
 
 impl Canvas {
@@ -38,6 +40,7 @@ impl Canvas {
             middle: ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0),
             turn,
             dry: vec![FAR; cols as usize * rows as usize],
+            sea: vec![false; cols as usize * rows as usize],
         }
     }
 
@@ -55,13 +58,40 @@ impl Canvas {
         }
     }
 
+    /// The sea is everything the coast does not go round: `coast` runs from one side of the map to
+    /// another and `behind` closes it round the land.
+    pub(super) fn sea(&mut self, coast: &[Pull], behind: &[Point]) {
+        let shore = self.layer(coast);
+        let mut ring: Vec<Point> = smooth(coast).into_iter().map(|(p, _)| p).collect();
+        ring.extend(behind);
+        let ring: Vec<Point> = ring.into_iter().map(|p| self.place(p)).collect();
+        for j in 0..self.rows {
+            let y = self.y0 + j as f32 * LAND_CELL;
+            // Where the ring crosses this row of grid points; the land is between pairs of them.
+            let mut cuts: Vec<f32> = (0..ring.len())
+                .map(|k| (ring[k], ring[(k + 1) % ring.len()]))
+                .filter(|(a, b)| (a.1 > y) != (b.1 > y))
+                .map(|(a, b)| a.0 + (b.0 - a.0) * (y - a.1) / (b.1 - a.1))
+                .collect();
+            cuts.sort_by(f32::total_cmp);
+            for i in 0..self.cols {
+                let x = self.x0 + i as f32 * LAND_CELL;
+                let k = (j * self.cols + i) as usize;
+                self.sea[k] = cuts.iter().filter(|&&c| c < x).count() % 2 == 0;
+                let d = if self.sea[k] { -shore[k] } else { shore[k] };
+                self.dry[k] = nearer(self.dry[k], d);
+            }
+        }
+    }
+
     pub(super) fn heights(&self) -> Vec<i16> {
-        let height = |d: &f32| {
+        let height = |(d, &sea): (&f32, &bool)| {
+            let bed = if sea { SEABED } else { BED };
             (f32::from(EDGE) + d * FALL)
                 .round()
-                .clamp(f32::from(BED), 0.0) as i16
+                .clamp(f32::from(bed), 0.0) as i16
         };
-        self.dry.iter().map(height).collect()
+        self.dry.iter().zip(&self.sea).map(height).collect()
     }
 
     /// Where a course's point is on the map.

@@ -31,7 +31,7 @@ export type Quote = {
 /** Why the land refuses a road, for the sign by the cursor. */
 export const LAND_REFUSALS: Record<LandRefusal, string> = {
   [LandRefusal.None]: '',
-  [LandRefusal.End]: 'A road cannot end over the river',
+  [LandRefusal.End]: 'A road cannot end over the water',
   [LandRefusal.Bend]: 'A bridge must be straight',
   [LandRefusal.Junction]: 'No junctions on a bridge',
   [LandRefusal.OffMap]: 'Off the edge of the map',

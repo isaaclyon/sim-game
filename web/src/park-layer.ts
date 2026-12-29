@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
+import { WATER } from './palette.ts';
 import { ParkKind } from './protocol.ts';
 import { liftAt } from './relief.ts';
 
-const modelHalf = [7, 22, 14, 9];
+const modelHalf = [7, 22, 14, 9, 16];
 const color = (c: number) => new THREE.Color(c);
 const bark = color(0x926343),
   iron = color(0x354e51),
@@ -17,7 +18,37 @@ const canopy = [0x467f4a, 0x93bd51, 0x63a260, 0x478b70].map(color);
 const gold = color(0xffb632),
   red = color(0xd45643),
   blue = color(0x469eb9);
+/** A beach, the sea behind it: loungers and parasols in uneven rows, and a lifeguard's chair. */
+function beach() {
+  const m = new MeshBuilder();
+  const box = (x: number, z: number, y: number, [w, h, l]: number[], c: THREE.Color) =>
+    m.box([x, z], y, w, h, l, 0, c);
+  const h = modelHalf[ParkKind.Beach];
+  box(0, 0, 0, [2 * h, 0.05, 2 * h], color(WATER.shore));
+  // Boards from the road down to the sand.
+  for (let z = 2; z < h; z += 1.1) box(0, z, 0.12, [2.4, 0.08, 0.9], wood);
+  const shades = [red, gold, blue, path];
+  [-13, -8.6, -4.4, 4.2, 8.8, 13].forEach((x, i) => {
+    for (const [row, z] of [-10.5, -4, 3].entries()) {
+      if ((i + 2 * row) % 5 === 4) continue;
+      const at = z + ((i * 7 + row * 3) % 5) * 0.4;
+      m.cylinder([x, at], 0.12, 0.07, 2.3, 6, path);
+      m.cylinder([x, at], 2.1, 1.7, 0.75, 8, shades[(i + row) % 4], 0.12);
+      box(x + 1.2, at - 0.6, 0.12, [0.8, 0.28, 2], path);
+      box(x - 1.1, at + 0.3, 0.12, [0.9, 0.05, 1.9], shades[(i + row + 2) % 4]);
+    }
+  });
+  // The lifeguard looks out from between the rows.
+  for (const x of [-0.7, 0.7])
+    for (const z of [-12.7, -11.3]) box(x, z, 0.1, [0.16, 2.2, 0.16], path);
+  box(0, -12, 2.2, [1.8, 0.16, 1.8], path);
+  box(0, -11.3, 2.3, [1.5, 1.2, 0.14], red);
+  box(0, -12, 4, [2.1, 0.14, 2.1], red);
+  for (const x of [-0.9, 0.9]) box(x, -11.2, 2.2, [0.1, 1.9, 0.1], path);
+  return m.geometry();
+}
 function geometry(k: ParkKind) {
+  if (k === ParkKind.Beach) return beach();
   const m = new MeshBuilder();
   const h = modelHalf[k];
   const paved = k === ParkKind.Plaza;

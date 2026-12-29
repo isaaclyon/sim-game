@@ -39,6 +39,8 @@ export const Site = {
   /** A public space nearby (ADR 0082). */
   Park: 1024,
   View: 2048,
+  /** The sea is close by, not a river (ADR 0101). */
+  Sea: 4096,
 } as const;
 
 /** A building, named by its ID and original use; 7 and 8 are the placed schools. */
@@ -167,6 +169,10 @@ export interface Building extends Place {
   /** A school's seats and how many are taken (ADR 0055); null for anything else. */
   seats: number | null;
   park?: import('./protocol-services.ts').ParkKind;
+  /** People at a public space now. */
+  visitors?: number;
+  /** For a beach, whether today is warm enough to draw people. */
+  warm?: boolean;
   pupils: number | null;
   /** Taxes in cents per clock hour, and the adults or filled jobs paying them (ADR 0060). */
   taxCents: number;

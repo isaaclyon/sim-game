@@ -26,6 +26,11 @@ export const MapKind = {
   Confluence: 4,
   RiverBend: 5,
   Hills: 6,
+  /** The sea's (ADR 0101). */
+  Coast: 7,
+  Bay: 8,
+  HillyCoast: 9,
+  Peninsula: 10,
 } as const;
 export type MapKind = (typeof MapKind)[keyof typeof MapKind];
 

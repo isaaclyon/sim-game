@@ -60,7 +60,7 @@ export interface PlantPrice extends Price {
 }
 
 /** Public spaces (ADR 0082), by sim ParkKind. */
-export const ParkKind = { Pocket: 0, Park: 1, Plaza: 2, Playground: 3 } as const;
+export const ParkKind = { Pocket: 0, Park: 1, Plaza: 2, Playground: 3, Beach: 4 } as const;
 export type ParkKind = (typeof ParkKind)[keyof typeof ParkKind];
 
 /** Prices of what the build menu sells besides roads, which are quoted while drawn. */

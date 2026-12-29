@@ -18,6 +18,15 @@ const SHORE = [-9, -3] as const;
 const VERGE = [-3, 0] as const;
 const SHALLOW = 16;
 const MID = 30;
+/** The same by the sea: a sandy beach, then shallows a long way out, lightest where waves break. */
+const SEA = {
+  sand: [-34, -8],
+  wet: [-8, 0],
+  run: [0, 16],
+  surf: [13, 22],
+  shallow: [16, 60],
+  mid: [16, 150],
+} as const;
 
 const MARK = 1;
 const only = {
@@ -48,8 +57,15 @@ export const OFF_LOTS = {
   stencilFunc: THREE.EqualStencilFunc,
 } as const;
 
+type Across = readonly [number, number];
+/** A bank, and how much of the sea's shore each point of it is. */
+interface Side {
+  bank: Bank;
+  sea: number[];
+}
+
 /** Each point pushed into the river by `d`, keeping the band's width round bends. */
-function inward(bank: Bank, d: number): Pt[] {
+function inward(bank: Bank, by: (i: number) => number): Pt[] {
   const side = (a: Pt, b: Pt): Pt => {
     const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
     return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
@@ -59,20 +75,22 @@ function inward(bank: Bank, d: number): Pt[] {
     const after = side(bank[Math.min(i, bank.length - 2)], bank[Math.min(i + 1, bank.length - 1)]);
     const [x, y] = [before[0] + after[0], before[1] + after[1]];
     // Sharp corners would throw the point far off.
-    const scale = d / Math.max((x * x + y * y) / 2, 0.7);
+    const scale = by(i) / Math.max((x * x + y * y) / 2, 0.7);
     return [p[0] + x * scale, p[1] + y * scale];
   });
 }
 
-/** The strip along `bank` from `from` to `to` metres into the river, at heights `y0` and `y1`. */
+/** The strip along a bank, `river` or by the sea `coast` metres from it into the water, at heights `y0` and `y1`. */
 function band(
   mb: MeshBuilder,
-  bank: Bank,
-  [from, to]: readonly [number, number],
+  { bank, sea }: Side,
+  river: Across,
+  coast: Across,
   [y0, y1]: [number, number],
   color: THREE.Color,
 ) {
-  const [a, b] = [inward(bank, from), inward(bank, to)];
+  const at = (k: 0 | 1) => inward(bank, (i) => river[k] + (coast[k] - river[k]) * sea[i]);
+  const [a, b] = [at(0), at(1)];
   for (let i = 0; i + 1 < bank.length; i++)
     mb.quad(
       [a[i][0], y0, a[i][1]],
@@ -87,6 +105,7 @@ function band(
 /** The whole river at height `y`, for `reach` metres past the map. */
 function surface(mb: MeshBuilder, river: River, reach: number, y: number, color: THREE.Color) {
   for (const { outer, islands } of river.waters()) mb.poly(outer, y, color, islands);
+  for (const sea of river.seasBeyond(reach)) mb.poly(sea, y, color);
   for (const [low, high] of river.beyond(reach))
     for (let i = 0; i + 1 < low.length; i++)
       mb.quad(
@@ -119,20 +138,23 @@ export function riverMeshes(
   order: number,
   hills = false,
 ): THREE.Mesh[] {
-  const banks = river.outline(reach);
+  const banks = river.outline(reach).map((bank): Side => ({ bank, sea: river.seaside(bank) }));
   const color = (hex: number) => new THREE.Color(hex);
   const shore = new MeshBuilder();
-  for (const bank of banks) band(shore, bank, SHORE, [0, 0], color(WATER.shore));
-  for (const bank of banks) band(shore, bank, VERGE, [0, 0], color(WATER.bank));
+  const ground: [number, number] = [0, 0];
+  for (const bank of banks) band(shore, bank, SHORE, SEA.sand, ground, color(WATER.shore));
+  for (const bank of banks) band(shore, bank, VERGE, SEA.wet, ground, color(WATER.bank));
   const opening = new MeshBuilder();
   surface(opening, river, reach, 0, color(0));
   const water = new MeshBuilder();
   surface(water, river, reach, WATER_Y, color(WATER.deep));
   const level: [number, number] = [WATER_Y, WATER_Y];
-  for (const bank of banks) band(water, bank, [0, MID], level, color(WATER.mid));
-  for (const bank of banks) band(water, bank, [0, SHALLOW], level, color(WATER.shallow));
+  for (const bank of banks) band(water, bank, [0, MID], SEA.mid, level, color(WATER.mid));
   for (const bank of banks)
-    band(water, bank, [0, BANK_RUN], [0, WATER_Y], color(WATER.shore).multiplyScalar(0.86));
+    band(water, bank, [0, SHALLOW], SEA.shallow, level, color(WATER.shallow));
+  for (const bank of banks) band(water, bank, [5, 6], SEA.surf, level, color(WATER.surf));
+  const wall = color(WATER.shore).multiplyScalar(0.86);
+  for (const bank of banks) band(water, bank, [0, BANK_RUN], SEA.run, [0, WATER_Y], wall);
   const flat = { vertexColors: true, depthWrite: false };
   const mark = new THREE.MeshBasicMaterial({
     colorWrite: false,

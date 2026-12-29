@@ -81,11 +81,20 @@ impl World {
     /// The road a roadside piece faces and that road's nearer end, or `None` when no road
     /// runs within reach of the middle of its front edge.
     pub(in crate::world) fn roadside_access(&self, at: Footprint) -> Option<(RoadId, NodeId)> {
+        self.access_within(at, STATION_ROAD_REACH)
+    }
+
+    /// The same for a road up to `reach` metres from the front edge.
+    pub(in crate::world) fn access_within(
+        &self,
+        at: Footprint,
+        reach: f32,
+    ) -> Option<(RoadId, NodeId)> {
         let front = (
             at.centre.0 + at.front.0 * at.half,
             at.centre.1 + at.front.1 * at.half,
         );
-        let f = frontage(&self.roads, front, STATION_ROAD_REACH)?;
+        let f = frontage(&self.roads, front, reach)?;
         let lane = f.road as usize * 2;
         let (a, z) = (self.roads.lane_from[lane], self.roads.lane_to[lane]);
         let far = |n: NodeId| {

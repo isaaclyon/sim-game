@@ -1,0 +1,191 @@
+//! Towns by the sea (ADR 0101): beaches, what the seafront is worth, and salt water.
+use sim::land::MapKind;
+use sim::road::RoadClass::Street;
+use sim::water::{PUMP_OUTPUT, RIVER_PUMP_OUTPUT, WaterKind};
+use sim::world::{ParkKind, SITE_RIVER, SITE_SEA};
+use sim::{Command, Config, World, Zone};
+
+type P = (f32, f32);
+
+fn city(kind: MapKind, seed: u64) -> World {
+    let cfg = Config {
+        seed,
+        ..Config::default()
+    };
+    let mut w = World::on_map(kind, cfg, 60, 60);
+    assert!(w.apply(Command::UnlockAll));
+    w
+}
+
+/// The shore straight from the middle of the map, and the way to the water there.
+fn shore(w: &World) -> (P, P) {
+    let b = w.bounds();
+    let (x, y) = ((b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0);
+    for d in 1..400 {
+        for way in [(0.0, -1.0), (0.0, 1.0), (1.0, 0.0), (-1.0, 0.0)] {
+            let p = (x + way.0 * 5.0 * d as f32, y + way.1 * 5.0 * d as f32);
+            if w.land.in_river(p) {
+                return (p, way);
+            }
+        }
+    }
+    panic!("no water");
+}
+
+/// A point `back` metres inland from the shore and `side` metres along it.
+fn from_shore((on, way): (P, P), back: f32, side: f32) -> P {
+    (
+        on.0 - way.0 * back - way.1 * side,
+        on.1 - way.1 * back + way.0 * side,
+    )
+}
+
+fn street(w: &mut World, a: P, b: P) {
+    assert!(w.apply(Command::BuildRoad {
+        ax: a.0,
+        ay: a.1,
+        bx: b.0,
+        by: b.1,
+        class: Street,
+    }));
+}
+
+/// A street along the shore, `back` metres from it, on the open coast.
+fn seafront(back: f32) -> (World, (P, P)) {
+    let mut w = city(MapKind::Coast, 4);
+    let at = shore(&w);
+    let (a, b) = (from_shore(at, back, -160.0), from_shore(at, back, 160.0));
+    street(&mut w, a, b);
+    (w, at)
+}
+
+fn beach((x, y): P) -> Command {
+    Command::PlacePark {
+        kind: ParkKind::Beach,
+        x,
+        y,
+    }
+}
+
+fn reason(w: &World, (x, y): P) -> f32 {
+    let mut out = Vec::new();
+    w.write_park_preview(ParkKind::Beach, x, y, &mut out);
+    out[0]
+}
+
+#[test]
+fn a_beach_lies_on_the_shore_with_a_road_behind_it() {
+    let (mut w, at) = seafront(62.0);
+    let spot = from_shore(at, 10.0, 0.0);
+    assert_eq!(reason(&w, spot), 0.0);
+    assert!(w.apply(beach(spot)));
+    let site = w.parks.footprint(0);
+    // Its back is at the water, and it faces inland.
+    let back = (
+        site.centre.0 - site.front.0 * (site.half + 16.0),
+        site.centre.1 - site.front.1 * (site.half + 16.0),
+    );
+    assert!(w.land.in_river(back));
+    assert!(site.ring().iter().all(|&p| !w.land.in_river(p)));
+    assert!(site.front.0 * at.1.0 + site.front.1 * at.1.1 < -0.7);
+    let loaded = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(loaded.state_hash(), w.state_hash());
+    assert!(w.apply(Command::Undo));
+    assert_eq!(w.parks.ids().count(), 0);
+    assert!(w.apply(Command::Redo));
+    assert_eq!(w.parks.ids().count(), 1);
+}
+
+#[test]
+fn beaches_are_refused_without_a_road_or_a_sea() {
+    let (w, at) = seafront(62.0);
+    assert_eq!(reason(&w, from_shore(at, 10.0, 600.0)), 1.0, "no road");
+    assert_eq!(
+        reason(&w, from_shore(at, 300.0, 0.0)),
+        7.0,
+        "too far inland"
+    );
+    let (w, at) = seafront(24.0);
+    assert_eq!(reason(&w, from_shore(at, 10.0, 0.0)), 4.0, "on the road");
+    let w = city(MapKind::WideRiver, 4);
+    assert_eq!(reason(&w, from_shore(shore(&w), 10.0, 0.0)), 7.0, "a river");
+}
+
+#[test]
+fn a_pump_by_the_sea_draws_no_more_than_inland() {
+    let output = |w: &World, p: P| w.water_output(WaterKind::Pump, p.0, p.1);
+    let (sea, at) = seafront(20.0);
+    let mut river = city(MapKind::River, 4);
+    let bank = shore(&river);
+    let ends = [-160.0, 160.0].map(|s| from_shore(bank, 20.0, s));
+    street(&mut river, ends[0], ends[1]);
+    assert_eq!(output(&sea, from_shore(at, 40.0, 0.0)), PUMP_OUTPUT);
+    assert_eq!(
+        output(&river, from_shore(bank, 40.0, 0.0)),
+        RIVER_PUMP_OUTPUT
+    );
+}
+
+/// Homes, shops and a beach: who is on the beach on each day for two weeks.
+#[test]
+fn the_beach_fills_on_warm_days() {
+    let (mut w, at) = seafront(62.0);
+    for back in [162.0, 262.0] {
+        let ends = [-160.0, 160.0].map(|s| from_shore(at, back, s));
+        street(&mut w, ends[0], ends[1]);
+    }
+    for side in [-160.0, 0.0, 160.0] {
+        let ends = [62.0, 262.0].map(|b| from_shore(at, b, side));
+        street(&mut w, ends[0], ends[1]);
+    }
+    for (back, side, zone) in [
+        (112.0, -80.0, Zone::ResidentialLow),
+        (112.0, 80.0, Zone::Townhouse),
+        (212.0, -80.0, Zone::Townhouse),
+        (212.0, 80.0, Zone::CommercialLow),
+    ] {
+        let (x, y) = from_shore(at, back, side);
+        assert!(w.apply(Command::FillBlock { x, y, zone }));
+    }
+    assert!(w.apply(Command::SetFires { on: false }));
+    assert!(w.apply(beach(from_shore(at, 10.0, 0.0))));
+    let sand = w.parks.building[0];
+    let (mut warm, mut cool) = ((0, 0), (0, 0));
+    let mut seaside = 0;
+    let day_of = |w: &World| sim::clock::clock_at(w.stats().tick, w.cfg.dt).day;
+    for day in 1..=20 {
+        let mut most = 0;
+        let today = w.warm_today();
+        while w.warm_today() == today && day_of(&w) == day {
+            w.tick();
+            most = most.max(w.visitors(sand));
+        }
+        // The town needs a few days to fill.
+        if day >= 4 {
+            let sum = if today { &mut warm } else { &mut cool };
+            *sum = (sum.0 + most, sum.1 + 1);
+        }
+    }
+    for b in 0..w.buildings.zone.len() as u32 {
+        if let Some((_, site)) = w.building_info(b).and_then(|i| i.land) {
+            assert_eq!(site & SITE_RIVER, 0);
+            seaside += usize::from(site & SITE_SEA != 0);
+        }
+    }
+    assert!(seaside > 5, "{seaside} homes by the sea");
+    let mean = |(sum, days): (u32, u32)| f64::from(sum) / f64::from(days);
+    assert!(warm.1 > 0 && cool.1 > 0);
+    assert!(
+        mean(warm) > 2.0 * mean(cool) && mean(warm) >= 2.0,
+        "{warm:?} {cool:?}"
+    );
+}
+
+/// The session on the coast in `replays/` lays its beach.
+#[test]
+fn the_recorded_beach_stands() {
+    let log = include_str!("replays/scripted-coast.cmdlog");
+    let w = sim::CommandLog::parse(log).unwrap().replay();
+    assert_eq!(w.parks.ids().count(), 1);
+    assert_eq!(w.parks.kind[0], ParkKind::Beach);
+}

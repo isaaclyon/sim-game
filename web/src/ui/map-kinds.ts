@@ -42,6 +42,26 @@ export const MAPS: MapChoice[] = [
     tip: 'Hills\nA river valley with hills on both sides.\n+ Homes with a view pay more\n− Roads cost more and trips take longer uphill',
   },
   {
+    map: MapKind.Coast,
+    name: 'Coast',
+    tip: 'Coast\nA long shore with the sea on one side.\n+ Seafront homes pay more, and there is room behind them\n− Sea water is salt: pumps draw less than by a river',
+  },
+  {
+    map: MapKind.Bay,
+    name: 'Bay',
+    tip: 'Bay\nYou start on a bay where a river comes out, with an island in it.\n+ Seafront and riverside\n− Bridges to the far bank and the island',
+  },
+  {
+    map: MapKind.HillyCoast,
+    name: 'Hilly coast',
+    tip: 'Hilly coast\nA bay with hills behind it.\n+ Seafront below and homes with a view above\n− Roads cost more and trips take longer uphill',
+  },
+  {
+    map: MapKind.Peninsula,
+    name: 'Peninsula',
+    tip: 'Peninsula\nThe sea is on three sides, with an island beside it.\n+ Seafront all round\n− Little room, and one way out by land',
+  },
+  {
     map: MapKind.Flat,
     name: 'Flat',
     tip: 'Flat\nOpen land with nothing in the way.\n+ No bridges to pay for\n− No riverside',

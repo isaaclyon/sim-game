@@ -1,0 +1,16 @@
+# Scripted (ADR 0101): a village on the open coast lays out a beach below its first street.
+sim-game command log 1
+seed 1
+coast 60 60
+0 roadgrid 3400 2900 1 0 100 3 2 street
+0 fill 3450 2950 residential-low
+0 fill 3550 2950 residential-low
+0 fill 3450 3050 industrial-low
+0 fill 3550 3050 commercial-low
+0 fill 3650 2950 residential-low
+0 plant 3500 3115 coal
+0 park 3500 2870 beach
+600 park 3600 2870 beach
+700 undo
+end 24000
+expect hash 10511a5ebf5e335a population 78 buildings 38 trips 112

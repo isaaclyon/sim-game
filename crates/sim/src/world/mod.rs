@@ -116,7 +116,7 @@ pub use school::{
 pub use snapshot::{SIGNAL_STRIDE, SNAPSHOT_STRIDE};
 pub use taxes::{
     SITE_AIR, SITE_FIRE, SITE_GROUND, SITE_HIGH, SITE_NOISE, SITE_ON_FOOT, SITE_PARK, SITE_PRIMARY,
-    SITE_RIVER, SITE_SHOPS, SITE_TREES,
+    SITE_RIVER, SITE_SEA, SITE_SHOPS, SITE_TREES,
 };
 pub use transit::{BUS_STOP_STRIDE, BusLeg, Fare, LineInfo, Transit};
 pub use water::{WATER_PIECE_STRIDE, WaterStats};

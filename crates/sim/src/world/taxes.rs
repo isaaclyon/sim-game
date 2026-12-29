@@ -33,10 +33,15 @@ pub const SITE_RIVER: u16 = 512;
 pub const SITE_PARK: u16 = 1024;
 /// It has a view from high ground (ADR 0100).
 pub const SITE_VIEW: u16 = 2048;
+/// The sea is close by, not a river (ADR 0101).
+pub const SITE_SEA: u16 = 4096;
 /// … and what lowers it.
 pub const SITE_AIR: u16 = 16;
 pub const SITE_NOISE: u16 = 32;
 pub const SITE_GROUND: u16 = 64;
+
+/// How far the sea is close by, metres.
+const SEASIDE_M: f32 = 240.0;
 
 /// Cents an adult pays per clock hour on land worth `land`.
 fn home_rate(land: u8) -> u32 {
@@ -45,6 +50,14 @@ fn home_rate(land: u8) -> u32 {
 }
 
 impl World {
+    /// Whether the water near building `b` is the sea or a river.
+    fn waterside(&self, b: BuildingId) -> u16 {
+        match self.land.by_the_sea(self.building_front(b), SEASIDE_M) {
+            true => SITE_SEA,
+            false => SITE_RIVER,
+        }
+    }
+
     /// Every payment: the building it comes from, the cents per clock hour, and whether an
     /// adult pays it at home. Shops under flats pay as both (ADR 0067).
     fn each_tax(&self, mut pay: impl FnMut(BuildingId, u32, bool)) {
@@ -133,7 +146,7 @@ impl World {
         }
         let by_river = |&c: &usize| self.shore.get(c).is_some_and(|&v| v >= SHORE_NOTABLE);
         if cells.iter().any(by_river) {
-            site |= SITE_RIVER;
+            site |= self.waterside(b);
         }
         let high_up = |&c: &usize| self.views.get(c).is_some_and(|&v| v >= VIEW_NOTABLE);
         if cells.iter().any(high_up) {

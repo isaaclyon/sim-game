@@ -10,10 +10,11 @@ const REASONS = [
   '',
   'Move closer to a road.',
   'Outside the map.',
-  'The site crosses the river.',
+  'The site is partly in the water.',
   'The site overlaps a road.',
   'Not enough money.',
   'Another public space or service is in the way.',
+  'A beach goes on the shore of the sea.',
 ];
 const CROSSWALK = [
   '',

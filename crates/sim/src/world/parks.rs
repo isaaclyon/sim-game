@@ -16,19 +16,27 @@ pub enum ParkKind {
     Park,
     Plaza,
     Playground,
+    /// Sand on the shore of the sea (ADR 0101).
+    Beach,
 }
 
 impl ParkKind {
-    pub const ALL: [Self; 4] = [Self::Pocket, Self::Park, Self::Plaza, Self::Playground];
+    pub const ALL: [Self; 5] = [
+        Self::Pocket,
+        Self::Park,
+        Self::Plaza,
+        Self::Playground,
+        Self::Beach,
+    ];
     pub fn from_u8(v: u8) -> Option<Self> {
         Self::ALL.get(v as usize).copied()
     }
     pub fn half(self) -> f32 {
-        [7., 22., 14., 9.][self as usize]
+        [7., 22., 14., 9., 16.][self as usize]
     }
     /// Build dollars, dollars per clock hour.
     pub fn price(self) -> (i64, i64) {
-        [(400, 15), (3000, 95), (1800, 55), (850, 30)][self as usize]
+        [(400, 15), (3000, 95), (1800, 55), (850, 30), (1500, 50)][self as usize]
     }
     /// Relative to a shop: worker lunches, errands, adult leisure and children's outings.
     pub fn appeal(self) -> [f32; 4] {
@@ -37,17 +45,24 @@ impl ParkKind {
             Self::Park => [1.5, 0., 3., 2.5],
             Self::Plaza => [2.5, 0., 1.5, 0.8],
             Self::Playground => [0.2, 0., 0.4, 3.],
+            Self::Beach => [0.6, 0., 5., 3.],
         }
     }
     pub fn hours(self) -> (u8, u8) {
-        [(6, 22), (6, 22), (6, 24), (7, 20)][self as usize]
+        [(6, 22), (6, 22), (6, 24), (7, 20), (8, 21)][self as usize]
     }
     pub fn capacity(self) -> u32 {
-        [12, 96, 64, 24][self as usize]
+        [12, 96, 64, 24, 120][self as usize]
     }
     /// Distance and maximum share of full land value.
     fn benefit(self) -> (f32, f32) {
-        [(95., 0.04), (210., 0.08), (160., 0.06), (120., 0.05)][self as usize]
+        [
+            (95., 0.04),
+            (210., 0.08),
+            (160., 0.06),
+            (120., 0.05),
+            (160., 0.05),
+        ][self as usize]
     }
 }
 
@@ -73,6 +88,9 @@ struct Walk {
     play: Vec<f32>,
 }
 const WALK: f32 = 320.;
+/// A beach is reached over the grass from a road this far off, metres.
+const BEACH_ROAD_M: f32 = 60.;
+const SEASIDE_SALT: u64 = 0x7365_6173;
 impl Parks {
     pub fn ids(&self) -> impl Iterator<Item = usize> + '_ {
         (0..self.kind.len()).filter(|&i| self.active[i])
@@ -143,6 +161,13 @@ impl World {
         let i = self.parks.building.binary_search(&b).ok()?;
         self.parks.active[i].then_some(self.parks.kind[i])
     }
+    /// People at building `b` who are not on their way anywhere.
+    pub fn visitors(&self, b: u32) -> u32 {
+        let c = &self.citizens;
+        (0..c.active.len())
+            .filter(|&i| c.active[i] && c.location[i] == b && c.destination[i].is_none())
+            .count() as u32
+    }
     pub(super) fn park_access(&self, b: u32) -> Option<(crate::road::RoadId, Point)> {
         let i = self.parks.building.binary_search(&b).ok()?;
         if !self.parks.active[i] {
@@ -154,7 +179,43 @@ impl World {
         }
         Some((road, self.building_front(b)))
     }
+    /// Whether `day` is one for the beach: three in five are, by the city's seed. On the others
+    /// few people go (ADR 0101).
+    pub fn warm_day(&self, day: u32) -> bool {
+        crate::rng::mix(self.cfg.seed ^ SEASIDE_SALT, u64::from(day)) % 5 < 3
+    }
+    /// The same for the day it is.
+    pub fn warm_today(&self) -> bool {
+        self.warm_day(crate::clock::clock_at(self.totals.tick, self.cfg.dt).day)
+    }
+    /// A beach lies along the shore nearest the cursor, as near the water as its corners allow.
+    fn beach_site(&self, p: Point) -> Option<Footprint> {
+        let half = ParkKind::Beach.half();
+        let (on, front) = self.land.seashore(p, COAL_SNAP, half)?;
+        let at = |back: f32| Footprint {
+            centre: (
+                on.0 + front.0 * (half + back),
+                on.1 + front.1 * (half + back),
+            ),
+            front,
+            half,
+        };
+        let dry = (0..=7)
+            .map(|k| at(k as f32 * 2.))
+            .find(|at| !self.land.wets(&at.ring()));
+        Some(dry.unwrap_or(at(0.)))
+    }
+    fn park_way(&self, i: usize) -> Option<(crate::road::RoadId, u32)> {
+        let at = self.parks.footprint(i);
+        match self.parks.kind[i] {
+            ParkKind::Beach => self.access_within(at, BEACH_ROAD_M),
+            _ => self.roadside_access(at),
+        }
+    }
     fn park_site(&self, kind: ParkKind, x: f32, y: f32) -> Option<Footprint> {
+        if kind == ParkKind::Beach {
+            return self.beach_site((x, y));
+        }
         let f = frontage(&self.roads, (x, y), COAL_SNAP)?;
         let half = kind.half();
         Some(Footprint {
@@ -164,7 +225,11 @@ impl World {
         })
     }
     fn park_refusal(&self, at: Footprint, kind: ParkKind) -> u8 {
-        if self.spot_fits(at, true) {
+        let beach = kind == ParkKind::Beach;
+        if beach && self.access_within(at, BEACH_ROAD_M).is_none() {
+            return 1;
+        }
+        if self.spot_fits(at, !beach) {
             return if self.can_afford(kind.price().0) {
                 0
             } else {
@@ -234,7 +299,7 @@ impl World {
     pub fn write_park_preview(&self, kind: ParkKind, x: f32, y: f32, out: &mut Vec<f32>) {
         out.clear();
         let Some(at) = self.park_site(kind, x, y) else {
-            out.push(1.);
+            out.push(if kind == ParkKind::Beach { 7. } else { 1. });
             return;
         };
         out.push(self.park_refusal(at, kind) as f32);
@@ -307,7 +372,7 @@ impl World {
         let mut any = vec![];
         let mut play = vec![];
         for i in self.parks.ids() {
-            if let Some((r, n)) = self.roadside_access(self.parks.footprint(i)) {
+            if let Some((r, n)) = self.park_way(i) {
                 road[i] = Some(r);
                 any.push(n);
                 if self.parks.kind[i] == ParkKind::Playground {

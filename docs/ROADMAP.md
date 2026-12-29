@@ -648,10 +648,11 @@ The village becomes a town, with councilors as an optional helper for players wh
   roads can have bus lanes ([ADR 0077](adrs/0077-bus-lanes-are-a-main-road.md)). Transfers are not in.
 - **Land that shapes the town.** A river to build beside, dear bridges and a riverside worth
   having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
-  [exploration](explorations/terrain.md)). Seven map types are in, from a wide river to a delta
+  [exploration](explorations/terrain.md)). Eleven map types are in, from a wide river to a peninsula
   ([ADR 0080](adrs/0080-kinds-of-map.md)). Hills are in, with slopes that
-  cost money and speed and views worth paying for ([ADR 0100](adrs/0100-hills-are-the-same-land-raised.md)). Add a coast map. Then a river that carries
-  dirt downstream, followed by lakes. Editing the land stays out until those are in.
+  cost money and speed and views worth paying for ([ADR 0100](adrs/0100-hills-are-the-same-land-raised.md)). So are four coasts,
+  with beaches people visit on warm days ([ADR 0101](adrs/0101-the-sea-is-deep-water-and-beaches-lie-on-it.md)). Next is a river
+  that carries dirt downstream, followed by lakes. A harbour could follow the coasts. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
   roads and zones inside it over time. Their plans show as ghosts as they build; you can

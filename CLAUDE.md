@@ -78,7 +78,8 @@ report a small bug than wait for a polished one.
   `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
   carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map),
   `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `map` and `seed`, map
-  0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend, 6 = hills (`MapKind`, ADR 0080, 0100);
+  0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend, 6 = hills, 7 = coast,
+  8 = bay, 9 = hilly coast, 10 = peninsula (`MapKind`, ADR 0080, 0100, 0101);
   `previewMap` answers `mapPreview` with the river they make. In code, "water" is the supply of ADR 0052; say river, shore, land.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. Everything is still sent and built flat: `web/src/drape.ts` lifts what is drawn, `liftAt` and `meetLand`
@@ -250,7 +251,8 @@ report a small bug than wait for a polished one.
   the plant or battery under a point and answers `plant`, as `inspectStation` does. `Sim.school_seats` lists the seats a new
   primary and high school open with (ADR 0055).
 - Public spaces (ADR 0082): `placePark`/`previewPark` take `kind` (0 pocket park, 1 park, 2 plaza,
-  3 playground) and a point; command logs use `park x y pocket|park|plaza|playground`. `parks`
+  3 playground, 4 beach) and a point; command logs use `park x y pocket|park|plaza|playground|beach`. A beach lies
+  on the seashore nearest the point, with a road within 60 m (ADR 0101). `parks`
   sends `[kind, x, y, half_size, front_x, front_y]` and parallel stable building `ids` on edits.
   Like schools they have a service building (zone 12, never painted), drawn from `parks` instead;
   `parkPreview` carries a closed site and refusal `reason`. `Sim.park_facts` gives cost, upkeep,
@@ -363,7 +365,7 @@ report a small bug than wait for a polished one.
   is false for a dry dense building (ADR 0052).
   `taxCents`, `payers` and, for homes, `land` with its `Site` bits explain its taxes (ADR 0060).
   Read-only, not hashed (ADR 0029).
-- Riverside (ADR 0074): `Site` bit 512 = the river is close by. `waterPreview` carries `output`, what a
+- Riverside (ADR 0074): `Site` bit 512 = the river is close by, 4096 = the sea is instead (ADR 0101). `waterPreview` carries `output`, what a
   pump there would give (0 for a tower or away from roads).
 - Shared cities: a `.city` file is the ADR 0033 save bytes unchanged; a link is `#city=` plus
   base64url(raw deflate(save bytes)) in the URL fragment, refused above 1,000,000 characters
@@ -373,7 +375,8 @@ report a small bug than wait for a polished one.
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
 - Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `river` (empty
-  map with a river), `wide-river`, `delta`, `confluence`, `river-bend` (ADR 0080), `hills` (ADR 0100), `map` (empty and flat)
+  map with a river), `wide-river`, `delta`, `confluence`, `river-bend` (ADR 0080), `hills` (ADR 0100), `coast`, `bay`, `hilly-coast`,
+  `peninsula` (ADR 0101), `map` (empty and flat)
   or `grid` (generated streets); fixtures live in
   `crates/sim/tests/replays/*.cmdlog`; together they must use every command kind and option
   (`tests/replay/coverage.rs`), so a new command needs a fixture line. Refresh `expect` lines only for intended gameplay changes

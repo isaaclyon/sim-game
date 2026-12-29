@@ -1,0 +1,13 @@
+# Scripted (ADR 0101): a village on this kind of map builds homes by the bay.
+sim-game command log 1
+seed 1
+bay 60 60
+0 roadgrid 3400 2900 1 0 100 3 2 street
+0 fill 3450 2950 residential-low
+0 fill 3550 2950 residential-low
+0 fill 3450 3050 industrial-low
+0 fill 3550 3050 commercial-low
+0 fill 3650 2950 residential-low
+0 plant 3500 3115 coal
+end 24000
+expect hash f95e609e1cedd147 population 78 buildings 37 trips 104

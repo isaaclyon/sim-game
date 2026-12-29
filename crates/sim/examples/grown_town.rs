@@ -121,6 +121,9 @@ fn main() {
         World::on_map(MapKind::River, cfg, 40, 40)
     } else if args.iter().any(|a| a == "--hills") {
         World::on_map(MapKind::Hills, cfg, 60, 60)
+    } else if let Some(kind) = value("--map") {
+        let kind = MapKind::from_u8(kind.parse().unwrap()).unwrap();
+        World::on_map(kind, cfg, 60, 60)
     } else {
         World::empty(cfg, 24, 24)
     };
@@ -191,6 +194,14 @@ fn main() {
                 (b[1] + b[3]) / 2.0 - 320. + at("--north"),
             );
             town(&mut w, x, y);
+            // Beaches, where the first street is near the sea.
+            for k in 0..30 {
+                let (x, y) = (x + 20. + 36. * k as f32, y - 60.);
+                let kind = sim::world::ParkKind::Beach;
+                if w.apply(Command::PlacePark { kind, x, y }) {
+                    println!("a beach at {x} {y}");
+                }
+            }
             println!("town at {x} {y}, up to {} m high", {
                 let h = |i: u32| {
                     w.land

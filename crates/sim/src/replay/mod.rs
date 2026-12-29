@@ -34,8 +34,8 @@
 //! ```
 //!
 //! The third line is how the world starts: `map cols rows` for an empty flat map the size of a
-//! `cols` × `rows` street grid; `river`, `wide-river`, `delta`, `confluence`, `river-bend` or `hills` for
-//! one with the rivers the seed makes (ADR 0080); or `grid` for the generated street grid.
+//! `cols` × `rows` street grid; `river`, `wide-river`, `delta`, `confluence`, `river-bend`, `hills`,
+//! `coast`, `bay`, `hilly-coast` or `peninsula` for one with the water the seed makes (ADR 0080, 0101); or `grid` for the generated street grid.
 //! Command lines start with their tick, which never decreases and never passes `end`.
 //! Coordinates are `f32` written in their shortest exact form, so they read back bit for bit.
 //! `roadgrid` is origin, unit axis, cell size, signed block counts and class (ADR 0049).
@@ -80,11 +80,12 @@ const PLANTS: [(PlantKind, &str); 7] = [
     (PlantKind::Nuclear, "nuclear"),
     (PlantKind::Battery, "battery"),
 ];
-const PARKS: [(ParkKind, &str); 4] = [
+const PARKS: [(ParkKind, &str); 5] = [
     (ParkKind::Pocket, "pocket"),
     (ParkKind::Park, "park"),
     (ParkKind::Plaza, "plaza"),
     (ParkKind::Playground, "playground"),
+    (ParkKind::Beach, "beach"),
 ];
 const POLICIES: [(Policy, &str); 3] = [
     (Policy::BusFares, "fares"),
@@ -133,7 +134,7 @@ pub enum Start {
 }
 
 /// The word that starts a log on each kind of map.
-const MAPS: [(MapKind, &str); 7] = [
+const MAPS: [(MapKind, &str); 11] = [
     (MapKind::Flat, "map"),
     (MapKind::River, "river"),
     (MapKind::WideRiver, "wide-river"),
@@ -141,6 +142,10 @@ const MAPS: [(MapKind, &str); 7] = [
     (MapKind::Confluence, "confluence"),
     (MapKind::RiverBend, "river-bend"),
     (MapKind::Hills, "hills"),
+    (MapKind::Coast, "coast"),
+    (MapKind::Bay, "bay"),
+    (MapKind::HillyCoast, "hilly-coast"),
+    (MapKind::Peninsula, "peninsula"),
 ];
 
 /// A session from a fresh world, as replayable commands.
