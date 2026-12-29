@@ -22,7 +22,8 @@ const fixture = (x = 0) => ({
 const draw = ({ lot, b }, roads = new Clearance()) => {
   const props = new MeshBuilder();
   const surface = new MeshBuilder();
-  lotGeometry(props, lot, b, roads, surface);
+  // Garden trees have tests of their own.
+  lotGeometry(props, lot, b, roads, surface, undefined, 0, new MeshBuilder());
   // Shared corners expanded, so checks can read triangles as runs of three vertices.
   return { props: props.geometry().toNonIndexed(), surface: surface.geometry().toNonIndexed() };
 };

@@ -145,7 +145,11 @@ export const plantedTrees = (segments: Float32Array): Tree[] =>
     return { x, y, kind: 'street', scale };
   });
 
-/** One tree every 15 m along streets and main roads that front residential or commercial zones. */
+/** Chance of a street tree at each place there could be one. */
+const STRAY = 0.16;
+
+/** A stray tree here and there along roads that front homes and shops. Rows of them mean a
+ * tree-lined street or planted beds, which the player chose; gardens have most of the rest. */
 export function streetTrees(segments: Float32Array, clearance: Clearance): Tree[] {
   const out: Tree[] = [];
   for (let i = 0; i < segments.length; i += 5) {
@@ -155,12 +159,16 @@ export function streetTrees(segments: Float32Array, clearance: Clearance): Tree[
     if (l < 8) continue;
     const [ux, uy] = [(bx - ax) / l, (by - ay) / l];
     const half = roadHalfWidth(cls) + TREE_INSET;
-    for (let s = 7; s < l - 4; s += 15)
+    for (let at = 7; at < l - 4; at += 15)
       for (const side of [-1, 1]) {
+        const slot = hash2(Math.round(ax + ux * at) + side, Math.round(ay + uy * at));
+        if (slot >= STRAY) continue;
+        // Up to 3 m either way, so that no two streets have them in step.
+        const s = Math.min(at + (slot / STRAY - 0.5) * 6, l - 4);
         const [x, y] = [ax + ux * s - uy * half * side, ay + uy * s + ux * half * side];
         const behind: [number, number] = [x - uy * 8 * side, y + ux * 8 * side];
         if (!clearance.residentialOrCommercial(...behind) || clearance.roadGap(x, y) < 1) continue;
-        if (clearance.inLot(x, y) || hash2(Math.round(x), Math.round(y)) < 0.15) continue;
+        if (clearance.inLot(x, y)) continue;
         out.push({ x, y, kind: 'street', scale: 0.85 + hash2(Math.round(y), Math.round(x)) * 0.3 });
       }
   }

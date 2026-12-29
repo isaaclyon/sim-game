@@ -32,7 +32,9 @@ const packedLots = (...rings) => new Float32Array(rings.flatMap((r) => [r.length
 const packedBuildings = (...bs) => new Float32Array(bs.flatMap(record));
 const buildLotGeometry = (lot, b, roads, ground = true) => {
   const mb = new MeshBuilder();
-  lotGeometry(mb, lot, b, roads, ground ? mb : new MeshBuilder());
+  // With the ground drawn, garden trees go elsewhere: they have tests of their own.
+  const [surface, trees] = ground ? [mb, new MeshBuilder()] : [new MeshBuilder(), mb];
+  lotGeometry(mb, lot, b, roads, surface, undefined, 0, trees);
   return mb.geometry();
 };
 

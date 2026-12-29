@@ -16,6 +16,10 @@ affect play yet, and later eras (village, town) need to restyle buildings withou
   from the map extent and fixed seeds. They never feed sim state. Wild trees and fields hide
   where roads, zones or lots now are; street trees line streets and main roads that front
   residential or commercial zones. Roads may still cross drawn water.
+  *Amended 2026-12-29:* rows of trees now mean a tree-lined street (ADR 0062) or planted beds
+  (ADR 0084), which the player chose. Other streets have only a stray tree here and there. Homes
+  and small shops grow trees on their own lots instead (`lot-scenery/yard-trees.ts`), at every
+  zoom, so that a city without tree-lined streets is still green.
 - Buildings stay sim-owned: footprint, height, use and roof choice. The building snapshot adds
   `front`, the footprint edge facing the lot's road, derived when the snapshot is written and
   not stored or hashed. The format is `[zone, height, roof, front, n, x0, y0, …]`.

@@ -38,6 +38,7 @@ export function residentialGeometry(
   b: Building,
   roads: Clearance,
   drive: Pt[] | null = null,
+  planted: Pt[][] = [],
 ) {
   const rand = seeded(b.ring);
   const enclosure: BoundaryStyle = (['hedge', 'picket', 'none'] as const)[Math.floor(rand() * 3)];
@@ -45,7 +46,7 @@ export function residentialGeometry(
   const backKind = Math.floor(rand() * 4);
   const flower = new THREE.Color(flowers[Math.floor(rand() * flowers.length)]);
   const front = edge(b.ring, b.front);
-  const occupied = [b.ring, ...roads.parksNear(lot)];
+  const occupied = [b.ring, ...planted, ...roads.parksNear(lot)];
   if (drive) occupied.push(drive);
   const path = access(lot, front, houseDoorAt(b), 1.6, 0.08, occupied, roads);
   if (path) {

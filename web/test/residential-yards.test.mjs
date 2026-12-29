@@ -22,7 +22,9 @@ const fixture = (x = 0, setback = 10) => ({
 const draw = ({ lot, b }, roads = new Clearance(), stalls = 0) => {
   const props = new MeshBuilder();
   const surface = new MeshBuilder();
-  lotGeometry(props, lot, { ...b, stalls }, roads, surface);
+  // The garden's trees are checked in yard-trees.test.mjs.
+  const trees = new MeshBuilder();
+  lotGeometry(props, lot, { ...b, stalls }, roads, surface, undefined, 0, trees);
   // Shared corners expanded, so checks can read triangles as runs of three vertices.
   return { props: props.geometry().toNonIndexed(), surface: surface.geometry().toNonIndexed() };
 };

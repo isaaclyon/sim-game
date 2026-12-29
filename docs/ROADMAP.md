@@ -122,7 +122,8 @@ The point where the toy starts to look like a place.
   away when the building does. Drawn lot outlines appear only in zoning mode. Houses choose
   stable front gardens, lawns or street-connected parking where space allows, with narrow paths
   aligned to their doors. Backyards choose lawn, a furnished patio, vegetable beds or a tree,
-  rather than repeating every prop. Residential boundaries mix joined hedges, warm-white picket
+  rather than repeating every prop. Homes, flats and small shops also grow a few trees where the
+  lot has room, which stay in view zoomed out. Residential boundaries mix joined hedges, warm-white picket
   fences and open lots. Factory yards choose stable ground, a metal fence, block wall or no
   boundary, a truck court or single drive to a loading door, and one main use: pallets,
   containers, storage tanks or staff parking. Paths, driveways and aprons stay open,

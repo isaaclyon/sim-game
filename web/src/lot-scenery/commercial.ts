@@ -60,6 +60,7 @@ export function commercialGeometry(
   lot: Pt[],
   b: Building,
   roads: Clearance,
+  planted: Pt[][] = [],
 ) {
   // The building kit seeds from the first two points; offset to keep choices independent.
   const rand = seeded(b.ring.slice(1));
@@ -84,7 +85,7 @@ export function commercialGeometry(
   const door = small ? front.L * 0.3 : front.L / 2;
   const walk = rectangle(front, door, 30, small ? 2.4 : front.L * 0.5, 60);
   const parks = roads.parksNear(lot);
-  const occupied: Pt[][] = [b.ring, walk, ...parks];
+  const occupied: Pt[][] = [b.ring, walk, ...planted, ...parks];
   const flats = b.zone === Zone.Mixed ? flatsDoorAt(front.L) : null;
   if (flats !== null) occupied.push(rectangle(front, flats, 30, 1.4, 60));
   // Everything between a small shop and the street is paved or parked on, never left as
