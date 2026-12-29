@@ -15,6 +15,7 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ### Changed
 
+- **Trees:** Only tree-lined streets and planted beds have rows of trees now. Ordinary streets have a stray one here and there, and gardens grow their own.
 - **Views:** Twelve views replace the two lists. One shows at a time, each with a key that explains its colours.
 
 - **Taxes follow quality:** Adults pay for where they live by its land value, and jobs pay by how educated their workers are. Children no longer pay. The money panel splits home and job taxes, buildings show what they pay and why, and a new Taxes view colours the city.

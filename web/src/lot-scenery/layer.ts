@@ -203,6 +203,7 @@ export class LotLayer {
     if (level === 'out') return;
     const list = tile.records;
     const props = new YardBuilder();
+    const trees = new MeshBuilder({ compact: true });
     const lawns = new Lawns();
     tile.lawns = lawns;
     const ground = new MeshBuilder({ compact: true, far: level === 'far' });
@@ -220,13 +221,14 @@ export class LotLayer {
       const [zone, height, roof, front, era] = list.subarray(o, o + 5);
       o += 5;
       const building = { care, stalls, zone, height, roof, front, era, ring: outline() };
-      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id);
+      lotGeometry(props, ccw(outline()), building, this.clearance, ground, lawns, id, trees);
     }
     const group = tile.group;
     const below = ground.geometry();
     dropArraysOnUpload(below);
     lawns.attach(below);
     const surface = new THREE.Mesh(below, this.groundMaterial);
+    surface.receiveShadow = true;
     surface.renderOrder = -5; // Above terrain, below zones, sidewalks and roads.
     group.add(surface);
     if (level === 'near') {
@@ -234,6 +236,13 @@ export class LotLayer {
       dropArraysOnUpload(above);
       group.add(new THREE.Mesh(above, this.material));
       props.drawFences(group, this.fences);
+    }
+    const crowns = trees.geometry();
+    if (crowns.getAttribute('position').count) {
+      dropArraysOnUpload(crowns);
+      const mesh = new THREE.Mesh(crowns, this.material);
+      mesh.castShadow = mesh.receiveShadow = true;
+      group.add(mesh);
     }
     this.group.add(group);
   }

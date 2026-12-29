@@ -146,14 +146,17 @@ test('lots keep their ground at distance and restore their props when revisited'
   const counts = meshes().map((m) => m.geometry.attributes.position.count);
   assert.ok(counts.length > 1);
   draw('far');
-  assert.equal(meshes().length, 1);
+  const props = counts[1];
+  const lacksProps = () =>
+    meshes().every((m) => m.geometry.attributes.position.count < props) && meshes().length <= 2;
+  assert.ok(lacksProps(), 'only the ground and simpler trees');
   assert.ok(meshes()[0].geometry.attributes.position.count >= 4);
   layer.restore();
-  assert.equal(meshes().length, 1);
+  assert.ok(lacksProps());
   draw('out');
   assert.equal(layer.group.children.length, 0);
   layer.update({ level: () => 'near', canRefine: () => false });
-  assert.equal(meshes().length, 1, 'ground appears even when the prop budget is exhausted');
+  assert.ok(lacksProps(), 'ground appears even when the prop budget is exhausted');
   draw('near');
   assert.deepEqual(
     meshes().map((m) => m.geometry.attributes.position.count),
