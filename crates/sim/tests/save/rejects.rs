@@ -1,4 +1,5 @@
 //! Damaged, truncated and incompatible saves fail instead of loading a wrong city.
+use sim::world::SAVE_VERSION;
 use sim::{Config, SaveError, World};
 
 fn bytes() -> Vec<u8> {
@@ -77,7 +78,7 @@ fn other_schema_versions_are_unsupported() {
         10,
         11,
         26,
-        35,
+        SAVE_VERSION + 1,
         99,
         u32::MAX,
     ] {

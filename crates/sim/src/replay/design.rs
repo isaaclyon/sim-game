@@ -31,7 +31,7 @@ pub(super) fn text(layout: &Layout) -> String {
             (false, true) => ["<", ""],
             (false, false) => ["", ">"],
         };
-        let kind = super::name(&KINDS, s.kind);
+        let kind = super::text::name(&KINDS, s.kind);
         write!(out, " {before}{kind}{}{after}", s.width).expect("writing to a String");
         if s.turns == 0 {
             continue;

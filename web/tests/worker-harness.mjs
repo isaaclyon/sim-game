@@ -89,7 +89,7 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
     { context },
   );
   const modules = new Map();
-  async function source(name) {
+  function source(name) {
     if (modules.has(name)) return modules.get(name);
     const module = new SourceTextModule(
       stripTypeScriptTypes(
@@ -98,16 +98,17 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
       { context },
     );
     modules.set(name, module);
-    await module.link((specifier) =>
-      specifier.endsWith('/sim_wasm')
-        ? wasm
-        : specifier === './city-storage'
-          ? store
-          : source(specifier.slice(2)),
-    );
     return module;
   }
-  const module = await source('sim.worker');
+  // Linked once from the top: a module two others import must not be handed over half linked.
+  const module = source('sim.worker');
+  await module.link((specifier) =>
+    specifier.endsWith('/sim_wasm')
+      ? wasm
+      : specifier === './city-storage'
+        ? store
+        : source(specifier.slice(2)),
+  );
   await module.evaluate();
   const send = (data) => self.onmessage({ data });
   const init = send({ type: 'init', seed: 1, cols: size, rows: size, agents, grid, test });

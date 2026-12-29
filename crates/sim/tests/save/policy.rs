@@ -62,3 +62,21 @@ fn town_before_districts() {
     assert_eq!(copy.districts(), w.districts());
     assert_eq!(copy.state_hash(), w.state_hash());
 }
+
+/// Written by f7cbb8a on main, before climates (ADR 0102): the town above with its calm district.
+/// It loads temperate, with nothing else changed.
+#[test]
+fn town_before_climates() {
+    let old = include_bytes!("v34.city");
+    let mut w = World::load(old).unwrap();
+    assert_eq!(w.stats().population, 1331);
+    assert_eq!(w.land.climate(), sim::land::Climate::TEMPERATE);
+    assert!(!w.districts().is_empty());
+    let new = w.save().unwrap();
+    assert_eq!(new.len(), old.len() + 3, "only the climate is added");
+    advance(&mut w, 20);
+    let copy = World::load(&w.save().unwrap()).unwrap();
+    assert_eq!(copy.land.climate(), w.land.climate());
+    assert_eq!(copy.districts(), w.districts());
+    assert_eq!(copy.state_hash(), w.state_hash());
+}
