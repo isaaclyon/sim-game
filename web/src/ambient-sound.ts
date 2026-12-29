@@ -1,42 +1,47 @@
 // Short, local recordings. Only successful edits get a cue from the worker.
 import { type AmbientMix, ambientMix, buildingCentres, type Listener } from './ambience';
 import type { FromWorker } from './protocol';
-import { type Channels, Volume } from './sound-volume';
+import {
+  buildGraph,
+  type Clip,
+  type Graph,
+  moveSources,
+  type Origin,
+  sample,
+} from './sound-player';
+import { Volume } from './sound-volume';
+import { WeatherSound } from './sound-weather';
 import { type EventSound, type Place, places, Soundscape } from './soundscape';
 
 /** Seconds between mix updates; the volume ramps hide the steps. */
 const MIX_EVERY = 0.25;
 /** Seconds for a layer's volume to cover about two thirds of a change. */
 const RAMP = 0.6;
-/** Overall volume and each layer's volume at full mix. */
-const MASTER = 0.8;
 const LAYER = { traffic: 0.45, birds: 0.2 };
-const levels = {
-  tap: 0.72,
-  build: 0.95,
-  brush: 0.68,
-  remove: 0.75,
-  bird: 0.8,
-  car: 0.85,
-  surf: 0.28,
-  stream: 0.27,
-  night: 0.055,
-  homes: 0.12,
-  shops: 0.25,
-  works: 0.15,
-  park: 0.17,
-  siren: 0.26,
-  hammer: 0.32,
-  bell: 0.13,
-  horn: 0.11,
-  bus: 0.28,
-  gull: 0.083,
-  dog: 0.14,
-  metal: 0.18,
+const gaps = {
+  surf: 0,
+  stream: 0,
+  night: 0,
+  homes: 14,
+  shops: 3,
+  works: 6,
+  park: 9,
+  mower: 18,
+  dinner: 2,
+  rain: 0,
+  wind: 0,
+  hum: 0,
 };
-type Clip = keyof typeof levels;
-const gaps = { surf: 0, stream: 0, night: 0, homes: 14, shops: 3, works: 6, park: 9 };
-const cooldown = { siren: 6, hammer: 4, bell: 16, horn: 30, bus: 5 };
+const cooldown = {
+  siren: 3.1,
+  hammer: 4,
+  bell: 16,
+  horn: 30,
+  bus: 5,
+  motor: 2.6,
+  diesel: 2.6,
+  steps: 3,
+};
 const detail = { surf: 'gull', homes: 'dog', works: 'metal' } as const;
 const STORAGE_KEY = 'sound';
 
@@ -46,17 +51,12 @@ interface Button {
   onclick: ((event: never) => unknown) | null;
 }
 
-interface Graph {
-  ctx: AudioContext;
-  playing: Set<AudioBufferSourceNode>;
-  channels: Channels;
-  scene: Record<Place, GainNode>;
-  clips: Partial<Record<Clip, AudioBuffer>>;
-  layers: Record<keyof AmbientMix, GainNode>;
-}
-
 export class AmbientSound {
   private readonly volume = new Volume();
+  private readonly weather = new WeatherSound();
+  private at?: Listener;
+  private traffic?: Origin;
+  private lastLength = 0;
   private landscape = new Soundscape();
   private next: Partial<Record<Clip, number>> = {};
   private on: boolean;
@@ -120,12 +120,44 @@ export class AmbientSound {
     else this.start();
   }
 
+  finished(id: number) {
+    const g = this.graph;
+    if (!this.on || !g || g.ctx.state !== 'running' || !this.at || document.hidden) return;
+    const origin = this.landscape.centre(id, this.buildings);
+    if (!origin || Math.hypot(this.at.x - origin.x, this.at.y - origin.y) > 120) return;
+    const now = g.ctx.currentTime;
+    if (
+      now >= (this.next.finish ?? 0) &&
+      sample(g, 'finish', g.channels.ambience, now, 0, 1, origin)
+    )
+      this.next.finish = now + 2;
+  }
+
   receive(msg: FromWorker) {
+    if (msg.type === 'frame') this.weather.time(msg.stats.day, msg.stats.secondOfDay);
+    if (msg.type === 'roadPreview') {
+      const g = this.graph;
+      if (msg.points.length < 4) this.lastLength = 0;
+      else if (
+        this.on &&
+        g?.ctx.state === 'running' &&
+        msg.stops.length &&
+        msg.affordable &&
+        Math.abs(msg.length - this.lastLength) > 15 &&
+        g.ctx.currentTime >= (this.next.asphalt ?? 0)
+      ) {
+        sample(g, 'asphalt', g.channels.interactions, g.ctx.currentTime, 0, 0.28);
+        this.next.asphalt = g.ctx.currentTime + 1.3;
+        this.lastLength = msg.length;
+      }
+    }
     if (msg.type === 'cityReset') {
       if (this.graph) {
         for (const source of this.graph.playing) source.stop();
       }
       this.landscape = new Soundscape();
+      this.lastLength = 0;
+      this.traffic = undefined;
       this.next = {};
       this.nextCall = this.nextPass = 0;
       this.buildings = new Float32Array();
@@ -149,17 +181,27 @@ export class AmbientSound {
   ) {
     const g = this.graph;
     if (g?.ctx.state !== 'running') return;
+    this.at = at;
     if (seconds - this.mixedAt >= MIX_EVERY) {
       this.mixedAt = seconds;
       this.mix = ambientMix(agents, this.buildings, at, secondOfDay);
+      const sky = this.weather.mix();
       const {
+        origins,
         levels: volumes,
         events,
         land,
-      } = this.landscape.mix(at, secondOfDay, this.buildings, agents, running);
-      this.mix.birds *= land;
+      } = this.landscape.mix(at, secondOfDay, this.buildings, agents, running, sky);
+      this.traffic = events.motor >= events.diesel ? origins.motor : origins.diesel;
+      this.mix.birds *= land * (1 - 0.85 * sky.rain);
+      if (
+        sky.storm &&
+        g.ctx.currentTime >= (this.next.thunder ?? 0) &&
+        sample(g, 'thunder', g.scene.rain, g.ctx.currentTime, Math.random() - 0.5)
+      )
+        this.next.thunder = g.ctx.currentTime + 19 + Math.random() * 27;
       if (!running) this.mix.traffic = 0;
-      this.scheduleScene(g, volumes, events);
+      this.scheduleScene(g, volumes, events, origins);
       for (const layer of ['traffic', 'birds'] as const)
         g.layers[layer].gain.setTargetAtTime(
           this.mix[layer] * LAYER[layer],
@@ -168,13 +210,15 @@ export class AmbientSound {
         );
     }
     this.scheduleTraffic(g);
-    this.scheduleBirds(g);
+    this.scheduleBirds(g, secondOfDay);
+    moveSources(g, at, agents, running);
   }
 
   private scheduleScene(
     g: Graph,
     volumes: Record<Place, number>,
     events: Record<EventSound, number>,
+    origins: Partial<Record<EventSound, Origin>>,
   ) {
     const now = g.ctx.currentTime;
     for (const name of places) {
@@ -197,9 +241,13 @@ export class AmbientSound {
     }
     for (const name of Object.keys(events) as EventSound[]) {
       if (events[name] < 0.02 || now < (this.next[name] ?? 0)) continue;
-      const out = name === 'hammer' ? g.channels.ambience : g.channels.vehicles;
-      if (sample(g, name, out, now, Math.random() - 0.5, events[name]))
-        this.next[name] = now + cooldown[name] * (1 + Math.random());
+      const out = name === 'hammer' || name === 'steps' ? g.channels.ambience : g.channels.vehicles;
+      const duration = sample(g, name, out, now, 0, 1, origins[name]);
+      if (!duration) continue;
+      const engine = name === 'motor' || name === 'diesel';
+      if (engine && volumes.rain > 0.05) sample(g, 'wet', out, now, 0, volumes.rain, origins[name]);
+      this.next[name] =
+        now + (engine ? Math.max(1, duration - 0.6) : cooldown[name] * (1 + Math.random()));
     }
   }
 
@@ -242,14 +290,14 @@ export class AmbientSound {
     }
     this.nextPass = Math.max(this.nextPass, now);
     if (this.nextPass < now + 0.3) {
-      const side = Math.random() < 0.5 ? -0.55 : 0.55;
-      if (!sample(g, 'car', g.layers.traffic, this.nextPass, side)) return;
+      if (!this.traffic) return;
+      if (!sample(g, 'car', g.layers.traffic, this.nextPass, 0, 1, this.traffic)) return;
       this.nextPass += (1.5 + Math.random() * 1.5) / Math.sqrt(this.mix.traffic);
     }
   }
 
   /** Schedules bird calls a little ahead, more often the more birdsong the mix asks for. */
-  private scheduleBirds(g: Graph) {
+  private scheduleBirds(g: Graph, time: number) {
     const now = g.ctx.currentTime;
     if (this.mix.birds < 0.02) {
       this.nextCall = now;
@@ -258,69 +306,9 @@ export class AmbientSound {
     this.nextCall = Math.max(this.nextCall, now);
     if (this.nextCall < now + 0.3) {
       if (!sample(g, 'bird', g.layers.birds, this.nextCall, Math.random() * 1.4 - 0.7)) return;
-      this.nextCall += (5 + Math.random() * 8) / Math.sqrt(this.mix.birds);
+      const morning = time >= 5 * 3600 && time < 10 * 3600;
+      this.nextCall +=
+        (morning ? 3 + Math.random() * 4 : 7 + Math.random() * 9) / Math.sqrt(this.mix.birds);
     }
   }
-}
-
-function buildGraph(ctx: AudioContext, volume: Volume, tapReady: () => void): Graph {
-  const master = ctx.createGain();
-  master.gain.value = MASTER;
-  master.connect(ctx.destination);
-  const channels = volume.connect(ctx, master);
-  const layer = (out = channels.ambience) => {
-    const gain = ctx.createGain();
-    gain.gain.value = 0;
-    gain.connect(out);
-    return gain;
-  };
-  const clips: Graph['clips'] = {};
-  for (const name of Object.keys(levels) as Clip[]) {
-    fetch(`./sound/${name}.wav`)
-      .then((response) => response.arrayBuffer())
-      .then((data) => ctx.decodeAudioData(data))
-      .then((buffer) => {
-        clips[name] = buffer;
-        if (name === 'tap') tapReady();
-      })
-      .catch(() => console.warn(`Could not load sound: ${name}`));
-  }
-  const scene = Object.fromEntries(places.map((name) => [name, layer()])) as Record<
-    Place,
-    GainNode
-  >;
-  return {
-    ctx,
-    playing: new Set(),
-    channels,
-    scene,
-    clips,
-    layers: { traffic: layer(channels.vehicles), birds: layer() },
-  };
-}
-
-// Ambient layers can try again on the next frame.
-function sample(g: Graph, name: Clip, out: AudioNode, at: number, side: number, amount = 1) {
-  const buffer = g.clips[name];
-  if (!buffer) return false;
-  const source = g.ctx.createBufferSource();
-  source.buffer = buffer;
-  const rate = 0.92 + Math.random() * 0.16;
-  source.playbackRate.value = rate;
-  const volume = new GainNode(g.ctx, { gain: levels[name] * amount });
-  const pan = new StereoPannerNode(g.ctx, { pan: side });
-  if (name === 'car') {
-    pan.pan.setValueAtTime(side, at);
-    pan.pan.linearRampToValueAtTime(-side, at + buffer.duration / rate);
-  }
-  source.connect(volume).connect(pan).connect(out);
-  source.onended = () => {
-    g.playing.delete(source);
-    source.disconnect();
-    volume.disconnect();
-    pan.disconnect();
-  };
-  g.playing.add(source);
-  source.start(at);
-  return buffer.duration / rate;
 }

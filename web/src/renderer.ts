@@ -85,7 +85,7 @@ export class Renderer {
   private readonly roads = new RoadSurface();
   readonly lighting = new Lighting(this.scene);
   private readonly sky = new Sky(this.lighting.sky);
-  private readonly buildings = new BuildingLayer(
+  readonly buildings = new BuildingLayer(
     homeMaterial(this.lighting.buildingMaterial()),
     undefined,
     this.detail,
@@ -316,11 +316,11 @@ export class Renderer {
     this.controls.dollyToCursor = !on;
   }
 
-  /** Where ambient sound is heard: the sim point the camera looks at, and its distance. */
   listener(): Listener {
-    this.scene.worldToLocal(this.controls.getTarget(this.look, false));
-    const { x, z: y } = this.look;
-    return { x, y, distance: this.controls.distance, river: this.power.river };
+    const { x, z: y } = this.scene.worldToLocal(this.controls.getTarget(this.look, false));
+    const { distance, azimuthAngle: azimuth } = this.controls;
+    const height = distance * Math.cos(this.controls.polarAngle);
+    return { x, y, distance, azimuth, height, river: this.power.river };
   }
 
   /** Point on the ground in scene-local (sim x, y as x, z), or null for sky and distant hills. */

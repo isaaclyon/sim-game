@@ -117,7 +117,6 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     draws: [],
   };
   const buildings = { at: null };
-  // Ambient sound: what main.ts asked of it.
   const sound = { toggles: 0, buildings: [], updates: [] };
   const lightingTimes = [];
   // The build menu's pictures: which models it asked for, and the data URLs it got back.
@@ -147,6 +146,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     }
   }
   class Renderer {
+    buildings = {};
     onUserPan = null;
     lighting = fakeLighting(lightingTimes);
     setTime = (time) => this.lighting.setTime(time);

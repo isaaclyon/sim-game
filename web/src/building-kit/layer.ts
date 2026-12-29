@@ -82,6 +82,7 @@ function drawnBounds(geometry: THREE.BufferGeometry): Float32Array {
 }
 
 export class BuildingLayer {
+  onFinished?: (id: number) => void;
   readonly group = Object.assign(new THREE.Group(), { userData: LEVEL });
   private readonly tiles = new Map<string, Tile>();
   private readonly rising = new Map<number, Rising>();
@@ -354,6 +355,7 @@ export class BuildingLayer {
       const p = clamp01((now - r.start) / RISE_SECONDS);
       if (p >= 1) {
         this.settle(id, r);
+        this.onFinished?.(id);
         settled = true;
         continue;
       }

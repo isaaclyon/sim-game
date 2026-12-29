@@ -2,10 +2,32 @@
 
 import { daylight, type Listener, proximity } from './ambience';
 import type { FromWorker } from './protocol';
+import type { Origin } from './sound-player';
 
-export const places = ['surf', 'stream', 'night', 'homes', 'shops', 'works', 'park'] as const;
+export const places = [
+  'surf',
+  'stream',
+  'night',
+  'homes',
+  'shops',
+  'works',
+  'park',
+  'mower',
+  'dinner',
+  'rain',
+  'wind',
+  'hum',
+] as const;
 export type Place = (typeof places)[number];
-export type EventSound = 'hammer' | 'bell' | 'bus' | 'horn' | 'siren';
+export type EventSound =
+  | 'hammer'
+  | 'bell'
+  | 'bus'
+  | 'horn'
+  | 'siren'
+  | 'steps'
+  | 'motor'
+  | 'diesel';
 type Volumes<T extends string> = Record<T, number>;
 
 export class Soundscape {
@@ -41,12 +63,18 @@ export class Soundscape {
     this.lastId = Math.max(previous, ids[ids.length - 1] ?? -1);
   }
 
+  centre(id: number, centres: Float32Array) {
+    const k = this.ids.indexOf(id);
+    if (k >= 0) return { x: centres[k * 3], y: centres[k * 3 + 1] };
+  }
+
   mix(
     at: Listener,
     time: number,
     centres: Float32Array,
     agents: Float32Array | undefined,
     running: boolean,
+    weather = { rain: 0, wind: 0 },
   ) {
     const near = proximity(at);
     const day = daylight(time);
@@ -64,6 +92,11 @@ export class Soundscape {
       shops: 0,
       works: 0,
       park: 0,
+      mower: 0,
+      dinner: 0,
+      rain: weather.rain,
+      wind: weather.wind,
+      hum: 0,
     };
     for (let k = 0; k < this.zones.length; k++) {
       const w = local(centres[k * 3], centres[k * 3 + 1]);
@@ -74,16 +107,43 @@ export class Soundscape {
       if (z === 5 || z === 6) levels.works += w * 0.6;
       if (z === 12 && this.visitors.has(this.ids[k])) levels.park += w * 1.5;
     }
+    const hour = time / 3600;
+    const windowAt = (from: number, to: number) => Math.max(0, Math.min(1, hour - from, to - hour));
+    levels.mower = Math.min(1, levels.homes) * windowAt(12, 17) * (1 - weather.rain);
+    levels.dinner = Math.min(1, levels.shops) * windowAt(17, 23);
+    levels.shops *= 1 - 0.85 * windowAt(17, 23);
     levels.night /= 1 + levels.shops + levels.works;
     for (const name of ['homes', 'shops', 'works', 'park'] as const)
       levels[name] = Math.min(1, levels[name]) * day;
     for (const name of places) levels[name] *= near;
 
-    const events: Volumes<EventSound> = { hammer: 0, siren: 0, bus: 0, horn: 0, bell: 0 };
+    const events: Volumes<EventSound> = {
+      hammer: 0,
+      siren: 0,
+      bus: 0,
+      horn: 0,
+      bell: 0,
+      motor: 0,
+      diesel: 0,
+      steps: 0,
+    };
+    const origins: Partial<Record<EventSound, Origin>> = {};
+    const hear = (name: EventSound, x: number, y: number, offset?: number) => {
+      const w = local(x, y) * near;
+      if (w <= events[name]) return;
+      events[name] = w;
+      origins[name] = {
+        x,
+        y,
+        offset,
+        kind: offset === undefined ? undefined : agents?.[offset + 4],
+      };
+    };
     for (let i = 0; i < this.growth.length; i += 2)
-      events.hammer = Math.max(events.hammer, local(this.growth[i], this.growth[i + 1]) * near);
+      hear('hammer', this.growth[i], this.growth[i + 1]);
     this.growth.length = 0;
     let slow = 0;
+    let movingCars = 0;
     const moving = new Set<number>();
     if (agents && running)
       for (let i = 0; i < agents.length; i += 5) {
@@ -95,17 +155,31 @@ export class Soundscape {
           y = agents[i + 1];
         if (Math.abs(x - at.x) > 125 || Math.abs(y - at.y) > 125) continue;
         const w = local(x, y) * near;
-        if (kind === 2 && speed > 0) events.siren = Math.max(events.siren, w);
-        if (kind === 5 && speed > 0) events.bell = Math.max(events.bell, w);
-        if (kind === 0 && speed < 0.12 && w > 0.08) slow++;
+        if (speed > 0) {
+          if (kind === 0 || kind === 2 || kind === 4)
+            movingCars += local(x, y) * Math.min(1, speed);
+          if (kind === 0) hear('motor', x, y, i);
+          if (kind === 1 || kind === 3) hear('steps', x, y, i);
+          if (kind === 4 || kind === 2) hear('diesel', x, y, i);
+          if (kind === 2) hear('siren', x, y, i);
+        }
+        if (kind === 5 && speed > 0) hear('bell', x, y, i);
+        if (kind === 0 && speed < 0.12 && w > 0.08) {
+          slow++;
+          hear('horn', x, y, i);
+        }
         if (kind === 4 && speed === 0 && this.movingBuses.has(i)) {
           for (let j = 0; j < this.stops.length; j += 5)
-            if (Math.hypot(x - this.stops[j], y - this.stops[j + 1]) < 12)
-              events.bus = Math.max(events.bus, w);
+            if (Math.hypot(x - this.stops[j], y - this.stops[j + 1]) < 12) hear('bus', x, y, i);
         }
       }
     this.movingBuses = moving;
-    if (slow >= 8) events.horn = near * Math.min(1, slow / 16);
-    return { levels, events, land };
+    if (slow < 8) events.horn = 0;
+    // Above the roofs, the same moving traffic blends into a broad background.
+    levels.hum =
+      (Math.min(1, movingCars / 8) *
+        Math.min(1, Math.max(0, ((at.height ?? at.distance) - 140) / 240))) /
+      (1 + (at.distance / 750) ** 2);
+    return { levels, events, land, origins };
   }
 }

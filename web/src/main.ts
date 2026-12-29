@@ -125,6 +125,7 @@ const inspector = new Inspector(
   },
   byId,
 );
+renderer.buildings.onFinished = (id) => sound.finished(id);
 renderer.onUserPan = () => inspector.setFollow(false);
 let prev: Float32Array | undefined;
 let curr: Float32Array | undefined;

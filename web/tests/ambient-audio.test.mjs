@@ -307,3 +307,107 @@ test('a bus must come to a halt near a stop and nearby moving vehicles get disti
   for (const cue of ['bus', 'siren', 'bell', 'horn'])
     assert.equal(samples(ctx).filter((n) => n.buffer.url === `./sound/${cue}.wav`).length, 1);
 });
+
+test('moving sounds follow the same agent, turn with the camera and fade away when hidden', async () => {
+  const { sound, ctx } = await audio();
+  const frame = (x, speed, azimuth = 0) => {
+    ctx.currentTime += 0.1;
+    sound.update(ctx.currentTime, new Float32Array([x, 0, 0, speed, 4]), 43200, {
+      x: 0,
+      y: 0,
+      distance: 45,
+      azimuth,
+    });
+  };
+  frame(-30, 0.2);
+  const engine = samples(ctx).find((n) => n.buffer.url.endsWith('diesel.wav'));
+  const gain = engine.connections[0],
+    pan = gain.connections[0].pan;
+  const last = (p) => p.calls.at(-1)[0];
+  assert.ok(last(pan) < 0);
+  const slow = last(engine.playbackRate);
+  frame(30, 1);
+  assert.ok(last(pan) > 0 && last(engine.playbackRate) > slow);
+  frame(30, 1, Math.PI);
+  assert.ok(last(pan) < 0);
+  frame(30, -1);
+  assert.equal(last(gain.gain), 0);
+  assert.ok(engine.stopped > 0);
+});
+
+test('the volume menu can call up a storm at night with wet tires, then clear it', async () => {
+  const { sound, ctx, update } = await audio();
+  sound.weather.mode = 'storm';
+  update(0, cars(3));
+  for (const clip of ['rain', 'wind', 'thunder', 'wet'])
+    assert.ok(
+      samples(ctx).some((node) => node.buffer.url.endsWith(`${clip}.wav`)),
+      clip,
+    );
+  sound.weather.mode = 'clear';
+  update(1, cars(3));
+  assert.equal(sound.graph.scene.rain.gain.calls.at(-1)[0], 0);
+});
+
+test('street footsteps give way to distant traffic at altitude and parked cars stay quiet', async () => {
+  const { sound, ctx } = await audio();
+  const frame = (time, height, ratio) =>
+    sound.update(time, new Float32Array([...cars(20, ratio), 1, 2, 0, 1, 1]), 43200, {
+      x: 0,
+      y: 0,
+      distance: 400,
+      height,
+    });
+  const hum = () => sound.graph.scene.hum.gain.calls.at(-1)[0];
+  frame(0, 40, 1);
+  assert.equal(hum(), 0);
+  assert.ok(samples(ctx).some((node) => node.buffer.url.endsWith('steps.wav')));
+  frame(1, 370, 1);
+  assert.ok(hum() > 0);
+  frame(2, 370, 0);
+  assert.equal(hum(), 0);
+});
+
+test('nearby homes get afternoon mowing, shops stay lively after sunset and completion is local', async () => {
+  const { sound, ctx, update } = await audio();
+  sound.setBuildings(
+    new Float32Array([1, 5, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3, 3, 5, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3]),
+    new Uint32Array([3, 4]),
+  );
+  update(0, cars(0), 45, 14 * 3600);
+  sound.finished(3);
+  sound.finished(4);
+  update(4, cars(0), 45, 21 * 3600);
+  for (const clip of ['mower', 'dinner', 'finish'])
+    assert.equal(samples(ctx).filter((node) => node.buffer.url.endsWith(`${clip}.wav`)).length, 1);
+});
+
+test('variations load on first use and exclude the previous recording', async () => {
+  const { sound, ctx } = await audio();
+  sound.play('build');
+  await new Promise(setImmediate);
+  for (let i = 0; i < 5; i++) sound.play('build');
+  const urls = samples(ctx).map((node) => node.buffer.url);
+  assert.equal(urls.length, 6);
+  for (let i = 1; i < urls.length; i++) assert.notEqual(urls[i], urls[i - 1]);
+});
+
+test('paving follows valid road drafts, with a gap between roller sounds', async () => {
+  const { sound, ctx } = await audio();
+  const draft = {
+    type: 'roadPreview',
+    points: [0, 0, 50, 0],
+    stops: [0, 0, 0, 50, 0, 0],
+    length: 50,
+    affordable: true,
+  };
+  sound.receive({ ...draft, stops: [] });
+  sound.receive({ ...draft, affordable: false });
+  assert.equal(samples(ctx).length, 0);
+  sound.receive(draft);
+  sound.receive({ ...draft, length: 90 });
+  assert.deepEqual(
+    samples(ctx).map((n) => n.buffer.url),
+    ['./sound/asphalt.wav'],
+  );
+});

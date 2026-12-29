@@ -141,7 +141,11 @@ The point where the toy starts to look like a place.
   neighbourhoods by building use and parks with visitors. Nearby construction, moving fire trucks
   and bikes, buses stopping by a stop and clusters of slow cars get occasional sounds. Only moving
   vehicles produce engine passes. Zooming out reduces volume. Interactions, ambience and vehicles
-  have separate levels under Volume. The WAVs were generated with OpenAI Sound and mixed locally.
+  have separate levels under Volume. Four takes per cue were cut from OpenAI Sound recordings and mixed locally.
+  Moving sounds track the agent in stereo. Street-level detail fades into the hum of moving
+  traffic at altitude. Wind, showers and storms follow the city clock or a listening preference
+  and have no simulation effects. Morning birds, afternoon mowing, dinner chatter, paving,
+  electrical connections and the end of a building rise have their own cues.
 - Juice (implemented): new buildings take 9.6 seconds to build: scaffolding (steel
   standards, timber decks, rails and a brace) goes up, the building climbs inside it in pale,
   unfinished materials with dark windows, then the scaffolding comes down; freshly painted zone cells flash a lighter shade and fade;

@@ -292,7 +292,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const end: [number, number] | null = built?.length === 2 ? [built[0], built[1]] : null;
       if (end && sim) {
         cities.changed();
-        sendEdits(sim, 'build');
+        sendEdits(sim, 'asphalt');
       }
       post({
         type: 'buildResult',
@@ -327,13 +327,13 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
           : sim.place_water(msg.kind, msg.x, msg.y))
       ) {
         cities.changed();
-        sendEdits(sim, 'build');
+        sendEdits(sim, msg.type === 'placePlant' ? 'power' : 'build');
       }
       break;
     case 'buildLine':
       if (buildLine(sim, msg, cities.ready, post) && sim) {
         cities.changed();
-        sendEdits(sim, 'build');
+        sendEdits(sim, 'power');
       }
       break;
     case 'undo':
@@ -422,7 +422,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         !!sim && cities.ready && sim.build_grid_draft(points, cursor, msg.cell, msg.class);
       if (success && sim) {
         cities.changed();
-        sendEdits(sim, 'build');
+        sendEdits(sim, 'asphalt');
       }
       post({ type: 'buildResult', id: msg.id, success, end: null });
       break;

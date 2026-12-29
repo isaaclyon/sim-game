@@ -21,6 +21,8 @@ export interface Listener {
   x: number;
   y: number;
   distance: number;
+  azimuth?: number;
+  height?: number;
   river?: Pick<import('./scenery/river').River, 'distance' | 'seaAt'> | null;
 }
 
