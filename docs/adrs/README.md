@@ -105,6 +105,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0097](0097-parking-and-parking-requirements.md) | Parking and parking requirements | Accepted; implemented |
 | [0098](0098-the-council-decides-policy-in-sessions.md) | The council decides policy in sessions | Accepted; implemented |
 | [0099](0099-districts-are-ground-the-mayor-draws.md) | Districts are ground the mayor draws | Accepted; implemented |
+| [0100](0100-hills-are-the-same-land-raised.md) | Hills are the same land, raised | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

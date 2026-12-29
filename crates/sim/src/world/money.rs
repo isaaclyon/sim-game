@@ -225,7 +225,7 @@ pub(super) fn plan_cost(
     let new: f64 = plan
         .new_legs(roads)
         .map(|(leg, _)| {
-            f64::from(shape_len(leg)) * build_rate(class, era)
+            (f64::from(shape_len(leg)) + land.slope_m(leg)) * build_rate(class, era)
                 + land.bridge_m(leg) * land::build_rate(class)
         })
         .sum();
@@ -235,8 +235,8 @@ pub(super) fn plan_cost(
         .map(|&(r, class)| {
             let extra = build_rate(class, era) - build_rate(roads.road_class(r), era);
             let bridge = land::build_rate(class) - land::build_rate(roads.road_class(r));
-            f64::from(roads.lane_len[2 * r as usize]) * extra.max(0.0)
-                + land.bridge_m(roads.shape(r)) * bridge.max(0.0)
+            let metres = f64::from(roads.lane_len[2 * r as usize]) + land.slope_m(roads.shape(r));
+            metres * extra.max(0.0) + land.bridge_m(roads.shape(r)) * bridge.max(0.0)
         })
         .sum();
     (new + upgrades).round() as i64

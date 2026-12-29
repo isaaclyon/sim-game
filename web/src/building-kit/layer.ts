@@ -2,12 +2,14 @@
 // A newly grown building rises on its own mesh inside scaffolding, in fresh pale materials,
 // then joins its tile. The rise is display only: the sim placed the building whole (ADR 0027).
 import * as THREE from 'three';
+import { LEVEL } from '../drape.ts';
 import type { Level, SceneDetail } from '../scene-detail.ts';
 import { Paint } from './condition.ts';
 import { buildBuildingGeometry } from './index.ts';
 import { dropArraysOnUpload } from './mesh.ts';
 import type { Pt } from './polygon.ts';
 import { buildScaffoldGeometry } from './scaffold.ts';
+import { footing, standOnLand } from './stand.ts';
 import type { Style } from './style.ts';
 
 const TILE = 256;
@@ -80,7 +82,7 @@ function drawnBounds(geometry: THREE.BufferGeometry): Float32Array {
 }
 
 export class BuildingLayer {
-  readonly group = new THREE.Group();
+  readonly group = Object.assign(new THREE.Group(), { userData: LEVEL });
   private readonly tiles = new Map<string, Tile>();
   private readonly rising = new Map<number, Rising>();
   private readonly care = new Map<number, number>();
@@ -143,7 +145,10 @@ export class BuildingLayer {
       if (best && distance > best.distance) break;
       const o = tile.starts[b];
       const record = tile.records.subarray(o, o + 6 + 2 * tile.records[o + 5]);
-      probe.geometry = buildBuildingGeometry(record, this.style, { far: tile.level === 'far' });
+      probe.geometry = standOnLand(
+        buildBuildingGeometry(record, this.style, { far: tile.level === 'far' }),
+        record,
+      );
       const hit = ray.intersectObject(probe, false)[0];
       probe.geometry.dispose();
       if (hit && (!best || hit.distance < best.distance))
@@ -308,11 +313,15 @@ export class BuildingLayer {
       return;
     }
     const ends: number[] = [];
-    mesh.geometry = buildBuildingGeometry(tile.records, this.style, {
-      ends,
-      compact: true,
-      far: level === 'far',
-    });
+    mesh.geometry = standOnLand(
+      buildBuildingGeometry(tile.records, this.style, {
+        ends,
+        compact: true,
+        far: level === 'far',
+      }),
+      tile.records,
+      tile.starts,
+    );
     tile.bounds = drawnBounds(mesh.geometry);
     dropArraysOnUpload(mesh.geometry);
     tile.paint = new Paint(mesh.geometry, ends);
@@ -366,7 +375,12 @@ export class BuildingLayer {
   }
 
   private rise(id: number, record: Float32Array, now: number) {
-    const geometry = buildBuildingGeometry(record, this.style, { compact: true });
+    const geometry = standOnLand(
+      buildBuildingGeometry(record, this.style, { compact: true }),
+      record,
+      [0],
+      false,
+    );
     const color = geometry.getAttribute('color');
     const colors = new Float32Array(color.count * 3);
     for (let i = 0; i < color.count; i++)
@@ -384,6 +398,7 @@ export class BuildingLayer {
     scaffold.castShadow = true;
     scaffold.receiveShadow = true;
     scaffold.scale.y = 1e-3;
+    mesh.position.y = scaffold.position.y = footing(record)[0];
     this.group.add(mesh, scaffold);
     this.rising.set(id, { mesh, scaffold, colors, start: now });
   }

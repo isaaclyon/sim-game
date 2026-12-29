@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
+import { LEVEL, lift } from '../drape.ts';
+import { hilly } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import type { Clearance } from './clearance.ts';
 import { hills } from './hills.ts';
@@ -71,12 +73,16 @@ export class Scenery {
     this.reach = reach;
     const land = new Land(extent, this.river);
     this.land = land;
-    this.group.add(hills(land, reach, -11));
+    const outer = hills(land, reach, -11);
+    outer.userData = LEVEL;
+    this.group.add(outer);
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
     // Flat layers share the ground plane: no depth writes, drawn in this order before
     // anything else, so roads and the zone overlay cover them.
-    this.group.add(flat(groundGeometry(land, GROUND_CELL), groundMaterial(), -10));
-    if (land.river) this.group.add(...riverMeshes(land.river, reach, -9));
+    const ground = groundMaterial(hilly());
+    if (hilly()) lift(ground, true);
+    this.group.add(flat(groundGeometry(land, GROUND_CELL), ground, -10));
+    if (land.river) this.group.add(...riverMeshes(land.river, reach, -9, hilly()));
     else this.group.add(flat(waterGeometry(land, reach), material, -9));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {

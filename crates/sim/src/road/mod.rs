@@ -57,6 +57,9 @@ pub struct RoadNetwork {
     /// Per road; empty if none is (`is_calm`).
     #[serde(skip)]
     calm: Vec<bool>,
+    /// Per lane, metres it climbs for each metre along it; empty without hills (`grade`).
+    #[serde(skip)]
+    grades: Vec<f32>,
     control: Vec<Option<Point>>,
     lengths: Vec<Vec<f32>>,
     // CSR adjacency: lanes leaving node n are out_lanes[out_start[n]..out_start[n + 1]].

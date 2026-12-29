@@ -194,7 +194,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     playback.reset();
     setSpeed(msg.speed);
   } else if (msg.type === 'land') {
-    renderer.setLand(msg.river, msg.edges);
+    renderer.setLand(msg.river, msg.edges, msg.heights);
   } else if (msg.type === 'mapPreview') {
     newTown.receive(msg);
   } else if (msg.type === 'roads') {

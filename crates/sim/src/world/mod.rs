@@ -258,6 +258,9 @@ pub struct World {
     /// What the river adds to each pollution cell's land value; derived, empty on a flat map.
     #[serde(skip)]
     shore: Vec<f32>,
+    /// The same for the view from high ground (ADR 0100).
+    #[serde(skip)]
+    views: Vec<f32>,
     /// The player's own road designs (ADR 0084). Saved after the rest.
     #[serde(skip)]
     designs: designs::Designs,
@@ -296,6 +299,7 @@ impl World {
             rush: rush::Rush::default(),
             land: Land::default(),
             shore: Vec::new(),
+            views: Vec::new(),
             crosswalks: Default::default(),
             dropping: BTreeSet::new(),
             dividers_new: false,

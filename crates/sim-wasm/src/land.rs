@@ -23,6 +23,17 @@ impl Sim {
         out
     }
 
+    /// The height of each grid point over `land_edges` in centimetres, row by row, 0 on the plain
+    /// and below it in the river; empty on a map without hills (ADR 0100).
+    pub fn land_heights(&self) -> Vec<i16> {
+        self.world.land.heights().to_vec()
+    }
+
+    /// `land_heights` of the map `map_preview` answers for.
+    pub fn map_heights(kind: u8, seed: u32, cols: u32, rows: u32) -> Vec<i16> {
+        Self::on_map(kind, seed, cols, rows).land_heights()
+    }
+
     /// `[min_x, min_y, max_x, max_y]` where the rivers leave the map; empty on a flat map.
     pub fn land_edges(&self) -> Vec<f32> {
         self.world.land.edges()

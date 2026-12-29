@@ -78,8 +78,11 @@ report a small bug than wait for a polished one.
   `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
   carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map),
   `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `map` and `seed`, map
-  0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend (`MapKind`, ADR 0080);
+  0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend, 6 = hills (`MapKind`, ADR 0080, 0100);
   `previewMap` answers `mapPreview` with the river they make. In code, "water" is the supply of ADR 0052; say river, shore, land.
+- Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
+  `edges`; empty without hills. Everything is still sent and built flat: `web/src/drape.ts` lifts what is drawn, `liftAt` and `meetLand`
+  (`web/src/relief.ts`) are for screen points and rays, and `userData = LEVEL` leaves an object alone. `Site` bit 2048 = a view.
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, public space, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
   0055, 0082); empty = no target. Stations, schools, public spaces, plants, lines, pumps and towers, buildings,
@@ -370,7 +373,7 @@ report a small bug than wait for a polished one.
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
 - Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `river` (empty
-  map with a river), `wide-river`, `delta`, `confluence`, `river-bend` (ADR 0080), `map` (empty and flat)
+  map with a river), `wide-river`, `delta`, `confluence`, `river-bend` (ADR 0080), `hills` (ADR 0100), `map` (empty and flat)
   or `grid` (generated streets); fixtures live in
   `crates/sim/tests/replays/*.cmdlog`; together they must use every command kind and option
   (`tests/replay/coverage.rs`), so a new command needs a fixture line. Refresh `expect` lines only for intended gameplay changes

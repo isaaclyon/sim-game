@@ -119,6 +119,8 @@ fn main() {
         World::load(&std::fs::read(p).unwrap()).unwrap()
     } else if args.iter().any(|a| a == "--river") {
         World::on_map(MapKind::River, cfg, 40, 40)
+    } else if args.iter().any(|a| a == "--hills") {
+        World::on_map(MapKind::Hills, cfg, 60, 60)
     } else {
         World::empty(cfg, 24, 24)
     };
@@ -183,11 +185,19 @@ fn main() {
                 });
             }
         } else {
-            town(
-                &mut w,
-                (b[0] + b[2]) / 2.0 - 550.,
-                (b[1] + b[3]) / 2.0 - 320.,
+            let at = |n: &str| value(n).map_or(0.0, |v| v.parse::<f32>().unwrap());
+            let (x, y) = (
+                (b[0] + b[2]) / 2.0 - 550. + at("--east"),
+                (b[1] + b[3]) / 2.0 - 320. + at("--north"),
             );
+            town(&mut w, x, y);
+            println!("town at {x} {y}, up to {} m high", {
+                let h = |i: u32| {
+                    w.land
+                        .height((x + (i % 12) as f32 * 100., y + (i / 12) as f32 * 80.))
+                };
+                (0..108).map(h).fold(0.0, f32::max)
+            });
         }
     }
     for _ in 0..ticks {

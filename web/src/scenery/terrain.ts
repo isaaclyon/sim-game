@@ -71,8 +71,9 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
 }
 
 /** Expand the shared ground template before Lambert lighting and shadow lookup. */
-export function groundMaterial() {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
+/** With `hills` it hides what is behind it, as flat ground never does. */
+export function groundMaterial(hills = false) {
+  const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: hills });
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;

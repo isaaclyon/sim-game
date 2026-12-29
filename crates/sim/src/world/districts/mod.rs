@@ -313,7 +313,7 @@ impl World {
     /// The first half of that, for `sync_roads` itself after an edit to the roads.
     pub(super) fn refresh_calm(&mut self) {
         let calm = self.calm_roads();
-        self.roads.set_calm(calm);
+        self.roads.set_limits(calm, self.land.grades(&self.roads));
     }
 
     /// The first session something may be decided again, for everything decided for a district.

@@ -165,7 +165,8 @@ impl World {
             return self.walk_s(c, from, to);
         }
         let metres = self.front_distance(from, to) * DETOUR;
-        metres / self.own_pace(c, true) + metres * self.held_up_s()
+        let climb = self.uphill_m(from, to, true);
+        (metres + climb) / self.own_pace(c, true) + metres * self.held_up_s()
     }
 
     /// Seconds to drive `route`, from `start` metres along its first lane to `end` on its last, once out of the cars waiting to join it: in the traffic there is,

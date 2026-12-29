@@ -27,7 +27,11 @@ export class LandSender {
     if (!this.landSent) {
       this.landSent = true;
       const river = s.river_outline();
-      this.post({ type: 'land', river, edges: s.land_edges() }, [river.buffer]);
+      const heights = s.land_heights();
+      this.post({ type: 'land', river, edges: s.land_edges(), heights }, [
+        river.buffer,
+        heights.buffer,
+      ]);
     }
     const version = s.roads_version();
     if (version === this.roads) return;
@@ -47,7 +51,11 @@ export class LandSender {
     const d = Sim.map_preview(map, seed, MAP, MAP);
     const river = d.slice(4);
     const bounds = [...d.subarray(0, 4)] as Bounds;
-    this.post({ type: 'mapPreview', map, seed, river, bounds }, [river.buffer]);
+    const heights = Sim.map_heights(map, seed, MAP, MAP);
+    this.post({ type: 'mapPreview', map, seed, river, bounds, heights }, [
+      river.buffer,
+      heights.buffer,
+    ]);
   }
 }
 

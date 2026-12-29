@@ -52,8 +52,8 @@ test('a new town is chosen by its map and starts only from its own button', asyn
   assert.equal(panel.hidden, true);
   button.onclick();
   assert.equal(panel.hidden, false);
-  const kinds = [1, 2, 3, 4, 5, 0];
-  const asked = t.messages.slice(-5);
+  const kinds = [1, 2, 3, 4, 5, 6, 0];
+  const asked = t.messages.slice(-6);
   assert.ok(
     asked.every((m, i) => m.type === 'previewMap' && m.map === kinds[i]),
     'every map but the flat one has a picture, and choosing starts nothing',
@@ -62,7 +62,7 @@ test('a new town is chosen by its map and starts only from its own button', asyn
   const pressed = () => kinds.filter((_, i) => cards[i].attributes['aria-pressed'] === 'true');
   assert.deepEqual(pressed(), [1]);
 
-  const reply = { type: 'mapPreview', bounds: [0, 0, 4000, 4000] };
+  const reply = { type: 'mapPreview', bounds: [0, 0, 4000, 4000], heights: new Int16Array() };
   const ys = [1000, 1500, 2000, 2500, 3000];
   const banks = [...ys.map((y) => [2400, y]), ...ys.reverse().map((y) => [2300, y])];
   const river = new Float32Array([banks.length, ...banks.flat()]);
@@ -87,7 +87,7 @@ test('a new town is chosen by its map and starts only from its own button', asyn
   button.onclick();
   assert.equal(t.messages.length, before + 1, 'only the map used up is asked for again');
   assert.deepEqual(pressed(), [3]);
-  cards[5].onclick();
+  cards[6].onclick();
   assert.equal(t.elements['another-map'].disabled, true);
   t.elements['new-town-start'].onclick();
   assert.equal(t.messages.at(-1).map, 0);

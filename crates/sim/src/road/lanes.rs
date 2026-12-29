@@ -6,6 +6,9 @@ use super::design::Layout;
 use super::section::Side;
 use super::{ALLEY_SPEED, LaneId, RoadClass, RoadId, RoadNetwork, STREET_SPEED, StripKind};
 
+/// Each metre climbed takes a car as long as this many more on the level (ADR 0100).
+const CAR_CLIMB: f32 = 4.0;
+
 /// What the tick loop asks of a lane for every car, packed in a word, with how many tracks it has
 /// above the flags: derived from the road's class whenever that is set, and never saved.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -203,19 +206,32 @@ impl RoadNetwork {
         self.calm.get(road as usize) == Some(&true)
     }
 
-    /// Makes these roads calm and no others: 30 km/h, if their class allows more.
-    pub(crate) fn set_calm(&mut self, calm: Vec<bool>) {
+    /// Metres `lane` climbs for each metre along it, on average; 0 on the level or downhill.
+    pub(crate) fn grade(&self, lane: LaneId) -> f32 {
+        self.grades.get(lane as usize).copied().unwrap_or(0.0)
+    }
+
+    /// The speed limit of `road`: its class's, or 30 km/h if it is calm and that is less.
+    fn limit(&self, road: RoadId) -> f32 {
+        let full = self.class[road as usize].speed();
+        if self.is_calm(road) {
+            full.min(ALLEY_SPEED)
+        } else {
+            full
+        }
+    }
+
+    /// Makes these roads calm and no others, and gives every lane what it climbs (`grade`). Cars are
+    /// slower uphill, and no faster down.
+    pub(crate) fn set_limits(&mut self, calm: Vec<bool>, grades: Vec<f32>) {
         self.calm = calm;
+        self.grades = grades;
         let mut changed = false;
-        for r in 0..self.class.len() {
-            let full = self.class[r].speed();
-            let speed = if self.is_calm(r as RoadId) {
-                full.min(ALLEY_SPEED)
-            } else {
-                full
-            };
-            changed |= self.lane_speed[2 * r] != speed;
-            self.lane_speed[2 * r..2 * r + 2].fill(speed);
+        for lane in 0..self.lane_speed.len() {
+            let limit = self.limit((lane / 2) as RoadId);
+            let speed = limit / (1.0 + CAR_CLIMB * self.grade(lane as LaneId));
+            changed |= self.lane_speed[lane] != speed;
+            self.lane_speed[lane] = speed;
         }
         if changed {
             self.adjacency_dirty = true;
@@ -223,9 +239,9 @@ impl RoadNetwork {
         }
     }
 
-    /// The share of its class's speed that `road` is driven at.
+    /// The share of its class's speed that `road` may be driven at.
     pub(crate) fn pace(&self, road: RoadId) -> f32 {
-        self.lane_speed[2 * road as usize] / self.class[road as usize].speed()
+        self.limit(road) / self.class[road as usize].speed()
     }
 
     /// How long a metre of `lane` feels on a bike (`RoadClass::felt`). A design's bike lane

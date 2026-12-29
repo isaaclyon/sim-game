@@ -231,6 +231,6 @@ fn the_hash_tells_which_streets_are_calm() {
     let hash = w.state_hash();
     let mut calm = w.calm_roads();
     calm[inside as usize] = false;
-    w.roads.set_calm(calm);
+    w.roads.set_limits(calm, Vec::new());
     assert_ne!(w.state_hash(), hash);
 }

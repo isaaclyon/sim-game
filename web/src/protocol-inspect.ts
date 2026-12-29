@@ -38,6 +38,7 @@ export const Site = {
   River: 512,
   /** A public space nearby (ADR 0082). */
   Park: 1024,
+  View: 2048,
 } as const;
 
 /** A building, named by its ID and original use; 7 and 8 are the placed schools. */

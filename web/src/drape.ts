@@ -1,0 +1,151 @@
+// Lays the drawn city over the hills (ADR 0100). Every layer is still built flat, as on a flat map;
+// before each frame on a hilly one, what is new in the scene gets the land under it:
+// - a model standing somewhere (a plant, a school, a sign) moves up whole, on a base if it is large;
+// - anything else, from asphalt to cars and trees, has each vertex raised in its shader by the
+//   height under it, with long triangles cut up so that they bend with the land.
+// Buildings see to themselves (`building-kit/stand.ts`), and so does the river, which is level.
+import * as THREE from 'three';
+import { hilly, liftAt, RELIEF_GLSL, reliefUniforms, summit } from './relief.ts';
+import { subdivide } from './subdivide.ts';
+
+/** Put in `userData` to leave an object and what is in it alone. */
+export const LEVEL = { level: true };
+const BASE = new THREE.MeshLambertMaterial({ color: 0xb9b2a4 });
+/** A base may be this much out of level before it needs one, metres. */
+const UNEVEN = 0.35;
+
+const LIFT = `
+  vec4 landWorld = modelMatrix * mvPosition;
+  float landUp = 0.0;
+  // A model with a place of its own was moved there by \`drape\`.
+  if (dot(modelMatrix[3].xz, modelMatrix[3].xz) < 1.0) {
+    vec2 landAt = vec2(landWorld.x, -landWorld.z);
+    landUp = landLift(landAt);
+    #if defined(LAMBERT) && !defined(FLAT_SHADED)
+      if (objectNormal.y > 0.99)
+        vNormal = normalize((viewMatrix * vec4(landNormal(landAt), 0.0)).xyz);
+    #endif
+  }
+  landWorld.y += landUp;
+  mvPosition = viewMatrix * landWorld;`;
+
+/** The ground lies a little deeper than drawn, so what lies on it never sinks in. */
+const SINK = `
+  vec4 landDeep = projectionMatrix * vec4(mvPosition.xyz * (1.0 + 1.0 / max(length(mvPosition.xyz), 1.0) + 0.002), 1.0);
+  gl_Position.z = landDeep.z / landDeep.w * gl_Position.w;`;
+
+const patched = new WeakSet<THREE.Material>();
+
+/** Teaches a material to raise its vertices; `ground` for the land itself. */
+export function lift(material: THREE.Material, ground = false) {
+  if (patched.has(material) || material instanceof THREE.ShaderMaterial) return;
+  patched.add(material);
+  const compile = material.onBeforeCompile;
+  const key = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => `${key()}-land${ground}`;
+  material.onBeforeCompile = (shader, renderer) => {
+    compile.call(material, shader, renderer);
+    Object.assign(shader.uniforms, reliefUniforms);
+    const { project_vertex, worldpos_vertex } = THREE.ShaderChunk;
+    const project = project_vertex.replace('mvPosition = modelViewMatrix * mvPosition;', LIFT);
+    shader.vertexShader = `${RELIEF_GLSL}\n${shader.vertexShader}`
+      .replace('#include <project_vertex>', ground ? project + SINK : project)
+      .replace(
+        '#include <worldpos_vertex>',
+        worldpos_vertex.replace(
+          'worldPosition = modelMatrix * worldPosition;',
+          'worldPosition = modelMatrix * worldPosition;\n\tworldPosition.y += landUp;',
+        ),
+      );
+  };
+  material.needsUpdate = true;
+}
+
+const shadow = new THREE.MeshDepthMaterial();
+const cut = new WeakSet<object>();
+const grown = new WeakMap<THREE.Sphere, number>();
+const placed = new WeakMap<THREE.Object3D, number>();
+
+/** Bounds are of the flat city; let them reach the tops. */
+function grow(o: { boundingSphere: THREE.Sphere | null; computeBoundingSphere(): void }) {
+  if (!o.boundingSphere) o.computeBoundingSphere();
+  const s = o.boundingSphere;
+  if (!s || grown.get(s) === s.radius) return;
+  s.radius += summit();
+  grown.set(s, s.radius);
+}
+
+/** Moves a model up to the highest ground under it, on a base down to the lowest. */
+function place(o: THREE.Object3D) {
+  if (placed.get(o) === o.position.y) return;
+  const { x, z } = o.position;
+  const inverse = new THREE.Matrix4();
+  const stands = new THREE.Box3();
+  if (!(o instanceof THREE.Sprite)) {
+    o.updateWorldMatrix(true, true);
+    inverse.copy(o.matrixWorld).invert();
+    o.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !part.geometry.getAttribute('position')?.array) return;
+      part.geometry.computeBoundingBox();
+      const box = (part.geometry.boundingBox as THREE.Box3).clone();
+      box.applyMatrix4(part.matrixWorld).applyMatrix4(inverse);
+      // Blades and wires hang over the ground; they do not stand on it.
+      if (box.min.y < 1) stands.union(box);
+    });
+  }
+  let [high, low] = [liftAt(x, z), liftAt(x, z)];
+  if (!stands.isEmpty()) {
+    o.updateMatrix();
+    const p = new THREE.Vector3();
+    for (const u of [0, 0.5, 1])
+      for (const v of [0, 0.5, 1]) {
+        p.set(
+          THREE.MathUtils.lerp(stands.min.x, stands.max.x, u),
+          0,
+          THREE.MathUtils.lerp(stands.min.z, stands.max.z, v),
+        ).applyMatrix4(o.matrix);
+        high = Math.max(high, liftAt(p.x, p.z));
+        low = Math.min(low, liftAt(p.x, p.z));
+      }
+  }
+  if (high - low > UNEVEN) {
+    const depth = high - low + 0.5;
+    const [w, d] = [stands.max.x - stands.min.x, stands.max.z - stands.min.z];
+    const base = new THREE.Mesh(new THREE.BoxGeometry(w, depth, d), BASE);
+    base.position.set(stands.min.x + w / 2, -depth / 2 - 0.02, stands.min.z + d / 2);
+    base.castShadow = base.receiveShadow = true;
+    o.add(base);
+  }
+  o.position.y += high;
+  placed.set(o, o.position.y);
+}
+
+/** Fits everything new in `scene` to the land. Call before each frame; a flat map costs nothing. */
+export function drape(scene: THREE.Object3D) {
+  if (!hilly()) return;
+  const visit = (o: THREE.Object3D) => {
+    if (o.userData.level) return;
+    if (o.position.x !== 0 || o.position.z !== 0) {
+      if (!(o instanceof THREE.Light)) place(o);
+      return;
+    }
+    if ('geometry' in o && 'material' in o) {
+      const mesh = o as THREE.Mesh<THREE.BufferGeometry, THREE.Material | THREE.Material[]>;
+      for (const m of [mesh.material].flat()) lift(m);
+      if (mesh.castShadow) {
+        mesh.customDepthMaterial ??= shadow;
+        lift(mesh.customDepthMaterial);
+      }
+      const p = mesh.geometry.getAttribute('position');
+      const copies = mesh.geometry instanceof THREE.InstancedBufferGeometry;
+      const many = mesh instanceof THREE.InstancedMesh;
+      if (mesh instanceof THREE.Mesh && !copies && !many && p && !cut.has(p)) {
+        subdivide(mesh.geometry);
+        cut.add(mesh.geometry.getAttribute('position'));
+      }
+      if (mesh.frustumCulled && p) grow(many ? mesh : mesh.geometry);
+    }
+    for (const child of o.children) visit(child);
+  };
+  visit(scene);
+}

@@ -93,6 +93,9 @@ impl World {
         for (total, boost) in src.boost.iter_mut().zip(&self.shore) {
             *total += boost;
         }
+        for (total, boost) in src.boost.iter_mut().zip(&self.views) {
+            *total += boost;
+        }
         src
     }
 

@@ -20,10 +20,21 @@ import type { Listener } from './ambience';
 import { BridgeLayer } from './bridge-layer.ts';
 import { homeMaterial, study } from './building-kit/condition.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
-import { bearing, configureCamera, followPoint, frameMap, KeyCamera, limitTilt } from './camera';
+import {
+  bearing,
+  clearLand,
+  configureCamera,
+  followPoint,
+  frameMap,
+  KeyCamera,
+  limitTilt,
+  rideLand,
+} from './camera';
 import { carPosition, nearestCar } from './car-pick';
 import { DataOverlays } from './data-overlays.ts';
+import { drape, LEVEL } from './drape.ts';
 import { FireLayer } from './fire-layer.ts';
+import { GroundPicker } from './ground-pick.ts';
 import { Highlight } from './highlight.ts';
 import { Lighting, nightMaterial } from './lighting.ts';
 import { LotLayer } from './lot-scenery/layer.ts';
@@ -33,6 +44,7 @@ import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
 import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import { liftAt, setRelief } from './relief.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
@@ -67,6 +79,7 @@ export class Renderer {
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: CameraControls;
   readonly keyCamera: KeyCamera;
+  private readonly picker: GroundPicker;
   private readonly clock = new THREE.Clock();
   private readonly detail = new SceneDetail();
   private readonly roads = new RoadSurface();
@@ -102,7 +115,6 @@ export class Renderer {
   readonly parks = new ParkLayer(nightMaterial(this.lighting.streetlights));
   private readonly schools = new SchoolLayer();
   readonly transit = new TransitLayer();
-  private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly look = new THREE.Vector3();
   onUserPan: (() => void) | null = null;
 
@@ -121,6 +133,7 @@ export class Renderer {
       this.buildings.restore();
       this.lotScenery.restore();
     });
+    this.sky.group.userData = LEVEL;
     this.scene.add(
       this.sky.group,
       this.scenery.group,
@@ -146,6 +159,7 @@ export class Renderer {
     );
 
     this.camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 1, 50000);
+    this.picker = new GroundPicker(this.scene, this.camera, this.scenery);
     this.controls = new CameraControls(this.camera, this.renderer.domElement);
     configureCamera(this.controls, () => this.onUserPan?.());
     this.keyCamera = new KeyCamera(this.controls);
@@ -177,8 +191,10 @@ export class Renderer {
   }
 
   /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
-  setLand = (river: Float32Array, edges: Float32Array) =>
-    (this.power.river = this.scenery.setRiver(river, edges));
+  setLand(river: Float32Array, edges: Float32Array, heights: Int16Array = new Int16Array()) {
+    setRelief(heights, edges);
+    this.power.river = this.scenery.setRiver(river, edges);
+  }
 
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
@@ -266,7 +282,7 @@ export class Renderer {
 
   /** What `Thing` stands under this screen point, or null. */
   thingAt(clientX: number, clientY: number): Thing | null {
-    return thingUnder(this.ray(clientX, clientY), this.pick(clientX, clientY), {
+    return thingUnder(this.picker.ray(clientX, clientY), this.pick(clientX, clientY), {
       parks: this.parks,
       buildings: this.buildings,
       schools: this.schools.group,
@@ -289,7 +305,7 @@ export class Renderer {
 
   /** Moves the camera, smoothly, to look at sim point (x, y). */
   showPoint(x: number, y: number) {
-    this.look.set(x, 0, y);
+    this.look.set(x, liftAt(x, y), y);
     this.scene.localToWorld(this.look);
     void this.controls.moveTo(this.look.x, this.look.y, this.look.z, true);
   }
@@ -305,29 +321,9 @@ export class Renderer {
     return { x: this.look.x, y: this.look.z, distance: this.controls.distance };
   }
 
-  /** Ground-plane point in scene-local (sim x, y as x, z), or null for sky and distant hills. */
-  pick(clientX: number, clientY: number): THREE.Vector3 | null {
-    const { ray } = this.ray(clientX, clientY);
-    const point = ray.intersectPlane(new THREE.Plane(this.up, 0), new THREE.Vector3());
-    if (point) this.scene.worldToLocal(point);
-    return point && this.scenery.covers(point.x, point.z) ? point : null;
-  }
-
-  private ray(clientX: number, clientY: number): THREE.Raycaster {
-    const ndc = new THREE.Vector2((clientX / innerWidth) * 2 - 1, -(clientY / innerHeight) * 2 + 1);
-    const ray = new THREE.Raycaster();
-    ray.setFromCamera(ndc, this.camera);
-    return ray;
-  }
-
-  /** Ground metres one screen pixel spans at the point, across or down, whichever is more;
-   * 0 where the view misses the ground. */
-  metresPerPixel(clientX: number, clientY: number): number {
-    const p = this.pick(clientX, clientY);
-    const right = this.pick(clientX + 1, clientY);
-    const down = this.pick(clientX, clientY + 1);
-    return p && right && down ? Math.max(p.distanceTo(right), p.distanceTo(down)) : 0;
-  }
+  /** Point on the ground in scene-local (sim x, y as x, z), or null for sky and distant hills. */
+  pick = (clientX: number, clientY: number) => this.picker.ground(clientX, clientY);
+  metresPerPixel = (x: number, y: number) => this.picker.metresPerPixel(x, y);
 
   /**
    * Draws the road the sim would build from `a` to `b`, along `stops` as in `roadPreview`, with a
@@ -468,8 +464,9 @@ export class Renderer {
   /** Draws a frame; true if the camera moved. */
   render(): boolean {
     const delta = this.clock.getDelta();
-    const lifted = limitTilt(this.controls);
+    const lifted = [limitTilt(this.controls), rideLand(this.controls, delta)].includes(true);
     const moved = this.controls.update(delta) || lifted;
+    clearLand(this.camera);
     const now = seconds();
     this.buildings.animate(now);
     this.overlay.animate(now);
@@ -491,6 +488,7 @@ export class Renderer {
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);
+    drape(this.scene);
     this.renderer.render(this.scene, this.camera);
     return moved;
   }

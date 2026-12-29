@@ -12,6 +12,7 @@ mod kinds_tests;
 mod outline;
 mod river;
 mod shore;
+mod slopes;
 #[cfg(test)]
 mod tests;
 
@@ -19,6 +20,7 @@ pub use bridge::Refusal;
 pub(crate) use bridge::{build_rate, upkeep_rate};
 pub use kind::MapKind;
 pub(crate) use shore::SHORE_NOTABLE;
+pub(crate) use slopes::VIEW_NOTABLE;
 
 use serde::{Deserialize, Serialize};
 
@@ -49,6 +51,8 @@ pub struct Land {
     rows: u32,
     /// Centimetres above flat ground, row-major.
     heights: Vec<i16>,
+    /// Whether any height is above 0; derived.
+    hilly: bool,
     /// The river's edge, the river on the left; derived from the heights.
     rings: Vec<Vec<Point>>,
     /// `rings` for polygon operations.
@@ -82,6 +86,7 @@ impl Land {
             y0: bounds[1],
             cols,
             rows,
+            hilly: heights.iter().any(|&h| h > 0),
             heights,
             ..Self::default()
         };
@@ -305,7 +310,7 @@ impl Land {
             })
             .collect();
         crate::check::ensure(
-            heights.iter().all(|h| (BED..=0).contains(h)),
+            heights.iter().all(|h| (BED..=slopes::SUMMIT).contains(h)),
             "land heights",
         )?;
         Ok(Self::of(bounds, cols, rows, heights))

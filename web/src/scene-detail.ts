@@ -2,6 +2,7 @@
 // shadow camera before its GPU storage can go. The margin preloads nearby tiles.
 import * as THREE from 'three';
 import { pixelsPerMetre } from './agent-lod.ts';
+import { hilly, liftAt } from './relief.ts';
 
 export type Level = 'near' | 'far' | 'out';
 
@@ -11,6 +12,7 @@ export class SceneDetail {
   private readonly shadow = new THREE.Frustum();
   private readonly matrix = new THREE.Matrix4();
   private readonly margin = new THREE.Box3();
+  private readonly raised = new THREE.Box3();
   private shadows = false;
   private scale = 0;
   private deadline = 0;
@@ -47,10 +49,23 @@ export class SceneDetail {
     return performance.now() < this.deadline;
   }
 
+  /** The box a tile of the flat city fills on the hills. */
+  private onLand(box: THREE.Box3): THREE.Box3 {
+    if (!hilly()) return box;
+    const { min, max } = this.raised.copy(box);
+    const corners = [min.x, (min.x + max.x) / 2, max.x].flatMap((x) =>
+      [min.z, (min.z + max.z) / 2, max.z].map((z) => liftAt(x, z)),
+    );
+    min.y += Math.min(...corners) - 8;
+    max.y += Math.max(...corners) + 8;
+    return this.raised;
+  }
+
   /** Switch near one CSS pixel per metre. Different entry and exit distances
    * prevent a small zoom or pan around the boundary from rebuilding both ways. */
-  level(box: THREE.Box3, previous?: Level, casts = true): Level {
+  level(flat: THREE.Box3, previous?: Level, casts = true): Level {
     if (!this.scale) return 'out'; // No camera yet on the initial city snapshot.
+    const box = this.onLand(flat);
     const padded = this.margin.copy(box).expandByScalar(previous && previous !== 'out' ? 128 : 48);
     if (
       !this.view.intersectsBox(padded) &&

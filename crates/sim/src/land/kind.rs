@@ -1,7 +1,7 @@
 //! The kinds of map a new city can start on (ADR 0080), and making the land of each from a seed.
 
 use super::canvas::Canvas;
-use super::{check, courses, river};
+use super::{check, courses, river, slopes};
 use crate::block::Rect;
 use crate::rng::{Rng, mix};
 
@@ -20,16 +20,19 @@ pub enum MapKind {
     Confluence = 4,
     /// A river round three sides of the middle, with islands in it.
     RiverBend = 5,
+    /// The first kind of river in a valley, with hills on either side (ADR 0100).
+    Hills = 6,
 }
 
 impl MapKind {
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Flat,
         Self::River,
         Self::WideRiver,
         Self::Delta,
         Self::Confluence,
         Self::RiverBend,
+        Self::Hills,
     ];
 
     pub fn from_u8(v: u8) -> Option<Self> {
@@ -47,6 +50,11 @@ pub(super) fn heights(kind: MapKind, seed: u64, bounds: Rect, cols: u32, rows: u
         MapKind::Flat => Vec::new(),
         MapKind::River => river::heights(seed, bounds, cols, rows, &river::PLAIN),
         MapKind::WideRiver => river::heights(seed, bounds, cols, rows, &river::WIDE),
+        MapKind::Hills => {
+            let mut out = river::heights(seed, bounds, cols, rows, &river::PLAIN);
+            slopes::raise(seed, &mut out, cols, rows);
+            out
+        }
         _ => {
             // Only a map much smaller than the game's can fail them all: it keeps the last.
             for k in 0..TRIES {

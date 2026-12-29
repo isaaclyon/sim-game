@@ -76,9 +76,14 @@ export class NewTown {
     this.send({ type: 'previewMap', map: card.map, seed: card.seed });
   }
 
-  receive({ map, seed, river, bounds: [x0, y0, x1, y1] }: Preview) {
+  receive({ map, seed, river, bounds: [x0, y0, x1, y1], heights }: Preview) {
     const card = this.cards.find((c) => c.map === map);
-    if (card && card.seed === seed)
-      card.picture.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2);
+    if (!card || card.seed !== seed) return;
+    // Grid points are 16 m apart from the map's corner.
+    const cols = Math.ceil((x1 - x0) / 16) + 1;
+    const at = (x: number, y: number) =>
+      heights[Math.round((y - y0) / 16) * cols + Math.round((x - x0) / 16)] / 100;
+    const hills = heights.length ? at : undefined;
+    card.picture.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills);
   }
 }

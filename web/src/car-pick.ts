@@ -2,6 +2,7 @@
 // so it finds the car where the user sees it, interpolated, with no per-click allocation.
 
 import * as THREE from 'three';
+import { liftAt } from './relief.ts';
 
 /** A click this close to a drawn car, in CSS pixels, selects it. */
 export const PICK_PX = 16;
@@ -18,7 +19,7 @@ export function carPosition(
 ): boolean {
   const x = agent * 2 + 1 < drawn.length ? drawn[agent * 2] : Number.NaN;
   if (Number.isNaN(x)) return false;
-  scene.localToWorld(out.set(x, 0, drawn[agent * 2 + 1]));
+  scene.localToWorld(out.set(x, liftAt(x, drawn[agent * 2 + 1]), drawn[agent * 2 + 1]));
   return true;
 }
 

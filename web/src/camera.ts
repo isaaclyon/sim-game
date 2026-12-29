@@ -1,5 +1,6 @@
 import CameraControls from 'camera-controls';
 import * as THREE from 'three';
+import { hilly, liftAt, summit } from './relief.ts';
 
 export function configureCamera(controls: CameraControls, onUserPan: () => void) {
   // City-builder mapping: left pans, right orbits, wheel zooms toward the cursor.
@@ -37,13 +38,14 @@ export function frameMap(
   const span = Math.max(x1 - x0, y1 - y0);
   // Empty land is seen from low enough to draw a first street on.
   const back = empty ? Math.min(span, 1100) : span;
-  controls.setLookAt(cx, back * 0.9, cz + back * 0.5, cx, 0, cz, false);
+  const ground = liftAt(cx, -cz);
+  controls.setLookAt(cx, ground + back * 0.9, cz + back * 0.5, cx, ground, cz, false);
   controls.maxDistance = span * 2;
   const pad = span * 0.25;
   controls.setBoundary(
     new THREE.Box3(
       new THREE.Vector3(x0 - pad, 0, -y1 - pad),
-      new THREE.Vector3(x1 + pad, 0, -y0 + pad),
+      new THREE.Vector3(x1 + pad, summit(), -y0 + pad),
     ),
   );
 }
@@ -75,6 +77,27 @@ export function panAlongGround(
   controls.getTarget(end, true).add(offset);
   controls.moveTo(now.x, now.y, now.z, false);
   if (!end.equals(now)) controls.moveTo(end.x, end.y, end.z, true);
+}
+
+/** Keeps what the view looks at on the ground as it moves over hills, by moving the view up and
+ * down with it; true if it did. */
+export function rideLand(controls: CameraControls, seconds: number): boolean {
+  controls.getTarget(now, false);
+  const gap = liftAt(now.x, -now.z) - now.y;
+  if (Math.abs(gap) < 0.02) return false;
+  const step = gap * Math.min(seconds * 6, 1);
+  controls.getTarget(end, true);
+  const settled = end.equals(now);
+  controls.moveTo(now.x, now.y + step, now.z, false);
+  if (!settled) controls.moveTo(end.x, end.y + step, end.z, true);
+  return true;
+}
+
+/** Lifts a camera that ended up inside a hill out of it, for the frame about to be drawn. */
+export function clearLand(camera: THREE.Camera) {
+  if (!hilly()) return;
+  const { x, y, z } = camera.position;
+  camera.position.y = Math.max(y, liftAt(x, -z) + 6);
 }
 
 /**

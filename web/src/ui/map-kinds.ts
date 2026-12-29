@@ -37,6 +37,11 @@ export const MAPS: MapChoice[] = [
     tip: 'River bend\nThe river runs round three sides of your town, past an island or two.\n+ Riverside all round\n− One way out without a bridge',
   },
   {
+    map: MapKind.Hills,
+    name: 'Hills',
+    tip: 'Hills\nA river valley with hills on both sides.\n+ Homes with a view pay more\n− Roads cost more and trips take longer uphill',
+  },
+  {
     map: MapKind.Flat,
     name: 'Flat',
     tip: 'Flat\nOpen land with nothing in the way.\n+ No bridges to pay for\n− No riverside',
@@ -62,8 +67,44 @@ const WOODS = [
   [0.78, 0.15, 75],
 ];
 
-/** A picture of a map: `river` rings as in the `land` message, around the middle `(cx, cy)`. */
-export function mapPicture(river: ArrayLike<number>, cx: number, cy: number): string {
+/** Bands of ever higher ground, each a little lighter, with their south-east sides in shade. */
+function hillShade(height: (x: number, y: number) => number, x0: number, y0: number): string {
+  const [w, d] = VIEW;
+  const size = 50;
+  const layers = [
+    ...[12, 24, 36, 48, 60].map((from) => ({
+      on: (x: number, y: number) => height(x, y) > from,
+      paint: 'fill="#fff" stroke="#fff" opacity="0.13"',
+    })),
+    {
+      on: (x: number, y: number) => height(x - size, y + size) - height(x + size, y - size) > 4,
+      paint: 'fill="#23402a" stroke="#23402a" opacity="0.16"',
+    },
+  ];
+  return layers
+    .map(({ on, paint }) => {
+      let path = '';
+      for (let v = 0; v < d; v += size)
+        for (let u = 0, from = -1; u <= w; u += size) {
+          const inside = u < w && on(x0 + u + size / 2, y0 + d - v - size / 2);
+          if (inside && from < 0) from = u;
+          if (inside || from < 0) continue;
+          path += `M${from} ${v}H${u}V${v + size}H${from}Z`;
+          from = -1;
+        }
+      return `<path d="${path}" stroke-width="8" ${paint}/>`;
+    })
+    .join('');
+}
+
+/** A picture of a map: `river` rings as in the `land` message, around the middle `(cx, cy)`,
+ * with `height` in metres by place where there are hills. */
+export function mapPicture(
+  river: ArrayLike<number>,
+  cx: number,
+  cy: number,
+  height?: (x: number, y: number) => number,
+): string {
   const [w, d] = VIEW;
   const [x0, y0] = [cx - w / 2, cy - d / 2];
   // Points far outside are moved to a frame round the view, which changes nothing in it.
@@ -83,5 +124,6 @@ export function mapPicture(river: ArrayLike<number>, cx: number, cy: number): st
   const shore = `stroke="${hex(WATER.shore)}" stroke-width="36" stroke-linejoin="round"`;
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
     <rect width="${w}" height="${d}" fill="${hex(GROUND.grass)}"/>${woods}
+    ${height ? hillShade(height, x0, y0) : ''}
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/></svg>`;
 }

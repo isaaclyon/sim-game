@@ -25,6 +25,7 @@ export const MapKind = {
   Delta: 3,
   Confluence: 4,
   RiverBend: 5,
+  Hills: 6,
 } as const;
 export type MapKind = (typeof MapKind)[keyof typeof MapKind];
 
@@ -46,13 +47,15 @@ export type LandCommand =
 export type LandMessage =
   /** The city's rivers, once after every `cityReset` and before its roads: `[n, x0, y0, …]` per
    * ring of their edge, the river on the left, so islands run clockwise; `edges` is `[minX, minY,
-   * maxX, maxY]`, where they leave the map. Both empty on a flat map. They never change. */
-  | { type: 'land'; river: Float32Array; edges: Float32Array }
-  /** `river` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
+   * maxX, maxY]`, where they leave the map. Both empty on a flat map. `heights` is each grid point's
+   * height in centimetres, row by row over `edges`, empty without hills. They never change. */
+  | { type: 'land'; river: Float32Array; edges: Float32Array; heights: Int16Array }
+  /** `river` and `heights` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
   | {
       type: 'mapPreview';
       map: MapKind;
       seed: number;
       river: Float32Array;
+      heights: Int16Array;
       bounds: [number, number, number, number];
     };

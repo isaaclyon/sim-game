@@ -143,7 +143,7 @@ fn seeds_and_kinds_make_their_own_land_every_time() {
     for kind in MapKind::ALL {
         assert_eq!(MapKind::from_u8(kind as u8), Some(kind));
     }
-    assert_eq!(MapKind::from_u8(6), None);
+    assert_eq!(MapKind::from_u8(7), None);
 }
 
 /// A map smaller than the game's still gets land, whatever the promises are worth there.
@@ -152,4 +152,63 @@ fn small_maps_do_not_fail() {
     for kind in DRAWN {
         assert!(!Land::new(kind, 1, [0.0, 0.0, 700.0, 500.0]).is_flat());
     }
+}
+
+/// Hills are hills, leave the river and the first streets alone, and are never too steep to build on.
+#[test]
+fn hills_rise_from_a_level_valley() {
+    let [cols, rows] = grid_size(MAP);
+    for seed in 0..40 {
+        let hills = Land::new(MapKind::Hills, seed, MAP);
+        let river = Land::new(MapKind::River, seed, MAP);
+        assert_eq!(hills.rings, river.rings, "{seed}");
+        let at = |i: u32, j: u32| f32::from(hills.heights[(j * cols + i) as usize].max(0)) / 100.0;
+        let (mut top, mut steepest, mut level) = (0f32, 0f32, 0);
+        for j in 1..rows {
+            for i in 1..cols {
+                let h = at(i, j);
+                top = top.max(h);
+                let (dx, dy) = (h - at(i - 1, j), h - at(i, j - 1));
+                steepest = steepest.max(dx.hypot(dy) / LAND_CELL);
+                level += u32::from(h < 1.0);
+                let (x, y) = (i.abs_diff(cols / 2), j.abs_diff(rows / 2));
+                assert!(x.max(y) > 10 || h == 0.0, "{seed}: a hill on the site");
+            }
+        }
+        let share = level as f32 / (cols * rows) as f32;
+        assert!((0.08..0.5).contains(&share), "{seed}: {share} level");
+        assert!(top > 45.0, "{seed}: only {top} m high");
+        assert!(steepest < 0.36, "{seed}: {steepest}");
+    }
+}
+
+#[test]
+fn a_road_uphill_is_slower_and_dearer_and_a_flat_map_has_neither() {
+    let hills = Land::new(MapKind::Hills, 3, MAP);
+    let line = |a, b| Shape {
+        a,
+        b,
+        control: None,
+    };
+    let (mut low, mut high) = ((0.0, 0.0), (0.0, 0.0));
+    for i in 0..200 {
+        let p = (-400.0 + 39.0 * i as f32, 1200.0);
+        if hills.height(p) > hills.height(high) {
+            high = p;
+        }
+        if hills.height(p) < hills.height(low) {
+            low = p;
+        }
+    }
+    let rise = hills.height(high) - hills.height(low);
+    let (up, down) = hills.climb(line(low, high));
+    assert!(
+        rise > 10.0 && (up - down - rise).abs() < 0.1,
+        "{up} {down} {rise}"
+    );
+    assert!((hills.climb(line(high, low)).1 - up).abs() < 0.01);
+    assert!(hills.slope_m(line(low, high)) >= 6.0 * f64::from(rise) - 0.1);
+    let flat = Land::new(MapKind::River, 3, MAP);
+    assert_eq!(flat.climb(line(low, high)), (0.0, 0.0));
+    assert!(!flat.has_hills() && flat.heights().is_empty());
 }

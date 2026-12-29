@@ -25,12 +25,15 @@ impl World {
         world
     }
 
-    /// Works out what the river adds to land value; call it when the land is set.
+    /// Works out what the river and the view add to land value; call it when the land is set.
     pub(super) fn fit_shore(&mut self) {
         let p = &self.pollution;
         self.shore = self
             .land
             .shore_boost((p.x0, p.y0), POLLUTION_CELL, [p.cols, p.rows]);
+        self.views = self
+            .land
+            .view_boost((p.x0, p.y0), POLLUTION_CELL, [p.cols, p.rows]);
     }
 
     /// `[ax, ay, bx, by, class]` per bridge: the straight part of a road that stands over the

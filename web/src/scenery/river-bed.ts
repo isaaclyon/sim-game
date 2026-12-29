@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
+import { LEVEL } from '../drape.ts';
 import { WATER } from '../palette.ts';
 import type { Bank } from './banks.ts';
 import type { River } from './river.ts';
@@ -98,9 +99,26 @@ function surface(mb: MeshBuilder, river: River, reach: number, y: number, color:
       );
 }
 
+/** Ground among hills hides what is behind it; this opens it over the river, for the piers. */
+const deepest = () =>
+  new THREE.ShaderMaterial({
+    ...IN_RIVER,
+    colorWrite: false,
+    depthFunc: THREE.AlwaysDepth,
+    vertexShader: `void main() {
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+    fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
+  });
+
 /** The river's layers in drawing order, from `order` up to `order + 1`: the sandy shore on the
  * ground, the opening, then water and banks in it. */
-export function riverMeshes(river: River, reach: number, order: number): THREE.Mesh[] {
+export function riverMeshes(
+  river: River,
+  reach: number,
+  order: number,
+  hills = false,
+): THREE.Mesh[] {
   const banks = river.outline(reach);
   const color = (hex: number) => new THREE.Color(hex);
   const shore = new MeshBuilder();
@@ -125,14 +143,17 @@ export function riverMeshes(river: River, reach: number, order: number): THREE.M
   });
   // The opening was tested against the hills; what is in it lies below them.
   const wet = new THREE.MeshLambertMaterial({ ...flat, ...IN_RIVER, depthTest: false });
+  const open = opening.geometry();
   return [
     new THREE.Mesh(shore.geometry(), new THREE.MeshLambertMaterial(flat)),
-    new THREE.Mesh(opening.geometry(), mark),
+    new THREE.Mesh(open, mark),
+    ...(hills ? [new THREE.Mesh(open, deepest())] : []),
     new THREE.Mesh(water.geometry(), wet),
   ].map((mesh, i) => {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
     mesh.renderOrder = order + i * 0.1;
+    mesh.userData = LEVEL;
     return mesh;
   });
 }

@@ -12,6 +12,14 @@ use crate::road::{LaneId, RoadClass};
 const SOONER: f32 = 2.0;
 /// A bike goes this many times its rider's walking speed: 4 to 5.3 m/s.
 const PEDAL: f32 = 3.3;
+/// Each metre climbed takes as long as this many more on the level, on a bike and on foot.
+const BIKE_CLIMB_M: f32 = 16.0;
+const WALK_CLIMB_M: f32 = 6.0;
+
+fn climb_m(bike: bool) -> f32 {
+    if bike { BIKE_CLIMB_M } else { WALK_CLIMB_M }
+}
+
 /// Among people on foot, this share of that.
 const AMONG_WALKERS: f32 = 0.4;
 /// Felt metres per metre in a straight line to somewhere over ordinary streets.
@@ -35,7 +43,8 @@ impl World {
     /// for a way. Away from home that takes having come by bike.
     pub(super) fn rideable(&self, c: CitizenId, a: BuildingId, b: BuildingId) -> bool {
         (a == self.home_building(c) || self.citizens.bike_out[c as usize])
-            && self.front_distance(a, b) * ORDINARY <= self.ride_limit(c)
+            && (self.front_distance(a, b) + self.uphill_m(a, b, true)) * ORDINARY
+                <= self.ride_limit(c)
     }
 
     /// Whether `c`, leaving home for `to`, takes the bike: it is too far to walk, and the way
@@ -116,7 +125,8 @@ impl World {
     /// How fast `c`, not in a car, goes along `lane`, m/s.
     pub(super) fn own_speed(&self, c: CitizenId, lane: LaneId) -> f32 {
         let i = c as usize;
-        let walk = self.citizens.walk_speed[i];
+        let bike = self.citizens.bike_out[i];
+        let walk = self.citizens.walk_speed[i] / (1.0 + climb_m(bike) * self.roads.grade(lane));
         if !self.citizens.bike_out[i] {
             walk
         } else if self.roads.lane_class(lane) == RoadClass::Pedestrian {
@@ -124,6 +134,15 @@ impl World {
         } else {
             walk * PEDAL
         }
+    }
+
+    /// Metres on the level that take as long as the climb from the door of `from` to that of `to`.
+    pub(super) fn uphill_m(&self, from: BuildingId, to: BuildingId, bike: bool) -> f32 {
+        if !self.land.has_hills() {
+            return 0.0;
+        }
+        let height = |b| self.land.height(self.building_front(b));
+        climb_m(bike) * (height(to) - height(from)).max(0.0)
     }
 
     /// Who is out by bike, for a save.

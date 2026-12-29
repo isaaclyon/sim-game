@@ -159,7 +159,8 @@ impl World {
                 .map_or(1.0, |(road, _)| self.crowd_delay(2 * road))
         };
         let slow = (delay(from) + delay(to)) / 2.0;
-        self.front_distance(from, to) * super::modes::DETOUR * slow / self.own_pace(c, false)
+        let metres = self.front_distance(from, to) * super::modes::DETOUR * slow;
+        (metres + self.uphill_m(from, to, false)) / self.own_pace(c, false)
     }
 
     /// Per road, the clock minutes people lose there on a day, and its middle.

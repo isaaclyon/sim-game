@@ -41,7 +41,7 @@ pub(super) const WIDE: Size = Size {
 };
 
 /// From 0 at `lo` to 1 at `hi`, with no corner at either end or in its bend.
-fn ease(v: f32, lo: f32, hi: f32) -> f32 {
+pub(super) fn ease(v: f32, lo: f32, hi: f32) -> f32 {
     let t = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
     t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
 }

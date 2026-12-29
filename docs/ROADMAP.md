@@ -18,8 +18,8 @@ and where they're going, and have the camera follow them.
 
 **Sessions:** quick to start for a 15-minute visit, deep enough for a long evening.
 
-**Platform:** desktop only (mouse and keyboard), in the browser first, then Steam. The map is flat
-until much later. **1.0 is the Steam release.**
+**Platform:** desktop only (mouse and keyboard), in the browser first, then Steam. Maps are
+flat or have hills to build on (ADR 0100). **1.0 is the Steam release.**
 
 **First share: a playable toy.** A link friends can open to draw roads and zones and watch a city
 grow. It has no economy and no way to fail.
@@ -648,9 +648,9 @@ The village becomes a town, with councilors as an optional helper for players wh
   roads can have bus lanes ([ADR 0077](adrs/0077-bus-lanes-are-a-main-road.md)). Transfers are not in.
 - **Land that shapes the town.** A river to build beside, dear bridges and a riverside worth
   having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
-  [exploration](explorations/terrain.md)). Six map types are in, from a wide river to a delta
-  ([ADR 0080](adrs/0080-kinds-of-map.md)). Add a coast map. Hills come after the road builder,
-  with slopes that cost money and speed and views worth paying for. Then a river that carries
+  [exploration](explorations/terrain.md)). Seven map types are in, from a wide river to a delta
+  ([ADR 0080](adrs/0080-kinds-of-map.md)). Hills are in, with slopes that
+  cost money and speed and views worth paying for ([ADR 0100](adrs/0100-hills-are-the-same-land-raised.md)). Add a coast map. Then a river that carries
   dirt downstream, followed by lakes. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
   district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
