@@ -225,8 +225,6 @@ fn hills_rise_from_a_level_valley() {
     let [cols, rows] = grid_size(MAP);
     for seed in 0..40 {
         let hills = Land::new(MapKind::Hills, seed, MAP);
-        let river = Land::new(MapKind::River, seed, MAP);
-        assert_eq!(hills.rings, river.rings, "{seed}");
         let at = |i: u32, j: u32| f32::from(hills.heights[(j * cols + i) as usize].max(0)) / 100.0;
         let (mut top, mut steepest, mut level, mut gentle) = (0f32, 0f32, 0, 0);
         for j in 1..rows {
@@ -238,7 +236,11 @@ fn hills_rise_from_a_level_valley() {
                 level += u32::from(h < 1.0);
                 gentle += u32::from(dx.hypot(dy) / LAND_CELL < 0.12);
                 let (x, y) = (i.abs_diff(cols / 2), j.abs_diff(rows / 2));
-                assert!(x.max(y) > 10 || h == 0.0, "{seed}: a hill on the site");
+                let start = at(cols / 2, rows / 2);
+                assert!(
+                    x.max(y) > 10 || (h - start).abs() < 1.0,
+                    "{seed}: a hill on the site"
+                );
             }
         }
         let share = level as f32 / (cols * rows) as f32;

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { initSync, Sim } from '../src/pkg/sim_wasm.js';
+import { initSync, MapSketch, Sim } from '../src/pkg/sim_wasm.js';
 
 initSync({ module: readFileSync(new URL('../src/pkg/sim_wasm_bg.wasm', import.meta.url)) });
 const pinned = readFileSync(
@@ -32,9 +32,20 @@ test('WASM makes the land that a native build pinned for each seed', () => {
       sim.land_heights(),
       sim.beyond_heights(),
       sim.beyond_water(),
+      sim.streams(),
     );
     sim.free();
     return found !== expected;
   });
   assert.deepEqual(wrong, []);
+});
+
+test('making a hilly map takes about a second', () => {
+  const times = [3, 4, 5].map((seed) => {
+    const start = performance.now();
+    MapSketch.of_map(6, seed, 60, 60, false).free();
+    return performance.now() - start;
+  });
+  // Several times what it takes on its own: a check shares the machine with other work.
+  assert.ok(Math.min(...times) < 5000, `${times}`);
 });

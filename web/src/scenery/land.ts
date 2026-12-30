@@ -1,9 +1,12 @@
 // Decorative land around and under the city: ground patches, woods and fields, placed from the
 // map extent alone; it never affects the sim (issue #27).
+
+import { hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import { type Field, fieldIndex, placeFields } from './fields.ts';
 import { fbm } from './noise.ts';
 import type { River } from './river.ts';
+import { Streams } from './streams.ts';
 
 export type Patch = 'grass' | 'grassLight' | 'grassDark' | 'meadow' | 'dirt' | 'woodsFloor';
 
@@ -13,12 +16,21 @@ const CLUMPS = 700;
  * as a whole this far from its end, metres. */
 const END_WOODS = [130, 330, 1500];
 
+/** Woods keep to slopes too steep to plough, from the first grade to the second, and to streams, this
+ * far from them, metres; open ground has the fewer. As shares of the noise that places them. */
+const SLOPES = [0.05, 0.2, 0.17];
+const BESIDE = [16, 60, 0.2];
+const OPEN = 0.045;
+/** How far to each side a slope is measured, metres. */
+const LIE = 60;
+
 export class Land {
   readonly extent: [number, number, number, number];
   readonly fields: Field[];
   readonly inField: (x: number, y: number) => boolean;
   /** The sim's river, or null where there is no water. */
   readonly river: River | null;
+  readonly streams: Streams;
   readonly biome: Biome;
   /** The ends of the road from outside, `tails` in the `land` message. */
   private readonly ends: Float32Array;
@@ -29,9 +41,11 @@ export class Land {
     river: River | null = null,
     biome: Biome = biomeOf(),
     ends: Float32Array = new Float32Array(),
+    streams: Streams = new Streams(),
   ) {
     this.extent = extent;
     this.river = river;
+    this.streams = streams;
     this.biome = biome;
     this.ends = ends;
     this.fields = placeFields(this);
@@ -57,10 +71,33 @@ export class Land {
   }
 
   woods(x: number, y: number): boolean {
-    return (
-      this.waterDistance(x, y) > 14 &&
-      (fbm(x / 330 + 11, y / 330 + 4, 9) > this.biome.woodsThreshold || this.hidesRoad(x, y))
-    );
+    if (this.waterDistance(x, y) <= 14 || this.streams.distance(x, y) < 2) return false;
+    const more = fbm(x / 330 + 11, y / 330 + 4, 9) - this.biome.woodsThreshold;
+    // No lie of the land makes up for more than this.
+    if (more < -SLOPES[2] - BESIDE[2]) return this.hidesRoad(x, y);
+    return more + this.shelter(x, y) > 0 || this.hidesRoad(x, y);
+  }
+
+  /** How much more woods like it here than on open ground, for the slope and the streams nearby. */
+  private shelter(x: number, y: number): number {
+    if (this.biome.desert) return 0;
+    let out = 0;
+    if (hilly()) {
+      const [dx, dy] = [
+        liftAt(x + LIE, y) - liftAt(x - LIE, y),
+        liftAt(x, y + LIE) - liftAt(x, y - LIE),
+      ];
+      const slope = Math.hypot(dx, dy) / (2 * LIE);
+      out += SLOPES[2] * ramp(slope, SLOPES[0], SLOPES[1]) - OPEN;
+    }
+    const gap = this.streams.distance(x, y);
+    // Here and there along it, not one hedge from end to end.
+    if (gap < BESIDE[1])
+      out +=
+        BESIDE[2] *
+        (1 - ramp(gap, BESIDE[0], BESIDE[1])) *
+        ramp(fbm(x / 210 - 4, y / 210 + 6, 31), 0.35, 0.6);
+    return out;
   }
 
   /** Whether the road from outside is lost from sight here: it ends in woods of its own (ADR 0104). */
@@ -89,4 +126,9 @@ export class Land {
     const v = fbm(x / 380 + 3, y / 380 - 2, 3);
     return v < 0.36 ? 'grassDark' : v < 0.56 ? 'grass' : v < 0.68 ? 'grassLight' : 'meadow';
   }
+}
+
+function ramp(v: number, from: number, to: number): number {
+  const t = Math.min(Math.max((v - from) / (to - from), 0), 1);
+  return t * t * (3 - 2 * t);
 }

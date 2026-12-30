@@ -662,7 +662,8 @@ The village becomes a town, with councilors as an optional helper for players wh
   having ([ADR 0074](adrs/0074-the-land-is-a-height-field-with-a-river.md), from the
   [exploration](explorations/terrain.md)). Eleven map types are in, from a wide river to a peninsula
   ([ADR 0080](adrs/0080-kinds-of-map.md)). Hills are in, with slopes that
-  cost money and speed and views worth paying for ([ADR 0100](adrs/0100-hills-are-the-same-land-raised.md)). So are four coasts,
+  cost money and speed and views worth paying for ([ADR 0100](adrs/0100-hills-are-the-same-land-raised.md)), rivers in valleys,
+  streams and standout tops ([ADR 0105](adrs/0105-rivers-keep-to-valleys-tops-stand-out-and-streams-are-for-looks.md)). So are four coasts,
   with beaches people visit on warm days ([ADR 0101](adrs/0101-the-sea-is-deep-water-and-beaches-lie-on-it.md)). Next is a river
   that carries dirt downstream, followed by lakes. A harbour could follow the coasts. Editing the land stays out until those are in.
 - **Councilors (optional).** Each era after the village adds one councilor slot. Draw a

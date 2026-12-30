@@ -9,11 +9,14 @@ use sim::{Config, World};
 const SEEDS: [u64; 4] = [3, 7, 11, 42];
 /// Streets each way the game's map is made for, which makes it 8 km wide.
 const SIZE: u32 = 60;
-const MAPS: [&str; 10] = [
+const MAPS: [&str; 13] = [
     "rolling",
     "coast",
     "alpine",
     "desert",
+    "highlands",
+    "lakes",
+    "wet",
     "mix",
     "low",
     "highest",
@@ -61,6 +64,9 @@ fn source(name: &str, seed: u64) -> Source {
         // The New Town screen's presets, then mixes and extremes.
         "alpine" => custom([35, 0, 60, 90, 70, 85, 12, 70]),
         "desert" => custom([22, 0, 15, 60, 80, 5, 92, 8]),
+        "highlands" => custom([30, 0, 45, 80, 75, 50, 35, 55]),
+        "lakes" => custom([25, 0, 70, 25, 0, 65, 50, 75]),
+        "wet" => custom([70, 0, 0, 60, 0, 50, 50, 60]),
         "mix" => custom([40, 30, 40, 55, 40, 50, 60, 35]),
         "low" => custom([20, 0, 0, 10, 0, 50, 50, 60]),
         "highest" => custom([0, 0, 0, 100, 0, 50, 50, 60]),
@@ -156,13 +162,83 @@ fn measure(land: &Land) -> Facts {
     }
 }
 
+/// All round from 100 m over the first streets, the horizon a third of the way down: what stands out from
+/// there. Returns the picture and how high, in degrees, the land stands over the horizon at most.
+fn panorama(name: &str, land: &Land) -> ((usize, usize, Vec<u8>), f32) {
+    let (w, h) = (1800usize, 240usize);
+    let e = land.edges();
+    let eye = ((e[0] + e[2]) / 2.0, (e[1] + e[3]) / 2.0);
+    let up = land.height_anywhere(eye) + 100.0;
+    let scale = w as f32 / std::f32::consts::TAU;
+    let mut out = vec![0u8; w * h * 3];
+    let mut top = 0f32;
+    for c in 0..w {
+        let turn = c as f32 / scale;
+        let (dx, dy) = (turn.cos(), turn.sin());
+        let mut row = 0;
+        let mut d = 60.0f32;
+        while d < 21_000.0 && row < h {
+            let p = (eye.0 + dx * d, eye.1 + dy * d);
+            let z = land.height_anywhere(p);
+            let slope = ((z - up) / d).atan();
+            if d > 500.0 {
+                top = top.max(((z - up + 100.0) / d).atan().to_degrees());
+            }
+            let to = ((h as f32 * 0.66 + slope * scale) as usize).min(h);
+            if to > row {
+                let fog = 1.0 - (-d / 14_000.0).exp();
+                let rgb = lit(name, land, p);
+                for r in row..to {
+                    let sky = [0.75, 0.84, 0.90];
+                    for i in 0..3 {
+                        let v = rgb[i] + (sky[i] - rgb[i]) * fog;
+                        out[(r * w + c) * 3 + 2 - i] = (v * 255.0).clamp(0.0, 255.0) as u8;
+                    }
+                }
+                row = to;
+            }
+            d += (d * 0.004).max(4.0);
+        }
+        for r in row..h {
+            for (i, v) in [235u8, 214, 180].into_iter().enumerate() {
+                out[(r * w + c) * 3 + i] = v;
+            }
+        }
+    }
+    ((w, h, out), top)
+}
+
 type Rgb = [f32; 3];
+
+/// The colour of a point in the sun, from the upper left.
+fn lit(name: &str, land: &Land, p: (f32, f32)) -> Rgb {
+    let edges = land.edges();
+    let on_map = p.0 >= edges[0] && p.1 >= edges[1] && p.0 <= edges[2] && p.1 <= edges[3];
+    let wet = if on_map {
+        land.in_river(p)
+    } else {
+        land.height_anywhere(p) <= 0.0
+    };
+    if wet {
+        return [0.36, 0.56, 0.70];
+    }
+    let at = |dx: f32, dy: f32| land.height_anywhere((p.0 + dx, p.1 + dy));
+    let (gx, gy) = (
+        (at(8.0, 0.0) - at(-8.0, 0.0)) / 16.0 * 2.2,
+        (at(0.0, 8.0) - at(0.0, -8.0)) / 16.0 * 2.2,
+    );
+    let l = (gx * 0.6 - gy * 0.6 + 0.62) / (1.0 + gx * gx + gy * gy).sqrt();
+    let light = 0.35 + 1.05 * l.max(0.0);
+    tint(name, at(0.0, 0.0), (gx * gx + gy * gy).sqrt() / 2.2).map(|v| v * light)
+}
 
 fn tint(name: &str, h: f32, slope: f32) -> Rgb {
     let mix = |a: Rgb, b: Rgb, t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0));
     let (low, high, rock) = match name {
         "desert" | "mesa-coast" => ([0.86, 0.73, 0.52], [0.80, 0.56, 0.38], [0.62, 0.36, 0.24]),
-        "alpine" | "cliffs" => ([0.55, 0.64, 0.46], [0.66, 0.68, 0.62], [0.50, 0.49, 0.48]),
+        "alpine" | "cliffs" | "highlands" => {
+            ([0.55, 0.64, 0.46], [0.66, 0.68, 0.62], [0.50, 0.49, 0.48])
+        }
         _ => ([0.60, 0.70, 0.45], [0.70, 0.70, 0.52], [0.55, 0.52, 0.46]),
     };
     let mut c = mix(low, high, h / 110.0);
@@ -183,35 +259,34 @@ fn shade(name: &str, land: &Land, part: [f32; 4], px: f32) -> (usize, usize, Vec
         ((part[3] - part[1]) / px) as usize,
     );
     let mut out = Vec::with_capacity(w * hgt * 3);
-    let edges = land.edges();
     for r in 0..hgt {
         for c in 0..w {
             let p = (
                 part[0] + (c as f32 + 0.5) * px,
                 part[1] + (r as f32 + 0.5) * px,
             );
-            let on_map = p.0 >= edges[0] && p.1 >= edges[1] && p.0 <= edges[2] && p.1 <= edges[3];
-            let wet = if on_map {
-                land.in_river(p)
-            } else {
-                land.height_anywhere(p) <= 0.0
-            };
-            let rgb = if wet {
-                [0.36, 0.56, 0.70]
-            } else {
-                let at = |dx: f32, dy: f32| land.height_anywhere((p.0 + dx, p.1 + dy));
-                let (gx, gy) = (
-                    (at(8.0, 0.0) - at(-8.0, 0.0)) / 16.0,
-                    (at(0.0, 8.0) - at(0.0, -8.0)) / 16.0,
-                );
-                let (gx, gy) = (gx * 2.2, gy * 2.2);
-                let l = (gx * 0.6 - gy * 0.6 + 0.62) / (1.0 + gx * gx + gy * gy).sqrt();
-                let light = 0.35 + 1.05 * l.max(0.0);
-                tint(name, at(0.0, 0.0), (gx * gx + gy * gy).sqrt() / 2.2).map(|v| v * light)
-            };
+            let rgb = lit(name, land, p);
             // BMP wants blue first; its rows go up, as the sim's y does.
             out.extend([2, 1, 0].map(|i| (rgb[i] * 255.0).clamp(0.0, 255.0) as u8));
         }
+    }
+    let mut streams = Vec::new();
+    land.write_streams(&mut streams);
+    let mut k = 0;
+    while k < streams.len() {
+        let n = streams[k] as usize;
+        let line: Vec<&[f32]> = streams[k + 1..=k + 3 * n].chunks(3).collect();
+        for two in line.windows(2) {
+            for t in 0..8 {
+                let at = |i: usize| two[0][i] + (two[1][i] - two[0][i]) * t as f32 / 8.0;
+                let (c, r) = ((at(0) - part[0]) / px, (at(1) - part[1]) / px);
+                if c >= 0.0 && r >= 0.0 && (c as usize) < w && (r as usize) < hgt {
+                    let o = (r as usize * w + c as usize) * 3;
+                    out[o..o + 3].copy_from_slice(&[200, 150, 90]);
+                }
+            }
+        }
+        k += 3 * n + 1;
     }
     (w, hgt, out)
 }
@@ -244,10 +319,10 @@ fn bmp(path: &str, (w, h, rgb): (usize, usize, Vec<u8>)) {
     std::fs::write(path, out).expect("write picture");
 }
 
-fn row(name: &str, seed: u64, ms: f64, rough: f64, land: &Land) {
+fn row(name: &str, seed: u64, ms: f64, rough: f64, land: &Land, peak: f32) {
     let f = measure(land);
     println!(
-        "{name},{seed},{ms:.0},{rough:.0},{:.1},{:.1},{:.2},{:.3},{:.2},{:.0},{},{}",
+        "{name},{seed},{ms:.0},{rough:.0},{:.1},{:.1},{:.2},{:.3},{:.2},{:.0},{},{},{peak:.1}",
         f.buildable * 100.0,
         f.gentle * 100.0,
         f.start,
@@ -270,7 +345,7 @@ fn main() {
     let dir = args.first().map_or("/tmp/terrain", String::as_str);
     std::fs::create_dir_all(dir).expect("make folder");
     println!(
-        "map,seed,ms,rough_ms,buildable%,gentle%,start_km2,median_slope,p95_slope,top_m,pits,dry_cells"
+        "map,seed,ms,rough_ms,buildable%,gentle%,start_km2,median_slope,p95_slope,top_m,pits,dry_cells,skyline_deg"
     );
     for name in MAPS {
         if args.len() > 1 && !args[1..].iter().any(|a| a == name) {
@@ -281,8 +356,10 @@ fn main() {
             let (land, ms) = time(|| made(source, false));
 
             let (sketch, rough) = time(|| made(source, true));
-            row(name, seed, ms, rough, &land);
             let e = land.edges();
+            let (around, peak) = panorama(name, &land);
+            bmp(&format!("{dir}/{name}-{seed}-around.bmp"), around);
+            row(name, seed, ms, rough, &land, peak);
             let part = [e[0], e[1], e[2], e[3]];
             bmp(
                 &format!("{dir}/{name}-{seed}.bmp"),

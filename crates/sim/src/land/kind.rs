@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::canvas::Canvas;
-use super::{check, coasts, courses, river};
+use super::{check, coasts, courses, river, valley};
 use crate::block::Rect;
 use crate::rng::{Rng, mix};
 
@@ -22,7 +22,7 @@ pub enum MapKind {
     Confluence = 4,
     /// A river round three sides of the middle, with islands in it.
     RiverBend = 5,
-    /// The first kind of river in a valley, with hills on either side (ADR 0100).
+    /// A river that winds through hills (ADR 0100, 0105).
     Hills = 6,
     /// The sea along one side (ADR 0101).
     Coast = 7,
@@ -62,7 +62,8 @@ pub(super) const TRIES: u32 = 12;
 pub(super) fn heights(kind: MapKind, seed: u64, bounds: Rect, cols: u32, rows: u32) -> Vec<i16> {
     match kind {
         MapKind::Flat => Vec::new(),
-        MapKind::River | MapKind::Hills => river::heights(seed, bounds, cols, rows, &river::PLAIN),
+        MapKind::River => river::heights(seed, bounds, cols, rows, &river::PLAIN),
+        MapKind::Hills => valley::heights(seed, bounds, cols, rows),
         MapKind::WideRiver => river::heights(seed, bounds, cols, rows, &river::WIDE),
         _ => {
             // Only a map much smaller than the game's can fail them all: it keeps the last.

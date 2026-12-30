@@ -58,11 +58,11 @@ export class LandSender {
       const edges = s.land_edges();
       const firstStreet = s.first_street();
       const tails = s.outside_tails();
-      this.post({ type: 'land', river, edges, heights, climate, beyond, firstStreet, tails }, [
-        river.buffer,
-        heights.buffer,
-        beyond.heights.buffer,
-      ]);
+      const streams = s.streams();
+      this.post(
+        { type: 'land', river, edges, heights, climate, beyond, firstStreet, tails, streams },
+        [river.buffer, heights.buffer, beyond.heights.buffer, streams.buffer],
+      );
     }
     const version = s.roads_version();
     if (version === this.roads) return;

@@ -37,6 +37,10 @@ const [over, dark] = [new THREE.Color(), new THREE.Color()];
 /** Slopes from which rock begins to show and is all there is, then those where it darkens. */
 const ROCK: [number, number] = [0.22, 0.34];
 const ROCK_DARK: [number, number] = [0.4, 0.56];
+/** Snow lies on slopes this many times as steep before rock shows through. */
+const CLINGS = 2.1;
+/** How much lighter ground is for the slope it faces the upper left with. */
+const SHADE = 1.3;
 
 /** How deep snow lies at a height, 0 to 1. `far` past the countryside, where mountains stand several
  * times as high, it starts higher. */
@@ -49,19 +53,23 @@ export function snowAt(biome: Biome, height: number, [x, y]: Pt, far = 0): numbe
 }
 
 /** Reddens a desert's tables and lays snow on high ground, over the ground's own `color` at a sim
- * point. */
+ * point. Answers how deep the snow is. */
 export function weather(color: THREE.Color, biome: Biome, height: number, at: Pt, far = 0) {
   const { ground, table } = biome;
   if (table !== null) {
     const ragged = (fbm(at[0] / 420 + 5, at[1] / 420 - 8, 23) - 0.5) * 10;
     color.lerp(over.set(table), 0.5 * smoothstep(height + ragged, 6, 30));
   }
+  // Hills are drier towards their tops, which tells them from valleys when seen from above.
+  else color.lerp(over.set(ground.meadow), 0.45 * smoothstep(height, 25, 150));
   const snow = snowAt(biome, height, at, far);
   if (snow > 0) color.lerp(over.set(ground.snow), snow);
+  return snow;
 }
 
 /** Bares the rock of ground so steep, over what lies on it. */
-export function bare(color: THREE.Color, { ground }: Biome, slope: number) {
+export function bare(color: THREE.Color, { ground }: Biome, steep: number, snow = 0) {
+  const slope = steep / (1 + (CLINGS - 1) * snow);
   if (slope < ROCK[0]) return;
   over.set(ground.cliff).lerp(dark.set(ground.cliffDark), smoothstep(slope, ...ROCK_DARK));
   color.lerp(over, smoothstep(slope, ...ROCK));
@@ -230,11 +238,14 @@ const BARE = `
     landLift(vLandAt + vec2(0.0, landWide)) - landLift(vLandAt - vec2(0.0, landWide))
   ) / (2.0 * landWide);
   float landSteep = length(landRise);
+  float landHeld = landSteep / (1.0 + ${(CLINGS - 1).toFixed(2)} * smoothstep(snowLine, snowLine + 40.0, landLift(vLandAt)));
   diffuseColor.rgb = mix(
     diffuseColor.rgb,
-    mix(rock, rockDark, smoothstep(${ROCK_DARK.join(', ')}, landSteep)),
-    smoothstep(${ROCK.join(', ')}, landSteep)
-  );`;
+    mix(rock, rockDark, smoothstep(${ROCK_DARK.join(', ')}, landHeld)),
+    smoothstep(${ROCK.join(', ')}, landHeld)
+  );
+  // Slopes this gentle hardly change how light falls on them, and from above that is all there is to see.
+  diffuseColor.rgb *= 1.0 + clamp(dot(landRise, vec2(1.0, -1.0)) * ${SHADE.toFixed(1)}, -0.2, 0.13);`;
 const SLOPED = `
   normal = normalize((viewMatrix * vec4(
     -landRise.x * ${RELIEF.toFixed(1)}, 1.0, landRise.y * ${RELIEF.toFixed(1)}, 0.0)).xyz);`;
@@ -251,9 +262,14 @@ export function groundMaterial(hills: Biome | null = null) {
     if (hills) {
       shader.uniforms.rock = { value: new THREE.Color(hills.ground.cliff) };
       shader.uniforms.rockDark = { value: new THREE.Color(hills.ground.cliffDark) };
-      shader.fragmentShader = `uniform vec3 rock, rockDark;\n${shader.fragmentShader}`
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${BARE}`)
-        .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\n${SLOPED}`);
+      shader.uniforms.snowLine = { value: hills.snowLine ?? 1e6 };
+      shader.fragmentShader =
+        `uniform vec3 rock, rockDark;\nuniform float snowLine;\n${shader.fragmentShader}`
+          .replace('#include <color_fragment>', `#include <color_fragment>\n${BARE}`)
+          .replace(
+            '#include <normal_fragment_begin>',
+            `#include <normal_fragment_begin>\n${SLOPED}`,
+          );
     }
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;

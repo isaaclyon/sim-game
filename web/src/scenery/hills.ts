@@ -68,7 +68,8 @@ function plant(
   for (let k = Math.floor(area / (ROOM * size * size) + random()); k > 0; k--) {
     const [x, y, height] = pick();
     const radius = size * (0.7 + random() * 0.6);
-    if (land.clumped(x, y) < 0 || land.waterDistance(x, y) < radius || !land.woods(x, y)) continue;
+    if (land.clumped(x, y) < 0 || land.waterDistance(x, y) < radius) continue;
+    if (land.streams.distance(x, y) < radius * 0.7 || !land.woods(x, y)) continue;
     if (snowAt(land.biome, height, [x, y], land.outside(x, y)) < 0.5)
       groves.push({ x, y, height, radius });
   }
@@ -129,9 +130,9 @@ export function hillsGeometry(
     if (normal.y < 0) normal.negate();
     const slope = Math.hypot(normal.x, normal.z) / normal.y;
     const far = land.outside(mx, my);
-    weather(color, land.biome, (a[1] + b[1] + c[1]) / 3, [mx, my], far);
+    const snow = weather(color, land.biome, (a[1] + b[1] + c[1]) / 3, [mx, my], far);
     // A wide triangle lies less steep than the mountain it stands for.
-    bare(color, land.biome, slope * (1 + Math.max(far, 0) / 9000));
+    bare(color, land.biome, slope * (1 + Math.max(far, 0) / 9000), snow);
     color.multiplyScalar(1 + (hash2(Math.floor(mx), Math.floor(my)) - 0.5) * 0.05);
     mb.tri(a, b, c, color, normal.toArray());
     if (far > wooded || slope > 0.32) return;
