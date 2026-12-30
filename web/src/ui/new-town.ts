@@ -130,8 +130,10 @@ export class NewTown {
   /** Draws the map in hand, once its page of the menu is open. */
   open() {
     if (!this.maker) {
-      const url = new URL('../map-preview.worker.ts', import.meta.url);
-      this.maker = new Worker(url, { type: 'module' });
+      // Vite only builds a worker whose address is written out here.
+      this.maker = new Worker(new URL('../map-preview.worker.ts', import.meta.url), {
+        type: 'module',
+      });
       this.maker.onmessage = (e: MessageEvent<MapPreview>) => this.receive(e.data);
     }
     this.requestPreview();
