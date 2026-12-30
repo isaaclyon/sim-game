@@ -10,6 +10,7 @@ import { WATER } from '../palette.ts';
 import type { FromWorker } from '../protocol.ts';
 import { type BeyondLand, type Climate, TEMPERATE } from '../protocol-land.ts';
 import { hilly, setRelief } from '../relief.ts';
+import { FADE } from '../road-surface.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import { biomeOf, regionOf } from './biome.ts';
 import { setCactusGardens } from './cactus.ts';
@@ -19,7 +20,7 @@ import { samples } from './fields.ts';
 import { hills } from './hills.ts';
 import { Land } from './land.ts';
 import { River } from './river.ts';
-import { riverMeshes, WATER_Y } from './river-bed.ts';
+import { riverMeshes, WATER_Y, wetMaterial } from './river-bed.ts';
 import { Streams } from './streams.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial } from './terrain.ts';
 import {
@@ -49,9 +50,12 @@ export class Scenery {
   private climate: Climate = TEMPERATE;
   private reach = 0;
   private tails: Float32Array = new Float32Array();
+  private edges: ArrayLike<number> = [];
   private wild: Float64Array = new Float64Array();
   private streams = new Streams();
   private brooks?: THREE.Mesh;
+  private mouths?: THREE.Mesh;
+  private culverts?: THREE.Mesh;
   private crags?: Crags;
   private rocks?: THREE.Mesh;
   private fields?: THREE.Mesh;
@@ -97,6 +101,7 @@ export class Scenery {
     this.river = river;
     this.climate = climate;
     this.tails = tails;
+    this.edges = edges;
     this.streams = new Streams(streams);
     setCactusGardens(biomeOf(climate).desert);
     const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
@@ -145,13 +150,20 @@ export class Scenery {
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     // Over the fields' tracks, and ending at the river's shore, which is drawn before.
     this.brooks = flat(new THREE.BufferGeometry(), material, -7.9);
-    this.group.add(this.fields, this.brooks);
+    this.mouths = flat(new THREE.BufferGeometry(), wetMaterial(), -8.5);
+    this.mouths.userData = LEVEL;
+    this.group.add(this.fields, this.brooks, this.mouths);
     this.crags = new Crags(land, this.tails);
     const stone = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.rocks = new THREE.Mesh(new THREE.BufferGeometry(), stone);
     this.rocks.castShadow = this.rocks.receiveShadow = true;
     this.rocks.userData = LEVEL;
-    this.group.add(this.rocks);
+    this.culverts = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshLambertMaterial({ vertexColors: true }),
+    );
+    this.culverts.receiveShadow = true;
+    this.group.add(this.rocks, this.culverts);
     this.wild = wildTrees(land);
     this.trees = forest ?? new Forest(biome);
     this.group.add(this.trees.group);
@@ -205,13 +217,29 @@ export class Scenery {
       this.rocks.visible = rocks.getAttribute('position').count > 0;
       dropArraysOnUpload(rocks);
     }
-    const { land, river } = this;
-    this.brooks.geometry.dispose();
-    this.brooks.geometry = land.streams.geometry(
-      (x, y) => land.outside(x, y) < 0 && !c.zoned(x, y) && !c.inLot(x, y),
-      (x, y) => river?.distance(x, y) ?? Infinity,
+    const { land } = this;
+    const [x0, y0, x1, y1] = Array.from(this.edges);
+    // Where the road from outside has all but faded, there is nothing for a stream to go under.
+    const paved = (x: number, y: number) =>
+      c.paved(x, y) && Math.max(x0 - x, x - x1, y0 - y, y - y1) < (FADE[0] + FADE[1]) / 2;
+    const drawn = land.streams.geometry(
+      (x, y) => land.outside(x, y) < 0 && !paved(x, y) && !c.zoned(x, y) && !c.inLot(x, y),
+      // Past the countryside there are none: they are lost from sight on the way there.
+      (x, y) => Math.min(-land.outside(x, y) / 200, 1),
+      this.river,
       land.biome.ground.grassDark,
     );
+    for (const [mesh, geometry] of [
+      [this.brooks, drawn.water],
+      [this.mouths, drawn.mouths],
+      [this.culverts, drawn.culverts],
+    ] as const) {
+      if (!mesh) continue;
+      mesh.geometry.dispose();
+      mesh.geometry = geometry;
+      mesh.visible = geometry.getAttribute('position').count > 0;
+      dropArraysOnUpload(geometry);
+    }
     this.trees.index(
       [
         ...avenueTrees(c.segments, c),

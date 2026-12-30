@@ -43,6 +43,9 @@ export const WATER = {
   bank: 0xb8ae8c,
 };
 
+/** Where a stream goes into a culvert. */
+export const STONE = { wall: 0xb4ada0, pipe: 0x3f4a4d };
+
 /** Bridges: timber in a village, stone and steel in a town (ADR 0059, 0074). */
 export const BRIDGES = {
   village: { deck: 0x8a7050, beam: 0x6f573c, pier: 0x7d6446, rail: 0x9a7d58, pillar: 0x7d6446 },

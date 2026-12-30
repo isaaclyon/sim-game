@@ -97,9 +97,13 @@ export class River {
 
   /** Blend between river and sea at the nearest stretch of bank, as drawn on the ground. */
   seaAt(x: number, y: number): number {
-    if (!this.past.seas.length) return 0;
+    return this.past.seas.length ? this.shoreAt(x, y)[0] : 0;
+  }
+
+  /** The same, and how much of it is rock there. */
+  shoreAt(x: number, y: number): [number, number] {
     let best = Infinity;
-    let sea = 0;
+    let [sea, rock] = [0, 0];
     for (const bank of this.banks) {
       const weights = this.seaside(bank);
       for (let i = 1; i < bank.length; i++) {
@@ -112,9 +116,10 @@ export class River {
         if (d >= best) continue;
         best = d;
         sea = weights[i - 1] * (1 - t) + weights[i] * t;
+        rock = this.rock(bank[i - 1]) * (1 - t) + this.rock(bank[i]) * t;
       }
     }
-    return sea;
+    return [sea, rock];
   }
 
   /** How much of the sea's shore each point of a bank is: 1 on it, 0 on a river, and between
