@@ -264,6 +264,21 @@ fn main() {
                 name,
                 &made.wide(5000.0),
             );
+            // The same land without soil creep, and with rain on top.
+            let bare = Recipe {
+                creep: 0.0,
+                soften: 0.0,
+                ..recipe
+            };
+            let rained = Recipe {
+                drops: 200_000,
+                ..recipe
+            };
+            for (which, recipe) in [("bare", bare), ("rain", rained)] {
+                let (made, ms) = time(|| raise(&world.land, seed, &recipe, 5));
+                row(name, seed, which, ms, &made.land);
+                save(dir, &format!("{name}-{seed}-{which}"), name, &made.land);
+            }
             let (_, ms) = time(|| raise(&world.land, seed, &recipe, 3));
             println!("# preview of {name} {seed}: {ms:.0} ms");
         }

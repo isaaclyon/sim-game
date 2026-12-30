@@ -11,6 +11,7 @@ mod creep;
 mod floors;
 mod flow;
 mod frame;
+mod rain;
 mod shape;
 
 pub use frame::Frame;
@@ -72,15 +73,15 @@ const PASSES: [Pass; 5] = [
         push: 2.4,
     },
     Pass {
-        past: 3_500.0,
+        past: 6_500.0,
         cell: 64.0,
-        rounds: 24,
+        rounds: 20,
         time: 1.0,
         luck: 0.9,
         push: 2.4,
     },
     Pass {
-        past: 640.0,
+        past: 2_800.0,
         cell: 32.0,
         rounds: 12,
         time: 1.0,
@@ -134,13 +135,15 @@ pub fn raise(water: &Land, seed: u64, recipe: &Recipe, passes: usize) -> Made {
         layers.push(Layer { frame, heights });
         outer = Some((grid, flow));
     }
-    let last = &layers[layers.len() - 1];
-    let mut top = 0f32;
-    for k in 0..map.len() {
-        top = top.max(last.frame.sample(&last.heights, map.at(k)));
+    for layer in &mut layers {
+        for k in 0..layer.frame.len() {
+            layer.heights[k] = squash(
+                recipe.rock.beds(layer.heights[k]),
+                map.past(layer.frame.at(k)),
+            );
+        }
     }
-    // The summit a save allows; squeezing keeps slopes in proportion.
-    let squeeze = (f32::from(SUMMIT) / 100.0 / top.max(1.0)).min(1.0);
+    let last = &layers[layers.len() - 1];
     let middle = map.middle();
     let heights = (0..map.len())
         .map(|k| {
@@ -148,16 +151,13 @@ pub fn raise(water: &Land, seed: u64, recipe: &Recipe, passes: usize) -> Made {
                 return low[k];
             }
             let p = map.at(k);
-            let site = super::river::ease(crate::geometry::dist(p, middle), 240.0, 420.0);
-            let h = last.frame.sample(&last.heights, p) * squeeze * site;
+            let site = super::river::ease(frame::dist(p, middle), 240.0, 420.0);
+            let h = last.frame.sample(&last.heights, p) * site;
             (h * 100.0).round().clamp(0.0, f32::from(SUMMIT)) as i16
         })
         .collect();
     let bounds = [map.x0, map.y0, map.far().0, map.far().1];
     let land = Land::of(bounds, water.cols, water.rows, heights, water.climate);
-    for layer in &mut layers {
-        layer.heights.iter_mut().for_each(|h| *h *= squeeze);
-    }
     let drained = outer.map(|(_, f)| f.area).unwrap_or_default();
     Made {
         land,
@@ -165,6 +165,15 @@ pub fn raise(water: &Land, seed: u64, recipe: &Recipe, passes: usize) -> Made {
         drained,
         water: around,
     }
+}
+
+/// Lowers high land smoothly to below the summit a save allows, so tops keep their shape and water
+/// still runs where it did. `past` the map mountains may stand higher.
+fn squash(h: f32, past: f32) -> f32 {
+    let free = 120.0;
+    let room = f32::from(SUMMIT) / 100.0 - free + past * 0.012;
+    let over = (h - free).max(0.0);
+    h.min(free) + room * over / (room + over)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -285,6 +294,7 @@ fn wear(
     if n + 1 == PASSES.len() {
         // A stream's bed is one cell wide and its banks as steep as they come. Weather softens
         // them, and what that leaves without a way out fills up.
+        rain::fall(&f, &mut h, &wet, recipe.drops, mix(seed, 40));
         creep::creep(&f, &mut h, &wet, recipe.soften);
         flow.route(&f, &h, &hold, &inflow, seed, 0.0);
         flow.fill(&f, &mut h, &hold);
@@ -308,8 +318,9 @@ impl Made {
                 .min(far.0 - p.0)
                 .min(p.1 - f.y0)
                 .min(far.1 - p.1);
+            let margin = self.land.x0 - f.x0;
             if within > 0.0 {
-                let t = super::river::ease(within, 0.0, f.cell * 24.0);
+                let t = super::river::ease(within, 0.0, (f.cell * 60.0).min(margin));
                 out += (f.smooth(&layer.heights, p) - out) * t;
             }
         }
@@ -334,7 +345,7 @@ impl Made {
                     return self.land.heights[first.nearest(p)];
                 }
                 if dry[k] >= f32::from(-EDGE) / FALL {
-                    return (self.height(p) * 100.0).clamp(0.0, f32::from(i16::MAX)) as i16;
+                    return (self.height(p) * 100.0).clamp(0.0, 32_000.0) as i16;
                 }
                 let bed = if dry[k] <= -0.5 * FAR { SEABED } else { BED };
                 (f32::from(EDGE) + dry[k] * FALL).clamp(f32::from(bed), 0.0) as i16

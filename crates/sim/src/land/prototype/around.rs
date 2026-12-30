@@ -237,7 +237,7 @@ fn near(f: &Frame, path: &Path, out: &mut [f32]) {
                 let k = j * f.cols + i;
                 let p = f.at(k);
                 let q = lerp(w[0], w[1], project(w[0], w[1], p));
-                out[k] = out[k].min(crate::geometry::dist(p, q) - path.half);
+                out[k] = out[k].min(super::frame::dist(p, q) - path.half);
             }
         }
     }

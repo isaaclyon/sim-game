@@ -2,8 +2,8 @@
 //! rivers of `flow` make the rest.
 
 use super::super::river::ease;
-use super::frame::{Bent, Frame, noise, rough};
-use crate::geometry::{Point, dist};
+use super::frame::{Bent, Frame, dist, noise, rough};
+use crate::geometry::Point;
 use crate::rng::mix;
 
 /// How hard the rock is, and how steep it stands.
@@ -11,27 +11,50 @@ use crate::rng::mix;
 pub enum Rock {
     /// The same all through, standing at this slope at most.
     Even(f32),
-    /// Level beds: hard ones that stand as cliffs with soft ones between, which make mesas and
-    /// stepped canyons. The share of all wear they let through, and the tops of the hard beds in metres.
-    Beds { soft: f32, tops: [f32; 3] },
+    /// Level beds this thick in metres, a hard one on top of each: rivers cut the land as if it
+    /// were even, letting through this share of all wear, and `beds` then makes mesas of it.
+    Beds { soft: f32, thick: f32 },
 }
 
-/// How thick the hard beds are, metres.
-const BED_DEPTH: f32 = 14.0;
-
 impl Rock {
-    /// How fast rivers cut rock at a height, and the slope it stands at.
-    pub(super) fn at(&self, h: f32) -> (f32, f32) {
+    /// Square metres that must drain through a point before water cuts there: rills would saw a
+    /// mesa's cliff into teeth.
+    pub(super) fn dry(&self) -> f32 {
+        match self {
+            Self::Even(_) => 0.0,
+            Self::Beds { .. } => 30_000.0,
+        }
+    }
+
+    /// How fast rivers cut rock, and the slope it stands at.
+    pub(super) fn wears(&self) -> (f32, f32) {
         match *self {
             Self::Even(steepest) => (1.0, steepest),
-            Self::Beds { soft, tops } => {
-                if tops.iter().any(|&t| h > t - BED_DEPTH && h <= t + 1.0) {
-                    (soft * 0.12, 2.4)
-                } else {
-                    (soft, 0.24)
-                }
-            }
+            Self::Beds { soft, .. } => (soft, 0.3),
         }
+    }
+
+    /// The height worn land really has: level beds stand out as cliffs with scree below and a
+    /// bench on top. Never turns a slope round, so water still runs where it did.
+    pub(super) fn beds(&self, h: f32) -> f32 {
+        // Up to this share of a bed, how high the land is as a share of it.
+        const CUT: [(f32, f32); 5] = [
+            (0.0, 0.0),
+            (0.35, 0.08),
+            (0.72, 0.40),
+            (0.87, 0.95),
+            (1.0, 1.0),
+        ];
+        let Self::Beds { thick, .. } = *self else {
+            return h;
+        };
+        let n = (h.max(0.0) / thick).floor();
+        let part = h.max(0.0) / thick - n;
+        let k = (1..CUT.len())
+            .find(|&k| part <= CUT[k].0)
+            .unwrap_or(CUT.len() - 1);
+        let (a, b) = (CUT[k - 1], CUT[k]);
+        thick * (n + a.1 + (b.1 - a.1) * (part - a.0) / (b.0 - a.0))
     }
 }
 
@@ -70,7 +93,7 @@ pub(super) const SITE: (f32, f32) = (260.0, 1000.0);
 impl Recipe {
     pub const ROLLING: Self = Self {
         name: "rolling",
-        peak: 80.0,
+        peak: 100.0,
         range: 2600.0,
         cover: (0.22, 0.75),
         lowland: 0.14,
@@ -79,7 +102,7 @@ impl Recipe {
         rock: Rock::Even(0.45),
         valley: (90.0, 700.0),
         floor: 0.06,
-        beyond: 1.2,
+        beyond: 2.6,
         plateau: false,
         drops: 0,
     };
@@ -94,9 +117,9 @@ impl Recipe {
         rock: Rock::Even(0.75),
         valley: (90.0, 800.0),
         floor: 0.10,
-        beyond: 2.2,
+        beyond: 1.2,
         plateau: false,
-        drops: 0,
+        drops: 200_000,
     };
     pub const DESERT: Self = Self {
         name: "desert",
@@ -107,27 +130,27 @@ impl Recipe {
         creep: 120.0,
         soften: 40.0,
         rock: Rock::Beds {
-            soft: 0.05,
-            tops: [38.0, 74.0, 110.0],
+            soft: 0.012,
+            thick: 36.0,
         },
         valley: (60.0, 420.0),
         floor: 0.06,
-        beyond: 0.4,
+        beyond: 1.0,
         plateau: true,
         drops: 0,
     };
     pub const COAST: Self = Self {
         name: "coast",
-        peak: 110.0,
+        peak: 95.0,
         range: 2600.0,
         cover: (0.28, 0.70),
         lowland: 0.08,
-        creep: 4000.0,
-        soften: 350.0,
+        creep: 5000.0,
+        soften: 420.0,
         rock: Rock::Even(0.6),
         valley: (40.0, 520.0),
         floor: 0.05,
-        beyond: 1.2,
+        beyond: 2.2,
         plateau: false,
         drops: 0,
     };

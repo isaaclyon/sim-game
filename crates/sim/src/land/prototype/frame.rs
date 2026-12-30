@@ -79,6 +79,14 @@ impl Frame {
         low + (high - low) * t
     }
 
+    /// Metres from the grid to a point outside it; 0 inside.
+    pub fn past(&self, p: Point) -> f32 {
+        let far = self.far();
+        let dx = (self.x0 - p.0).max(p.0 - far.0).max(0.0);
+        let dy = (self.y0 - p.1).max(p.1 - far.1).max(0.0);
+        (dx * dx + dy * dy).sqrt()
+    }
+
     /// As `sample`, but evened out, so that the corners of a coarse grid's cells do not show.
     pub fn smooth(&self, v: &[f32], p: Point) -> f32 {
         let cell = |v: f32, origin: f32, n: usize| {
@@ -103,6 +111,12 @@ impl Frame {
         }
         out
     }
+}
+
+/// Metres between two points. `geometry::dist` takes `hypot`, which builds round differently.
+pub(super) fn dist(a: Point, b: Point) -> f32 {
+    let (x, y) = (a.0 - b.0, a.1 - b.1);
+    (x * x + y * y).sqrt()
 }
 
 /// A grid whose points are pushed about, so that what follows its lines still bends: water on a

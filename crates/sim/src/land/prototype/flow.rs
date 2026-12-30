@@ -180,6 +180,7 @@ impl Flow {
         time: f32,
         rock: &Rock,
     ) {
+        let (soft, steepest) = rock.wears();
         for &k in &self.order {
             let k = k as usize;
             if hold[k] != Hold::Free {
@@ -188,8 +189,7 @@ impl Flow {
             let run = self.run(f, k);
             let below = h[self.to[k] as usize];
             let raised = h[k] + uplift[k] * time;
-            let (soft, steepest) = rock.at(raised);
-            let cut = soft * time * self.area[k].sqrt() / run;
+            let cut = soft * time * (self.area[k] - rock.dry()).max(0.0).sqrt() / run;
             let worn = (raised + cut * below) / (1.0 + cut);
             h[k] = worn.clamp(below + TRICKLE * run, below + steepest * run);
         }
