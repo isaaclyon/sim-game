@@ -7,7 +7,7 @@ import { grids, type Height } from './relief-beyond.ts';
 /** The land climbs back down to the plain over this many metres past what is known of it. */
 const FADE = 2000;
 /** Slopes are lit as if this much steeper, so gentle hills still read as hills. */
-const RELIEF = 3.5;
+export const RELIEF = 3.5;
 
 interface Grid {
   x0: number;
@@ -22,7 +22,6 @@ let field: Grid | null = null;
 let heights: Float32Array = new Float32Array();
 let top = 0;
 let wild: Height = () => 0;
-let wilds = false;
 
 export const reliefUniforms = {
   landMap: { value: flatMap() },
@@ -55,7 +54,6 @@ export function setRelief(
   heights = new Float32Array();
   const past = beyond?.frames.length ? grids(beyond) : null;
   wild = past ?? (() => 0);
-  wilds = past !== null;
   field = null;
   top = 0;
   if (!cm.length) {
@@ -116,8 +114,6 @@ function sample(g: Grid, h: Float32Array, x: number, y: number): number {
  * built with its height in it. */
 export const wildLift: Height = (x, y) => wild(x, y);
 
-/** Whether the sim made the land past the map, so that nothing there is invented. */
-export const hasBeyond = () => wilds;
 export const hilly = () => field !== null;
 /** Metres to the highest top. */
 export const summit = () => top;

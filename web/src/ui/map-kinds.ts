@@ -176,8 +176,14 @@ function hillShade(
   /** How steeply the ground faces the light, away from it below 0. */
   const facing = (x: number, y: number) =>
     (height(x + reach, y - reach) - height(x - reach, y + reach)) / (4 * reach * Math.SQRT1_2);
+  const wide = size * METRES;
+  /** Over three squares, or a picture this coarse would show a cliff here and none beside it. */
   const slopeAt = (x: number, y: number) =>
-    Math.hypot(height(x + 16, y) - height(x - 16, y), height(x, y + 16) - height(x, y - 16)) / 32;
+    Math.hypot(
+      height(x + wide, y) - height(x - wide, y),
+      height(x, y + wide) - height(x, y - wide),
+    ) /
+    (2 * wide);
   const layers = [
     ...[30, 60, 90, 120].map((from) => ({
       on: (x: number, y: number) => height(x, y) > from,
@@ -191,6 +197,11 @@ function hillShade(
           },
         ]
       : []),
+    // Under the light and shade, so that rock reads as faces rather than dots.
+    ...[0.2, 0.3].map((from) => ({
+      on: (x: number, y: number) => slopeAt(x, y) >= from,
+      paint: `fill="${cliffHex}" stroke="${cliffHex}" opacity="0.42"`,
+    })),
     ...[0.03, 0.07, 0.13, 0.2].map((from) => ({
       on: (x: number, y: number) => facing(x, y) > from,
       paint: 'fill="#1d2b22" stroke="#1d2b22" opacity="0.13"',
@@ -199,10 +210,6 @@ function hillShade(
       on: (x: number, y: number) => facing(x, y) < -from,
       paint: 'fill="#fff8d8" stroke="#fff8d8" opacity="0.12"',
     })),
-    {
-      on: (x: number, y: number) => height(x, y) > 0 && slopeAt(x, y) >= 0.34,
-      paint: `fill="${cliffHex}" stroke="${cliffHex}" opacity="0.78"`,
-    },
   ];
   return layers
     .map(({ on, paint }) => {

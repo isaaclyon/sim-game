@@ -15,6 +15,7 @@ import { CactusLayer } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
 import type { Land } from './land.ts';
 import { hash2, rng } from './noise.ts';
+import { snowAt } from './terrain.ts';
 
 export type Kind = 'round' | 'conifer' | 'street';
 
@@ -38,13 +39,16 @@ export function wildTrees(land: Land): Float64Array {
     Math.hypot(liftAt(x + 8, y) - liftAt(x - 8, y), liftAt(x, y + 8) - liftAt(x, y - 8)) / 16 >=
       0.32;
   const add = (x: number, y: number, scale: number) => {
-    if (land.waterDistance(x, y) > 4 && !steep(x, y) && !land.inField(x, y)) out.push(x, y, scale);
+    if (land.waterDistance(x, y) <= 4 || steep(x, y) || land.inField(x, y)) return;
+    // Nothing grows on the snow.
+    if (hasHills && snowAt(land.biome, liftAt(x, y), [x, y]) > 0.6) return;
+    out.push(x, y, scale);
   };
   const { coniferShare, scatterChance } = land.biome;
   for (let y = y0; y < y1; y += 16)
     for (let x = x0; x < x1; x += 16) {
       const [px, py] = [x + (r() - 0.5) * 13, y + (r() - 0.5) * 13];
-      if (land.woods(px, py)) {
+      if (land.woods(px, py) && land.clumped(px, py) < 0) {
         const sign = r() < coniferShare ? -1 : 1;
         add(px, py, sign * (0.8 + r() * 0.5));
       }

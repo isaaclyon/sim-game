@@ -17,7 +17,7 @@ import { hills } from './hills.ts';
 import { Land } from './land.ts';
 import { River } from './river.ts';
 import { riverMeshes } from './river-bed.ts';
-import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
+import { fieldsGeometry, groundGeometry, groundMaterial } from './terrain.ts';
 import {
   avenueTrees,
   Forest,
@@ -58,7 +58,7 @@ export class Scenery {
 
   /**
    * Lays out the land once, over `[x0, y0, x1, y1]` in sim metres, with hills for `reach`
-   * metres beyond. A flat map's river and lake are placed from the extent alone.
+   * metres beyond.
    */
   setExtent(extent: [number, number, number, number], reach: number) {
     this.rebuild(extent, reach);
@@ -105,11 +105,10 @@ export class Scenery {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
     // Flat layers share the ground plane: no depth writes, drawn in this order before
     // anything else, so roads and the zone overlay cover them.
-    const ground = groundMaterial(hilly());
+    const ground = groundMaterial(hilly() ? biome : null);
     if (hilly()) lift(ground, true);
     this.group.add(flat(groundGeometry(land, hilly() ? 28 : GROUND_CELL), ground, -10));
     if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly()));
-    else this.group.add(flat(waterGeometry(land, reach), material, -9));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;

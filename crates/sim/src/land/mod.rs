@@ -41,6 +41,7 @@ use crate::block::Rect;
 use crate::geometry::{Point, Shape};
 use crate::poly::{self, Ring};
 use beyond::Beyond;
+use terrain::Frame;
 
 /// Side of one height cell, metres.
 pub const LAND_CELL: f32 = 16.0;
@@ -79,6 +80,8 @@ pub struct Land {
     climate: Climate,
     /// What it was made from, which is all a save holds of it.
     source: Option<Source>,
+    /// The grid the map was made on, flat ones included.
+    around: Option<Frame>,
     /// The land past the map: made with a hilly map, and for others when first asked for.
     beyond: OnceLock<Arc<Beyond>>,
 }

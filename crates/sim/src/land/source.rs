@@ -69,18 +69,22 @@ impl Land {
         };
         let beyond = OnceLock::new();
         let recipe = source.recipe();
-        if !heights.is_empty() && !recipe.level {
-            let map = map_frame(bounds[0], bounds[1], cols, rows);
+        let map = map_frame(bounds[0], bounds[1], cols, rows);
+        if !recipe.level {
             let made = terrain::raise(map, &mut heights, source.seed(), &recipe, rough);
             let _ = beyond.set(Arc::new(made));
         }
         let land = if heights.is_empty() {
             Self {
+                around: Some(map),
                 climate: climate.clamped(),
                 ..Self::default()
             }
         } else {
-            Self::of(bounds, cols, rows, heights, climate)
+            Self {
+                around: Some(map),
+                ..Self::of(bounds, cols, rows, heights, climate)
+            }
         };
         Self {
             source: Some(source),
@@ -89,12 +93,12 @@ impl Land {
         }
     }
 
-    /// The land past the map; none round a flat one, whose plain has no edge.
+    /// The land past the map; none if no source made it, as under the streets tests start with.
     fn beyond(&self) -> Option<&Beyond> {
-        let source = self.source.filter(|_| !self.is_flat())?;
+        let (source, map) = self.source.zip(self.around)?;
         let made = self.beyond.get_or_init(|| {
-            let map = map_frame(self.x0, self.y0, self.cols, self.rows);
             let mut heights = self.heights.clone();
+            heights.resize(map.len(), 0);
             let recipe = source.recipe();
             Arc::new(terrain::raise(
                 map,
@@ -110,12 +114,12 @@ impl Land {
     /// Metres above the plain at any point, on the map or past it, water counted as the plain.
     pub fn height_anywhere(&self, p: Point) -> f32 {
         match self.beyond() {
-            Some(beyond) if self.off_map(p) => beyond.height(p),
+            Some(beyond) if !self.around.is_some_and(|map| map.holds(p)) => beyond.height(p),
             _ => self.height(p),
         }
     }
 
-    /// The land past the map for the page; see `Beyond::write_frames`. Empty for a flat map.
+    /// The land past the map for the page; see `Beyond::write_frames`. Empty if there is none.
     pub fn write_beyond_frames(&self, out: &mut Vec<f32>) {
         out.clear();
         self.beyond().inspect(|b| b.write_frames(out));

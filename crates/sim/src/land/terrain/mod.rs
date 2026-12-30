@@ -81,6 +81,10 @@ pub(super) fn raise(
             );
         }
     }
+    if recipe.rock.beds > 0.0 {
+        let Layer { frame, heights } = &mut layers[passes.len() - 1];
+        creep::weather(frame, heights, recipe.rock.beds);
+    }
     if !recipe.level {
         let last = &layers[layers.len() - 1];
         let middle = map.middle();

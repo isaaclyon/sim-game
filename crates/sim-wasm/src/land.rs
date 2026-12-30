@@ -109,7 +109,7 @@ impl Sim {
     }
 
     /// The land past the map (ADR 0103): `[x0, y0, cell, cols, rows]` per grid, the widest first.
-    /// The finest that holds a point has its height. Empty on a flat map.
+    /// The finest that holds a point has its height. Empty if no map made it.
     pub fn beyond_frames(&self) -> Vec<f32> {
         let mut out = Vec::new();
         self.world.land.write_beyond_frames(&mut out);

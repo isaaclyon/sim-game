@@ -83,6 +83,22 @@ fn across(f: &Frame, h: &mut [f32], held: &[bool], (loose, r): (&[f32], f32), c:
     }
 }
 
+/// Rounds off the brinks of beds of rock, `much` of the way: a cliff a single cell wide would run
+/// across the grid in steps.
+pub(super) fn weather(f: &Frame, h: &mut [f32], much: f32) {
+    let mut before = vec![0.0; h.len()];
+    for (step, count) in [(1, f.cols), (f.cols, f.rows)] {
+        before.copy_from_slice(h);
+        for k in 0..h.len() {
+            let at = k / step % count;
+            if at > 0 && at + 1 < count {
+                let even = 0.25 * (before[k - step] + before[k + step]) + 0.5 * before[k];
+                h[k] += (even - before[k]) * much;
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
