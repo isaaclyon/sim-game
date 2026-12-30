@@ -83,6 +83,54 @@ fn across(f: &Frame, h: &mut [f32], held: &[bool], (loose, r): (&[f32], f32), c:
     }
 }
 
+/// Eases slopes that come near `limit` towards what the land is like some way round them. Cutting them to
+/// size would leave a pyramid with its edges along the grid, and letting them slide until they fit
+/// leaves steps.
+pub(super) fn slump(f: &Frame, h: &mut [f32], held: &[bool], limit: f32) {
+    /// How far round, metres, and from which share of the limit.
+    const ROUND: f32 = 150.0;
+    const FROM: f32 = 0.5;
+    let (c, n) = (f.cols, h.len());
+    let reach = (ROUND / f.cell) as usize;
+    let mut much = vec![0.0f32; n];
+    for _ in 0..2 {
+        for (k, much) in much.iter_mut().enumerate() {
+            let (i, j) = (k % c, k / c);
+            let x = h[if i + 1 < c { k + 1 } else { k }] - h[if i > 0 { k - 1 } else { k }];
+            let y = h[if j + 1 < f.rows { k + c } else { k }] - h[if j > 0 { k - c } else { k }];
+            let fall = (x * x + y * y).sqrt() / (2.0 * f.cell * limit);
+            *much = ((fall - FROM) * 2.0).clamp(0.0, 1.0);
+        }
+        even(f, &mut much, reach);
+        let mut round = h.to_vec();
+        even(f, &mut round, reach);
+        for k in (0..n).filter(|&k| !held[k]) {
+            h[k] += (round[k] - h[k]) * (1.6 * much[k]).min(1.0);
+        }
+    }
+}
+
+/// Evens values out over `reach` points each way, twice, so that no square shows.
+fn even(f: &Frame, v: &mut [f32], reach: usize) {
+    let mut line = Vec::new();
+    for _ in 0..2 {
+        for (step, count, lines, next) in [(1, f.cols, f.rows, f.cols), (f.cols, f.rows, f.cols, 1)] {
+            for l in 0..lines {
+                let start = l * next;
+                line.clear();
+                line.extend((0..count).map(|i| v[start + i * step]));
+                let at = |i: isize| line[i.clamp(0, count as isize - 1) as usize];
+                let r = reach as isize;
+                let mut sum: f32 = (-r..=r).map(at).sum();
+                for i in 0..count {
+                    v[start + i * step] = sum / (2 * reach + 1) as f32;
+                    sum += at(i as isize + r + 1) - at(i as isize - r);
+                }
+            }
+        }
+    }
+}
+
 /// Rounds off the brinks of beds of rock, `much` of the way: a cliff a single cell wide would run
 /// across the grid in steps.
 pub(super) fn weather(f: &Frame, h: &mut [f32], much: f32) {

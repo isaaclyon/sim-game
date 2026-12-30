@@ -3,7 +3,7 @@
 
 use super::canvas::{Canvas, Pull, dist, smooth};
 use super::climate::MapSettings;
-use super::{BRINK, EDGE, LAND_CELL, check, coasts, courses, river};
+use super::{BRINK, EDGE, LAND_CELL, check, coasts, courses, valley};
 use crate::block::Rect;
 use crate::geometry::Point;
 use crate::rng::{Rng, mix};
@@ -38,7 +38,7 @@ fn carve_water(s: MapSettings, seed: u64, bounds: Rect, cols: u32, rows: u32) ->
         let stream = 0x6375_7374_6f6d + (u64::from(k) << 40);
         let mut rng = Rng::new(mix(seed, stream));
         let loose = 1.0 - k as f32 / (tries - 1) as f32;
-        let (out, whole) = attempt_water(s, &mut rng, loose, bounds, cols, rows);
+        let (out, whole) = attempt_water(s, seed, &mut rng, loose, bounds, cols, rows);
         if k + 1 == tries || (whole && site_dry(&out, cols as usize, rows as usize)) {
             return out;
         }
@@ -49,6 +49,7 @@ fn carve_water(s: MapSettings, seed: u64, bounds: Rect, cols: u32, rows: u32) ->
 /// The heights, and whether the coast, if there is one, is what `check` asks of any map.
 fn attempt_water(
     s: MapSettings,
+    seed: u64,
     rng: &mut Rng,
     loose: f32,
     bounds: Rect,
@@ -78,13 +79,7 @@ fn attempt_water(
         // 2. Landlocked rivers scaled by water %.
         if s.water < 32 {
             // Single meandering river.
-            let mut out = river::heights(
-                mix(rng.next_u64(), 0x7269_7665),
-                bounds,
-                cols,
-                rows,
-                &river::PLAIN,
-            );
+            let mut out = valley::heights(seed, bounds, cols, rows);
             // If lakes are also requested, merge them into a canvas below.
             if s.lakes == 0 {
                 return (out, whole);

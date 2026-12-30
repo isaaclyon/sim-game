@@ -4,7 +4,7 @@
 use super::LAND_CELL;
 use super::canvas::dist;
 use super::river::ease;
-use super::terrain::{Frame, Path, Sea};
+use super::terrain::{Frame, Path, Sea, Stream};
 use crate::geometry::{Point, lerp, project};
 
 /// Heights over the map and some way round it.
@@ -20,6 +20,8 @@ pub(crate) struct Beyond {
     layers: Vec<Layer>,
     rivers: Vec<Path>,
     seas: Vec<Sea>,
+    /// On the map and past it.
+    streams: Vec<Stream>,
 }
 
 /// Cells over which a layer comes down to the one round it.
@@ -32,6 +34,7 @@ impl Beyond {
         made: Vec<(Frame, Vec<f32>)>,
         rivers: Vec<Path>,
         seas: Vec<Sea>,
+        streams: Vec<Stream>,
     ) -> Self {
         let mut done: Vec<(Frame, Vec<f32>)> = Vec::new();
         for (f, mut heights) in made {
@@ -64,6 +67,7 @@ impl Beyond {
             layers,
             rivers,
             seas,
+            streams,
         }
     }
 
@@ -99,6 +103,14 @@ impl Beyond {
     pub fn write_heights(&self, out: &mut Vec<i16>) {
         for layer in &self.layers {
             out.extend(&layer.heights);
+        }
+    }
+
+    /// `[n, x0, y0, half0, …]` per stream from its source down: points, and half its width at each.
+    pub fn write_streams(&self, out: &mut Vec<f32>) {
+        for stream in &self.streams {
+            out.push(stream.line.len() as f32);
+            out.extend(stream.line.iter().flat_map(|&(p, half)| [p.0, p.1, half]));
         }
     }
 

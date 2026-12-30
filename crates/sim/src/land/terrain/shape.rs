@@ -6,6 +6,7 @@ use super::super::climate::MapSettings;
 use super::super::kind::MapKind;
 use super::super::river::ease;
 use super::frame::{Bent, Frame, noise, rough};
+use super::peaks::{self, Peak};
 use crate::geometry::Point;
 use crate::rng::mix;
 
@@ -63,8 +64,7 @@ impl Rock {
 pub(crate) struct Recipe {
     /// Metres to about the highest top on the map.
     pub(super) peak: f32,
-    /// Metres between ranges of hills, and where the noise that places them starts and is full.
-    range: f32,
+    /// Where the noise that places ranges of hills starts and is full.
     cover: (f32, f32),
     /// What rises between them, as a share.
     lowland: f32,
@@ -83,10 +83,27 @@ pub(crate) struct Recipe {
     pub(super) floor: f32,
     /// Drops of rain that finish the surface.
     pub(super) drops: u32,
+    /// How much faster than hills the tops that stand out rise, on the map, and how far their feet
+    /// reach, metres.
+    pub(super) tops: [f32; 4],
+    pub(super) foot: f32,
+    /// The same past the map.
+    pub(super) skyline: [f32; 3],
     /// How much higher mountains past the map stand than its own.
-    skyline: f32,
+    beyond: f32,
+    /// Square metres that must drain through a point before a stream shows.
+    pub(super) spring: f32,
     /// The map itself stays level, and hills start some way past it.
     pub(in crate::land) level: bool,
+}
+
+/// Metres between ranges of hills.
+const RANGE: f32 = 3300.0;
+
+/// Where hills rise, 0 to 1, whatever the settings: rivers are laid through its low ground (`valley.rs`).
+/// `seed` is what `raise` makes of the map's.
+pub(in crate::land) fn ranges(seed: u64, p: Point) -> f32 {
+    rough(mix(seed, 2), p, RANGE)
 }
 
 /// The first streets' ground is level this far from the middle, and the land is itself again from
@@ -114,17 +131,34 @@ impl Recipe {
             MapKind::Hills | MapKind::HillyCoast => 0.55,
             _ => 0.0,
         };
-        Self::new(relief, 0.0, 0.0, kind == MapKind::HillyCoast)
+        let made = Self::new(relief, 0.0, 0.0, 0.6, kind == MapKind::HillyCoast);
+        made.dry_if(kind == MapKind::Flat)
     }
 
     pub fn of_settings(s: &MapSettings) -> Self {
         let share = |v: u8| f32::from(v) / 100.0;
         let dry = ramp(share(s.lushness), 0.40, 0.15) * ramp(share(s.warmth), 0.45, 0.75);
-        Self::new(share(s.relief), share(s.cliffs), dry, s.shoreline > 0)
+        Self::new(
+            share(s.relief),
+            share(s.cliffs),
+            dry,
+            share(s.lushness),
+            s.shoreline > 0,
+        )
+        .dry_if(s.water == 0 && s.shoreline == 0 && s.lakes == 0)
     }
 
-    /// Hills `relief` high, more or less `cliffs`, 0 to 1. On `dry` land those are mesas.
-    fn new(relief: f32, cliffs: f32, dry: f32, sea: bool) -> Self {
+    /// A flat map without water promises that nothing is in the way: it has no streams.
+    fn dry_if(mut self, no_water: bool) -> Self {
+        if self.level && no_water {
+            self.spring = f32::INFINITY;
+        }
+        self
+    }
+
+    /// Hills `relief` high, more or less `cliffs`, 0 to 1. On `dry` land those are mesas, and
+    /// the less `lush` it is, the fewer its streams.
+    fn new(relief: f32, cliffs: f32, dry: f32, lush: f32, sea: bool) -> Self {
         let high = relief.max(0.45 * cliffs);
         let level = high <= 0.0;
         let beds = dry * ramp(cliffs, 0.1, 0.6);
@@ -140,14 +174,13 @@ impl Recipe {
         let peak = if level {
             60.0
         } else {
-            (18.0 + 115.0 * high + 75.0 * high * crag + 50.0 * high * beds).min(420.0 * high)
+            (18.0 + 150.0 * high + 40.0 * high * crag + 15.0 * high * beds).min(420.0 * high)
         };
         Self {
             peak,
-            range: of(2900.0, 4200.0, 2300.0),
             cover: (of(0.24, 0.32, 0.42), of(0.76, 0.62, 0.54)),
             lowland: of(0.16, 0.05, 0.0),
-            creep: per(7000.0, 3000.0, 120.0),
+            creep: per(9000.0, 3000.0, 120.0),
             soften: per(450.0, 220.0, 40.0),
             rock: Rock {
                 beds,
@@ -160,13 +193,17 @@ impl Recipe {
             ),
             floor: of(0.06, 0.10, 0.06),
             drops: (200_000.0 * crag) as u32,
-            skyline: of(1000.0, 700.0, 700.0) / peak,
+            tops: [1.0, 0.6, crag, 0.7 * crag].map(|t| t * of(1.9, 1.6, 0.6)),
+            foot: of(1900.0, 1500.0, 1300.0),
+            skyline: [1.0, 0.8, 0.65].map(|t| t * of(700.0, 700.0, 400.0) / peak),
+            beyond: of(1000.0, 700.0, 700.0) / peak,
+            spring: 1.3e6 * 0.36 / (lush * lush).max(0.0036),
             level,
         }
     }
 
     /// How much of its rise the land has at a point, `away` metres from water.
-    fn rise(&self, seed: u64, map: &Frame, p: Point, away: f32) -> f32 {
+    fn rise(&self, seed: u64, map: &Frame, peaks: &[Peak], p: Point, away: f32) -> f32 {
         // Neither the valley floor nor the town's ground ends in a smooth line.
         let ragged = rough(mix(seed, 1), p, 900.0);
         let past = map.past(p);
@@ -177,24 +214,31 @@ impl Recipe {
             let site = dist(p, map.middle()) * (0.75 + 0.5 * ragged);
             ease(site, SITE.0, SITE.1)
         };
-        let room = ease(shore, self.valley.0, self.valley.1) * open;
-        let ranges = ease(
-            rough(mix(seed, 2), p, self.range),
-            self.cover.0,
-            self.cover.1,
-        );
+        let high = ranges(seed, p);
+        // Between ranges a valley is broad, and where it cuts through one, narrow.
+        let wide = self.valley.1 * (1.75 - 1.5 * high);
+        let room = ease(shore, self.valley.0, wide.max(self.valley.0 + 150.0)) * open;
+        let ranges = ease(high, self.cover.0, self.cover.1);
         let some = self.lowland + (1.0 - self.lowland) * ranges;
         // Mountains stand on the skyline, some near and some far, with gaps between them.
         let far = ease(noise(mix(seed, 4), p, 7500.0), 0.34, 0.72);
         let near = 2500.0 + 5000.0 * noise(mix(seed, 5), p, 6000.0);
-        let more = self.skyline * far * (0.12 + 0.88 * ranges) * ease(past, near, near + 8000.0);
-        room * (some * (0.55 + 0.9 * noise(mix(seed, 3), p, self.range * 0.4)) + more)
+        let more = self.beyond * far * (0.12 + 0.88 * ranges) * ease(past, near, near + 8000.0);
+        let top = peaks::rise(seed, peaks, p);
+        room * (some * (0.55 + 0.9 * noise(mix(seed, 3), p, RANGE * 0.45)) + more + top)
     }
 
     /// `rise` for every point of `f`, whose distances from water are `away`.
-    pub(super) fn uplift(&self, seed: u64, map: &Frame, f: &Bent, away: &[f32]) -> Vec<f32> {
+    pub(super) fn uplift(
+        &self,
+        seed: u64,
+        map: &Frame,
+        peaks: &[Peak],
+        f: &Bent,
+        away: &[f32],
+    ) -> Vec<f32> {
         (0..away.len())
-            .map(|k| self.rise(seed, map, f.at(k), away[k]))
+            .map(|k| self.rise(seed, map, peaks, f.at(k), away[k]))
             .collect()
     }
 
@@ -203,7 +247,7 @@ impl Recipe {
         (0..f.frame.len())
             .map(|k| {
                 let n = rough(mix(seed, 6), f.at(k), 2400.0);
-                0.25 + 3.2 * n * n * n * 2.0
+                0.35 + 4.8 * n * n * n
             })
             .collect()
     }

@@ -171,6 +171,13 @@ impl Land {
         self.beyond().inspect(|b| b.write_water(out));
     }
 
+    /// The streams on the map and past it (ADR 0105), which are only for looks; see
+    /// `Beyond::write_streams`.
+    pub fn write_streams(&self, out: &mut Vec<f32>) {
+        out.clear();
+        self.beyond().inspect(|b| b.write_streams(out));
+    }
+
     pub(crate) fn saved(&self) -> SavedLand {
         SavedLand {
             source: self.source,

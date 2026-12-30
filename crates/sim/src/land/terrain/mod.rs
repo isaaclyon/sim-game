@@ -8,15 +8,19 @@ mod floors;
 mod flow;
 mod frame;
 mod passes;
+mod peaks;
 mod rain;
 mod shape;
+mod streams;
 
 pub(crate) use around::{Path, Sea};
 pub(crate) use frame::Frame;
-pub(super) use shape::Recipe;
+pub(super) use shape::{Recipe, ranges};
+pub(crate) use streams::Stream;
 
 use super::beyond::Beyond;
 use super::canvas::dist;
+use super::river::ease;
 use super::slopes::SUMMIT;
 use super::{EDGE, FALL};
 use crate::rng::mix;
@@ -24,10 +28,22 @@ use around::{Around, FAR};
 use flow::{Flow, Hold};
 use frame::Bent;
 use passes::{PASSES, Pass, ROUGH};
+use peaks::Peak;
 
 /// The first streets' ground is quite level this far from the middle, and as the land is there from
 /// the second, metres.
-const SITE: (f32, f32) = (240.0, 420.0);
+const SITE: (f32, f32) = (240.0, 800.0);
+/// Its middle stands this much higher, metres, so that streams go round it.
+const RISE: f32 = 1.0;
+/// What `raise` makes of a map's seed.
+const SALT: u64 = 0x7570_6c69_6674;
+/// The first pass whose streams are drawn past the next one's grid.
+const STREAMS: usize = 2;
+
+/// The seed `ranges` takes, for a map's.
+pub(super) fn hills(seed: u64) -> u64 {
+    mix(seed, SALT)
+}
 
 /// One pass's heights, metres.
 struct Layer {
@@ -44,9 +60,9 @@ pub(super) fn raise(
     recipe: &Recipe,
     rough: bool,
 ) -> Beyond {
-    let seed = mix(seed, 0x7570_6c69_6674);
+    let seed = hills(seed);
     let world = map.wider(PASSES[0].past, PASSES[0].cell);
-    let around = Around::new(map, heights, world, mix(seed, 1));
+    let around = Around::new(map, heights, world, seed);
     let mut layers: Vec<Layer> = Vec::new();
     let mut outer: Option<(Bent, Flow)> = None;
     let mut scale = recipe.peak / 12.0;
@@ -56,6 +72,8 @@ pub(super) fn raise(
     } else {
         &PASSES
     };
+    let mut streams: Vec<Stream> = Vec::new();
+    let mut peaks = Vec::new();
     for (n, pass) in passes.iter().enumerate() {
         let grid = Bent::new(
             map.wider(pass.past, pass.cell),
@@ -63,59 +81,103 @@ pub(super) fn raise(
             pass.push,
         );
         let before = layers.last().zip(outer.as_ref());
-        let (mut heights, flow) = wear(
-            &grid, &map, &around, before, pass, seed, recipe, &mut scale, n,
+        let mut land = wear(
+            &grid, &map, &around, before, pass, seed, recipe, &mut scale, &mut peaks, n,
         );
+        let last = n + 1 == passes.len();
+        if last {
+            land.settle(&grid, &map, recipe, seed);
+        }
+        if n >= STREAMS {
+            let next = passes.get(n + 1).map(|p| map.wider(p.past, p.cell));
+            streams::trace(
+                &grid,
+                &land.flow,
+                &land.hold,
+                recipe.spring,
+                |p| next.is_none_or(|f| !f.holds(p)),
+                &mut streams,
+            );
+        }
         let frame = grid.frame;
+        let Worn { mut h, flow, .. } = land;
         if pass.push > 0.0 {
-            heights = (0..frame.len())
-                .map(|k| frame.sample(&heights, grid.back(frame.at(k))))
+            h = (0..frame.len())
+                .map(|k| frame.sample(&h, grid.back(frame.at(k))))
                 .collect();
         }
-        layers.push(Layer { frame, heights });
+        layers.push(Layer { frame, heights: h });
         outer = Some((grid, flow));
     }
-    for layer in &mut layers {
+    let lasts = layers.len() - 1;
+    for (n, layer) in layers.iter_mut().enumerate() {
         for k in 0..layer.frame.len() {
             let past = map.past(layer.frame.at(k));
-            let h = squash(recipe.rock.stand(layer.heights[k]), past);
+            let mut h = layer.heights[k];
+            if n < lasts {
+                h = squash(recipe.rock.stand(h), past);
+            }
             // Water that finds no way out stands on a plain: round a level map it would be a step.
             let share = match recipe.level {
-                true => super::river::ease(past, shape::LEVEL.0, shape::LEVEL.1),
+                true => ease(past, shape::LEVEL.0, shape::LEVEL.1),
                 false => 1.0,
             };
             layer.heights[k] = h * share;
         }
     }
-    if recipe.rock.beds > 0.0 {
-        let Layer { frame, heights } = &mut layers[passes.len() - 1];
-        creep::weather(frame, heights, recipe.rock.beds);
-    }
     if !recipe.level {
-        let last = &layers[layers.len() - 1];
-        let middle = map.middle();
-        // The first streets' ground is level at the height of its lowest point: water that finds no
-        // way out has filled it to there, and any lower it would lie in a pit with cliffs round it.
-        let floor = (0..heights.len())
-            .filter(|&k| dist(map.at(k), middle) < SITE.1)
-            .map(|k| last.frame.sample(&last.heights, map.at(k)))
-            .fold(f32::INFINITY, f32::min)
-            .max(0.0);
+        let last = &layers[lasts];
         for (k, height) in heights.iter_mut().enumerate().filter(|(_, h)| **h >= 0) {
-            let p = map.at(k);
-            let site = super::river::ease(dist(p, middle), SITE.0, SITE.1);
-            let h = floor + (last.frame.sample(&last.heights, p) - floor) * site;
+            let h = last.frame.sample(&last.heights, map.at(k));
             *height = (h * 100.0).round().clamp(0.0, f32::from(SUMMIT)) as i16;
         }
     }
     let made = layers.into_iter().map(|l| (l.frame, l.heights)).collect();
-    Beyond::new(&map, made, around.rivers, around.seas)
+    Beyond::new(&map, made, around.rivers, around.seas, streams)
+}
+
+/// What a pass leaves: heights in metres, which way water runs over them and where it ends.
+struct Worn {
+    h: Vec<f32>,
+    flow: Flow,
+    hold: Vec<Hold>,
+    wet: Vec<bool>,
+    inflow: Vec<f32>,
+}
+
+impl Worn {
+    /// Gives the last pass's land its final shape and lets water find its way over that.
+    fn settle(&mut self, grid: &Bent, map: &Frame, recipe: &Recipe, seed: u64) {
+        let (f, h) = (&grid.frame, &mut self.h);
+        for (k, h) in h.iter_mut().enumerate() {
+            *h = squash(recipe.rock.stand(*h), map.past(grid.at(k)));
+        }
+        if recipe.rock.beds > 0.0 {
+            creep::weather(f, h, recipe.rock.beds);
+        }
+        // The first streets' ground is level at the height of its lowest point: water that finds no
+        // way out has filled it to there, and any lower it would lie in a pit with cliffs round it.
+        let middle = map.middle();
+        let site: Vec<(usize, f32)> = (0..f.len())
+            .map(|k| (k, dist(grid.at(k), middle)))
+            .filter(|&(k, d)| d < SITE.1 && !self.wet[k])
+            .collect();
+        let floor = (site.iter().filter(|v| v.1 < SITE.0 + 180.0).map(|&(k, _)| h[k]))
+            .fold(f32::INFINITY, f32::min)
+            .max(0.0);
+        for (k, d) in site {
+            let own = ease(d, SITE.0, SITE.1);
+            h[k] = floor + (h[k] - floor) * own + RISE * (1.0 - ease(d, 0.0, SITE.1));
+        }
+        self.flow.route(f, h, &self.hold, &self.inflow, seed, 0.0);
+        self.flow.fill(f, h, &self.hold);
+    }
 }
 
 /// Lowers high land smoothly to below the summit a map may have, so tops keep their shape and water
 /// still runs where it did. `past` the map mountains may stand higher.
 fn squash(h: f32, past: f32) -> f32 {
-    let free = 120.0;
+    let free = 190.0;
     let room = f32::from(SUMMIT) / 100.0 - free + past * 0.06;
     let over = (h - free).max(0.0);
     h.min(free) + room * over / (room + over)
@@ -134,8 +196,9 @@ fn wear(
     seed: u64,
     recipe: &Recipe,
     scale: &mut f32,
+    peaks: &mut Vec<Peak>,
     n: usize,
-) -> (Vec<f32>, Flow) {
+) -> Worn {
     let f = grid.frame;
     let mut dry = around.dry(&f);
     if pass.push > 0.0 {
@@ -152,7 +215,10 @@ fn wear(
         })
         .collect();
     shape::spread(&f, &mut away, 1.0);
-    let mut uplift = recipe.uplift(seed, map, grid, &away);
+    if n == 0 {
+        *peaks = peaks::place(seed, map, recipe, &f, &away);
+    }
+    let mut uplift = recipe.uplift(seed, map, peaks, grid, &away);
     let loose = recipe.loose(seed, grid);
     let mut hold: Vec<Hold> = wet
         .iter()
@@ -244,11 +310,18 @@ fn wear(
         // them, and what that leaves without a way out fills up.
         rain::fall(&f, &mut h, &wet, recipe.drops, mix(seed, 40));
         creep::creep(&f, &mut h, &wet, &loose, recipe.soften);
+        if recipe.limit < 1.0 {
+            creep::slump(&f, &mut h, &wet, recipe.limit);
+        }
         shape::spread(&f, &mut h, recipe.limit);
-        flow.route(&f, &h, &hold, &inflow, seed, 0.0);
-        flow.fill(&f, &mut h, &hold);
     }
-    (h, flow)
+    Worn {
+        h,
+        flow,
+        hold,
+        wet,
+        inflow,
+    }
 }
 
 fn edge(f: &Frame) -> impl Iterator<Item = usize> + use<> {
