@@ -6,8 +6,15 @@ import { grids, type Height } from './relief-beyond.ts';
 
 /** The land climbs back down to the plain over this many metres past what is known of it. */
 const FADE = 2000;
-/** Slopes are lit as if this much steeper, so gentle hills still read as hills. */
-export const RELIEF = 3.5;
+/** Gentle slopes are lit as if this much steeper, so that hills still read as hills; steep ones less and
+ * less so, or their far sides would be black. */
+const RELIEF = 3.5;
+const RELIEF_EASE = 4.5;
+/** GLSL for the slope to light one by; needs no uniforms. */
+export const RELIEF_LIGHT = `
+vec2 reliefLight(vec2 rise) {
+  return rise * ${RELIEF.toFixed(1)} / (1.0 + ${RELIEF_EASE.toFixed(1)} * length(rise));
+}`;
 
 interface Grid {
   x0: number;
@@ -129,6 +136,7 @@ export function liftAt(x: number, y: number): number {
 }
 
 export const RELIEF_GLSL = `
+${RELIEF_LIGHT}
 uniform highp sampler2D landMap;
 uniform highp vec4 landBox;
 float landLift(vec2 at) {
@@ -147,7 +155,7 @@ float landLift(vec2 at) {
 vec3 landNormal(vec2 at) {
   vec2 d = vec2(landBox.z, 0.0);
   vec2 rise = vec2(landLift(at + d) - landLift(at - d), landLift(at + d.yx) - landLift(at - d.yx));
-  rise *= ${RELIEF.toFixed(1)} / (2.0 * landBox.z);
+  rise = reliefLight(rise / (2.0 * landBox.z));
   return normalize(vec3(-rise.x, 1.0, rise.y));
 }`;
 

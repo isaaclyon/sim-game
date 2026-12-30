@@ -122,6 +122,8 @@ export type LandMessage =
   {
     type: 'land';
     river: Float32Array;
+    /** How much of the shore is rock at each point of `river`, in the same order: 0 = sand to 255 (ADR 0107). */
+    rocky: Uint8Array;
     edges: Float32Array;
     heights: Int16Array;
     climate: Climate;

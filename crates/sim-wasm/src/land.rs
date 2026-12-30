@@ -172,6 +172,13 @@ impl Sim {
         out
     }
 
+    /// How much of the shore at each point of `river_outline` is rock, 0 to 255 (ADR 0107).
+    pub fn rocky_shore(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        self.world.land.write_rocky(&mut out);
+        out
+    }
+
     /// `[ax, ay, bx, by, class]` per bridge, bank to bank; see `World::write_bridges`.
     pub fn bridges(&mut self) -> Vec<f32> {
         self.world.write_bridges(&mut self.buf);

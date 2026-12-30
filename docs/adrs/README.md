@@ -112,6 +112,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0104](0104-everyone-moves-in-by-a-road-from-outside.md) | Everyone moves in by a road from outside | Accepted; implemented |
 | [0105](0105-rivers-keep-to-valleys-tops-stand-out-and-streams-are-for-looks.md) | Rivers keep to valleys, tops stand out, and streams are for looks | Accepted; implemented; supersedes parts of 0103 |
 | [0106](0106-the-highway-brings-workers-and-goods.md) | The highway brings workers and goods | Accepted; implemented |
+| [0107](0107-rock-stands-on-steep-ground-and-points-of-the-coast.md) | Rock stands on steep ground and on points of the coast | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

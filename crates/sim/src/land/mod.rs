@@ -18,6 +18,7 @@ mod kind;
 mod kinds_tests;
 mod outline;
 mod river;
+mod rocky;
 mod shore;
 mod slopes;
 mod source;
@@ -75,6 +76,8 @@ pub struct Land {
     hilly: bool,
     /// The river's edge, the river on the left; derived from the heights.
     rings: Vec<Vec<Point>>,
+    /// How much of the shore at each point of `rings` is rock; derived when first asked for.
+    rocky: OnceLock<Vec<Vec<u8>>>,
     /// `rings` for polygon operations.
     clip: Vec<Ring>,
     /// What everything below `BRINK` lies in.
