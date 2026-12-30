@@ -44,7 +44,7 @@
 }
 /* Takes back the first card's margin, whichever card that is: a locked one goes last. */
 .council-town,
-.council-districts > div:not(:empty) {
+.district-list:not(:empty) {
   display: flex;
   flex-direction: column;
   margin-top: -16px;
@@ -132,8 +132,12 @@
 .council-tabs {
   margin-top: 14px;
 }
-.district-draw {
+.district-tools {
+  display: flex;
+  gap: 8px;
   margin-top: 16px;
+}
+.district-tools button {
   height: 34px;
   padding: 2px 14px 0;
   border-radius: 7px;
@@ -141,7 +145,7 @@
   font-size: 15px;
   font-weight: 800;
 }
-.district-draw:hover {
+.district-tools button:hover {
   box-shadow: 0 0 0 2px var(--white);
 }
 /* How it stands, while another choice is looked at. */

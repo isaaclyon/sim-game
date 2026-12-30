@@ -1,5 +1,6 @@
 // The council board (ADR 0098): a card per policy with how it stands, what each choice brings and
 // costs, and today's figures, then one per district. The sim says what may be decided.
+import type { DistrictMode } from '../district-tool';
 import type { Council, Policy, ToWorker } from '../protocol';
 import { DistrictCards } from './council-districts';
 import { h, press } from './dom';
@@ -114,6 +115,8 @@ export class CouncilBoard {
   private readonly tabs: { button: HTMLElement; page: HTMLElement }[];
   private tab = 0;
   private readonly showOnMap: (on: boolean) => void;
+  /** Opens the board at the districts; `focus` moves the keyboard to drawing one. */
+  readonly openDistricts: (focus: boolean) => void;
 
   constructor(
     button: HTMLElement,
@@ -121,7 +124,7 @@ export class CouncilBoard {
     popovers: Popovers,
     actions: {
       send(msg: ToWorker): void;
-      districts: { start(): void; showFor(on: boolean): void };
+      districts: { start(mode: DistrictMode): void; showFor(on: boolean): void };
     },
   ) {
     this.count = count;
@@ -131,9 +134,9 @@ export class CouncilBoard {
           actions.send({ type: 'enact', policy: code as Policy, level, until }),
         ),
     );
-    this.districts = new DistrictCards(actions.send, () => {
+    this.districts = new DistrictCards(actions.send, (mode) => {
       popovers.close();
-      actions.districts.start();
+      actions.districts.start(mode);
     });
     const town = h('div', { class: 'council-town' }, ...this.cards.map((c) => c.el));
     this.tabs = [
@@ -166,6 +169,11 @@ export class CouncilBoard {
     popovers.bind(button, board);
     popovers.watch(board, (open) => this.showOnMap(open && this.tab === 1));
     this.pick(0);
+    this.openDistricts = (focus) => {
+      popovers.show(button, board);
+      this.pick(1);
+      if (focus) this.districts.draws.focus();
+    };
   }
 
   /** The districts show on the map only while the board is about them. */
