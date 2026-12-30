@@ -42,6 +42,7 @@ const menu = new BuildMenu(
       else tools.use(item?.tool ?? null);
     },
     option: (option) => tools.option(option.action),
+    openHome: (_, focus) => topBar.council.openDistricts(focus),
   },
   popovers,
 );

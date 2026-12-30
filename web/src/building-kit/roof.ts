@@ -1,11 +1,11 @@
 // A roof is the lowest of a few planes over the footprint; walls rise to meet it.
 import type * as THREE from 'three';
-import type { MeshBuilder } from './mesh.ts';
+import type { MeshBuilder, V3 } from './mesh.ts';
 import { type Box, clip, offset, type Pt } from './polygon.ts';
 import { cornice } from './trim.ts';
 
 /** Height `base + slope * (reach - distance along n from c)`. */
-interface Plane {
+export interface Plane {
   n: Pt;
   c: Pt;
   reach: number;
@@ -140,18 +140,7 @@ export function roofed(
   const top = (p: Pt) => roofAt(planes, p);
   for (let i = 0; i < ring.length; i++) {
     const [a, b] = [ring[i], ring[(i + 1) % ring.length]];
-    // Split each wall where the roof changes plane, so gables get their triangle.
-    const ts = [0, 1];
-    for (let j = 0; j < planes.length; j++)
-      for (let k = j + 1; k < planes.length; k++) {
-        const [j0, j1] = [height(planes[j], a), height(planes[j], b)];
-        const [k0, k1] = [height(planes[k], a), height(planes[k], b)];
-        const den = j1 - j0 - (k1 - k0);
-        if (Math.abs(den) < 1e-9) continue;
-        const t = (k0 - j0) / den;
-        if (t > 0.001 && t < 0.999) ts.push(t);
-      }
-    ts.sort((x, y) => x - y);
+    const ts = kinks(planes, a, b);
     const n: Pt = [b[1] - a[1], -(b[0] - a[0])];
     const lerp = (t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
     for (let q = 0; q < ts.length - 1; q++) {
@@ -167,13 +156,71 @@ export function roofed(
     }
   }
   const eaves = overhang ? offset(ring, overhang) : ring;
-  for (let k = 0; k < planes.length; k++) {
+  for (const { face, plane } of faces(planes, eaves)) mb.poly(face, (p) => height(plane, p), roof);
+  return top;
+}
+
+/** Shares of the way from `a` to `b` where the roof changes plane, 0 and 1 included, so gables
+ * get their triangle. */
+function kinks(planes: Plane[], a: Pt, b: Pt): number[] {
+  const ts = [0, 1];
+  for (let j = 0; j < planes.length; j++)
+    for (let k = j + 1; k < planes.length; k++) {
+      const [j0, j1] = [height(planes[j], a), height(planes[j], b)];
+      const [k0, k1] = [height(planes[k], a), height(planes[k], b)];
+      const den = j1 - j0 - (k1 - k0);
+      if (Math.abs(den) < 1e-9) continue;
+      const t = (k0 - j0) / den;
+      if (t > 0.001 && t < 0.999) ts.push(t);
+    }
+  return ts.sort((x, y) => x - y);
+}
+
+/** The part of `eaves` that each plane roofs. */
+function faces(planes: Plane[], eaves: Pt[]): { face: Pt[]; plane: Plane }[] {
+  return planes.flatMap((plane, k) => {
     let face = eaves;
     for (let j = 0; j < planes.length && face.length >= 3; j++)
-      if (j !== k) face = clip(face, (p) => height(planes[j], p) - height(planes[k], p));
-    if (face.length >= 3) mb.poly(face, (p) => height(planes[k], p), roof);
+      if (j !== k) face = clip(face, (p) => height(planes[j], p) - height(plane, p));
+    return face.length >= 3 ? [{ face, plane }] : [];
+  });
+}
+
+/** Boards `depth` deep along every edge of a roof with a deep `overhang`, and its boarded
+ * underside: such eaves are seen from the street. */
+export function eaveBoards(
+  mb: MeshBuilder,
+  ring: Pt[],
+  planes: Plane[],
+  overhang: number,
+  depth: number,
+  col: THREE.Color,
+) {
+  const eaves = offset(ring, overhang);
+  for (let i = 0; i < eaves.length; i++) {
+    const [a, b] = [eaves[i], eaves[(i + 1) % eaves.length]];
+    const ts = kinks(planes, a, b);
+    for (let q = 0; q < ts.length - 1; q++) {
+      const [p0, p1] = [ts[q], ts[q + 1]].map(
+        (t): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
+      );
+      const [h0, h1] = [roofAt(planes, p0), roofAt(planes, p1)];
+      mb.quad(
+        [p0[0], h0 - depth, p0[1]],
+        [p1[0], h1 - depth, p1[1]],
+        [p1[0], h1, p1[1]],
+        [p0[0], h0, p0[1]],
+        col,
+        [b[1] - a[1], 0, a[0] - b[0]],
+      );
+    }
   }
-  return top;
+  if (mb.far) return;
+  for (const { face, plane } of faces(planes, eaves)) {
+    const at = (p: Pt): V3 => [p[0], height(plane, p) - depth / 2, p[1]];
+    for (let i = 1; i + 1 < face.length; i++)
+      mb.tri(at(face[0]), at(face[i]), at(face[i + 1]), col, [0, -1, 0]);
+  }
 }
 
 /** A flat roof at `h` behind a parapet band of `parapet` metres. Safe on concave rings. */

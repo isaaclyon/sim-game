@@ -3,17 +3,19 @@ import type * as THREE from 'three';
 import { Era } from '../protocol.ts';
 import { building } from './kit.ts';
 import { MeshBuilder } from './mesh.ts';
+import type { Region } from './parts.ts';
 import { ccw, type Pt } from './polygon.ts';
 import { PRESENT_DAY, type Style, VILLAGE } from './style.ts';
 
 /**
  * Reads `[zone, height, roof, front, era, n, x0, y0, …]` per building. Sim (x, y) becomes local
  * (x, z). Village buildings take the village look whatever `style` the town uses (ADR 0059).
+ * `region` is the map's climate, which mixes in designs of its own (ADR 0102).
  */
 export function buildBuildingGeometry(
   data: Float32Array,
   style: Style = PRESENT_DAY,
-  options?: { compact?: boolean; far?: boolean; ends?: number[] },
+  options?: { compact?: boolean; far?: boolean; ends?: number[]; region?: Region },
 ): THREE.BufferGeometry {
   const mb = new MeshBuilder(options);
   const groups: { start: number; count: number }[] = [];
@@ -27,7 +29,11 @@ export function buildBuildingGeometry(
     const start = mb.indexCount;
     // The sim sends counter-clockwise rings; reversing would move the front edge.
     if (ring.length >= 3 && ring === ccw(ring))
-      building(mb, { zone, height, roof, front, era, ring }, era === Era.Village ? VILLAGE : style);
+      building(
+        mb,
+        { zone, height, roof, front, era, ring, region: options?.region },
+        era === Era.Village ? VILLAGE : style,
+      );
     if (options?.ends) {
       options.ends.push(mb.vertexCount);
       mb.separateCorners();

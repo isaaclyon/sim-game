@@ -55,6 +55,35 @@ export interface Style {
     /** Pipework, walkways and tower frames. */
     steel: number;
   };
+  /** Cold maps (ADR 0102): white render below, dark timber above, stone and shingle. */
+  alpine: {
+    render: number[];
+    timber: number[];
+    /** Charred and stained boards on newer homes. */
+    dark: number[];
+    stone: number[];
+    roofs: number[];
+    beam: number;
+    /** Balcony rails and the boards along the eaves. */
+    rail: number;
+    shutters: number[];
+    flowers: number;
+    /** Painted fronts of houses in a row. */
+    painted: number[];
+  };
+  /** Hot, arid maps (ADR 0102): earth walls, limewash, clay tile and pale shade. */
+  desert: {
+    adobe: number[];
+    stucco: number[];
+    tiles: number[];
+    /** Flat roofs behind a parapet. */
+    roof: number;
+    beam: number;
+    doors: number[];
+    /** Slabs and screens of newer homes, and their weathered steel. */
+    concrete: number;
+    rust: number;
+  };
   awnings: number[];
   shopGlass: number;
   glass: number;
@@ -119,6 +148,28 @@ export const PRESENT_DAY: Style = {
     doors: [0x3f6d8c, 0xb08a3e, 0x6f7f4a, 0x9b4a3c],
     steel: 0x6c7279,
   },
+  alpine: {
+    render: [0xf4f0e8, 0xefe6d4, 0xe6ddcb],
+    timber: [0xa26e48, 0x8c5a3a, 0xb48255, 0x785440],
+    dark: [0x4a4541, 0x6a5347, 0x56606b],
+    stone: [0xa8a49c, 0xb3a999, 0x96928c],
+    roofs: [0x5b4a40, 0x6a6560, 0x4d5258, 0x74503f],
+    beam: 0x49342a,
+    rail: 0x6e4a34,
+    shutters: [0x3f6b4a, 0x9b3a32, 0x3f5f7a, 0x74482e],
+    flowers: 0xcf4a40,
+    painted: [0xe8c98a, 0xd99a7a, 0xa9c0a8, 0xb9cbd8, 0xe6b8a0, 0xefe3c4],
+  },
+  desert: {
+    adobe: [0xc99a6c, 0xb98357, 0xd4ac7e, 0xbf8a68],
+    stucco: [0xf3ebdc, 0xeed9b4, 0xe6bd8a, 0xf6efe6],
+    tiles: [0xb9603f, 0xa9553a, 0xc4734c],
+    roof: 0xc7ae8c,
+    beam: 0x6b4a32,
+    doors: [0x2f8f96, 0x2f6f9a, 0x9b4a32, 0x5b3d2a],
+    concrete: 0xe0d6c6,
+    rust: 0x9a5a3a,
+  },
   awnings: [0x3f7f8e, 0x8e4f66, 0x3c557a, 0x6f8f6a],
   shopGlass: 0x55697b,
   glass: 0x62768a,
@@ -153,6 +204,19 @@ export const VILLAGE: Style = {
     door: 0x5b4636,
     metal: [0x8a7d6a, 0x7c6b55, 0x9a8b72, 0xa89b86],
     doors: [0x5b4636, 0x6b5a48, 0x4f5a3e, 0x7a4a36],
+  },
+  alpine: {
+    ...PRESENT_DAY.alpine,
+    render: [0xeae1ce, 0xdfd3bb, 0xd3c7b0],
+    timber: [0x8a6648, 0x775439, 0x9a7a5a, 0x84735f],
+    roofs: [0x6f6253, 0x7d705f, 0x5a5d63, 0x63503f],
+    shutters: [0x4c6347, 0x84453a, 0x4a5f6e, 0x64452f],
+  },
+  desert: {
+    ...PRESENT_DAY.desert,
+    adobe: [0xbf9066, 0xad7a52, 0xc9a075, 0xa97d5c],
+    stucco: [0xeadfc9, 0xdfc79f, 0xd6b084, 0xefe6d6],
+    doors: [0x3f7f83, 0x3f667f, 0x84452f, 0x5b4636],
   },
   awnings: [0x7a5a3c, 0x5d6b4a, 0x8a4f3c, 0x6b5a48],
   shopGlass: 0x4d5a63,

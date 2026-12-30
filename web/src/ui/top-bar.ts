@@ -1,6 +1,8 @@
 // The signs across the top: clock, speed, population and money on the green one, what the town
 // wants on the blue one, and the panels behind them. Power, water and fire keep their figures
 // at the head of their boards in the build menu; a figure turns red when something is wrong.
+
+import type { DistrictMode } from '../district-tool';
 import {
   type CityStatus,
   Era,
@@ -47,7 +49,7 @@ export interface TopBarActions {
   /** Moves the camera to a sim point. */
   showPoint(x: number, y: number): void;
   /** Draws districts, and shows them on the map while the council board is open. */
-  districts: { start(): void; showFor(board: boolean): void };
+  districts: { start(mode: DistrictMode): void; showFor(board: boolean): void };
   /** Tells the worker what the council decided. */
   send(msg: ToWorker): void;
 }

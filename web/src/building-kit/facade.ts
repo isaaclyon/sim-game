@@ -1,7 +1,7 @@
 // Wall and roof details: windows, shopfronts, doors, balconies and rooftop units.
 import * as THREE from 'three';
 import type { MeshBuilder } from './mesh.ts';
-import { along, type Box, edge, inside, type Pt } from './polygon.ts';
+import { along, type Box, type Edge, edge, inside, type Pt } from './polygon.ts';
 import type { Roof } from './roof.ts';
 import type { Style } from './style.ts';
 import { HEAD_ROOM, PLINTH, PROUD, step, surround } from './trim.ts';
@@ -19,6 +19,8 @@ export interface WindowRows {
   skip?: number;
   /** A door `at` metres along `edge`; ground-floor windows give way to it. */
   door?: { edge: number; at: number };
+  /** Dresses each window, `s0` to `s1` along `e`, with shutters or a flower box. */
+  dress?: (e: Edge, s0: number, s1: number, y0: number, y1: number) => void;
 }
 
 /** Rows of windows on every wall long enough, kept below the roof line; framed with sills
@@ -41,6 +43,7 @@ export function windows(
     gap = 1.4,
     skip = -1,
     door,
+    dress,
   } = rows;
   for (let i = 0; i < ring.length; i++) {
     if (i === skip) continue;
@@ -58,6 +61,7 @@ export function windows(
         if (top(p) < y1 + HEAD_ROOM || top(q) < y1 + HEAD_ROOM) continue;
         pane(mb, p, q, y0, y1, glass, e.n, f);
         if (frame) surround(mb, e, s, s + w, y0, y1, frame, true);
+        dress?.(e, s, s + w, y0, y1);
       }
     }
   }

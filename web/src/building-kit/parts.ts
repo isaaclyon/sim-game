@@ -5,6 +5,9 @@ import type { MeshBuilder } from './mesh.ts';
 import { type Box, clip, type Edge, edge, inside, type Pt } from './polygon.ts';
 import type { Style } from './style.ts';
 
+/** What a map's climate adds to its buildings (ADR 0102); a temperate one adds nothing. */
+export type Region = 'temperate' | 'alpine' | 'desert';
+
 export interface Building {
   /** `Zone` value: 1/2 residential, 3/4 commercial, 5/6 industrial, low then high density. */
   zone: number;
@@ -19,6 +22,8 @@ export interface Building {
   front: number;
   /** The era it went up in, kept for life (ADR 0059): 0 = village, 1 = town. Picks the look. */
   era: number;
+  /** The climate it stands in; temperate when left out. */
+  region?: Region;
   /** Counter-clockwise footprint in scene-local (x, z). */
   ring: Pt[];
 }

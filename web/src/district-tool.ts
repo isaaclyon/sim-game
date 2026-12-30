@@ -55,9 +55,14 @@ export class DistrictTool implements DragTool {
   private readonly draw: Drawing;
   private readonly hint: HintLine;
   /** Picks this tool up, wherever the player asked for it. */
-  readonly start: () => void;
+  readonly start: (mode: DistrictMode) => void;
 
-  constructor(send: (msg: ToWorker) => void, draw: Drawing, hint: HintLine, start: () => void) {
+  constructor(
+    send: (msg: ToWorker) => void,
+    draw: Drawing,
+    hint: HintLine,
+    start: (mode: DistrictMode) => void,
+  ) {
     this.send = send;
     this.draw = draw;
     this.hint = hint;

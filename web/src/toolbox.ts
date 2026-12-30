@@ -5,7 +5,7 @@
 // view until it is put away. Tools the city's era has not unlocked are refused with a hint
 // (ADR 0059).
 import type { Vector3 } from 'three';
-import { DistrictTool, type DragTool } from './district-tool';
+import { type DistrictMode, DistrictTool, type DragTool } from './district-tool';
 import { FireTools } from './fire-tools';
 import { ParkingTools } from './parking-tools';
 import { PowerTools, WATER_TOOLS } from './power-tools';
@@ -79,7 +79,7 @@ export class Toolbox {
     this.schools = new SchoolTools(send, renderer, el.hint, () => this.use(null));
     this.stops = new StopTools(send, renderer, el.hint, () => this.use(null));
     this.parking = new ParkingTools(send, renderer, el.hint, () => this.use(null));
-    const draw = () => this.use({ kind: 'district', mode: 'add' });
+    const draw = (mode: DistrictMode) => this.use({ kind: 'district', mode });
     this.districts = new DistrictTool(send, renderer, el.hint, draw);
   }
 
