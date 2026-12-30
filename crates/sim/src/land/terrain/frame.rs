@@ -85,7 +85,7 @@ impl Frame {
     }
 
     /// As `sample`, but evened out, so that the corners of a coarse grid's cells do not show.
-    pub fn smooth(&self, v: &[f32], p: Point) -> f32 {
+    pub fn smooth<T: Copy + Into<f32>>(&self, v: &[T], p: Point) -> f32 {
         let cell = |v: f32, origin: f32, n: usize| {
             let v = ((v - origin) / self.cell).clamp(0.0, (n - 1) as f32);
             let i = ((v + 0.5) as usize).clamp(1, n - 2);
@@ -101,10 +101,11 @@ impl Frame {
             )
         };
         let ((i, wx), (j, wy)) = (cell(p.0, self.x0, self.cols), cell(p.1, self.y0, self.rows));
+        let at = |k: usize| -> f32 { v[k].into() };
         let mut out = 0.0;
         for (b, wy) in wy.iter().enumerate() {
             let k = (j + b - 1) * self.cols + i - 1;
-            out += wy * (v[k] * wx[0] + v[k + 1] * wx[1] + v[k + 2] * wx[2]);
+            out += wy * (at(k) * wx[0] + at(k + 1) * wx[1] + at(k + 2) * wx[2]);
         }
         out
     }

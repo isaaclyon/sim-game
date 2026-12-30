@@ -6,7 +6,7 @@ import type { Pt } from '../building-kit/polygon.ts';
 import { hilly, liftAt, RELIEF_LIGHT, wildLift } from '../relief.ts';
 import type { Biome } from './biome.ts';
 import { groundLook } from './ground-look.ts';
-import type { Land } from './land.ts';
+import { type Land, MINGLE } from './land.ts';
 import { hash2, rng } from './noise.ts';
 import { snowAt, soil, weather } from './terrain.ts';
 
@@ -142,8 +142,9 @@ function hillsMaterial(biome: Biome): THREE.Material {
 
 /** Square metres of woods for each clump in them, as a multiple of its radius squared. */
 const ROOM = 7;
-/** Clumps are this wide where trees stop, and this many metres on they are as wide as they get. */
-const CLUMP: [number, number] = [12, 44];
+/** Clumps are this wide where the first stand, where trees stop, and this many metres on, where they are
+ * as wide as they get. */
+const CLUMP = [5, 13, 44];
 const CLUMP_REACH = 4500;
 
 /** Clumps for a piece of ground of `area` square metres, whose places `pick` chooses. */
@@ -155,11 +156,15 @@ function plant(
   past: number,
   pick: () => [number, number, number],
 ) {
-  const size = CLUMP[0] + (CLUMP[1] - CLUMP[0]) * smoothstep(past, 0, CLUMP_REACH);
+  const size =
+    CLUMP[0] +
+    (CLUMP[1] - CLUMP[0]) * Math.min(Math.max(past / MINGLE, 0), 1) +
+    (CLUMP[2] - CLUMP[1]) * smoothstep(past, 0, CLUMP_REACH);
   for (let k = Math.floor(area / (ROOM * size * size) + random()); k > 0; k--) {
     const [x, y, height] = pick();
     const radius = size * (0.7 + random() * 0.6);
-    if (land.clumped(x, y) < 0 || land.waterDistance(x, y) < radius) continue;
+    // Few at first, among the last trees.
+    if (land.clumped(x, y) < random() * MINGLE * 0.7 || land.waterDistance(x, y) < radius) continue;
     if (land.streams.distance(x, y) < radius * 0.7 || !land.woods(x, y)) continue;
     if (snowAt(land.biome, height, [x, y], land.outside(x, y)) < 0.5)
       groves.push({ x, y, height, radius });

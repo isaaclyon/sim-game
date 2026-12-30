@@ -3,15 +3,25 @@
 
 use super::frame::Frame;
 
-/// The longest single step, in cells squared: longer ones leave marks along the grid.
-const LONGEST: f32 = 4.0;
+/// The longest single step, in cells squared. Rows and then columns are not quite both at once: beside
+/// streams, which are held, long steps leave crosses and straight creases along the grid, and short
+/// ones wipe them out again.
+pub(super) const LONG: f32 = 4.0;
+pub(super) const SHORT: f32 = 0.8;
 
 /// Lets soil creep for one step. `much` is `D` times the step, square metres. Points that are `held`
 /// keep their height and their neighbours creep towards it; nothing crosses the grid's edge.
 /// `loose` is how much more or less than that each point's soil creeps.
-pub(super) fn creep(f: &Frame, h: &mut [f32], held: &[bool], loose: &[f32], much: f32) {
+pub(super) fn creep(
+    f: &Frame,
+    h: &mut [f32],
+    held: &[bool],
+    loose: &[f32],
+    much: f32,
+    longest: f32,
+) {
     let all = much / (f.cell * f.cell);
-    let steps = (all / LONGEST).ceil() as u32;
+    let steps = (all / longest).ceil() as u32;
     let mut c = vec![0.0f32; h.len()];
     for n in 0..steps {
         // Turn about, as whichever goes first counts for more.
@@ -169,6 +179,7 @@ mod tests {
             &vec![false; f.len()],
             &vec![1.0; f.len()],
             2000.0,
+            LONG,
         );
         let sum: f32 = h.iter().sum();
         assert!((sum - 100.0).abs() < 0.1, "{sum}");
@@ -187,7 +198,7 @@ mod tests {
         let mut h = vec![10.0; f.len()];
         let mut held = vec![false; f.len()];
         (h[40], held[40]) = (0.0, true);
-        creep(&f, &mut h, &held, &vec![1.0; 81], 500.0);
+        creep(&f, &mut h, &held, &vec![1.0; 81], 500.0, LONG);
         assert_eq!(h[40], 0.0);
         assert!(h[41] < 10.0 && h[0] > h[41]);
     }

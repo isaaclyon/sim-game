@@ -1,31 +1,30 @@
 // Streams (ADR 0105): narrow water the sim traced down the valleys, drawn on the ground. They are for
-// looks only: a road crosses one as if on a culvert, and it runs under lots and zoned ground.
-import * as THREE from 'three';
-import { MeshBuilder } from '../building-kit/mesh.ts';
+// looks only: it goes under roads, lots and zoned ground in a culvert. `brooks.ts` draws them.
 import type { Pt } from '../building-kit/polygon.ts';
-import { WATER } from '../palette.ts';
+import { type Brooks, brooks, length, mouthAt, type Run, type Station } from './brooks.ts';
+import type { River } from './river.ts';
 
 /** Side of the squares streams are looked up by, and how far from one `distance` still knows it. */
 const CELL = 128;
 export const STREAM_REACH = 90;
-/** The damp ground beside the water, metres. */
-const BANK = 2.6;
 /** Numbers per point of a stream in the sim's `[n, x0, y0, half0, …]`. */
 const POINT = 3;
+/** Where it goes under a road or a lot is looked for this often, and less than this between two such
+ * places is not worth drawing, metres. */
+const STEP = 5;
+const SHORT = 6;
 
-/** It ends this far out in the water it runs into, metres. */
-const MEETS = 1;
+const along = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
-/** Where the way from dry `a` to wet `b` meets the water. */
-function shoreOf(a: Pt, b: Pt, river: (x: number, y: number) => number): Pt {
-  let [dry, wet] = [0, 1];
-  const at = (t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+/** Where between 0 and 1 `past` turns true. */
+function crossing(past: (t: number) => boolean): number {
+  let [low, high] = [0, 1];
   for (let k = 0; k < 8; k++) {
-    const t = (dry + wet) / 2;
-    if (river(...at(t)) < -MEETS) wet = t;
-    else dry = t;
+    const t = (low + high) / 2;
+    if (past(t)) high = t;
+    else low = t;
   }
-  return at(wet);
+  return high;
 }
 
 const key = (i: number, k: number) => (i + 32768) * 65536 + k + 32768;
@@ -75,56 +74,70 @@ export class Streams {
     return best < STREAM_REACH ? best : Infinity;
   }
 
-  /** The water and its banks, where a point is `open`, and on to the very shore of what it ends in,
-   * `river` metres away. */
+  /** What is drawn of the streams: where a point is `open`, the `share` of its width it has there, and down the bank of the `river` they end in,
+   * across its sand. */
   geometry(
     open: (x: number, y: number) => boolean,
-    river: (x: number, y: number) => number,
+    share: (x: number, y: number) => number,
+    river: River | null,
     bank: number,
-  ): THREE.BufferGeometry {
-    const mb = new MeshBuilder();
-    const parts: [Pt, number][][] = [];
+  ): Brooks {
+    const runs: Run[] = [];
+    for (const [i, last] of this.lines()) runs.push(...this.cut(i, last, open, river));
+    for (const { at } of runs) for (const s of at) s.half *= share(...s.p);
+    return brooks(runs, bank);
+  }
+
+  /** The open stretches of the stream from `i` to `last`. */
+  private cut(
+    i: number,
+    last: number,
+    open: (x: number, y: number) => boolean,
+    river: River | null,
+  ): Run[] {
     const d = this.data;
-    for (const [i, last] of this.lines()) {
-      let part: [Pt, number][] = [];
-      for (let k = i; k <= last; k += POINT) {
-        const at: Pt = [d[k], d[k + 1]];
-        const wet = river(...at) < -MEETS;
-        const before = part[part.length - 1];
-        if (open(...at) && !wet) part.push([at, d[k + 2]]);
-        else {
-          if (wet && before) part.push([shoreOf(before[0], at, river), d[k + 2]]);
-          if (part.length === 2 && wet && before) parts.push(part);
-          part = [];
-          continue;
+    const out: Run[] = [];
+    let run: Run | null = null;
+    let was = false;
+    for (let k = i; k < last; k += POINT) {
+      const a: Pt = [d[k], d[k + 1]];
+      let b: Pt = [d[k + 3], d[k + 4]];
+      if (river && river.distance(...a) < 0) continue;
+      const wet = !!river && river.distance(...b) < 0;
+      if (river && wet)
+        b = along(
+          a,
+          b,
+          crossing((t) => river.distance(...along(a, b, t)) < 0),
+        );
+      const [from, to] = [d[k + 2], d[k + 5]];
+      const at = (t: number): Station => ({ p: along(a, b, t), half: from + (to - from) * t });
+      const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP));
+      if (k === i) {
+        was = open(...a);
+        if (was) run = { at: [at(0)], walls: [false, false], mouth: null };
+      }
+      for (let j = 1; j <= n; j++) {
+        const now = open(...along(a, b, j / n));
+        if (now === was) continue;
+        const cut = at(
+          (j - 1 + crossing((t) => open(...along(a, b, (j - 1 + t) / n)) === now)) / n,
+        );
+        if (run) {
+          run.at.push(cut);
+          run.walls[1] = true;
+          out.push(run);
         }
-        if (part.length === 2) parts.push(part);
+        run = now ? { at: [cut], walls: [true, false], mouth: null } : null;
+        was = now;
+      }
+      run?.at.push(at(1));
+      if (river && wet) {
+        if (run) run.mouth = mouthAt(run, river);
+        break;
       }
     }
-    const strip = (part: [Pt, number][], more: number, color: THREE.Color) => {
-      const sides = part.map(([p, half], i): [Pt, Pt] => {
-        const [a, b] = [part[Math.max(i - 1, 0)][0], part[Math.min(i + 1, part.length - 1)][0]];
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-        const [x, y] = [(-(b[1] - a[1]) / l) * (half + more), ((b[0] - a[0]) / l) * (half + more)];
-        return [
-          [p[0] + x, p[1] + y],
-          [p[0] - x, p[1] - y],
-        ];
-      });
-      for (let i = 0; i + 1 < sides.length; i++) {
-        const [[a, b], [c, e]] = [sides[i], sides[i + 1]];
-        mb.quad(
-          [a[0], 0, a[1]],
-          [c[0], 0, c[1]],
-          [e[0], 0, e[1]],
-          [b[0], 0, b[1]],
-          color,
-          [0, 1, 0],
-        );
-      }
-    };
-    for (const part of parts) strip(part, BANK, new THREE.Color(bank));
-    for (const part of parts) strip(part, 0, new THREE.Color(WATER.mid));
-    return mb.geometry();
+    if (run) out.push(run);
+    return out.filter((r) => length(r.at) > SHORT);
   }
 }
