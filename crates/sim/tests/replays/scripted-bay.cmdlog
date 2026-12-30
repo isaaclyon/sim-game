@@ -2,12 +2,12 @@
 sim-game command log 1
 seed 1
 bay 60 60
-0 roadgrid 3400 2900 1 0 100 3 2 street
-0 fill 3450 2950 residential-low
-0 fill 3550 2950 residential-low
-0 fill 3450 3050 industrial-low
-0 fill 3550 3050 commercial-low
-0 fill 3650 2950 residential-low
-0 plant 3500 3115 coal
+0 roadgrid 3400 3350 1 0 100 3 2 street
+0 fill 3450 3400 residential-low
+0 fill 3550 3400 residential-low
+0 fill 3450 3500 industrial-low
+0 fill 3550 3500 commercial-low
+0 fill 3650 3400 residential-low
+0 plant 3500 3565 coal
 end 24000
-expect hash 37b0aed9713d0e88 population 0 buildings 1 trips 0
+expect hash 83f6dc623a18d370 population 69 buildings 35 trips 99

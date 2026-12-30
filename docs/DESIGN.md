@@ -22,10 +22,18 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
 
 - **The bar grows slowly.** New things join a group on a board. A new button on the bar is for a
   new way of building, such as transit lines.
-- **A board holds about twenty items** in named groups. Past that, a group moves out to its own
-  button.
+- **A board is one low row** in a window 1,280 pixels wide, no wider than what is on it. It holds about ten
+  items, told apart by their own names and pictures: a thin line parts the groups, and only screen readers hear
+  what a group is called. Past that, a group moves out to its own button. The player's own road designs come
+  last, so that many of them get a row of their own.
+- **What waits for a later era keeps its place**, so nothing moves when the era comes: small and dim under a
+  padlock, without a price. What the padlocks wait for, with the residents still needed, is said once, on a sign
+  over the board, and in each one's tip.
 - **A board holds only things to build.** Finding things, and a figure such as the power used, are
   small signs on the row over it, so the board stays low and the town stays in view.
+- **A tool starts where its result is used.** Districts are for the council's rules, so they are drawn, and blocks
+  taken out of them, from the Districts page of the council board. While one is drawn the menu shows its strip as for any
+  tool, and Tab goes back to the council. The plain eraser is Unzone's; taking blocks out shows a district being erased.
 - **A board folds to a strip** once something is picked, so the town stays in view. Tab opens it
   again. The strip shows the picked item and its near neighbours as pictures, the
   picked one's name and price, and only the options that apply, as icons.

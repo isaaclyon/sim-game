@@ -6,6 +6,7 @@ import { tools } from './main-harness.mjs';
 
 const pressed = (t, id) => t.elements[id].attributes['aria-pressed'] === 'true';
 const hint = (t) => t.elements['build-hint'].textContent;
+const note = (t) => t.document.querySelector('.era-note');
 const price = (t, id) => t.elements[id].children.find((c) => c.classList.contains('price'));
 
 /** A frame from the sim with the city's era and population (ADR 0059). */
@@ -28,8 +29,15 @@ test('a village marks main roads and dense zones locked, with the residents stil
       t.elements[id].getAttribute('data-tip'),
       /Unlocks in the town era, 1,200 more residents needed\./,
     );
-    assert.equal(price(t, id).textContent, 'In the town era');
+    assert.equal(price(t, id).textContent, '', 'the sign over the board says it once');
   }
+  assert.ok(note(t).hidden, 'no board, no sign');
+  t.pressId('category-zones');
+  assert.ok(!note(t).hidden);
+  assert.equal(note(t).textContent, 'Unlocks in the town era, 1,200 more residents needed.');
+  t.pressId('category-services');
+  assert.ok(note(t).hidden, 'nothing on this board waits');
+  t.pressId('category-zones');
   for (const id of [
     'street',
     'tree-lined-street',
@@ -41,6 +49,7 @@ test('a village marks main roads and dense zones locked, with the residents stil
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
 
   frame(t, Era.Town, 1500);
+  assert.ok(note(t).hidden, 'it goes when the town arrives');
   for (const id of ['main-road', 'townhouses', 'apartments', 'stores', 'heavy-industry']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
     assert.doesNotMatch(t.elements[id].getAttribute('data-tip'), /Unlocks/);
@@ -53,7 +62,6 @@ test('a village waits for the town before it builds a nuclear plant', async () =
   frame(t, Era.Village, 300);
   const locked = (id) => t.elements[id].getAttribute('aria-disabled') === 'true';
   assert.ok(locked('plant-nuclear') && !locked('plant-coal') && !locked('battery'));
-  assert.equal(price(t, 'plant-nuclear').textContent, 'In the town era');
   t.pressId('category-power');
   t.build('plant-nuclear');
   assert.equal(hint(t), 'Nuclear plant. Unlocks in the town era, 1,200 more residents needed.');

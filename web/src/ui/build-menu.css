@@ -69,14 +69,14 @@
   position: relative;
   max-height: calc(100vh - 230px);
   overflow: auto;
-  padding: 16px 20px 15px;
+  padding: 12px 16px 11px;
 }
 .groups {
   display: flex;
   flex-wrap: wrap;
-  gap: 14px 24px;
+  gap: 10px 21px;
   /* Hides the divider before a group that starts a new row. */
-  clip-path: inset(-6px -12px -6px -8px);
+  clip-path: inset(-6px -8px);
 }
 .group {
   position: relative;
@@ -84,30 +84,21 @@
 .group + .group::before {
   content: "";
   position: absolute;
-  left: -13px;
-  top: 4px;
-  bottom: 4px;
+  left: -11.5px;
+  top: 6px;
+  bottom: 6px;
   width: 2px;
   background: var(--white);
   opacity: 0.4;
 }
-.group h2 {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 25px;
-  margin: 0 0 4px 7px;
-  font-size: 15.5px;
-  font-weight: 800;
-}
 .items {
   display: flex;
-  gap: 4px;
-}
-/* The player's own designs can be many: they wrap on this board. */
-.items.own-roads {
   flex-wrap: wrap;
-  max-width: 672px;
+  gap: 2px;
+}
+/* The player's own designs can be many: their row is no longer than the one above. */
+.items.own-roads {
+  max-width: 1130px;
 }
 .item {
   position: relative;
@@ -115,9 +106,9 @@
   flex-direction: column;
   align-items: center;
   gap: 4px;
-  width: 108px;
+  width: 104px;
   box-sizing: border-box;
-  padding: 7px 4px 7px;
+  padding: 5px 2px 6px;
   border-radius: 7px;
   font-size: 14px;
   line-height: 1.12;
@@ -133,20 +124,50 @@
 .item .frame {
   display: grid;
   place-items: center;
-  width: 92px;
-  height: 62px;
+  width: 84px;
+  height: 54px;
 }
 .item .picture {
-  width: 92px;
-  height: 62px;
+  width: 84px;
+  height: 54px;
   object-fit: contain;
 }
-/* Waits for a later era (ADR 0059): still focusable, so its tooltip can say why. */
+/* Waits for a later era (ADR 0059): it keeps its place, small and dim under a padlock, and stays
+   focusable, so its tooltip can say why. */
 .item[aria-disabled="true"] {
   color: #a9c4e2;
 }
 .item[aria-disabled="true"] .frame {
-  opacity: 0.45;
+  opacity: 0.4;
+  transform: scale(0.8);
+}
+/* What the padlocks on the board wait for: words only, so nothing lights up. */
+.era-note {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 9px 14px 6px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.era-note .lock {
+  margin-top: -3px;
+}
+.item .lock {
+  display: none;
+}
+.item[aria-disabled="true"] .lock {
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  display: block;
+  color: var(--soft);
+}
+.lock svg {
+  display: block;
+  width: 15px;
+  height: 15px;
 }
 .item .price {
   margin-top: -1px;
@@ -165,15 +186,18 @@
 }
 .item .stripe {
   align-self: stretch;
-  height: 6px;
-  margin: 0 8px 4px;
+  height: 5px;
+  margin: 0 6px 3px;
   border-radius: 3px;
+}
+.item[aria-disabled="true"] .stripe {
+  opacity: 0.4;
 }
 /* A zone's colour stands right under its picture and its name on one line, so a row lines up. */
 .item:has(.stripe:not([hidden])) {
   width: auto;
-  min-width: 108px;
-  padding-inline: 8px;
+  min-width: 98px;
+  padding-inline: 5px;
 }
 .stripe:not([hidden]) + .label {
   white-space: nowrap;
@@ -448,9 +472,6 @@ kbd {
   }
   .history-button {
     width: 38px;
-  }
-  .item {
-    width: 92px;
   }
 }
 @media (max-width: 640px) {

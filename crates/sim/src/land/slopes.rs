@@ -1,6 +1,7 @@
 //! Hills (ADR 0100): raising the dry land of a map, and what a slope does to those who climb it.
 //! The generator only adds, multiplies, divides and takes square roots, so every machine makes the same hills.
 
+use super::canvas;
 use super::river::ease;
 use super::{LAND_CELL, Land};
 use crate::geometry::{Point, Shape, dist};
@@ -83,7 +84,7 @@ pub(super) fn raise(seed: u64, heights: &mut [i16], cols: u32, rows: u32) {
     for (k, h) in heights.iter_mut().enumerate().filter(|(_, h)| **h >= 0) {
         let (i, j) = ((k % cols) as f32, (k / cols) as f32);
         let (x, y) = (i * LAND_CELL, j * LAND_CELL);
-        let site = dist((i, j), middle) * LAND_CELL;
+        let site = canvas::dist((i, j), middle) * LAND_CELL;
         let room = ease(away[k], VALLEY.0, VALLEY.1) * ease(site, SITE.0, SITE.1);
         // Valleys between the hills, not only dents in a plateau.
         let top = (noise(broad, x / BROAD.1, y / BROAD.1) - 0.2).max(0.0) / 0.8;
@@ -134,7 +135,7 @@ pub(super) fn raise_custom(
     for (k, h) in heights.iter_mut().enumerate().filter(|(_, h)| **h >= 0) {
         let (i, j) = ((k % cols) as f32, (k / cols) as f32);
         let (x, y) = (i * LAND_CELL, j * LAND_CELL);
-        let site = dist((i, j), middle) * LAND_CELL;
+        let site = canvas::dist((i, j), middle) * LAND_CELL;
         let region = ease(noise(mask, x / 1100.0, y / 1100.0), 0.28, 0.72);
         let local_cliff = cliff_f * (0.35 + 0.65 * region);
         // Cliffs can rise closer to shores/valleys to form bluffs and gorges; smooth hills keep wide valleys.

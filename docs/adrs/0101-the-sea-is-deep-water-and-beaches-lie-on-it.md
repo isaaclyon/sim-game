@@ -1,7 +1,7 @@
 # 0101. The sea is deep water, and beaches lie on its shore
 
 - Status: Accepted; implemented
-- Date: 2026-12-29
+- Date: 2026-12-29; amended the same day for rugged shores
 - Amends: 0074, 0080, 0082
 
 ## Context
@@ -15,6 +15,15 @@ river has to follow from the heights.
 - **Four kinds of map**: coast (one long shore), bay (between two headlands, with an island and a river that comes out
   beside the town), hilly coast (a bay with the hills of ADR 0100 behind it) and peninsula (the sea on three sides and
   an island). They are drawn, checked and tried again as ADR 0080 has it. The sea may touch the corners of the map.
+- **Shores are rugged in places** (`crates/sim/src/land/crags.rs`). A plan's smooth coast is moved out and in by
+  points, coves, leaning headlands and inlets of several sizes. Rugged stretches of 0.9 to 2.1 km take turns with
+  smooth ones of 0.65 to 1.5 km, where beaches fit best; the end of a peninsula is always rugged. Up to two islets lie off
+  the points. The shore keeps its planned line near rivers, islands and the map's edge, so mouths, channels and the
+  coast beyond the map still fit. Wherever it would pinch, come too close to the start, or leave less than about 76 m of
+  open water, it is eased back. Custom maps (ADR 0102) use the same coasts, now pass the same checks, and keep
+  lakes clear of the sea.
+  What makes land measures with `canvas::dist`, never `hypot`, which WASM rounds differently from a native build.
+  `tests/land/pinned.txt` holds hashes of the land that both builds have to make.
 - **The sea is water with a bed at -10 m.** River beds stop at -5.6 m, so deep ground means sea, in saves too. A bank is
   seashore when such ground is within 60 m of its middle. No field was added and the save version stands. An older
   build refuses a city by the sea, whose heights are out of the range it knows.

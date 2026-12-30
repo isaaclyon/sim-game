@@ -8,7 +8,7 @@ import type { PlantKind, ZonePick } from '../protocol';
 import { type GarageKind, RoadClass, SchoolKind, WaterKind, Zone } from '../protocol';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
-import { DISTRICT_ITEMS } from './district-items';
+import { DISTRICTS } from './district-items';
 import type { IconName } from './icons';
 import { DESIGN_ROAD } from './own-roads';
 import { PARK_ITEMS } from './park-items';
@@ -61,7 +61,16 @@ export type Picture =
   | { kind: 'bus' }
   | {
       kind: 'icon';
-      name: 'roads' | 'design' | 'zones' | 'power' | 'water' | 'bulldoze' | 'eraser' | 'district';
+      name:
+        | 'roads'
+        | 'design'
+        | 'zones'
+        | 'power'
+        | 'water'
+        | 'bulldoze'
+        | 'eraser'
+        | 'district'
+        | 'district-erase';
     };
 
 /** A stable name for a picture model, so each is drawn once. */
@@ -79,7 +88,7 @@ export interface Item {
   key?: string;
   picture: Picture;
   tool: Tool;
-  /** Items sharing a group stand together under its name on the board. */
+  /** Items sharing a group stand together on the board; screen readers hear its name. */
   group: string;
   /** CSS colour of the strip under the card: the zone's overlay colour. */
   stripe?: string;
@@ -103,6 +112,9 @@ export interface Category {
   icon: Picture;
   /** ID in index.html of the figure shown at the head of its board. */
   figure?: string;
+  /** ID in index.html of the button whose board starts these tools, if not one of the menu's own:
+   * such a category has no button on the bar, only a strip and its names in Find. */
+  home?: string;
   /** A category with no items is not shown. */
   items: Item[];
   options?: Option[];
@@ -210,8 +222,9 @@ export const CATEGORIES: Category[] = [
         picture: { kind: 'road', roadClass: RoadClass.BusLanes },
         tool: { kind: 'road', roadClass: RoadClass.BusLanes },
       },
-      DESIGN_ROAD,
       ...PARKING_ITEMS,
+      // Last, as the player's own designs join it and may need a row of their own.
+      DESIGN_ROAD,
     ],
     options: ROAD_OPTIONS,
   },
@@ -271,7 +284,7 @@ export const CATEGORIES: Category[] = [
         `Homes with shops on the ground floor.\n+ Shops within a short walk, on the same land\n− Need piped water, and house fewer than apartments`,
       ),
       zone(
-        'Offices',
+        'Offices and industry',
         'offices',
         'Offices',
         Zone.Office,
@@ -279,7 +292,7 @@ export const CATEGORIES: Category[] = [
         `Towers of clean work, busiest at rush hour.\n+ A block has seven times the jobs of stores\n− Sell nothing, need piped water, and prefer staff who finished high school`,
       ),
       zone(
-        'Industry',
+        'Offices and industry',
         'light-industry',
         'Light industry',
         Zone.IndustrialLow,
@@ -287,7 +300,7 @@ export const CATEGORIES: Category[] = [
         `Workshops. Keep homes away: they foul the air.\n+ Needs no piped water, and burns less often than heavy\n− A third of the jobs of heavy industry`,
       ),
       zone(
-        'Industry',
+        'Offices and industry',
         'heavy-industry',
         'Heavy industry',
         Zone.IndustrialHigh,
@@ -302,7 +315,6 @@ export const CATEGORIES: Category[] = [
         'U',
         `Nothing new grows here, and what stands closes bit by bit.`,
       ),
-      ...DISTRICT_ITEMS,
     ],
   },
   {
@@ -402,6 +414,7 @@ export const CATEGORIES: Category[] = [
       },
     ],
   },
+  DISTRICTS,
   {
     // A later milestone fills it; until then it is hidden.
     id: 'councilors',

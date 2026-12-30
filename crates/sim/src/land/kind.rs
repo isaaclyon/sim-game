@@ -107,14 +107,6 @@ pub(super) fn attempt(
         _ => courses::bend(&mut rng, loose),
     };
     let mut canvas = Canvas::new(bounds, cols, rows, rng.below(8));
-    if let Some((coast, behind)) = &plan.sea {
-        canvas.sea(coast, behind);
-    }
-    for course in &plan.rivers {
-        canvas.river(course);
-    }
-    for course in &plan.islands {
-        canvas.island(course);
-    }
-    (canvas.heights(), plan.pieces)
+    let pieces = canvas.draw(&plan, &rng, loose, Some(1.0));
+    (canvas.heights(), pieces)
 }

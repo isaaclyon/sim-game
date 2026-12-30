@@ -10,4 +10,4 @@ peninsula 60 60
 0 fill 3650 2950 residential-low
 0 plant 3500 3115 coal
 end 24000
-expect hash 604234a0801c98c8 population 78 buildings 37 trips 104
+expect hash 4b40f63ec963ff3a population 78 buildings 37 trips 104

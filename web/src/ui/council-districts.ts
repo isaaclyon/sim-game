@@ -1,6 +1,9 @@
 // The districts on the council board (ADR 0099): a card for each, with the rule it can have.
+
+import type { DistrictMode } from '../district-tool';
 import { type Council, DistrictPolicy, type DistrictState, type ToWorker } from '../protocol';
-import { h } from './dom';
+import { DISTRICTS } from './district-items';
+import { h, tooltip } from './dom';
 import { fmt } from './figures';
 import { type Choice, PolicyCard } from './policy-card';
 
@@ -34,24 +37,38 @@ export class DistrictCards {
   readonly el: HTMLElement;
   private version = 0;
   private readonly cards = new Map<number, PolicyCard>();
-  private readonly list = h('div', {});
+  private readonly list = h('div', { class: 'district-list' });
   private readonly none = h(
     'p',
     { class: 'policy-facts' },
-    'Draw a district to make rules for a part of town, such as calm streets.',
+    'A district is a part of town with rules of its own, such as calm streets.',
   );
+  /** Starts drawing. */
+  readonly draws: HTMLElement;
+  /** Starts taking blocks out, once there is something to take them from. */
+  private readonly erases: HTMLElement;
   private readonly send: (msg: ToWorker) => void;
 
-  constructor(send: (msg: ToWorker) => void, draw: () => void) {
+  constructor(send: (msg: ToWorker) => void, start: (mode: DistrictMode) => void) {
     this.send = send;
-    const button = h('button', { type: 'button', class: 'district-draw' }, 'Draw a district');
-    button.onclick = draw;
+    const [draws, erases] = DISTRICTS.items.map((item) =>
+      h(
+        'button',
+        { type: 'button', id: item.id, 'data-tip': tooltip(item.label, item.tip) },
+        item.label,
+      ),
+    );
+    draws.onclick = () => start('add');
+    erases.onclick = () => start('erase');
+    erases.hidden = true;
+    this.draws = draws;
+    this.erases = erases;
     this.el = h(
       'section',
       { class: 'council-districts', 'aria-label': 'Districts' },
       this.none,
       this.list,
-      button,
+      h('div', { class: 'district-tools' }, draws, erases),
     );
   }
 
@@ -59,11 +76,13 @@ export class DistrictCards {
     this.cards.clear();
     this.list.replaceChildren();
     this.none.hidden = false;
+    this.erases.hidden = true;
   }
 
   draw(c: Council) {
     this.version = c.districtsVersion;
     this.none.hidden = c.districts.length > 0;
+    this.erases.hidden = !this.none.hidden;
     for (const [id, card] of this.cards)
       if (!c.districts.some((d) => d.id === id)) {
         card.el.remove();
