@@ -205,6 +205,14 @@ pub enum Command {
         path: Vec<(f32, f32)>,
         zone: Zone,
     },
+    /// Lays out a quarter of one kind inside the outline: its streets and its zoning in one step
+    /// (ADR 0108). Another seed gives another plan. Nothing that stands is changed or removed. All
+    /// or nothing on money.
+    LayOut {
+        kind: crate::quarter::QuarterKind,
+        outline: Vec<(f32, f32)>,
+        seed: u32,
+    },
     PlaceCrosswalk {
         x: f32,
         y: f32,

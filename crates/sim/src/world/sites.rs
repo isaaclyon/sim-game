@@ -67,6 +67,15 @@ impl Sites {
         self.0.iter().any(|&(_, site)| site.overlaps(at))
     }
 
+    /// Whether a piece stands on `p`.
+    pub(super) fn cover(&self, p: Point) -> bool {
+        self.0.iter().any(|&(_, site)| site.within(p, 1.0))
+    }
+
+    pub(super) fn centres(&self) -> impl Iterator<Item = Point> + '_ {
+        self.0.iter().map(|(_, at)| at.centre)
+    }
+
     /// Whether a piece stands in block `b`.
     pub(super) fn any_in(&self, blocks: &crate::block::Blocks, b: usize) -> bool {
         let mut all = self.0.iter();

@@ -87,7 +87,7 @@ pub struct Fire {
     fire_building: Vec<BuildingId>,
     fire_until: Vec<u64>,
     fire_truck: Vec<Option<u32>>,
-    ruin_lot: Vec<LotId>,
+    pub(super) ruin_lot: Vec<LotId>,
     ruin_until: Vec<u64>,
     /// Buildings saved and lost so far.
     pub saved: u32,

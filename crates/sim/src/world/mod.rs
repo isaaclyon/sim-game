@@ -40,6 +40,7 @@ mod persist;
 mod pollution;
 mod pose;
 mod power;
+mod quarter;
 mod refits;
 mod residents;
 mod river;
@@ -110,6 +111,7 @@ pub use parking::{
 pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
+pub use quarter::QuarterDraft;
 pub use refits::Refit;
 pub use river::BRIDGE_STRIDE;
 pub use school::{

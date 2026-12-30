@@ -52,6 +52,7 @@ use std::fmt;
 
 use crate::land::{MapKind, MapSettings};
 use crate::power::PlantKind;
+use crate::quarter::QuarterKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
 use crate::world::{DistrictPolicy, GarageKind, ParkKind, Policy, SchoolKind};
@@ -117,6 +118,11 @@ const GARAGES: [(GarageKind, &str); 2] = [
     (GarageKind::Garage, "deck"),
 ];
 
+const QUARTERS: [(QuarterKind, &str); 3] = [
+    (QuarterKind::OldTown, "old-town"),
+    (QuarterKind::Neighborhood, "neighborhood"),
+    (QuarterKind::IndustrialPark, "industrial-park"),
+];
 const PICKS: [(Pick, &str); 4] = [
     (Pick::Block, "block"),
     (Pick::Side, "side"),

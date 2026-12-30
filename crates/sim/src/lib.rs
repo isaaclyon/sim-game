@@ -23,6 +23,7 @@ pub mod path;
 pub mod pollution;
 mod poly;
 pub mod power;
+pub mod quarter;
 pub mod replay;
 pub mod rng;
 pub mod road;

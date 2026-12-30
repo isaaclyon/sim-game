@@ -129,12 +129,24 @@ impl World {
             return false;
         }
         self.ground_for(&plans, class).clear(self, only_class);
+        let plans = plans.into_iter().map(|p| (p, class)).collect();
+        self.add_plans(plans, cost, only_class);
+        true
+    }
+
+    /// Charges `cost` and builds `plans`, at least one, on ground cleared for them.
+    pub(super) fn add_plans(
+        &mut self,
+        plans: Vec<(snap::Plan, RoadClass)>,
+        cost: i64,
+        only_class: bool,
+    ) {
         self.treasury.balance -= cost;
         let before = self.take_blocks();
         let existing = self.roads.two_road_nodes();
         let mut split = Vec::new();
         let mut rect: Option<Rect> = None;
-        for plan in plans {
+        for (plan, class) in plans {
             let r = self.add_plan(plan, class, &mut split);
             rect = Some(rect.map_or(r, |q| block::union(q, r)));
         }
@@ -147,7 +159,6 @@ impl World {
         } else {
             self.recut_edited(&before, rect);
         }
-        true
     }
 
     pub(super) fn refit_lots(&mut self) {
@@ -162,14 +173,23 @@ impl World {
         plans: &[snap::Plan],
         class: RoadClass,
     ) -> (Option<BTreeSet<LotId>>, Vec<crate::geometry::Point>) {
+        let plans: Vec<_> = plans.iter().map(|p| (p, class)).collect();
+        self.preview_recut_of(&plans)
+    }
+
+    /// The same for plans that each have a class.
+    pub(super) fn preview_recut_of(
+        &self,
+        plans: &[(&snap::Plan, RoadClass)],
+    ) -> (Option<BTreeSet<LotId>>, Vec<crate::geometry::Point>) {
         let adds = |p: &snap::Plan| p.new_legs(&self.roads).next().is_some();
-        let cut = !self.lots.is_empty() && plans.iter().any(adds);
+        let cut = !self.lots.is_empty() && plans.iter().any(|p| adds(p.0));
         if plans.is_empty() || (!cut && !self.has_crosswalks()) {
             return (None, Vec::new());
         }
         let mut roads = self.roads.clone();
-        let mut rect = area(&plans[0]);
-        for plan in plans {
+        let mut rect = area(plans[0].0);
+        for &(plan, class) in plans {
             snap::apply(&mut roads, plan, class, |_, _| {});
             for &(r, to) in &plan.reclass {
                 roads.set_class(r, to);
