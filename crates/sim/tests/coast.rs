@@ -179,6 +179,37 @@ fn a_pump_by_the_sea_draws_no_more_than_inland() {
     );
 }
 
+/// Rock is no beach (ADR 0107): next to it the nearest sand is taken, on it there is none within reach.
+#[test]
+fn no_beach_lies_on_rock() {
+    let w = city(MapKind::Coast, 4);
+    let (mut outline, mut rocky) = (Vec::new(), Vec::new());
+    w.land.write_river(&mut outline);
+    w.land.write_rocky(&mut rocky);
+    let (mut at, mut points) = (0, Vec::new());
+    while at < outline.len() {
+        let n = outline[at] as usize;
+        points.extend(
+            outline[at + 1..at + 1 + 2 * n]
+                .chunks(2)
+                .map(|p| (p[0], p[1])),
+        );
+        at += 1 + 2 * n;
+    }
+    assert_eq!(points.len(), rocky.len());
+    let mut refused = 0;
+    for k in 0..points.len() - 1 {
+        if rocky[k].max(rocky[k + 1]) < 200 {
+            continue;
+        }
+        // Out here there is no road either; that is asked last.
+        let answer = reason(&w, points[k]);
+        assert!(answer == 1.0 || answer == 7.0, "{answer}");
+        refused += usize::from(answer == 7.0);
+    }
+    assert!(refused > 5, "{refused}");
+}
+
 /// Homes, shops and a beach: who is on the beach on each day for two weeks.
 #[test]
 fn the_beach_fills_on_warm_days() {
