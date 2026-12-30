@@ -14,8 +14,8 @@ import {
   turn,
   turned,
 } from './parts.ts';
-import { along, at, type Box, convex, edge } from './polygon.ts';
-import { flatRoofed, type Roof, type RoofForm, roofed, roofPlanes } from './roof.ts';
+import { along, at, type Box, convex, type Edge, edge } from './polygon.ts';
+import { eaveBoards, flatRoofed, type Roof, type RoofForm, roofed, roofPlanes } from './roof.ts';
 import type { Style } from './style.ts';
 import { PLINTH, plinth } from './trim.ts';
 
@@ -28,7 +28,7 @@ export function houseDoorAt(b: Building): number {
  * clear of the front door. A house too narrow for both has its driveway beside it. */
 export const garageEnd = (L: number) => (L >= 9 ? 0.25 * L + 0.1 : 0.3);
 
-interface Look {
+export interface Look {
   form: RoofForm;
   /** Roof pitch range in degrees; the style's for plain gables and hips. */
   pitch?: [number, number];
@@ -42,16 +42,28 @@ interface Look {
   /** Share of houses with a chimney. */
   chimney?: number;
   window?: Partial<WindowRows>;
+  /** Roof colours instead of the style's. */
+  roofs?: number[];
+  /** Colours of the wall up to `split` metres; `walls` then starts above it. */
+  lower?: number[];
+  split?: number;
+  /** Colour of boards along deep eaves; none by default. */
+  boards?: number;
+  door?: number;
+  stack?: number;
 }
 
-interface Home {
+export interface Home {
   top: Roof;
   roof: THREE.Color;
   frame: THREE.Color;
   doorAt: number;
+  /** Turned with the ridge along `u`. */
+  box: Box;
+  pitched: boolean;
 }
 
-function home(
+export function home(
   mb: MeshBuilder,
   b: Building,
   box: Box,
@@ -62,37 +74,44 @@ function home(
 ): Home {
   const s = style.resLow;
   const wall = pick(look.walls ?? s.walls, rand());
-  const roof = look.slate ? new THREE.Color(s.slate) : pick(s.roofs, rand());
+  const roof = look.slate ? new THREE.Color(s.slate) : pick(look.roofs ?? s.roofs, rand());
   const [lo, hi] = look.pitch ?? s.pitch;
   const pitch = lo + rand() * (hi - lo);
   const pitched = convex(b.ring);
   const base = new THREE.Color(style.plinth);
   plinth(mb, b.ring, PLINTH, base);
   const frame = trimFor(wall, style);
+  // The storey below the split has a wall of its own, and the rest starts on top of it.
+  const from = look.lower ? Math.min(look.split ?? 3, b.height) : 0;
+  if (look.lower) mb.prism(b.ring, 0, from, pick(look.lower, rand()), false);
   const ridge = look.ridge ?? 'long';
   const rb =
     ridge === 'long' ? box : ridge === 'front' ? frontBox(b, box) : turned(frontBox(b, box));
+  const planes = roofPlanes(look.form, rb, b.height, pitch);
+  const overhang = look.overhang ?? 0.45;
   const top = pitched
-    ? roofed(
-        mb,
-        b.ring,
-        0,
-        roofPlanes(look.form, rb, b.height, pitch),
-        wall,
-        roof,
-        look.overhang ?? 0.45,
-      )
-    : flatRoofed(mb, b.ring, 0, b.height, wall, roof, 0.4, wall);
+    ? roofed(mb, b.ring, from, planes, wall, roof, overhang)
+    : flatRoofed(mb, b.ring, from, b.height, wall, roof, 0.4, wall);
+  if (pitched && look.boards !== undefined)
+    eaveBoards(mb, b.ring, planes, overhang, 0.3, new THREE.Color(look.boards));
   const doorAt = houseDoorAt(b);
   const floors = Math.max(1, Math.round(b.height / 3));
   const rows = { storey: 3, floors, h: 1.25, ...look.window, door: { edge: b.front, at: doorAt } };
   windows(mb, b.ring, top, rows, glass, frame);
-  door(mb, b.ring, b.front, doorAt, new THREE.Color(style.door), frame, base);
+  door(mb, b.ring, b.front, doorAt, new THREE.Color(look.door ?? style.door), frame, base);
   if (pitched && rand() < (look.chimney ?? 0.65)) {
     const c = at(rb, rb.L * (rand() - 0.5) * 0.8, 0);
-    mb.box(c, top(c) - 1.2, 0.8, 2.3, 0.8, turn(rb.u), new THREE.Color(style.chimney));
+    mb.box(
+      c,
+      top(c) - 1.2,
+      0.8,
+      2.3,
+      0.8,
+      turn(rb.u),
+      new THREE.Color(look.stack ?? style.chimney),
+    );
   }
-  return { top, roof, frame, doorAt };
+  return { top, roof, frame, doorAt, box: rb, pitched };
 }
 
 const plain =
@@ -100,6 +119,30 @@ const plain =
   (mb, b, box, style, rand, glass) => {
     home(mb, b, box, style, rand, glass, look);
   };
+
+/** A covered porch along the front from `s0` to `s1`, beside any garage. */
+export function veranda(
+  mb: MeshBuilder,
+  e: Edge,
+  s0: number,
+  s1: number,
+  roof: THREE.Color,
+  frame: THREE.Color,
+  floor: THREE.Color,
+) {
+  const y = 2.7;
+  const [a, q] = [along(e, s0), along(e, s1)];
+  const [c, d] = [along(e, s1, 1.9), along(e, s0, 1.9)];
+  mb.quad([a[0], y + 0.4, a[1]], [q[0], y + 0.4, q[1]], [c[0], y, c[1]], [d[0], y, d[1]], roof, [
+    e.n[0],
+    1,
+    e.n[1],
+  ]);
+  mb.wall(d, c, y - 0.25, y, frame, e.n);
+  const rot = turn(e.u);
+  for (const s of [s0 + 0.15, s1 - 0.15]) mb.box(along(e, s, 1.75), 0, 0.18, y, 0.18, rot, frame);
+  mb.box(along(e, (s0 + s1) / 2, 0.95), 0, s1 - s0, 0.22, 1.9, rot, floor);
+}
 
 /** A front-gabled cottage with a covered porch along its front. */
 const porch: Part = (mb, b, box, style, rand, glass) => {
@@ -109,18 +152,7 @@ const porch: Part = (mb, b, box, style, rand, glass) => {
   if (e.L < 6 || !convex(b.ring)) return;
   // Beside the garage, whether or not this house has one.
   const [s0, s1] = [Math.max(garageEnd(e.L), h.doorAt - 3), Math.min(e.L - 0.3, h.doorAt + 3)];
-  const y = 2.7;
-  const [a, q] = [along(e, s0), along(e, s1)];
-  const [c, d] = [along(e, s1, 1.9), along(e, s0, 1.9)];
-  mb.quad([a[0], y + 0.4, a[1]], [q[0], y + 0.4, q[1]], [c[0], y, c[1]], [d[0], y, d[1]], h.roof, [
-    e.n[0],
-    1,
-    e.n[1],
-  ]);
-  mb.wall(d, c, y - 0.25, y, h.frame, e.n);
-  const rot = turn(e.u);
-  for (const s of [s0 + 0.15, s1 - 0.15]) mb.box(along(e, s, 1.75), 0, 0.18, y, 0.18, rot, h.frame);
-  mb.box(along(e, (s0 + s1) / 2, 0.95), 0, s1 - s0, 0.22, 1.9, rot, new THREE.Color(style.plinth));
+  veranda(mb, e, s0, s1, h.roof, h.frame, new THREE.Color(style.plinth));
 };
 
 /** Dark timber or white render under a shallow single-pitch roof, with wide windows. */

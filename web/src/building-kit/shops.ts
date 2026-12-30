@@ -21,7 +21,7 @@ import { skyline } from './skyline.ts';
 import type { Style } from './style.ts';
 import { band, plinth } from './trim.ts';
 
-interface Street {
+export interface Street {
   /** Awning colour, or null for none. */
   awning: THREE.Color | null;
   stripes?: THREE.Color;
@@ -30,7 +30,7 @@ interface Street {
 }
 
 /** The street level every small shop shares, and its upper windows below `body`. */
-function trading(
+export function trading(
   mb: MeshBuilder,
   b: Building,
   style: Style,

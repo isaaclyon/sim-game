@@ -50,6 +50,11 @@ sliders to dial in a map or randomize one.
   sim's heights at the map's edge and warps them, so cliffs and tops run on, and brings them down to the
   water; the distant hills get the same rock and snow. The shores of a peninsula, which ADR 0101 ran on
   straight, open out into a mainland.
+- **Buildings of the climate** (`web/src/building-kit/climate.ts`), for display only. On maps with snow
+  (`warmth` below 42) and on deserts, about half of the houses, townhouses, small shops and apartments up
+  to 18 m take alpine or desert designs of their own; the rest look as they do anywhere. A hash of the footprint picks,
+  so a building keeps its look, and temperate maps draw as before. `BuildingLayer.region` holds the
+  climate, set with the land; tiles drawn for another one are redrawn.
 - **Farms** (`web/src/scenery/fields.ts`) are patchworks of adjoining fields, only on gentle ground below
   the snow line.
 
