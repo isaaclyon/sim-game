@@ -121,12 +121,15 @@ export class CityControls {
     }
   }
 
-  receive(message: CityStatus) {
+  /** True if this is the answer to opening a town, and it was refused. */
+  receive(message: CityStatus): boolean {
+    let refused = false;
     this.last = message;
     if (this.linked && !message.busy) void this.openLinked(message);
     if (this.opening && message.busy) this.opening = 'busy';
     else if (this.opening === 'busy') {
       this.opening = null;
+      refused = !!message.error;
       // A refused file leaves the city as it was; the reason shows in the save status.
       this.note(message.error ? '' : 'Opened, paused. This copy is yours; changes stay here.');
     }
@@ -136,6 +139,7 @@ export class CityControls {
     this.share[2].disabled = message.busy;
     this.status.dataset.error = String(!!message.error);
     this.draw(Date.now());
+    return refused;
   }
 
   /** Says when the town was last saved; `now` is the wall clock. */

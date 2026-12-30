@@ -75,7 +75,7 @@ test('a file the sim rejects changes neither the city nor its save', async () =>
   for (const bytes of [new Uint8Array([1, 2, 3]), new TextEncoder().encode('CITYSAVE junk')]) {
     await t.send({ type: 'openCity', bytes });
     const status = latest(t, 'cityStatus');
-    assert.match(status.error, /Could not open that city .*current city is unchanged/);
+    assert.match(status.error, /Could not open that town: .*Your own town is unchanged/);
     assert.equal(status.ready, true);
   }
   assert.equal(store.record, saved);

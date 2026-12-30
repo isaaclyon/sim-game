@@ -141,6 +141,7 @@
 #share-status:empty {
   display: none;
 }
+.trouble,
 #share-status[data-error="true"] {
   padding: 8px 12px 6px;
   border-radius: 7px;
@@ -160,6 +161,11 @@
 #command-log {
   margin-top: 14px;
   color: var(--soft);
+}
+
+.trouble {
+  margin-bottom: 14px;
+  font-weight: 700;
 }
 
 /* A new town: the map beside the presets, and what can be changed about it below. */

@@ -137,7 +137,15 @@ export class GameMenu {
 
   setCity(status: CityStatus) {
     this.ready = status.ready;
-    this.city.receive(status);
+    const refused = this.city.receive(status);
+    const lost = !status.ready && !status.busy && status.error;
+    const trouble = this.byId('new-town-trouble');
+    trouble.hidden = !lost;
+    if (lost) put(trouble, `${status.error} Starting a new town replaces it.`);
+    if (!lost && !refused) return;
+    // The top bar has no room for the reason, and without a town there is nothing else to see.
+    this.open();
+    if (lost) this.show('new');
   }
 
   setName(name: string) {

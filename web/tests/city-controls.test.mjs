@@ -50,10 +50,7 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
   t.reply(status({ ready: false, error: 'Saved city is damaged.' }));
   const panel = t.elements['menu-new'];
   assert.equal(t.elements['new-town-start'].disabled, false, 'a broken save can be replaced');
-  t.pressId('menu-button');
-  assert.equal(panel.hidden, true);
-  t.pressId('menu-tab-new');
-  assert.equal(panel.hidden, false);
+  assert.equal(panel.hidden, false, 'and the menu opens where that is done');
   const first = t.messages.at(-1);
   assert.equal(first.type, 'previewMap');
   assert.equal(first.map, 1);

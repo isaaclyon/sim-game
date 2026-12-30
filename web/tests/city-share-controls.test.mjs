@@ -163,3 +163,34 @@ test('the developer command log downloads as text, or explains why there is none
   await t.reply({ type: 'commandLog', text: null });
   assert.match(t.elements['share-status'].textContent, /No command log/);
 });
+
+test('a town that cannot be opened says why in full and leads to a new one', async () => {
+  const t = await tools();
+  const why = 'Your saved town is still there, but could not be opened: it is too old.';
+  t.reply(status({ ready: false, busy: true }));
+  assert.equal(t.elements.menu.hidden, true);
+  t.reply(status({ ready: false, error: why }));
+  assert.equal(t.elements['menu-new'].hidden, false);
+  assert.equal(t.elements['new-town-trouble'].hidden, false);
+  assert.equal(
+    t.elements['new-town-trouble'].textContent,
+    `${why} Starting a new town replaces it.`,
+  );
+  assert.equal(t.elements['new-town-start'].disabled, false);
+  t.pressId('new-town-start');
+  await settle();
+  assert.equal(t.messages.at(-1).type, 'newCity');
+  t.reply(status());
+  assert.equal(t.elements['new-town-trouble'].hidden, true);
+});
+
+test('a refused link opens the menu where the reason is in full', async () => {
+  const t = await tools({ hash: new URL(await cityLink(city, 'http://x/')).hash });
+  t.reply(status({ savedAt: null }));
+  await until(() => t.messages.some((m) => m.type === 'openCity'));
+  t.reply(status({ busy: true }));
+  t.reply(status({ error: 'Could not open that town: it is too old.' }));
+  assert.equal(t.elements.menu.hidden, false);
+  assert.equal(t.elements['menu-town'].hidden, false);
+  assert.match(t.elements['save-status'].textContent, /too old/);
+});

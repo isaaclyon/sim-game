@@ -52,7 +52,8 @@ export class CitySession {
       try {
         await action();
       } catch (error) {
-        this.error = `${failure}: ${error instanceof Error ? error.message : String(error)}`;
+        const reason = error instanceof Error ? error.message : String(error);
+        this.error = `${failure}: ${reason.replace(/\.$/, '')}.`;
       } finally {
         this.operations--;
         this.status();
@@ -75,7 +76,7 @@ export class CitySession {
       this.savedAt = record?.savedAt ?? null;
       this.ready = true;
       this.install(sim, record ? 0 : 1);
-    }, 'Could not open your city. Your saved data has not been replaced');
+    }, 'Your saved town is still there, but could not be opened');
     setInterval(() => {
       if (this.ready && !this.operations && this.revision !== this.savedRevision) void this.save();
     }, AUTOSAVE_MS);
@@ -145,7 +146,7 @@ export class CitySession {
       } catch (error) {
         this.ready = wasReady;
         const reason = error instanceof Error ? error.message : String(error);
-        this.error = `Could not open that city (${reason}). Your current city is unchanged.`;
+        this.error = `Could not open that town: ${reason}. Your own town is unchanged.`;
         return;
       }
       this.replace(next, 0);
