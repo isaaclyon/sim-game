@@ -1,16 +1,12 @@
-// Three.js scene: roads as flat ribbons and pads (`RoadSurface`), agents drawn by `AgentLayer`. Sim (x, y) maps
-// to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
-//
+// Three.js scene. Sim (x, y) maps to scene-local (x, z), then world (x, -z) with y up (see scene.ts).
 // - Ground, water, fields and trees are decoration from `scenery/`, never sim state. So are
 //   streetlights (`streetlights.ts`), placed along the roads snapshot and lit at night.
-// - The sky (`sky.ts`) and hills (`scenery/hills.ts`) draw before everything, in that order.
+// - The sky and hills (`scenery/hills.ts`) draw before everything, in that order.
 // - Flat layers share y = 0 without depth writes. Ground draws first; the zone overlay, pollution
 //   or services, lots, sidewalks, roads, lane paint and the traffic view draw in the transparent
 //   pass, after buildings and cars, in that order.
-//   Chimney smoke draws after them (`SMOKE_ORDER`), so roads never show through it.
-// - Curve sampling belongs to the sim. Tool previews (`tool-preview.ts`) draw the sim's answers.
-// - Rising buildings, zone paint flashes and gliding markers are display-only motion, skipped
-//   when the system asks for reduced motion.
+// - Curve sampling belongs to the sim; `tool-preview.ts` draws its answers.
+// - Rising buildings, zone paint flashes and gliding markers are skipped for reduced motion.
 
 import CameraControls from 'camera-controls';
 import * as THREE from 'three';
@@ -46,6 +42,7 @@ import { ProblemBadges } from './problem-badges.ts';
 import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import { hilly, liftAt, setContours } from './relief.ts';
 import { RoadSurface } from './road-surface.ts';
+import { isUnbuilt } from './road-widths.ts';
 import { createSimScene } from './scene';
 import { SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
@@ -97,6 +94,7 @@ export class Renderer {
   private readonly overlay = new ZoneOverlay();
   readonly ground = new DataOverlays();
   private readonly smoke = new SmokeLayer(this.lighting.night);
+  private firstStreet: Float32Array = new Float32Array();
   private readonly agents = new AgentLayer(
     this.scene,
     nightMaterial(this.lighting.night),
@@ -180,20 +178,22 @@ export class Renderer {
     this.signals.setRoads(segments);
 
     if (fitCamera) {
+      this.roads.setMap(bounds);
       const [x0, y0, x1, y1] = bounds;
       const span = Math.max(x1 - x0, y1 - y0);
-      // The countryside reaches past the pan boundary. Hills carry on from it until well inside
-      // solid fog from any camera position, so the land never visibly ends.
+      // Land reaches past the pan boundary and into solid fog, so it never visibly ends.
       const land = span * COUNTRYSIDE;
       this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land], span * 6);
       this.scene.fog = new THREE.Fog(SKY, span * 1.3, span * 3);
-      frameMap(this.controls, bounds, segments.length === 0);
+      frameMap(this.controls, bounds, isUnbuilt(segments) ? this.firstStreet : null);
     }
   }
 
   /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
-  setLand({ river, edges, heights, climate, beyond }: Extract<FromWorker, { type: 'land' }>) {
-    this.power.river = this.scenery.setLand(river, edges, heights, climate, beyond);
+  setLand(land: Extract<FromWorker, { type: 'land' }>) {
+    const { river, edges, heights, climate, beyond, tails, firstStreet } = land;
+    this.firstStreet = firstStreet;
+    this.power.river = this.scenery.setLand(river, edges, heights, climate, beyond, tails);
     this.buildings.region = this.scenery.region;
   }
 
@@ -246,8 +246,8 @@ export class Renderer {
     this.agents.trafficView = on;
   }
 
-  /** Marks a sample street on the grass in view, for a town without any, or clears it. */
-  setSample = (on: boolean) => this.tools.setSample(on ? this.listener() : null);
+  /** Marks the first street to draw, or clears it. */
+  setSample = (on: boolean) => this.tools.setSample(on ? this.firstStreet : []);
 
   /** Outlines the ground of the building picked, `[x, y]` per point; empty clears it. */
   setHighlight = (ring: Float32Array) => this.highlight.set(ring);

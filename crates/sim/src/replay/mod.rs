@@ -158,6 +158,9 @@ pub struct CommandLog {
     pub start: Start,
     pub cols: u32,
     pub rows: u32,
+    /// Whether it has the road from outside, as every town in the game does (ADR 0104). Without
+    /// one people appear in their homes.
+    pub outside: bool,
     /// Every command in the order it was applied, with the tick count at that moment.
     /// Refused commands are kept: replaying them must refuse them again.
     pub commands: Vec<(u64, Command)>,
@@ -210,6 +213,7 @@ impl CommandLog {
             start: Start::Grid,
             cols,
             rows,
+            outside: false,
             commands: Vec::new(),
             end: 0,
             expect: None,
@@ -237,16 +241,28 @@ impl CommandLog {
         }
     }
 
+    /// The same with the road from outside on its map.
+    pub fn with_outside_road(self) -> Self {
+        Self {
+            outside: true,
+            ..self
+        }
+    }
+
     /// The fresh world this log starts from: the game's default configuration and this seed.
     pub fn world(&self) -> World {
         let cfg = Config {
             seed: self.seed,
             ..Config::default()
         };
-        match self.start {
+        let world = match self.start {
             Start::Grid => World::generate(cfg, self.cols, self.rows),
             Start::Map(kind) => World::on_map(kind, cfg, self.cols, self.rows),
             Start::Custom(s) => World::on_custom(s, cfg, self.cols, self.rows),
+        };
+        match self.outside {
+            true => world.with_outside_road(),
+            false => world,
         }
     }
 

@@ -111,12 +111,13 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
   assert.equal(t.elements.menu.hidden, true);
   assert.equal(t.page.maps, undefined, 'nothing is left making maps');
 
-  // Selecting Flat disables New seed and starts a flat city.
+  // On a flat map a new seed still moves the road from outside.
   t.pressId('menu-button');
   t.pressId('menu-tab-new');
   const flat = presets.find((p) => p.textContent === 'Flat');
   flat.onclick();
-  assert.equal(t.elements['another-map'].disabled, true);
+  assert.equal(t.messages.at(-1).map, 0);
+  assert.equal(t.elements['another-map'].disabled, false);
   t.pressId('new-town-start');
   await settle();
   assert.equal(t.messages.at(-1).map, 0);

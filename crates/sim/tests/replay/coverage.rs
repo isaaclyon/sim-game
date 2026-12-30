@@ -108,6 +108,8 @@ fn every_option() -> BTreeSet<String> {
     out.extend(all(&|v| RoadClass::from_u8(v).map(|k| format!("{k:?}"))));
     // The sim's own name for a one-way street turned round; no command asks for it.
     out.remove("OneWayBack");
+    // The road from outside, which comes with the map (ADR 0104).
+    out.remove("Outside");
     out
 }
 
@@ -141,4 +143,12 @@ fn saved_sessions_cover_every_kind_of_map() {
     for start in every.iter().chain(&[Start::Grid]) {
         assert!(starts.contains(start), "no session on {start:?}");
     }
+    let outside = |p: &std::path::PathBuf| {
+        let text = std::fs::read_to_string(p).expect("readable log");
+        CommandLog::parse(&text).expect("valid log").outside
+    };
+    assert!(
+        super::logs().iter().any(outside),
+        "no session with a road from outside"
+    );
 }

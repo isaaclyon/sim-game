@@ -1,7 +1,7 @@
 use super::super::World;
 use crate::agents::AgentState;
 use crate::building::BuildingId;
-use crate::citizen::{Activity, CitizenId, HouseholdId};
+use crate::citizen::{Activity, CitizenId, HomeId, HouseholdId};
 use std::cmp::Reverse;
 
 impl World {
@@ -48,6 +48,7 @@ impl World {
             return;
         }
         let old = self.households.home[hh] as usize;
+        let from = self.homes.building[old];
         let size = self.households.members[hh].len();
         let replacement = if may_stay {
             self.vacant_home(old, size)
@@ -71,6 +72,10 @@ impl World {
             self.households.home[hh] = h as u32;
         } else {
             self.households.active[hh] = false;
+            // Before their road can be forgotten; without members they have moved already.
+            if size > 0 {
+                self.drive_away(from);
+            }
         }
         for c in self.households.members[hh].clone() {
             let i = c as usize;
@@ -104,6 +109,7 @@ impl World {
             .map(|&h| h as usize)
             .find(|&h| {
                 h != old
+                    && !self.outside.expects(h as HomeId)
                     && self.homes.household[h].is_none()
                     && self.homes.capacity[h] as usize >= size
                     && self.building_fills_vacancies(self.homes.building[h])

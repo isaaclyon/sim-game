@@ -1,16 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { Era, RoadClass, Snap } from '../src/protocol.ts';
+import { Era, OUTSIDE_ROAD, RoadClass, Snap } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
 test('a fresh game city is an empty map with starting funds, and roads are quoted and charged', async () => {
-  const w = await worker(0, 20, undefined, false);
+  const w = await worker(0, 60, undefined, false);
   w.ready();
   await w.init;
   const roads = w.messages.findLast((msg) => msg.type === 'roads');
-  assert.equal(roads.segments.length, 0, 'no roads to start with');
+  const classes = roads.segments.filter((_, i) => i % 5 === 4);
+  assert.ok(classes.length > 0);
+  assert.ok(
+    classes.every((c) => c === OUTSIDE_ROAD),
+    'only the road from outside to start with',
+  );
   const [x0, y0, x1, y1] = roads.bounds;
   assert.ok(x0 <= 0 && y0 <= 0 && x1 >= 19 * 120 && y1 >= 19 * 120, 'the map has a size');
   const frame = () => w.messages.findLast((msg) => msg.type === 'frame');
@@ -37,15 +42,19 @@ test('a fresh game city is an empty map with starting funds, and roads are quote
   // A fresh city is a village, which has not unlocked main roads (ADR 0059).
   assert.equal(frame().stats.era, Era.Village);
   assert.equal(frame().stats.townPopulation, 1500);
-  const main = { points: [0, 500, 0, 9000, 500, 0], class: RoadClass.Main };
+  const main = { points: [0, 500, 0, 2000, 500, 0], class: RoadClass.Main };
   await w.send({ type: 'previewRoad', revision: 4, plan: true, ...main });
   assert.equal(w.messages.at(-1).cost, null, 'a locked road class plans nothing');
-  const long = { points: [0, 500, 0, 32000, 500, 0], class: RoadClass.Street };
-  await w.send({ type: 'previewRoad', revision: 5, plan: true, ...long });
-  assert.deepEqual([w.messages.at(-1).cost, w.messages.at(-1).affordable], [160_000, false]);
   await w.send({ type: 'buildRoad', id: 2, ...main });
   assert.equal(w.messages.findLast((m) => m.type === 'buildResult').success, false);
   assert.equal(frame().stats.balance, start - 5_000);
+
+  const across = (y) => ({ points: [-400, y, 0, 6600, y, 0], class: RoadClass.Street });
+  for (const y of [-100, -200, -300, -400])
+    await w.send({ type: 'buildRoad', id: 3, ...across(y) });
+  assert.equal(frame().stats.balance, start - 145_000);
+  await w.send({ type: 'previewRoad', revision: 5, plan: true, ...across(-450) });
+  assert.deepEqual([w.messages.at(-1).cost, w.messages.at(-1).affordable], [35_000, false]);
 });
 
 const stats = {

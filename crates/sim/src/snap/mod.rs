@@ -175,7 +175,11 @@ pub(crate) fn plan(net: &RoadNetwork, mut shape: Shape, class: Option<RoadClass>
                 .find(|&l| net.lane_from[l as usize] == m && net.lane_to[l as usize] == n)?;
             leg = net.shape(lane / 2);
             // A one-way street runs the way it is drawn, whichever way the road was before.
-            if let Some(class) = class.filter(|&c| c != net.class_along(lane)) {
+            // The road from outside stays as it is (ADR 0104).
+            let changes = |&c: &RoadClass| {
+                c != net.class_along(lane) && net.lane_class(lane) != RoadClass::Outside
+            };
+            if let Some(class) = class.filter(changes) {
                 let class = if lane.is_multiple_of(2) {
                     class
                 } else {
@@ -278,7 +282,8 @@ pub fn snap_end(net: &RoadNetwork, x: f32, y: f32) -> Stop {
     }
 }
 
-/// Nearest active centreline in bulldoze reach. Ties keep the lowest road ID.
+/// Nearest active centreline in bulldoze reach, but for the road from outside, which nobody
+/// removes or changes (ADR 0104). Ties keep the lowest road ID.
 pub fn bulldoze_target(net: &RoadNetwork, x: f32, y: f32) -> Option<RoadId> {
     if !x.is_finite() || !y.is_finite() {
         return None;
@@ -286,6 +291,9 @@ pub fn bulldoze_target(net: &RoadNetwork, x: f32, y: f32) -> Option<RoadId> {
     let mut best = None;
     let mut distance = SNAP_RADIUS;
     for road in net.active_roads() {
+        if net.road_class(road) == RoadClass::Outside {
+            continue;
+        }
         let shape = net.shape(road);
         let d = dist(shape.point(shape.nearest((x, y))), (x, y));
         if d < distance || (best.is_none() && d <= distance) {

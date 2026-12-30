@@ -440,6 +440,7 @@ impl World {
             mix(u64::from(road));
         }
         self.crosswalks.hash(&mut mix);
+        self.outside.hash_into(&mut mix);
         self.hash_strolls(&mut mix);
         self.happiness.hash_into(&mut mix);
         self.hash_designs(&mut mix);

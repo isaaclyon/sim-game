@@ -5,7 +5,14 @@ import type { CityStatus } from './protocol-city.ts';
 import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
 import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
-import type { Building, BuildingMessage, Citizen, Plant, Station } from './protocol-inspect.ts';
+import type {
+  Building,
+  BuildingMessage,
+  Citizen,
+  Outsider,
+  Plant,
+  Station,
+} from './protocol-inspect.ts';
 import type { BridgeDraft, LandCommand, LandMessage, MapKind } from './protocol-land.ts';
 import type { OrganicCommand, OrganicMessage } from './protocol-organic.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
@@ -469,6 +476,7 @@ export type FromWorker =
     }
   /** The inspected citizen, or null if the selected agent has no resident. Answers `inspect`. */
   | { type: 'citizen'; selection: number; citizen: Citizen | null }
+  | { type: 'outsider'; selection: number; outsider: Outsider | null }
   /** Selected building, or null on a miss or after demolition. Answers inspectBuilding. */
   | { type: 'building'; selection: number; building: Building | null }
   | { type: 'station'; selection: number; station: Station | null }

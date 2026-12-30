@@ -18,6 +18,7 @@ pub mod junction;
 pub mod land;
 pub mod lot;
 mod organic;
+mod outside;
 pub mod path;
 pub mod pollution;
 mod poly;

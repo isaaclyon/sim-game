@@ -21,6 +21,8 @@ export const Need = {
   ChargingToGrow: 13,
   /** Clock minutes a day people lose on the most crowded road's sidewalks (ADR 0096). */
   Sidewalk: 14,
+  /** Homes standing empty because no road joins them to the one from outside (ADR 0104). */
+  RoadOutside: 15,
 } as const;
 export type Need = (typeof Need)[keyof typeof Need];
 

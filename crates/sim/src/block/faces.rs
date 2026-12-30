@@ -5,7 +5,7 @@ use std::cmp::Ordering;
 use super::{Blocks, Rect, cross, left_of, sub, union, unit, west_first};
 use crate::geometry::{Point, dist, lerp};
 use crate::poly;
-use crate::road::{LaneId, RoadId, RoadNetwork};
+use crate::road::{LaneId, RoadClass, RoadId, RoadNetwork};
 
 /// Faces with less area, square metres, are slivers or tree-shaped pieces with no inside.
 const MIN_BLOCK_AREA: f32 = 1.0;
@@ -47,6 +47,8 @@ impl Blocks {
             v
         };
         for (r, &on) in active.iter().enumerate() {
+            b.unfaced
+                .push(on && net.road_class(r as RoadId) == RoadClass::Outside);
             if on {
                 let mut shape = net.shape(r as RoadId);
                 let turned = west_first(shape.b, shape.a);

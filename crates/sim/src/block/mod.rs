@@ -132,6 +132,8 @@ pub struct Blocks {
     /// Lane `2k` here is the one along the points, whichever that is in the network.
     turned: Vec<bool>,
     road_rect: Vec<Rect>,
+    /// Per road slot, whether nothing may face it: the road from outside (ADR 0104).
+    unfaced: Vec<bool>,
     // Per block, CSR into `outline`.
     start: Vec<u32>,
     outline: Vec<Point>,

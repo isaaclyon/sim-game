@@ -25,15 +25,16 @@ fn decode_settings(s: &[u8]) -> MapSettings {
 #[wasm_bindgen]
 pub struct MapSketch {
     land: Land,
-    bounds: Vec<f32>,
+    bounds: [f32; 4],
+    seed: u64,
 }
 
 impl MapSketch {
-    fn new(source: Source, cols: u32, rows: u32, rough: bool) -> Self {
+    fn new(source: Source, seed: u64, cols: u32, rows: u32, rough: bool) -> Self {
         let cfg = Config::default();
-        let bounds = World::empty(cfg.clone(), cols, rows).bounds().to_vec();
+        let bounds = World::empty(cfg.clone(), cols, rows).bounds();
         let land = World::land_for(source, cfg, cols, rows, rough);
-        Self { land, bounds }
+        Self { land, bounds, seed }
     }
 }
 
@@ -44,19 +45,25 @@ impl MapSketch {
     pub fn of_map(kind: u8, seed: u32, cols: u32, rows: u32, rough: bool) -> MapSketch {
         let kind = MapKind::from_u8(kind).unwrap_or(MapKind::Flat);
         let seed = seed.into();
-        Self::new(Source::Kind { kind, seed }, cols, rows, rough)
+        Self::new(Source::Kind { kind, seed }, seed, cols, rows, rough)
     }
 
     /// The map `Sim::on_custom` would start on.
     pub fn of_custom(settings: &[u8], seed: u32, cols: u32, rows: u32, rough: bool) -> MapSketch {
         let settings = decode_settings(settings);
         let seed = seed.into();
-        Self::new(Source::Custom { settings, seed }, cols, rows, rough)
+        Self::new(Source::Custom { settings, seed }, seed, cols, rows, rough)
     }
 
     /// `[min_x, min_y, max_x, max_y]` of the map.
     pub fn bounds(&self) -> Vec<f32> {
-        self.bounds.clone()
+        self.bounds.to_vec()
+    }
+
+    /// `[x, y]` along the road from outside a town here would start with (ADR 0104). It takes a while,
+    /// and on a rough map it would run elsewhere.
+    pub fn outside_road(&self) -> Vec<f32> {
+        World::outside_road_on(&self.land, self.bounds, self.seed)
     }
 
     /// As `Sim::river_outline`.
@@ -79,22 +86,18 @@ impl MapSketch {
 
 #[wasm_bindgen]
 impl Sim {
-    /// A fresh city as `empty` starts one, on a `MapKind` with the rivers `seed` makes. Unknown
+    /// A fresh city as the game starts one, with its road from outside (ADR 0104), on a `MapKind` with the rivers `seed` makes. Unknown
     /// kinds are flat.
     pub fn on_map(kind: u8, seed: u32, cols: u32, rows: u32) -> Sim {
         let kind = MapKind::from_u8(kind).unwrap_or(MapKind::Flat);
-        Self::start(CommandLog::on_map(kind, seed as u64, cols, rows))
+        Self::start(CommandLog::on_map(kind, seed as u64, cols, rows).with_outside_road())
     }
 
     /// A fresh city on a dynamic custom map (ADR 0102). `settings` is
     /// `[water, shoreline, lakes, relief, cliffs, forest, warmth, lushness]`.
     pub fn on_custom(settings: &[u8], seed: u32, cols: u32, rows: u32) -> Sim {
-        Self::start(CommandLog::on_custom(
-            decode_settings(settings),
-            seed as u64,
-            cols,
-            rows,
-        ))
+        let settings = decode_settings(settings);
+        Self::start(CommandLog::on_custom(settings, seed as u64, cols, rows).with_outside_road())
     }
 
     /// The height of each grid point over `land_edges` in centimetres, row by row, 0 on the plain
@@ -128,6 +131,18 @@ impl Sim {
         let mut out = Vec::new();
         self.world.land.write_beyond_water(&mut out);
         out
+    }
+
+    /// `[n, x0, y0, …]` per end of the road from outside; see `World::write_outside_tails`.
+    pub fn outside_tails(&mut self) -> Vec<f32> {
+        self.world.write_outside_tails(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// `[ax, ay, bx, by]` of a first street to suggest; see `World::write_first_street`.
+    pub fn first_street(&mut self) -> Vec<f32> {
+        self.world.write_first_street(&mut self.buf);
+        self.buf.clone()
     }
 
     /// `[min_x, min_y, max_x, max_y]` where the rivers leave the map; empty on a flat map.

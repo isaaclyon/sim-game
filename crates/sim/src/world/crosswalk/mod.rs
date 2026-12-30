@@ -150,6 +150,9 @@ impl World {
         {
             return 6;
         }
+        if self.land.off_map(s.on) {
+            return 8;
+        }
         if new && !self.can_afford(COST) {
             return 7;
         }

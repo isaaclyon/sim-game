@@ -195,15 +195,13 @@ export class NewTown {
             SLIDERS.every(({ key }) => preset.settings[key] === this.settings[key]);
       press(button, active);
     }
-    this.again.disabled = this.classic === MapKind.Flat;
   }
 
   /** Draws the map in hand: roughly at once, and in full once nothing has changed for a while. */
   private requestPreview() {
     this.rev++;
     clearTimeout(this.timer);
-    if (this.classic === MapKind.Flat) this.preview.innerHTML = mapPicture([], 0, 0);
-    else this.ask(true);
+    this.ask(true);
   }
 
   /** One picture is made at a time, or a moving slider would leave the worker a queue of them. */
@@ -229,10 +227,17 @@ export class NewTown {
     this.maker?.postMessage(ask);
   }
 
-  private receive({ rev, rough, river, bounds: [x0, y0, x1, y1], heights, climate }: MapPreview) {
+  private receive({
+    rev,
+    rough,
+    river,
+    bounds: [x0, y0, x1, y1],
+    heights,
+    climate,
+    road,
+  }: MapPreview) {
     this.busy = false;
     const moved = rev !== this.rev;
-    if (moved && this.classic === MapKind.Flat) return;
     if (this.waiting) this.ask(true);
     else if (rough && !moved) this.timer = setTimeout(() => this.ask(false), SETTLED);
     // A late rough one still shows which way the sliders lead.
@@ -247,6 +252,6 @@ export class NewTown {
       return (heights[j * cols + i] ?? 0) / 100;
     };
     const hills = heights.length ? at : undefined;
-    this.preview.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills, climate);
+    this.preview.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills, climate, road);
   }
 }

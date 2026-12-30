@@ -49,14 +49,14 @@ impl Land {
     /// Why the new roads of `plan` against `net` cannot stand on this land, if they cannot.
     /// Roads it follows stand already.
     pub(crate) fn refuses(&self, net: &RoadNetwork, plan: &Plan) -> Option<Refusal> {
-        if self.is_flat() {
+        if self.is_flat() && self.around.is_none() {
             return None;
         }
         plan.new_legs(net).find_map(|(leg, joins)| {
             let ends = [leg.a, leg.b].into_iter().zip(joins);
             for (p, join) in ends {
                 match join {
-                    Join::New if self.off_map(p) => return Some(Refusal::OffMap),
+                    _ if self.off_map(p) => return Some(Refusal::OffMap),
                     Join::New if self.needs_bridge(p) => return Some(Refusal::End),
                     Join::Split(_) if self.needs_bridge(p) => return Some(Refusal::Junction),
                     _ => {}

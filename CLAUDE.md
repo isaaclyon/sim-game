@@ -82,6 +82,14 @@ report a small bug than wait for a polished one.
   8 = bay, 9 = hilly coast, 10 = peninsula (`MapKind`, ADR 0080, 0100, 0101);
   `previewMap` answers `mapPreview` with the river they make; `rough` asks for a coarse picture in about half the time, while sliders move. It goes to a worker of its own
   (`web/src/map-preview.worker.ts`), open only with the New town page, so the town in play does not wait. In code, "water" is the supply of ADR 0052; say river, shore, land.
+- The road from outside (ADR 0104): class 9 (`RoadClass::Outside`), which only the map lays; nobody removes, changes or pays for it
+  and no lot faces it. Only `World::with_outside_road` adds it (the game, and command logs whose map line ends in `outside`); without it
+  people appear in their homes, as in most tests. `roads` ends with what is seen of it past where its cars come and go, as more class 9
+  segments that are no road of the sim. `land` carries `firstStreet`, `[ax, ay, bx, by]` from it towards the middle, empty without it, and `tails`,
+  `[n, x0, y0, …]` per end that is only seen, round which the page plants woods; `mapPreview` carries `road`, `[x, y]` along it, empty if `rough`.
+  An edit keeps its cars where they are (`world/outside/edits.rs`), so none vanish in the open.
+  `inspect` of a car on it whose people do not live in town answers `outsider`: `errand` 1 = moving in, to `home`, 2 = leaving,
+  3 = passing through, 4 = come to look at a town the road ends in. `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
@@ -126,7 +134,7 @@ report a small bug than wait for a polished one.
 - Crosswalks (ADR 0088): `placeCrosswalk` and `previewCrosswalk` take a point (`crosswalk x y`
   in command logs). `crosswalkPreview` answers with a closed `[x, y]` outline, revision and reason
   (0 fits, 1 off road, 2 pedestrian street, 3 near junction/end, 4 bridge, 5 near crossing,
-  6 near stop, 7 money). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
+  6 near stop, 7 money, 8 past the map's edge). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
   per stage of each crossing, in the middle of its stage (ADR 0094). Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
   history previews include each lost crosswalk as a one-point footprint (`1, x, y`) in the
   `clearance` list (`lost` for grids). Count it in the total and `shown` guard like a building.
@@ -419,9 +427,9 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v36.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v37.city`
   is a real save of this version and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
-  Versions before 36 are refused (ADR 0103).
+  Versions before 37 are refused (ADR 0103, 0104).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the
   tests for what you touched while working. A push that only changes Markdown can skip it; the pre-commit hook still
   runs gitleaks. It covers: gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,

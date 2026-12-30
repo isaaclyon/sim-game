@@ -84,6 +84,9 @@ impl World {
         }
         let on = frontage(&self.roads, (x, y), super::stops::STOP_REACH)?.on;
         via_at(&self.roads, on)?;
+        if self.land.off_map(on) {
+            return None;
+        }
         self.active_stops()
             .all(|s| dist(t.point(s), on) >= VIA_GAP)
             .then_some(on)

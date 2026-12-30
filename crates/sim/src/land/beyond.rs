@@ -2,9 +2,10 @@
 //! Nobody builds on it, but it is the sim's, so a road may one day be laid over it.
 
 use super::LAND_CELL;
+use super::canvas::dist;
 use super::river::ease;
 use super::terrain::{Frame, Path, Sea};
-use crate::geometry::Point;
+use crate::geometry::{Point, lerp, project};
 
 /// Heights over the map and some way round it.
 pub(crate) struct Layer {
@@ -73,6 +74,18 @@ impl Beyond {
             .find(|l| l.frame.holds(p))
             .unwrap_or(&self.layers[0]);
         layer.frame.sample(&layer.heights, p) / 10.0
+    }
+
+    /// Whether a point past the map is within `near` metres of a river or the sea, or in it.
+    pub fn wet(&self, p: Point, near: f32) -> bool {
+        let close = |line: &[Point], within: f32| {
+            line.windows(2)
+                .any(|w| dist(lerp(w[0], w[1], project(w[0], w[1], p)), p) <= within)
+        };
+        self.rivers.iter().any(|r| close(&r.line, r.half + near))
+            || self.seas.iter().any(|s| {
+                crate::poly::contains(&s.ring, p) || s.shores.iter().any(|line| close(line, near))
+            })
     }
 
     /// `[x0, y0, cell, cols, rows]` per layer, the widest first.

@@ -111,7 +111,7 @@ impl World {
         let stop = snap::snap_end(&self.roads, p.0, p.1);
         let at = (stop.x, stop.y);
         match stop.join {
-            Join::New if self.land.off_map(at) => Some(Refusal::OffMap),
+            _ if self.land.off_map(at) => Some(Refusal::OffMap),
             Join::New if self.land.needs_bridge(at) => Some(Refusal::End),
             Join::Split(_) if self.land.needs_bridge(at) => Some(Refusal::Junction),
             _ if self.land.on_cliff(at) => Some(Refusal::Cliff),

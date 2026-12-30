@@ -19,6 +19,9 @@ export const RoadClass = {
   /** A main road whose kerb lanes are for buses (ADR 0077). */
   BusLanes: 8,
 } as const;
+/** The road from outside, which comes with the map (ADR 0104): the player builds none and changes
+ * nothing about it. */
+export const OUTSIDE_ROAD = 9;
 export type Preset = (typeof RoadClass)[keyof typeof RoadClass];
 /** A preset, or a design of the player's own (`road-designs.ts`). */
 export type RoadClass = number;

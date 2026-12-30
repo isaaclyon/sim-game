@@ -32,12 +32,15 @@ const spherical = new THREE.Spherical();
 export function frameMap(
   controls: CameraControls,
   [x0, y0, x1, y1]: [number, number, number, number],
-  empty: boolean,
+  firstStreet: Float32Array | null,
 ) {
-  const [cx, cz] = [(x0 + x1) / 2, -(y0 + y1) / 2];
+  // Empty land is seen from where its first street would end, if it has a road to start one from.
+  const [cx, cz] = firstStreet?.length
+    ? [firstStreet[2], -firstStreet[3]]
+    : [(x0 + x1) / 2, -(y0 + y1) / 2];
   const span = Math.max(x1 - x0, y1 - y0);
   // Empty land is seen from low enough to draw a first street on.
-  const back = empty ? Math.min(span, 1100) : span;
+  const back = firstStreet ? Math.min(span, 1100) : span;
   const ground = liftAt(cx, -cz);
   controls.setLookAt(cx, ground + back * 0.9, cz + back * 0.5, cx, ground, cz, false);
   controls.maxDistance = span * 2;

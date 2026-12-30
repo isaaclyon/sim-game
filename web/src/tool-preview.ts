@@ -146,10 +146,9 @@ export class ToolPreview {
   }
 
   /** A short street drawn as a draft near sim point `at`, to show what to do; null clears it. */
-  setSample(at: { x: number; y: number } | null) {
-    if (!at) return this.setRoad(null, null, null);
-    const { x, y } = at;
-    this.setRoad(new Float32Array([x - 60, y - 70, 0, x + 170, y - 20, 0]), null, null);
+  setSample([ax, ay, bx, by]: ArrayLike<number> & Iterable<number>) {
+    if (by === undefined) return this.setRoad(null, null, null);
+    this.setRoad(new Float32Array([ax, ay, 2, bx, by, 0]), null, null);
   }
 
   /** See `Renderer.setPreview`. `roadClass` sets the ribbon width. */

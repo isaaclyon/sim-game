@@ -207,7 +207,7 @@ fn odd_blocks_are_cut_whole_into_sound_lots() {
 /// A city keeps every building and the lot it stands on when loaded and when a road joins its edge.
 #[test]
 fn a_loaded_city_keeps_its_buildings_and_their_lots() {
-    let mut w = World::load(include_bytes!("../save/v36.city")).unwrap();
+    let mut w = World::load(include_bytes!("../save/v37.city")).unwrap();
     let standing = |w: &World| -> Vec<(u32, Outline, Outline)> {
         (w.buildings.active_buildings())
             .filter(|&b| (w.buildings.lot[b as usize] as usize) < w.lots.len())
