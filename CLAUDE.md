@@ -134,7 +134,7 @@ report a small bug than wait for a polished one.
 - Crosswalks (ADR 0088): `placeCrosswalk` and `previewCrosswalk` take a point (`crosswalk x y`
   in command logs). `crosswalkPreview` answers with a closed `[x, y]` outline, revision and reason
   (0 fits, 1 off road, 2 pedestrian street, 3 near junction/end, 4 bridge, 5 near crossing,
-  6 near stop, 7 money). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
+  6 near stop, 7 money, 8 past the map's edge). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
   per stage of each crossing, in the middle of its stage (ADR 0094). Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
   history previews include each lost crosswalk as a one-point footprint (`1, x, y`) in the
   `clearance` list (`lost` for grids). Count it in the total and `shown` guard like a building.

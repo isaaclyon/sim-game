@@ -37,6 +37,9 @@ const ASK_AGAIN_S: f32 = 5.0;
 const TURNED_BACK_S: f32 = 30.0;
 /// A young town's homes wait for a car that is near already, but for those past this many.
 const WAITING: usize = 6;
+/// And they wait this long for one, seconds. Then families set out from the edge of the map too, until
+/// every home has one coming: some are too far off for any passing car, or on no car's way.
+const PATIENCE_S: f32 = 45.0;
 /// Cars on their way out at once; the rest of a mass departure is not shown.
 const LEAVING: usize = 60;
 /// A car whose way is lost starts again from the next junction this many times.
@@ -81,6 +84,8 @@ pub(super) struct Outside {
     /// Where they stood before the command being carried out.
     #[serde(skip)]
     stood: Vec<edits::Stood>,
+    /// When homes stop waiting for a passing car; None once every home has a family coming.
+    patience: Option<u64>,
 }
 
 /// What a car says about itself.
@@ -223,26 +228,6 @@ impl World {
         }
     }
 
-    /// A first street to suggest: `[ax, ay, bx, by]` from the road from outside towards the middle
-    /// of the map. Empty without one.
-    pub fn write_first_street(&self, out: &mut Vec<f32>) {
-        /// How long the street is, metres.
-        const LENGTH: f32 = 160.0;
-        out.clear();
-        let [x0, y0, x1, y1] = self.bounds();
-        let middle = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-        let near = (self.roads.active_roads())
-            .filter(|&r| self.roads.road_class(r) == RoadClass::Outside)
-            .map(|r| self.roads.shape(r))
-            .map(|s| s.point(s.nearest(middle)))
-            .map(|p| (crate::geometry::dist(p, middle), p))
-            .min_by(|a, b| a.0.total_cmp(&b.0));
-        if let Some((far, a)) = near.filter(|(far, _)| *far > 1.0) {
-            let b = crate::geometry::lerp(a, middle, (LENGTH / far).min(1.0));
-            out.extend([a.0, a.1, b.0, b.1]);
-        }
-    }
-
     fn gate(&self, k: usize) -> Option<NodeId> {
         let (x, y) = *self.outside.gates.get(k)?;
         self.roads.nearest_node(x, y, 1.0)
@@ -264,17 +249,30 @@ impl World {
         let gates = self.outside.gates.len() as u32;
         let from = self.outside.below(gates);
         let from = self.gate(from as usize)?;
-        self.outside.next_in = self.totals.tick + self.secs_to_ticks(APART_S / gates as f32);
+        let next = self.totals.tick + self.secs_to_ticks(APART_S / gates as f32);
         if self.is_young() {
             if self.turn_in(home, to) {
+                self.outside.next_in = next;
+                self.wait_afresh();
                 return Some(0.0);
             }
-            if self.homes_nobody_comes_to() <= WAITING {
+            let until = self.totals.tick + self.secs_to_ticks(PATIENCE_S);
+            let until = *self.outside.patience.get_or_insert(until);
+            if self.totals.tick < until && self.homes_nobody_comes_to() <= WAITING {
                 return Some(APART_S);
             }
         }
+        self.outside.next_in = next;
         self.send_car(Errand::MovingIn(home), from, to);
+        self.wait_afresh();
         Some(0.0)
+    }
+
+    /// Once somebody is on the way to every home, the next ones wait for a passing car again.
+    fn wait_afresh(&mut self) {
+        if self.homes_nobody_comes_to() == 0 {
+            self.outside.patience = None;
+        }
     }
 
     /// People who left building `b` for good drive out of town, if there is a way out.
@@ -345,13 +343,6 @@ impl World {
         let Some(car) = self.outside.find(agent) else {
             return;
         };
-        if self.outside.cars[car].errand == Errand::Looking {
-            let path = std::mem::take(&mut self.agents.path[agent as usize]);
-            if !self.turn_round(agent, path) {
-                self.stow(car);
-            }
-            return;
-        }
         let Errand::MovingIn(home) = self.outside.cars[car].errand else {
             self.stow(car);
             return;
@@ -403,8 +394,8 @@ impl World {
                 self.agents.node[agent as usize],
                 self.agents.dest[agent as usize],
             );
-            if let Some(way) = self.along_outside_road(gate, node) {
-                self.pass(agent, through::back_along(way), gate);
+            if let Some(way) = self.along_outside_road(node, gate) {
+                self.pass(agent, way, gate);
                 return;
             }
         }
@@ -448,6 +439,7 @@ impl World {
             "gates",
         )?;
         ensure(o.rng.is_some() || o.gates.is_empty(), "outside road's dice")?;
+        ensure(self.outside_road_is_a_line(), "outside road's course")?;
         ensure(
             o.cars.is_sorted_by(|a, b| a.agent < b.agent),
             "outside cars",

@@ -37,9 +37,6 @@ impl World {
                 continue;
             };
             self.fill_way(errand, &way);
-            if errand == Errand::Looking {
-                self.fill_way(errand, &super::through::back_along(way));
-            }
         }
     }
 

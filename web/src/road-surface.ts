@@ -26,7 +26,7 @@ float seen() {
 
 export class RoadSurface {
   /** The map's `[x0, y0, x1, y1]`, past which roads fade. */
-  readonly edges = new THREE.Vector4(-1e6, -1e6, 1e6, 1e6);
+  private readonly edges = new THREE.Vector4(-1e6, -1e6, 1e6, 1e6);
   readonly group = new THREE.Group();
   private segments: Float32Array = new Float32Array();
   private era: Era = Era.Town;
@@ -39,6 +39,12 @@ export class RoadSurface {
   private readonly dividers = new DividerLayer();
 
   private sites: Float32Array = new Float32Array();
+
+  /** Where the map ends; a flat one too, though its `land` message has no `edges`. */
+  setMap(bounds: readonly [number, number, number, number]) {
+    this.edges.set(...bounds);
+  }
+
   /** Update scenery only when crossings move, not when a lamp changes. */
   crossings(sites: Float32Array) {
     if (

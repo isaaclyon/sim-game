@@ -313,3 +313,41 @@ fn many_households_leave_at_once() {
         assert_eq!((t.w.residents.population, t.leaving()), (0, 0));
     }
 }
+
+/// A save somebody edited may hold any roads. One whose road from outside is no line from gate to
+/// gate would lead its cars round for ever.
+#[test]
+fn a_save_with_a_looping_road_from_outside_is_refused() {
+    let cfg = Config::default;
+    let line = [(0, 1), (1, 2), (2, 3)];
+    let world = |roads: &[(u32, u32)]| {
+        let mut net = crate::road::RoadNetwork::default();
+        for (x, y) in [(0.0, 0.0), (400.0, 0.0), (800.0, 200.0), (800.0, -200.0)] {
+            net.add_node(x, y);
+        }
+        for &(a, b) in roads {
+            net.add_road(a, b, RoadClass::Outside);
+        }
+        let mut w = World::new(cfg(), net, crate::rng::Rng::new(1));
+        w.outside.gates = vec![(0.0, 0.0)];
+        w.outside.tails = vec![Vec::new()];
+        w.outside.rng = Some(crate::rng::Rng::new(1));
+        w
+    };
+    let opens = |w: &World| World::load(&w.save().unwrap()).is_ok();
+    assert!(opens(&world(&line)));
+    let mut looping = world(&[(0, 1), (1, 2), (2, 3), (3, 1)]);
+    assert!(!opens(&looping), "a loop");
+    // Should one get in all the same, the game goes on.
+    looping.fill_outside_road();
+    for _ in 0..600 {
+        looping.tick();
+    }
+    assert!(!opens(&world(&[(0, 1), (2, 3)])), "a piece of its own");
+    assert!(!opens(&world(&[(0, 1), (1, 2), (1, 3)])), "a fork");
+    assert!(!opens(&world(&[(1, 2), (2, 3)])), "no road at the gate");
+    let mut short = world(&line);
+    short.outside.gates.push((800.0, 200.0));
+    short.outside.tails.push(Vec::new());
+    assert!(!opens(&short), "a second gate on the way");
+}

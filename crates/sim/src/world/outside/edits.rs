@@ -154,16 +154,22 @@ impl World {
         });
         if !known {
             // They drive on, past a town they cannot get into.
-            route = self.onward(lane);
+            route = self.onward(from, Some(lane));
         }
         let mut path = vec![lane];
         path.append(&mut route);
+        let end = self.roads.lane_to[path[path.len() - 1] as usize];
+        let outbound = (0..self.outside.gates.len()).any(|g| self.gate(g) == Some(end));
+        if !known && !outbound {
+            // To where it ends and back out.
+            let back = self.gate(0).and_then(|g| self.along_outside_road(end, g));
+            path.extend(back.unwrap_or_default());
+        }
         let to = self.roads.lane_to[path[path.len() - 1] as usize];
         if !known {
-            let out = (0..self.outside.gates.len()).any(|g| self.gate(g) == Some(to));
             let errand = match self.outside.gates.len() {
                 2 => Errand::PassingThrough,
-                _ if out => Errand::MovingOut,
+                _ if outbound => Errand::MovingOut,
                 _ => Errand::Looking,
             };
             if let Errand::MovingIn(home) = self.outside.cars[car].errand {
@@ -179,22 +185,5 @@ impl World {
         self.traffic.queue_mut(track).insert(k, agent);
         self.settle_entered(agent);
         true
-    }
-
-    /// The rest of the road from outside after `lane`.
-    fn onward(&self, lane: LaneId) -> Vec<LaneId> {
-        let mut way = vec![lane];
-        while let Some(&last) = way.last()
-            && let Some(next) = (self
-                .roads
-                .out_lanes(self.roads.lane_to[last as usize])
-                .iter())
-            .copied()
-            .find(|&l| self.roads.lane_class(l) == RoadClass::Outside && l != last ^ 1)
-        {
-            way.push(next);
-        }
-        way.remove(0);
-        way
     }
 }

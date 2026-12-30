@@ -121,7 +121,7 @@ pub(super) fn find(land: &Land, bounds: Rect, seed: u64) -> Option<(Vec<Shape>, 
 }
 
 /// How much of the ground where the first street would lead is dry and level enough for a first
-/// town, `0..1`.
+/// town, `0..1`. None off the map.
 fn room(land: &Land, bounds: Rect, legs: &[Shape]) -> f32 {
     /// How far the first street leads, and the ground looked at round its end, metres.
     const ON: f32 = 160.0;
@@ -130,7 +130,7 @@ fn room(land: &Land, bounds: Rect, legs: &[Shape]) -> f32 {
     let near = (legs.iter())
         .flat_map(|leg| (0..=32).map(|k| leg.point(k as f32 / 32.0)))
         .min_by(|&a, &b| dist(a, middle).total_cmp(&dist(b, middle)));
-    let Some(near) = near.filter(|&p| dist(p, middle) > 1.0) else {
+    let Some(near) = near.filter(|&p| dist(p, middle) > 1.0 && past(bounds, p) == 0.0) else {
         return 0.0;
     };
     let end = lerp(near, middle, (ON / dist(near, middle)).min(1.0));

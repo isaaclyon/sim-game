@@ -178,6 +178,7 @@ export class Renderer {
     this.signals.setRoads(segments);
 
     if (fitCamera) {
+      this.roads.setMap(bounds);
       const [x0, y0, x1, y1] = bounds;
       const span = Math.max(x1 - x0, y1 - y0);
       // Land reaches past the pan boundary and into solid fog, so it never visibly ends.
@@ -192,7 +193,6 @@ export class Renderer {
   setLand(land: Extract<FromWorker, { type: 'land' }>) {
     const { river, edges, heights, climate, beyond, tails, firstStreet } = land;
     this.firstStreet = firstStreet;
-    this.roads.edges.fromArray(edges);
     this.power.river = this.scenery.setLand(river, edges, heights, climate, beyond, tails);
     this.buildings.region = this.scenery.region;
   }

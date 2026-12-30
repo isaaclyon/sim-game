@@ -26,7 +26,10 @@ cars, that people leave by it, and that some traffic only passes through. Older 
 - **Pace.** One family every 1.5 seconds per end of the road, and at most 24 on the way plus one per 20 residents.
 - **The first 150 residents come out of the traffic.** From the edge a new player would wait minutes for anybody, and nobody
   may appear on the open road. So a town starts with cars already along the road, and a car on its way past turns in as the first
-  family for a home. Where the road ends in town, people come to look and drive back.
+  family for a home. Where the road ends in town, people come to look, turn at its end and drive back.
+  Homes wait 45 seconds for such a car. After that families set out from the edge as well, until every home has one coming: a
+  home may be too far off, or on no passing car's way. So any home with a way in fills, though one 4 km down a street
+  waits ten minutes.
 - **Edits under traffic.** Every street joined to the road splits it, and elsewhere a split takes the cars off a road. Cars on
   this one stay where they are and find their way again. One that cannot reach town any more drives on past it.
 - **A home without a road** fills if people can walk to it from a place cars reach within 400 m. Otherwise it stays
@@ -38,7 +41,8 @@ cars, that people leave by it, and that some traffic only passes through. Older 
   The road is busier while the town is young.
 - **Opt in.** `World::with_outside_road` adds it: the game does, tests and benchmarks do not and keep the old rule.
   A command log asks with `outside` on its map line.
-- **The road and its cars are saved.** The save version is 37 and all others are refused.
+- **The road and its cars are saved.** The save version is 37 and all others are refused. So is a save whose road from
+  outside is not one line from its gates, since cars follow it to its end.
 
 ## Consequences
 
@@ -46,7 +50,9 @@ cars, that people leave by it, and that some traffic only passes through. Older 
 - Over 24 seeds of every map kind, hills and coasts have a few metres over 8%, 11% at worst. Only the highest and wettest slider
   settings pass 12%, on 13 of 48 maps, for about a hundred metres each and 20% at worst.
 - The first family moves in about 50 seconds after the first houses are zoned at normal speed, 72 at most over 72 maps, whether the
-  road is 400 m from the middle or 1,200.
-- Laying the road adds up to 0.6 seconds to starting a town on flat land, 0.15 on hills. The New town page shows the road once the
+  road is 400 m from the middle or 1,200. The street suggested to them is the nearest that needs no bridge.
+- Laying the road takes 0.3 to 0.6 seconds on flat land and coasts and 0.1 to 0.15 on hills. A whole start, land included, takes
+  0.3 to 0.6 seconds, 0.9 on a hilly coast and 1.1 on hills (WASM in Node, mean of four seeds). The New town page shows the road once the
   full picture is made; a rough one would show it in the wrong place.
+- Bus stops and crosswalks are refused on the stretch past the map.
 - Commuters and freight can use the same ends of the road later.

@@ -15,19 +15,56 @@ const YOUNG: f32 = 0.6;
 const LOOKING_S: f32 = 20.0;
 
 impl World {
+    /// The lanes along the road from outside from `at` to where it ends, not back along `came`.
+    /// `check_outside` makes sure that it is one line; the limit keeps any other from holding up the game.
+    pub(super) fn onward(&self, mut at: NodeId, came: Option<LaneId>) -> Vec<LaneId> {
+        let (mut way, mut came) = (Vec::new(), came);
+        while way.len() < self.roads.lane_count()
+            && let Some(next) = (self.roads.out_lanes(at).iter().copied())
+                .find(|&l| self.roads.lane_class(l) == RoadClass::Outside && Some(l ^ 1) != came)
+        {
+            way.push(next);
+            (at, came) = (self.roads.lane_to[next as usize], Some(next));
+        }
+        way
+    }
+
     /// The lanes along the road from outside from one of its nodes to another.
     pub(super) fn along_outside_road(&self, from: NodeId, to: NodeId) -> Option<Vec<LaneId>> {
-        let mut way: Vec<LaneId> = Vec::new();
-        let mut at = from;
-        while at != to {
-            let next = (self.roads.out_lanes(at).iter().copied()).find(|&l| {
-                self.roads.lane_class(l) == RoadClass::Outside
-                    && way.last().is_none_or(|&last| last ^ 1 != l)
-            })?;
-            way.push(next);
-            at = self.roads.lane_to[next as usize];
+        (self.roads.out_lanes(from).iter())
+            .filter(|&&l| self.roads.lane_class(l) == RoadClass::Outside)
+            .find_map(|&first| {
+                let mut way = vec![first];
+                way.extend(self.onward(self.roads.lane_to[first as usize], Some(first)));
+                let there = |&l: &LaneId| self.roads.lane_to[l as usize] == to;
+                way.truncate(way.iter().position(there)? + 1);
+                Some(way)
+            })
+    }
+
+    /// Whether the road from outside is one line from its first gate, to its second if it has one.
+    pub(super) fn outside_road_is_a_line(&self) -> bool {
+        let arms = |n: NodeId| {
+            let on = |&&l: &&LaneId| self.roads.lane_class(l) == RoadClass::Outside;
+            self.roads.out_lanes(n).iter().filter(on).count()
+        };
+        let roads = (self.roads.active_roads())
+            .filter(|&r| self.roads.road_class(r) == RoadClass::Outside)
+            .count();
+        if !self.has_outside_road() {
+            return roads == 0;
         }
-        (!way.is_empty()).then_some(way)
+        let Some(gate) = self.gate(0).filter(|&g| arms(g) == 1) else {
+            return false;
+        };
+        let way = self.onward(gate, None);
+        let end = way.last().map(|&l| self.roads.lane_to[l as usize]);
+        way.len() == roads
+            && way
+                .iter()
+                .all(|&l| arms(self.roads.lane_to[l as usize]) <= 2)
+            && end.is_some_and(|end| arms(end) == 1)
+            && (self.outside.gates.len() == 1 || end == self.gate(1))
     }
 
     /// Now and then a car passes through, more by day than at night. Where the road ends in town
@@ -56,44 +93,17 @@ impl World {
         self.pass(agent, way, to);
     }
 
-    /// Where those who only pass by go from gate `k`: out by the other, or to where the road ends.
+    /// Where those who only pass by go from gate `k`: out by the other, or to where the road ends and
+    /// round and back.
     pub(super) fn way_from_gate(&self, k: usize) -> Option<(Errand, Vec<LaneId>)> {
         let from = self.gate(k)?;
         if self.outside.gates.len() == 2 {
             let way = self.along_outside_road(from, self.gate(1 - k)?)?;
             return Some((Errand::PassingThrough, way));
         }
-        Some((
-            Errand::Looking,
-            self.along_outside_road(from, self.road_end(from)?)?,
-        ))
-    }
-
-    /// Where the road from outside ends in town, coming from its gate.
-    fn road_end(&self, gate: NodeId) -> Option<NodeId> {
-        let (mut at, mut came) = (gate, None);
-        while let Some(on) = (self.roads.out_lanes(at).iter().copied())
-            .find(|&l| self.roads.lane_class(l) == RoadClass::Outside && Some(l ^ 1) != came)
-        {
-            (at, came) = (self.roads.lane_to[on as usize], Some(on));
-        }
-        (at != gate).then_some(at)
-    }
-
-    /// Sends somebody who came to look, over `path`, back out from where the road ends. False if they
-    /// are out already or cannot.
-    pub(super) fn turn_round(&mut self, agent: AgentId, path: Vec<LaneId>) -> bool {
-        let gate = self.gate(0);
-        let way = back_along(path);
-        let to = way.last().map(|&l| self.roads.lane_to[l as usize]);
-        let Some(to) = to.filter(|_| gate != Some(self.agents.dest[agent as usize])) else {
-            return false;
-        };
-        if !way.iter().all(|&l| self.roads.drives(l)) {
-            return false;
-        }
-        self.pass(agent, way, to);
-        true
+        let mut way = self.onward(from, None);
+        way.extend(back_along(&way));
+        (!way.is_empty()).then_some((Errand::Looking, way))
     }
 
     /// Puts a car on a way that is known, so that it never goes through town.
@@ -112,6 +122,6 @@ impl World {
 }
 
 /// A way the other way round.
-pub(super) fn back_along(way: Vec<LaneId>) -> Vec<LaneId> {
-    way.into_iter().rev().map(|l| l ^ 1).collect()
+pub(super) fn back_along(way: &[LaneId]) -> Vec<LaneId> {
+    way.iter().rev().map(|l| l ^ 1).collect()
 }

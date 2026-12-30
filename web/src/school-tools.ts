@@ -25,6 +25,7 @@ const CROSSWALK = [
   'Too near another crosswalk.',
   'Too near a bus stop.',
   'Not enough money.',
+  'Past the edge of the map.',
 ];
 const NAMES = ['Primary school', 'High school'];
 

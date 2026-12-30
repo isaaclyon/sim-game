@@ -66,6 +66,18 @@ test('a village building takes the village palette', () => {
   assert.ok(has(colours(Era.Town), roofs(PRESENT_DAY)) && !has(colours(Era.Town), roofs(VILLAGE)));
 });
 
+test('the road from outside fades past the edge of whatever map it is on', () => {
+  const surface = new RoadSurface();
+  surface.setMap([0, -50, 7200, 7150]);
+  for (const mesh of surface.group.children.slice(0, 3)) {
+    const { uniforms, vertexShader, fragmentShader } = THREE.ShaderLib.lambert;
+    const shader = { uniforms: { ...uniforms }, vertexShader, fragmentShader };
+    mesh.material.onBeforeCompile(shader);
+    assert.deepEqual(shader.uniforms.mapEdges.value.toArray(), [0, -50, 7200, 7150]);
+    assert.match(shader.fragmentShader, /diffuseColor\.a \*= seen\(\)/);
+  }
+});
+
 test('roads are dirt without paint in a village and asphalt once the town arrives', () => {
   const surface = new RoadSurface();
   const [sidewalks, roads, markings] = surface.group.children;

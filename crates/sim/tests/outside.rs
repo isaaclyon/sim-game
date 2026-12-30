@@ -299,16 +299,21 @@ fn nobody_appears_or_vanishes_on_the_open_road() {
             let now = on_the_highway(&w);
             for (a, &is) in now.iter().enumerate() {
                 let was = before.get(a).copied().flatten();
+                if let (Some((x, y, _)), Some((x0, y0, errand))) = (is, was) {
+                    let far = (x - x0).hypot(y - y0);
+                    assert!(
+                        far < 5.0,
+                        "seed {seed}, tick {t}: car {a}, {errand:?}, jumps {far} m"
+                    );
+                }
                 let ((Some((x, y, errand)), None) | (None, Some((x, y, errand)))) = (is, was)
                 else {
                     continue;
                 };
                 let off = x < x0 || x > x1 || y < y0 || y > y1;
                 let street = (x - ax).hypot(y - ay) < 40.0;
-                // Where the road ends, some turn round.
-                let turns = seed == IN && matches!(errand, Errand::Looking | Errand::MovingOut);
                 assert!(
-                    off || street || turns,
+                    off || street,
                     "seed {seed}, tick {t}: car {a}, {errand:?}, at {x}, {y}"
                 );
             }
@@ -329,4 +334,94 @@ fn a_save_on_the_way_carries_on_the_same() {
     run(&mut back, 200);
     assert_eq!(back.state_hash(), w.state_hash());
     assert!(w.stats().population > 0);
+}
+
+/// Any home a car can drive to from outside gets its family in bounded time, however far off it is
+/// and however few wait with it.
+#[test]
+fn every_linked_home_fills_in_time() {
+    for seed in [ACROSS, IN, 2] {
+        for far in [0.0, 1600.0, 2400.0, 3200.0, 4000.0] {
+            let mut w = town(seed);
+            let mut s = Vec::new();
+            w.write_first_street(&mut s);
+            let [ax, ay, bx, by] = s[..] else {
+                panic!("no first street")
+            };
+            let len = (bx - ax).hypot(by - ay);
+            let (ux, uy) = ((bx - ax) / len, (by - ay) / len);
+            assert!(build(&mut w, ax, ay, bx, by));
+            let (mut x, mut y) = (bx, by);
+            if far > 0.0 {
+                (x, y) = (bx + ux * far, by + uy * far);
+                assert!(build(&mut w, bx, by, x, y));
+            }
+            assert!(w.apply(Command::BuildGrid {
+                ox: x,
+                oy: y,
+                ux,
+                uy,
+                cell: 80.0,
+                cols: 1,
+                rows: 1,
+                class: RoadClass::Street,
+            }));
+            let (px, py) = (x + (ux - uy) * 40.0, y + (uy + ux) * 40.0);
+            assert!(w.apply(Command::ZoneSweep {
+                pick: Pick::Block,
+                path: vec![(px, py)],
+                zone: Zone::ResidentialLow,
+            }));
+            let mut since: Vec<Option<u64>> = Vec::new();
+            for _ in 0..9000 {
+                w.tick();
+                let now = w.tick_count();
+                since.resize(w.homes.building.len(), None);
+                for (h, since) in since.iter_mut().enumerate() {
+                    let waits = w.homes.household[h].is_none()
+                        && w.buildings.active[w.homes.building[h] as usize];
+                    *since = waits.then(|| since.unwrap_or(now));
+                    let waited = since.map_or(0, |t| (now - t) / 10);
+                    assert!(waited < 850, "seed {seed}, {far} m off: home {h} waits");
+                }
+            }
+            assert!(w.stats().population > 0, "seed {seed}, {far} m off");
+        }
+    }
+}
+
+#[test]
+fn stops_and_crosswalks_stay_on_the_map() {
+    let mut w = town(ACROSS);
+    let (x, y) = {
+        let [x0, y0, x1, y1] = w.bounds();
+        (w.roads.active_roads())
+            .filter(|&r| w.roads.road_class(r) == RoadClass::Outside)
+            .map(|r| {
+                w.roads
+                    .lane_point(2 * r, w.roads.lane_len[2 * r as usize] / 2.0, 0.0)
+            })
+            .find(|p| p.0 < x0 || p.0 > x1 || p.1 < y0 || p.1 > y1)
+            .expect("a stretch past the map")
+    };
+    assert_eq!(w.crosswalk_preview(x, y)[0], 8.0);
+    assert!(!w.apply(Command::PlaceCrosswalk { x, y }));
+    assert!(!w.apply(Command::StartLoop { line: 0, x, y }));
+}
+
+#[test]
+fn the_highway_cannot_be_refitted_into_another_road() {
+    let mut w = town(ACROSS);
+    let before = w.state_hash();
+    for (from, to) in [
+        (RoadClass::Outside, RoadClass::Street),
+        (RoadClass::Outside, RoadClass::Main),
+        (RoadClass::Street, RoadClass::Outside),
+    ] {
+        assert!(
+            !w.apply(Command::RefitRoads { from, to }),
+            "{from:?} {to:?}"
+        );
+    }
+    assert_eq!(w.state_hash(), before);
 }
