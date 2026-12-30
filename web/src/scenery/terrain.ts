@@ -104,7 +104,15 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   // independent vertices with repeated height, normal, colour and index.
   const [cols, rows] = [i1 - i0, k1 - k0];
   const cliffs = steepCells(cols, rows, (i, k) => vertex(i0 + i, k0 + k));
-  const count = cols * rows + 3 * cliffs.reduce((sum, v) => sum + v, 0);
+  // Ground under open water is never seen, but far off it would show through as specks.
+  const pieces = new Uint8Array(cols * rows);
+  for (let i = 0, o = 0; i < cols; i++)
+    for (let k = 0; k < rows; k++, o++) {
+      const [x, y] = [(i0 + i + 0.5) * cell, (k0 + k + 0.5) * cell];
+      const under = land.waterDistance(x, y) < -1.5 * cell;
+      pieces[o] = under ? 0 : cliffs[o] ? 4 : 1;
+    }
+  const count = pieces.reduce((sum, v) => sum + v, 0);
   const ab = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const cd = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
@@ -146,9 +154,11 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   };
   for (let i = i0; i < i1; i++)
     for (let k = k0; k < k1; k++) {
+      const parts = pieces[(i - i0) * rows + k - k0];
+      if (!parts) continue;
       const [a, b, c, d] = [vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)];
       const turned = hash2(i, k) < 0.5;
-      if (!cliffs[(i - i0) * rows + k - k0]) {
+      if (parts === 1) {
         quad(a, b, c, d, turned);
         continue;
       }
