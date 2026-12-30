@@ -31,7 +31,7 @@ country looked flat from above, mountains were rounded mounds, no top stood out,
 ## Consequences
 
 - Hilly towns saved before this are refused, as 0103 has it for any change to the generator. Level towns still open.
-- A map takes about 10% longer to make, still about a second in the browser.
+- A map takes up to a fifth longer to make, still about a second in the browser.
 - Very wet and very hilly custom maps have a steeper road in than before on some seeds, up to 19% on the worst.
 - A stream that mattered (bridges, floods, a riverside) would have to be a thing of the sim: today's lie on the
   slope, not at the height of the water table that the river's outline, bridges and pumps go by.
