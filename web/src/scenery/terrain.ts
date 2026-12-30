@@ -112,7 +112,17 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
       const under = land.waterDistance(x, y) < -1.5 * cell;
       pieces[o] = under ? 0 : cliffs[o] ? 4 : 1;
     }
-  const count = pieces.reduce((sum, v) => sum + v, 0);
+  // Sides with a halved cell across them, in the order a cell's corners run. A whole cell takes
+  // the middle of such a side as a corner too: a straight side past it would leave a crack.
+  const across = (i: number, k: number) => {
+    const split = (u: number, v: number) =>
+      u >= 0 && v >= 0 && u < cols && v < rows && pieces[u * rows + v] === 4;
+    return [split(i, k - 1), split(i + 1, k), split(i, k + 1), split(i - 1, k)];
+  };
+  let count = 0;
+  for (let i = 0, o = 0; i < cols; i++)
+    for (let k = 0; k < rows; k++, o++)
+      count += pieces[o] === 1 ? 1 + Math.ceil(across(i, k).filter(Boolean).length / 2) : pieces[o];
   const ab = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const cd = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
@@ -143,7 +153,8 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
       ab.setXYZW(n, ...a, ...b);
       cd.setXYZW(n, ...c, ...d);
       paint(first, a, b, c);
-      paint(second, a, c, d);
+      if (c === d) paint(second, a, b, c);
+      else paint(second, a, c, d);
     } else {
       ab.setXYZW(n, ...d, ...a);
       cd.setXYZW(n, ...b, ...c);
@@ -159,14 +170,29 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
       const [a, b, c, d] = [vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)];
       const turned = hash2(i, k) < 0.5;
       if (parts === 1) {
-        quad(a, b, c, d, turned);
+        const corners = [a, b, c, d];
+        const middles = across(i - i0, k - k0).map(
+          (on, e) => on && middle(corners[e], corners[(e + 1) % 4]),
+        );
+        const from = middles.findIndex(Boolean);
+        if (from < 0) {
+          quad(a, b, c, d, turned);
+          continue;
+        }
+        // Once round from a middle, and a fan from it, two triangles at a time.
+        const round = [0, 1, 2, 3].flatMap((e) => {
+          const side = (from + e) % 4;
+          const m = middles[side];
+          return m ? [m, corners[(side + 1) % 4]] : [corners[(side + 1) % 4]];
+        });
+        for (let e = 1; e + 1 < round.length; e += 2)
+          quad(round[0], round[e], round[e + 1], round[e + 2] ?? round[e + 1], true);
         continue;
       }
       const [ab, bc, cd, da] = [middle(a, b), middle(b, c), middle(c, d), middle(d, a)];
       const m = middle(ab, cd);
       // The diagonal that lies along the cliff keeps its edge from looking like a saw.
-      const across = Math.abs(liftAt(...a) - liftAt(...c));
-      const along = across < Math.abs(liftAt(...b) - liftAt(...d));
+      const along = Math.abs(liftAt(...a) - liftAt(...c)) < Math.abs(liftAt(...b) - liftAt(...d));
       quad(a, ab, m, da, along);
       quad(ab, b, bc, m, along);
       quad(m, bc, c, cd, along);

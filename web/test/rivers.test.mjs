@@ -129,6 +129,39 @@ test('the sea goes on past the map and its coast runs on from both ends', () => 
     assert.equal(Math.max(...river.seaside(bank)), 0, 'a river has none');
 });
 
+test('a bank that leaves the map runs on in one line, so its sand and shallows do too', () => {
+  const lands = [
+    [MapKind.HillyCoast, 205],
+    [MapKind.Peninsula, 101],
+    [MapKind.WideRiver, 101],
+    [MapKind.Hills, 309],
+    [MapKind.Delta, 7],
+    [[30, 0, 45, 80, 75, 50, 15, 55], 205],
+    [[15, 0, 0, 60, 70, 20, 90, 10], 205],
+  ];
+  for (const [map, seed] of lands) {
+    const { river, edges } = realLand(map, seed);
+    let crossings = 0;
+    for (const bank of river.outline()) {
+      const at = ([x, y]) =>
+        Math.min(x - edges[0], y - edges[1], edges[2] - x, edges[3] - y).toFixed(1);
+      const [start, end] = [bank[0], bank.at(-1)];
+      const closed = start[0] === end[0] && start[1] === end[1];
+      if (!closed)
+        for (const p of [start, end]) assert.ok(at(p) < -100, `${map} ${seed} stops at ${p}`);
+      for (let i = 1; i + 1 < bank.length; i++) {
+        if (Math.abs(at(bank[i])) > 0.1) continue;
+        crossings++;
+        const [ax, ay] = [bank[i][0] - bank[i - 1][0], bank[i][1] - bank[i - 1][1]];
+        const [bx, by] = [bank[i + 1][0] - bank[i][0], bank[i + 1][1] - bank[i][1]];
+        const turn = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+        assert.ok(Math.abs(turn) < 0.6, `${map} ${seed} turns by ${turn} at ${bank[i]}`);
+      }
+    }
+    assert.ok(crossings >= 2, `${map} ${seed} has ${crossings}`);
+  }
+});
+
 test('the shallows keep their width round sharp capes and coves', () => {
   // A cape 240 m long and 100 m wide at its foot, and coves on both sides of it.
   const at = [0, 300, 600, 800, 950, 1000, 1050, 1200, 1400, 1700, 2000];

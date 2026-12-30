@@ -174,13 +174,14 @@ export class River {
     return this.past.seas.map((s) => s.ring.points);
   }
 
-  /** Every bank, on the map and past it, the water on its left. */
+  /** Every bank, the water on its left. One that leaves the map runs on past the edge in one line,
+   * so that what is drawn along it turns with it there. */
   outline(): Bank[] {
     const out = [...this.banks];
     // An arm's second bank is left of the way out.
     for (const [right, left] of this.past.arms) out.push(right, [...left].reverse());
     for (const { shores } of this.past.seas) out.push(shores[0], [...shores[1]].reverse());
-    return out;
+    return joined(out);
   }
 
   /** The water in the map, for filling: outlines and the islands inside each. */
@@ -194,6 +195,22 @@ export class River {
       );
     return waters;
   }
+}
+
+/** The banks, those that start where another ends made one with it. */
+function joined(banks: Bank[]): Bank[] {
+  const same = (a: Pt, b: Pt) => a[0] === b[0] && a[1] === b[1];
+  const last = (bank: Bank) => bank[bank.length - 1];
+  const out: Bank[] = [];
+  for (const piece of banks) {
+    let bank = piece;
+    const before = out.findIndex((b) => same(last(b), bank[0]));
+    if (before >= 0) bank = [...out.splice(before, 1)[0], ...bank.slice(1)];
+    const after = out.findIndex((b) => same(b[0], last(bank)));
+    if (after >= 0) bank = [...bank, ...out.splice(after, 1)[0].slice(1)];
+    out.push(bank);
+  }
+  return out;
 }
 
 const away = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
