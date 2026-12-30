@@ -65,24 +65,48 @@ export interface MapSettings {
   lushness: number;
 }
 
+/** The land past the map (ADR 0103), which the sim makes with the map. Empty for a flat one. */
+export interface BeyondLand {
+  /** `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first, each holding the
+   * next. The finest that holds a point has its height. */
+  frames: Float32Array;
+  /** The heights on those grids one after the other, row by row, in decimetres; 0 over water. */
+  heights: Int16Array;
+  /** `[half, n, x0, y0, …]` per river that leaves the map: half its width and its middle from
+   * the map's edge outwards; then per sea `[-1, n, …]`, the ring round it, and `[-2, n, …]` twice,
+   * its shores from the map's edge outwards, the first with the sea on its left. */
+  water: Float32Array;
+}
+export const BEYOND_STRIDE = 5;
+
 export type LandCommand =
   /** The UI must confirm before requesting a fresh city and replacing the save. It starts
    * on a map of this kind (or dynamic `settings`), with the land `seed` makes. */
   | { type: 'newCity'; map: MapKind; seed: number; settings?: MapSettings }
-  /** Asks what `seed` would make of a kind of map or `settings`. Answered with `mapPreview`. */
-  | { type: 'previewMap'; map: MapKind; seed: number; settings?: MapSettings; rev?: number };
+  /** Asks what `seed` would make of a kind of map or `settings`. Answered with `mapPreview`.
+   * A `rough` answer comes several times sooner and misses the smaller valleys. */
+  | {
+      type: 'previewMap';
+      map: MapKind;
+      seed: number;
+      settings?: MapSettings;
+      rev?: number;
+      rough?: boolean;
+    };
 
 export type LandMessage =
   /** The city's rivers, once after every `cityReset` and before its roads: `[n, x0, y0, …]` per
    * ring of their edge, the river on the left, so islands run clockwise; `edges` is `[minX, minY,
    * maxX, maxY]`, where they leave the map. Both empty on a flat map. `heights` is each grid point's
-   * height in centimetres, row by row over `edges`, empty without hills. `climate` is its biome. */
+   * height in centimetres, row by row over `edges`, empty without hills. `climate` is its biome.
+   * `beyond` is the land past the map. */
   | {
       type: 'land';
       river: Float32Array;
       edges: Float32Array;
       heights: Int16Array;
       climate: Climate;
+      beyond: BeyondLand;
     }
   /** `river`, `heights` and `climate` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
   | {
@@ -90,6 +114,7 @@ export type LandMessage =
       map: MapKind;
       seed: number;
       rev?: number;
+      rough?: boolean;
       river: Float32Array;
       heights: Int16Array;
       bounds: [number, number, number, number];

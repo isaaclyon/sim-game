@@ -3,19 +3,19 @@
 import * as THREE from 'three';
 import { MeshBuilder, type V3 } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
-import { hilly, wildLift } from '../relief.ts';
+import { hasBeyond, hilly, wildLift } from '../relief.ts';
 import type { Land } from './land.ts';
 import { fbm, hash2, rng } from './noise.ts';
 import { weather } from './terrain.ts';
 
-/** Triangles along each side of every ring; they widen with distance. On a hilly map they are
- * finer, for the cliffs that carry on from it. */
+/** Triangles along each side of every ring; they widen with distance. Where the sim made the land
+ * they are finer, for its valleys and ridges. */
 const SIDE = 80;
-const HILLY_SIDE = 140;
+const MADE_SIDE = 280;
 const FIRST_RING = 140;
-const HILLY_FIRST_RING = 80;
+const MADE_FIRST_RING = 45;
 const RING_GROWTH = 1.15;
-const HILLY_RING_GROWTH = 1.09;
+const MADE_RING_GROWTH = 1.05;
 /** The first ring starts this far under the countryside, whose border is up to a cell uneven. */
 const TUCK = 60;
 /** Under hilly countryside also this far down, or a coarse triangle would stick out of it. */
@@ -29,27 +29,25 @@ function outside(land: Land, x: number, y: number): number {
   return Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
 }
 
-/** Metres above the plain past the countryside: the land's own height, plus mountains that rise
- * with distance except along the river, whose valley opens. */
+/** Metres above the plain past the countryside: the sim's land, or round a flat map mountains that
+ * rise with distance except along the river, whose valley opens. */
 function height(land: Land, x: number, y: number): number {
   const d = outside(land, x, y);
-  if (d === 0) return wildLift(x, y);
+  if (d === 0 || hasBeyond()) return wildLift(x, y);
   const size = land.extent[2] - land.extent[0];
   const river = land.riverDistance(x, y);
   // The flat valley floor stays wider than the triangles there, so none bridges the river.
   const floor = 160 + d * 0.3;
   const valley = smoothstep(river, floor, floor + 1500);
-  // On a hilly map they start sooner here and later there, or snow would lie in a square.
-  const late = hilly() ? fbm(x / 2600 - 3, y / 2600 + 9, 67) * size * 0.3 : 0;
-  const rise = smoothstep(d - late, 0, size * 0.55);
+  const rise = smoothstep(d, 0, size * 0.55);
   const shape = Math.max(0, fbm(x / 3400 + 7, y / 3400 - 5, 31) - 0.22) / 0.5;
-  return wildLift(x, y) + size * 0.05 * rise * valley * shape;
+  return size * 0.05 * rise * valley * shape;
 }
 
 /** Ground height: 0 on flat countryside and along the river. `blur` evens it out over that many
  * metres: triangles wider than a cliff would make spikes of it. */
 export function hillHeight(land: Land, x: number, y: number, blur = 0): number {
-  if (!hilly() || blur <= 0) return height(land, x, y);
+  if (!hasBeyond() || blur <= 0) return height(land, x, y);
   let sum = height(land, x, y);
   for (let k = 0; k < 8; k++) {
     const [a, r] = [(k * Math.PI) / 4, k % 2 ? blur : blur / 2];
@@ -82,9 +80,9 @@ export function hillsGeometry(
 ): { geometry: THREE.BufferGeometry; groves: Grove[] } {
   const [x0, y0, x1, y1] = land.extent;
   const [cx, cy, hx, hy] = [(x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2];
-  const side = hilly() ? HILLY_SIDE : SIDE;
+  const side = hasBeyond() ? MADE_SIDE : SIDE;
   const tuck = hilly() ? TUCK_DEPTH : 0;
-  const growth = hilly() ? HILLY_RING_GROWTH : RING_GROWTH;
+  const growth = hasBeyond() ? MADE_RING_GROWTH : RING_GROWTH;
   const around = side * 4;
   const unit = Array.from({ length: around }, (_, i): Pt => {
     const t = ((i % side) / side) * 2 - 1;
@@ -99,7 +97,7 @@ export function hillsGeometry(
       const x = cx + (ux + (corner ? 0 : sx)) * (hx + out);
       const y = cy + (uy + (corner ? 0 : sy)) * (hy + out);
       // The first rings are fine enough to meet the countryside as it is.
-      const blur = Math.max(0, step - HILLY_FIRST_RING) * 1.3;
+      const blur = Math.max(0, step - MADE_FIRST_RING) * 1.3;
       return [x, hillHeight(land, x, y, blur) - (n ? 0 : tuck), y];
     });
   const groves: Grove[] = [];
@@ -119,7 +117,7 @@ export function hillsGeometry(
     normal.normalize();
     if (normal.y < 0) normal.negate();
     const slope = Math.hypot(normal.x, normal.z) / normal.y;
-    weather(color, land.biome, slope, (a[1] + b[1] + c[1]) / 3);
+    weather(color, land.biome, slope, (a[1] + b[1] + c[1]) / 3, [mx, my]);
     color.multiplyScalar(1 + (hash2(Math.floor(mx), Math.floor(my)) - 0.5) * 0.05);
     mb.tri(a, b, c, color, normal.toArray());
     if (outside(land, mx, my) > wooded || slope > 0.32) return;
@@ -134,7 +132,7 @@ export function hillsGeometry(
   };
   let inner = ring(-TUCK, 0, 0);
   for (
-    let d = 0, step = hilly() ? HILLY_FIRST_RING : FIRST_RING, n = 1;
+    let d = 0, step = hasBeyond() ? MADE_FIRST_RING : FIRST_RING, n = 1;
     d < reach;
     n++, step *= growth
   ) {

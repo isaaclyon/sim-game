@@ -1,7 +1,8 @@
 // How high the land is (ADR 0100): the sim's heights, for the shaders that lift the city onto them
 // and for what the page places itself. Flat until a hilly map's `land` message. Display only.
 import * as THREE from 'three';
-import { beyond, type Height } from './relief-beyond.ts';
+import type { BeyondLand } from './protocol-land.ts';
+import { grids, type Height } from './relief-beyond.ts';
 
 /** The land climbs back down to the plain over this many metres past what is known of it. */
 const FADE = 2000;
@@ -21,6 +22,7 @@ let field: Grid | null = null;
 let heights: Float32Array = new Float32Array();
 let top = 0;
 let wild: Height = () => 0;
+let wilds = false;
 
 export const reliefUniforms = {
   landMap: { value: flatMap() },
@@ -41,17 +43,19 @@ function flatMap() {
   return map;
 }
 
-/** `cm` is a height per grid point, row by row, over `edges`; empty for a flat map. The land carries
- * on for `margin` metres past them, coming down to the water that `shore` gives the distance to. */
+/** `cm` is a height per grid point, row by row, over `edges`; empty for a level map. `beyond` is the
+ * land past them, of which the shaders know `margin` metres. */
 export function setRelief(
   cm: Int16Array,
   edges: ArrayLike<number>,
+  beyond?: BeyondLand,
   margin = 0,
-  shore: Height = () => Infinity,
 ) {
   reliefUniforms.landMap.value.dispose();
   heights = new Float32Array();
-  wild = () => 0;
+  const past = beyond?.frames.length ? grids(beyond) : null;
+  wild = past ?? (() => 0);
+  wilds = past !== null;
   field = null;
   top = 0;
   if (!cm.length) {
@@ -69,8 +73,9 @@ export function setRelief(
   for (const h of heights) top = Math.max(top, h);
   field = { x0, y0, cell: step, cols, rows: n / cols };
   const [inner, known] = [field, heights];
-  if (margin > 0) {
-    wild = beyond((x, y) => sample(inner, known, x, y), [x0, y0, x1, y1], shore);
+  wild = (x, y) =>
+    past && (x < x0 || x > x1 || y < y0 || y > y1) ? past(x, y) : sample(inner, known, x, y);
+  if (past && margin > 0) {
     const pad = Math.ceil(margin / step);
     const wide = { x0: x0 - pad * step, y0: y0 - pad * step, cell: step };
     field = { ...wide, cols: cols + 2 * pad, rows: inner.rows + 2 * pad };
@@ -111,6 +116,8 @@ function sample(g: Grid, h: Float32Array, x: number, y: number): number {
  * built with its height in it. */
 export const wildLift: Height = (x, y) => wild(x, y);
 
+/** Whether the sim made the land past the map, so that nothing there is invented. */
+export const hasBeyond = () => wilds;
 export const hilly = () => field !== null;
 /** Metres to the highest top. */
 export const summit = () => top;

@@ -194,7 +194,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     playback.reset();
     setSpeed(msg.speed);
   } else if (msg.type === 'land') {
-    renderer.setLand(msg.river, msg.edges, msg.heights, msg.climate);
+    renderer.setLand(msg);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
     setMouths(msg.segments, msg.mouths, msg.bays);

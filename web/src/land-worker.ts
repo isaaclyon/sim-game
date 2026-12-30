@@ -1,17 +1,18 @@
 // Sends the river once per city, and the roads and their bridges when they change (ADR 0074).
 // Worker side: only passes on the WASM answers.
-import { Sim } from './pkg/sim_wasm';
+import { MapSketch, type Sim } from './pkg/sim_wasm';
 import {
   type BridgeDraft,
   type Climate,
   type FromWorker,
   type LandRefusal,
-  type MapKind,
   type MapSettings,
   TEMPERATE,
+  type ToWorker,
 } from './protocol';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
+type PreviewMap = Extract<ToWorker, { type: 'previewMap' }>;
 type Bounds = [number, number, number, number];
 /** The game's maps, in blocks each way. */
 const MAP = 60;
@@ -52,9 +53,15 @@ export class LandSender {
       const river = s.river_outline();
       const heights = s.land_heights();
       const climate = decodeClimate(s.land_climate());
-      this.post({ type: 'land', river, edges: s.land_edges(), heights, climate }, [
+      const beyond = {
+        frames: s.beyond_frames(),
+        heights: s.beyond_heights(),
+        water: s.beyond_water(),
+      };
+      this.post({ type: 'land', river, edges: s.land_edges(), heights, climate, beyond }, [
         river.buffer,
         heights.buffer,
+        beyond.heights.buffer,
       ]);
     }
     const version = s.roads_version();
@@ -71,23 +78,15 @@ export class LandSender {
     ]);
   }
 
-  preview(map: MapKind, seed: number, settings?: MapSettings, rev?: number) {
-    let d: Float32Array;
-    let heights: Int16Array;
-    let climate: Climate;
-    if (settings) {
-      const packed = encodeSettings(settings);
-      d = Sim.custom_preview(packed, seed, MAP, MAP);
-      heights = Sim.custom_heights(packed, seed, MAP, MAP);
-      climate = { warmth: settings.warmth, lushness: settings.lushness, forest: settings.forest };
-    } else {
-      d = Sim.map_preview(map, seed, MAP, MAP);
-      heights = Sim.map_heights(map, seed, MAP, MAP);
-      climate = TEMPERATE;
-    }
-    const river = d.slice(4);
-    const bounds = [...d.subarray(0, 4)] as Bounds;
-    this.post({ type: 'mapPreview', map, seed, rev, river, bounds, heights, climate }, [
+  preview({ map, seed, settings, rev, rough = false }: PreviewMap) {
+    const sketch = settings
+      ? MapSketch.of_custom(encodeSettings(settings), seed, MAP, MAP, rough)
+      : MapSketch.of_map(map, seed, MAP, MAP, rough);
+    const [river, heights] = [sketch.river_outline(), sketch.heights()];
+    const bounds = [...sketch.bounds()] as Bounds;
+    const climate = decodeClimate(sketch.climate());
+    sketch.free();
+    this.post({ type: 'mapPreview', map, seed, rev, rough, river, bounds, heights, climate }, [
       river.buffer,
       heights.buffer,
     ]);

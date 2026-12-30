@@ -211,7 +211,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       await cities.newCity(msg);
       break;
     case 'previewMap':
-      land.preview(msg.map, msg.seed, msg.settings, msg.rev);
+      land.preview(msg);
       break;
     case 'openCity':
       await cities.open(msg.bytes);

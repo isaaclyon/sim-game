@@ -7,7 +7,7 @@ import { hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import type { Field } from './fields.ts';
 import { type Land, RIVER_HALF } from './land.ts';
-import { hash2 } from './noise.ts';
+import { fbm, hash2 } from './noise.ts';
 
 /** How finely `groundPlane` looks under a triangle: this many steps along each side. */
 const PLANE_STEPS = 4;
@@ -33,16 +33,21 @@ export function groundPlane(a: Pt, b: Pt, c: Pt): [number, number, number] {
   return [(uh * vy - vh * uy) / area, (vh * ux - uh * vx) / area, over + PLANE_MARGIN];
 }
 
+const { smoothstep } = THREE.MathUtils;
 const over = new THREE.Color();
 
-/** Bares the rock of steep ground and lays snow on high ground, over its own `color`. */
-export function weather(color: THREE.Color, biome: Biome, slope: number, height: number) {
-  const { ground, snowLine } = biome;
+/** Bares the rock of steep ground, reddens a desert's tables and lays snow on high ground, over the
+ * ground's own `color` at a sim point. */
+export function weather(color: THREE.Color, biome: Biome, slope: number, height: number, at: Pt) {
+  const { ground, snowLine, table } = biome;
+  // Level lines round every hill would look painted on.
+  const ragged = (fbm(at[0] / 420 + 5, at[1] / 420 - 8, 23) - 0.5) * 2;
+  if (table !== null) color.lerp(over.set(table), 0.5 * smoothstep(height + ragged * 5, 6, 30));
   if (slope >= 0.24) {
     over.set(slope >= 0.48 ? ground.cliffDark : ground.cliff);
     color.lerp(over, Math.min(1, (slope - 0.24) / 0.11));
-  } else if (snowLine !== null && height > snowLine)
-    color.lerp(over.set(ground.snow), Math.min(1, (height - snowLine) / 22));
+  } else if (snowLine !== null)
+    color.lerp(over.set(ground.snow), smoothstep(height + ragged * 34, snowLine, snowLine + 40));
 }
 
 /** Jittered triangles `cell` metres wide, each coloured by the patch under its centre. */
@@ -76,7 +81,7 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     const plane = planes ? groundPlane(a, b, c) : null;
     if (plane) {
       const height = (liftAt(...a) + liftAt(...b) + liftAt(...c)) / 3;
-      weather(color, land.biome, Math.hypot(plane[0], plane[1]), height);
+      weather(color, land.biome, Math.hypot(plane[0], plane[1]), height, [cx, cy]);
       planes?.set(plane, n * 6 + (attr === first ? 0 : 3));
     }
     // A faint per-triangle shade keeps large patches from looking flat.

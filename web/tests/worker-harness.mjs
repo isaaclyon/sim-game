@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { createContext, SourceTextModule, SyntheticModule } from 'node:vm';
-import { initSync, Sim } from '../src/pkg/sim_wasm.js';
+import { initSync, MapSketch, Sim } from '../src/pkg/sim_wasm.js';
 
 initSync({ module: readFileSync(new URL('../src/pkg/sim_wasm_bg.wasm', import.meta.url)) });
 
@@ -74,9 +74,10 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
     },
   });
   const wasm = new SyntheticModule(
-    ['default', 'Sim'],
+    ['default', 'MapSketch', 'Sim'],
     function () {
       this.setExport('default', () => initialized);
+      this.setExport('MapSketch', MapSketch);
       this.setExport('Sim', Sim);
     },
     { context },

@@ -39,6 +39,9 @@ interface SliderRow {
   out: HTMLElement;
 }
 
+/** How long the sliders rest before the full map is made, milliseconds. */
+const SETTLED = 350;
+
 export class NewTown {
   private readonly send: (msg: ToWorker) => void;
   private readonly preview: HTMLElement;
@@ -49,7 +52,9 @@ export class NewTown {
   private classic: MapKind | null = PRESETS[0].classic ?? null;
   private seed = randomSeed();
   private rev = 0;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  private busy = false;
+  private waiting = false;
 
   /** `leave` asks whether the town in play may go; `started` runs once a new one was asked for. */
   constructor(
@@ -85,7 +90,7 @@ export class NewTown {
         out.textContent = spec.format(v);
         this.classic = null;
         this.syncButtons();
-        this.schedulePreview();
+        this.requestPreview();
       };
       const row = h(
         'label',
@@ -177,35 +182,45 @@ export class NewTown {
     this.again.disabled = this.classic === MapKind.Flat;
   }
 
-  private schedulePreview() {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.requestPreview();
-    }, 75);
-  }
-
+  /** Draws the map in hand: roughly at once, and in full once nothing has changed for a while. */
   private requestPreview() {
     this.rev++;
-    if (this.classic === MapKind.Flat) {
-      this.preview.innerHTML = mapPicture([], 0, 0);
-      return;
-    }
-    if (this.classic !== null) {
-      this.send({ type: 'previewMap', map: this.classic, seed: this.seed, rev: this.rev });
-    } else {
-      this.send({
-        type: 'previewMap',
-        map: MapKind.Flat,
-        seed: this.seed,
-        settings: { ...this.settings },
-        rev: this.rev,
-      });
-    }
+    clearTimeout(this.timer);
+    if (this.classic === MapKind.Flat) this.preview.innerHTML = mapPicture([], 0, 0);
+    else this.ask(true);
   }
 
-  receive({ rev, seed, river, bounds: [x0, y0, x1, y1], heights, climate }: Preview) {
-    if (rev !== undefined ? rev !== this.rev : seed !== this.seed) return;
+  /** One picture is made at a time, or a moving slider would leave the worker a queue of them. */
+  private ask(rough: boolean) {
+    if (this.busy) {
+      this.waiting = true;
+      return;
+    }
+    this.busy = true;
+    this.waiting = false;
+    const { seed, rev } = this;
+    this.send(
+      this.classic !== null
+        ? { type: 'previewMap', map: this.classic, seed, rev, rough }
+        : {
+            type: 'previewMap',
+            map: MapKind.Flat,
+            seed,
+            settings: { ...this.settings },
+            rev,
+            rough,
+          },
+    );
+  }
+
+  receive({ rev, rough, river, bounds: [x0, y0, x1, y1], heights, climate }: Preview) {
+    this.busy = false;
+    const moved = rev !== this.rev;
+    if (moved && this.classic === MapKind.Flat) return;
+    if (this.waiting) this.ask(true);
+    else if (rough && !moved) this.timer = setTimeout(() => this.ask(false), SETTLED);
+    // A late rough one still shows which way the sliders lead.
+    if (moved && !rough) return;
     const cols = Math.ceil((x1 - x0) / 16) + 1;
     const at = (x: number, y: number) => {
       const i = Math.max(0, Math.min(cols - 1, Math.round((x - x0) / 16)));

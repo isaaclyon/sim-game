@@ -6,7 +6,7 @@ import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import type { Region } from '../building-kit/parts.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
-import { type Climate, TEMPERATE } from '../protocol-land.ts';
+import { type BeyondLand, type Climate, TEMPERATE } from '../protocol-land.ts';
 import { hilly, setRelief } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import { biomeOf, regionOf } from './biome.ts';
@@ -64,20 +64,21 @@ export class Scenery {
     this.rebuild(extent, reach);
   }
 
-  /** The sim's rivers and heights, as in the `land` message; both empty for a flat map. Call
+  /** The sim's rivers and heights, as in the `land` message; all empty for a flat map. Call
    * before `setExtent`. */
   setLand(
     rings: Float32Array,
     edges: Float32Array,
     heights: Int16Array = new Int16Array(),
     climate: Climate = TEMPERATE,
+    beyond?: BeyondLand,
   ): River | null {
-    const river = rings.length ? new River(rings, edges) : null;
+    const river = rings.length ? new River(rings, edges, beyond?.water) : null;
     this.river = river;
     this.climate = climate;
     setCactusGardens(biomeOf(climate).desert);
     const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
-    setRelief(heights, edges, margin, river ? (x, y) => river.distance(x, y) : undefined);
+    setRelief(heights, edges, beyond, margin);
     return river;
   }
 
@@ -107,7 +108,7 @@ export class Scenery {
     const ground = groundMaterial(hilly());
     if (hilly()) lift(ground, true);
     this.group.add(flat(groundGeometry(land, hilly() ? 28 : GROUND_CELL), ground, -10));
-    if (land.river) this.group.add(...riverMeshes(land.river, reach, -9, hilly()));
+    if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly()));
     else this.group.add(flat(waterGeometry(land, reach), material, -9));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
