@@ -10,17 +10,6 @@ use super::peaks::{self, Peak};
 use crate::geometry::Point;
 use crate::rng::mix;
 
-/// Up to this share of a bed of rock, how high the land is as a share of it.
-const CUT: [(f32, f32); 5] = [
-    (0.0, 0.0),
-    (0.35, 0.08),
-    (0.72, 0.40),
-    (0.87, 0.95),
-    (1.0, 1.0),
-];
-/// Metres of rock in a bed.
-const THICK: f32 = 36.0;
-
 /// What the land is made of.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Rock {
@@ -41,21 +30,6 @@ impl Rock {
     /// How fast rivers cut it.
     pub fn soft(&self) -> f32 {
         1.0 / (1.0 + 82.0 * self.beds * self.beds * self.beds)
-    }
-
-    /// The height worn land really has. Never turns a slope round, so water still runs where it did.
-    pub fn stand(&self, h: f32) -> f32 {
-        if self.beds <= 0.0 {
-            return h;
-        }
-        let n = (h.max(0.0) / THICK).floor();
-        let part = h.max(0.0) / THICK - n;
-        let k = (1..CUT.len())
-            .find(|&k| part <= CUT[k].0)
-            .unwrap_or(CUT.len() - 1);
-        let (a, b) = (CUT[k - 1], CUT[k]);
-        let bed = THICK * (n + a.1 + (b.1 - a.1) * (part - a.0) / (b.0 - a.0));
-        h + (bed - h) * self.beds
     }
 }
 
@@ -111,6 +85,9 @@ pub(in crate::land) fn ranges(seed: u64, p: Point) -> f32 {
 const SITE: (f32, f32) = (260.0, 1000.0);
 /// Past a level map the land starts to rise here and is itself from the second, metres.
 pub(super) const LEVEL: (f32, f32) = (3200.0, 7000.0);
+
+/// How fast its level part rises before that is flattened, as a share of what hills do.
+const UNSEEN: f32 = 0.35;
 
 fn mixed(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -225,7 +202,14 @@ impl Recipe {
         let near = 2500.0 + 5000.0 * noise(mix(seed, 5), p, 6000.0);
         let more = self.beyond * far * (0.12 + 0.88 * ranges) * ease(past, near, near + 8000.0);
         let top = peaks::rise(seed, peaks, p);
-        room * (some * (0.55 + 0.9 * noise(mix(seed, 3), p, RANGE * 0.45)) + more + top)
+        // On a level map this is flattened later: only its streams follow it, as on quite level
+        // ground each would take the shortest way to the water, like the spokes of a wheel.
+        let unseen = if self.level {
+            UNSEEN * (1.0 - open) * noise(mix(seed, 9), p, 1900.0) * ease(shore, 0.0, 300.0)
+        } else {
+            0.0
+        };
+        unseen + room * (some * (0.55 + 0.9 * noise(mix(seed, 3), p, RANGE * 0.45)) + more + top)
     }
 
     /// `rise` for every point of `f`, whose distances from water are `away`.

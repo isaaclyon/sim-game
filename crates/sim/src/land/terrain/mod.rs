@@ -3,6 +3,7 @@
 //! multiplies, divides and takes square roots, so every machine makes the same land.
 
 mod around;
+mod beds;
 mod creep;
 mod floors;
 mod flow;
@@ -23,8 +24,10 @@ use super::canvas::dist;
 use super::river::ease;
 use super::slopes::SUMMIT;
 use super::{EDGE, FALL};
+use crate::geometry::Point;
 use crate::rng::mix;
 use around::{Around, FAR};
+use beds::Beds;
 use flow::{Flow, Hold};
 use frame::Bent;
 use passes::{PASSES, Pass, ROUGH};
@@ -63,6 +66,7 @@ pub(super) fn raise(
     let seed = hills(seed);
     let world = map.wider(PASSES[0].past, PASSES[0].cell);
     let around = Around::new(map, heights, world, seed);
+    let beds = Beds::new(seed, recipe.rock.beds);
     let mut layers: Vec<Layer> = Vec::new();
     let mut outer: Option<(Bent, Flow)> = None;
     let mut scale = recipe.peak / 12.0;
@@ -86,7 +90,7 @@ pub(super) fn raise(
         );
         let last = n + 1 == passes.len();
         if last {
-            land.settle(&grid, &map, recipe, seed);
+            land.settle(&grid, &map, recipe, &beds, seed);
         }
         if n >= STREAMS {
             let next = passes.get(n + 1).map(|p| map.wider(p.past, p.cell));
@@ -108,13 +112,14 @@ pub(super) fn raise(
         layers.push(Layer { frame, heights: h });
         outer = Some((grid, flow));
     }
+    streams::join(&mut streams);
     let lasts = layers.len() - 1;
     for (n, layer) in layers.iter_mut().enumerate() {
         for k in 0..layer.frame.len() {
             let past = map.past(layer.frame.at(k));
             let mut h = layer.heights[k];
             if n < lasts {
-                h = squash(recipe.rock.stand(h), past);
+                h = squash(beds.stand(h, layer.frame.at(k)), past);
             }
             // Water that finds no way out stands on a plain: round a level map it would be a step.
             let share = match recipe.level {
@@ -147,10 +152,10 @@ struct Worn {
 
 impl Worn {
     /// Gives the last pass's land its final shape and lets water find its way over that.
-    fn settle(&mut self, grid: &Bent, map: &Frame, recipe: &Recipe, seed: u64) {
+    fn settle(&mut self, grid: &Bent, map: &Frame, recipe: &Recipe, beds: &Beds, seed: u64) {
         let (f, h) = (&grid.frame, &mut self.h);
         for (k, h) in h.iter_mut().enumerate() {
-            *h = squash(recipe.rock.stand(*h), map.past(grid.at(k)));
+            *h = squash(beds.stand(*h, grid.at(k)), map.past(grid.at(k)));
         }
         if recipe.rock.beds > 0.0 {
             creep::weather(f, h, recipe.rock.beds);
@@ -174,6 +179,13 @@ impl Worn {
         }
         self.flow.route(f, h, &self.hold, &self.inflow, seed, 0.0);
         self.flow.fill(f, h, &self.hold);
+        // A valley that filled to its lip has a hard brink all round it, along the grid's points.
+        let much = BRINK * (1.0 - recipe.rock.beds);
+        if much > 0.0 {
+            creep::creep(f, h, &self.wet, &vec![1.0; f.len()], much, creep::SHORT);
+            self.flow.route(f, h, &self.hold, &self.inflow, seed, 0.0);
+            self.flow.fill(f, h, &self.hold);
+        }
     }
 }
 
@@ -189,6 +201,11 @@ fn squash(h: f32, past: f32) -> f32 {
 /// Hills are as high as their recipe says where a tenth of the map is this far from water, metres, and
 /// this share of that at the least.
 const ROOMY: (f32, f32) = (0.55, 1300.0);
+
+/// Valleys wind this often, metres, and about a quarter of this far each way.
+const WINDS: (f32, f32) = (520.0, 350.0);
+/// How far soil creeps over the brinks of level valley floors, square metres.
+const BRINK: f32 = 200.0;
 
 /// A low way out of a lake counts as this far from water, metres.
 const GAP: f32 = 60.0;
@@ -273,7 +290,12 @@ fn wear(
                 .map(|k| {
                     let p = grid.at(k);
                     let bump = frame::noise(mix(seed, 8 + n as u64), p, f.cell * 2.5) - 0.5;
-                    layer.frame.smooth(&layer.heights, p)
+                    let from = if n + 1 == PASSES.len() {
+                        wander(map, p, away[k], seed)
+                    } else {
+                        p
+                    };
+                    layer.frame.smooth(&layer.heights, from)
                         + bump * uplift[k].min(1.0) * f.cell * 0.05
                 })
                 .collect()
@@ -306,7 +328,13 @@ fn wear(
             *held = wet[k] || flow.area[k] > least * 5.0;
         }
         before.copy_from_slice(&h);
-        creep::creep(&f, &mut h, &held, &loose, recipe.creep * pass.time);
+        // The marks a long step leaves along the grid are gone once a few short ones follow.
+        let longest = if round + 2 < pass.rounds {
+            creep::LONG
+        } else {
+            creep::SHORT
+        };
+        creep::creep(&f, &mut h, &held, &loose, recipe.creep * pass.time, longest);
         for k in (0..h.len()).filter(|&k| flow.area[k] > least && !held[k]) {
             h[k] += (before[k] - h[k]).min(0.0) * (flow.area[k] / least - 1.0) / 4.0;
         }
@@ -327,7 +355,7 @@ fn wear(
         // A stream's bed is one cell wide and its banks as steep as they come. Weather softens
         // them, and what that leaves without a way out fills up.
         rain::fall(&f, &mut h, &wet, recipe.drops, mix(seed, 40));
-        creep::creep(&f, &mut h, &wet, &loose, recipe.soften);
+        creep::creep(&f, &mut h, &wet, &loose, recipe.soften, creep::SHORT);
         if recipe.limit < 1.0 {
             creep::slump(&f, &mut h, &wet, recipe.limit);
         }
@@ -341,6 +369,15 @@ fn wear(
         dry,
         inflow,
     }
+}
+
+/// Where the land at `p`, `away` metres from water, is taken from: a little to the side, so that valleys
+/// wind. Between parallel ridges they would run as straight as a ditch. Nothing moves near water or where
+/// the grid meets the coarser one.
+fn wander(map: &Frame, p: Point, away: f32, seed: u64) -> Point {
+    let free = ease(away, 40.0, 400.0) * (1.0 - ease(map.past(p), 60.0, 560.0));
+    let by = |n: u64| free * WINDS.1 * (frame::noise(mix(seed, n), p, WINDS.0) - 0.5);
+    (p.0 + by(80), p.1 + by(81))
 }
 
 fn edge(f: &Frame) -> impl Iterator<Item = usize> + use<> {

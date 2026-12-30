@@ -48,7 +48,8 @@ impl Beyond {
                         .min(p.1 - f.y0)
                         .min(far.1 - p.1);
                     if within < margin {
-                        let round = wide.sample(outer, p);
+                        // Straight lines would carry the steps of a narrow valley on the wide grid over.
+                        let round = wide.smooth(outer, p);
                         *h = round + (*h - round) * ease(within, 0.0, margin);
                     }
                 }
@@ -72,12 +73,20 @@ impl Beyond {
     }
 
     /// Metres above the plain at a point past the map; 0 over water, and past the last layer the
-    /// height at its edge.
+    /// height at its edge. Evened out, but for the finest grid, whose points are the map's: a valley that
+    /// crosses a wider one at a slant would have steps in its sides.
     pub fn height(&self, p: Point) -> f32 {
-        let layer = (self.layers.iter().rev())
-            .find(|l| l.frame.holds(p))
-            .unwrap_or(&self.layers[0]);
-        layer.frame.sample(&layer.heights, p) / 10.0
+        let last = self.layers.len() - 1;
+        let n = (self.layers.iter())
+            .rposition(|l| l.frame.holds(p))
+            .unwrap_or(0);
+        let Layer { frame, heights } = &self.layers[n];
+        let high = if n == last {
+            frame.sample(heights, p)
+        } else {
+            frame.smooth(heights, p)
+        };
+        high / 10.0
     }
 
     /// Whether a point past the map is within `near` metres of a river or the sea, or in it.
