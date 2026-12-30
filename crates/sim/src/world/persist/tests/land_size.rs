@@ -39,7 +39,7 @@ fn settings_past_their_scale_are_refused() {
     };
     let mut w = World::on_custom(settings, Config::default(), 1, 1);
     let source = Source::Custom { settings, seed: 1 };
-    w.land = crate::land::Land::made(source, w.bounds(), false);
+    w.land = Land::made(source, w.bounds(), false);
     assert_eq!(refused(&w), SaveError::Invalid("map settings"));
 }
 
