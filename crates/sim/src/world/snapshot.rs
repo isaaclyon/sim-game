@@ -18,12 +18,13 @@ impl World {
     /// Writes `[x, y, heading, speed_ratio, kind]` per agent, indexed by agent id so the
     /// renderer can interpolate between snapshots. Heading is radians from +x. Kind is 0 = car,
     /// 1 = walker on the sidewalk (ADR 0026), 2 = fire truck (ADR 0053), 3 = child walker
-    /// (ADR 0055), 4 = bus, 5 = someone on a bike (ADR 0070); someone waiting at a stop is a walker standing (ADR 0069). Agents not on a road or sidewalk get
+    /// (ADR 0055), 4 = bus, 5 = someone on a bike (ADR 0070), 6 = goods truck (ADR 0106); someone waiting at a stop is a walker standing (ADR 0069). Agents not on a road or sidewalk get
     /// `speed_ratio = -1`.
     pub fn write_agent_snapshot(&self, out: &mut Vec<f32>) {
         let a = &self.agents;
         out.clear();
         out.reserve(a.len() * SNAPSHOT_STRIDE);
+        let trucks = self.trucks_in_the_way();
         for i in 0..a.len() {
             let lane = a.lane[i];
             let (limit, kind) = match a.state[i] {
@@ -32,6 +33,8 @@ impl World {
                         2.0
                     } else if self.transit.is_bus(i as u32) {
                         4.0
+                    } else if self.is_goods_truck(i as u32) {
+                        6.0
                     } else {
                         0.0
                     };
@@ -54,12 +57,19 @@ impl World {
                     out.extend([x, y, heading, 0.0, 1.0]);
                     continue;
                 }
+                AgentState::Dormant if a.citizen[i].is_none() => {
+                    match self.standing_truck(i as u32) {
+                        Some([x, y, heading]) => out.extend([x, y, heading, 0.0, 6.0]),
+                        None => out.extend([0.0, 0.0, 0.0, -1.0, 0.0]),
+                    }
+                    continue;
+                }
                 _ => {
                     out.extend([0.0, 0.0, 0.0, -1.0, 0.0]);
                     continue;
                 }
             };
-            let [x, y, heading] = self.pose(i as AgentId);
+            let [x, y, heading] = self.pose_round(&trucks, i as AgentId);
             out.extend([x, y, heading, a.speed[i] / limit, kind]);
         }
     }

@@ -49,6 +49,17 @@ impl Shift {
         (-60..i64::from(LATE)).contains(&self.since_leaving(now))
     }
 
+    /// Clock seconds from `now` until they set out for it next.
+    pub(in crate::world) fn until(self, now: u32) -> u32 {
+        (self.leaves + DAY - now % DAY) % DAY
+    }
+
+    /// Clock seconds someone who is at work at `now` stays.
+    pub(in crate::world) fn left(self, now: u32) -> u32 {
+        let left = i64::from(self.ends - self.leaves) - self.since_leaving(now);
+        left.max(i64::from(SHORTEST)) as u32
+    }
+
     /// Whether going straight on to work at `now` makes sense.
     pub(in crate::world) fn near(self, now: u32) -> bool {
         self.since_leaving(now) < i64::from(LATE)
@@ -87,12 +98,24 @@ impl World {
         // How early they are among those on the same shift, and how long they stay: drawn once
         // for each person.
         let early = self.citizens.departure[i].saturating_sub(LEAVES.start);
+        // Six to nine hours, and the way there.
+        let length = self.citizens.work_duration[i] * CLOCK_SECONDS_PER_SIM_SECOND as u32 + HOUR;
+        self.shift_of(job, pick as u32, early, length)
+    }
+
+    /// The shift at `job` of someone who drew `pick` of 100, who is `early` seconds into `LEAVES`
+    /// among those on the same one and is away from home for `length`.
+    pub(in crate::world) fn shift_of(
+        &self,
+        job: BuildingId,
+        pick: u32,
+        early: u32,
+        length: u32,
+    ) -> Shift {
         let between = |from: u32, to: u32| {
             from + (u64::from(to - from) * u64::from(early) / u64::from(LEAVES.end - LEAVES.start))
                 as u32
         };
-        // Six to nine hours, and the way there.
-        let length = self.citizens.work_duration[i] * CLOCK_SECONDS_PER_SIM_SECOND as u32 + HOUR;
         let quarter = HOUR / 4;
         let until_done = |leaves: u32| Shift {
             leaves,
@@ -183,7 +206,6 @@ impl World {
         {
             return at - now;
         }
-        let left = i64::from(shift.ends - shift.leaves) - shift.since_leaving(now);
-        left.max(i64::from(SHORTEST)) as u32
+        shift.left(now)
     }
 }

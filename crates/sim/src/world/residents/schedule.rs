@@ -56,6 +56,7 @@ impl World {
                 self.citizens.any_job_at[i] = u64::MAX;
                 self.residents.workers[b as usize] += 1;
                 self.residents.employed += 1;
+                self.make_way_at(b);
                 // Employment changes the next departure, not the current activity.
                 if self.citizens.activity[i] == Activity::Home
                     && self.citizens.destination[i].is_none()

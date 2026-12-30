@@ -92,7 +92,7 @@ impl World {
         near.truncate(ASKED);
         self.measure_queues();
         for (_, car) in near {
-            if self.redirect(self.outside.cars[car].agent, to) {
+            if self.redirect(self.outside.cars[car].agent, to, REACH) {
                 self.outside.set(car, Errand::MovingIn(home));
                 return true;
             }
@@ -101,8 +101,8 @@ impl World {
     }
 
     /// Gives a car that is driving a new way to `to`, from the end of the lane it is on. False, and
-    /// nothing changed, if it is too near there to change or would have to turn round.
-    fn redirect(&mut self, agent: AgentId, to: NodeId) -> bool {
+    /// nothing changed, if it is too near there to change, would have to turn round or `most` metres are not enough.
+    pub(super) fn redirect(&mut self, agent: AgentId, to: NodeId, most: f32) -> bool {
         let a = agent as usize;
         let (lane, idx) = (self.agents.lane[a], self.agents.path_idx[a] as usize);
         let left = self.roads.lane_len[lane as usize] - self.agents.pos[a];
@@ -117,8 +117,11 @@ impl World {
             return false;
         }
         let far: f32 = route.iter().map(|&l| self.roads.lane_len[l as usize]).sum();
-        if route.first() == Some(&(lane ^ 1)) || far > REACH {
+        if route.first() == Some(&(lane ^ 1)) || far > most {
             return false;
+        }
+        if self.agents.path[a][idx + 1..] == route[..] {
+            return true;
         }
         self.agents.path[a].truncate(idx + 1);
         self.agents.path[a].append(&mut route);

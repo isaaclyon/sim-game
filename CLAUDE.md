@@ -61,7 +61,7 @@ report a small bug than wait for a polished one.
   speed_ratio < 0 = hidden, kind 0 = car, 1 = walker on the sidewalk (ADR 0026), 2 = fire
   truck (ADR 0053; not a citizen, so inspecting one answers null), 3 = child walker, drawn
   smaller (ADR 0055), 4 = bus (ADR 0069; inspecting one answers `line`),
-  5 = someone on a bike (ADR 0070). Frames go out at most
+  5 = someone on a bike (ADR 0070), 6 = a goods truck, driving or standing at a kerb (ADR 0106). Frames go out at most
   ~60 a real second; the page returns drawn agent buffers with `spareAgents` for the worker
   to refill, so a frame's agents may view a larger buffer (ADR 0003, amended).
 - Roads: `[ax, ay, bx, by, class]` per active rendered segment, class 0 = street, 1 = main road,
@@ -89,7 +89,9 @@ report a small bug than wait for a polished one.
   `[n, x0, y0, …]` per end that is only seen, round which the page plants woods; `mapPreview` carries `road`, `[x, y]` along it, empty if `rough`.
   An edit keeps its cars where they are (`world/outside/edits.rs`), so none vanish in the open.
   `inspect` of a car on it whose people do not live in town answers `outsider`: `errand` 1 = moving in, to `home`, 2 = leaving,
-  3 = passing through, 4 = come to look at a town the road ends in. `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
+  3 = passing through, 4 = come to look at a town the road ends in, 5 = driving to a job in town, at `home`, 6 = home from it (ADR 0106; `commuters` in stats and on a building's card),
+  7 = a truck with goods: `load` has its `leg`, 0 to 4, `maker` and `shop`, null = out of town. A shop's or industry's card carries `goods`.
+  `Need` 15 = homes no road joins to it, 16 = shops and industry no truck has got to for long, which pay no job tax. What `outside/` generates is saved with the town, so changing it refuses none.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
@@ -429,9 +431,9 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v37.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city`
   is a real save of this version and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
-  Versions before 37 are refused (ADR 0103, 0104).
+  Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the
   tests for what you touched while working. A push that only changes Markdown can skip it; the pre-commit hook still
   runs gitleaks. It covers: gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,

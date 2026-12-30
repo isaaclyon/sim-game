@@ -32,6 +32,7 @@ import type { TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 import type { ZoningCommand, ZoningMessage } from './protocol-zoning.ts';
 
+export * from './protocol-agents.ts';
 export * from './protocol-city.ts';
 export * from './protocol-council.ts';
 export * from './protocol-designs.ts';
@@ -238,13 +239,6 @@ export const Era = {
 } as const;
 export type Era = (typeof Era)[keyof typeof Era];
 
-/** Floats per agent in the `frame` agents snapshot. */
-export const AGENT_STRIDE = 5;
-/** The `kind` field of an agent snapshot entry (ADR 0026, 0053, 0069, 0070); a child walker is drawn
- * smaller (ADR 0055). */
-export const AgentKind = { Car: 0, Walker: 1, FireTruck: 2, Child: 3, Bus: 4, Cyclist: 5 } as const;
-export type AgentKind = (typeof AgentKind)[keyof typeof AgentKind];
-
 export interface Demand {
   residential: number;
   commercial: number;
@@ -258,10 +252,11 @@ export interface Stats {
   /** Day clock from the sim (`sim::clock`): 1-based day and seconds since midnight. */
   day: number;
   secondOfDay: number;
-  /** Resident individuals, children included, at home/work/shop. Not a vehicle count. */
+  /** Residents, children included. */
   population: number;
-  /** Residents who are children (ADR 0054); the rest are adults. */
   children: number;
+  /** Who work in town but live elsewhere (ADR 0106). */
+  commuters: number;
   /** Adults without an assigned job, from the sim. A disconnected job still counts. */
   unemployed: number;
   /** Sim-computed `unemployed` as a percentage of adults; 0 with no adults. */
@@ -328,8 +323,7 @@ export type FromWorker =
    * `prices` lists what plants, pumps, towers and stations cost (ADR 0036). */
   | { type: 'cityReset'; speed: number; prices: Prices }
   /**
-   * `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not
-   * per road ID. `class` is a `RoadClass`. `bridges` is `[ax, ay, bx, by, class]` per stretch of
+   * `segments` is `[ax, ay, bx, by, class]` per active rendered segment, not per road. `bridges` is `[ax, ay, bx, by, class]` per stretch of
    * road over the river, bank to bank (ADR 0074). `mouths` is `[at a, at b]` per segment: how far
    * from that end a junction with a road wider than a main road begins; 0 = none (ADR 0091). `bays` is
    * `[until, from, hands]` per segment, where its turn lanes lie (ADR 0095; `road-bays.ts`).

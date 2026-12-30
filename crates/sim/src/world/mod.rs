@@ -101,7 +101,7 @@ pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
 pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
-pub use outside::{Errand, OutsiderInfo};
+pub use outside::{Errand, Goods, Leg, OutsiderInfo, Partner, Trade};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parking::{
     CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot,
@@ -133,6 +133,8 @@ pub struct Stats {
     pub population: u32,
     /// Residents who are children (ADR 0054); the rest are adults.
     pub children: u32,
+    /// People from outside with a job in town (ADR 0106).
+    pub commuters: u32,
     /// Adult residents without an assigned job. Disconnected jobs still count as jobs.
     pub unemployed: u32,
     /// `unemployed` as a percentage of adults; 0 when no adult lives in town.

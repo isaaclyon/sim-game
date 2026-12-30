@@ -14,6 +14,8 @@ import {
   BUS_PAINT,
   FIRE_RED,
   FIRE_TRUCK,
+  GOODS_TRUCK,
+  truckPaint,
   VEHICLES,
   vehicleModel,
   vehiclePaint,
@@ -36,11 +38,12 @@ import {
 } from './walker-figure.ts';
 
 /** Citizens' cars, then the fire truck (ADR 0053) and the bus (ADR 0069). */
-const MODELS = [...VEHICLES, FIRE_TRUCK, BUS];
+const MODELS = [...VEHICLES, FIRE_TRUCK, BUS, GOODS_TRUCK];
 /** The model and paint of agents that are nobody's car, by kind. */
-const SERVICE: Record<number, { model: number; paint: THREE.Color } | undefined> = {
+const SERVICE: Record<number, { model: number; paint?: THREE.Color } | undefined> = {
   [AgentKind.FireTruck]: { model: VEHICLES.length, paint: FIRE_RED },
   [AgentKind.Bus]: { model: VEHICLES.length + 1, paint: BUS_PAINT },
+  [AgentKind.Truck]: { model: VEHICLES.length + 2 },
 };
 const SELECTED_COLOR = new THREE.Color(0x3fd0ff);
 const WHITE = new THREE.Color(0xffffff);
@@ -291,7 +294,10 @@ export class AgentLayer {
       const trim = this.trims[m] as THREE.InstancedMesh;
       if (i === selected) this.color.copy(SELECTED_COLOR);
       else if (this.trafficView) this.color.setHSL(Math.min(ratio, 1) * 0.33, 0.85, 0.55);
-      else this.color.copy(SERVICE[kind]?.paint ?? vehiclePaint(i));
+      else
+        this.color.copy(
+          SERVICE[kind]?.paint ?? (kind === AgentKind.Truck ? truckPaint(i) : vehiclePaint(i)),
+        );
       if (d === Detail.Simple) {
         const far = this.fars[m] as THREE.InstancedMesh;
         far.setMatrixAt(usedFar[m], this.matrix);

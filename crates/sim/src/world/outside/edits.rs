@@ -137,7 +137,9 @@ impl World {
         let mut route = Vec::new();
         let there = match self.outside.cars[car].errand {
             Errand::MovingIn(home) => self.way_in_from_outside(self.homes.building[home as usize]),
-            Errand::MovingOut => Some(self.agents.dest[a]),
+            Errand::ToWork(seat) => self.way_in_from_outside(self.outside.commuters.job(seat)),
+            Errand::Truck(haul) => self.haul_stop(haul),
+            Errand::MovingOut | Errand::FromWork(_) => Some(self.agents.dest[a]),
             _ => None,
         };
         let known = there.is_some_and(|to| {
@@ -172,10 +174,9 @@ impl World {
                 _ if outbound => Errand::MovingOut,
                 _ => Errand::Looking,
             };
-            if let Errand::MovingIn(home) = self.outside.cars[car].errand {
-                self.ask_again(home);
-            }
+            let was = self.outside.cars[car].errand;
             self.outside.set(car, errand);
+            self.errand_over(was);
         }
         self.agents.path[a] = path;
         self.agents.path_idx[a] = 0;

@@ -1,9 +1,13 @@
 //! What may go wrong on the way in or out (ADR 0104): nobody and no home is lost or counted twice.
 
+mod commuters;
+pub(super) use commuters::works;
+
 use std::collections::BTreeSet;
 
-use super::{Errand, World};
+use super::{Errand, World, ways_in};
 use crate::Config;
+use crate::agents::AgentState;
 use crate::building::BuildingId;
 use crate::land::MapKind;
 use crate::power::PlantKind;
@@ -15,15 +19,15 @@ use crate::zone::{Pick, Zone};
 /// A flat map with a road across it, and one with a road that ends near the middle.
 const SEEDS: [u64; 2] = [1, 3];
 
-struct Town {
-    w: World,
+pub(super) struct Town {
+    pub w: World,
     street: [f32; 4],
 }
 
 impl Town {
     /// The suggested first street, a grid of `size` blocks each way at its end, and `zone` on all
     /// blocks but every third row, which has shops.
-    fn new(seed: u64, size: i32, zone: Zone) -> Self {
+    pub fn new(seed: u64, size: i32, zone: Zone) -> Self {
         let cfg = Config {
             seed,
             ..Config::default()
@@ -62,12 +66,12 @@ impl Town {
     }
 
     /// `u` metres on from the end of the first street and `v` to its left.
-    fn at(&self, u: f32, v: f32) -> (f32, f32) {
+    pub fn at(&self, u: f32, v: f32) -> (f32, f32) {
         let ((ux, uy), [.., bx, by]) = (self.ahead(), self.street);
         (bx + ux * u - uy * v, by + uy * u + ux * v)
     }
 
-    fn paint(&mut self, row: i32, size: i32, zone: Zone) {
+    pub fn paint(&mut self, row: i32, size: i32, zone: Zone) {
         let v = 40.0 + 80.0 * row as f32;
         let path = (0..size).map(|c| self.at(40.0 + 80.0 * c as f32, v));
         let path = path.collect();
@@ -75,7 +79,7 @@ impl Town {
         self.w.apply(Command::ZoneSweep { pick, path, zone });
     }
 
-    fn link(&mut self) -> bool {
+    pub fn link(&mut self) -> bool {
         let [ax, ay, bx, by] = self.street;
         let class = RoadClass::Street;
         self.w.apply(Command::BuildRoad {
@@ -87,14 +91,14 @@ impl Town {
         })
     }
 
-    fn cut(&mut self) -> bool {
+    pub fn cut(&mut self) -> bool {
         let [ax, ay, bx, by] = self.street;
         let (x, y) = ((ax + bx) / 2.0, (ay + by) / 2.0);
         self.w.apply(Command::DeleteRoad { x, y })
     }
 
     /// Runs on, looking at everybody every second and at a copy from a save now and then.
-    fn run(&mut self, seconds: u32) {
+    pub fn run(&mut self, seconds: u32) {
         for s in 0..seconds {
             for _ in 0..10 {
                 self.w.tick();
@@ -177,6 +181,8 @@ fn whole(w: &World) {
     let once: BTreeSet<_> = kept.iter().copied().collect();
     assert_eq!(once.len(), kept.len(), "two families for a home");
     assert_eq!(once, w.outside.expected);
+    // Each commuter is in one place, with at most one car, and in nobody's way (ADR 0106).
+    w.check_outside().expect("commuters");
     let asked: BTreeSet<_> = w.residents.arrivals.iter().map(|r| r.0.1).collect();
     for h in &w.residents.vacant {
         assert!(asked.contains(h) || once.contains(h), "home {h} forgotten");
@@ -350,4 +356,47 @@ fn a_save_with_a_looping_road_from_outside_is_refused() {
     short.outside.gates.push((800.0, 200.0));
     short.outside.tails.push(Vec::new());
     assert!(!opens(&short), "a second gate on the way");
+}
+
+#[test]
+fn a_new_town_with_a_road_in_is_never_told_it_has_none() {
+    for seed in SEEDS {
+        let mut t = Town::new(seed, 3, Zone::ResidentialLow);
+        let mut homes = 0;
+        for _ in 0..1200 {
+            t.w.tick();
+            homes = homes.max(t.w.homes.building.len());
+            assert_eq!(t.w.homes_without_way_in().len(), 0);
+            // As a player does while the first houses go up.
+            if t.w.tick_count() == 300 {
+                assert!(t.cut() && t.link());
+                assert_eq!(t.w.homes_without_way_in().len(), 0);
+            }
+        }
+        assert!(homes > 0);
+    }
+}
+
+#[test]
+fn families_wait_while_cars_stand_on_the_road_in() {
+    let mut t = Town::new(SEEDS[0], 5, Zone::ResidentialLow);
+    // Until enough cars pass by and the first home stands.
+    while t.w.outside.cars.len() < 2 * ways_in::STANDING || t.w.homes.building.is_empty() {
+        t.w.tick();
+    }
+    let on: Vec<usize> = (t.w.outside.cars.iter())
+        .map(|c| c.agent as usize)
+        .filter(|&a| t.w.agents.state[a] == AgentState::Driving)
+        .filter(|&a| t.w.roads.lane_class(t.w.agents.lane[a]) == RoadClass::Outside)
+        .collect();
+    let stop = |w: &mut World, n| on[..n].iter().for_each(|&a| w.agents.speed[a] = 0.0);
+    stop(&mut t.w, ways_in::STANDING - 1);
+    assert!(!t.w.way_in_is_full());
+    stop(&mut t.w, ways_in::STANDING);
+    assert!(t.w.way_in_is_full());
+    let before = t.w.outside.cars.len();
+    t.w.outside.next_in = 0;
+    assert!(t.w.send_for_household(0).is_some_and(|s| s > 0.0));
+    assert_eq!(t.w.outside.cars.len(), before);
+    assert!(t.w.outside.next_in > 0, "kept back for another reason");
 }

@@ -77,11 +77,15 @@ function readBudget(v: BudgetView): Budget {
 export function readOutsider(s: Sim, agent: number): Outsider | null {
   const v = s.outsider_info(agent);
   if (!v) return null;
-  const { errand, home, home_zone, trip_done, trip_minutes } = v;
+  const { errand, home, home_zone, trip_done, trip_minutes, truck, leg } = v;
+  const maker = place(v.maker, v.maker_zone);
+  const load = leg === undefined ? null : { leg, maker, shop: place(v.shop, v.shop_zone) };
   v.free();
   return {
     errand: errand as Outsider['errand'],
     home: place(home, home_zone),
+    truck,
+    load,
     trip:
       trip_done === undefined || trip_minutes === undefined
         ? null
@@ -124,6 +128,13 @@ export function readLine(s: Sim, id: number): BusLine | null {
 /** How many of a building's people its card lists. */
 const PEOPLE = 5;
 
+function readGoods(s: Sim, id: number): Building['goods'] {
+  const goods = s.building_goods(id);
+  if (!goods.length) return null;
+  const [sells, partner, coming, short] = goods;
+  return { sells: sells > 0, partner, coming: coming > 0, short: short > 0 };
+}
+
 /** The sim's details of building `id`; null once it is gone. */
 export function readBuilding(s: Sim, id: number): Building | null {
   const v = s.building_info(id);
@@ -135,6 +146,8 @@ export function readBuilding(s: Sim, id: number): Building | null {
     occupied: v.occupied,
     jobs: v.jobs,
     workers: v.workers,
+    commuters: v.commuters,
+    goods: readGoods(s, id),
     closing: v.closing,
     powered: v.powered,
     watered: v.watered,

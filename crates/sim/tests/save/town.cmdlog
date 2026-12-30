@@ -1,0 +1,24 @@
+# The town `v38.city` was saved from, with a little of everything a save holds.
+sim-game command log 1
+seed 14
+grid 8 4
+0 design main sidewalk30 <car32 <car32 <car32 median20 car32> car32> car32> sidewalk30
+0 fill 40 40 residential-low
+0 fill 40 140 residential-high
+0 fill 240 140 residential-low
+0 fill 340 40 commercial-low
+0 fill 340 140 industrial-low
+0 fill 640 40 commercial-low
+0 plant 420 420 coal
+0 water 420 305 pump
+0 park 36 -10 pocket
+0 stop 60 115 0 loop
+0 stop 300 115 0
+0 stop 420 235 0
+0 stop 60 235 0
+1 crosswalk 180 120
+1 district add 140 140 240 140 340 140
+1 class 540 120 design0
+100 spawn 60
+end 14000
+expect hash 0 population 0 buildings 0 trips 0

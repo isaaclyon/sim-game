@@ -713,7 +713,7 @@ Only ones the owner has agreed to leave, or that are waiting their turn. Others 
 
 Ideas worth keeping that aren't scheduled:
 
-- Outside connections beyond the road people move in by (ADR 0104): commuters, freight, and more than one road.
+- Outside connections beyond the road people move in by (ADR 0104) and its commuters and freight (ADR 0106): more than one road.
 - Trams, then metro.
 - A third era (city: towers, highways) and more councilor slots, once village → town works.
 - City policies: [spec](POLICY-SPEC.md). Council sessions decide bus fares and parking, and calm streets for a drawn district (ADR 0098, 0099); petitions are next.

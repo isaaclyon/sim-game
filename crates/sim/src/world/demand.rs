@@ -2,7 +2,8 @@
 //!
 //! People move in where there are jobs, and businesses open where there are people. Residential
 //! demand is open jobs plus a small base, minus residents and the room left in empty homes, so
-//! it equals job vacancies minus unemployment, less the households still on their way.
+//! it equals job vacancies minus unemployment, less the households still on their way. A job
+//! somebody from outside fills counts as open: a home for a resident is still wanted (ADR 0106).
 //! Commercial and industrial demand want a share of residents as jobs, plus a small base, minus
 //! the jobs they already offer. Offices want a share of the adults who finished high school, and
 //! what they employ comes off the other two (ADR 0075). The city's mood moves residential demand up or down (ADR 0058).
