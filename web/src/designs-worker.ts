@@ -22,8 +22,7 @@ export class DesignSender {
     const layouts = Array.from({ length: PRESETS }, (_, c) => Sim.preset_design(c));
     const [widths, sections] = [Sim.strip_widths(), Sim.preset_sections()];
     const ready = { layouts: Sim.ready_designs(), names: Sim.ready_names() };
-    const dividersNew = s.dividers_new();
-    this.post({ type: 'presetDesigns', layouts, widths, sections, ready, dividersNew });
+    this.post({ type: 'presetDesigns', layouts, widths, sections, ready });
     this.sendIfChanged(s);
   }
 

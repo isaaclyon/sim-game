@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
-import { WATER } from '../palette.ts';
 import { hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import type { Field } from './fields.ts';
-import { type Land, RIVER_HALF } from './land.ts';
-import { hash2 } from './noise.ts';
+import { groundLook } from './ground-look.ts';
+import type { Land } from './land.ts';
+import { fbm, hash2 } from './noise.ts';
 
 /** How finely `groundPlane` looks under a triangle: this many steps along each side. */
 const PLANE_STEPS = 4;
@@ -33,19 +33,75 @@ export function groundPlane(a: Pt, b: Pt, c: Pt): [number, number, number] {
   return [(uh * vy - vh * uy) / area, (vh * ux - uh * vx) / area, over + PLANE_MARGIN];
 }
 
+const { smoothstep } = THREE.MathUtils;
 const over = new THREE.Color();
 
-/** Bares the rock of steep ground and lays snow on high ground, over its own `color`. */
-export function weather(color: THREE.Color, biome: Biome, slope: number, height: number) {
-  const { ground, snowLine } = biome;
-  if (slope >= 0.24) {
-    over.set(slope >= 0.48 ? ground.cliffDark : ground.cliff);
-    color.lerp(over, Math.min(1, (slope - 0.24) / 0.11));
-  } else if (snowLine !== null && height > snowLine)
-    color.lerp(over.set(ground.snow), Math.min(1, (height - snowLine) / 22));
+/** How deep snow lies at a height, 0 to 1. `far` past the countryside, where mountains stand several
+ * times as high, it starts higher. */
+export function snowAt(biome: Biome, height: number, [x, y]: Pt, far = 0): number {
+  if (biome.snowLine === null) return 0;
+  const line = biome.snowLine + Math.min(Math.max(far, 0) * 0.035, 230);
+  // A level line round every hill would look painted on; far off, triangles are too large for it.
+  const ragged = (fbm(x / 420 + 5, y / 420 - 8, 23) - 0.5) * 68 * Math.max(0, 1 - far / 3000);
+  return smoothstep(height + ragged, line, line + 40 + Math.max(far, 0) * 0.01);
 }
 
-/** Jittered triangles `cell` metres wide, each coloured by the patch under its centre. */
+/** Reddens a desert's tables and lays snow on high ground, over the ground's own `color` at a sim
+ * point. Answers how deep the snow is. */
+export function weather(color: THREE.Color, biome: Biome, height: number, at: Pt, far = 0) {
+  const { ground, table } = biome;
+  if (table !== null) {
+    const ragged = (fbm(at[0] / 420 + 5, at[1] / 420 - 8, 23) - 0.5) * 10;
+    color.lerp(over.set(table), 0.5 * smoothstep(height + ragged, 6, 30));
+  }
+  // Hills are drier towards their tops, which tells them from valleys when seen from above.
+  else color.lerp(over.set(ground.meadow), 0.45 * smoothstep(height, 25, 150));
+  const snow = snowAt(biome, height, at, far);
+  if (snow > 0) color.lerp(over.set(ground.snow), snow);
+  return snow;
+}
+
+/** The ground's own colour at a point, before heights and snow: by the noise that lays it out, and greener
+ * on valley floors. */
+export function soil(land: Land, x: number, y: number, dirt = true): THREE.Color {
+  const { ground } = land.biome;
+  const patch = land.patch(x, y);
+  const color = new THREE.Color(ground[patch === 'dirt' && !dirt ? 'meadow' : patch]);
+  const valley = land.valley(x, y);
+  if (valley > 0)
+    color.lerp(over.set(ground.valley), valley * (patch === 'woodsFloor' ? 0.2 : 0.45));
+  return color;
+}
+
+const middle = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+
+/** Marks the cells with a cliff in them, and those round them, where triangles must be small. */
+function steepCells(cols: number, rows: number, at: (i: number, k: number) => Pt): Uint8Array {
+  const out = new Uint8Array(cols * rows);
+  if (!hilly()) return out;
+  const lift = new Float32Array((cols + 1) * (rows + 1));
+  for (let i = 0, o = 0; i <= cols; i++)
+    for (let k = 0; k <= rows; k++, o++) lift[o] = liftAt(...at(i, k));
+  const [a, b] = [at(0, 0), at(1, 0)];
+  const most = 0.26 * Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (let i = 0; i < cols; i++)
+    for (let k = 0; k < rows; k++) {
+      const o = i * (rows + 1) + k;
+      const four = [lift[o], lift[o + 1], lift[o + rows + 1], lift[o + rows + 2]];
+      if (Math.max(...four) - Math.min(...four) < most) continue;
+      for (let u = Math.max(i - 1, 0); u <= Math.min(i + 1, cols - 1); u++)
+        for (let v = Math.max(k - 1, 0); v <= Math.min(k + 1, rows - 1); v++) out[u * rows + v] = 1;
+    }
+  return out;
+}
+
+/** Where triangles meet, and the ground's colour there once it is asked for. */
+interface Corner {
+  at: Pt;
+  soil?: THREE.Color;
+}
+
+/** Jittered triangles `cell` metres wide, each coloured by the patches under its corners. */
 export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   const [x0, y0, x1, y1] = land.extent;
   const [i0, k0] = [Math.floor(x0 / cell), Math.floor(y0 / cell)];
@@ -58,7 +114,27 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   };
   // One instance per patch: four ground points and two paints, rather than six
   // independent vertices with repeated height, normal, colour and index.
-  const count = (i1 - i0) * (k1 - k0);
+  const [cols, rows] = [i1 - i0, k1 - k0];
+  const cliffs = steepCells(cols, rows, (i, k) => vertex(i0 + i, k0 + k));
+  // Ground under open water is never seen, but far off it would show through as specks.
+  const pieces = new Uint8Array(cols * rows);
+  for (let i = 0, o = 0; i < cols; i++)
+    for (let k = 0; k < rows; k++, o++) {
+      const [x, y] = [(i0 + i + 0.5) * cell, (k0 + k + 0.5) * cell];
+      const under = land.waterDistance(x, y) < -1.5 * cell;
+      pieces[o] = under ? 0 : cliffs[o] ? 4 : 1;
+    }
+  // Sides with a halved cell across them, in the order a cell's corners run. A whole cell takes
+  // the middle of such a side as a corner too: a straight side past it would leave a crack.
+  const across = (i: number, k: number) => {
+    const split = (u: number, v: number) =>
+      u >= 0 && v >= 0 && u < cols && v < rows && pieces[u * rows + v] === 4;
+    return [split(i, k - 1), split(i + 1, k), split(i, k + 1), split(i - 1, k)];
+  };
+  let count = 0;
+  for (let i = 0, o = 0; i < cols; i++)
+    for (let k = 0; k < rows; k++, o++)
+      count += pieces[o] === 1 ? 1 + Math.ceil(across(i, k).filter(Boolean).length / 2) : pieces[o];
   const ab = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const cd = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
   const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
@@ -68,38 +144,90 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 6), 6)
     : null;
   const color = new THREE.Color();
-  const { ground } = land.biome;
+  // A triangle has what its corners have between them: where woods end and meadows begin, that is a
+  // step or two, not one hard edge.
+  const column = (i: number): Corner[] =>
+    Array.from({ length: rows + 1 }, (_, k) => ({ at: vertex(i, k0 + k) }));
+  const soilOf = (p: Corner): THREE.Color => {
+    p.soil ??= soil(land, ...p.at);
+    return p.soil;
+  };
+  const between = (a: Corner, b: Corner): Corner => ({
+    at: middle(a.at, b.at),
+    soil: soilOf(a).clone().lerp(soilOf(b), 0.5),
+  });
   let n = 0;
-  const paint = (attr: THREE.InterleavedBufferAttribute, a: Pt, b: Pt, c: Pt) => {
+  const paint = (attr: THREE.InterleavedBufferAttribute, ...three: Corner[]) => {
+    const [a, b, c] = three.map((p) => p.at);
     const [cx, cy] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
-    color.set(ground[land.patch(cx, cy)]);
+    color.setRGB(0, 0, 0);
+    for (const p of three) color.add(soilOf(p));
+    color.multiplyScalar(1 / 3);
     const plane = planes ? groundPlane(a, b, c) : null;
     if (plane) {
       const height = (liftAt(...a) + liftAt(...b) + liftAt(...c)) / 3;
-      weather(color, land.biome, Math.hypot(plane[0], plane[1]), height);
+      weather(color, land.biome, height, [cx, cy]);
       planes?.set(plane, n * 6 + (attr === first ? 0 : 3));
     }
     // A faint per-triangle shade keeps large patches from looking flat.
     color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
     attr.setXYZ(n, color.r, color.g, color.b);
   };
-  for (let i = i0; i < i1; i++)
-    for (let k = k0; k < k1; k++) {
-      const [a, b, c, d] = [vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)];
-      // Rotate the template by a corner to take the other diagonal.
-      if (hash2(i, k) < 0.5) {
-        ab.setXYZW(n, ...a, ...b);
-        cd.setXYZW(n, ...c, ...d);
-        paint(first, a, b, c);
-        paint(second, a, c, d);
-      } else {
-        ab.setXYZW(n, ...d, ...a);
-        cd.setXYZW(n, ...b, ...c);
-        paint(first, a, b, d);
-        paint(second, b, c, d);
-      }
-      n++;
+  const quad = (a: Corner, b: Corner, c: Corner, d: Corner, turned: boolean) => {
+    // Rotate the template by a corner to take the other diagonal.
+    if (turned) {
+      ab.setXYZW(n, ...a.at, ...b.at);
+      cd.setXYZW(n, ...c.at, ...d.at);
+      paint(first, a, b, c);
+      if (c === d) paint(second, a, b, c);
+      else paint(second, a, c, d);
+    } else {
+      ab.setXYZW(n, ...d.at, ...a.at);
+      cd.setXYZW(n, ...b.at, ...c.at);
+      paint(first, a, b, d);
+      paint(second, b, c, d);
     }
+    n++;
+  };
+  let [left, right] = [[] as Corner[], column(i0)];
+  for (let i = i0; i < i1; i++) {
+    [left, right] = [right, column(i + 1)];
+    for (let k = k0; k < k1; k++) {
+      const parts = pieces[(i - i0) * rows + k - k0];
+      if (!parts) continue;
+      const [a, d, b, c] = [left[k - k0], left[k - k0 + 1], right[k - k0], right[k - k0 + 1]];
+      const turned = hash2(i, k) < 0.5;
+      if (parts === 1) {
+        const corners = [a, b, c, d];
+        const middles = across(i - i0, k - k0).map(
+          (on, e) => on && between(corners[e], corners[(e + 1) % 4]),
+        );
+        const from = middles.findIndex(Boolean);
+        if (from < 0) {
+          quad(a, b, c, d, turned);
+          continue;
+        }
+        // Once round from a middle, and a fan from it, two triangles at a time.
+        const round = [0, 1, 2, 3].flatMap((e) => {
+          const side = (from + e) % 4;
+          const m = middles[side];
+          return m ? [m, corners[(side + 1) % 4]] : [corners[(side + 1) % 4]];
+        });
+        for (let e = 1; e + 1 < round.length; e += 2)
+          quad(round[0], round[e], round[e + 1], round[e + 2] ?? round[e + 1], true);
+        continue;
+      }
+      const [ab, bc, cd, da] = [between(a, b), between(b, c), between(c, d), between(d, a)];
+      const m = between(ab, cd);
+      // The diagonal that lies along the cliff keeps its edge from looking like a saw.
+      const along =
+        Math.abs(liftAt(...a.at) - liftAt(...c.at)) < Math.abs(liftAt(...b.at) - liftAt(...d.at));
+      quad(a, ab, m, da, along);
+      quad(ab, b, bc, m, along);
+      quad(m, bc, c, cd, along);
+      quad(da, m, cd, d, along);
+    }
+  }
   const g = new THREE.InstancedBufferGeometry();
   g.instanceCount = count;
   // Template x selects a corner, y the paint. Wound up as ACB, ADC.
@@ -123,15 +251,31 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Expand the shared ground template before Lambert lighting and shadow lookup. */
-/** With `hills` it hides what is behind it, as flat ground never does, and has `landPlane` for `lift`. */
-export function groundMaterial(hills = false) {
-  const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: hills });
-  material.customProgramCacheKey = () => `ground-${hills}`;
+/** Rock shows where the land itself is steep, not where a triangle happens to be: triangles would give
+ * every cliff a row of teeth. */
+const SLOPES = `
+  float landPixel = length(fwidth(vLandAt));
+  float landWide = max(landBox.z * 0.6, landPixel);
+  vec2 landAt = vLandAt;
+  vec2 landFacet = vLandFacet;
+  float landE = landLift(landAt + vec2(landWide, 0.0)), landW = landLift(landAt - vec2(landWide, 0.0));
+  float landN = landLift(landAt + vec2(0.0, landWide)), landS = landLift(landAt - vec2(0.0, landWide));
+  vec2 landRise = vec2(landE - landW, landN - landS) / (2.0 * landWide);
+  float landHigh = (landE + landW + landN + landS) / 4.0;`;
+
+/** Expands the shared ground template before Lambert lighting and shadow lookup. With the `hills` of
+ * a biome it hides what is behind it, as flat ground never does, and has `landPlane` for `lift`. */
+export function groundMaterial(hills: Biome | null = null) {
+  const material = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    depthWrite: hills !== null,
+  });
+  material.customProgramCacheKey = () => `ground-${hills !== null}`;
   material.onBeforeCompile = (shader) => {
+    if (hills) groundLook(shader, hills, SLOPES, 'flat varying vec2 vLandFacet;');
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;
-      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;' : ''}
+      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;\nflat varying vec2 vLandFacet;' : ''}
       ${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `vec2 point = position.x < 1.5
@@ -139,55 +283,10 @@ export function groundMaterial(hills = false) {
         : (position.x < 2.5 ? cd.xy : cd.zw);
       vec3 transformed = vec3(point.x, 0.0, point.y);
       if (position.y > 0.5) vColor.rgb = second;
-      ${hills ? 'landPlane = position.y > 0.5 ? secondPlane : plane;' : ''}`,
+      ${hills ? 'landPlane = position.y > 0.5 ? secondPlane : plane;\nvLandFacet = landPlane.xy;' : ''}`,
     );
   };
   return material;
-}
-
-/** Shore, bank, then three depths, each drawn over the last. */
-const RINGS: [number, number][] = [
-  [9, WATER.shore],
-  [3, WATER.bank],
-  [0, WATER.shallow],
-  [-6, WATER.mid],
-  [-16, WATER.deep],
-];
-
-/** The lake, and the river running on for `reach` metres past the countryside at both ends. */
-export function waterGeometry(land: Land, reach = 0): THREE.BufferGeometry {
-  const mb = new MeshBuilder();
-  const [, y0, , y1] = land.extent;
-  const river: Pt[] = [];
-  for (let y = y0 - Math.ceil(reach / 25) * 25; y <= y1 + reach + 25; y += 25)
-    river.push([land.riverX(y), y]);
-  for (const [d, hex] of RINGS) {
-    const color = new THREE.Color(hex);
-    mb.poly(land.lakeRing(d), 0, color);
-    // The river is narrower than the lake, so its deepest band is thinner.
-    const half = RIVER_HALF + Math.max(d, -10);
-    for (let i = 0; i + 1 < river.length; i++) ribbon(mb, river[i], river[i + 1], half, color);
-  }
-  return mb.geometry();
-}
-
-function ribbon(mb: MeshBuilder, a: Pt, b: Pt, half: number, color: THREE.Color) {
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  const [nx, ny] = [(-(b[1] - a[1]) / l) * half, ((b[0] - a[0]) / l) * half];
-  // Extend each piece by a little so bends leave no gaps.
-  const [ex, ey] = [((b[0] - a[0]) / l) * half * 0.3, ((b[1] - a[1]) / l) * half * 0.3];
-  const [p, q] = [
-    [a[0] - ex, a[1] - ey],
-    [b[0] + ex, b[1] + ey],
-  ];
-  mb.quad(
-    [p[0] + nx, 0, p[1] + ny],
-    [q[0] + nx, 0, q[1] + ny],
-    [q[0] - nx, 0, q[1] - ny],
-    [p[0] - nx, 0, p[1] - ny],
-    color,
-    [0, 1, 0],
-  );
 }
 
 /** Crop rows 7 m apart, alternating slightly in shade. */

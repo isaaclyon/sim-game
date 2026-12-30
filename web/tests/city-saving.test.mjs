@@ -117,9 +117,14 @@ for (const bad of ['corrupt', 'unreadable']) {
     assert.equal(store.writes, 0);
     assert.equal(store.record, old);
     assert.equal(latest(t, 'frame'), undefined);
+    const { refusedFile } = latest(t, 'cityStatus');
+    assert.equal(refusedFile, bad === 'corrupt', 'its file can be kept if it can be read');
+    await t.send({ type: 'exportCity' });
+    assert.deepEqual(latest(t, 'cityFile').bytes, refusedFile ? old.bytes : null);
     store.failRead = false;
     await t.send({ type: 'newCity', map: 0, seed: 1 });
     assert.equal(latest(t, 'cityStatus').ready, true);
+    assert.equal(latest(t, 'cityStatus').refusedFile, false);
     assert.equal(latest(t, 'frame').stats.tick, 0);
     assert.equal(store.writes, 1);
   });

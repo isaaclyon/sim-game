@@ -432,9 +432,29 @@ fn outline(at: Footprint, out: &mut Vec<f32>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A block of homes on streets, with the sidewalk at y = 0 between x = 0 and 480.
+    fn town() -> World {
+        let mut w = World::new(
+            crate::Config {
+                ignore_demand: true,
+                ..Default::default()
+            },
+            crate::road::RoadNetwork::generate_lattice(5, 3, 120.),
+            crate::rng::Rng::new(3),
+        );
+        w.treasury.balance = 1_000_000;
+        assert!(w.apply(crate::Command::FillBlock {
+            x: 50.,
+            y: 50.,
+            zone: crate::Zone::ResidentialLow
+        }));
+        w
+    }
+
     #[test]
     fn cached_lot_clearance_tracks_park_placement_and_removal() {
-        let mut w = World::load(include_bytes!("../../tests/save/v22.city")).unwrap();
+        let mut w = town();
         let site = w.park_site(ParkKind::Park, 60., 10.).unwrap();
         let lot = (0..w.lots.len() as u32)
             .find(|&l| {
@@ -453,7 +473,7 @@ mod tests {
 
     #[test]
     fn trees_filter_nearby_noise_sources_only() {
-        let mut w = World::load(include_bytes!("../../tests/save/v22.city")).unwrap();
+        let mut w = town();
         assert!(w.apply(crate::Command::PlacePark {
             kind: ParkKind::Park,
             x: 60.,

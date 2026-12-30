@@ -2,7 +2,7 @@
 
 use super::{Config, World};
 use crate::geometry::Shape;
-use crate::land::{self, Land, MapKind, MapSettings, Refusal};
+use crate::land::{self, Land, MapKind, MapSettings, Refusal, Source};
 use crate::pollution::POLLUTION_CELL;
 use crate::road::RoadClass;
 use crate::snap::{self, Join};
@@ -32,6 +32,12 @@ impl World {
         world.fit_shore();
         world.value_land();
         world
+    }
+
+    /// The land `on_map` or `on_custom` would start on, for choosing one; if `rough`, sooner and
+    /// without its smaller valleys.
+    pub fn land_for(source: Source, cfg: Config, cols: u32, rows: u32, rough: bool) -> Land {
+        Land::made(source, Self::empty(cfg, cols, rows).bounds(), rough)
     }
 
     /// Works out what the river and the view add to land value; call it when the land is set.
@@ -105,7 +111,7 @@ impl World {
         let stop = snap::snap_end(&self.roads, p.0, p.1);
         let at = (stop.x, stop.y);
         match stop.join {
-            Join::New if self.land.off_map(at) => Some(Refusal::OffMap),
+            _ if self.land.off_map(at) => Some(Refusal::OffMap),
             Join::New if self.land.needs_bridge(at) => Some(Refusal::End),
             Join::Split(_) if self.land.needs_bridge(at) => Some(Refusal::Junction),
             _ if self.land.on_cliff(at) => Some(Refusal::Cliff),

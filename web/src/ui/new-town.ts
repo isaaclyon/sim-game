@@ -1,10 +1,9 @@
 // Starting a new town (ADR 0074, 0080, 0102): live preview, quick presets, dynamic sliders
 // and Randomize. The sim builds every map; this only asks and draws what it answers.
-import { type FromWorker, MapKind, type MapSettings, type ToWorker } from '../protocol';
+import { MapKind, type MapSettings, type ToWorker } from '../protocol';
+import type { MapPreview, PreviewMap } from '../protocol-land';
 import { h, press } from './dom';
 import { type MapPreset, mapPicture, PRESETS } from './map-kinds';
-
-type Preview = Extract<FromWorker, { type: 'mapPreview' }>;
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
@@ -39,6 +38,9 @@ interface SliderRow {
   out: HTMLElement;
 }
 
+/** How long the sliders rest before the full map is made, milliseconds. */
+const SETTLED = 350;
+
 export class NewTown {
   private readonly send: (msg: ToWorker) => void;
   private readonly preview: HTMLElement;
@@ -49,7 +51,11 @@ export class NewTown {
   private classic: MapKind | null = PRESETS[0].classic ?? null;
   private seed = randomSeed();
   private rev = 0;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Makes the maps to look at, while the page is open. */
+  private maker: Worker | null = null;
+  private busy = false;
+  private waiting = false;
 
   /** `leave` asks whether the town in play may go; `started` runs once a new one was asked for. */
   constructor(
@@ -85,7 +91,7 @@ export class NewTown {
         out.textContent = spec.format(v);
         this.classic = null;
         this.syncButtons();
-        this.schedulePreview();
+        this.requestPreview();
       };
       const row = h(
         'label',
@@ -123,7 +129,22 @@ export class NewTown {
 
   /** Draws the map in hand, once its page of the menu is open. */
   open() {
+    if (!this.maker) {
+      // Vite only builds a worker whose address is written out here.
+      this.maker = new Worker(new URL('../map-preview.worker.ts', import.meta.url), {
+        type: 'module',
+      });
+      this.maker.onmessage = (e: MessageEvent<MapPreview>) => this.receive(e.data);
+    }
     this.requestPreview();
+  }
+
+  /** Ends whatever map is being made. */
+  close() {
+    this.maker?.terminate();
+    this.maker = null;
+    clearTimeout(this.timer);
+    this.busy = this.waiting = false;
   }
 
   private applyPreset(preset: MapPreset) {
@@ -174,38 +195,54 @@ export class NewTown {
             SLIDERS.every(({ key }) => preset.settings[key] === this.settings[key]);
       press(button, active);
     }
-    this.again.disabled = this.classic === MapKind.Flat;
   }
 
-  private schedulePreview() {
-    if (this.timer !== null) clearTimeout(this.timer);
-    this.timer = setTimeout(() => {
-      this.timer = null;
-      this.requestPreview();
-    }, 75);
-  }
-
+  /** Draws the map in hand: roughly at once, and in full once nothing has changed for a while. */
   private requestPreview() {
     this.rev++;
-    if (this.classic === MapKind.Flat) {
-      this.preview.innerHTML = mapPicture([], 0, 0);
-      return;
-    }
-    if (this.classic !== null) {
-      this.send({ type: 'previewMap', map: this.classic, seed: this.seed, rev: this.rev });
-    } else {
-      this.send({
-        type: 'previewMap',
-        map: MapKind.Flat,
-        seed: this.seed,
-        settings: { ...this.settings },
-        rev: this.rev,
-      });
-    }
+    clearTimeout(this.timer);
+    this.ask(true);
   }
 
-  receive({ rev, seed, river, bounds: [x0, y0, x1, y1], heights, climate }: Preview) {
-    if (rev !== undefined ? rev !== this.rev : seed !== this.seed) return;
+  /** One picture is made at a time, or a moving slider would leave the worker a queue of them. */
+  private ask(rough: boolean) {
+    if (this.busy) {
+      this.waiting = true;
+      return;
+    }
+    this.busy = true;
+    this.waiting = false;
+    const { seed, rev } = this;
+    const ask: PreviewMap =
+      this.classic !== null
+        ? { type: 'previewMap', map: this.classic, seed, rev, rough }
+        : {
+            type: 'previewMap',
+            map: MapKind.Flat,
+            seed,
+            settings: { ...this.settings },
+            rev,
+            rough,
+          };
+    this.maker?.postMessage(ask);
+  }
+
+  private receive({
+    rev,
+    rough,
+    river,
+    bounds: [x0, y0, x1, y1],
+    heights,
+    climate,
+    road,
+    streams,
+  }: MapPreview) {
+    this.busy = false;
+    const moved = rev !== this.rev;
+    if (this.waiting) this.ask(true);
+    else if (rough && !moved) this.timer = setTimeout(() => this.ask(false), SETTLED);
+    // A late rough one still shows which way the sliders lead.
+    if (moved && !rough) return;
     const cols = Math.ceil((x1 - x0) / 16) + 1;
     const at = (x: number, y: number) => {
       const i = Math.max(0, Math.min(cols - 1, Math.round((x - x0) / 16)));
@@ -216,6 +253,14 @@ export class NewTown {
       return (heights[j * cols + i] ?? 0) / 100;
     };
     const hills = heights.length ? at : undefined;
-    this.preview.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills, climate);
+    this.preview.innerHTML = mapPicture(
+      river,
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      hills,
+      climate,
+      road,
+      streams,
+    );
   }
 }

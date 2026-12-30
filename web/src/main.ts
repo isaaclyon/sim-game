@@ -157,11 +157,6 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   if (designer.receive(msg)) {
     if (msg.type !== 'presetDesigns') return;
     if (!menuDrawn) drawMenu();
-    notices.setNews(
-      msg.dividersNew
-        ? ['Barriers now work', 'Cars keep to their side of one. Click to close']
-        : null,
-    );
     return;
   }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
@@ -194,7 +189,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     playback.reset();
     setSpeed(msg.speed);
   } else if (msg.type === 'land') {
-    renderer.setLand(msg.river, msg.edges, msg.heights, msg.climate);
+    renderer.setLand(msg);
   } else if (msg.type === 'roads') {
     guide.setRoads(msg.segments);
     setMouths(msg.segments, msg.mouths, msg.bays);
@@ -255,6 +250,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     undoRedo.buildingsChanged();
   } else if (msg.type === 'citizen') {
     inspector.receive(msg.selection, msg.citizen);
+  } else if (msg.type === 'outsider') {
+    inspector.receiveOutsider(msg.selection, msg.outsider);
   } else if (msg.type === 'building') {
     inspector.receiveBuilding(msg.selection, msg.building);
   } else if (msg.type === 'station') {

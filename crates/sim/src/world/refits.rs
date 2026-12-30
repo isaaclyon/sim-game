@@ -62,7 +62,8 @@ impl World {
     /// The roads of `from` that can take `to`. Those a placed piece stands in the way of are out;
     /// then, while junctions leave some road too short, so are the ones that make it so.
     fn refits(&self, from: RoadClass, to: RoadClass) -> Chosen {
-        if from == to || from.flipped() == to {
+        // The road from outside stays as it is (ADR 0104).
+        if from == to || from.flipped() == to || from == RoadClass::Outside {
             return Chosen::default();
         }
         let all: Vec<_> = (self.roads.active_roads())

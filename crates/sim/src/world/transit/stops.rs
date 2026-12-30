@@ -74,6 +74,7 @@ impl World {
             .is_some_and(|l| t.stations(l).filter(stays).count() >= MAX_STOPS);
         !full
             && !self.land.needs_bridge(on)
+            && !self.land.off_map(on)
             && line as usize <= t.lines.len()
             && route::stand(net, on, ON_ROAD).is_some()
     }

@@ -135,11 +135,6 @@ impl Sim {
         out
     }
 
-    /// See `World::dividers_new`.
-    pub fn dividers_new(&self) -> bool {
-        self.world.dividers_new()
-    }
-
     pub fn design_names(&self) -> Vec<String> {
         (self.world.designs().map(|(_, label)| label.name.clone())).collect()
     }

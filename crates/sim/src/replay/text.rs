@@ -9,9 +9,13 @@ impl fmt::Display for CommandLog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "{TITLE} {LOG_VERSION}")?;
         writeln!(f, "seed {}", self.seed)?;
+        let outside = if self.outside { " outside" } else { "" };
         match self.start {
             Start::Grid => writeln!(f, "grid {} {}", self.cols, self.rows)?,
-            Start::Map(kind) => writeln!(f, "{} {} {}", name(&MAPS, kind), self.cols, self.rows)?,
+            Start::Map(kind) => {
+                let word = name(&MAPS, kind);
+                writeln!(f, "{word} {} {}{outside}", self.cols, self.rows)?;
+            }
             Start::Custom(s) => {
                 write!(f, "custom {} {}", self.cols, self.rows)?;
                 for v in [
@@ -26,7 +30,7 @@ impl fmt::Display for CommandLog {
                 ] {
                     write!(f, " {v}")?;
                 }
-                writeln!(f)?;
+                writeln!(f, "{outside}")?;
             }
         }
         for (tick, cmd) in &self.commands {

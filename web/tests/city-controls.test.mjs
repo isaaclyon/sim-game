@@ -50,10 +50,7 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
   t.reply(status({ ready: false, error: 'Saved city is damaged.' }));
   const panel = t.elements['menu-new'];
   assert.equal(t.elements['new-town-start'].disabled, false, 'a broken save can be replaced');
-  t.pressId('menu-button');
-  assert.equal(panel.hidden, true);
-  t.pressId('menu-tab-new');
-  assert.equal(panel.hidden, false);
+  assert.equal(panel.hidden, false, 'and the menu opens where that is done');
   const first = t.messages.at(-1);
   assert.equal(first.type, 'previewMap');
   assert.equal(first.map, 1);
@@ -74,9 +71,10 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
   const river = new Float32Array([banks.length, ...banks.flat()]);
   const picture = () =>
     t.elements['new-town-preview'].querySelector('path')?.getAttribute('d') ?? '';
-  t.reply({ ...reply, map: 1, seed: first.seed, rev: first.rev - 1, river });
+  const show = (data) => t.page.maps.onmessage({ data: { ...reply, river, ...data } });
+  show({ map: 1, seed: first.seed, rev: first.rev - 1 });
   assert.equal(picture(), '', 'a stale preview answer is ignored');
-  t.reply({ ...reply, map: 1, seed: first.seed, rev: first.rev, river });
+  show({ map: 1, seed: first.seed, rev: first.rev });
   assert.match(picture(), /^M/);
 
   // Clicking a biome preset sends custom settings.
@@ -88,12 +86,18 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
     desertMsg.settings && desertMsg.settings.warmth > 80 && desertMsg.settings.lushness < 20,
   );
 
+  // One map is made at a time: the next is asked for once the last is here.
+  const answer = ({ map, seed, rev }) => show({ map, seed, rev, rough: true });
+  answer(desertMsg);
+
   // Randomize generates new custom settings and seed.
   t.elements['randomize-map'].onclick();
   const randMsg = t.messages.at(-1);
   assert.equal(randMsg.type, 'previewMap');
   assert.ok(randMsg.settings);
   t.elements['another-map'].onclick();
+  assert.equal(t.messages.at(-1), randMsg);
+  answer(randMsg);
   const second = t.messages.at(-1);
   assert.equal(second.type, 'previewMap');
   assert.notEqual(second.seed, randMsg.seed);
@@ -105,17 +109,50 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
   assert.equal(started.seed, second.seed);
   assert.deepEqual(started.settings, randMsg.settings);
   assert.equal(t.elements.menu.hidden, true);
+  assert.equal(t.page.maps, undefined, 'nothing is left making maps');
 
-  // Selecting Flat disables New seed and starts a flat city.
+  // On a flat map a new seed still moves the road from outside.
   t.pressId('menu-button');
   t.pressId('menu-tab-new');
   const flat = presets.find((p) => p.textContent === 'Flat');
   flat.onclick();
-  assert.equal(t.elements['another-map'].disabled, true);
+  assert.equal(t.messages.at(-1).map, 0);
+  assert.equal(t.elements['another-map'].disabled, false);
   t.pressId('new-town-start');
   await settle();
   assert.equal(t.messages.at(-1).map, 0);
   assert.equal(t.messages.at(-1).settings, undefined);
+});
+
+test('maps to look at are made only while their page is open', async () => {
+  const t = await tools();
+  t.reply(status());
+  t.pressId('menu-button');
+  assert.equal(t.page.maps, undefined);
+  t.pressId('menu-tab-new');
+  const asked = t.messages.at(-1);
+  assert.equal(asked.type, 'previewMap');
+  t.pressId('menu-tab-settings');
+  assert.equal(t.page.maps, undefined, 'leaving the page ends a map that is half made');
+  t.pressId('menu-tab-new');
+  assert.equal(t.messages.at(-1).type, 'previewMap', 'and coming back asks again');
+  assert.notEqual(t.messages.at(-1), asked);
+  t.key('Escape');
+  assert.equal(t.page.maps, undefined);
+});
+
+test('the file of a town that no longer opens can be had beside the reason', async () => {
+  const t = await tools();
+  const lost = { ready: false, error: 'This town is from an older version.' };
+  t.reply(status({ ...lost, refusedFile: false }));
+  assert.equal(t.elements['download-old'].hidden, true, 'nothing could be read');
+  t.reply(status({ ...lost, refusedFile: true }));
+  assert.match(t.elements['new-town-trouble'].textContent, /older version.*replaces it/);
+  t.pressId('download-old');
+  assert.equal(t.messages.at(-1).type, 'exportCity');
+  t.reply({ type: 'cityFile', bytes: new Uint8Array([1, 2]), error: null });
+  await settle();
+  assert.match(t.page.downloads.at(-1).name, /\.city$/);
 });
 
 test('city reset clears tools, follow and interpolation, and synchronizes pause controls', async () => {

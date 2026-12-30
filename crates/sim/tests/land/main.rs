@@ -7,13 +7,26 @@ use sim::{Config, World};
 
 const PINNED: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/land/pinned.txt");
 
-/// FNV-1a over the bytes of the outline, then of the heights, as the page is sent them.
+/// FNV-1a over the bytes of the outline, the heights, then the heights and the water past the map
+/// and the streams, as the page is sent them.
 fn hash(world: &World) -> u32 {
     let mut outline = Vec::new();
     world.land.write_river(&mut outline);
     let outline = outline.iter().flat_map(|v| v.to_le_bytes());
     let heights = world.land.heights().iter().flat_map(|v| v.to_le_bytes());
-    (outline.chain(heights)).fold(0x811c_9dc5, |h, byte| {
+    let (mut far, mut water, mut streams) = (Vec::new(), Vec::new(), Vec::new());
+    world.land.write_beyond_heights(&mut far);
+    world.land.write_beyond_water(&mut water);
+    world.land.write_streams(&mut streams);
+    let far = far.iter().flat_map(|v| v.to_le_bytes());
+    let water = water.iter().flat_map(|v| v.to_le_bytes());
+    let streams = streams.iter().flat_map(|v| v.to_le_bytes());
+    (outline
+        .chain(heights)
+        .chain(far)
+        .chain(water)
+        .chain(streams))
+    .fold(0x811c_9dc5, |h, byte| {
         (h ^ u32::from(byte)).wrapping_mul(0x0100_0193)
     })
 }

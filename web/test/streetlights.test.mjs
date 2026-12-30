@@ -124,6 +124,14 @@ test('posts and pools share one upload, even when the pools light up later', () 
   assert.deepEqual(pools.instanceMatrix.array, poses, 'road snapshot restores all poses');
 });
 
+test('the road from outside is lit only near streets that join it', () => {
+  const joined = [-1000, 0, 0, 0, 9, 0, 0, 1000, 0, 9];
+  assert.equal(lamps(joined).length, 0);
+  const lit = lamps([...joined, 0, 0, 0, 200, STREET]).filter(([, y]) => Math.abs(y) < 12);
+  assert.ok(lit.length >= 6, `${lit.length}`);
+  assert.ok(lit.every(([x]) => Math.abs(x) < 140));
+});
+
 test('streetlights are off by day, switch on at dusk and stay on through the night', () => {
   const scene = createSimScene();
   const lighting = new Lighting(scene);

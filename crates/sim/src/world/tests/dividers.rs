@@ -138,12 +138,11 @@ fn cars_pick_their_group_before_a_bend() {
     }
     let mut w = World::new(Config::default(), net, Rng::new(1));
     (w.cfg.dwell_min_s, w.cfg.dwell_max_s) = (1e6, 1e6);
-    assert!(!w.has_parted_roads());
     let class = define(&mut w, DIVIDED);
     for road in 0..3 {
         set_near_middle(&mut w, road, class);
     }
-    assert!(w.has_parted_roads() && !w.dividers_new());
+    assert!(w.roads.is_parted(0));
     let mut cars = Vec::new();
     for to in [6, 8, 10] {
         for _ in 0..30 {

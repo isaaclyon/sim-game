@@ -1,10 +1,18 @@
 // Messages between the main thread and the sim worker. The worker owns the sim; the main
 // thread only sends commands and draws snapshots.
 
+import type { CityStatus } from './protocol-city.ts';
 import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
 import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
-import type { Building, BuildingMessage, Citizen, Plant, Station } from './protocol-inspect.ts';
+import type {
+  Building,
+  BuildingMessage,
+  Citizen,
+  Outsider,
+  Plant,
+  Station,
+} from './protocol-inspect.ts';
 import type { BridgeDraft, LandCommand, LandMessage, MapKind } from './protocol-land.ts';
 import type { OrganicCommand, OrganicMessage } from './protocol-organic.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
@@ -24,6 +32,7 @@ import type { TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 import type { ZoningCommand, ZoningMessage } from './protocol-zoning.ts';
 
+export * from './protocol-city.ts';
 export * from './protocol-council.ts';
 export * from './protocol-designs.ts';
 export * from './protocol-history.ts';
@@ -307,16 +316,6 @@ export interface Stats {
   education: EducationStats;
 }
 
-/** Persistence metadata only. A commit acknowledges the captured revision, not later edits. */
-export interface CityStatus {
-  type: 'cityStatus';
-  ready: boolean;
-  busy: boolean;
-  dirty: boolean;
-  savedAt: number | null;
-  error: string | null;
-}
-
 export type FromWorker =
   | { type: 'editSound'; cue: 'tap' | 'build' | 'remove' | 'brush' | 'asphalt' | 'power' }
   | CityStatus
@@ -477,6 +476,7 @@ export type FromWorker =
     }
   /** The inspected citizen, or null if the selected agent has no resident. Answers `inspect`. */
   | { type: 'citizen'; selection: number; citizen: Citizen | null }
+  | { type: 'outsider'; selection: number; outsider: Outsider | null }
   /** Selected building, or null on a miss or after demolition. Answers inspectBuilding. */
   | { type: 'building'; selection: number; building: Building | null }
   | { type: 'station'; selection: number; station: Station | null }

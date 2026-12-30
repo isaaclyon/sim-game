@@ -50,7 +50,7 @@ report a small bug than wait for a polished one.
   middle to the edge of the asphalt and to the outer edges of both pavements, and each strip's left edge right of the
   middle. Sidewalk strips, one at each end or none, give the pavements widths of their own.
   The sim's `Section` (ADR 0089) is the one place that works widths and offsets out; never add them up on the page.
-  `presetDesigns` carries `dividersNew` (an older city whose dividers now part lanes), the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
+  `presetDesigns` carries the presets' lanes, `sections` (without strips), the strip widths and `ready`, more designs to start from by name. `quoteDesign` answers `designQuote`
   (`fault`, `strip`, price, `Note` bits, `pavement`, `reach` and `beyond`: how far a road may go from its middle and by how much a sidewalk passes that, and `turns`, `TurnBit`s per strip where dividers part lanes going one way, ADR 0092), `saveDesign` answers `designSaved` with the class to draw with,
   `hideDesign` takes one off the board. Command logs write `design street|main <strips>` with
   `car30>`, `<bus30`, `bike14>`, `trees14`, `median10`, `barrier4`, `platform30`, `sidewalk30`, then `design0` as a road's class;
@@ -80,9 +80,25 @@ report a small bug than wait for a polished one.
   `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `map` and `seed`, map
   0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend, 6 = hills, 7 = coast,
   8 = bay, 9 = hilly coast, 10 = peninsula (`MapKind`, ADR 0080, 0100, 0101);
-  `previewMap` answers `mapPreview` with the river they make. In code, "water" is the supply of ADR 0052; say river, shore, land.
+  `previewMap` answers `mapPreview` with the river they make; `rough` asks for a coarse picture in about half the time, while sliders move. It goes to a worker of its own
+  (`web/src/map-preview.worker.ts`), open only with the New town page, so the town in play does not wait. In code, "water" is the supply of ADR 0052; say river, shore, land.
+- The road from outside (ADR 0104): class 9 (`RoadClass::Outside`), which only the map lays; nobody removes, changes or pays for it
+  and no lot faces it. Only `World::with_outside_road` adds it (the game, and command logs whose map line ends in `outside`); without it
+  people appear in their homes, as in most tests. `roads` ends with what is seen of it past where its cars come and go, as more class 9
+  segments that are no road of the sim. `land` carries `firstStreet`, `[ax, ay, bx, by]` from it towards the middle, empty without it, and `tails`,
+  `[n, x0, y0, …]` per end that is only seen, round which the page plants woods; `mapPreview` carries `road`, `[x, y]` along it, empty if `rough`.
+  An edit keeps its cars where they are (`world/outside/edits.rs`), so none vanish in the open.
+  `inspect` of a car on it whose people do not live in town answers `outsider`: `errand` 1 = moving in, to `home`, 2 = leaving,
+  3 = passing through, 4 = come to look at a town the road ends in. `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
-  `edges`; empty without hills. Everything is still sent and built flat: `web/src/drape.ts` lifts what is drawn, `liftAt` and `meetLand`
+  `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
+  `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
+  and `water`, `[half, n, x0, y0, …]` per river that leaves the map (its middle, outwards), then per sea `[-1, n, …]` round it and `[-2, n, …]`
+  for each of its two shores. A flat map has it too. In the sim ask `Land::height_anywhere`.
+  `land` and `mapPreview` carry `streams`, `[n, x0, y0, half0, …]` per stream from its source down (ADR 0105): for looks only, no rule minds them.
+  `land` carries `rocky`, a byte per point of `river` in its order, 0 = sand to 255 = rock (ADR 0107): not saved, and beaches lie on sand only.
+  A save holds what the land is made from (`Source`: kind or settings, and seed) and a checksum, never heights, and makes it again. Any change to
+  what `land/` generates therefore refuses every hilly town saved before it: re-bless `tests/land/pinned.txt` (`BLESS_LAND=1`) only on purpose, and say so. Everything is still sent and built flat: `web/src/drape.ts` lifts what is drawn, `liftAt` and `meetLand`
   (`web/src/relief.ts`) are for screen points and rays, and `userData = LEVEL` leaves an object alone. `Site` bit 2048 = a view.
 - Bulldoze preview: `[x, y]` per centreline sample of the selected road, or a closed outline
   for a fire station, school, public space, plant, pump, tower, building or ruins (ADR 0045, 0052, 0053,
@@ -120,7 +136,7 @@ report a small bug than wait for a polished one.
 - Crosswalks (ADR 0088): `placeCrosswalk` and `previewCrosswalk` take a point (`crosswalk x y`
   in command logs). `crosswalkPreview` answers with a closed `[x, y]` outline, revision and reason
   (0 fits, 1 off road, 2 pedestrian street, 3 near junction/end, 4 bridge, 5 near crossing,
-  6 near stop, 7 money). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
+  6 near stop, 7 money, 8 past the map's edge). Frames carry `crosswalks`, `[x, y, heading, half_width, car_green, walk]`
   per stage of each crossing, in the middle of its stage (ADR 0094). Both lights can be red while vehicles or walkers clear. Road, grid, class, bulldoze and
   history previews include each lost crosswalk as a one-point footprint (`1, x, y`) in the
   `clearance` list (`lost` for grids). Count it in the total and `shown` guard like a building.
@@ -413,8 +429,9 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v21.city`
-  is a real older save; add one from the outgoing build with each version bump, and never re-bless them.
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v37.city`
+  is a real save of this version and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
+  Versions before 37 are refused (ADR 0103, 0104).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the
   tests for what you touched while working. A push that only changes Markdown can skip it; the pre-commit hook still
   runs gitleaks. It covers: gitleaks over full history, the 500-line file limit, rustfmt, clippy `-D warnings` (host + wasm32), `cargo test -p sim`,

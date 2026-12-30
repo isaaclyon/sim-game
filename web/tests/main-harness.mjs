@@ -136,9 +136,12 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   let worker;
   let frame;
   class Worker {
+    /** The first is the town's; `page.maps` is the one that makes maps to look at. */
     constructor() {
-      worker = this;
+      if (worker) page.maps = this;
+      else worker = this;
     }
+    terminate = () => delete page.maps;
     addEventListener() {}
     postMessage(msg) {
       messages.push(msg);
@@ -201,7 +204,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setRoads(segments, bounds, fitCamera) {
       previews.push({ type: 'roads', segments, bounds, fitCamera });
     }
-    setLand(river) {
+    setLand({ river }) {
       previews.push({ type: 'land', river });
     }
     setBridges(bridges) {
@@ -360,8 +363,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     clearTimeout: (n) => {
       if (n) page.timers[n - 1] = null;
     },
-    setInterval: () => 0,
-    clearInterval: () => {},
+    ...{ setInterval: () => 0, clearInterval: () => {} },
     Element: FakeElement,
     HTMLElement: FakeElement,
     URL,
@@ -403,10 +405,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
       context,
       identifier: url.href,
       initializeImportMeta(meta) {
-        if (url.href === mainUrl.href) {
-          meta.url = import.meta.url;
-          meta.env = { DEV: false };
-        }
+        meta.url = url.href;
+        if (url.href === mainUrl.href) meta.env = { DEV: false };
       },
     });
     modules.set(url.href, module);

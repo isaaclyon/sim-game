@@ -58,6 +58,7 @@ impl World {
             .check(self.roads.lane_count(), self.agents.len())?;
         self.check_agents()?;
         self.check_people()?;
+        self.check_outside()?;
         self.check_schedules()
     }
 

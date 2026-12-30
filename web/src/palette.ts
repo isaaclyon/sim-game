@@ -43,6 +43,9 @@ export const WATER = {
   bank: 0xb8ae8c,
 };
 
+/** Where a stream goes into a culvert. */
+export const STONE = { wall: 0xb4ada0, pipe: 0x3f4a4d };
+
 /** Bridges: timber in a village, stone and steel in a town (ADR 0059, 0074). */
 export const BRIDGES = {
   village: { deck: 0x8a7050, beam: 0x6f573c, pier: 0x7d6446, rail: 0x9a7d58, pillar: 0x7d6446 },
@@ -60,12 +63,15 @@ export const TREES = {
  * the same turned round, pedestrian street, street with bike lanes and road with bus lanes. */
 export const ROADS = [
   0x8c8f95, 0x73777e, 0xaba597, 0x8c8f95, 0x8c8f95, 0x8c8f95, 0xc9ab8d, 0x8c8f95, 0x73777e,
+  0x73777e,
 ];
 export const SIDEWALK = 0xdad5ca;
 /** A village's roads (ADR 0059), indexed like `ROADS`: packed earth, and trodden grass verges
  * where a town has sidewalks. */
 export const DIRT_ROADS = [
   0xa08766, 0x947b5b, 0xb39f80, 0xa08766, 0xa08766, 0xa08766, 0xa08766, 0xa08766, 0x947b5b,
+  // The road from outside was there first, and is paved (ADR 0104).
+  0x73777e,
 ];
 export const VERGE = 0xb7ad84;
 /** Lane paint: centre lines and road edge lines, slightly weathered; and the pale

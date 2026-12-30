@@ -3,7 +3,7 @@
 
 use super::canvas::{Canvas, Pull, dist, smooth};
 use super::climate::MapSettings;
-use super::{BRINK, EDGE, LAND_CELL, check, coasts, courses, river, slopes};
+use super::{BRINK, EDGE, LAND_CELL, check, coasts, courses, valley};
 use crate::block::Rect;
 use crate::geometry::Point;
 use crate::rng::{Rng, mix};
@@ -13,7 +13,7 @@ const LAKE_SITE_CLEAR: f32 = 640.0;
 /// Land between a lake and the sea, metres.
 const LAKE_SEA_CLEAR: f32 = 100.0;
 
-/// Heights in centimetres on a `cols` × `rows` grid for a custom map.
+/// Heights in centimetres of the water and the level land round it, on a `cols` × `rows` grid.
 /// Returns empty only when the map has no water, no shoreline, no lakes, no relief and no cliffs.
 pub(super) fn heights(
     settings: MapSettings,
@@ -23,22 +23,13 @@ pub(super) fn heights(
     rows: u32,
 ) -> Vec<i16> {
     let s = settings.clamped();
-    let has_water = s.water > 0 || s.shoreline > 0 || s.lakes > 0;
-    let has_relief = s.relief > 0 || s.cliffs > 0;
-    if !has_water && !has_relief {
-        return Vec::new();
-    }
-
-    let mut heights = if !has_water {
-        vec![0i16; cols as usize * rows as usize]
-    } else {
+    if s.water > 0 || s.shoreline > 0 || s.lakes > 0 {
         carve_water(s, seed, bounds, cols, rows)
-    };
-
-    if has_relief {
-        slopes::raise_custom(seed, &mut heights, cols, rows, s.relief, s.cliffs);
+    } else if s.relief > 0 || s.cliffs > 0 {
+        vec![0; cols as usize * rows as usize]
+    } else {
+        Vec::new()
     }
-    heights
 }
 
 fn carve_water(s: MapSettings, seed: u64, bounds: Rect, cols: u32, rows: u32) -> Vec<i16> {
@@ -47,7 +38,7 @@ fn carve_water(s: MapSettings, seed: u64, bounds: Rect, cols: u32, rows: u32) ->
         let stream = 0x6375_7374_6f6d + (u64::from(k) << 40);
         let mut rng = Rng::new(mix(seed, stream));
         let loose = 1.0 - k as f32 / (tries - 1) as f32;
-        let (out, whole) = attempt_water(s, &mut rng, loose, bounds, cols, rows);
+        let (out, whole) = attempt_water(s, seed, &mut rng, loose, bounds, cols, rows);
         if k + 1 == tries || (whole && site_dry(&out, cols as usize, rows as usize)) {
             return out;
         }
@@ -58,6 +49,7 @@ fn carve_water(s: MapSettings, seed: u64, bounds: Rect, cols: u32, rows: u32) ->
 /// The heights, and whether the coast, if there is one, is what `check` asks of any map.
 fn attempt_water(
     s: MapSettings,
+    seed: u64,
     rng: &mut Rng,
     loose: f32,
     bounds: Rect,
@@ -87,13 +79,7 @@ fn attempt_water(
         // 2. Landlocked rivers scaled by water %.
         if s.water < 32 {
             // Single meandering river.
-            let mut out = river::heights(
-                mix(rng.next_u64(), 0x7269_7665),
-                bounds,
-                cols,
-                rows,
-                &river::PLAIN,
-            );
+            let mut out = valley::heights(seed, bounds, cols, rows);
             // If lakes are also requested, merge them into a canvas below.
             if s.lakes == 0 {
                 return (out, whole);

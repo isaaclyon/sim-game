@@ -1,12 +1,20 @@
 // How high the land is (ADR 0100): the sim's heights, for the shaders that lift the city onto them
 // and for what the page places itself. Flat until a hilly map's `land` message. Display only.
 import * as THREE from 'three';
-import { beyond, type Height } from './relief-beyond.ts';
+import type { BeyondLand } from './protocol-land.ts';
+import { grids, type Height } from './relief-beyond.ts';
 
 /** The land climbs back down to the plain over this many metres past what is known of it. */
 const FADE = 2000;
-/** Slopes are lit as if this much steeper, so gentle hills still read as hills. */
+/** Gentle slopes are lit as if this much steeper, so that hills still read as hills; steep ones less and
+ * less so, or their far sides would be black. */
 const RELIEF = 3.5;
+const RELIEF_EASE = 4.5;
+/** GLSL for the slope to light one by; needs no uniforms. */
+export const RELIEF_LIGHT = `
+vec2 reliefLight(vec2 rise) {
+  return rise * ${RELIEF.toFixed(1)} / (1.0 + ${RELIEF_EASE.toFixed(1)} * length(rise));
+}`;
 
 interface Grid {
   x0: number;
@@ -41,17 +49,18 @@ function flatMap() {
   return map;
 }
 
-/** `cm` is a height per grid point, row by row, over `edges`; empty for a flat map. The land carries
- * on for `margin` metres past them, coming down to the water that `shore` gives the distance to. */
+/** `cm` is a height per grid point, row by row, over `edges`; empty for a level map. `beyond` is the
+ * land past them, of which the shaders know `margin` metres. */
 export function setRelief(
   cm: Int16Array,
   edges: ArrayLike<number>,
+  beyond?: BeyondLand,
   margin = 0,
-  shore: Height = () => Infinity,
 ) {
   reliefUniforms.landMap.value.dispose();
   heights = new Float32Array();
-  wild = () => 0;
+  const past = beyond?.frames.length ? grids(beyond) : null;
+  wild = past ?? (() => 0);
   field = null;
   top = 0;
   if (!cm.length) {
@@ -69,8 +78,9 @@ export function setRelief(
   for (const h of heights) top = Math.max(top, h);
   field = { x0, y0, cell: step, cols, rows: n / cols };
   const [inner, known] = [field, heights];
-  if (margin > 0) {
-    wild = beyond((x, y) => sample(inner, known, x, y), [x0, y0, x1, y1], shore);
+  wild = (x, y) =>
+    past && (x < x0 || x > x1 || y < y0 || y > y1) ? past(x, y) : sample(inner, known, x, y);
+  if (past && margin > 0) {
     const pad = Math.ceil(margin / step);
     const wide = { x0: x0 - pad * step, y0: y0 - pad * step, cell: step };
     field = { ...wide, cols: cols + 2 * pad, rows: inner.rows + 2 * pad };
@@ -126,6 +136,7 @@ export function liftAt(x: number, y: number): number {
 }
 
 export const RELIEF_GLSL = `
+${RELIEF_LIGHT}
 uniform highp sampler2D landMap;
 uniform highp vec4 landBox;
 float landLift(vec2 at) {
@@ -144,7 +155,7 @@ float landLift(vec2 at) {
 vec3 landNormal(vec2 at) {
   vec2 d = vec2(landBox.z, 0.0);
   vec2 rise = vec2(landLift(at + d) - landLift(at - d), landLift(at + d.yx) - landLift(at - d.yx));
-  rise *= ${RELIEF.toFixed(1)} / (2.0 * landBox.z);
+  rise = reliefLight(rise / (2.0 * landBox.z));
   return normalize(vec3(-rise.x, 1.0, rise.y));
 }`;
 

@@ -14,7 +14,7 @@ const REASONS = [
   'The site overlaps a road.',
   'Not enough money.',
   'Another public space or service is in the way.',
-  'A beach goes on the shore of the sea.',
+  'A beach goes on a sandy shore of the sea.',
 ];
 const CROSSWALK = [
   '',
@@ -25,6 +25,7 @@ const CROSSWALK = [
   'Too near another crosswalk.',
   'Too near a bus stop.',
   'Not enough money.',
+  'Past the edge of the map.',
 ];
 const NAMES = ['Primary school', 'High school'];
 

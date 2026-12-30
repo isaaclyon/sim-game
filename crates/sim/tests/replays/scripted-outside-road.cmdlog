@@ -1,0 +1,14 @@
+# Scripted (ADR 0104): streets joined to the road from outside, which people move in by. It can be
+# neither bulldozed nor changed, and the link is cut and rebuilt while they are on their way.
+sim-game command log 1
+seed 1
+map 60 60 outside
+0 delete 2722.1677 4380.5435
+0 class 2722.1677 4380.5435 street
+0 road 2722.1677 4380.5435 2833.7449 4265.8677 street
+0 roadgrid 2833.7449 4265.8677 1 0 80 3 2 street
+0 zone area residential-low 2830 4260 3080 4430
+1500 delete 2778 4323
+1700 road 2722.1677 4380.5435 2833.7449 4265.8677 street
+end 5000
+expect hash 9c88fd32e1289683 population 101 buildings 38 trips 0

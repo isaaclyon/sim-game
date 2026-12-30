@@ -58,6 +58,8 @@ pub enum Need {
     ChargingToGrow = 13,
     /// Clock minutes people lose in a day on the most crowded road's sidewalks (ADR 0096).
     Sidewalk = 14,
+    /// Homes standing empty because no road joins them to the one from outside (ADR 0104).
+    RoadOutside = 15,
 }
 
 /// One sign: how many are affected in the city, how many of them around `at`, and where the
@@ -149,6 +151,11 @@ impl World {
         for b in self.cut_off_buildings(&self.roads.cut_off()) {
             stranded.add(self.building_centre(b), 1);
         }
+        let mut unlinked = Spots::default();
+        for b in self.homes_without_way_in() {
+            unlinked.add(self.building_centre(b), 1);
+        }
+        unlinked.sign(Need::RoadOutside, 1, &mut out);
         stranded.sign(Need::CarAccess, 1, &mut out);
         dark.sign(lit, 1, &mut out);
         dry.sign(Need::Water, 1, &mut out);

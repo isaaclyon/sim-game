@@ -79,7 +79,9 @@ fn cliffs_block_roads_and_zoning_while_classic_hills_stay_buildable() {
     for y in ((b[1] as i32 + 200)..(b[3] as i32 - 200)).step_by(32) {
         for x in ((b[0] as i32 + 200)..(b[2] as i32 - 200)).step_by(32) {
             let p = (x as f32, y as f32);
-            if craggy.land.on_cliff(p) {
+            // All of what is painted below, whichever cells that is.
+            let steep = |x: f32, y: f32| craggy.land.on_cliff((p.0 + x, p.1 + y));
+            if (-2..=2).all(|i| (-2..=2).all(|j| steep(i as f32 * 8.0, j as f32 * 8.0))) {
                 cliff_pt = Some(p);
                 break;
             }

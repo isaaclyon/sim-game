@@ -1,8 +1,24 @@
 // Citizen and building inspector: one selected subject, with sim-owned live counts and facts,
 // shown as a card beside where it was picked and marked on the map (ADR 0022, 0029, 0061).
-import type { Building, BusLine, Citizen, Plant, Prices, Station, ToWorker } from './protocol';
+import type {
+  Building,
+  BusLine,
+  Citizen,
+  Outsider,
+  Plant,
+  Prices,
+  Station,
+  ToWorker,
+} from './protocol';
 import { CardView } from './ui/card-view';
-import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
+import {
+  buildingCard,
+  type Card,
+  citizenCard,
+  lineCard,
+  outsiderCard,
+  stationCard,
+} from './ui/cards';
 import { parkCard } from './ui/park-items';
 import { plantCard } from './ui/plant-words';
 
@@ -53,6 +69,8 @@ export class Inspector {
   private selection = 0;
   private subject: Subject | null = null;
   private citizen: Citizen | null = null;
+  /** The car picked belongs to people who do not live in town. */
+  private outsider = false;
   private following = false;
   /** The middle of the picked school's or station's ground, or a line's first stop, which its
    * budget is set by. */
@@ -141,6 +159,7 @@ export class Inspector {
     this.selection++;
     this.subject = subject;
     this.citizen = null;
+    this.outsider = false;
     this.middle = null;
     this.picked = at ?? null;
     this.setFollow(false);
@@ -242,9 +261,19 @@ export class Inspector {
     this.draw(citizenCard(citizen));
   }
 
+  /** An `outsider` reply from the worker; null once the car is gone. */
+  receiveOutsider(selection: number, outsider: Outsider | null) {
+    if (selection !== this.selection || this.subject?.kind !== 'agent') return;
+    if (!outsider) return this.select(null);
+    this.outsider = true;
+    this.followButton.disabled = false;
+    this.homeButton.hidden = true;
+    this.draw(outsiderCard(outsider));
+  }
+
   toggleFollow() {
     const s = this.subject;
-    const bus = s?.kind === 'line' && s.agent !== null;
+    const bus = this.outsider || (s?.kind === 'line' && s.agent !== null);
     if (bus || (this.citizen?.resident && this.citizen.agent !== null))
       this.setFollow(!this.following);
   }

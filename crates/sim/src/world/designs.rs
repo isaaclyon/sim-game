@@ -90,17 +90,6 @@ impl World {
         self.designs.layouts.iter().zip(&self.designs.labels)
     }
 
-    /// Whether this city was saved when dividers were only looks, and has roads where they now
-    /// part lanes that go the same way (ADR 0092).
-    pub fn dividers_new(&self) -> bool {
-        self.dividers_new
-    }
-
-    pub(super) fn has_parted_roads(&self) -> bool {
-        (self.roads.active_roads())
-            .any(|r| [2 * r, 2 * r + 1].iter().any(|&l| self.roads.is_parted(l)))
-    }
-
     pub fn designs_version(&self) -> u32 {
         self.designs.version
     }

@@ -32,6 +32,7 @@ mod name;
 mod one_way;
 mod organic;
 mod outings;
+mod outside;
 mod overlays;
 pub(crate) mod parking;
 mod parks;
@@ -100,6 +101,7 @@ pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
 pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
+pub use outside::{Errand, OutsiderInfo};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parking::{
     CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot,
@@ -267,12 +269,12 @@ pub struct World {
     designs: designs::Designs,
     #[serde(skip)]
     crosswalks: crosswalk::Crosswalks,
+    /// The road from outside and who is on it (ADR 0104). Saved after the rest.
+    #[serde(skip)]
+    outside: outside::Outside,
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
-    /// Loaded from before dividers were obeyed (ADR 0092), and it has roads with some.
-    #[serde(skip)]
-    dividers_new: bool,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -302,8 +304,8 @@ impl World {
             shore: Vec::new(),
             views: Vec::new(),
             crosswalks: Default::default(),
+            outside: Default::default(),
             dropping: BTreeSet::new(),
-            dividers_new: false,
             designs: Default::default(),
             #[cfg(test)]
             bikeless: false,

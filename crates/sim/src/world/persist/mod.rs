@@ -9,80 +9,16 @@ mod validate;
 
 use std::fmt;
 
-use self::tracks::{Tracks, TwoTracks};
+use self::tracks::Tracks;
 use super::World;
 use crate::check::ensure;
 use crate::citizen::CitizenId;
-use crate::land::{Climate, Land, SavedLand};
+use crate::land::{Land, SavedLand};
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older versions are
-/// refused, except versions 12–15, which `load` converts. Version 2 added money (ADR 0036);
-/// version 3 added pollution (ADR 0037); version 4 added power (ADR 0041); version 5 added water and lots
-/// waiting for it (ADR 0052) on one branch and fire (ADR 0053) on another; version 6 has both;
-/// version 7 added children, births and grown children moving out (ADR 0054); version 8 added
-/// the edit history (ADR 0051); version 9 added happiness and commute times (ADR 0058); version
-/// 10 added education levels (ADR 0055); version 11 added the city's era and each building's
-/// (ADR 0059); version 12 added schools and enrolment (ADR 0055); version 13 counts the
-/// treasury's remainder in cents (ADR 0060); version 14 ends with the town's name (ADR 0061).
-/// Version 15 rebuilds the lot owner index instead of storing it for every zone cell (ADR 0063);
-/// version 16 adds main roads' inner tracks after the name (ADR 0064); version 17 adds each fire
-/// station's trucks after those (ADR 0056); version 18 adds bus lines and riders at the end (ADR
-/// 0069); version 19 adds who is out by bike (ADR 0070); version 20 adds the land (ADR 0074);
-/// version 21 ends with what batteries hold (ADR 0073).
-/// Version 22 appends bus via flags and line modes in ID order (ADR 0078).
-/// Version 23 appends roadside public spaces (ADR 0082).
-/// Version 24 appends the road designs (ADR 0084).
-/// Version 25 appends two bytes of home condition per building ID (ADR 0087).
-/// Version 27 appends button signals and walks using them (ADR 0088).
-/// Version 28 is laid out like 27; its road designs may have sidewalks, which older builds
-/// cannot read (ADR 0089).
-/// Version 29 says which of up to three inner tracks a car is on (ADR 0091).
-/// Version 30 adds stops inside roads, walks with sides, and crosswalks' further lights (ADR 0094).
-/// Version 31 is laid out like 30; its road designs may have turn lanes and arrows, which older
-/// builds cannot read (ADR 0095).
-/// Version 32 appends parking supply, requirements, garages and parked cars (ADR 0097).
-/// Version 33 appends the bus fare and the council's decisions (ADR 0098).
-/// Version 34 appends the districts and what was decided for each (ADR 0099).
-/// Version 35 appends the map's climate (ADR 0102).
-pub const SAVE_VERSION: u32 = 35;
-/// Ends with the districts; every city is temperate.
-const TEMPERATE_ONLY: u32 = 34;
-/// Ends with the council; nobody had drawn a district.
-const NO_DISTRICTS: u32 = 33;
-/// Ends with the parking; every bus was free, and nobody decided on policy.
-const NO_COUNCIL: u32 = 32;
-/// Ends with v31's stage lights; no parking state.
-const NO_PARKING: u32 = 31;
-/// Ends with the crosswalks; people crossed any road in one go.
-const ONE_STAGE: u32 = 29;
-/// Every car past the kerb's track is on track 1. Dividers were only looks (ADR 0092).
-const TWO_TRACKS: u32 = 28;
-/// Never shipped: an early crosswalk preview built before home condition.
-const CROSSWALK_PREVIEW: u32 = 26;
-const NO_CARE: u32 = 24;
-/// Ends with the public spaces; no road designs.
-const DESIGNLESS: u32 = 23;
-const NO_PARKS: u32 = 22;
-const NO_VIAS: u32 = 21;
-/// Ends with the land; no batteries.
-const STORELESS: u32 = 20;
-/// Ends with who is out by bike; a flat map.
-const LANDLESS: u32 = 19;
-/// Ends with the buses; nobody out by bike.
-const BIKELESS: u32 = 18;
-/// Ends with the trucks; a city without buses.
-const BUSLESS: u32 = 17;
-/// Ends with the inner tracks; every station with the standard trucks.
-const FIXED_TRUCKS: u32 = 16;
-/// Ends with the name; every car on its lane's outer track.
-const ONE_TRACK: u32 = 15;
-/// Last version with the dense lot owner index.
-const DENSE_OWNERS: u32 = 14;
-/// Without a name after the world; otherwise like version 14.
-const NAMELESS: u32 = 13;
-/// Laid out like version 13, with the treasury's remainder in dollar-minutes.
-const DOLLAR_CARRY: u32 = 12;
+/// Bump on any change to what the payload holds or how it is laid out. Every other version is
+/// refused: towns saved before version 37 have no road from outside (ADR 0104).
+pub const SAVE_VERSION: u32 = 37;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -92,12 +28,14 @@ pub enum SaveError {
     Encode(String),
     /// The bytes do not start with the save format tag.
     NotASave,
-    /// A save of another schema version; this build reads versions 12–`SAVE_VERSION` but 26.
+    /// A save of another schema version; this build reads only `SAVE_VERSION`.
     UnsupportedVersion(u32),
     /// The bytes end before the save does.
     Truncated,
     /// The payload does not match its length or checksum.
     Corrupt,
+    /// This build's generator does not make the land the town stands on.
+    OtherLand,
     /// The payload decodes to inconsistent state; names the first failed check.
     Invalid(&'static str),
 }
@@ -107,9 +45,17 @@ impl fmt::Display for SaveError {
         match self {
             Self::Encode(e) => write!(f, "could not encode the city: {e}"),
             Self::NotASave => write!(f, "not a city save"),
-            Self::UnsupportedVersion(v) => write!(
+            Self::UnsupportedVersion(v) if *v < SAVE_VERSION => write!(
                 f,
-                "unsupported save version {v}; this build reads versions {DOLLAR_CARRY} to {SAVE_VERSION}, except {CROSSWALK_PREVIEW}"
+                "this town is from an older version of the game, which this one cannot open"
+            ),
+            Self::UnsupportedVersion(_) => write!(
+                f,
+                "this town is from a newer version of the game; reload the page and try again"
+            ),
+            Self::OtherLand => write!(
+                f,
+                "this version of the game makes this town's land differently, so it cannot open the town"
             ),
             Self::Truncated => write!(f, "the save is truncated"),
             Self::Corrupt => write!(f, "the save is corrupt"),
@@ -131,6 +77,14 @@ fn le<const N: usize>(bytes: &[u8], at: usize) -> [u8; N] {
     bytes[at..at + N]
         .try_into()
         .expect("caller checked the length")
+}
+
+/// The next part of a payload.
+fn part<'a, T: serde::Deserialize<'a>>(rest: &mut &'a [u8]) -> Result<T, SaveError> {
+    let (value, after) = postcard::take_from_bytes(rest)
+        .map_err(|_| SaveError::Invalid("payload does not decode"))?;
+    *rest = after;
+    Ok(value)
 }
 
 impl World {
@@ -161,7 +115,7 @@ impl World {
                 self.transit.fare,
                 &self.council,
                 &self.districts,
-                self.land.climate(),
+                &self.outside,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -190,7 +144,7 @@ impl World {
             return Err(SaveError::Truncated);
         }
         let version = u32::from_le_bytes(le(bytes, 8));
-        if version == CROSSWALK_PREVIEW || !(DOLLAR_CARRY..=SAVE_VERSION).contains(&version) {
+        if version != SAVE_VERSION {
             return Err(SaveError::UnsupportedVersion(version));
         }
         if bytes.len() < HEADER {
@@ -204,98 +158,45 @@ impl World {
         if payload.len() as u64 != len || checksum(payload) != u64::from_le_bytes(le(bytes, 20)) {
             return Err(SaveError::Corrupt);
         }
-        let garbled = |_| SaveError::Invalid("payload does not decode");
-        let (mut world, mut rest): (World, _) =
-            postcard::take_from_bytes(payload).map_err(garbled)?;
-        if version > NAMELESS {
-            (world.name, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        let mut tracks = Tracks::default();
-        if version > ONE_TRACK && version <= TWO_TRACKS {
-            let (saved, after): (TwoTracks, _) =
-                postcard::take_from_bytes(rest).map_err(garbled)?;
-            (tracks, rest) = (saved.into(), after);
-        } else if version > TWO_TRACKS {
-            (tracks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        let mut trucks = None;
-        if version > FIXED_TRUCKS {
-            let (saved, after) = postcard::take_from_bytes(rest).map_err(garbled)?;
-            (trucks, rest) = (Some(saved), after);
-        }
-        if version > BUSLESS {
-            (world.transit, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        let mut bikes: Vec<CitizenId> = Vec::new();
-        if version > BIKELESS {
-            (bikes, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        let mut land = SavedLand::default();
-        if version > LANDLESS {
-            (land, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        world.power.plant_level = vec![0; world.power.plant_active.len()];
-        if version > STORELESS {
-            (world.power.plant_level, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        if version > NO_VIAS {
-            (world.transit.via, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-            (world.transit.looping, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        } else {
-            world.transit.via = vec![false; world.transit.active.len()];
-            world.transit.looping = vec![false; world.transit.lines.len()];
-        }
-        if version > NO_PARKS {
-            (world.parks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        if version > DESIGNLESS {
-            (world.designs, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        if version > NO_CARE {
-            (world.buildings.care, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        } else {
-            world.buildings.care = vec![Default::default(); world.buildings.active.len()];
-        }
-        if version > CROSSWALK_PREVIEW {
-            (world.crosswalks, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        world.transit.inner = vec![false; world.transit.active.len()];
-        let mut lights = Vec::new();
-        if version > ONE_STAGE {
-            (world.transit.inner, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-            (world.strolls, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-            (lights, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        if version > NO_PARKING {
-            (world.parking, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        } else {
-            world.populate_legacy_stalls();
-        }
-        if version > NO_COUNCIL {
-            (world.transit.fare, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-            (world.council, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        if version > NO_DISTRICTS {
-            (world.districts, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
-        let mut climate = Climate::TEMPERATE;
-        if version > TEMPERATE_ONLY {
-            (climate, rest) = postcard::take_from_bytes(rest).map_err(garbled)?;
-        }
+        let mut rest = payload;
+        let mut world: World = part(&mut rest)?;
+        // In the order `save` writes them.
+        world.name = part(&mut rest)?;
+        let tracks: Tracks = part(&mut rest)?;
+        let trucks = part(&mut rest)?;
+        world.transit = part(&mut rest)?;
+        let bikes: Vec<CitizenId> = part(&mut rest)?;
+        let land: SavedLand = part(&mut rest)?;
+        world.power.plant_level = part(&mut rest)?;
+        world.transit.via = part(&mut rest)?;
+        world.transit.looping = part(&mut rest)?;
+        world.parks = part(&mut rest)?;
+        world.designs = part(&mut rest)?;
+        world.buildings.care = part(&mut rest)?;
+        world.crosswalks = part(&mut rest)?;
+        world.transit.inner = part(&mut rest)?;
+        world.strolls = part(&mut rest)?;
+        let lights = part(&mut rest)?;
+        world.parking = part(&mut rest)?;
+        world.transit.fare = part(&mut rest)?;
+        world.council = part(&mut rest)?;
+        world.districts = part(&mut rest)?;
+        world.outside = part(&mut rest)?;
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
-        if version == DOLLAR_CARRY {
-            world.treasury.carry = world.treasury.carry.saturating_mul(100);
-        }
         world.resolve_designs().map_err(SaveError::Invalid)?;
-        world.restore_budgets(trucks).map_err(SaveError::Invalid)?;
+        world
+            .restore_budgets(Some(trucks))
+            .map_err(SaveError::Invalid)?;
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world.outside.restore();
         world.roads.measure_mouths_loaded();
         ensure(world.traffic.fits(&world.roads), "turn lanes").map_err(SaveError::Invalid)?;
-        world.land = Land::restore(land, world.bounds(), climate).map_err(SaveError::Invalid)?;
+        land.check(world.bounds()).map_err(SaveError::Invalid)?;
+        world.land = Land::restore(&land, world.bounds()).ok_or(SaveError::OtherLand)?;
         world
             .restore_stage_lights(lights)
             .map_err(SaveError::Invalid)?;
@@ -306,7 +207,7 @@ impl World {
         world.agents.look_ahead_all();
         world
             .lots
-            .restore_owners(version <= DENSE_OWNERS)
+            .restore_owners(false)
             .map_err(SaveError::Invalid)?;
         world.lots.fit(&world.roads);
         world.ensure_power();
@@ -324,7 +225,6 @@ impl World {
         world.settle_turns();
         world.guess_came_track();
         world.count_crowds();
-        world.dividers_new = version <= TWO_TRACKS && world.has_parted_roads();
         Ok(world)
     }
 }

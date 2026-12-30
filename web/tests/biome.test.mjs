@@ -24,7 +24,10 @@ test('desert, alpine and dense-forest biomes adjust palette, snowline and tree d
   assert.notEqual(desert.ground.grass, GROUND.grass);
   assert.equal(desert.snowLine, null);
   assert.ok(desert.fieldThreshold > 1, 'desert disables crop fields');
-  assert.ok(alpine.snowLine !== null && alpine.snowLine < 50, 'alpine has a snow line');
+  assert.ok(
+    alpine.snowLine !== null && alpine.snowLine < 100,
+    'its tops, about 170 m high, have snow',
+  );
   assert.ok(alpine.coniferShare > 0.7, 'alpine favours conifers');
   assert.ok(alpine.woodsThreshold < desert.woodsThreshold, 'dense forest lowers woods threshold');
 });
@@ -35,7 +38,7 @@ test('mapPicture reflects climate ground color, forest count, snow and cliffs', 
   assert.ok(!svgDesert.includes('<circle '), '0% forest draws no wood circles');
 
   const alpine = { warmth: 10, lushness: 75, forest: 90 };
-  const cliff = (x, _y) => (x > 0 ? 80 : 0);
+  const cliff = (x, _y) => (x > 0 ? 160 : 0);
   const svgAlpine = mapPicture([], 0, 0, cliff, alpine);
   assert.ok(svgAlpine.includes('<circle '), 'dense forest draws wood circles');
   assert.ok(svgAlpine.includes('#eef3f6'), 'cold high ground draws snow');

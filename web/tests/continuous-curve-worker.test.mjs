@@ -29,15 +29,15 @@ test('continuous curve previews and builds the same smooth continuation across t
 });
 
 test('five pieces keep their sim-guided controls through the worker', async () => {
-  const w = await worker(0, 3, undefined, false);
+  const w = await worker(0, 60, undefined, false);
   w.ready();
   await w.init;
-  let points = [-1000, -1000, 0, -950, -1000, 0, -900, -950, 0];
+  let points = [5000, 5000, 0, 5050, 5000, 0, 5100, 5050, 0];
   const targets = [
-    [-840, -880],
-    [-790, -800],
-    [-750, -710],
-    [-720, -610],
+    [5160, 5120],
+    [5210, 5200],
+    [5250, 5290],
+    [5280, 5390],
   ];
   for (let id = 1; id <= 5; id++) {
     await w.send({ type: 'buildRoad', id, points, class: 0, chain: true });

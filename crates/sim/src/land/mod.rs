@@ -2,6 +2,7 @@
 //! Between grid points the ground is flat triangles, so every line here is exact and every
 //! reader gets the same answer. A flat map has no heights at all.
 
+mod beyond;
 mod bridge;
 mod canvas;
 mod check;
@@ -17,23 +18,34 @@ mod kind;
 mod kinds_tests;
 mod outline;
 mod river;
+mod rocky;
 mod shore;
 mod slopes;
+mod source;
+mod terrain;
 #[cfg(test)]
 mod tests;
+mod valley;
+#[cfg(test)]
+mod valley_tests;
 
 pub use bridge::Refusal;
 pub(crate) use bridge::{build_rate, upkeep_rate};
 pub use climate::{Climate, MapSettings};
 pub use kind::MapKind;
 pub(crate) use shore::SHORE_NOTABLE;
+pub use slopes::CLIFF_GRADE;
 pub(crate) use slopes::VIEW_NOTABLE;
+pub(crate) use source::SavedLand;
+pub use source::Source;
 
-use serde::{Deserialize, Serialize};
+use std::sync::{Arc, OnceLock};
 
 use crate::block::Rect;
 use crate::geometry::{Point, Shape};
 use crate::poly::{self, Ring};
+use beyond::Beyond;
+use terrain::Frame;
 
 /// Side of one height cell, metres.
 pub const LAND_CELL: f32 = 16.0;
@@ -64,47 +76,23 @@ pub struct Land {
     hilly: bool,
     /// The river's edge, the river on the left; derived from the heights.
     rings: Vec<Vec<Point>>,
+    /// How much of the shore at each point of `rings` is rock; derived when first asked for.
+    rocky: OnceLock<Vec<Vec<u8>>>,
     /// `rings` for polygon operations.
     clip: Vec<Ring>,
     /// What everything below `BRINK` lies in.
     low: Option<Rect>,
     /// Biome and climate of this map (ADR 0102); temperate by default.
     climate: Climate,
-}
-
-/// What a save holds: the steps from each height to the next, which are small and pack well.
-#[derive(Default, Serialize, Deserialize)]
-pub(crate) struct SavedLand {
-    cols: u32,
-    rows: u32,
-    steps: Vec<i16>,
+    /// What it was made from, which is all a save holds of it.
+    source: Option<Source>,
+    /// The grid the map was made on, flat ones included.
+    around: Option<Frame>,
+    /// The land past the map: made with a hilly map, and for others when first asked for.
+    beyond: OnceLock<Arc<Beyond>>,
 }
 
 impl Land {
-    /// The land of a kind of map, over at least `bounds`.
-    pub(crate) fn new(kind: MapKind, seed: u64, bounds: Rect) -> Self {
-        if kind == MapKind::Flat {
-            return Self::default();
-        }
-        let [cols, rows] = grid_size(bounds);
-        let heights = kind::heights(kind, seed, bounds, cols, rows);
-        Self::of(bounds, cols, rows, heights, Climate::TEMPERATE)
-    }
-
-    /// The land of a dynamic custom map (ADR 0102), over at least `bounds`.
-    pub(crate) fn custom(settings: MapSettings, seed: u64, bounds: Rect) -> Self {
-        let climate = settings.climate();
-        let [cols, rows] = grid_size(bounds);
-        let heights = custom::heights(settings, seed, bounds, cols, rows);
-        if heights.is_empty() {
-            return Self {
-                climate,
-                ..Self::default()
-            };
-        }
-        Self::of(bounds, cols, rows, heights, climate)
-    }
-
     fn of(bounds: Rect, cols: u32, rows: u32, heights: Vec<i16>, climate: Climate) -> Self {
         let mut land = Self {
             x0: bounds[0],
@@ -223,12 +211,15 @@ impl Land {
         self.height_cm(p.0.into(), p.1.into()) < f64::from(BRINK)
     }
 
-    /// Whether the point is off a map that has an edge. Flat maps have none (ADR 0074).
+    /// Whether the point is off a map that has an edge. Flat ones have an edge only where a town
+    /// starts (ADR 0104), not under the streets of tests.
     pub(crate) fn off_map(&self, p: Point) -> bool {
+        if self.is_flat() {
+            return self.around.is_some_and(|map| !map.holds(p));
+        }
         let size = |n: u32| n.saturating_sub(1) as f32 * LAND_CELL;
         let (x, y) = (p.0 - self.x0, p.1 - self.y0);
-        !(self.is_flat()
-            || ((0.0..=size(self.cols)).contains(&x) && (0.0..=size(self.rows)).contains(&y)))
+        !((0.0..=size(self.cols)).contains(&x) && (0.0..=size(self.rows)).contains(&y))
     }
 
     /// The parts of the line from `a` to `b` on ground below `level`, as fractions of it, in
@@ -331,57 +322,6 @@ impl Land {
             out.push(ring.len() as f32);
             out.extend(ring.iter().flat_map(|p| [p.0, p.1]));
         }
-    }
-
-    pub(crate) fn saved(&self) -> SavedLand {
-        let mut last = 0;
-        SavedLand {
-            cols: self.cols,
-            rows: self.rows,
-            steps: self
-                .heights
-                .iter()
-                .map(|&h| {
-                    std::mem::replace(&mut last, h)
-                        .wrapping_sub(h)
-                        .wrapping_neg()
-                })
-                .collect(),
-        }
-    }
-
-    /// The land `saved` holds, over a map of `bounds`, with `climate`.
-    pub(crate) fn restore(
-        saved: SavedLand,
-        bounds: Rect,
-        climate: Climate,
-    ) -> Result<Self, &'static str> {
-        let SavedLand { cols, rows, steps } = saved;
-        if steps.is_empty() && cols == 0 && rows == 0 {
-            return Ok(Self {
-                climate: climate.clamped(),
-                ..Self::default()
-            });
-        }
-        crate::check::ensure(
-            [cols, rows] == grid_size(bounds) && steps.len() == cols as usize * rows as usize,
-            "land size",
-        )?;
-        let mut last = 0i16;
-        let heights: Vec<i16> = steps
-            .into_iter()
-            .map(|step| {
-                last = last.wrapping_add(step);
-                last
-            })
-            .collect();
-        crate::check::ensure(
-            heights
-                .iter()
-                .all(|h| (SEABED..=slopes::SUMMIT).contains(h)),
-            "land heights",
-        )?;
-        Ok(Self::of(bounds, cols, rows, heights, climate))
     }
 
     pub(crate) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
