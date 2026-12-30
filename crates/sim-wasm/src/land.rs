@@ -78,6 +78,13 @@ impl MapSketch {
         self.land.heights().to_vec()
     }
 
+    /// As `Sim::streams`.
+    pub fn streams(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.land.write_streams(&mut out);
+        out
+    }
+
     /// As `Sim::land_climate`.
     pub fn climate(&self) -> Vec<u8> {
         self.land.climate().as_bytes().to_vec()
@@ -130,6 +137,13 @@ impl Sim {
     pub fn beyond_water(&self) -> Vec<f32> {
         let mut out = Vec::new();
         self.world.land.write_beyond_water(&mut out);
+        out
+    }
+
+    /// The streams on the map and past it, for looks only (ADR 0105): see `Beyond::write_streams`.
+    pub fn streams(&self) -> Vec<f32> {
+        let mut out = Vec::new();
+        self.world.land.write_streams(&mut out);
         out
     }
 

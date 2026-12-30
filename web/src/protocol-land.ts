@@ -109,6 +109,8 @@ export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
   climate: Climate;
   /** `[x, y]` along the road from outside (ADR 0104), from end to end; empty if `rough`. */
   road: Float32Array;
+  /** As in `land`. */
+  streams: Float32Array;
 }
 
 export type LandMessage =
@@ -129,4 +131,7 @@ export type LandMessage =
     firstStreet: Float32Array;
     /** Where that road is only seen, past where its cars come and go: `[n, x0, y0, …]` per end, outwards. */
     tails: Float32Array;
+    /** `[n, x0, y0, half0, …]` per stream on the map and past it, from its source down (ADR 0105): points
+     * and half its width there, metres. For looks only. */
+    streams: Float32Array;
   };

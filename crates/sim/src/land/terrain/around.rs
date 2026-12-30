@@ -4,6 +4,7 @@
 use super::super::canvas::dist;
 use super::super::{BED, EDGE, FALL};
 use super::frame::{Frame, noise};
+use super::shape::ranges;
 use crate::geometry::{Point, lerp, project};
 use crate::rng::mix;
 
@@ -37,11 +38,14 @@ pub(super) struct Around {
     pub seas: Vec<Sea>,
     /// Low ways out of the lakes, to other water: mountains all round one look like a crater.
     outlets: Vec<Path>,
+    /// What `ranges` takes, to run round the hills.
+    hills: u64,
 }
 
 impl Around {
     /// `heights` are the map's in centimetres, `world` how far anything is asked about.
-    pub fn new(map: Frame, heights: &[i16], world: Frame, seed: u64) -> Self {
+    pub fn new(map: Frame, heights: &[i16], world: Frame, hills: u64) -> Self {
+        let seed = mix(hills, 1);
         let inside = (heights.iter())
             .map(|&h| f32::from(h - EDGE).min(f32::from(-EDGE)) / FALL)
             .collect();
@@ -51,6 +55,7 @@ impl Around {
             rivers: Vec::new(),
             seas: Vec::new(),
             outlets: outlets(map, heights, seed),
+            hills,
         };
         let (c, r) = (map.cols, map.rows);
         // Anticlockwise, y up, and which way is out.
@@ -172,7 +177,16 @@ impl Around {
             let free = gone / (gone + 900.0);
             let bend =
                 noise(seed, (gone, 0.0), 3300.0) + 0.36 * noise(seed, (gone, 9000.0), 1100.0);
-            let turn = lean * (1.0 - free) + free * (aside + 2.2 * (bend - 0.68));
+            // Whichever side has the lower ground ahead.
+            let ahead = |by: f32| {
+                let q = (
+                    p.0 + 900.0 * way.0 + by * along.0,
+                    p.1 + 900.0 * way.1 + by * along.1,
+                );
+                ranges(self.hills, q)
+            };
+            let lower = 3.0 * (ahead(-700.0) - ahead(700.0));
+            let turn = lean * (1.0 - free) + free * (aside + lower + 1.7 * (bend - 0.68));
             let long = (1.0 + turn * turn).sqrt();
             p = (
                 p.0 + PIECE * (way.0 + along.0 * turn) / long,

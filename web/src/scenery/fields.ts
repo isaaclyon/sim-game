@@ -86,7 +86,8 @@ export function placeFields(land: Land): Field[] {
     y < y1 &&
     arable(x, y, snowLine) &&
     !land.woods(x, y) &&
-    land.waterDistance(x, y) > 30;
+    land.waterDistance(x, y) > 30 &&
+    land.streams.distance(x, y) > 14;
   const random = rng(77);
   const out: Field[] = [];
   for (let gy = y0 + FARM_STEP / 2; gy < y1; gy += FARM_STEP)

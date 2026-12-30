@@ -24,6 +24,9 @@ mod source;
 mod terrain;
 #[cfg(test)]
 mod tests;
+mod valley;
+#[cfg(test)]
+mod valley_tests;
 
 pub use bridge::Refusal;
 pub(crate) use bridge::{build_rate, upkeep_rate};

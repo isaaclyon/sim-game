@@ -5,7 +5,7 @@ use crate::geometry::{Point, Shape, dist};
 use crate::road::RoadNetwork;
 
 /// Highest the land of a map may be, centimetres.
-pub(super) const SUMMIT: i16 = 20_000;
+pub(super) const SUMMIT: i16 = 32_000;
 /// Slope at or above this (metres of rise per metre horizontally, ~19°) is an unbuildable cliff (ADR 0102).
 pub const CLIFF_GRADE: f32 = 0.35;
 /// Land value gained on high ground, from the first height to the second, metres.

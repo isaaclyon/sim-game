@@ -17,6 +17,7 @@ import { hills } from './hills.ts';
 import { Land } from './land.ts';
 import { River } from './river.ts';
 import { riverMeshes } from './river-bed.ts';
+import { Streams } from './streams.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial } from './terrain.ts';
 import {
   avenueTrees,
@@ -44,6 +45,8 @@ export class Scenery {
   private reach = 0;
   private tails: Float32Array = new Float32Array();
   private wild: Float64Array = new Float64Array();
+  private streams = new Streams();
+  private brooks?: THREE.Mesh;
   private fields?: THREE.Mesh;
   private trees?: Forest;
   private drawnRevision = -1;
@@ -74,11 +77,13 @@ export class Scenery {
     climate: Climate = TEMPERATE,
     beyond?: BeyondLand,
     tails: Float32Array = new Float32Array(),
+    streams: Float32Array = new Float32Array(),
   ): River | null {
     const river = rings.length ? new River(rings, edges, beyond?.water) : null;
     this.river = river;
     this.climate = climate;
     this.tails = tails;
+    this.streams = new Streams(streams);
     setCactusGardens(biomeOf(climate).desert);
     const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
     setRelief(heights, edges, beyond, margin);
@@ -100,7 +105,7 @@ export class Scenery {
     this.group.clear();
     this.reach = reach;
     const biome = biomeOf(this.climate);
-    const land = new Land(extent, this.river, biome, this.tails);
+    const land = new Land(extent, this.river, biome, this.tails, this.streams);
     this.land = land;
     const outer = hills(land, reach, -11);
     outer.userData = LEVEL;
@@ -123,7 +128,9 @@ export class Scenery {
       }
     });
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
-    this.group.add(this.fields);
+    // Over the fields' tracks, and ending at the river's shore, which is drawn before.
+    this.brooks = flat(new THREE.BufferGeometry(), material, -7.9);
+    this.group.add(this.fields, this.brooks);
     this.wild = wildTrees(land);
     this.trees = forest ?? new Forest(biome);
     this.group.add(this.trees.group);
@@ -156,13 +163,27 @@ export class Scenery {
   }
   private reindex() {
     const c = this.clearance;
-    if (this.drawnRevision === c.revision || !this.land || !this.trees || !this.fields) return;
+    if (
+      this.drawnRevision === c.revision ||
+      !this.land ||
+      !this.trees ||
+      !this.fields ||
+      !this.brooks
+    )
+      return;
     this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
     const fields = this.land.fields.filter((f) => samples(f).every(([x, y]) => open(x, y)));
     this.fields.geometry.dispose();
     this.fields.geometry = fieldsGeometry(fields, this.land.biome);
     dropArraysOnUpload(this.fields.geometry);
+    const { land, river } = this;
+    this.brooks.geometry.dispose();
+    this.brooks.geometry = land.streams.geometry(
+      (x, y) => land.outside(x, y) < 0 && !c.zoned(x, y) && !c.inLot(x, y),
+      (x, y) => river?.distance(x, y) ?? Infinity,
+      land.biome.ground.grassDark,
+    );
     this.trees.index(
       [
         ...avenueTrees(c.segments, c),

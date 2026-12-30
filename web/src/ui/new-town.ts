@@ -235,6 +235,7 @@ export class NewTown {
     heights,
     climate,
     road,
+    streams,
   }: MapPreview) {
     this.busy = false;
     const moved = rev !== this.rev;
@@ -252,6 +253,14 @@ export class NewTown {
       return (heights[j * cols + i] ?? 0) / 100;
     };
     const hills = heights.length ? at : undefined;
-    this.preview.innerHTML = mapPicture(river, (x0 + x1) / 2, (y0 + y1) / 2, hills, climate, road);
+    this.preview.innerHTML = mapPicture(
+      river,
+      (x0 + x1) / 2,
+      (y0 + y1) / 2,
+      hills,
+      climate,
+      road,
+      streams,
+    );
   }
 }
