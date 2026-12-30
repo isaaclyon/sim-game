@@ -281,7 +281,7 @@ export function mapPicture(
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
     <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${biome.desert ? '' : woods}
     ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}${biome.desert ? woods : ''}
-    <path d="${brooks}" stroke="${hex(WATER.mid)}" stroke-width="9" ${line}/>
+    ${brooks && `<path d="${brooks}" stroke="${hex(WATER.mid)}" stroke-width="9" ${line}/>`}
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/>
     <path d="${way}" stroke="#fff" stroke-width="52" ${line}/>
     <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/></svg>`;
