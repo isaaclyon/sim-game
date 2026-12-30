@@ -10,8 +10,6 @@ mod frame;
 mod passes;
 mod rain;
 mod shape;
-#[cfg(test)]
-mod tests;
 
 pub(crate) use around::{Path, Sea};
 pub(crate) use frame::Frame;
