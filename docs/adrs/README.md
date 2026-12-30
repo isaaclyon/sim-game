@@ -79,13 +79,13 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0071](0071-routes-cost-what-trips-take.md) | Routes cost what trips really take: turns, junctions and standing cars | Accepted; implemented |
 | [0072](0072-people-go-the-quickest-way.md) | People go whichever way gets them there soonest | Accepted; implemented |
 | [0073](0073-each-plant-has-its-moment.md) | Each power plant has its moment, and batteries keep power for the night | Accepted; implemented |
-| [0074](0074-the-land-is-a-height-field-with-a-river.md) | The land is a saved height field, and the first thing in it is a river | Accepted |
+| [0074](0074-the-land-is-a-height-field-with-a-river.md) | The land is a saved height field, and the first thing in it is a river | Accepted; saved heights superseded by 0103 |
 | [0075](0075-offices-and-stores.md) | Offices are a zone of their own, and stores are shops again | Accepted; implemented |
 | [0076](0076-townhouses.md) | Townhouses are a zone of narrow lots, one house to each | Accepted; implemented |
 | [0077](0077-bus-lanes-are-a-main-road.md) | A road with bus lanes is a main road whose kerb lanes cars keep out of | Accepted; implemented |
 | [0078](0078-bus-route-points.md) | New bus lines loop and can pass through a road without stopping | Accepted; implemented |
 | [0079](0079-wider-roads.md) | A wider road takes land up to the outside of its sidewalks | Test for placed pieces extended by 0085; otherwise accepted |
-| [0080](0080-kinds-of-map.md) | A new town starts on one of six kinds of map, drawn from a seed and checked | Accepted; implemented |
+| [0080](0080-kinds-of-map.md) | A new town starts on one of six kinds of map, drawn from a seed and checked | Accepted; implemented; saving heights superseded by 0103 |
 | [0081](0081-shifts-and-outings.md) | A shift belongs to the job, and outings go to venues | Accepted; implemented |
 | [0082](0082-public-spaces.md) | Public spaces are roadside destinations and neighbourhood amenities | Accepted; implemented |
 | [0083](0083-zoning-follows-lots.md) | Zoning picks blocks, street sides and lots, never free-hand shapes | Accepted; implemented |
@@ -105,9 +105,10 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0097](0097-parking-and-parking-requirements.md) | Parking and parking requirements | Accepted; implemented |
 | [0098](0098-the-council-decides-policy-in-sessions.md) | The council decides policy in sessions | Accepted; implemented |
 | [0099](0099-districts-are-ground-the-mayor-draws.md) | Districts are ground the mayor draws | Accepted; implemented |
-| [0100](0100-hills-are-the-same-land-raised.md) | Hills are the same land, raised | Accepted; implemented |
+| [0100](0100-hills-are-the-same-land-raised.md) | Hills are the same land, raised | Accepted; implemented; how hills are made and saved superseded by 0103 |
 | [0101](0101-the-sea-is-deep-water-and-beaches-lie-on-it.md) | The sea is deep water, and beaches lie on its shore | Accepted; implemented; amends 0074, 0080, 0082 |
-| [0102](0102-dynamic-maps-cliffs-lakes-and-biomes.md) | Dynamic maps with cliffs, lakes and biomes | Accepted |
+| [0102](0102-dynamic-maps-cliffs-lakes-and-biomes.md) | Dynamic maps with cliffs, lakes and biomes | Accepted; relief, cliffs, saves and land past the map superseded by 0103 |
+| [0103](0103-rivers-wear-the-land-and-saves-remake-it.md) | Rivers wear the land, it goes on past the map, and a save makes it again | Accepted; implemented; supersedes parts of 0074, 0080, 0100, 0102 |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

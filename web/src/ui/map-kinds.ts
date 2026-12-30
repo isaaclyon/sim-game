@@ -119,8 +119,10 @@ export const PRESETS: MapPreset[] = [
   },
 ];
 
-/** Each picture is this many metres across, the town's site in the middle. */
+/** Each picture is drawn this wide and high, with the town's site in the middle. */
 const VIEW = [3600, 2400];
+/** Metres to each of those: nearly all of the map is in it. */
+const METRES = 2.15;
 /** Every so many of the outline's points are enough for a picture. */
 const SKIP = 3;
 
@@ -159,7 +161,7 @@ function cactusPicture(forest: number): string {
   return `<path class="cacti" d="${path}" fill="none" stroke="#4f7d48" stroke-width="34" stroke-linecap="round"/>`;
 }
 
-/** Elevation bands, snow caps, and steep cliff shading. */
+/** Slopes lit from the upper left, high ground paler, snow caps and steep cliffs. */
 function hillShade(
   height: (x: number, y: number) => number,
   x0: number,
@@ -169,18 +171,24 @@ function hillShade(
   snowHex: string,
 ): string {
   const [w, d] = VIEW;
-  const size = 48;
+  const size = 40;
+  const reach = (size * METRES) / 2;
+  /** How steeply the ground faces the light, away from it below 0. */
+  const facing = (x: number, y: number) =>
+    (height(x + reach, y - reach) - height(x - reach, y + reach)) / (4 * reach * Math.SQRT1_2);
+  const wide = size * METRES;
+  /** Over three squares, or a picture this coarse would show a cliff here and none beside it. */
   const slopeAt = (x: number, y: number) =>
-    Math.hypot(height(x + 16, y) - height(x - 16, y), height(x, y + 16) - height(x, y - 16)) / 32;
+    Math.hypot(
+      height(x + wide, y) - height(x - wide, y),
+      height(x, y + wide) - height(x, y - wide),
+    ) /
+    (2 * wide);
   const layers = [
-    ...[14, 30, 50, 75, 105].map((from) => ({
+    ...[30, 60, 90, 120].map((from) => ({
       on: (x: number, y: number) => height(x, y) > from,
-      paint: 'fill="#fff" stroke="#fff" opacity="0.11"',
+      paint: 'fill="#fff" stroke="#fff" opacity="0.08"',
     })),
-    {
-      on: (x: number, y: number) => height(x - size, y + size) - height(x + size, y - size) > 5,
-      paint: 'fill="#1d2b22" stroke="#1d2b22" opacity="0.14"',
-    },
     ...(snowLine !== null
       ? [
           {
@@ -189,17 +197,27 @@ function hillShade(
           },
         ]
       : []),
-    {
-      on: (x: number, y: number) => height(x, y) > 0 && slopeAt(x, y) >= 0.34,
-      paint: `fill="${cliffHex}" stroke="${cliffHex}" opacity="0.78"`,
-    },
+    // Under the light and shade, so that rock reads as faces rather than dots.
+    ...[0.2, 0.3].map((from) => ({
+      on: (x: number, y: number) => slopeAt(x, y) >= from,
+      paint: `fill="${cliffHex}" stroke="${cliffHex}" opacity="0.42"`,
+    })),
+    ...[0.03, 0.07, 0.13, 0.2].map((from) => ({
+      on: (x: number, y: number) => facing(x, y) > from,
+      paint: 'fill="#1d2b22" stroke="#1d2b22" opacity="0.13"',
+    })),
+    ...[0.03, 0.08, 0.15].map((from) => ({
+      on: (x: number, y: number) => facing(x, y) < -from,
+      paint: 'fill="#fff8d8" stroke="#fff8d8" opacity="0.12"',
+    })),
   ];
   return layers
     .map(({ on, paint }) => {
       let path = '';
       for (let v = 0; v < d; v += size)
         for (let u = 0, from = -1; u <= w; u += size) {
-          const inside = u < w && on(x0 + u + size / 2, y0 + d - v - size / 2);
+          const inside =
+            u < w && on(x0 + (u + size / 2) * METRES, y0 + (d - v - size / 2) * METRES);
           if (inside && from < 0) from = u;
           if (inside || from < 0) continue;
           path += `M${from} ${v}H${u}V${v + size}H${from}Z`;
@@ -220,14 +238,14 @@ export function mapPicture(
   climate: Climate = TEMPERATE,
 ): string {
   const [w, d] = VIEW;
-  const [x0, y0] = [cx - w / 2, cy - d / 2];
+  const [x0, y0] = [cx - (w / 2) * METRES, cy - (d / 2) * METRES];
   const biome = biomeOf(climate);
   const near = (v: number, size: number) => Math.round(Math.min(Math.max(v, -200), size + 200));
   let path = '';
   for (let i = 0; i < river.length; i += 1 + 2 * river[i]) {
     const points: string[] = [];
     for (let k = i + 1; k < i + 1 + 2 * river[i]; k += 2 * SKIP) {
-      const point = `${near(river[k] - x0, w)} ${near(d - (river[k + 1] - y0), d)}`;
+      const point = `${near((river[k] - x0) / METRES, w)} ${near(d - (river[k + 1] - y0) / METRES, d)}`;
       if (point !== points.at(-1)) points.push(point);
     }
     if (points.length > 2) path += `M${points.join('L')}Z`;
@@ -243,7 +261,7 @@ export function mapPicture(
             `<circle cx="${x * w}" cy="${y * d}" r="${Math.round(r * scale)}" fill="${treeColor}"/>`,
         )
         .join('');
-  const shore = `stroke="${hex(WATER.shore)}" stroke-width="36" stroke-linejoin="round"`;
+  const shore = `stroke="${hex(WATER.shore)}" stroke-width="24" stroke-linejoin="round"`;
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
     <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${biome.desert ? '' : woods}
     ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}${biome.desert ? woods : ''}

@@ -149,11 +149,11 @@ function rounds(
   }
 }
 
-/** The whole river at height `y`, for `reach` metres past the map. */
-function surface(mb: MeshBuilder, river: River, reach: number, y: number, color: THREE.Color) {
+/** The whole river at height `y`, on the map and past it. */
+function surface(mb: MeshBuilder, river: River, y: number, color: THREE.Color) {
   for (const { outer, islands } of river.waters()) mb.poly(outer, y, color, islands);
-  for (const sea of river.seasBeyond(reach)) mb.poly(sea, y, color);
-  for (const [low, high] of river.beyond(reach))
+  for (const sea of river.seasBeyond()) mb.poly(sea, y, color);
+  for (const [low, high] of river.arms())
     for (let i = 0; i + 1 < low.length; i++)
       mb.quad(
         [low[i][0], y, low[i][1]],
@@ -179,22 +179,17 @@ const deepest = () =>
 
 /** The river's layers in drawing order, from `order` up to `order + 1`: the sandy shore on the
  * ground, the opening, then water and banks in it. */
-export function riverMeshes(
-  river: River,
-  reach: number,
-  order: number,
-  hills = false,
-): THREE.Mesh[] {
-  const banks = river.outline(reach).map((bank): Side => ({ bank, sea: river.seaside(bank) }));
+export function riverMeshes(river: River, order: number, hills = false): THREE.Mesh[] {
+  const banks = river.outline().map((bank): Side => ({ bank, sea: river.seaside(bank) }));
   const color = (hex: number) => new THREE.Color(hex);
   const shore = new MeshBuilder();
   const ground: [number, number] = [0, 0];
   for (const bank of banks) band(shore, bank, SHORE, SEA.sand, ground, color(WATER.shore));
   for (const bank of banks) band(shore, bank, VERGE, SEA.wet, ground, color(WATER.bank));
   const opening = new MeshBuilder();
-  surface(opening, river, reach, 0, color(0));
+  surface(opening, river, 0, color(0));
   const water = new MeshBuilder();
-  surface(water, river, reach, WATER_Y, color(WATER.deep));
+  surface(water, river, WATER_Y, color(WATER.deep));
   const level: [number, number] = [WATER_Y, WATER_Y];
   for (const bank of banks) {
     band(water, bank, [0, MID], SEA.mid, level, color(WATER.mid));

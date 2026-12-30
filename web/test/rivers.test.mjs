@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { MapKind } from '../src/protocol-land.ts';
 import { River } from '../src/scenery/river.ts';
 import { riverMeshes } from '../src/scenery/river-bed.ts';
+import { realLand } from '../tests/real-land.mjs';
 
 /** Two arms 100 m wide leave a 2 km map by its top and one by its left side, round an island:
  * outlines with the river on their left, as the sim sends them. */
@@ -37,28 +39,33 @@ test('distances hold round islands, forks and corners', () => {
   assert.equal(river.distance(1100, 1900), 400, 'land between two arms');
 });
 
-test('each arm runs on past its own side of the map', () => {
-  const arms = river.beyond(20000);
-  assert.equal(arms.length, 3);
-  const starts = arms.map(([a, b]) => [(a[0][0] + b[0][0]) / 2, (a[0][1] + b[0][1]) / 2].join());
-  assert.deepEqual(starts.sort(), ['0,450', '1550,2000', '650,2000']);
-  for (const [low, high] of arms)
-    for (const [k, p] of low.entries()) {
-      const middle = [(p[0] + high[k][0]) / 2, (p[1] + high[k][1]) / 2];
-      if (k > 0) assert.ok(river.distance(...middle) < -45);
+/** The bank's left side is wet, all along. */
+function wetOnTheLeft(water) {
+  for (const bank of water.outline())
+    for (let i = 1; i < bank.length; i += 7) {
+      const [a, b] = [bank[i - 1], bank[i]];
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (l < 1) continue;
+      const at = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const off = (by) => [at[0] - ((b[1] - a[1]) / l) * by, at[1] + ((b[0] - a[0]) / l) * by];
+      assert.ok(water.distance(...off(8)) < 0, `${at}`);
     }
-  // Side by side, they stay apart.
-  assert.ok(river.distance(1100, 5000) > 0 && river.distance(1100, 2100) > 300);
-  for (const bank of river.outline(1000)) {
-    const [a, b] = bank;
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const left = [a[0] - ((b[1] - a[1]) / l) * 10, a[1] + ((b[0] - a[0]) / l) * 10];
-    assert.ok(river.distance(...left) < 0, `${bank[0]}`);
-  }
+}
+
+test('each arm of a delta runs on past its own side of the map', () => {
+  const { river: delta, edges } = realLand(MapKind.Delta, 3);
+  const past = ([x, y]) => x < edges[0] || y < edges[1] || x > edges[2] || y > edges[3];
+  const arms = delta.outline().filter((bank) => past(bank[0]) || past(bank.at(-1)));
+  assert.ok(arms.length >= 3, `${arms.length}`);
+  for (const bank of arms)
+    for (const [i, p] of bank.entries())
+      if (i > 0)
+        assert.ok(Math.hypot(p[0] - bank[i - 1][0], p[1] - bank[i - 1][1]) < 1500, 'no leaps');
+  wetOnTheLeft(delta);
 });
 
 test('islands are left out of the water', () => {
-  const [, opening] = riverMeshes(river, 500, -9);
+  const [, opening] = riverMeshes(river, -9);
   const [position, index] = [opening.geometry.getAttribute('position'), opening.geometry.index];
   const covers = (x, y) => {
     for (let i = 0; i < index.count; i += 3) {
@@ -77,84 +84,81 @@ test('islands are left out of the water', () => {
 });
 
 test('the sea goes on past the map and its coast runs on from both ends', () => {
-  // The sea fills the bottom of the map, with an islet near its shore.
-  const shore = [
-    [0, 0],
-    [2000, 0],
-    [2000, 500],
-    [1000, 700],
-    [0, 500],
-  ];
-  const islet = [
-    [900, 350],
-    [900, 450],
-    [1100, 450],
-    [1100, 350],
-  ];
-  const sea = new River(new Float32Array([...flat(shore), ...flat(islet)]), EDGES);
-  assert.equal(sea.seaAt(1000, 700), 1);
-  assert.equal(sea.beyond(5000).length, 0, 'it is no river');
-  assert.equal(sea.seasBeyond(5000).length, 1);
-  for (const p of [
-    [1000, -3000],
-    [-4000, 0],
-    [6000, -2000],
-    [1000, -1],
-  ])
-    assert.ok(sea.distance(...p) < -100, `${p} is out at sea`);
-  for (const p of [
-    [-3000, 2500],
-    [5000, 2500],
-    [1000, 3000],
-  ])
-    assert.ok(sea.distance(...p) > 100, `${p} is land`);
-  for (const bank of sea.outline(1000)) {
-    const [a, b] = bank;
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const left = [a[0] - ((b[1] - a[1]) / l) * 10, a[1] + ((b[0] - a[0]) / l) * 10];
-    assert.ok(sea.distance(...left) < 0, `${bank[0]}`);
-    assert.ok(Math.min(...sea.seaside(bank)) > 0.5, 'all of it is seashore, behind the islet too');
+  for (const [map, seed] of [
+    [MapKind.Coast, 3],
+    [MapKind.Peninsula, 7],
+  ]) {
+    const { river: sea, edges, outline } = realLand(map, seed);
+    wetOnTheLeft(sea);
+    // Where the map's edge is wet so is the ground just past it, and where it is dry that is dry.
+    const inside = new River(outline, edges);
+    const [x0, y0, x1, y1] = edges;
+    let [wet, dry] = [0, 0];
+    for (let t = 0.02; t < 1; t += 0.02) {
+      const [x, y] = [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t];
+      for (const [p, q] of [
+        [
+          [x, y0 + 1],
+          [x, y0 - 90],
+        ],
+        [
+          [x, y1 - 1],
+          [x, y1 + 90],
+        ],
+        [
+          [x0 + 1, y],
+          [x0 - 90, y],
+        ],
+        [
+          [x1 - 1, y],
+          [x1 + 90, y],
+        ],
+      ]) {
+        const d = inside.distance(...p);
+        if (Math.abs(d) < 200) continue;
+        assert.equal(sea.distance(...q) < 0, d < 0, `${map}: ${q}`);
+        if (d < 0) wet++;
+        else dry++;
+      }
+    }
+    assert.ok(wet > 20 && dry > 10, `${wet} wet, ${dry} dry`);
+    const shores = sea.outline().map((bank) => Math.max(...sea.seaside(bank)));
+    assert.ok(shores.includes(1), 'it has a seashore');
   }
-  for (const bank of river.outline(1000))
+  for (const bank of river.outline())
     assert.equal(Math.max(...river.seaside(bank)), 0, 'a river has none');
 });
 
-test('a peninsula widens into a mainland past the map', () => {
-  // Land 1000 m wide leaves by the top; the sea has the other three sides.
-  const [x0, y0, x1, y1] = EDGES;
-  const [a, b] = [(x0 + x1) / 2 - 500, (x0 + x1) / 2 + 500];
-  const shore = [
-    [x0, y1],
-    [x0, y0],
-    [x1, y0],
-    [x1, y1],
-    [b, y1],
-    [b, (y0 + y1) / 2],
-    [a, (y0 + y1) / 2],
-    [a, y1],
+test('a bank that leaves the map runs on in one line, so its sand and shallows do too', () => {
+  const lands = [
+    [MapKind.HillyCoast, 205],
+    [MapKind.Peninsula, 101],
+    [MapKind.WideRiver, 101],
+    [MapKind.Hills, 309],
+    [MapKind.Delta, 7],
+    [[30, 0, 45, 80, 75, 50, 15, 55], 205],
+    [[15, 0, 0, 60, 70, 20, 90, 10], 205],
   ];
-  const sea = new River(new Float32Array(flat(shore)), EDGES);
-  const middle = (a + b) / 2;
-  for (const side of [-1, 1]) {
-    assert.ok(sea.distance(middle + side * 5000, y1 + 6000) > 300, 'mainland');
-    assert.ok(sea.distance(middle + side * 5000, y1 + 200) < -100, 'sea beside the neck');
-    assert.ok(sea.distance(middle + side * 5000, y0 - 3000) < -100, 'open sea');
-  }
-  // However far it is drawn, what is filled as sea is what is counted as sea.
-  for (const reach of [800, 5000, 45000]) {
-    const [ring] = sea.seasBeyond(reach);
-    const holds = (x, y) =>
-      ring.reduce((inside, [ax, ay], i) => {
-        const [bx, by] = ring[(i + 1) % ring.length];
-        return ay > y !== by > y && x < ax + ((y - ay) * (bx - ax)) / (by - ay) ? !inside : inside;
-      }, false);
-    for (const out of [100, 700, 4000, 30000])
-      for (const across of [-40000, -9000, -700, 0, 700, 9000, 40000]) {
-        if (out >= reach || Math.abs(across) >= reach) continue;
-        const [x, y] = [middle + across, y1 + out];
-        const d = sea.distance(x, y);
-        if (Math.abs(d) > 30) assert.equal(holds(x, y), d < 0, `${reach}: ${across}, ${out}`);
+  for (const [map, seed] of lands) {
+    const { river, edges } = realLand(map, seed);
+    let crossings = 0;
+    for (const bank of river.outline()) {
+      const at = ([x, y]) =>
+        Math.min(x - edges[0], y - edges[1], edges[2] - x, edges[3] - y).toFixed(1);
+      const [start, end] = [bank[0], bank.at(-1)];
+      const closed = start[0] === end[0] && start[1] === end[1];
+      if (!closed)
+        for (const p of [start, end]) assert.ok(at(p) < -100, `${map} ${seed} stops at ${p}`);
+      for (let i = 1; i + 1 < bank.length; i++) {
+        if (Math.abs(at(bank[i])) > 0.1) continue;
+        crossings++;
+        const [ax, ay] = [bank[i][0] - bank[i - 1][0], bank[i][1] - bank[i - 1][1]];
+        const [bx, by] = [bank[i + 1][0] - bank[i][0], bank[i + 1][1] - bank[i][1]];
+        const turn = Math.atan2(ax * by - ay * bx, ax * bx + ay * by);
+        assert.ok(Math.abs(turn) < 0.6, `${map} ${seed} turns by ${turn} at ${bank[i]}`);
       }
+    }
+    assert.ok(crossings >= 2, `${map} ${seed} has ${crossings}`);
   }
 });
 
@@ -169,8 +173,16 @@ test('the shallows keep their width round sharp capes and coves', () => {
   const sea = new River(
     new Float32Array(flat([[0, 0], [2000, 0], [2000, 500], ...line.reverse()])),
     EDGES,
+    // The sea past the map, then its shore to either side.
+    new Float32Array(
+      [
+        [-9000, -9000, 11000, -9000, 11000, 500, 2000, 500, 2000, 0, 0, 0, 0, 500, -9000, 500],
+        [0, 500, -9000, 500],
+        [2000, 500, 11000, 500],
+      ].flatMap((line, i) => [i ? -2 : -1, line.length / 2, ...line]),
+    ),
   );
-  const water = riverMeshes(sea, 500, -9)[2].geometry;
+  const water = riverMeshes(sea, -9)[2].geometry;
   const [position, color] = [water.getAttribute('position'), water.getAttribute('color')];
   const index = (i) => (water.index ? water.index.getX(i) : i);
   const deep = [0, 1, 2].map((k) => color.getComponent(index(0), k));

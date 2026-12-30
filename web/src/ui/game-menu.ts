@@ -10,7 +10,7 @@ import { NewTown } from './new-town';
 import type { Popovers } from './popover';
 import { put } from './signs';
 
-type ForMenu = Extract<FromWorker, { type: 'mapPreview' | 'cityFile' | 'commandLog' }>;
+type ForMenu = Extract<FromWorker, { type: 'cityFile' | 'commandLog' }>;
 type Lookup = (id: string) => HTMLElement;
 
 const PAGES = ['town', 'new', 'settings', 'controls'] as const;
@@ -67,6 +67,7 @@ export class GameMenu {
     popovers.watch(this.panel, (open) => {
       scrim.hidden = !open;
       if (open) this.show('town');
+      else this.newTown.close();
     });
     this.show('town');
   }
@@ -88,6 +89,7 @@ export class GameMenu {
       this.tab(p).setAttribute('aria-selected', String(on));
     }
     if (page === 'new') this.newTown.open();
+    else this.newTown.close();
   }
 
   /** True if the open menu, or a question, keeps `e` from the game's own keys. */
@@ -129,15 +131,23 @@ export class GameMenu {
 
   /** True if `msg` was for the menu alone. */
   receive(msg: FromWorker): msg is ForMenu {
-    if (msg.type === 'mapPreview') this.newTown.receive(msg);
-    else if (msg.type === 'cityFile' || msg.type === 'commandLog') void this.city.receiveFile(msg);
+    if (msg.type === 'cityFile' || msg.type === 'commandLog') void this.city.receiveFile(msg);
     else return false;
     return true;
   }
 
   setCity(status: CityStatus) {
     this.ready = status.ready;
-    this.city.receive(status);
+    const refused = this.city.receive(status);
+    const lost = !status.ready && !status.busy && status.error;
+    const trouble = this.byId('new-town-trouble');
+    trouble.hidden = !lost;
+    if (lost) put(this.byId('new-town-reason'), `${status.error} Starting a new town replaces it.`);
+    this.byId('download-old').hidden = !status.refusedFile;
+    if (!lost && !refused) return;
+    // The top bar has no room for the reason, and without a town there is nothing else to see.
+    this.open();
+    if (lost) this.show('new');
   }
 
   setName(name: string) {

@@ -228,7 +228,7 @@ fn hills_rise_from_a_level_valley() {
         let river = Land::new(MapKind::River, seed, MAP);
         assert_eq!(hills.rings, river.rings, "{seed}");
         let at = |i: u32, j: u32| f32::from(hills.heights[(j * cols + i) as usize].max(0)) / 100.0;
-        let (mut top, mut steepest, mut level) = (0f32, 0f32, 0);
+        let (mut top, mut steepest, mut level, mut gentle) = (0f32, 0f32, 0, 0);
         for j in 1..rows {
             for i in 1..cols {
                 let h = at(i, j);
@@ -236,12 +236,16 @@ fn hills_rise_from_a_level_valley() {
                 let (dx, dy) = (h - at(i - 1, j), h - at(i, j - 1));
                 steepest = steepest.max(dx.hypot(dy) / LAND_CELL);
                 level += u32::from(h < 1.0);
+                gentle += u32::from(dx.hypot(dy) / LAND_CELL < 0.12);
                 let (x, y) = (i.abs_diff(cols / 2), j.abs_diff(rows / 2));
                 assert!(x.max(y) > 10 || h == 0.0, "{seed}: a hill on the site");
             }
         }
         let share = level as f32 / (cols * rows) as f32;
-        assert!((0.08..0.5).contains(&share), "{seed}: {share} level");
+        // Level ground is little more than the valley floor, but most hills can be built up as they lie.
+        assert!(share > 0.04, "{seed}: {share} level");
+        let gentle = gentle as f32 / (cols * rows) as f32;
+        assert!(gentle > 0.65, "{seed}: {gentle} gentle");
         assert!(top > 45.0, "{seed}: only {top} m high");
         assert!(steepest < 0.36, "{seed}: {steepest}");
     }
@@ -276,4 +280,34 @@ fn a_road_uphill_is_slower_and_dearer_and_a_flat_map_has_neither() {
     let flat = Land::new(MapKind::River, 3, MAP);
     assert_eq!(flat.climb(line(low, high)), (0.0, 0.0));
     assert!(!flat.has_hills() && flat.heights().is_empty());
+}
+
+/// Without a river to drain to, water stands on the level ground in the middle and fills it.
+#[test]
+fn a_town_on_dry_mountains_can_leave_its_first_streets() {
+    let [cols, rows] = grid_size(MAP);
+    let settings = MapSettings {
+        water: 0,
+        shoreline: 0,
+        lakes: 0,
+        relief: 100,
+        cliffs: 0,
+        forest: 50,
+        warmth: 50,
+        lushness: 60,
+    };
+    for seed in [7, 11, 42] {
+        let land = Land::made(Source::Custom { settings, seed }, MAP, false);
+        let near = |k: u32, n: u32| k.abs_diff(n / 2) < 30;
+        for j in (1..rows).filter(|j| near(*j, rows)) {
+            for i in (1..cols).filter(|i| near(*i, cols)) {
+                let at = |i: u32, j: u32| f32::from(land.heights[(j * cols + i) as usize]) / 100.0;
+                let step = (at(i, j) - at(i - 1, j)).hypot(at(i, j) - at(i, j - 1));
+                assert!(
+                    step / LAND_CELL < CLIFF_GRADE,
+                    "{seed}: a cliff at {i}, {j}"
+                );
+            }
+        }
+    }
 }

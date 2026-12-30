@@ -106,7 +106,23 @@ fn an_entrance_follows_road_removal_and_undo() {
 
 #[test]
 fn a_park_clears_buildings_and_holds_its_site_when_rezoned() {
-    let mut w = World::load(include_bytes!("save/v22.city")).unwrap();
+    let mut w = World::new(
+        Config {
+            ignore_demand: true,
+            ..Config::default()
+        },
+        sim::road::RoadNetwork::generate_lattice(5, 3, 120.),
+        sim::rng::Rng::new(3),
+    );
+    assert!(w.apply(Command::UnlockAll));
+    assert!(w.apply(Command::FillBlock {
+        x: 50.,
+        y: 50.,
+        zone: Zone::ResidentialLow
+    }));
+    for _ in 0..3000 {
+        w.tick();
+    }
     let standing = |w: &World| w.buildings.active_buildings().count();
     let before = standing(&w);
     assert!(w.apply(park(ParkKind::Park, 60.)));

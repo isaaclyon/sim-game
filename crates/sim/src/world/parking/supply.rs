@@ -235,44 +235,4 @@ impl World {
         self.parking.building_stalls[b as usize] =
             building_stalls_for(zone, units, self.parking.policy, spare_lot_m2);
     }
-
-    /// Populates default off-street stalls when loading a pre-v32 save.
-    pub(in crate::world) fn populate_legacy_stalls(&mut self) {
-        self.parking.ensure_buildings(self.buildings.active.len());
-        let policy = self.parking.policy;
-        for b in 0..self.buildings.active.len() {
-            if !self.buildings.active[b] {
-                continue;
-            }
-            let zone = self.buildings.zone[b];
-            let units = self
-                .residents
-                .jobs
-                .get(b)
-                .copied()
-                .filter(|&j| j > 0)
-                .unwrap_or_else(|| {
-                    self.homes
-                        .building
-                        .iter()
-                        .filter(|&&hb| hb == b as u32)
-                        .count()
-                        .max(1) as u32
-                });
-            let lot = self.buildings.lot[b];
-            let spare =
-                (lot != crate::building::NO_LOT && self.lots.active[lot as usize]).then(|| {
-                    let lot_a = crate::poly::area(&crate::poly::ring(
-                        self.lots.outline(lot).iter().copied(),
-                    ))
-                    .abs();
-                    let fp_a = crate::poly::area(&crate::poly::ring(
-                        self.buildings.footprint(b as u32).iter().copied(),
-                    ))
-                    .abs();
-                    (lot_a - fp_a).max(0.0)
-                });
-            self.parking.building_stalls[b] = building_stalls_for(zone, units, policy, spare);
-        }
-    }
 }

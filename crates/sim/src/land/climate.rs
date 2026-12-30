@@ -78,7 +78,7 @@ impl Default for Climate {
 }
 
 /// Sliders for dynamic map generation (ADR 0102). Every field is `0..=100`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MapSettings {
     /// Overall water coverage (river count/width, sea reach, lake size).
     pub water: u8,

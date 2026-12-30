@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { createContext, SourceTextModule, SyntheticModule } from 'node:vm';
-import { initSync, Sim } from '../src/pkg/sim_wasm.js';
+import { initSync, MapSketch, Sim } from '../src/pkg/sim_wasm.js';
 
 initSync({ module: readFileSync(new URL('../src/pkg/sim_wasm_bg.wasm', import.meta.url)) });
 
@@ -74,9 +74,10 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
     },
   });
   const wasm = new SyntheticModule(
-    ['default', 'Sim'],
+    ['default', 'MapSketch', 'Sim'],
     function () {
       this.setExport('default', () => initialized);
+      this.setExport('MapSketch', MapSketch);
       this.setExport('Sim', Sim);
     },
     { context },
@@ -102,13 +103,13 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
   }
   // Linked once from the top: a module two others import must not be handed over half linked.
   const module = source('sim.worker');
-  await module.link((specifier) =>
+  const link = (specifier) =>
     specifier.endsWith('/sim_wasm')
       ? wasm
       : specifier === './city-storage'
         ? store
-        : source(specifier.slice(2)),
-  );
+        : source(specifier.slice(2).replace(/\.ts$/, ''));
+  await module.link(link);
   await module.evaluate();
   const send = (data) => self.onmessage({ data });
   const init = send({ type: 'init', seed: 1, cols: size, rows: size, agents, grid, test });
@@ -119,6 +120,17 @@ export async function worker(agents = 100, size = 3, storage, grid = true, test 
     ready,
     init,
     advance,
+    /** What the New town page's own worker answers; this one must be initialised. */
+    async previewMap(data) {
+      const town = self.onmessage;
+      const maps = source('map-preview.worker');
+      await maps.link(link);
+      await maps.evaluate();
+      const { onmessage } = self;
+      self.onmessage = town;
+      await onmessage({ data: { type: 'previewMap', ...data } });
+      return messages.at(-1);
+    },
     settled: () => new Promise(setImmediate),
     /** Places `n` pumps below the city so dense lots grow; the worker must be initialised. */
     async water(n = 1) {

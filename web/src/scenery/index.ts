@@ -6,7 +6,7 @@ import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import type { Region } from '../building-kit/parts.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
-import { type Climate, TEMPERATE } from '../protocol-land.ts';
+import { type BeyondLand, type Climate, TEMPERATE } from '../protocol-land.ts';
 import { hilly, setRelief } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import { biomeOf, regionOf } from './biome.ts';
@@ -17,7 +17,7 @@ import { hills } from './hills.ts';
 import { Land } from './land.ts';
 import { River } from './river.ts';
 import { riverMeshes } from './river-bed.ts';
-import { fieldsGeometry, groundGeometry, groundMaterial, waterGeometry } from './terrain.ts';
+import { fieldsGeometry, groundGeometry, groundMaterial } from './terrain.ts';
 import {
   avenueTrees,
   Forest,
@@ -33,7 +33,7 @@ const WILD_MARGIN = 5;
 const BANK_MARGIN = 12;
 const GROUND_CELL = 40;
 /** The countryside reaches this much of the map's size past it. */
-export const COUNTRYSIDE = 0.35;
+export const COUNTRYSIDE = 0.2;
 
 export class Scenery {
   readonly group = new THREE.Group();
@@ -58,26 +58,27 @@ export class Scenery {
 
   /**
    * Lays out the land once, over `[x0, y0, x1, y1]` in sim metres, with hills for `reach`
-   * metres beyond. A flat map's river and lake are placed from the extent alone.
+   * metres beyond.
    */
   setExtent(extent: [number, number, number, number], reach: number) {
     this.rebuild(extent, reach);
   }
 
-  /** The sim's rivers and heights, as in the `land` message; both empty for a flat map. Call
+  /** The sim's rivers and heights, as in the `land` message; all empty for a flat map. Call
    * before `setExtent`. */
   setLand(
     rings: Float32Array,
     edges: Float32Array,
     heights: Int16Array = new Int16Array(),
     climate: Climate = TEMPERATE,
+    beyond?: BeyondLand,
   ): River | null {
-    const river = rings.length ? new River(rings, edges) : null;
+    const river = rings.length ? new River(rings, edges, beyond?.water) : null;
     this.river = river;
     this.climate = climate;
     setCactusGardens(biomeOf(climate).desert);
     const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
-    setRelief(heights, edges, margin, river ? (x, y) => river.distance(x, y) : undefined);
+    setRelief(heights, edges, beyond, margin);
     return river;
   }
 
@@ -104,11 +105,10 @@ export class Scenery {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, depthWrite: false });
     // Flat layers share the ground plane: no depth writes, drawn in this order before
     // anything else, so roads and the zone overlay cover them.
-    const ground = groundMaterial(hilly());
+    const ground = groundMaterial(hilly() ? biome : null);
     if (hilly()) lift(ground, true);
     this.group.add(flat(groundGeometry(land, hilly() ? 28 : GROUND_CELL), ground, -10));
-    if (land.river) this.group.add(...riverMeshes(land.river, reach, -9, hilly()));
-    else this.group.add(flat(waterGeometry(land, reach), material, -9));
+    if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly()));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;

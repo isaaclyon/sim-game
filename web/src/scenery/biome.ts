@@ -36,6 +36,8 @@ export interface Biome {
   fieldThreshold: number;
   /** Elevation in metres where snow begins, or null on warm maps. */
   snowLine: number | null;
+  /** What high ground is made of: red rock under desert tables, or null where grass covers it. */
+  table: number | null;
 }
 
 /** Which climate's buildings join the ordinary ones: where cacti grow, or where tops have snow. */
@@ -205,7 +207,7 @@ export function biomeOf(climate: Climate = TEMPERATE): Biome {
   const fieldThreshold = lushness < 22 ? 1.1 : 0.55 + Math.max(0, (60 - lushness) / 60) * 0.22;
 
   // Snow caps on cold maps (warmth < 42): lower snowline on colder maps.
-  const snowLine = warmth >= 42 ? null : 18 + (warmth / 42) * 58;
+  const snowLine = warmth >= 42 ? null : 70 + (warmth / 42) * 70;
 
   return {
     climate: { warmth, lushness, forest },
@@ -218,5 +220,6 @@ export function biomeOf(climate: Climate = TEMPERATE): Biome {
     scatterChance: desert ? cacti : scatter,
     fieldThreshold,
     snowLine,
+    table: desert ? 0xc58a5e : null,
   };
 }

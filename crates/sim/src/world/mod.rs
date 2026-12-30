@@ -270,9 +270,6 @@ pub struct World {
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
-    /// Loaded from before dividers were obeyed (ADR 0092), and it has roads with some.
-    #[serde(skip)]
-    dividers_new: bool,
     /// Nobody rides a bike, for tests of walking and driving.
     #[cfg(test)]
     #[serde(skip)]
@@ -303,7 +300,6 @@ impl World {
             views: Vec::new(),
             crosswalks: Default::default(),
             dropping: BTreeSet::new(),
-            dividers_new: false,
             designs: Default::default(),
             #[cfg(test)]
             bikeless: false,

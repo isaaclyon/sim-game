@@ -204,11 +204,10 @@ fn odd_blocks_are_cut_whole_into_sound_lots() {
     assert!(bare.len() <= 3, "{} bare: {bare:#?}", bare.len());
 }
 
-/// A city from before blocks varied keeps every building and the lot it stands on, on load and
-/// when a road joins its edge.
+/// A city keeps every building and the lot it stands on when loaded and when a road joins its edge.
 #[test]
-fn an_older_city_keeps_its_buildings_and_their_lots() {
-    let mut w = World::load(include_bytes!("../save/v25.city")).unwrap();
+fn a_loaded_city_keeps_its_buildings_and_their_lots() {
+    let mut w = World::load(include_bytes!("../save/v36.city")).unwrap();
     let standing = |w: &World| -> Vec<(u32, Outline, Outline)> {
         (w.buildings.active_buildings())
             .filter(|&b| (w.buildings.lot[b as usize] as usize) < w.lots.len())

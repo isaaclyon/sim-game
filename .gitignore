@@ -1,5 +1,6 @@
 /target
 node_modules/
+.vite/
 /web/dist/
 /web/src/pkg/
 .DS_Store

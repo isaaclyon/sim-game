@@ -33,8 +33,7 @@ test('the river comes once a city, before its roads, and a flat map has none', a
   const reset = order.lastIndexOf('cityReset');
   assert.ok(order.indexOf('land', reset) < order.indexOf('roads', reset));
   assert.ok(latest(w, 'land').river.length > 1000);
-  await w.send({ type: 'previewMap', map: MapKind.River, seed: 3 });
-  const preview = latest(w, 'mapPreview');
+  const preview = await w.previewMap({ map: MapKind.River, seed: 3 });
   assert.deepEqual(
     [...preview.river],
     [...latest(w, 'land').river],

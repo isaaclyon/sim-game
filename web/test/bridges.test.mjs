@@ -47,8 +47,10 @@ test('the river opens the ground only inside its outline', () => {
   const river = new River(
     new Float32Array([4, 0, 0, 100, 0, 100, 1000, 0, 1000]),
     [-500, 0, 500, 1000],
+    // Its middle goes on past both ends of the map.
+    new Float32Array([50, 3, 50, 0, 50, -300, 50, -600, 50, 3, 50, 1000, 50, 1300, 50, 1600]),
   );
-  const [shore, opening, water] = riverMeshes(river, 500, -9);
+  const [shore, opening, water] = riverMeshes(river, -9);
   assert.ok(shore.renderOrder < opening.renderOrder && opening.renderOrder < water.renderOrder);
   const inside = (mesh) => box(mesh.geometry);
   assert.ok(inside(opening).min.z < -400 && inside(opening).max.z > 1400, 'and past the map');

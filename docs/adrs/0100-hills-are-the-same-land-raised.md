@@ -1,6 +1,6 @@
 # 0100. Hills are the same land, raised
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; how hills are made and saved superseded by [0103](0103-rivers-wear-the-land-and-saves-remake-it.md)
 - Date: 2026-12-29
 - Extends: [0074](0074-the-land-is-a-height-field-with-a-river.md), [0080](0080-kinds-of-map.md),
   [0060](0060-land-value-starts-halfway-and-sets-taxes.md)

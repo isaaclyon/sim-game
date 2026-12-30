@@ -1,46 +1,33 @@
-// The land past the map (ADR 0102): the sim's heights end at the map's edge, so the page carries
-// them on, or cliffs, tops and snow would stop in a square. Display only; nothing is built there.
-import { fbm } from './scenery/noise.ts';
+// The land past the map (ADR 0103), on the grids the sim made it on. Display only.
+import { BEYOND_STRIDE, type BeyondLand } from './protocol-land.ts';
 
 export type Height = (x: number, y: number) => number;
 
-/** How far a mirrored point is moved, so that nobody sees the mirror: metres, and per metre out. */
-const WARP = 700;
-const WARP_RATE = 0.45;
-/** The sides of a river's valley past the map, metres up per metre; at the edge they are as given. */
-const VALLEY = 0.18;
-const VALLEY_AT_EDGE = 2;
-/** Level ground beside the water, metres. */
-const BANK = 14;
-
-const smooth = (v: number, to: number) => {
-  const t = Math.min(Math.max(v / to, 0), 1);
-  return t * t * (3 - 2 * t);
-};
-
-/** `v` folded back into `[low, high]` at either end, as often as it takes. */
-function fold(v: number, low: number, high: number): number {
-  const size = high - low;
-  const past = (((v - low) % (2 * size)) + 2 * size) % (2 * size);
-  return low + (past > size ? 2 * size - past : past);
-}
-
-/**
- * Heights past `edges`: the map's own, mirrored at its edge so they meet, and ever more warped
- * further out. They come down to the water wherever `shore`, metres from it, is small.
- */
-export function beyond(inside: Height, edges: ArrayLike<number>, shore: Height): Height {
-  const [x0, y0, x1, y1] = [edges[0], edges[1], edges[2], edges[3]];
+/** Metres above the plain past the map, as `Beyond::height` in the sim has it: straight lines
+ * between the points of the finest grid there; past the last grid, the height at its edge. */
+export function grids({ frames, heights }: BeyondLand): Height {
+  const layers: { x0: number; y0: number; cell: number; cols: number; rows: number; at: number }[] =
+    [];
+  for (let i = 0, at = 0; i < frames.length; i += BEYOND_STRIDE) {
+    const [x0, y0, cell, cols, rows] = frames.subarray(i, i + BEYOND_STRIDE);
+    layers.unshift({ x0, y0, cell, cols, rows, at });
+    at += cols * rows;
+  }
   return (x, y) => {
-    const out = Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(y0 - y, 0, y - y1));
-    if (out === 0) return inside(x, y);
-    const warp = Math.min(out * WARP_RATE, WARP) * 2;
-    const h = inside(
-      fold(x + (fbm(x / 1300, y / 1300, 41) - 0.5) * warp, x0, x1),
-      fold(y + (fbm(x / 1300, y / 1300, 57) - 0.5) * warp, y0, y1),
-    );
-    if (h <= 0) return 0;
-    const side = VALLEY_AT_EDGE + (VALLEY - VALLEY_AT_EDGE) * smooth(out, 500);
-    return Math.min(h, Math.max(shore(x, y) - BANK, 0) * side);
+    const g =
+      layers.find(
+        (l) =>
+          x >= l.x0 &&
+          y >= l.y0 &&
+          x <= l.x0 + (l.cols - 1) * l.cell &&
+          y <= l.y0 + (l.rows - 1) * l.cell,
+      ) ?? layers[layers.length - 1];
+    const s = Math.min(Math.max((x - g.x0) / g.cell, 0), g.cols - 1);
+    const t = Math.min(Math.max((y - g.y0) / g.cell, 0), g.rows - 1);
+    const [i, k] = [Math.min(Math.floor(s), g.cols - 2), Math.min(Math.floor(t), g.rows - 2)];
+    const o = g.at + k * g.cols + i;
+    const low = heights[o] + (heights[o + 1] - heights[o]) * (s - i);
+    const high = heights[o + g.cols] + (heights[o + g.cols + 1] - heights[o + g.cols]) * (s - i);
+    return (low + (high - low) * (t - k)) / 10;
   };
 }

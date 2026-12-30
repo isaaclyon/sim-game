@@ -43,7 +43,7 @@ import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { BuildingMessage, Climate, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import { hilly, liftAt, setContours } from './relief.ts';
 import { RoadSurface } from './road-surface.ts';
 import { createSimScene } from './scene';
@@ -192,8 +192,8 @@ export class Renderer {
   }
 
   /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
-  setLand(r: Float32Array, e: Float32Array, h: Int16Array = new Int16Array(), c?: Climate) {
-    this.power.river = this.scenery.setLand(r, e, h, c);
+  setLand({ river, edges, heights, climate, beyond }: Extract<FromWorker, { type: 'land' }>) {
+    this.power.river = this.scenery.setLand(river, edges, heights, climate, beyond);
     this.buildings.region = this.scenery.region;
   }
 

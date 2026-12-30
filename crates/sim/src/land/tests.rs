@@ -161,32 +161,21 @@ fn a_flat_map_has_nothing_in_the_way() {
 
 #[test]
 fn saved_land_comes_back_as_it_was() {
-    let land = Land::new(MapKind::River, 5, MAP);
-    let back = Land::restore(land.saved(), MAP, Climate::TEMPERATE).unwrap();
+    let source = Source::Kind {
+        kind: MapKind::Hills,
+        seed: 5,
+    };
+    let land = Land::made(source, MAP, false);
+    let past = (MAP[2] + 900.0, MAP[3] - 700.0);
+    let back = Land::restore(&land.saved(), MAP).unwrap();
     assert!(back.heights == land.heights && back.rings == land.rings);
-    assert!(
-        Land::restore(SavedLand::default(), MAP, Climate::TEMPERATE)
-            .unwrap()
-            .is_flat()
-    );
+    assert!(back.height_anywhere(past) == land.height_anywhere(past));
+    let flat = Land::default().saved();
+    assert!(Land::restore(&flat, MAP).unwrap().is_flat());
+    // A generator that makes other land, or another map, is told by the sum.
     let short = [MAP[0], MAP[1], MAP[2] - 64.0, MAP[3]];
-    assert_eq!(
-        Land::restore(land.saved(), short, Climate::TEMPERATE).err(),
-        Some("land size")
-    );
-    for wild in [i16::MAX, slopes::SUMMIT + 1, BED - 1, i16::MIN] {
-        let mut saved = Land::of(
-            MAP,
-            land.cols,
-            land.rows,
-            land.heights.clone(),
-            Climate::TEMPERATE,
-        )
-        .saved();
-        saved.steps[0] = wild;
-        assert_eq!(
-            Land::restore(saved, MAP, Climate::TEMPERATE).err(),
-            Some("land heights")
-        );
-    }
+    assert!(Land::restore(&land.saved(), short).is_none());
+    let mut other = land.saved();
+    other.sum ^= 1;
+    assert!(Land::restore(&other, MAP).is_none());
 }
