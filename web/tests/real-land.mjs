@@ -23,9 +23,10 @@ export function realLand(map, seed) {
     heights: sim.beyond_heights(),
     water: sim.beyond_water(),
   };
+  const rocky = sim.rocky_shore();
   sim.free();
   setRelief(heights, edges, beyond, 3000);
-  const river = outline.length ? new River(outline, edges, beyond.water) : null;
+  const river = outline.length ? new River(outline, edges, beyond.water, rocky) : null;
   const sketch = MapSketch.of_map(0, 0, 60, 60, true);
   const bounds = sketch.bounds();
   sketch.free();

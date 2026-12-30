@@ -1,12 +1,14 @@
 // Land beyond the laid-out countryside, out past where the fog is solid, so the world has no
 // visible edge. The sim made it with the map (ADR 0103); nothing can be built here.
 import * as THREE from 'three';
-import { MeshBuilder, type V3 } from '../building-kit/mesh.ts';
+import type { V3 } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
-import { hilly, liftAt, wildLift } from '../relief.ts';
+import { hilly, liftAt, RELIEF_LIGHT, wildLift } from '../relief.ts';
+import type { Biome } from './biome.ts';
+import { groundLook } from './ground-look.ts';
 import type { Land } from './land.ts';
 import { hash2, rng } from './noise.ts';
-import { bare, snowAt, weather } from './terrain.ts';
+import { snowAt, soil, weather } from './terrain.ts';
 
 /** Triangles along each side of every ring; they widen with distance. */
 const SIDE = 280;
@@ -47,6 +49,80 @@ export interface Grove {
   y: number;
   height: number;
   radius: number;
+}
+
+interface Corner {
+  at: V3;
+  soil: THREE.Color;
+  /** The land's own slope there, east and north. */
+  rise: Pt;
+  wet: boolean;
+}
+
+/** Slopes are kept as bytes of this many each way. */
+const STEEPEST = 2;
+
+/** Triangles of one colour each, with the slope of the land at their corners and their own. */
+class Sheet {
+  private readonly positions: number[] = [];
+  private readonly colors: number[] = [];
+  private readonly slopes: number[] = [];
+
+  tri(three: Corner[], facet: Pt, color: THREE.Color) {
+    const [a, b, c] = three;
+    // Seen from above, whichever way round they came.
+    const area =
+      (b.at[2] - a.at[2]) * (c.at[0] - a.at[0]) - (b.at[0] - a.at[0]) * (c.at[2] - a.at[2]);
+    for (const p of area > 0 ? [a, b, c] : [a, c, b]) {
+      this.positions.push(...p.at);
+      this.colors.push(color.r, color.g, color.b);
+      this.slopes.push(...p.rise, ...facet);
+    }
+  }
+
+  geometry(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    const packed = (from: number[], max: number) =>
+      Int16Array.from(from, (v) => Math.max(-1, Math.min(1, v / max)) * 32767);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(packed(this.colors, 1), 3, true));
+    g.setAttribute('slopes', new THREE.BufferAttribute(packed(this.slopes, STEEPEST), 4, true));
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+/** The look of the countryside's ground, from slopes at the corners: its map of heights ends here. */
+function hillsMaterial(biome: Biome): THREE.Material {
+  const material = new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    // Hills hide what is behind them, so unlike the flat layers they write depth. The offset
+    // lets those layers, and the river, draw over the parts that lie level with them.
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 16,
+  });
+  material.customProgramCacheKey = () => 'hills';
+  material.onBeforeCompile = (shader) => {
+    const varying = 'varying vec3 vLandPoint;\nvarying vec4 vSlopes;';
+    shader.vertexShader = `attribute vec4 slopes;\n${varying}\n${shader.vertexShader}`.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+        vLandPoint = position;
+        vSlopes = slopes * ${STEEPEST.toFixed(1)};`,
+    );
+    groundLook(
+      shader,
+      biome,
+      `vec2 landAt = vLandPoint.xz;
+      vec2 landRise = vSlopes.xy;
+      vec2 landFacet = vSlopes.zw;
+      float landHigh = vLandPoint.y;
+      float landPixel = length(fwidth(landAt));`,
+      `${varying}\n${RELIEF_LIGHT}`,
+    );
+  };
+  return material;
 }
 
 /** Square metres of woods for each clump in them, as a multiple of its radius squared. */
@@ -96,45 +172,65 @@ export function hillsGeometry(
     const t = ((i % SIDE) / SIDE) * 2 - 1;
     return [[t, -1] as Pt, [1, t] as Pt, [-t, 1] as Pt, [-1, -t] as Pt][Math.floor(i / SIDE)];
   });
-  const ring = (d: number, step: number, n: number): V3[] =>
+  const corner = (at: V3, step: number): Corner => {
+    const [x, , y] = at;
+    const reach = Math.max(16, step * 0.4);
+    const wet = land.waterDistance(x, y) < 0;
+    return {
+      at,
+      // Bare earth reads as a scar on triangles this large.
+      soil: soil(land, x, y, false),
+      rise: wet
+        ? [0, 0]
+        : [
+            (wildLift(x + reach, y) - wildLift(x - reach, y)) / (2 * reach),
+            (wildLift(x, y + reach) - wildLift(x, y - reach)) / (2 * reach),
+          ],
+      wet,
+    };
+  };
+  const ring = (d: number, step: number, n: number): Corner[] =>
     unit.map(([ux, uy], i) => {
       const out = d + (n > 1 ? (hash2(i, n) - 0.5) * step * 0.5 : 0);
       const slide = n > 1 ? (hash2(n, i) - 0.5) * 0.7 * (2 / SIDE) : 0;
       const [sx, sy] = Math.abs(uy) === 1 && Math.abs(ux) < 1 ? [slide, 0] : [0, slide];
-      const corner = Math.abs(ux) === 1 && Math.abs(uy) === 1;
-      const x = cx + (ux + (corner ? 0 : sx)) * (hx + out);
-      const y = cy + (uy + (corner ? 0 : sy)) * (hy + out);
-      if (n) return [x, hillHeight(land, x, y, step), y];
+      const turn = Math.abs(ux) === 1 && Math.abs(uy) === 1;
+      const x = cx + (ux + (turn ? 0 : sx)) * (hx + out);
+      const y = cy + (uy + (turn ? 0 : sy)) * (hy + out);
+      if (n) return corner([x, hillHeight(land, x, y, step), y], step);
       // Below the lowest ground its triangles pass over, or they would come up through it.
       let low = hillHeight(land, x, y, step);
       for (const dx of [-TUCK, 0, TUCK])
         for (const dy of [-TUCK, 0, TUCK])
           low = Math.min(low, hillHeight(land, x + dx, y + dy, step));
-      return [x, low - tuck, y];
+      return corner([x, low - tuck, y], step);
     });
   const groves: Grove[] = [];
   const random = rng(6161);
-  const mb = new MeshBuilder();
   const color = new THREE.Color();
   const [ab, ac, normal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const tri = (a: V3, b: V3, c: V3) => {
+  const sheet = new Sheet();
+  const sea = !!land.river?.seasBeyond().length;
+  const tri = (...three: Corner[]) => {
+    const [a, b, c] = three.map((p) => p.at);
     const [mx, my] = [(a[0] + b[0] + c[0]) / 3, (a[2] + b[2] + c[2]) / 3];
-    const patch = land.patch(mx, my);
-    // Bare earth reads as a scar on triangles this large.
-    color.set(land.biome.ground[patch === 'dirt' ? 'meadow' : patch]);
     ab.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     ac.set(c[0] - a[0], c[1] - a[1], c[2] - a[2]);
     normal.crossVectors(ab, ac);
     const area = Math.abs(normal.y) / 2;
-    normal.normalize();
-    if (normal.y < 0) normal.negate();
-    const slope = Math.hypot(normal.x, normal.z) / normal.y;
+    const [east, north] = [-normal.x / normal.y, -normal.z / normal.y];
+    const slope = Math.hypot(east, north);
     const far = land.outside(mx, my);
-    const snow = weather(color, land.biome, (a[1] + b[1] + c[1]) / 3, [mx, my], far);
-    // A wide triangle lies less steep than the mountain it stands for.
-    bare(color, land.biome, slope * (1 + Math.max(far, 0) / 9000), snow);
+    color.setRGB(0, 0, 0);
+    for (const p of three) color.add(p.soil);
+    color.multiplyScalar(1 / 3);
+    weather(color, land.biome, (a[1] + b[1] + c[1]) / 3, [mx, my], far);
     color.multiplyScalar(1 + (hash2(Math.floor(mx), Math.floor(my)) - 0.5) * 0.05);
-    mb.tri(a, b, c, color, normal.toArray());
+    // The bed of the sea lies so deep far off that it is lost in fog, and showed as white specks where
+    // the sea's surface has seams. `seaFloor` is under those instead.
+    const wet = three.every((p) => p.wet);
+    if (wet && sea) return;
+    sheet.tri(three, wet ? [0, 0] : [east, north], color);
     if (far > wooded || slope > 0.32) return;
     plant(land, groves, random, area, land.clumped(mx, my), () => {
       let [u, v] = [random(), random()];
@@ -169,7 +265,7 @@ export function hillsGeometry(
     inner = outer;
     d += step;
   }
-  return { geometry: mb.geometry(), groves };
+  return { geometry: sheet.geometry(), groves };
 }
 
 /** Groves stand this far past the countryside, as a share of its size. */
@@ -180,17 +276,7 @@ export function hills(land: Land, reach: number, order: number): THREE.Group {
   const group = new THREE.Group();
   const wooded = (land.extent[2] - land.extent[0]) * WOODED;
   const { geometry, groves } = hillsGeometry(land, reach, wooded);
-  const ground = new THREE.Mesh(
-    geometry,
-    new THREE.MeshLambertMaterial({
-      vertexColors: true,
-      // Hills hide what is behind them, so unlike the flat layers they write depth. The offset
-      // lets those layers, and the river, draw over the parts that lie level with them.
-      polygonOffset: true,
-      polygonOffsetFactor: 2,
-      polygonOffsetUnits: 16,
-    }),
-  );
+  const ground = new THREE.Mesh(geometry, hillsMaterial(land.biome));
   ground.renderOrder = order;
   ground.frustumCulled = false;
   const canopy = new THREE.InstancedMesh(

@@ -16,6 +16,8 @@ export interface BiomeGround {
   fieldPlough: number;
   cliff: number;
   cliffDark: number;
+  /** Damp ground low between hills. */
+  valley: number;
   snow: number;
 }
 
@@ -36,6 +38,9 @@ export interface Biome {
   fieldThreshold: number;
   /** Elevation in metres where snow begins, or null on warm maps. */
   snowLine: number | null;
+  /** Bare rock (ADR 0107): the slope it begins at, the snow line as the shaders want it, and how strongly
+   * its layers show. */
+  rock: { from: number; snow: number; layers: number };
   /** What high ground is made of: red rock under desert tables, or null where grass covers it. */
   table: number | null;
 }
@@ -71,8 +76,9 @@ const ARID_WARM = {
   fieldWheat: 0xd9be7a,
   fieldCrop: 0xb8a86b,
   fieldPlough: 0xb88c68,
-  cliff: 0x9e7154,
-  cliffDark: 0x7d5740,
+  cliff: 0xb98660,
+  cliffDark: 0x94624a,
+  valley: 0xc3bd7c,
   canopy: [0x8b9b56, 0x9aa65e, 0x75884a] as [number, number, number],
   conifer: 0x627a4d,
 };
@@ -87,8 +93,9 @@ const ARID_COLD = {
   fieldWheat: 0xc8bb82,
   fieldCrop: 0x98ab78,
   fieldPlough: 0x9a8976,
-  cliff: 0x7a8088,
-  cliffDark: 0x5d646d,
+  cliff: 0x8d9296,
+  cliffDark: 0x6e757c,
+  valley: 0x9fb087,
   canopy: [0x6d8764, 0x7d9570, 0x5a7356] as [number, number, number],
   conifer: 0x456654,
 };
@@ -103,8 +110,9 @@ const LUSH_COLD = {
   fieldWheat: 0xccb878,
   fieldCrop: 0x88a86b,
   fieldPlough: 0x9a846b,
-  cliff: 0x747b82,
-  cliffDark: 0x585f68,
+  cliff: 0x898f91,
+  cliffDark: 0x6a7178,
+  valley: 0x76a067,
   canopy: [0x588656, 0x6a9660, 0x47734d] as [number, number, number],
   conifer: 0x3b634d,
 };
@@ -119,14 +127,16 @@ const LUSH_WARM = {
   fieldWheat: 0xdcc372,
   fieldCrop: 0x92bc5e,
   fieldPlough: 0xad8862,
-  cliff: 0x9a8f7b,
-  cliffDark: 0x7a7160,
+  cliff: 0xa69f84,
+  cliffDark: 0x89836c,
+  valley: 0x7fb858,
   canopy: [0x5d9646, 0x72ab52, 0x49823f] as [number, number, number],
   conifer: 0x457848,
 };
 
-const BASE_CLIFF = 0x84827b;
-const BASE_CLIFF_DARK = 0x65645e;
+const BASE_CLIFF = 0xaeac98;
+const BASE_CLIFF_DARK = 0x928f7f;
+const BASE_VALLEY = 0x9cc070;
 const SNOW = 0xeef3f6;
 
 export function biomeOf(climate: Climate = TEMPERATE): Biome {
@@ -174,6 +184,7 @@ export function biomeOf(climate: Climate = TEMPERATE): Biome {
     fieldPlough: tint(GROUND.fieldPlough, 'fieldPlough'),
     cliff: tint(BASE_CLIFF, 'cliff'),
     cliffDark: tint(BASE_CLIFF_DARK, 'cliffDark'),
+    valley: tint(BASE_VALLEY, 'valley'),
     snow: SNOW,
   };
 
@@ -220,6 +231,12 @@ export function biomeOf(climate: Climate = TEMPERATE): Biome {
     scatterChance: desert ? cacti : scatter,
     fieldThreshold,
     snowLine,
+    rock: {
+      // Grass holds on longer where nothing is dry or frozen.
+      from: desert ? 0.24 : snowLine === null ? 0.5 : 0.27,
+      snow: snowLine ?? 1e6,
+      layers: desert ? 0.3 : 0.12,
+    },
     table: desert ? 0xc58a5e : null,
   };
 }
