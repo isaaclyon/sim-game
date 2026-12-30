@@ -7,6 +7,8 @@ use crate::water::WaterKind;
 use crate::{Command, Config, Zone};
 use std::cmp::Reverse;
 
+mod land_size;
+
 fn town() -> World {
     let mut w = World::generate(Config::default(), 4, 4);
     w.apply(Command::SpawnAgents { count: 30 });

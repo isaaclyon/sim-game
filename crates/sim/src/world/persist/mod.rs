@@ -193,6 +193,7 @@ impl World {
         world.validate().map_err(SaveError::Invalid)?;
         world.roads.measure_mouths_loaded();
         ensure(world.traffic.fits(&world.roads), "turn lanes").map_err(SaveError::Invalid)?;
+        land.check(world.bounds()).map_err(SaveError::Invalid)?;
         world.land = Land::restore(&land, world.bounds()).ok_or(SaveError::OtherLand)?;
         world
             .restore_stage_lights(lights)
