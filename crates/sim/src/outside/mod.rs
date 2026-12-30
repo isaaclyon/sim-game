@@ -1,8 +1,9 @@
 //! The road from outside (ADR 0104): the one road a new town starts with. It is laid over the
-//! finished land from the map's seed, either across the map or in from its edge to near the middle,
-//! and runs on past the edge. Only adds, multiplies, divides and takes square roots, so every
-//! machine lays the same road.
+//! finished land from the map's seed, either across the map near an edge or in from an edge and
+//! ending nearby, and runs on past the edge. Only adds, multiplies, divides and takes square roots,
+//! so every machine lays the same road.
 
+mod grid;
 mod route;
 mod smooth;
 

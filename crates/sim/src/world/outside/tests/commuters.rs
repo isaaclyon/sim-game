@@ -85,7 +85,12 @@ fn workplaces_rezoned_while_they_are_about() {
     until_on_the_way(&mut t, 3);
     for zone in [Zone::None, Zone::ResidentialLow, Zone::IndustrialLow] {
         for row in 1..5 {
-            t.paint(row, 5, zone);
+            let z = if zone == Zone::IndustrialLow && row == 1 {
+                Zone::CommercialLow
+            } else {
+                zone
+            };
+            t.paint(row, 5, z);
             t.run(25);
         }
         t.run(600);
