@@ -122,4 +122,7 @@ export type LandMessage =
     heights: Int16Array;
     climate: Climate;
     beyond: BeyondLand;
+    /** `[ax, ay, bx, by]` of a first street to suggest, from the road from outside towards the
+     * middle (ADR 0104); empty for a city without that road. */
+    firstStreet: Float32Array;
   };

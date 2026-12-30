@@ -8,7 +8,7 @@ import { decide, previewDistrict } from './district-worker';
 import { buildOrganic, draftPreview, pointPreview, rawDraft, retryRoad } from './drafts';
 import { historyCommand, readHistory } from './history-worker';
 import type { Inspected } from './inspect-worker';
-import { readBuilding, readCitizen, readLine, readPlant, readStation } from './inspect-worker';
+import { readInspected } from './inspect-worker';
 import { LandSender } from './land-worker';
 import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
@@ -111,48 +111,15 @@ function sendFrame(s: Sim, perTick = 0) {
     signals.buffer,
     crosswalks.buffer,
   ]);
-  sendCitizen(s);
-  sendBuilding(s);
-  sendStation(s);
-  sendPlant(s);
-  sendLine(s);
+  sendInspected(s);
 }
 
-/** Details of the selected citizen, sent only while someone is selected. */
-function sendCitizen(s: Sim) {
-  if (inspected?.kind !== 'citizen') return;
-  const citizen = readCitizen(s, inspected.id);
-  post({ type: 'citizen', selection: inspected.selection, citizen });
-  if (!citizen) inspected = null;
-}
-
-function sendLine(s: Sim) {
-  if (inspected?.kind !== 'line') return;
-  const line = readLine(s, inspected.id);
-  post({ type: 'line', selection: inspected.selection, line });
-  if (!line) inspected = null;
-}
-
-function sendStation(s: Sim) {
-  if (inspected?.kind !== 'station') return;
-  const station = readStation(s, inspected.x, inspected.y);
-  post({ type: 'station', selection: inspected.selection, station });
-  if (!station) inspected = null;
-}
-
-function sendPlant(s: Sim) {
-  if (inspected?.kind !== 'plant') return;
-  const plant = readPlant(s, inspected.x, inspected.y);
-  post({ type: 'plant', selection: inspected.selection, plant });
-  if (!plant) inspected = null;
-}
-
-/** One building only, using the same live query contract as citizen inspection. */
-function sendBuilding(s: Sim) {
-  if (inspected?.kind !== 'building') return;
-  const building = readBuilding(s, inspected.id);
-  post({ type: 'building', selection: inspected.selection, building });
-  if (!building) inspected = null;
+/** Details of whatever is selected, sent only while something is. */
+function sendInspected(s: Sim) {
+  if (!inspected) return;
+  const { message, gone } = readInspected(s, inspected);
+  post(message);
+  if (gone) inspected = null;
 }
 
 function step() {
@@ -441,7 +408,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       const bus = msg.agent === null ? undefined : sim?.bus_line(msg.agent);
       if (bus !== undefined && sim) {
         inspected = { selection: msg.selection, kind: 'line', id: bus };
-        sendLine(sim);
+        sendInspected(sim);
+        break;
+      }
+      if (msg.agent !== null && sim?.outsider_info(msg.agent)) {
+        inspected = { selection: msg.selection, kind: 'outsider', id: msg.agent };
+        sendInspected(sim);
         break;
       }
       const citizen = msg.agent === null ? undefined : sim?.citizen_of_agent(msg.agent);
@@ -450,27 +422,27 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
         if (msg.agent !== null) post({ type: 'citizen', selection: msg.selection, citizen: null });
       } else if (sim) {
         inspected = { selection: msg.selection, kind: 'citizen', id: citizen };
-        sendCitizen(sim);
+        sendInspected(sim);
       }
       break;
     }
     case 'inspectCitizen':
       inspected = { selection: msg.selection, kind: 'citizen', id: msg.citizen };
-      if (sim) sendCitizen(sim);
+      if (sim) sendInspected(sim);
       break;
     case 'inspectStop': {
       const line = sim?.line_at(msg.x, msg.y);
       inspected = line === undefined ? null : { selection: msg.selection, kind: 'line', id: line };
-      if (sim) sendLine(sim);
+      if (sim) sendInspected(sim);
       break;
     }
     case 'inspectStation':
       inspected = { selection: msg.selection, kind: 'station', x: msg.x, y: msg.y };
-      if (sim) sendStation(sim);
+      if (sim) sendInspected(sim);
       break;
     case 'inspectPlant':
       inspected = { selection: msg.selection, kind: 'plant', x: msg.x, y: msg.y };
-      if (sim) sendPlant(sim);
+      if (sim) sendInspected(sim);
       break;
     case 'inspectBuilding': {
       inspected =
@@ -481,7 +453,7 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
               kind: 'building',
               id: msg.building,
             };
-      if (sim) sendBuilding(sim);
+      if (sim) sendInspected(sim);
       break;
     }
   }

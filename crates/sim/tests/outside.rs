@@ -176,7 +176,7 @@ fn people_move_in_by_car_and_only_once_the_town_is_linked() {
             waited += 1;
             assert!(waited < 600, "nobody came");
         }
-        assert!(waited > 60, "they came from far away in {waited} s");
+        assert!((30..150).contains(&waited), "they came in {waited} s");
         assert!(coming(&w) > 0 && !needs_road(&w));
         run(&mut w, 600);
         assert!(w.stats().population > 60, "{}", w.stats().population);

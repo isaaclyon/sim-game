@@ -29,6 +29,10 @@ const APART_S: f32 = 1.5;
 /// A home no car can reach asks again after this long, and one whose family turned back.
 const ASK_AGAIN_S: f32 = 5.0;
 const TURNED_BACK_S: f32 = 30.0;
+/// The first residents, who set out from this near by: the edge of the map is minutes away, long for a
+/// player who waits for anybody at all.
+const FIRST: u32 = 150;
+const NEAR_M: f32 = 1200.0;
 /// People drive as near as this to a home cars cannot reach and walk the rest, metres.
 const ON_FOOT_M: f32 = 400.0;
 /// Cars on their way out at once; the rest of a mass departure is not shown.
@@ -292,7 +296,10 @@ impl World {
         }
         let gates = self.outside.gates.len() as u32;
         let from = self.outside.below(gates);
-        let from = self.gate(from as usize)?;
+        let mut from = self.gate(from as usize)?;
+        if self.residents.population < FIRST {
+            from = self.on_the_way(from, to);
+        }
         self.outside.next_in = self.totals.tick + self.secs_to_ticks(APART_S / gates as f32);
         self.send_car(Errand::MovingIn(home), from, to);
         Some(0.0)

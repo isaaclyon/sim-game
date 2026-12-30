@@ -250,6 +250,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     undoRedo.buildingsChanged();
   } else if (msg.type === 'citizen') {
     inspector.receive(msg.selection, msg.citizen);
+  } else if (msg.type === 'outsider') {
+    inspector.receiveOutsider(msg.selection, msg.outsider);
   } else if (msg.type === 'building') {
     inspector.receiveBuilding(msg.selection, msg.building);
   } else if (msg.type === 'station') {

@@ -6,6 +6,7 @@ import {
   BusLeg,
   type BusLine,
   type Citizen,
+  type Outsider,
   type Place,
   Site,
   type Station,
@@ -203,6 +204,40 @@ export function citizenCard(c: Citizen): Card {
   const alert = c.resident && c.child && !c.school ? 'No school has a seat in reach' : null;
   const nobody = { people: [], more: 0, land: null, budget: null };
   return { title: c.name, sub: citizenSub(c), alert, trip: under, ...nobody, facts };
+}
+
+/** The card for a car whose people do not live in town (ADR 0104). */
+export function outsiderCard(o: Outsider): Card {
+  const [title, sub, from, to] = {
+    1: [
+      'A new family',
+      'On their way to a home in town',
+      'Out of town',
+      o.home ? capital(place(o.home)) : 'Town',
+    ],
+    2: ['Leaving town', 'Moving away for good', 'Town', 'Out of town'],
+    3: ['A passing car', 'On its way somewhere else', 'Out of town', 'Out of town'],
+  }[o.errand];
+  const minutes = o.trip?.minutesLeft ?? 0;
+  const trip: TripPlate = {
+    doing: ['Moving in', 'Moving out', 'Passing through'][o.errand - 1],
+    left: o.trip ? `${minutes} min left` : 'Setting off',
+    from,
+    to,
+    done: o.trip?.done ?? 0,
+    icon: 'car',
+  };
+  return {
+    title,
+    sub,
+    alert: null,
+    trip,
+    people: [],
+    more: 0,
+    land: null,
+    budget: null,
+    facts: [],
+  };
 }
 
 /** `b`: the building whose card lists them, which needs no naming. */

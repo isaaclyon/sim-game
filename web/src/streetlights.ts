@@ -30,6 +30,8 @@ const POOL_RADIUS = 14;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
 const PEDESTRIAN = 6;
+/** Out in the country, so unlit (ADR 0104). */
+const OUTSIDE_ROAD = 9;
 
 const STEEL = new THREE.Color(0x6f747a);
 const HOUSING = new THREE.Color(0x3a3d42);
@@ -75,7 +77,7 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     const start = continues ? chain : 0;
     chain = start + length;
     last = [bx, by, cls];
-    if (length === 0) continue;
+    if (length === 0 || cls === OUTSIDE_ROAD) continue;
     const [ux, uy] = [(bx - ax) / length, (by - ay) / length];
     const step = STEP[isMain(cls) ? 1 : cls] ?? STEP[0];
     const half = roadHalfWidth(cls) + INSET;

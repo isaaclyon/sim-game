@@ -9,6 +9,7 @@ import {
   type MapSettings,
   TEMPERATE,
 } from './protocol';
+import { OUTSIDE_ROAD } from './protocol-designs';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type Bounds = [number, number, number, number];
@@ -54,7 +55,9 @@ export class LandSender {
         heights: s.beyond_heights(),
         water: s.beyond_water(),
       };
-      this.post({ type: 'land', river, edges: s.land_edges(), heights, climate, beyond }, [
+      const edges = s.land_edges();
+      const firstStreet = s.first_street();
+      this.post({ type: 'land', river, edges, heights, climate, beyond, firstStreet }, [
         river.buffer,
         heights.buffer,
         beyond.heights.buffer,
@@ -63,8 +66,11 @@ export class LandSender {
     const version = s.roads_version();
     if (version === this.roads) return;
     this.roads = version;
-    const segments = s.road_segments();
-    const [mouths, bays, bridges] = [s.road_mouths(), s.road_bays(), s.bridges()];
+    const tails = tailSegments(s.outside_tails());
+    const n = tails.length / 5;
+    const segments = joined(s.road_segments(), tails);
+    const mouths = joined(s.road_mouths(), new Float32Array(2 * n));
+    const [bays, bridges] = [joined(s.road_bays(), new Float32Array(3 * n)), s.bridges()];
     const bounds = [...s.bounds()] as Bounds;
     this.post({ type: 'roads', segments, mouths, bays, bridges, bounds }, [
       segments.buffer,
@@ -73,6 +79,22 @@ export class LandSender {
       bridges.buffer,
     ]);
   }
+}
+
+function joined(a: Float32Array, b: Float32Array): Float32Array {
+  const out = new Float32Array(a.length + b.length);
+  out.set(a);
+  out.set(b, a.length);
+  return out;
+}
+
+/** What is seen of the road from outside past where its cars come and go, as `segments`. */
+function tailSegments(tails: Float32Array): Float32Array {
+  const out: number[] = [];
+  for (let i = 0; i < tails.length; i += 1 + 2 * tails[i])
+    for (let k = i + 1; k < i + 2 * tails[i] - 1; k += 2)
+      out.push(...tails.subarray(k, k + 4), OUTSIDE_ROAD);
+  return new Float32Array(out);
 }
 
 /** What the land makes of the road through raw draft points. */

@@ -5,7 +5,7 @@ import { buildBuildingGeometry } from '../src/building-kit/index.ts';
 import { archetype } from '../src/building-kit/kit.ts';
 import { PRESENT_DAY, VILLAGE } from '../src/building-kit/style.ts';
 import { DIRT_ROADS, ROADS, SIDEWALK, VERGE } from '../src/palette.ts';
-import { Era } from '../src/protocol.ts';
+import { Era, OUTSIDE_ROAD } from '../src/protocol.ts';
 import { RoadSurface } from '../src/road-surface.ts';
 
 const ring = (x) => [
@@ -78,10 +78,16 @@ test('roads are dirt without paint in a village and asphalt once the town arrive
   assert.ok(ROADS.map(linear).includes(first()), 'a town until the sim says otherwise');
   surface.setEra(Era.Village);
   assert.ok(DIRT_ROADS.map(linear).includes(first()));
-  assert.equal(markings.visible, false, 'dirt tracks have no lane paint');
+  const painted = () => (markings.geometry.getIndex()?.count ?? 0) > 0;
+  assert.equal(painted(), false, 'dirt tracks have no lane paint');
   assert.equal(sidewalks.material.color.getHex(), linear(VERGE));
   surface.setEra(Era.Town);
   assert.ok(ROADS.map(linear).includes(first()));
-  assert.equal(markings.visible, true);
+  assert.equal(painted(), true);
+  surface.setEra(Era.Village);
+  surface.set(new Float32Array([0, 0, 100, 0, OUTSIDE_ROAD]));
+  assert.ok(ROADS.map(linear).includes(first()), 'the highway is paved before the town');
+  assert.equal(painted(), true);
+  surface.setEra(Era.Town);
   assert.equal(sidewalks.material.color.getHex(), linear(SIDEWALK));
 });

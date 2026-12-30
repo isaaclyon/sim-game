@@ -2,6 +2,7 @@
 // from what the sim says is there; the sign goes once all are done, the town has grown past
 // needing it, or the player says so.
 import { type Stats, Zone } from '../protocol';
+import { OUTSIDE_ROAD } from '../protocol-designs.ts';
 import { h } from './dom';
 import { fmt } from './figures';
 import { put } from './signs';
@@ -19,7 +20,7 @@ interface Step {
 const STEPS: Step[] = [
   {
     text: 'Draw your first street',
-    how: 'Pick Street, then click where it starts and where it ends, like the one marked on the grass.',
+    how: 'Pick Street and start it on the highway, like the one marked. Everyone moves in that way.',
     category: 'roads',
   },
   {
@@ -38,6 +39,18 @@ const STEPS: Step[] = [
     category: 'power',
   },
 ];
+
+/** Whether a street meets the road from outside (ADR 0104); in a city without one, any road will do. */
+function joinsHighway(segments: Float32Array): boolean {
+  const ends = new Set<string>();
+  const outside = (i: number) => segments[i + 4] === OUTSIDE_ROAD;
+  const at = (i: number, k: number) => `${segments[i + k]},${segments[i + k + 1]}`;
+  for (let i = 0; i < segments.length; i += 5) if (outside(i)) ends.add(at(i, 0)).add(at(i, 2));
+  if (!ends.size) return segments.length > 0;
+  for (let i = 0; i < segments.length; i += 5)
+    if (!outside(i) && (ends.has(at(i, 0)) || ends.has(at(i, 2)))) return true;
+  return false;
+}
 
 export interface GuideActions {
   openCategory(id: string, focus: boolean): void;
@@ -93,7 +106,7 @@ export class Guide {
 
   /** `segments` as in the `roads` message. */
   setRoads(segments: Float32Array) {
-    this.done[0] = segments.length > 0;
+    this.done[0] = joinsHighway(segments);
     this.known = true;
   }
 

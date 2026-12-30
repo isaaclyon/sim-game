@@ -1,12 +1,26 @@
 // The inspector's answers (ADR 0022, 0029): the worker asks the sim about one citizen or
 // building and converts names, nothing more.
 import { type BudgetView, Sim } from './pkg/sim_wasm';
-import type { Budget, Building, BusLine, Citizen, Place, Plant, Station } from './protocol';
+import type {
+  Budget,
+  Building,
+  BusLine,
+  Citizen,
+  FromWorker,
+  Outsider,
+  Place,
+  Plant,
+  Station,
+} from './protocol';
 
 /** One inspector subject. Citizens persist even while their travel slot is hidden. */
 export type Inspected =
-  | { selection: number; kind: 'citizen' | 'building' | 'line'; id: number }
-  | { selection: number; kind: 'station' | 'plant'; x: number; y: number };
+  | { selection: number; kind: 'citizen'; id: number }
+  | { selection: number; kind: 'building'; id: number }
+  | { selection: number; kind: 'line'; id: number }
+  | { selection: number; kind: 'outsider'; id: number }
+  | { selection: number; kind: 'station'; x: number; y: number }
+  | { selection: number; kind: 'plant'; x: number; y: number };
 
 function place(building: number | undefined, zone: number | undefined): Place | null {
   return building === undefined ? null : { building, zone: zone as Place['zone'] };
@@ -57,6 +71,22 @@ function readBudget(v: BudgetView): Budget {
   const budget = { units, min, max, upkeep, unitUpkeep: v.unit_upkeep, jobs };
   v.free();
   return budget;
+}
+
+/** What car `agent` does on the road from outside; null for any other. */
+export function readOutsider(s: Sim, agent: number): Outsider | null {
+  const v = s.outsider_info(agent);
+  if (!v) return null;
+  const { errand, home, home_zone, trip_done, trip_minutes } = v;
+  v.free();
+  return {
+    errand: errand as Outsider['errand'],
+    home: place(home, home_zone),
+    trip:
+      trip_done === undefined || trip_minutes === undefined
+        ? null
+        : { done: trip_done, minutesLeft: trip_minutes },
+  };
 }
 
 /** The sim's details of the fire station at a point; null if none stands there. */
@@ -124,4 +154,35 @@ export function readBuilding(s: Sim, id: number): Building | null {
   };
   v.free();
   return building;
+}
+
+/** The message that answers one selection, and whether its subject is gone. */
+export function readInspected(s: Sim, on: Inspected): { message: FromWorker; gone: boolean } {
+  const { selection } = on;
+  switch (on.kind) {
+    case 'citizen': {
+      const citizen = readCitizen(s, on.id);
+      return { message: { type: 'citizen', selection, citizen }, gone: !citizen };
+    }
+    case 'outsider': {
+      const outsider = readOutsider(s, on.id);
+      return { message: { type: 'outsider', selection, outsider }, gone: !outsider };
+    }
+    case 'building': {
+      const building = readBuilding(s, on.id);
+      return { message: { type: 'building', selection, building }, gone: !building };
+    }
+    case 'station': {
+      const station = readStation(s, on.x, on.y);
+      return { message: { type: 'station', selection, station }, gone: !station };
+    }
+    case 'plant': {
+      const plant = readPlant(s, on.x, on.y);
+      return { message: { type: 'plant', selection, plant }, gone: !plant };
+    }
+    case 'line': {
+      const line = readLine(s, on.id);
+      return { message: { type: 'line', selection, line }, gone: !line };
+    }
+  }
 }

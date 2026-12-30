@@ -1,8 +1,9 @@
 //! The cars that only pass through (ADR 0104), from one end of the road from outside to the other.
 
-use super::Errand;
+use super::{Errand, NEAR_M};
 use crate::agents::{AgentId, AgentState};
 use crate::clock::clock_at;
+use crate::geometry::dist;
 use crate::road::{LaneId, NodeId, RoadClass};
 use crate::world::World;
 
@@ -23,6 +24,27 @@ impl World {
             at = self.roads.lane_to[next as usize];
         }
         (!way.is_empty()).then_some(way)
+    }
+
+    /// The last junction or bend of the road from outside on the way from its end `gate` that is still
+    /// `NEAR_M` from `to`.
+    pub(super) fn on_the_way(&self, gate: NodeId, to: NodeId) -> NodeId {
+        let far = |n: NodeId| {
+            let at = |n: usize| (self.roads.node_x[n], self.roads.node_y[n]);
+            dist(at(n as usize), at(to as usize)) >= NEAR_M
+        };
+        let (mut at, mut came) = (gate, None);
+        loop {
+            let on = (self.roads.out_lanes(at).iter().copied())
+                .find(|&l| self.roads.lane_class(l) == RoadClass::Outside && Some(l ^ 1) != came);
+            // It never comes near: all the way from its end, then.
+            let Some(on) = on else { return gate };
+            let next = self.roads.lane_to[on as usize];
+            if !far(next) {
+                return at;
+            }
+            (at, came) = (next, Some(on));
+        }
     }
 
     /// Now and then a car passes through, more by day than at night. Never on a road that ends in

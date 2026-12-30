@@ -126,6 +126,18 @@ impl Sim {
         out
     }
 
+    /// `[n, x0, y0, …]` per end of the road from outside; see `World::write_outside_tails`.
+    pub fn outside_tails(&mut self) -> Vec<f32> {
+        self.world.write_outside_tails(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// `[ax, ay, bx, by]` of a first street to suggest; see `World::write_first_street`.
+    pub fn first_street(&mut self) -> Vec<f32> {
+        self.world.write_first_street(&mut self.buf);
+        self.buf.clone()
+    }
+
     /// `[min_x, min_y, max_x, max_y]` where the rivers leave the map; empty on a flat map.
     pub fn land_edges(&self) -> Vec<f32> {
         self.world.land.edges()

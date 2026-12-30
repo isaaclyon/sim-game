@@ -1,5 +1,6 @@
 //! The inspector's answers (ADR 0022, 0029): type conversion only, like the rest of this crate.
 
+use sim::world::Errand;
 use wasm_bindgen::prelude::*;
 
 use crate::Sim;
@@ -185,6 +186,37 @@ impl Sim {
             quicker_than: c.quicker_than.map_or(0, |w| w as u8),
             trip_done: c.trip.map(|t| t.done),
             trip_minutes: c.trip.map(|t| t.minutes_left),
+        })
+    }
+}
+
+/// A car of the road from outside (ADR 0104): `errand` 1 = a family moving in, 2 = people leaving
+/// town, 3 = only passing through. `home` is where a family is bound.
+#[wasm_bindgen]
+pub struct OutsiderView {
+    pub errand: u8,
+    pub home: Option<u32>,
+    pub home_zone: Option<u8>,
+    pub trip_done: Option<f32>,
+    pub trip_minutes: Option<u32>,
+}
+
+#[wasm_bindgen]
+impl Sim {
+    /// What car `agent` is doing on the road from outside; `None` for any other.
+    pub fn outsider_info(&self, agent: u32) -> Option<OutsiderView> {
+        let info = self.world.outsider_info(agent)?;
+        Some(OutsiderView {
+            errand: match info.errand {
+                Errand::None => return None,
+                Errand::MovingIn(_) => 1,
+                Errand::MovingOut => 2,
+                Errand::PassingThrough => 3,
+            },
+            home: info.home.as_ref().map(|p| p.building),
+            home_zone: info.home.as_ref().map(|p| p.zone as u8),
+            trip_done: info.trip.map(|t| t.done),
+            trip_minutes: info.trip.map(|t| t.minutes_left),
         })
     }
 }

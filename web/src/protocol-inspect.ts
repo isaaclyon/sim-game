@@ -122,6 +122,14 @@ export interface Budget {
   jobs: number;
 }
 
+/** A car on the road from outside (ADR 0104), whose people do not live in town: `errand` 1 = moving
+ * in, to `home`, 2 = leaving for good, 3 = passing through. */
+export interface Outsider {
+  errand: 1 | 2 | 3;
+  home: Place | null;
+  trip: Citizen['trip'];
+}
+
 /** A fire station, which is not a building of the zones and has no ID (ADR 0056). */
 export interface Station {
   budget: Budget;

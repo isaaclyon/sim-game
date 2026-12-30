@@ -109,6 +109,13 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     category: 'zones',
     items: ['small-shops', 'stores'],
   },
+  [Need.RoadOutside]: {
+    icon: 'home',
+    title: 'No way into town',
+    who: ['home building has no road to the highway', 'home buildings have no road to the highway'],
+    category: 'roads',
+    items: ['street'],
+  },
   [Need.CarAccess]: {
     icon: 'car',
     title: 'Cut off by car',
