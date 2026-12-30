@@ -10,7 +10,7 @@ use crate::road::RoadNetwork;
 /// Highest the land may be in any save, centimetres.
 pub(super) const SUMMIT: i16 = 20_000;
 /// Slope at or above this (metres of rise per metre horizontally, ~19°) is an unbuildable cliff (ADR 0102).
-pub(crate) const CLIFF_GRADE: f32 = 0.35;
+pub const CLIFF_GRADE: f32 = 0.35;
 /// Broad hills and the bumps on them: height and distance between tops, metres.
 const BROAD: (f32, f32) = (71.0, 900.0);
 const BUMPS: (f32, f32) = (8.0, 380.0);

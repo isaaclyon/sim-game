@@ -13,6 +13,8 @@ mod kind;
 #[cfg(test)]
 mod kinds_tests;
 mod outline;
+#[doc(hidden)]
+pub mod prototype;
 mod river;
 mod shore;
 mod slopes;
@@ -24,6 +26,7 @@ pub(crate) use bridge::{build_rate, upkeep_rate};
 pub use climate::{Climate, MapSettings};
 pub use kind::MapKind;
 pub(crate) use shore::SHORE_NOTABLE;
+pub use slopes::CLIFF_GRADE;
 pub(crate) use slopes::VIEW_NOTABLE;
 
 use serde::{Deserialize, Serialize};
