@@ -66,11 +66,11 @@ test('land runs on past the countryside, clear of its water, and rises into moun
     // Under the countryside the first ring never sticks out.
     const [x, y] = [(xs[0] + xs[1] + xs[2]) / 3, (ys[0] + ys[1] + ys[2]) / 3];
     if (land.outside(x, y) < -20)
-      assert.ok((a[1] + b[1] + c[1]) / 3 < Math.max(liftAt(x, y), 0) + 1.5, `${x}, ${y}`);
+      assert.ok((a[1] + b[1] + c[1]) / 3 < Math.max(liftAt(x, y), 0) + 0.5, `${x}, ${y}`);
   });
   assert.ok(under > 10, `${under}`);
 
-  assert.ok(groves.length > 1000 && groves.length < 80000, `${groves.length}`);
+  assert.ok(groves.length > 1000 && groves.length < 60000, `${groves.length}`);
   for (const g of groves) {
     assert.ok(land.clumped(g.x, g.y) >= 0 && land.waterDistance(g.x, g.y) >= g.radius);
     assert.ok(snowAt(land.biome, g.height, [g.x, g.y], land.outside(g.x, g.y)) < 0.5);
