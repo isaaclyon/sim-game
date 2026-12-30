@@ -33,7 +33,7 @@ const WILD_MARGIN = 5;
 const BANK_MARGIN = 12;
 const GROUND_CELL = 40;
 /** The countryside reaches this much of the map's size past it. */
-export const COUNTRYSIDE = 0.35;
+export const COUNTRYSIDE = 0.2;
 
 export class Scenery {
   readonly group = new THREE.Group();

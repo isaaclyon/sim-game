@@ -75,10 +75,14 @@ pub(super) fn raise(
     }
     for layer in &mut layers {
         for k in 0..layer.frame.len() {
-            layer.heights[k] = squash(
-                recipe.rock.stand(layer.heights[k]),
-                map.past(layer.frame.at(k)),
-            );
+            let past = map.past(layer.frame.at(k));
+            let h = squash(recipe.rock.stand(layer.heights[k]), past);
+            // Water that finds no way out stands on a plain: round a level map it would be a step.
+            let share = match recipe.level {
+                true => super::river::ease(past, shape::LEVEL.0, shape::LEVEL.1),
+                false => 1.0,
+            };
+            layer.heights[k] = h * share;
         }
     }
     if recipe.rock.beds > 0.0 {
@@ -138,7 +142,7 @@ fn wear(
             false => 1e9,
         })
         .collect();
-    shape::spread(&f, &mut away);
+    shape::spread(&f, &mut away, 1.0);
     let mut uplift = recipe.uplift(seed, map, grid, &away);
     let loose = recipe.loose(seed, grid);
     let mut hold: Vec<Hold> = wet
@@ -231,6 +235,7 @@ fn wear(
         // them, and what that leaves without a way out fills up.
         rain::fall(&f, &mut h, &wet, recipe.drops, mix(seed, 40));
         creep::creep(&f, &mut h, &wet, &loose, recipe.soften);
+        shape::spread(&f, &mut h, recipe.limit);
         flow.route(&f, &h, &hold, &inflow, seed, 0.0);
         flow.fill(&f, &mut h, &hold);
     }

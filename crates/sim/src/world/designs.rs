@@ -96,11 +96,6 @@ impl World {
         self.dividers_new
     }
 
-    pub(super) fn has_parted_roads(&self) -> bool {
-        (self.roads.active_roads())
-            .any(|r| [2 * r, 2 * r + 1].iter().any(|&l| self.roads.is_parted(l)))
-    }
-
     pub fn designs_version(&self) -> u32 {
         self.designs.version
     }

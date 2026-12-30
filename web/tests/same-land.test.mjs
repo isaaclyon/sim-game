@@ -27,7 +27,12 @@ test('WASM makes the land that a native build pinned for each seed', () => {
       what === 'kind'
         ? Sim.on_map(Number(map), Number(seed), 60, 60)
         : Sim.on_custom(new Uint8Array(map.split(',').map(Number)), Number(seed), 60, 60);
-    const found = hash(sim.river_outline(), sim.land_heights());
+    const found = hash(
+      sim.river_outline(),
+      sim.land_heights(),
+      sim.beyond_heights(),
+      sim.beyond_water(),
+    );
     sim.free();
     return found !== expected;
   });

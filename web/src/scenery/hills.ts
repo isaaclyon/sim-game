@@ -50,9 +50,9 @@ export interface Grove {
 }
 
 /** Square metres of woods for each clump in them, as a multiple of its radius squared. */
-const ROOM = 5.3;
+const ROOM = 7;
 /** Clumps are this wide where trees stop, and this many metres on they are as wide as they get. */
-const CLUMP: [number, number] = [9, 34];
+const CLUMP: [number, number] = [12, 44];
 const CLUMP_REACH = 4500;
 
 /** Clumps for a piece of ground of `area` square metres, whose places `pick` chooses. */

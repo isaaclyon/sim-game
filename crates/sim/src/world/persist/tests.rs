@@ -7,8 +7,6 @@ use crate::water::WaterKind;
 use crate::{Command, Config, Zone};
 use std::cmp::Reverse;
 
-mod older;
-
 fn town() -> World {
     let mut w = World::generate(Config::default(), 4, 4);
     w.apply(Command::SpawnAgents { count: 30 });
@@ -414,7 +412,7 @@ fn land_that_does_not_cover_the_map_is_refused() {
     let mut w = World::river(Config::default(), 10, 10);
     assert!(World::load(&w.save().unwrap()).is_ok());
     w.land = World::river(Config::default(), 11, 10).land;
-    assert_eq!(refused(&w), SaveError::Invalid("land size"));
+    assert_eq!(refused(&w), SaveError::OtherLand);
 }
 
 #[test]

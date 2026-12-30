@@ -73,6 +73,10 @@ pub(crate) struct Recipe {
     /// The same once at the end, streams and all: square metres.
     pub(super) soften: f32,
     pub(super) rock: Rock,
+    /// The steepest between two neighbouring points of the finished land. Both ways at once a slope can
+    /// be 1.42 times that; without cliffs asked for, still less than
+    /// `CLIFF_GRADE`, so a road can go anywhere.
+    pub(super) limit: f32,
     /// Level ground beside water ends this far from it at the least and most, metres.
     valley: (f32, f32),
     /// Half the width of a side valley's floor, metres per square root of a square metre it drains.
@@ -89,7 +93,7 @@ pub(crate) struct Recipe {
 /// the second, metres.
 const SITE: (f32, f32) = (260.0, 1000.0);
 /// Past a level map the land starts to rise here and is itself from the second, metres.
-const LEVEL: (f32, f32) = (3200.0, 7000.0);
+pub(super) const LEVEL: (f32, f32) = (3200.0, 7000.0);
 
 fn mixed(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
@@ -134,7 +138,7 @@ impl Recipe {
         let peak = if level {
             60.0
         } else {
-            (18.0 + 135.0 * high + 55.0 * high * crag + 30.0 * high * beds).min(420.0 * high)
+            (18.0 + 115.0 * high + 75.0 * high * crag + 50.0 * high * beds).min(420.0 * high)
         };
         Self {
             peak,
@@ -147,6 +151,7 @@ impl Recipe {
                 beds,
                 steepest: of(0.45, 0.75, 0.3),
             },
+            limit: of(0.245, 1.5, 1.5),
             valley: (
                 of(90.0, 60.0, 60.0) * shore,
                 of(700.0, 700.0, 420.0) * (0.5 + 0.5 * shore),
@@ -202,20 +207,22 @@ impl Recipe {
     }
 }
 
-/// Spreads `out`, metres from each point to something, over the grid, near enough.
-pub(super) fn spread(f: &Frame, out: &mut [f32]) {
+/// Lowers each value of `out` to the least of any other plus `rate` a metre on the way from it, near
+/// enough.
+pub(super) fn spread(f: &Frame, out: &mut [f32], rate: f32) {
     let (c, n) = (f.cols, f.len());
-    let across = f.cell * 2f32.sqrt();
+    let along = f.cell * rate;
+    let across = along * 2f32.sqrt();
     for back in [false, true] {
         for k in 0..n {
             let i = k % c;
             let at = |k: usize| if back { n - 1 - k } else { k };
             let mut least = out[at(k)];
             if i > 0 {
-                least = least.min(out[at(k - 1)] + f.cell);
+                least = least.min(out[at(k - 1)] + along);
             }
             if k >= c {
-                least = least.min(out[at(k - c)] + f.cell);
+                least = least.min(out[at(k - c)] + along);
                 if i > 0 {
                     least = least.min(out[at(k - c - 1)] + across);
                 }

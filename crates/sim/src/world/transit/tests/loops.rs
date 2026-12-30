@@ -1,4 +1,4 @@
-//! A freshly drawn line calls in one direction only. Old saves retain shuttle service.
+//! A freshly drawn line calls in one direction only. Lines begun without a loop, as in command logs, go out and back.
 use super::*;
 
 fn draw(w: &mut World, x: f32, y: f32) {
@@ -82,9 +82,12 @@ fn line_modes_are_hashed_and_validated() {
 }
 
 #[test]
-fn a_pre_loop_save_still_calls_on_the_way_back_after_extension() {
-    let mut w = World::load(include_bytes!("../../../../tests/save/v21.city")).unwrap();
-    draw(&mut w, 540., 235.);
+fn an_out_and_back_line_still_calls_on_the_way_back_after_extension() {
+    let mut w = town();
+    for x in [60., 180., 420., 540.] {
+        assert!(stop(&mut w, 0, x, 235.));
+    }
+    draw(&mut w, 660., 235.);
     let calls = |w: &World| {
         w.transit.loops[0]
             .as_ref()

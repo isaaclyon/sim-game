@@ -88,12 +88,18 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
     desertMsg.settings && desertMsg.settings.warmth > 80 && desertMsg.settings.lushness < 20,
   );
 
+  // One map is made at a time: the next is asked for once the last is here.
+  const answer = ({ map, seed, rev }) => t.reply({ ...reply, map, seed, rev, rough: true, river });
+  answer(desertMsg);
+
   // Randomize generates new custom settings and seed.
   t.elements['randomize-map'].onclick();
   const randMsg = t.messages.at(-1);
   assert.equal(randMsg.type, 'previewMap');
   assert.ok(randMsg.settings);
   t.elements['another-map'].onclick();
+  assert.equal(t.messages.at(-1), randMsg);
+  answer(randMsg);
   const second = t.messages.at(-1);
   assert.equal(second.type, 'previewMap');
   assert.notEqual(second.seed, randMsg.seed);

@@ -201,7 +201,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setRoads(segments, bounds, fitCamera) {
       previews.push({ type: 'roads', segments, bounds, fitCamera });
     }
-    setLand(river) {
+    setLand({ river }) {
       previews.push({ type: 'land', river });
     }
     setBridges(bridges) {

@@ -1,9 +1,8 @@
 //! Full-state saves (ADR 0033): a loaded world matches the saved one and evolves identically.
-mod policy;
 mod rejects;
 
-use sim::road::{Layout, RoadClass};
-use sim::{Command, Config, World, Zone};
+use sim::road::RoadClass;
+use sim::{Command, Config, SaveError, World, Zone};
 
 fn advance(w: &mut World, seconds: u32) {
     for _ in 0..seconds * 10 {
@@ -212,241 +211,32 @@ fn fresh_and_generated_worlds_round_trip() {
     }
 }
 
-/// A town saved by the game itself before bikes. Saves made in a test always have today's
-/// layout, so only a real file shows that an unversioned change locks people out of their city.
+/// A town saved by the game itself. Saves made in a test always have today's layout, so only a real
+/// file shows that an unversioned change locks people out of their city. It stands on streets of a
+/// test, not on a map, so a change to how land is made does not touch it.
 #[test]
-fn a_city_saved_by_an_older_build_still_opens() {
-    let mut w = World::load(include_bytes!("v18.city")).unwrap();
+fn a_town_saved_by_the_build_that_began_version_36_still_opens() {
+    let mut w = World::load(include_bytes!("v36.city")).unwrap();
     let s = w.stats();
-    assert_eq!((s.population, s.trips_completed, s.driving), (52, 86, 2));
-    advance(&mut w, 3_000);
-    assert!(w.stats().trips_completed > 86);
+    assert!(s.population > 0 && s.trips_completed > 0 && s.driving > 0);
+    assert_eq!(w.power.active_plants().count(), 1);
+    assert_eq!((w.parks.ids().count(), w.designs().count()), (1, 1));
+    assert!(w.line_info(0).unwrap().runs);
+    assert!(!w.crosswalk_snapshot().is_empty() && !w.districts().is_empty());
+    assert_eq!(w.state_hash(), 9_848_498_798_035_254_168);
+    advance(&mut w, 100);
+    let mut copy = World::load(&w.save().unwrap()).unwrap();
+    advance(&mut w, 100);
+    advance(&mut copy, 100);
+    assert_eq!(copy.state_hash(), w.state_hash());
 }
 
-/// A town saved by the game itself just before batteries (ADR 0073), with a coal plant, a solar
-/// farm and 15 turbines: it opens with every plant and stays lit.
+/// Before version 36 a save held heights, on land this build would make otherwise (ADR 0103).
 #[test]
-fn a_city_saved_before_batteries_keeps_its_power() {
-    let mut w = World::load(include_bytes!("v19-plants.city")).unwrap();
-    let s = w.stats();
-    assert_eq!((s.population, s.trips_completed), (1342, 2261));
-    assert_eq!((s.power.demand, s.power.unpowered), (1609, 0));
-    assert_eq!(w.power.active_plants().count(), 17);
-    for _ in 0..24 {
-        advance(&mut w, 200);
-        assert_eq!(w.stats().power.unpowered, 0);
-    }
-}
-
-/// The same from the build before the land (ADR 0074): it opens as a flat map and plays on.
-#[test]
-fn a_city_saved_before_the_land_is_flat() {
-    let mut w = World::load(include_bytes!("v19.city")).unwrap();
-    assert!(w.land.is_flat());
-    let s = w.stats();
-    assert_eq!((s.population, s.trips_completed, s.cycling), (41, 6, 2));
-    assert_eq!(w.state_hash(), 0x34c3_84be_41cb_04e7);
-    advance(&mut w, 3_000);
-    assert!(w.stats().trips_completed > 6);
-}
-
-/// A town on both banks of a river, with a bridge and a power line over it, from the build
-/// before batteries were saved and lines cost money (ADR 0073). The lines stay, are not charged
-/// for, and give nothing back when undone; they cost their upkeep from now on.
-#[test]
-fn a_river_city_saved_when_lines_were_free_keeps_them() {
-    let mut w = World::load(include_bytes!("v20.city")).unwrap();
-    assert_eq!(w.state_hash(), 0xcf69_9c84_07bc_5e84);
-    assert!(!w.land.is_flat());
-    let mut bridges = Vec::new();
-    w.write_bridges(&mut bridges);
-    assert_eq!(bridges.len(), sim::world::BRIDGE_STRIDE);
-    assert_eq!(w.power.active_lines().count(), 2);
-    let s = w.stats();
-    assert_eq!((s.population, s.power.unpowered), (34, 0));
-    // 135 for the turbine and coal plant when it was saved, now 5 more for a dearer turbine and
-    // 24 for 591 m of line.
-    assert_eq!((s.money.balance, s.money.utilities), (99_858_729, 164));
-    assert!(w.apply(Command::Undo));
-    assert_eq!(w.power.active_lines().count(), 1);
-    assert_eq!(w.money().balance, 99_858_729);
-    assert!(w.apply(Command::Redo));
-    advance(&mut w, 3_000);
-    assert_eq!(w.stats().power.unpowered, 0);
-}
-
-/// Stores were towers until offices got a zone of their own (ADR 0075). The file is from the
-/// build before that: its towers stay stores with every job, and nobody is dismissed.
-#[test]
-fn store_towers_of_an_older_build_stay_open() {
-    let mut w = World::load(include_bytes!("v19-store-towers.city")).unwrap();
-    let towers = |w: &World| -> Vec<(u32, u32, u32)> {
-        (w.buildings.active_buildings())
-            .filter(|&b| w.buildings.zone[b as usize] == Zone::CommercialHigh)
-            .map(|b| (b, w.building_info(b).unwrap()))
-            .inspect(|&(b, _)| assert!(!w.building_closing(b)))
-            .map(|(b, i)| (b, i.jobs, i.workers))
-            .collect()
+fn a_town_from_before_the_land_was_remade_is_refused_in_plain_words() {
+    let Err(why) = World::load(include_bytes!("v21.city")) else {
+        panic!("it opened");
     };
-    let before = towers(&w);
-    assert!(before.iter().map(|t| t.1).sum::<u32>() > 1_500);
-    let staff: u32 = before.iter().map(|t| t.2).sum();
-    assert_eq!(staff, 5, "everyone with a job works in one");
-    // A zoning edit elsewhere checks every building against its lot.
-    assert!(w.apply(Command::PaintZone {
-        ax: 0.0,
-        ay: 0.0,
-        bx: 8.0,
-        by: 8.0,
-        zone: Zone::None
-    }));
-    let after = towers(&w);
-    assert_eq!(after, before);
-    advance(&mut w, 600);
-    assert!(towers(&w).iter().map(|t| t.2).sum::<u32>() >= staff);
-}
-
-/// Version 21 contains stops, running buses and undo history, but no pass-through points.
-#[test]
-fn an_out_and_back_line_can_be_extended_after_migration() {
-    let mut w = World::load(include_bytes!("v21.city")).unwrap();
-    let info = w.line_info(0).unwrap();
-    assert!(info.runs);
-    assert_eq!(info.stops, 4);
-    let mut points = Vec::new();
-    w.write_bus_vias(&mut points);
-    assert!(points.is_empty());
-    assert!(w.apply(Command::Undo));
-    assert_eq!(w.line_info(0).unwrap().stops, 3);
-    assert!(w.apply(Command::PlaceVia {
-        line: 0,
-        x: 540.,
-        y: 240.
-    }));
-    let mut loaded = World::load(&w.save().unwrap()).unwrap();
-    loaded.write_bus_vias(&mut points);
-    assert_eq!(points, [0., 540., 240.]);
-    advance(&mut w, 500);
-    advance(&mut loaded, 500);
-    assert_eq!(w.state_hash(), loaded.state_hash());
-}
-
-/// Version 23 is from before road designs; its busy town goes on, and can have some.
-#[test]
-fn a_town_from_before_road_designs_can_make_one() {
-    let mut w = World::load(include_bytes!("v23.city")).unwrap();
-    assert_eq!(w.designs().count(), 0);
-    assert!(w.stats().population > 0);
-    let layout = Layout::of_preset(RoadClass::Main).unwrap();
-    assert!(w.apply(Command::DefineRoad { layout }));
-    advance(&mut w, 100);
-    let loaded = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(loaded.designs().count(), 1);
-    assert_eq!(loaded.state_hash(), w.state_hash());
-}
-
-#[test]
-fn busy_town_before_public_spaces() {
-    let mut w = World::load(include_bytes!("v22.city")).unwrap();
-    assert_eq!(w.parks.ids().count(), 0);
-    assert!(w.stats().population > 0);
-    w.tick();
-}
-
-/// Version 24 was saved on main before homes had a condition. Its residents and places
-/// survive, with no instantaneous upgrading even on high-value land.
-#[test]
-fn existing_homes_start_ordinary() {
-    let w = World::load(include_bytes!("v24.city")).unwrap();
-    let mut homes = 0;
-    for id in w.buildings.active_buildings() {
-        let b = w.building_info(id).unwrap();
-        if b.zone.is_home() {
-            homes += 1;
-            assert_eq!(b.condition, Some(sim::building::Condition::Ordinary));
-        } else {
-            assert_eq!(b.condition, None);
-        }
-    }
-    assert!(homes > 10);
-    assert_eq!(
-        World::load(&w.save().unwrap()).unwrap().state_hash(),
-        w.state_hash()
-    );
-}
-
-/// Written by ad06db4 on main, before push-button crosswalks (ADR 0088).
-#[test]
-fn homes_with_condition_before_crosswalks() {
-    let mut w = World::load(include_bytes!("v25.city")).unwrap();
-    assert_eq!(w.state_hash(), 13_563_184_514_398_705_033);
-    assert!(w.crosswalk_snapshot().is_empty());
-    w.tick();
-    assert_eq!(
-        World::load(&w.save().unwrap()).unwrap().state_hash(),
-        w.state_hash()
-    );
-}
-
-/// Written by 8843ba1 on main, before sidewalks in road designs (ADR 0089): a design with a bike
-/// lane at the kerb, a button crosswalk, and cars and people out.
-#[test]
-fn road_designs_before_sidewalks() {
-    let mut w = World::load(include_bytes!("v27.city")).unwrap();
-    assert_eq!(w.state_hash(), 11_163_232_876_948_475_137);
-    assert_eq!((w.designs().count(), w.crosswalk_snapshot().len()), (1, 6));
-    let strips = [[6, 0, 20], [0, 1, 28], [2, 0, 14], [0, 0, 28], [6, 0, 30]];
-    let layout = Layout::from_flat(false, strips.as_flattened()).unwrap();
-    assert!(w.apply(Command::DefineRoad { layout }));
-    advance(&mut w, 100);
-    let mut loaded = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(loaded.designs().count(), 2);
-    advance(&mut w, 100);
-    advance(&mut loaded, 100);
-    assert_eq!(loaded.state_hash(), w.state_hash());
-}
-
-/// Written by 2de7664 on main, before roads with more than two lanes each way (ADR 0091): main
-/// roads and a design with cars on both of their tracks, some in the middle of a junction.
-#[test]
-fn two_lanes_each_way_before_avenues() {
-    let mut w = World::load(include_bytes!("v28.city")).unwrap();
-    assert_eq!(w.state_hash(), 14_942_642_097_113_091_598);
-    // Evolves deterministically and round-trips after advancing.
-    advance(&mut w, 60);
-    let copy = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(copy.state_hash(), w.state_hash());
-}
-
-/// Written by f2a597f on side-lanes, before stops inside roads and crossings in stages (ADR 0094): a
-/// boulevard with cars in its side lanes, a crosswalk, a bus line and people about.
-#[test]
-fn a_boulevard_before_crossings_had_stages() {
-    let mut w = World::load(include_bytes!("v29.city")).unwrap();
-    // Its crosswalk is cut at the median, and has a light for either side, which the hash counts.
-    assert_eq!(w.state_hash(), 58_060_010_092_546_567);
-    assert_eq!(w.crosswalk_snapshot().len(), 2 * 6);
-    let walks = w.stats().walks_completed;
-    advance(&mut w, 100);
-    let mut loaded = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(loaded.state_hash(), w.state_hash());
-    advance(&mut w, 200);
-    advance(&mut loaded, 200);
-    assert_eq!(loaded.state_hash(), w.state_hash());
-    assert!(w.stats().walks_completed > walks && w.stats().despawned_stuck == 0);
-}
-
-/// Written by 5bbd843 on main, before turn lanes (ADR 0095): a busway whose medians would have room
-/// for them. They stay as they were built.
-#[test]
-fn a_busway_before_turn_lanes() {
-    let mut w = World::load(include_bytes!("v30.city")).unwrap();
-    assert_eq!(w.state_hash(), 13_267_933_788_544_848_392);
-    let lanes = 0..w.roads.lane_count() as u32;
-    assert!(lanes.into_iter().all(|l| w.roads.bays(l) == [None; 2]));
-    // Advances deterministically after load and survives another round trip.
-    advance(&mut w, 20);
-    assert_eq!(w.state_hash(), 10_758_743_740_128_451_841);
-    let copy = World::load(&w.save().unwrap()).unwrap();
-    assert_eq!(copy.state_hash(), w.state_hash());
+    assert_eq!(why, SaveError::UnsupportedVersion(21));
+    assert!(why.to_string().contains("older version of the game"));
 }

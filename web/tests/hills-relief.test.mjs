@@ -7,6 +7,7 @@ import { Lighting } from '../src/lighting.ts';
 import { ParkLayer } from '../src/park-layer.ts';
 import { ParkingOverlay } from '../src/parking-overlay.ts';
 import { liftAt, meetLand, setRelief, summit, wildLift } from '../src/relief.ts';
+import { biomeOf } from '../src/scenery/biome.ts';
 import { groundMaterial, groundPlane } from '../src/scenery/terrain.ts';
 import { subdivide } from '../src/subdivide.ts';
 
@@ -195,23 +196,29 @@ test('the sun shines at the ground it is aimed at, not above it', () => {
 test('lifted materials with shaders of their own never share a compiled one', () => {
   const [plain, ground, hilly] = [
     new THREE.MeshLambertMaterial(),
-    groundMaterial(false),
-    groundMaterial(true),
+    groundMaterial(),
+    groundMaterial(biomeOf()),
   ];
   for (const m of [plain, ground, hilly]) lift(m);
   assert.equal(new Set([plain, ground, hilly].map((m) => m.customProgramCacheKey())).size, 3);
 });
 
-test('hills, cliffs and snow carry on past the map and come down to the water', () => {
+test('the land runs on past the map without a step, on the finest grid that holds a point', () => {
   const cm = new Int16Array(N * N).fill(5000);
-  // The water lies 1 km north of the map.
-  setRelief(cm, [0, 0, 320, 320], 2000, (_x, y) => Math.abs(1320 - y));
+  // A coarse grid all round, 80 m high, and a finer one inside it that starts as high as the map.
+  const grid = (x0, cell, n) => [x0, x0, cell, n, n];
+  const beyond = {
+    frames: new Float32Array([...grid(-8000, 1000, 17), ...grid(-320, 40, 25)]),
+    heights: new Int16Array(17 * 17 + 25 * 25).fill(800, 0, 17 * 17).fill(500, 17 * 17),
+    water: new Float32Array(),
+  };
+  setRelief(cm, [0, 0, 320, 320], beyond, 1000);
   near(liftAt(160, 160), 50);
-  near(liftAt(-1500, 160), 50);
-  near(liftAt(160, 1320), 0);
-  near(wildLift(-30000, -4000), 50);
-  assert.ok(liftAt(321, 160) > 49.9, 'no step at the edge of the map');
+  near(liftAt(322, 160), 50);
+  near(liftAt(600, 160), 50);
+  near(liftAt(1200, 160), 80);
+  near(wildLift(-30000, -4000), 80);
   setRelief(cm, [0, 0, 320, 320]);
-  near(liftAt(160 - 5000, 160), 0);
+  near(wildLift(-5000, 160), 0);
   flat();
 });
