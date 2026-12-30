@@ -103,7 +103,13 @@ export function hillsGeometry(
       const corner = Math.abs(ux) === 1 && Math.abs(uy) === 1;
       const x = cx + (ux + (corner ? 0 : sx)) * (hx + out);
       const y = cy + (uy + (corner ? 0 : sy)) * (hy + out);
-      return [x, hillHeight(land, x, y, step) - (n ? 0 : tuck), y];
+      if (n) return [x, hillHeight(land, x, y, step), y];
+      // Below the lowest ground its triangles pass over, or they would come up through it.
+      let low = hillHeight(land, x, y, step);
+      for (const dx of [-TUCK, 0, TUCK])
+        for (const dy of [-TUCK, 0, TUCK])
+          low = Math.min(low, hillHeight(land, x + dx, y + dy, step));
+      return [x, low - tuck, y];
     });
   const groves: Grove[] = [];
   const random = rng(6161);
