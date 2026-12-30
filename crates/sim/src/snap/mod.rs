@@ -13,7 +13,9 @@ pub const SNAP_RADIUS: f32 = 15.0;
 pub const MIN_ROAD_LEN: f32 = 10.0;
 const OVERLAP_DIST: f32 = 8.0;
 const PARALLEL_SIN: f32 = 0.2;
-/// Position tolerance for refined intersections and already-snapped endpoints, metres.
+/// Position tolerance for refined intersections, already-snapped endpoints and road ends that
+/// just miss a road drawn through them, metres. Far above what coordinates round to (under
+/// 1 mm) and how far chords lie from their curve (2 cm), far below what can be seen.
 const INTERSECTION_EPS: f32 = 0.1;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -345,6 +347,8 @@ fn overlap(p: Point, q: Point, r0: Point, r1: Point) -> bool {
     dist(mid, lerp(r0, r1, project(r0, r1, mid))) < OVERLAP_DIST
 }
 
+/// Where two roads meet, as a fraction along each. An end within `INTERSECTION_EPS` of the
+/// other road counts: a road drawn through a dead end must not miss it by a rounding error.
 fn intersections(a: Shape, b: Shape) -> Vec<(f32, f32)> {
     let mut hits: Vec<(f32, f32)> = Vec::new();
     for (t0, p, t1, q) in a.segments() {
@@ -368,7 +372,7 @@ fn intersections(a: Shape, b: Shape) -> Vec<(f32, f32)> {
             if dist(a.point(t), b.point(u)) < INTERSECTION_EPS
                 && !hits
                     .iter()
-                    .any(|&(v, w)| (v - t).abs() < 1e-5 && (w - u).abs() < 1e-5)
+                    .any(|&(v, _)| dist(a.point(v), a.point(t)) < INTERSECTION_EPS)
             {
                 hits.push((t, u));
             }
@@ -376,16 +380,20 @@ fn intersections(a: Shape, b: Shape) -> Vec<(f32, f32)> {
     }
     hits
 }
+/// Where two chords cross, reaching `INTERSECTION_EPS` past their ends so that none slips
+/// between two chords or past a road's end. `intersections` checks what it finds.
 fn intersect(p0: Point, p1: Point, q0: Point, q1: Point) -> Option<(f32, f32)> {
     let r = (p1.0 - p0.0, p1.1 - p0.1);
     let s = (q1.0 - q0.0, q1.1 - q0.1);
     let denom = cross(r, s);
-    if denom.abs() <= 1e-6 * dist(p0, p1) * dist(q0, q1) {
+    let (r_len, s_len) = (dist(p0, p1), dist(q0, q1));
+    if denom.abs() <= 1e-6 * r_len * s_len {
         return None;
     }
     let w = (q0.0 - p0.0, q0.1 - p0.1);
     let (t, u) = (cross(w, s) / denom, cross(w, r) / denom);
-    ((0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&u)).then_some((t, u))
+    let on = |t: f32, len: f32| (t - 0.5).abs() * len <= 0.5 * len + INTERSECTION_EPS;
+    (on(t, r_len) && on(u, s_len)).then_some((t, u))
 }
 fn dot(a: Point, b: Point) -> f32 {
     a.0 * b.0 + a.1 * b.1
