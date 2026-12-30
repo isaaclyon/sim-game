@@ -15,7 +15,7 @@ const ASPHALT = ROADS.map((c) => new THREE.Color(c));
 const DIRT = DIRT_ROADS.map((c) => new THREE.Color(c));
 
 /** Metres past the map between which the road from outside fades from sight (ADR 0104). */
-const FADE = [800, 1330];
+export const FADE = [800, 1330];
 const FADE_PARS = `#include <common>
 varying vec2 vGround;
 uniform vec4 mapEdges;
@@ -31,7 +31,7 @@ export class RoadSurface {
   private segments: Float32Array = new Float32Array();
   private era: Era = Era.Town;
   private readonly sidewalkMaterial = new THREE.MeshLambertMaterial({ color: SIDEWALK });
-  private readonly sidewalks = this.layer(this.sidewalkMaterial, 3);
+  private readonly sidewalks = this.layer(this.sidewalkMaterial, 3, 3);
   private readonly roads = this.layer(new THREE.MeshLambertMaterial({ vertexColors: true }), 4);
   private readonly markings = this.layer(new THREE.MeshLambertMaterial({ vertexColors: true }), 5);
 
@@ -109,9 +109,11 @@ export class RoadSurface {
     mesh.geometry = geometry;
   }
 
-  /** A flat transparent-pass mesh drawn at `order`. */
-  private layer(material: THREE.Material, order: number): THREE.Mesh {
+  /** A flat transparent-pass mesh drawn at `order`. The pavement, which lies under the asphalt too, fades
+   * `sooner`: it would shine through that as a pale strip. */
+  private layer(material: THREE.Material, order: number, sooner = 1): THREE.Mesh {
     Object.assign(material, { transparent: true, depthWrite: false });
+    material.customProgramCacheKey = () => `road${sooner}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.mapEdges = { value: this.edges };
       shader.vertexShader = shader.vertexShader
@@ -121,7 +123,7 @@ export class RoadSurface {
         .replace('#include <common>', FADE_PARS)
         .replace(
           '#include <opaque_fragment>',
-          `diffuseColor.a *= seen();\n#include <opaque_fragment>`,
+          `diffuseColor.a *= pow(seen(), ${sooner.toFixed(1)});\n#include <opaque_fragment>`,
         );
     };
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);

@@ -13,7 +13,7 @@ import { Uprights, uprightPoses } from '../upright.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import { CactusLayer } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
-import { type Land, THICK } from './land.ts';
+import { type Land, MINGLE, THICK } from './land.ts';
 import { hash2, rng } from './noise.ts';
 import { snowAt } from './terrain.ts';
 
@@ -30,6 +30,10 @@ export interface Tree {
  * its edge is open, not a wall. */
 const grows = (depth: number) =>
   depth >= 0 ? 0.55 + 0.45 * Math.min(depth, 1) : 0.22 * (1 + depth) ** 2;
+
+/** Whether a clump stands for this tree: more and more do on the way out. */
+const thinned = (land: Land, x: number, y: number) =>
+  land.clumped(x, y) > hash2(Math.floor(x * 3), Math.floor(y * 3)) * MINGLE;
 
 /** Woods, meadow scatter and hedgerows before clearance. Keep triples instead of
  * 95,000 objects. Negative scale denotes a conifer. Retain double precision because
@@ -55,7 +59,7 @@ export function wildTrees(land: Land): Float64Array {
     for (let x = x0; x < x1; x += 16) {
       const [px, py] = [x + (r() - 0.5) * 13, y + (r() - 0.5) * 13];
       const depth = land.depth(px, py) / THICK;
-      if (depth > -1 && grows(depth) > r() && land.clumped(px, py) < 0) {
+      if (depth > -1 && grows(depth) > r() && !thinned(land, px, py)) {
         const sign = r() < coniferShare ? -1 : 1;
         add(px, py, sign * (0.8 + r() * 0.5));
       }
