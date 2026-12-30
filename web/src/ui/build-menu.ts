@@ -4,6 +4,7 @@
 // canvas handling and sim commands, and report what is in use through `show`.
 
 import { Era, type Prices, ZonePick } from '../protocol';
+import { fitGroups, type ItemButton, itemButton, lock, showPicture } from './board-item';
 import {
   type Category,
   type Item,
@@ -40,6 +41,8 @@ export interface MenuActions {
   /** Starts the item's tool; null puts every tool away. */
   pick(item: Item | null): void;
   option(option: Option): void;
+  /** Opens the board elsewhere that starts a category's tools, by its `home`. */
+  openHome(home: string, focus: boolean): void;
 }
 
 /** Whether two tools are the same, such as the zone brush for one zone. */
@@ -52,14 +55,6 @@ export function sameTool(a: Tool | null, b: Tool | null): boolean {
 
 /** A single letter shortcut, for `aria-keyshortcuts`; "Z twice" has none. */
 export const shortcut = (key?: string) => (key && key.length === 1 ? key : undefined);
-
-/** An item's button on its board, with what changes on it. */
-interface ItemButton {
-  item: Item;
-  button: HTMLElement;
-  price: HTMLElement | null;
-  need: HTMLElement;
-}
 
 export class BuildMenu {
   /** The one-line hint in the strip; the tools write to it. */
@@ -85,7 +80,10 @@ export class BuildMenu {
   /** Figures such as the power used, by category, on the row over the open board. */
   private readonly overBoard = h('div', { class: 'over-board', hidden: true });
   private readonly figures = new Map<string, HTMLElement>();
-  /** Yellow diamonds on a category or group, with the items they stand for. */
+  /** What the padlocks on the open board wait for, said once beside its figure. */
+  private readonly eraText = h('span');
+  private readonly eraNote = h('p', { class: 'sign info era-note', hidden: true }, lock());
+  /** Yellow diamonds on a category, with the items they stand for. */
   private readonly needs: { mark: HTMLElement; items: string[] }[] = [];
   private readonly images: [Picture, HTMLImageElement][] = [];
   private urls = new Map<string, string>();
@@ -122,10 +120,11 @@ export class BuildMenu {
     this.find = new Find(this.findable, popovers, (item) => {
       if (!sameTool(item.tool, this.selection.tool)) actions.pick(item);
     });
+    const own = this.categories.filter((c) => !c.home);
     this.bar = h(
       'nav',
       { class: 'sign category-bar', 'aria-label': 'Build' },
-      ...this.categories.map((c) => this.categoryButton(c)),
+      ...own.map((c) => this.categoryButton(c)),
       h('span', { class: 'divider', 'aria-hidden': 'true' }),
       this.bulldozeButton(),
     );
@@ -133,14 +132,17 @@ export class BuildMenu {
       const figure = c.figure && document.getElementById(c.figure);
       if (figure) this.figures.set(c.id, figure);
     }
-    this.overBoard.append(this.find.button, ...this.figures.values());
-    root.append(
-      this.overBoard,
-      ...this.categories.map((c) => this.board(c)),
-      this.strip.el,
-      this.bar,
-    );
+    this.eraNote.append(this.eraText);
+    this.overBoard.append(this.find.button, ...this.figures.values(), this.eraNote);
+    root.append(this.overBoard, ...own.map((c) => this.board(c)), this.strip.el, this.bar);
     this.render();
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => this.fit()).observe(root);
+  }
+
+  private fit() {
+    const groups = this.boards.get(this.open ?? '')?.querySelector<HTMLElement>('.groups');
+    if (!groups || !this.unfolded) return;
+    fitGroups(groups);
   }
 
   /** Marks what is in use. A new tool folds its board to the strip; putting it away closes
@@ -182,6 +184,11 @@ export class BuildMenu {
    * the Tab key, moves the keyboard onto the item in use, so Tab goes on from there. */
   unfold(focus = false): boolean {
     if (!this.selection.tool || this.open === null) return false;
+    const home = this.homeOf(this.open);
+    if (home) {
+      this.actions.openHome(home, focus);
+      return true;
+    }
     this.unfolded = !this.unfolded;
     this.render();
     if (focus && this.unfolded)
@@ -189,12 +196,16 @@ export class BuildMenu {
     return true;
   }
 
+  private homeOf(id: string) {
+    return this.categories.find((c) => c.id === id)?.home;
+  }
+
   /** The / key: finds anything by name. */
   openFind() {
     this.find.open(this.find.button.hidden ? this.bar : this.find.button);
   }
 
-  /** Marks the items, groups and categories that answer what the town lacks (ADR 0061). */
+  /** Marks the items and categories that answer what the town lacks (ADR 0061). */
   setNeeds(ids: Set<string>) {
     this.lacking = ids;
     this.markNeeds();
@@ -220,7 +231,10 @@ export class BuildMenu {
 
   /** Every picture model the menu shows, once each. */
   get pictures(): Picture[] {
-    const unique = new Map(this.images.map(([p]) => [pictureKey(p), p]));
+    // Tools that start elsewhere show theirs in the strip only.
+    const away = this.categories.filter((c) => c.home).flatMap((c) => c.items);
+    const all = [...this.images.map(([p]) => p), ...away.map((i) => i.picture)];
+    const unique = new Map(all.map((p) => [pictureKey(p), p]));
     return [...unique.values()];
   }
 
@@ -261,6 +275,7 @@ export class BuildMenu {
     this.find.button.hidden = this.open === null || !this.unfolded;
     this.overBoard.hidden = this.find.button.hidden;
     for (const [id, el] of this.figures) el.hidden = id !== this.open || !this.unfolded;
+    this.eraNote.hidden = !this.open || !this.hasLocked(this.open);
     for (const { item, button } of this.items) press(button, sameTool(item.tool, s.tool));
     const using = this.categoryOf(s.tool);
     // The hint stays up without a tool when it says why a locked tool was refused.
@@ -271,7 +286,10 @@ export class BuildMenu {
     // A panel closed with the strip has handed its focus to the strip, so look again.
     const now = document.activeElement as HTMLElement | null;
     const from = holder ?? (this.strip.el.contains(now) ? was : null);
-    if (from && now?.closest('[hidden]')) this.categoryButtons.get(from)?.focus();
+    if (from && now?.closest('[hidden]')) {
+      const home = this.homeOf(from);
+      (home ? document.getElementById(home) : this.categoryButtons.get(from))?.focus();
+    }
   }
 
   private picture(p: Picture, alt: string) {
@@ -388,6 +406,11 @@ export class BuildMenu {
       this.markNeeds();
     }
     this.describe();
+    this.render();
+  }
+
+  private hasLocked(category: string) {
+    return !!this.categories.find((c) => c.id === category)?.items.some((i) => this.locked(i));
   }
 
   private locked(item: Item) {
@@ -396,13 +419,14 @@ export class BuildMenu {
 
   /** Each item's tooltip and price line from the last prices and era. */
   private describe() {
+    this.eraText.textContent = lockedText(this.needed);
     for (const { item, button, price: tag } of this.items) {
       const locked = this.locked(item);
       const price = this.prices && itemPrice(this.prices, item.tool);
       if (locked) button.setAttribute('aria-disabled', 'true');
       else button.removeAttribute('aria-disabled');
       const [more, short] = locked
-        ? [lockedText(this.needed), 'In the town era']
+        ? [lockedText(this.needed), '']
         : price
           ? [priceText(price, item.tool), tagText(price)]
           : ['', ''];
@@ -411,7 +435,7 @@ export class BuildMenu {
       if (tag) tag.textContent = short;
       const gives = !locked && price ? givesText(price) : '';
       if (gives) tag?.append(h('span', { class: 'gives' }, gives));
-      this.strip.describe(item, tip, locked, locked ? short : factsText(price, item.tool));
+      this.strip.describe(item, tip, locked, locked ? '' : factsText(price, item.tool));
     }
   }
 
@@ -430,7 +454,6 @@ export class BuildMenu {
       return h(
         'section',
         { class: 'group', 'aria-label': name },
-        h('h2', {}, name, this.needMark(items)),
         h(
           'div',
           { class: name === OWN_ROADS ? 'items own-roads' : 'items' },
@@ -444,38 +467,10 @@ export class BuildMenu {
   }
 
   private itemButton(item: Item) {
-    const price = h('span', { class: 'price' });
-    const need = diamond();
-    need.hidden = true;
     const art =
       item.picture.kind === 'road' ? this.art(item) : this.picture(item.picture, item.label);
-    const stripe = h('span', { class: 'stripe', 'aria-hidden': 'true', hidden: !item.stripe });
-    stripe.style.background = item.stripe ?? '';
-    const button = h(
-      'button',
-      {
-        type: 'button',
-        id: item.id,
-        class: 'item',
-        'aria-label': item.label,
-        'aria-pressed': 'false',
-        'aria-keyshortcuts': shortcut(item.key),
-        'data-tip': tooltip(item.label, item.tip, item.key),
-      },
-      h('span', { class: 'frame' }, art),
-      stripe,
-      h('span', { class: 'label' }, item.label),
-      price,
-      need,
-    );
-    button.onclick = () => this.pick(item);
-    this.items.push({ item, button, price, need });
-    return button;
+    const made = itemButton(item, art, () => this.pick(item));
+    this.items.push(made);
+    return made.button;
   }
-}
-
-function showPicture(img: HTMLImageElement, url: string | undefined) {
-  if (!url) return;
-  img.src = url;
-  img.hidden = false;
 }

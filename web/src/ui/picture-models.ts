@@ -201,6 +201,14 @@ function eraserIcon(): THREE.Object3D {
   return eraser;
 }
 
+/** An eraser at work on a district, so it is not taken for the one that unzones. */
+function districtEraseIcon(): THREE.Object3D {
+  const eraser = eraserIcon();
+  eraser.scale.setScalar(0.8);
+  eraser.position.set(4.5, 1.2, 1.5);
+  return new THREE.Group().add(districtIcon(), eraser);
+}
+
 function busModel(): THREE.Group {
   const paint = new THREE.MeshLambertMaterial({ vertexColors: true, color: BUS_PAINT });
   const trim = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -261,6 +269,7 @@ export function pictureModel(p: Picture): THREE.Object3D {
       if (p.name === 'water') return waterIcon();
       if (p.name === 'bulldoze') return bulldozerIcon();
       if (p.name === 'district') return districtIcon();
+      if (p.name === 'district-erase') return districtEraseIcon();
       return eraserIcon();
   }
 }

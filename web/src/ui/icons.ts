@@ -54,6 +54,7 @@ const PATHS = {
   upgrade: '<path d="m6 12 6-6 6 6M6 19l6-6 6 6"/>',
   magnet:
     '<path d="M5.5 4.500h4.500v7.500a2 2 0 0 0 4 0V4.500h4.500V12a6.500 6.500 0 0 1-13 0zM5.500 8.500H10M14 8.500h4.500"/>',
+  lock: '<rect class="fill" x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   warning: '<path d="M12 4 21 19.5H3zM12 10v4.5M12 17v.5"/>',
   undo: '<path d="M9 5 4.5 9.5 9 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/>',

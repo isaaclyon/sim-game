@@ -90,10 +90,16 @@ test('a district has a card, from which its streets are made calm', async () => 
   assert.equal(cards().length, 0);
 });
 
+/** The council board, at its Districts page. */
+function toDistricts(t) {
+  t.pressId('council');
+  t.press(t.elements['council-panel'].querySelector('.council-tabs').children[1]);
+}
+
 test('a tool picked during a drag does not take its release for a click', async () => {
   const t = await tools();
-  t.pressId('category-zones');
-  t.build('district');
+  toDistricts(t);
+  t.pressId('district');
   t.down(10, 20);
   t.key('b');
   t.up(10, 20);
@@ -102,5 +108,42 @@ test('a tool picked during a drag does not take its release for a click', async 
   assert.ok(
     t.messages.some((m) => m.type === 'deleteRoad'),
     'the next click is its own',
+  );
+});
+
+test('districts are drawn from the council, and Tab goes back there', async () => {
+  const t = await tools();
+  const { elements: el, document } = t;
+  const board = el['council-panel'];
+  t.reply(council([]));
+  toDistricts(t);
+  assert.ok(el['district-erase'].hidden, 'nothing to take blocks from yet');
+  t.reply(council([{ ...calm, ...figures }]));
+  assert.ok(!el['district-erase'].hidden);
+  t.pressId('district-erase');
+  assert.ok(board.hidden, 'the map is free to draw on');
+  assert.match(el['strip-current'].textContent, /^Take blocks out/);
+  t.click(10, 20);
+  assert.equal(last(t, 'drawDistrict').erase, true);
+  const names = el['strip-siblings'].querySelectorAll('button');
+  assert.deepEqual(
+    names.map((b) => b.getAttribute('aria-label')),
+    ['Draw a district', 'Take blocks out'],
+  );
+  t.press(names[0]);
+  t.click(10, 20);
+  assert.equal(last(t, 'drawDistrict').erase, false);
+  t.key('Tab');
+  assert.ok(!board.hidden && !el.district.closest('[hidden]'), 'at its districts');
+  assert.equal(document.activeElement, el.district);
+  t.key('Escape');
+  t.key('Escape');
+  assert.ok(el['build-options'].hidden);
+  t.key('/');
+  el['find-input'].value = 'district';
+  el['find-input'].oninput();
+  assert.deepEqual(
+    el['find-results'].children.map((b) => b.textContent),
+    ['Draw a districtCouncil', 'Take blocks outCouncil'],
   );
 });
