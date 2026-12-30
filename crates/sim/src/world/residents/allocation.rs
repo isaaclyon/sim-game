@@ -1,6 +1,6 @@
 use super::super::World;
 use crate::building::{BuildingId, townhouse_floors};
-use crate::citizen::{CitizenId, Traits, household_size, traits};
+use crate::citizen::{CitizenId, HomeId, Traits, household_size, traits};
 use crate::clock::clock_at;
 use crate::road::NodeId;
 use crate::world::outings::{Purpose, Want};
@@ -234,11 +234,25 @@ impl World {
             if self.move_in_grown_child(home) {
                 continue;
             }
-            let household = self.found_household(home);
-            let size = household_size(self.homes.capacity[h], &mut self.residents.rng);
-            for k in 0..size {
-                self.arrive_member(household, b, k == 0);
+            // Everyone else comes by the road from outside, in a town that has one (ADR 0104).
+            if let Some(again) = self.send_for_household(home) {
+                if again > 0.0 {
+                    let at = self.totals.tick + self.secs_to_ticks(again);
+                    self.residents.arrivals.push(Reverse((at, home)));
+                }
+                continue;
             }
+            self.settle_household(home);
+        }
+    }
+
+    /// A household from outside the town moves into vacant `home`.
+    pub(in crate::world) fn settle_household(&mut self, home: HomeId) {
+        let h = home as usize;
+        let household = self.found_household(home);
+        let size = household_size(self.homes.capacity[h], &mut self.residents.rng);
+        for k in 0..size {
+            self.arrive_member(household, self.homes.building[h], k == 0);
         }
     }
 

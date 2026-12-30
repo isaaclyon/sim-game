@@ -17,9 +17,8 @@ use crate::land::{Land, SavedLand};
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Every other version is
-/// refused: version 36 holds what the land is made from instead of its heights, and nothing could
-/// make the old ones again (ADR 0103).
-pub const SAVE_VERSION: u32 = 36;
+/// refused: towns saved before version 37 have no road from outside (ADR 0104).
+pub const SAVE_VERSION: u32 = 37;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -116,6 +115,7 @@ impl World {
                 self.transit.fare,
                 &self.council,
                 &self.districts,
+                &self.outside,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -181,6 +181,7 @@ impl World {
         world.transit.fare = part(&mut rest)?;
         world.council = part(&mut rest)?;
         world.districts = part(&mut rest)?;
+        world.outside = part(&mut rest)?;
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -191,6 +192,7 @@ impl World {
         world.restore_tracks(tracks).map_err(SaveError::Invalid)?;
         world.restore_bikes(&bikes).map_err(SaveError::Invalid)?;
         world.validate().map_err(SaveError::Invalid)?;
+        world.outside.restore();
         world.roads.measure_mouths_loaded();
         ensure(world.traffic.fits(&world.roads), "turn lanes").map_err(SaveError::Invalid)?;
         land.check(world.bounds()).map_err(SaveError::Invalid)?;

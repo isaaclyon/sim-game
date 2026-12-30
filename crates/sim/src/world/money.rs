@@ -49,6 +49,8 @@ fn build_rate(class: RoadClass, era: Era) -> f64 {
             RoadClass::Pedestrian => 15.0,
             RoadClass::BikeLanes => 14.0,
             RoadClass::BusLanes => 30.0,
+            // Nobody in town pays for it (ADR 0104).
+            RoadClass::Outside => 0.0,
             RoadClass::Custom(d) => d.price(),
         }
 }
@@ -65,6 +67,7 @@ fn upkeep_rate(class: RoadClass, era: Era) -> f64 {
             RoadClass::Pedestrian => 0.15,
             RoadClass::BikeLanes => 0.14,
             RoadClass::BusLanes => 0.30,
+            RoadClass::Outside => 0.0,
             RoadClass::Custom(d) => d.price() / 100.0,
         }
 }
@@ -197,6 +200,9 @@ pub(super) fn road_upkeep(roads: &RoadNetwork, land: &Land, era: Era) -> i64 {
         .active_roads()
         .map(|r| {
             let class = roads.road_class(r);
+            if class == RoadClass::Outside {
+                return 0.0;
+            }
             f64::from(roads.lane_len[2 * r as usize]) * upkeep_rate(class, era)
                 + land.bridge_m(roads.shape(r)) * land::upkeep_rate(class)
         })

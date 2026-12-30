@@ -361,10 +361,15 @@ pub(super) fn parse(text: &str) -> Result<CommandLog, LogError> {
             }
         },
     };
-    grid.done()?;
+    let outside = match grid.words.next() {
+        Some("outside") if start != Start::Grid => true,
+        Some(word) => return grid.fail(format!("expected the end of the line, found `{word}`")),
+        None => false,
+    };
 
     let mut log = CommandLog::new(seed, cols, rows);
     log.start = start;
+    log.outside = outside;
     let mut previous = 0;
     loop {
         let mut line = next("end")?;

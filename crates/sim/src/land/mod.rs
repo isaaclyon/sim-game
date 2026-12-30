@@ -205,12 +205,15 @@ impl Land {
         self.height_cm(p.0.into(), p.1.into()) < f64::from(BRINK)
     }
 
-    /// Whether the point is off a map that has an edge. Flat maps have none (ADR 0074).
+    /// Whether the point is off a map that has an edge. Flat ones have an edge only where a town
+    /// starts (ADR 0104), not under the streets of tests.
     pub(crate) fn off_map(&self, p: Point) -> bool {
+        if self.is_flat() {
+            return self.around.is_some_and(|map| !map.holds(p));
+        }
         let size = |n: u32| n.saturating_sub(1) as f32 * LAND_CELL;
         let (x, y) = (p.0 - self.x0, p.1 - self.y0);
-        !(self.is_flat()
-            || ((0.0..=size(self.cols)).contains(&x) && (0.0..=size(self.rows)).contains(&y)))
+        !((0.0..=size(self.cols)).contains(&x) && (0.0..=size(self.rows)).contains(&y))
     }
 
     /// The parts of the line from `a` to `b` on ground below `level`, as fractions of it, in

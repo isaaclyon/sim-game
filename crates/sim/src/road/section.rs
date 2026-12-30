@@ -288,7 +288,7 @@ impl RoadClass {
             Self::OneWay => &ONE_WAY,
             Self::OneWayBack => &ONE_WAY_BACK,
             Self::Pedestrian => &PEDESTRIAN,
-            Self::Main => &MAIN,
+            Self::Main | Self::Outside => &MAIN,
             Self::BusLanes => &BUS_LANES,
             Self::Custom(d) => d.section(),
         }

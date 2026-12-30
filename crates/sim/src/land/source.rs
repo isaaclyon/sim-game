@@ -144,6 +144,15 @@ impl Land {
         }
     }
 
+    /// Whether a point is in water, or past the map within `near` metres of it. On the map that is
+    /// where a road needs a bridge.
+    pub fn wet_anywhere(&self, p: Point, near: f32) -> bool {
+        match self.beyond() {
+            Some(beyond) if !self.around.is_some_and(|map| map.holds(p)) => beyond.wet(p, near),
+            _ => self.needs_bridge(p),
+        }
+    }
+
     /// The land past the map for the page; see `Beyond::write_frames`. Empty if there is none.
     pub fn write_beyond_frames(&self, out: &mut Vec<f32>) {
         out.clear();

@@ -43,6 +43,7 @@ impl Era {
             | RoadClass::Pedestrian
             | RoadClass::BikeLanes
             | RoadClass::BusLanes
+            | RoadClass::Outside
             | RoadClass::Custom(_) => Era::Town,
             RoadClass::Street | RoadClass::Alley | RoadClass::TreeLined => Era::Village,
         }

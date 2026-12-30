@@ -33,8 +33,11 @@ pub enum RoadClass {
     BikeLanes = 7,
     /// A main road whose lanes beside the kerb are for buses and fire trucks (ADR 0077).
     BusLanes = 8,
+    /// The road from outside, which every new town starts with (ADR 0104): a main road that the
+    /// player neither builds, changes nor removes.
+    Outside = 9,
     /// Composed by the player from lanes (ADR 0084).
-    Custom(Design) = 9,
+    Custom(Design) = 10,
 }
 
 /// A design's number as the page and snapshots know it: this, plus twice its layout, plus one
@@ -53,6 +56,7 @@ impl RoadClass {
             6 => Some(Self::Pedestrian),
             7 => Some(Self::BikeLanes),
             8 => Some(Self::BusLanes),
+            9 => Some(Self::Outside),
             _ => None,
         }
     }
@@ -69,6 +73,7 @@ impl RoadClass {
             Self::Pedestrian => 6,
             Self::BikeLanes => 7,
             Self::BusLanes => 8,
+            Self::Outside => 9,
             Self::Custom(d) => CUSTOM_CODE + 2 * u32::from(d.layout) + u32::from(d.reversed),
         }
     }
@@ -78,7 +83,7 @@ impl RoadClass {
     pub fn is_main(self) -> bool {
         match self {
             Self::Custom(d) => d.main(),
-            _ => matches!(self, Self::Main | Self::BusLanes),
+            _ => matches!(self, Self::Main | Self::BusLanes | Self::Outside),
         }
     }
 
@@ -148,7 +153,7 @@ impl RoadClass {
             Self::BikeLanes => 1.0,
             Self::Alley | Self::TreeLined | Self::Pedestrian => 1.5,
             Self::Street | Self::OneWay | Self::OneWayBack => 2.0,
-            Self::Main | Self::BusLanes => 4.0,
+            Self::Main | Self::BusLanes | Self::Outside => 4.0,
             // Its bike lanes may lie on one side only: `RoadNetwork::felt`.
             Self::Custom(d) if d.main() => 4.0,
             Self::Custom(_) => 2.0,
@@ -160,7 +165,7 @@ impl RoadClass {
             Self::Street | Self::TreeLined | Self::OneWay | Self::OneWayBack | Self::BikeLanes => {
                 STREET_SPEED
             }
-            Self::Main | Self::BusLanes => MAIN_SPEED,
+            Self::Main | Self::BusLanes | Self::Outside => MAIN_SPEED,
             Self::Alley | Self::Pedestrian => ALLEY_SPEED,
             Self::Custom(d) if d.main() => MAIN_SPEED,
             Self::Custom(_) => STREET_SPEED,

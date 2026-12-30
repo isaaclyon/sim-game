@@ -275,6 +275,9 @@ impl Blocks {
         for on_lane in stretches.chunk_by(|a, b| a.lane == b.lane) {
             let lane = on_lane[0].lane;
             let road = lane / 2;
+            if self.unfaced[road as usize] {
+                continue;
+            }
             let len = self.road_len(road);
             let mut marks: Vec<f32> = (on_lane.iter())
                 .flat_map(|s| [s.span.0, s.span.1, s.reach.0, s.reach.1])

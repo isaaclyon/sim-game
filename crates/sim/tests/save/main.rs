@@ -215,8 +215,8 @@ fn fresh_and_generated_worlds_round_trip() {
 /// file shows that an unversioned change locks people out of their city. It stands on streets of a
 /// test, not on a map, so a change to how land is made does not touch it.
 #[test]
-fn a_town_saved_by_the_build_that_began_version_36_still_opens() {
-    let mut w = World::load(include_bytes!("v36.city")).unwrap();
+fn a_town_saved_by_the_build_that_began_version_37_still_opens() {
+    let mut w = World::load(include_bytes!("v37.city")).unwrap();
     let s = w.stats();
     assert!(s.population > 0 && s.trips_completed > 0 && s.driving > 0);
     assert_eq!(w.power.active_plants().count(), 1);
@@ -231,7 +231,8 @@ fn a_town_saved_by_the_build_that_began_version_36_still_opens() {
     assert_eq!(copy.state_hash(), w.state_hash());
 }
 
-/// Before version 36 a save held heights, on land this build would make otherwise (ADR 0103).
+/// Before version 37 towns had no road from outside (ADR 0104), and before 36 a save held heights, on
+/// land this build would make otherwise (ADR 0103).
 #[test]
 fn a_town_from_before_the_land_was_remade_is_refused_in_plain_words() {
     let Err(why) = World::load(include_bytes!("v21.city")) else {

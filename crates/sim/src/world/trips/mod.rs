@@ -85,6 +85,10 @@ impl World {
             self.bus_lost(agent);
             return;
         }
+        if self.outside.has(agent) {
+            self.outsider_lost(agent);
+            return;
+        }
         if let Some(c) = self.agents.citizen[agent as usize] {
             self.retry_citizen_trip(c);
             return;
@@ -278,6 +282,7 @@ impl World {
             self.agents.stuck_ticks[a] += 1;
             let waited = self.agents.stuck_ticks[a];
             if !at_end
+                && !self.outside.passes_through(agent)
                 && waited >= detour_after
                 && (waited - detour_after).is_multiple_of(detour_every)
                 && !(self.junctions).way_clear(&self.roads, &self.traffic, &self.agents, agent)
@@ -354,6 +359,10 @@ impl World {
         self.agents.node[a] = self.agents.dest[a];
         if self.fire.is_truck(agent) {
             self.truck_arrived(agent);
+            return;
+        }
+        if self.outside.has(agent) {
+            self.outsider_arrived(agent);
             return;
         }
         if let Some(c) = self.agents.citizen[a] {

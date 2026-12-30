@@ -200,6 +200,7 @@ impl World {
         let household = self.citizens.household[i];
         self.households.members[household as usize].retain(|&m| m != c);
         self.cancel_citizen_trip(c);
+        self.drive_away(self.homes.building[self.households.home[household as usize] as usize]);
         self.release_job(c);
         self.residents.schooled -= u32::from(self.schooled(c));
         self.citizens.active[i] = false;

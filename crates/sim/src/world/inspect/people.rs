@@ -90,7 +90,7 @@ impl World {
         self.route_progress((*self.citizens.agent.get(driver as usize)?)?)
     }
 
-    fn route_progress(&self, agent: AgentId) -> Option<TripProgress> {
+    pub(in crate::world) fn route_progress(&self, agent: AgentId) -> Option<TripProgress> {
         let a = agent as usize;
         let on_foot = match self.agents.state[a] {
             AgentState::Driving => false,

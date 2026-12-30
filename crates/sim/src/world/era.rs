@@ -30,7 +30,10 @@ impl World {
 
     /// Whether the city's era allows building roads of `class`.
     pub fn allows_road(&self, class: RoadClass) -> bool {
-        !class.runs_back() && Era::of_road(class) <= self.era && self.designs.knows(class)
+        !class.runs_back()
+            && class != RoadClass::Outside
+            && Era::of_road(class) <= self.era
+            && self.designs.knows(class)
     }
 
     /// Whether the city's era allows painting `zone`. School kinds are never painted.

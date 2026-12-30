@@ -79,22 +79,18 @@ impl MapSketch {
 
 #[wasm_bindgen]
 impl Sim {
-    /// A fresh city as `empty` starts one, on a `MapKind` with the rivers `seed` makes. Unknown
+    /// A fresh city as the game starts one, with its road from outside (ADR 0104), on a `MapKind` with the rivers `seed` makes. Unknown
     /// kinds are flat.
     pub fn on_map(kind: u8, seed: u32, cols: u32, rows: u32) -> Sim {
         let kind = MapKind::from_u8(kind).unwrap_or(MapKind::Flat);
-        Self::start(CommandLog::on_map(kind, seed as u64, cols, rows))
+        Self::start(CommandLog::on_map(kind, seed as u64, cols, rows).with_outside_road())
     }
 
     /// A fresh city on a dynamic custom map (ADR 0102). `settings` is
     /// `[water, shoreline, lakes, relief, cliffs, forest, warmth, lushness]`.
     pub fn on_custom(settings: &[u8], seed: u32, cols: u32, rows: u32) -> Sim {
-        Self::start(CommandLog::on_custom(
-            decode_settings(settings),
-            seed as u64,
-            cols,
-            rows,
-        ))
+        let settings = decode_settings(settings);
+        Self::start(CommandLog::on_custom(settings, seed as u64, cols, rows).with_outside_road())
     }
 
     /// The height of each grid point over `land_edges` in centimetres, row by row, 0 on the plain
