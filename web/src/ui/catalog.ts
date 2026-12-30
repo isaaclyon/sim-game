@@ -6,6 +6,7 @@ import type { DistrictMode } from '../district-tool';
 import { ZONE_OVERLAY } from '../palette';
 import type { PlantKind, ZonePick } from '../protocol';
 import { type GarageKind, RoadClass, SchoolKind, WaterKind, Zone } from '../protocol';
+import type { QuarterKind } from '../protocol-quarter';
 import type { ParkKind } from '../protocol-services';
 import { BUS_HINT } from './bus-buttons';
 import { DISTRICTS } from './district-items';
@@ -14,6 +15,7 @@ import { DESIGN_ROAD } from './own-roads';
 import { PARK_ITEMS } from './park-items';
 import { PARKING_ITEMS } from './parking-items';
 import { PLANT_ITEMS } from './plant-items';
+import { QUARTERS } from './quarter-items';
 import { ROAD_OPTIONS, type RoadMode } from './road-options';
 import { ZONE_PICKS } from './zone-words';
 
@@ -33,6 +35,8 @@ export type Tool =
   | { kind: 'garage'; garage: GarageKind }
   /** Draws a bus line stop by stop (ADR 0069). */
   | { kind: 'stop' }
+  /** Lays out the land inside an outline (ADR 0108). */
+  | { kind: 'quarter'; quarter: QuarterKind }
   /** Draws a district block by block (ADR 0099). */
   | { kind: 'district'; mode: DistrictMode }
   /** Opens the screen for composing a road (`road-designer.ts`). */
@@ -44,12 +48,14 @@ export type OptionAction =
   | { kind: 'roadMode'; mode: RoadMode }
   | { kind: 'snap'; flag: number }
   | { kind: 'gridCell'; cell: number }
-  | { kind: 'zonePick'; pick: ZonePick };
+  | { kind: 'zonePick'; pick: ZonePick }
+  | { kind: 'quarter'; act: 'another' | 'build' };
 
 /** A model drawn as an item's picture or a category's icon (`pictures.ts`). */
 export type Picture =
   | { kind: 'road'; roadClass: RoadClass }
   | { kind: 'zone'; zone: Zone }
+  | { kind: 'quarter'; quarter: QuarterKind }
   | { kind: 'plant'; plant: PlantKind }
   | { kind: 'line' }
   | { kind: 'water'; water: WaterKind }
@@ -65,6 +71,7 @@ export type Picture =
         | 'roads'
         | 'design'
         | 'zones'
+        | 'quarters'
         | 'power'
         | 'water'
         | 'bulldoze'
@@ -317,6 +324,7 @@ export const CATEGORIES: Category[] = [
       ),
     ],
   },
+  QUARTERS,
   {
     id: 'power',
     label: 'Power',

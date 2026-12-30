@@ -14,6 +14,7 @@ import { OverlaySender } from './overlay-worker';
 import init, { type Sim } from './pkg/sim_wasm';
 import { buildLine, PowerSender, previewLine } from './power-worker';
 import type { FromWorker, ToWorker } from './protocol';
+import { quarterCommand } from './quarter-worker';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
@@ -215,6 +216,13 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
           cities.changed();
           sendEdits(s, 'build');
         });
+      }
+      break;
+    case 'previewQuarter':
+    case 'layOut':
+      if (quarterCommand(cities.ready ? sim : undefined, msg, post) && sim) {
+        cities.changed();
+        sendEdits(sim, 'asphalt');
       }
       break;
     case 'previewDistrict':

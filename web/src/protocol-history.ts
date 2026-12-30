@@ -7,6 +7,7 @@ export type StepKind =
   | 'road'
   | 'curve'
   | 'grid'
+  | 'quarter'
   | 'class'
   | 'bulldoze'
   | 'coal'

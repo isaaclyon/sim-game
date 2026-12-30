@@ -313,6 +313,14 @@ kbd {
   background: var(--white);
   color: var(--ink);
 }
+/* The one that spends the money. */
+#quarter-build {
+  background: var(--white);
+  color: var(--ink);
+}
+#quarter-build:hover {
+  background: #e4ebe7;
+}
 .strip .drop::after {
   content: "";
   width: 7px;

@@ -13,6 +13,7 @@ import { createFireStation } from '../fire-station.ts';
 import { GROUND, ROADS, SIDEWALK, ZONE_OVERLAY } from '../palette.ts';
 import { createPark } from '../park-layer.ts';
 import { Era, PlantKind, RoadClass, type WaterKind, Zone } from '../protocol.ts';
+import { QuarterKind } from '../protocol-quarter.ts';
 import { buildRoadGeometry } from '../road-geometry.ts';
 import { buildRoadMarkings } from '../road-markings.ts';
 import { createSchool } from '../school-building.ts';
@@ -23,6 +24,7 @@ import { BUS, BUS_PAINT } from '../vehicle-models.ts';
 import { createWaterPiece, MODEL_HALF } from '../water-pieces.ts';
 import { createWindPlant } from '../wind-plant.ts';
 import type { Picture } from './catalog.ts';
+import { quarterModel } from './quarter-pictures.ts';
 
 const lambert = new THREE.MeshLambertMaterial({ vertexColors: true });
 const color = (hex: number) => new THREE.Color(hex);
@@ -261,10 +263,13 @@ export function pictureModel(p: Picture): THREE.Object3D {
       return stopModel();
     case 'bus':
       return busModel();
+    case 'quarter':
+      return quarterModel(p.quarter);
     case 'icon':
       if (p.name === 'roads') return roadModel(RoadClass.Street, 20);
       if (p.name === 'design') return roadModel(RoadClass.BusLanes, 20);
       if (p.name === 'zones') return zonesIcon();
+      if (p.name === 'quarters') return quarterModel(QuarterKind.Neighborhood);
       if (p.name === 'power') return powerIcon();
       if (p.name === 'water') return waterIcon();
       if (p.name === 'bulldoze') return bulldozerIcon();

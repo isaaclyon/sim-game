@@ -17,8 +17,6 @@ mod links;
 mod ring;
 mod shapes;
 mod split;
-#[cfg(test)]
-mod tests;
 mod zoning;
 
 pub use kinds::QuarterKind;

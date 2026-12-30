@@ -16,6 +16,7 @@ const ACTIONS: Record<StepKind, string> = {
   road: 'build road',
   curve: 'build curve',
   grid: 'build grid',
+  quarter: 'lay out quarter',
   class: 'change road type',
   bulldoze: 'bulldoze',
   coal: 'place coal plant',

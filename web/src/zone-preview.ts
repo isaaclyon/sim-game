@@ -7,7 +7,7 @@ import { mesh, Triangles } from './overlay-mesh.ts';
 import { Zone, type ZonePreview } from './protocol.ts';
 
 /** Bright versions of the zone colours, which must stand out over the plain tints. */
-const COLORS: Record<number, THREE.Color> = Object.fromEntries(
+export const ZONE_BRIGHT: Record<number, THREE.Color> = Object.fromEntries(
   Object.entries({
     [Zone.None]: 0xe5484d,
     [Zone.ResidentialLow]: 0x7bd88f,
@@ -58,7 +58,7 @@ export class ZonePreviewLayer {
   set(preview: ZonePreview | null, zone: Zone) {
     this.group.visible = !!preview && preview.outlines.length > 0;
     if (!preview || !this.group.visible) return;
-    const color = COLORS[zone] ?? WHITE;
+    const color = ZONE_BRIGHT[zone] ?? WHITE;
     const [ground, stripes, edges, buildings] = [0, 1, 2, 3].map(() => new Triangles());
     const { changes } = preview;
     for (let i = 0; i < changes.length; i += 5) {
@@ -73,7 +73,7 @@ export class ZonePreviewLayer {
         quad(
           stripes,
           [x, y0, x + STRIPE_M, y0, Math.min(top + STRIPE_M, x1), y1, top, y1],
-          COLORS[old] ?? WHITE,
+          ZONE_BRIGHT[old] ?? WHITE,
         );
       }
     }
@@ -99,7 +99,7 @@ export class ZonePreviewLayer {
     const [ground, buildings] = [new Triangles(), new Triangles()];
     for (let i = 0; i < zones.length; i += 5) {
       const [x0, y0, x1, y1, zone] = zones.subarray(i, i + 5);
-      quad(ground, [x0, y0, x1, y0, x1, y1, x0, y1], COLORS[zone] ?? WHITE);
+      quad(ground, [x0, y0, x1, y0, x1, y1, x0, y1], ZONE_BRIGHT[zone] ?? WHITE);
     }
     roofs(buildings, closing, CLOSING);
     ground.upload(this.ground);
@@ -110,7 +110,7 @@ export class ZonePreviewLayer {
 }
 
 /** Two triangles over `[x, y]` × 4. */
-function quad(out: Triangles, p: number[], color: THREE.Color) {
+export function quad(out: Triangles, p: number[], color: THREE.Color) {
   for (const k of [0, 1, 2, 0, 2, 3]) {
     out.positions.push(p[2 * k], 0, p[2 * k + 1]);
     out.colors.push(color.r, color.g, color.b);

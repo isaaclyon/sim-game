@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 31] = [
+const KINDS: [&str; 32] = [
     "spawn",
     "road",
     "curve",
@@ -47,6 +47,7 @@ const KINDS: [&str; 31] = [
     "enact",
     "enact-in",
     "district",
+    "quarter",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -81,6 +82,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::RefitRoads { .. } => (25, None),
         Command::EnactIn { policy, .. } => (29, Some(format!("enact in a district {policy:?}"))),
         Command::DrawDistrict { erase, .. } => (30, Some(format!("district erase {erase}"))),
+        Command::LayOut { kind, .. } => (31, option(kind)),
         Command::Enact { policy, .. } => (28, Some(format!("enact {policy:?}"))),
         Command::DefineRoad { layout } => (21, option(&layout.main)),
         Command::ZoneSweep { pick, .. } => (23, Some(format!("pick {pick:?}"))),
@@ -102,6 +104,9 @@ fn every_option() -> BTreeSet<String> {
     out.extend(all(&|v| SchoolKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| {
         sim::world::Policy::from_u8(v).map(|k| format!("enact {k:?}"))
+    }));
+    out.extend(all(&|v| {
+        sim::quarter::QuarterKind::from_u8(v).map(|k| format!("{k:?}"))
     }));
     out.extend(all(&|v| Zone::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| Pick::from_u8(v).map(|k| format!("pick {k:?}"))));
