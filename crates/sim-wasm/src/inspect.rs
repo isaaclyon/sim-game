@@ -1,6 +1,6 @@
 //! The inspector's answers (ADR 0022, 0029): type conversion only, like the rest of this crate.
 
-use sim::world::Errand;
+use sim::world::{Errand, Leg, Place, Trade};
 use wasm_bindgen::prelude::*;
 
 use crate::Sim;
@@ -150,7 +150,7 @@ impl Sim {
     /// Read-only details of citizen `id`, or `None` for an unknown ID.
     pub fn citizen_info(&self, id: u32) -> Option<CitizenView> {
         let c = self.world.citizen_info(id)?;
-        let split = |p: Option<sim::world::Place>| (p.map(|p| p.building), p.map(|p| p.zone as u8));
+        let split = |p: Option<Place>| (p.map(|p| p.building), p.map(|p| p.zone as u8));
         let (home, home_zone) = split(c.home);
         let (job, job_zone) = split(c.job);
         let (location, location_zone) = split(c.location);
@@ -195,21 +195,42 @@ impl Sim {
 
 /// A car of the road from outside (ADR 0104): `errand` 1 = a family moving in, 2 = people leaving
 /// town, 3 = only passing through, 4 = having a look, 5 = coming to work in town, 6 = going home
-/// from it (ADR 0106). `home` is where a family is bound, or the workplace.
+/// from it, 7 = carrying goods (ADR 0106). `home` is where a family is bound, or the workplace.
 #[wasm_bindgen]
 pub struct OutsiderView {
     pub errand: u8,
     pub home: Option<u32>,
     pub home_zone: Option<u8>,
+    pub truck: bool,
+    /// How far a truck's load is, 0 to 4 as `sim::world::Leg`, and between which buildings.
+    pub leg: Option<u8>,
+    pub maker: Option<u32>,
+    pub maker_zone: Option<u8>,
+    pub shop: Option<u32>,
+    pub shop_zone: Option<u8>,
     pub trip_done: Option<f32>,
     pub trip_minutes: Option<u32>,
 }
 
 #[wasm_bindgen]
 impl Sim {
+    /// `[sells, partner, coming, short]` of building `id` (`sim::world::Goods`); empty without goods.
+    pub fn building_goods(&self, id: u32) -> Vec<u8> {
+        let goods = self.world.goods_at(id).into_iter();
+        goods
+            .flat_map(|g| {
+                let sells = g.trade == Trade::Sells;
+                [sells as u8, g.partner as u8, g.coming as u8, g.short as u8]
+            })
+            .collect()
+    }
+
     /// What car `agent` is doing on the road from outside; `None` for any other.
     pub fn outsider_info(&self, agent: u32) -> Option<OutsiderView> {
         let info = self.world.outsider_info(agent)?;
+        let (maker, shop): (Option<Place>, Option<Place>) = info
+            .load
+            .map_or((None, None), |(_, maker, shop)| (maker, shop));
         Some(OutsiderView {
             errand: match info.errand {
                 Errand::None => return None,
@@ -219,7 +240,20 @@ impl Sim {
                 Errand::Looking => 4,
                 Errand::ToWork(_) => 5,
                 Errand::FromWork(_) => 6,
+                Errand::Truck(_) => 7,
             },
+            truck: info.truck,
+            leg: info.load.as_ref().map(|l| match l.0 {
+                Leg::Fetching => 0,
+                Leg::Loading(_) => 1,
+                Leg::Bringing => 2,
+                Leg::Unloading(_) => 3,
+                Leg::Leaving => 4,
+            }),
+            maker: maker.map(|p| p.building),
+            maker_zone: maker.map(|p| p.zone as u8),
+            shop: shop.map(|p| p.building),
+            shop_zone: shop.map(|p| p.zone as u8),
             home: info.home.as_ref().map(|p| p.building),
             home_zone: info.home.as_ref().map(|p| p.zone as u8),
             trip_done: info.trip.map(|t| t.done),

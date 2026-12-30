@@ -124,10 +124,15 @@ export interface Budget {
 
 /** A car on the road from outside (ADR 0104), whose people do not live in town: `errand` 1 = moving
  * in, to `home`, 2 = leaving for good, 3 = passing through, 4 = come to look and going back, 5 = to a
- * job in town, at `home`, 6 = back out from it (ADR 0106). */
+ * job in town, at `home`, 6 = back out from it, 7 = carrying goods (ADR 0106). */
 export interface Outsider {
-  errand: 1 | 2 | 3 | 4 | 5 | 6;
+  errand: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   home: Place | null;
+  /** It is a truck; one that passes through is another's business. */
+  truck: boolean;
+  /** What a truck carries, from a maker to a shop; null = out of town. `leg` 0 = to fetch it, 1 = loading,
+   * 2 = bringing it, 3 = unloading, 4 = done and leaving. */
+  load: { leg: number; maker: Place | null; shop: Place | null } | null;
   trip: Citizen['trip'];
 }
 
@@ -160,6 +165,17 @@ export interface Plant {
   ground: Float32Array;
 }
 
+/** How a shop is supplied, or where industry's goods go (ADR 0106). */
+export interface Goods {
+  sells: boolean;
+  /** Where its last load came from or went to: 0 = none yet, 1 = in town, 2 = out of town. */
+  partner: number;
+  /** A truck is bound for it. */
+  coming: boolean;
+  /** No truck got there for so long that its jobs pay no tax. */
+  short: boolean;
+}
+
 /** Sim-owned counts, not physical attendance. Original use persists during closure. */
 export interface Building extends Place {
   /** Resident places for homes, total jobs for workplaces (teachers for a school). */
@@ -171,6 +187,8 @@ export interface Building extends Place {
   workers: number;
   /** People from outside in more of the jobs (ADR 0106). */
   commuters: number;
+  /** Null for a building without goods. */
+  goods: Goods | null;
   closing: boolean;
   /** Starter power or its grid covers it (ADR 0041); if not, its vacancies stay empty. */
   powered: boolean;

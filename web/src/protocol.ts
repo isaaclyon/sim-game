@@ -32,6 +32,7 @@ import type { TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 import type { ZoningCommand, ZoningMessage } from './protocol-zoning.ts';
 
+export * from './protocol-agents.ts';
 export * from './protocol-city.ts';
 export * from './protocol-council.ts';
 export * from './protocol-designs.ts';
@@ -237,13 +238,6 @@ export const Era = {
   Town: 1,
 } as const;
 export type Era = (typeof Era)[keyof typeof Era];
-
-/** Floats per agent in the `frame` agents snapshot. */
-export const AGENT_STRIDE = 5;
-/** The `kind` field of an agent snapshot entry (ADR 0026, 0053, 0069, 0070); a child walker is drawn
- * smaller (ADR 0055). */
-export const AgentKind = { Car: 0, Walker: 1, FireTruck: 2, Child: 3, Bus: 4, Cyclist: 5 } as const;
-export type AgentKind = (typeof AgentKind)[keyof typeof AgentKind];
 
 export interface Demand {
   residential: number;

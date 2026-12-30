@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Errand, Outside, World};
+use super::{Errand, Leg, Outside, World};
 use crate::agents::{AgentId, AgentState};
 use crate::check::{Check, below, ensure, finite};
 use crate::citizen::HomeId;
@@ -13,6 +13,9 @@ pub struct OutsiderInfo {
     pub errand: Errand,
     /// The home a family is bound for, or the workplace of someone who works in town.
     pub home: Option<Place>,
+    /// What a truck is doing, the maker its load is from and the shop it is for; None is out of town.
+    pub truck: bool,
+    pub load: Option<(Leg, Option<Place>, Option<Place>)>,
     pub trip: Option<TripProgress>,
 }
 
@@ -28,15 +31,22 @@ impl World {
             Errand::ToWork(seat) | Errand::FromWork(seat) => Some(self.outside.commuters.job(seat)),
             _ => None,
         };
+        let place = |b: u32| Place {
+            building: b,
+            zone: self.buildings.zone[b as usize],
+        };
+        let load = match car.errand {
+            Errand::Truck(id) => self.outside.freight.load(id),
+            _ => None,
+        };
         let home = home
             .filter(|&b| self.buildings.active[b as usize])
-            .map(|b| Place {
-                building: b,
-                zone: self.buildings.zone[b as usize],
-            });
+            .map(place);
         Some(OutsiderInfo {
             errand: car.errand,
             home,
+            truck: car.truck,
+            load: load.map(|(leg, from, to)| (leg, from.map(place), to.map(place))),
             trip: self.route_progress(agent),
         })
     }
@@ -75,10 +85,12 @@ impl World {
             o.cars.iter().all(|c| {
                 let a = c.agent as usize;
                 self.agents.citizen[a].is_none()
-                    && (c.errand == Errand::None) == (self.agents.state[a] == AgentState::Dormant)
+                    && (c.errand == Errand::None || o.freight.stands(c.errand))
+                        == (self.agents.state[a] == AgentState::Dormant)
             }),
             "outside errands",
         )?;
-        self.check_commuters()
+        self.check_commuters()?;
+        self.check_freight()
     }
 }

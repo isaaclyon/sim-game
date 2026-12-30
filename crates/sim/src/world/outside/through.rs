@@ -90,6 +90,9 @@ impl World {
         };
         let to = self.roads.lane_to[way[way.len() - 1] as usize];
         let agent = self.car_for(errand, self.roads.lane_from[way[0] as usize]);
+        let truck = self.a_truck_passes();
+        let car = self.outside.find(agent).expect("just made");
+        self.outside.cars[car].truck = truck;
         self.pass(agent, way, to);
     }
 

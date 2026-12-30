@@ -1,6 +1,7 @@
 //! What may go wrong on the way in or out (ADR 0104): nobody and no home is lost or counted twice.
 
 mod commuters;
+pub(super) use commuters::works;
 
 use std::collections::BTreeSet;
 
@@ -17,8 +18,8 @@ use crate::zone::{Pick, Zone};
 /// A flat map with a road across it, and one with a road that ends near the middle.
 const SEEDS: [u64; 2] = [1, 3];
 
-struct Town {
-    w: World,
+pub(super) struct Town {
+    pub w: World,
     street: [f32; 4],
 }
 
@@ -69,7 +70,7 @@ impl Town {
         (bx + ux * u - uy * v, by + uy * u + ux * v)
     }
 
-    fn paint(&mut self, row: i32, size: i32, zone: Zone) {
+    pub fn paint(&mut self, row: i32, size: i32, zone: Zone) {
         let v = 40.0 + 80.0 * row as f32;
         let path = (0..size).map(|c| self.at(40.0 + 80.0 * c as f32, v));
         let path = path.collect();
@@ -77,7 +78,7 @@ impl Town {
         self.w.apply(Command::ZoneSweep { pick, path, zone });
     }
 
-    fn link(&mut self) -> bool {
+    pub fn link(&mut self) -> bool {
         let [ax, ay, bx, by] = self.street;
         let class = RoadClass::Street;
         self.w.apply(Command::BuildRoad {
@@ -89,14 +90,14 @@ impl Town {
         })
     }
 
-    fn cut(&mut self) -> bool {
+    pub fn cut(&mut self) -> bool {
         let [ax, ay, bx, by] = self.street;
         let (x, y) = ((ax + bx) / 2.0, (ay + by) / 2.0);
         self.w.apply(Command::DeleteRoad { x, y })
     }
 
     /// Runs on, looking at everybody every second and at a copy from a save now and then.
-    fn run(&mut self, seconds: u32) {
+    pub fn run(&mut self, seconds: u32) {
         for s in 0..seconds {
             for _ in 0..10 {
                 self.w.tick();

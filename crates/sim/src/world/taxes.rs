@@ -68,6 +68,8 @@ impl World {
                 rates[b as usize] = home_rate(land);
             }
         }
+        // A workplace no truck got to for long earns nothing (ADR 0106).
+        let earns = |b: BuildingId| u32::from(!self.goods_short(b));
         let people = &self.citizens;
         for i in 0..people.active.len() {
             if !people.active[i] || people.child[i] {
@@ -76,12 +78,16 @@ impl World {
             let home = self.home_building(i as u32);
             pay(home, rates[home as usize], true);
             if let Some(job) = people.job[i] {
-                pay(job, JOB_TAX[people.education[i] as usize], false);
+                pay(
+                    job,
+                    earns(job) * JOB_TAX[people.education[i] as usize],
+                    false,
+                );
             }
         }
         // People from outside pay the least a job does, and nothing for a home (ADR 0106).
         for job in self.commuter_jobs() {
-            pay(job, COMMUTER_TAX, false);
+            pay(job, earns(job) * COMMUTER_TAX, false);
         }
     }
 
@@ -109,7 +115,8 @@ impl World {
     pub(super) fn building_tax(&self, b: BuildingId) -> (u32, u32) {
         let people = &self.citizens;
         let commuters = self.commuters_at(b);
-        let mut tax = (commuters * COMMUTER_TAX, commuters);
+        let earns = u32::from(!self.goods_short(b));
+        let mut tax = (earns * commuters * COMMUTER_TAX, commuters);
         if let Some(land) = self.home_land(b) {
             // Homes are appended in building ID order, as in `building_info`.
             let start = self.homes.building.partition_point(|&home| home < b);
@@ -129,7 +136,10 @@ impl World {
         (people.job.iter().enumerate())
             .filter(|&(i, &job)| job == Some(b) && people.active[i])
             .fold(tax, |(cents, jobs), (i, _)| {
-                (cents + JOB_TAX[people.education[i] as usize], jobs + 1)
+                (
+                    cents + earns * JOB_TAX[people.education[i] as usize],
+                    jobs + 1,
+                )
             })
     }
 

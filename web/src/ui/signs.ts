@@ -116,6 +116,13 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     category: 'roads',
     items: ['street'],
   },
+  [Need.Goods]: {
+    icon: 'truck',
+    title: 'No trucks get in',
+    who: ['shop or factory pays no tax', 'shops and factories pay no tax'],
+    category: 'roads',
+    items: ['street'],
+  },
   [Need.CarAccess]: {
     icon: 'car',
     title: 'Cut off by car',

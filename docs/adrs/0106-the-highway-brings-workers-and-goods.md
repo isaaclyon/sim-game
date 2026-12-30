@@ -24,6 +24,22 @@ town, and trucks supplying shops and industry". Neither may make homes pointless
 - **They park** by the rules and fees of ADR 0097. Nowhere to park, a cut road or a jam is a missed day. After three missed days
   they give the job up and nobody from outside asks there for a day. The workplace goes on as with any open job.
 
+### Goods
+
+- **One kind, by the truckload.** Each shop (stores and shops under flats too) and each workshop or factory has one number, `due`:
+  when its goods run out, or when its next load is ready. Ten jobs sell or make a load a day; no building has more than three
+  trucks a day or fewer than one in three. Buildings open with half a day to a day and a half in hand.
+- **Town first, then the highway.** A shop orders half a day ahead: from the nearest maker with a load ready, by the maker's own truck,
+  else from out of town. A load nobody in town takes within half a day is fetched to be sold outside. Towns cut off still supply themselves.
+- **Trucks are cars of the road from outside**: slower (80% of the limit), taller, and as long as the 7 m between cars allows. They
+  stand 40 seconds at the kerb by the building, off the lanes, whether or not a stall is free, and the page leaves out the parked car
+  there. No parked car is moved and no stall is taken in the sim. At a pedestrian street they stop at the nearest corner cars reach and are not drawn while
+  they stand. At most 6 are under way, and one more per 80 residents. One in five cars passing by is a truck, for looks.
+- **Going without costs tax, and nothing else.** A shop out of goods for a day, or industry with a load waiting for two and a half,
+  pays no job tax until a truck gets there. Its card and a sign say so. Nobody loses their job and nothing closes. Goods are worth
+  no money of their own, so a supplied town earns what it did before.
+- A drive that fails loses nothing: the shop orders again and the maker has its load back.
+
 ## Consequences
 
 - A town of mostly workplaces works, but a commuter pays about an eighth of what a resident with a job does, and drives in at rush hour.

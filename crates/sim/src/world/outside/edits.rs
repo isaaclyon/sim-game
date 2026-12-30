@@ -138,6 +138,7 @@ impl World {
         let there = match self.outside.cars[car].errand {
             Errand::MovingIn(home) => self.way_in_from_outside(self.homes.building[home as usize]),
             Errand::ToWork(seat) => self.way_in_from_outside(self.outside.commuters.job(seat)),
+            Errand::Truck(haul) => self.haul_stop(haul),
             Errand::MovingOut | Errand::FromWork(_) => Some(self.agents.dest[a]),
             _ => None,
         };

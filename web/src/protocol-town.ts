@@ -23,6 +23,8 @@ export const Need = {
   Sidewalk: 14,
   /** Homes standing empty because no road joins them to the one from outside (ADR 0104). */
   RoadOutside: 15,
+  /** Shops without goods, and industry nobody fetches its goods from (ADR 0106). */
+  Goods: 16,
 } as const;
 export type Need = (typeof Need)[keyof typeof Need];
 

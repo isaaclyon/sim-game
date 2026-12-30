@@ -136,7 +136,11 @@ test('a house is its family; workplaces and schools say how full they are and wh
   const more = show({ building: 7, ...work, commuters: 9 });
   assert.match(more, /^80 of 120 jobs filled$/m);
   assert.match(more, /^9 by people from outside$/m);
-  assert.doesNotMatch(shop, /outside|spot/, 'only homes have a land value');
+  assert.doesNotMatch(shop, /outside|spot|Goods/, 'only homes have a land value');
+  const goods = { sells: true, partner: 1, coming: false, short: false };
+  assert.match(show({ building: 7, ...work, goods }), /^Goods: From industry in town$/m);
+  const dry = show({ building: 7, ...work, goods: { ...goods, short: true } });
+  assert.match(dry, /^Sold out: no tax until a truck gets here$/m);
   const school = { ...work, zone: 7, capacity: 4, occupied: 3, seats: 60, pupils: 60 };
   const full = show({ building: 8, ...school });
   assert.match(full, /^Primary school$/m);

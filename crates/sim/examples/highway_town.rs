@@ -4,7 +4,8 @@
 //!     cargo run --release -p sim --example highway_town -- --size 8 --links 2 --days 6
 //!
 //! `--size` blocks each way, `--links` streets to the highway, `--main` makes those and the streets on
-//! from them main roads, `--work` zones no homes past the first rows, `--save FILE` writes the city at the end, `--hour` of the last
+//! from them main roads, `--work` zones no homes past the first rows, `--cut DAY` takes the first link
+//! away again, `--save FILE` writes the city at the end, `--hour` of the last
 //! day.
 
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
@@ -161,6 +162,7 @@ fn main() {
     );
     let days = int("--days", 6) as u32;
     let stop = int("--hour", 24) as u32 * 3600;
+    let mut cut = value("--cut").map(|d| d.parse::<u32>().unwrap());
     let every = int("--every", 3) as u32;
     let start = Instant::now();
     let (mut hour, mut worst, mut stuck) = (99, 0.0f64, 0);
@@ -171,6 +173,13 @@ fn main() {
         let clock = clock_at(w.tick_count(), w.cfg.dt);
         if clock.day > days || clock.day == days && clock.second_of_day >= stop {
             break;
+        }
+        if cut == Some(clock.day) {
+            cut = None;
+            let mut s = Vec::new();
+            w.write_first_street(&mut s);
+            let (x, y) = ((s[0] + s[2]) / 2.0, (s[1] + s[3]) / 2.0);
+            println!("cut: {}", w.apply(Command::DeleteRoad { x, y }));
         }
         let now = clock.second_of_day / 3600;
         if now == hour {
@@ -199,6 +208,7 @@ fn main() {
                     Errand::MovingOut => 1,
                     Errand::ToWork(_) => 3,
                     Errand::FromWork(_) => 4,
+                    Errand::Truck(_) => 5,
                     _ => 2,
                 }] += 1;
             }

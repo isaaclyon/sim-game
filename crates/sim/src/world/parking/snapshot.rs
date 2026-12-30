@@ -26,6 +26,9 @@ pub struct ParkingStats {
     pub fee_income: i32,
 }
 
+/// Metres between a standing truck's middle and the nearest parked car's.
+const TRUCK_ROOM: f32 = 6.0;
+
 impl World {
     /// Summary parking statistics for the HUD and Parking panel.
     pub fn parking_stats(&self) -> ParkingStats {
@@ -125,6 +128,8 @@ impl World {
         use super::curbs::{STALL_M, stretches};
         out.clear();
         let net = &self.roads;
+        // A truck stands in the way of cars that would be drawn there.
+        let trucks = self.standing_trucks();
         let mut spots = Vec::new();
         for (i, &used) in self.parking.curb_used.as_flattened().iter().enumerate() {
             if used == 0 {
@@ -147,6 +152,9 @@ impl World {
             spots.sort_unstable_by_key(|&(seed, _)| seed);
             for &(seed, at) in spots.iter().take(usize::from(used)) {
                 let (x, y) = net.lane_point(lane, at, offset);
+                if (trucks.iter()).any(|t| (t[0] - x).hypot(t[1] - y) < TRUCK_ROOM) {
+                    continue;
+                }
                 out.extend([x, y, net.lane_heading(lane, at) + turn, (seed >> 12) as f32]);
             }
         }

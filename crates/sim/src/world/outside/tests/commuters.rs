@@ -7,7 +7,7 @@ use crate::world::outside::Errand;
 use crate::zone::Zone;
 
 /// Shops in the middle rows, homes in the first, industry behind: more jobs than people.
-fn works(seed: u64) -> Town {
+pub fn works(seed: u64) -> Town {
     let mut t = Town::new(seed, 5, Zone::IndustrialLow);
     t.paint(0, 5, Zone::ResidentialLow);
     t.w.apply(Command::SetFires { on: false });

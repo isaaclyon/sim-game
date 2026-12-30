@@ -6,6 +6,7 @@
 mod commuters;
 mod edits;
 mod facts;
+mod freight;
 #[cfg(test)]
 mod tests;
 mod through;
@@ -21,6 +22,8 @@ pub(super) use commuters::COMMUTER_TAX;
 use commuters::Commuters;
 pub use commuters::SeatId;
 pub use facts::OutsiderInfo;
+use freight::Freight;
+pub use freight::{Goods, HaulId, Leg, Partner, Trade};
 
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
@@ -66,6 +69,8 @@ pub enum Errand {
     /// Driving in to a job in town, and home from it (ADR 0106).
     ToWork(SeatId),
     FromWork(SeatId),
+    /// Carrying goods.
+    Truck(HaulId),
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -73,6 +78,8 @@ struct Car {
     agent: AgentId,
     errand: Errand,
     lost: u8,
+    /// It is a truck, whatever became of its load.
+    truck: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -96,6 +103,7 @@ pub(super) struct Outside {
     /// When homes stop waiting for a passing car; None once every home has a family coming.
     patience: Option<u64>,
     commuters: Commuters,
+    freight: Freight,
 }
 
 impl Outside {
@@ -138,6 +146,7 @@ impl Outside {
             .filter_map(|c| Self::bound_for(c.errand))
             .collect();
         self.commuters.restore();
+        self.freight.restore();
     }
 
     fn set(&mut self, car: usize, errand: Errand) {
@@ -174,10 +183,12 @@ impl Outside {
                 Errand::MovingIn(home) => 4 + u64::from(home),
                 Errand::ToWork(seat) => 1 << 32 | u64::from(seat),
                 Errand::FromWork(seat) => 2 << 32 | u64::from(seat),
+                Errand::Truck(haul) => 3 << 32 | u64::from(haul),
             });
-            mix(u64::from(car.lost));
+            mix(u64::from(car.lost) << 1 | u64::from(car.truck));
         }
         self.commuters.hash_into(mix);
+        self.freight.hash_into(mix);
     }
 }
 
@@ -317,10 +328,12 @@ impl World {
                 agent,
                 errand: Errand::None,
                 lost: 0,
+                truck: false,
             });
             self.outside.cars.len() - 1
         });
         self.outside.set(car, errand);
+        self.outside.cars[car].truck = false;
         let agent = self.outside.cars[car].agent;
         self.agents.node[agent as usize] = from;
         agent
@@ -353,6 +366,7 @@ impl World {
         let home = match self.outside.cars[car].errand {
             Errand::MovingIn(home) => home,
             Errand::ToWork(seat) => return self.commuter_at_work(car, seat),
+            Errand::Truck(haul) => return self.truck_there(car, haul),
             errand => {
                 self.stow(car);
                 return self.errand_over(errand);
@@ -420,6 +434,7 @@ impl World {
             Errand::MovingIn(home) => self.ask_again(home),
             Errand::ToWork(seat) => self.commuter_missed(seat),
             Errand::FromWork(seat) => self.commuter_home(seat),
+            Errand::Truck(haul) => self.haul_lost(haul),
             _ => {}
         }
     }

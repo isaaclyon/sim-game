@@ -203,7 +203,7 @@ pub struct Parking {
 }
 
 impl Parking {
-    fn activity_changed(&mut self) {
+    pub(super) fn activity_changed(&mut self) {
         self.activity_version = self.activity_version.wrapping_add(1);
     }
 
