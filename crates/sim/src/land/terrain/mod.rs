@@ -92,8 +92,7 @@ pub(super) fn raise(
             let next = passes.get(n + 1).map(|p| map.wider(p.past, p.cell));
             streams::trace(
                 &grid,
-                &land.flow,
-                &land.hold,
+                (&land.flow, &land.hold, &land.dry),
                 (recipe.spring, seed),
                 |p| next.is_none_or(|f| !f.holds(p)),
                 &mut streams,
@@ -142,6 +141,7 @@ struct Worn {
     flow: Flow,
     hold: Vec<Hold>,
     wet: Vec<bool>,
+    dry: Vec<f32>,
     inflow: Vec<f32>,
 }
 
@@ -338,6 +338,7 @@ fn wear(
         flow,
         hold,
         wet,
+        dry,
         inflow,
     }
 }

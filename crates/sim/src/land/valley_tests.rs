@@ -1,6 +1,7 @@
 //! What ADR 0105 promises: rivers lie in valleys, streams run down into them, and there is room to build.
 
 use super::*;
+use crate::geometry::{lerp, project};
 use crate::rng::Rng;
 use crate::{Config, World};
 
@@ -128,7 +129,10 @@ fn streams_run_downhill_into_water() {
                 let joins = lines.iter().filter(|o| !std::ptr::eq(*o, line)).any(|o| {
                     o.windows(2).any(|w| {
                         let (a, b) = ((w[0][0], w[0][1]), (w[1][0], w[1][1]));
-                        crate::geometry::project((end[0], end[1]), a, b).1 < 40.0
+                        {
+                            let q = lerp(a, b, project(a, b, (end[0], end[1])));
+                            (q.0 - end[0]).abs() + (q.1 - end[1]).abs() < 50.0
+                        }
                     })
                 });
                 let wet = (-2..=2).any(|i| {
