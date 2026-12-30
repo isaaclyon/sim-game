@@ -100,6 +100,9 @@ fn a_hilly_town_comes_back_from_a_save_as_it_was() {
 fn a_home_with_a_view_is_worth_more() {
     let w = hilly();
     let land = |p: (f32, f32)| w.pollution_at(p.0, p.1).unwrap().land_value;
-    let [low, high] = slope(&w);
+    // The town starts on the floor of the valley.
+    let [x0, y0, x1, y1] = w.bounds();
+    let low = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let [_, high] = slope(&w);
     assert!(land(high) > land(low));
 }

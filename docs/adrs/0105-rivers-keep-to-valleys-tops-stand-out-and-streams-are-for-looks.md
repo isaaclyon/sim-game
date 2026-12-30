@@ -17,8 +17,8 @@ country looked flat from above, mountains were rounded mounds, no top stood out,
   300 to 350 m, and swings where that is broad. So it is still water first, land once, and no try costs a whole run. Other maps draw their water as
   before, since it is what they are named after.
 - **A few tops rise faster** (`terrain/peaks.rs`): up to four on the map, away from water and the start, and up to three
-  greater ones on the skyline past it, each in another direction. They are not shapes put on the land: rivers cut their ridges as anywhere. The
-  map's own summit stays at 200 m; past the map land may go on rising with distance, where nobody builds.
+  greater ones on the skyline past it, each in another direction. They are not shapes put on the land: rivers cut their ridges as anywhere. Land
+  on the map may stand up to 320 m, no longer 200; past it, higher the farther out, where nobody builds.
 - **Hills are broader and higher, not steeper.** Slopes near `limit` ease towards the land some way round them (`creep::slump`). Cutting
   them to size left pyramids along the grid, which were the spokes, and sliding left steps.
 - **Hills are lower where water leaves little room**, down to 55%, or no road could get past them.
