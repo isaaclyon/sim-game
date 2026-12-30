@@ -1,15 +1,17 @@
 //! Dynamic map generator driven by `MapSettings` (ADR 0102): rivers, coasts, lakes, hills and cliffs.
 //! Only adds, multiplies, divides and takes square roots, so every machine builds the same map.
 
-use super::canvas::{Canvas, Pull};
+use super::canvas::{Canvas, Pull, dist, smooth};
 use super::climate::MapSettings;
 use super::{BRINK, EDGE, LAND_CELL, check, coasts, courses, river, slopes};
 use crate::block::Rect;
-use crate::geometry::{Point, dist};
+use crate::geometry::Point;
 use crate::rng::{Rng, mix};
 
 const SITE_RADIUS: f32 = 250.0;
 const LAKE_SITE_CLEAR: f32 = 640.0;
+/// Land between a lake and the sea, metres.
+const LAKE_SEA_CLEAR: f32 = 100.0;
 
 /// Heights in centimetres on a `cols` × `rows` grid for a custom map.
 /// Returns empty only when the map has no water, no shoreline, no lakes, no relief and no cliffs.
@@ -162,12 +164,13 @@ fn place_lakes(canvas: &mut Canvas, s: MapSettings, rng: &mut Rng, bounds: Rect)
             if centres.iter().any(|&(c, cr)| dist(p, c) < (r + cr) * 0.75) {
                 continue;
             }
-            // Nor so near the sea that only a strip of land is left between.
-            if canvas.sea_within(p, r * 1.4 + 100.0) {
+            // Nor so near the sea, anywhere along them, that only a strip of land is left between.
+            let lake = organic_lake(rng, p, r);
+            let by_sea = |&(p, half): &Pull| canvas.sea_within(p, half + LAKE_SEA_CLEAR);
+            if smooth(&lake).iter().step_by(3).any(by_sea) {
                 continue;
             }
             centres.push((p, r));
-            let lake = organic_lake(rng, p, r);
             canvas.river(&lake);
             // Large lakes occasionally get a small wooded island.
             if r > 260.0 && rng.below(3) == 0 {

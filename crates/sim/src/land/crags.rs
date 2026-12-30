@@ -2,10 +2,10 @@
 //! and smooth ones between them where beaches belong. `coasts` says where the shore runs; this
 //! moves it sideways. Only adds, multiplies, divides and takes square roots, as `coasts` does.
 
-use super::canvas::{Pull, smooth};
+use super::canvas::{Pull, dist, smooth};
 use super::coasts::{bump, islet};
 use super::courses::{Dice, Plan};
-use crate::geometry::{Point, dist, lerp, project};
+use crate::geometry::{Point, lerp, project};
 use crate::rng::{Rng, mix};
 
 /// Points of the shore are about this far apart before they are moved, metres.

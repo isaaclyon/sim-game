@@ -22,6 +22,8 @@ river has to follow from the heights.
   coast beyond the map still fit. Wherever it would pinch, come too close to the start, or leave less than about 76 m of
   open water, it is eased back. Custom maps (ADR 0102) use the same coasts, now pass the same checks, and keep
   lakes clear of the sea.
+  What makes land measures with `canvas::dist`, never `hypot`, which WASM rounds differently from a native build.
+  `tests/land/pinned.txt` holds hashes of the land that both builds have to make.
 - **The sea is water with a bed at -10 m.** River beds stop at -5.6 m, so deep ground means sea, in saves too. A bank is
   seashore when such ground is within 60 m of its middle. No field was added and the save version stands. An older
   build refuses a city by the sea, whose heights are out of the range it knows.

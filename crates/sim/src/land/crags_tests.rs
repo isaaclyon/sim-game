@@ -136,3 +136,43 @@ fn rugged_coasts_seldom_need_another_try() {
     }
     const { assert!(TRIES > 1) };
 }
+
+/// Lakes leave the sea and its shore just as they are without them.
+#[test]
+fn lakes_never_break_into_the_sea() {
+    let map = |water, shoreline, lakes, seed| {
+        let settings = MapSettings {
+            water,
+            shoreline,
+            lakes,
+            relief: 0,
+            cliffs: 0,
+            forest: 45,
+            warmth: 50,
+            lushness: 60,
+        };
+        Land::custom(settings, seed, MAP)
+    };
+    // Points on the very edge of the map can be a hair off.
+    let same = |a: &Vec<Point>, b: &Vec<Point>| {
+        a.len() == b.len() && a.iter().zip(b).all(|(&p, &q)| dist(p, q) < 0.1)
+    };
+    let mut lakes_seen = 0;
+    let seeds = (0..20)
+        .map(|seed| (45, seed))
+        .chain((60..80).map(|seed| (100, seed)));
+    for (water, seed) in seeds {
+        // A bay has a river, which lakes may join.
+        for shoreline in [25, 85] {
+            let sea = map(water, shoreline, 0, seed);
+            for lakes in [40, 100] {
+                let land = map(water, shoreline, lakes, seed);
+                let what = format!("water {water}, shoreline {shoreline}, lakes {lakes}, {seed}");
+                let kept = |r: &Vec<Point>| land.rings.iter().any(|l| same(r, l));
+                assert!(sea.rings.iter().all(kept), "{what}");
+                lakes_seen += usize::from(land.rings.len() > sea.rings.len());
+            }
+        }
+    }
+    assert!(lakes_seen > 150, "{lakes_seen} of 160 maps have lakes");
+}

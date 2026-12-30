@@ -197,6 +197,13 @@ impl Canvas {
     }
 }
 
+/// Metres between two points. What makes land measures with this, not `geometry::dist`: `hypot` rounds
+/// differently in WASM and natively, and a seed has to give the same land in both.
+pub(super) fn dist(a: Point, b: Point) -> f32 {
+    let (x, y) = (b.0 - a.0, b.1 - a.1);
+    (x * x + y * y).sqrt()
+}
+
 /// The lesser of two distances, eased where they are alike.
 fn nearer(a: f32, b: f32) -> f32 {
     let h = (BLEND - (a - b).abs()).max(0.0) / BLEND;
@@ -212,7 +219,7 @@ pub(super) fn smooth(course: &[Pull]) -> Vec<Pull> {
     pulls.extend([last; 2]);
     let mut out = vec![first];
     for w in pulls.windows(4) {
-        let span = crate::geometry::dist(w[1].0, w[2].0).max(crate::geometry::dist(w[0].0, w[3].0));
+        let span = dist(w[1].0, w[2].0).max(dist(w[0].0, w[3].0));
         let n = (span / PIECE).ceil().max(1.0) as u32;
         for k in 1..=n {
             let t = k as f32 / n as f32;
