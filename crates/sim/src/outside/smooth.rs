@@ -2,7 +2,7 @@
 //! straight (ADR 0074).
 
 use super::dist;
-use super::route::EASY;
+use super::grid::EASY;
 use crate::geometry::{Point, Shape, lerp};
 use crate::land::Land;
 

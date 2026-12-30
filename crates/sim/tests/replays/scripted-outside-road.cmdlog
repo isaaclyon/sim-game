@@ -3,12 +3,12 @@
 sim-game command log 1
 seed 1
 map 60 60 outside
-0 delete 2722.1677 4380.5435
-0 class 2722.1677 4380.5435 street
-0 road 2722.1677 4380.5435 2833.7449 4265.8677 street
-0 roadgrid 2833.7449 4265.8677 1 0 80 3 2 street
-0 zone area residential-low 2830 4260 3080 4430
-1500 delete 2778 4323
-1700 road 2722.1677 4380.5435 2833.7449 4265.8677 street
+0 delete -47.796814 6231.768
+0 class -47.796814 6231.768 street
+0 road -47.796814 6231.768 80.18743 6135.747 street
+0 roadgrid 80.18743 6135.747 1 0 80 3 -2 street
+0 zone area residential-low 75 5970 325 6140
+1500 delete 16.2 6183.8
+1700 road -47.796814 6231.768 80.18743 6135.747 street
 end 5000
-expect hash ed41f13a2cdd8cc4 population 101 buildings 38 trips 0
+expect hash 828dfc90515a4391 population 105 buildings 39 trips 0

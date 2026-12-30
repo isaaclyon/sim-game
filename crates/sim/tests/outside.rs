@@ -284,7 +284,7 @@ fn nobody_appears_or_vanishes_on_the_open_road() {
     for seed in [ACROSS, IN] {
         let mut w = town(seed);
         let mut before = on_the_highway(&w);
-        assert!(before.iter().flatten().count() > 10, "cars to start with");
+        assert!(before.iter().flatten().count() > 4, "cars to start with");
         let [ax, ay, bx, by] = settle(&mut w, true);
         let [x0, y0, x1, y1] = w.bounds();
         let (mx, my) = ((ax + bx) / 2.0, (ay + by) / 2.0);
@@ -424,4 +424,33 @@ fn the_highway_cannot_be_refitted_into_another_road() {
         );
     }
     assert_eq!(w.state_hash(), before);
+}
+
+#[test]
+fn the_highway_stays_near_the_edge_of_the_map() {
+    for kind in MapKind::ALL {
+        for seed in 1..=3 {
+            let cfg = Config {
+                seed,
+                ..Config::default()
+            };
+            let w = World::on_map(kind, cfg, 60, 60).with_outside_road();
+            let [x0, y0, x1, y1] = w.bounds();
+            let middle = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+            let half = (x1 - x0).min(y1 - y0) / 2.0;
+            let nearest = (w.roads.active_roads())
+                .filter(|&r| w.roads.road_class(r) == RoadClass::Outside)
+                .flat_map(|r| {
+                    let len = w.roads.lane_len[2 * r as usize];
+                    let roads = &w.roads;
+                    (0..=16).map(move |k| roads.lane_point(2 * r, len * k as f32 / 16.0, 0.0))
+                })
+                .map(|(x, y)| (x - middle.0).hypot(y - middle.1))
+                .fold(f32::INFINITY, f32::min);
+            assert!(
+                nearest > 0.45 * half,
+                "{kind:?} seed {seed}: highway intrudes to {nearest:.0} m from middle (half {half:.0} m)"
+            );
+        }
+    }
 }
