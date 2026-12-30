@@ -59,8 +59,13 @@ export class Land {
 
   /** Metres from the nearest shore; negative in the water. */
   waterDistance(x: number, y: number): number {
-    return this.river ? this.river.distance(x, y) : Infinity;
+    if (!this.river) return Infinity;
+    // What is laid at a point asks this several times over, and far out it takes a while.
+    const last = this.lastShore;
+    if (x !== last[0] || y !== last[1]) this.lastShore = [x, y, this.river.distance(x, y)];
+    return this.lastShore[2];
   }
+  private lastShore: [number, number, number] = [Number.NaN, 0, 0];
 
   /** Metres outside the countryside, or as a negative number how far inside it. */
   outside(x: number, y: number): number {
@@ -124,7 +129,7 @@ export class Land {
   }
 
   /** Whether the road from outside is lost from sight here: it ends in woods of its own (ADR 0104). In a
-   * desert rocks hide it instead (`boulders.ts`). */
+   * desert rocks hide it instead (`crags.ts`). */
   private hidesRoad(x: number, y: number): boolean {
     if (this.biome.desert) return false;
     const { ends } = this;

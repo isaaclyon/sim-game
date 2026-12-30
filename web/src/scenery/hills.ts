@@ -62,31 +62,45 @@ interface Corner {
 /** Slopes are kept as bytes of this many each way. */
 const STEEPEST = 2;
 
+const packed = (share: number) => Math.max(-1, Math.min(1, share)) * 32767;
+
 /** Triangles of one colour each, with the slope of the land at their corners and their own. */
 class Sheet {
-  private readonly positions: number[] = [];
-  private readonly colors: number[] = [];
-  private readonly slopes: number[] = [];
+  private readonly positions: Float32Array;
+  private readonly colors: Int16Array;
+  private readonly slopes: Int16Array;
+  private corners = 0;
 
-  tri(three: Corner[], facet: Pt, color: THREE.Color) {
-    const [a, b, c] = three;
+  /** Room for `most` triangles. */
+  constructor(most: number) {
+    this.positions = new Float32Array(most * 9);
+    this.colors = new Int16Array(most * 9);
+    this.slopes = new Int16Array(most * 12);
+  }
+
+  tri([a, b, c]: Corner[], [east, north]: Pt, { r, g, b: blue }: THREE.Color) {
     // Seen from above, whichever way round they came.
     const area =
       (b.at[2] - a.at[2]) * (c.at[0] - a.at[0]) - (b.at[0] - a.at[0]) * (c.at[2] - a.at[2]);
-    for (const p of area > 0 ? [a, b, c] : [a, c, b]) {
-      this.positions.push(...p.at);
-      this.colors.push(color.r, color.g, color.b);
-      this.slopes.push(...p.rise, ...facet);
+    for (const { at, rise } of area > 0 ? [a, b, c] : [a, c, b]) {
+      const o = this.corners++;
+      for (let k = 0; k < 3; k++) this.positions[o * 3 + k] = at[k];
+      this.colors[o * 3] = packed(r);
+      this.colors[o * 3 + 1] = packed(g);
+      this.colors[o * 3 + 2] = packed(blue);
+      this.slopes[o * 4] = packed(rise[0] / STEEPEST);
+      this.slopes[o * 4 + 1] = packed(rise[1] / STEEPEST);
+      this.slopes[o * 4 + 2] = packed(east / STEEPEST);
+      this.slopes[o * 4 + 3] = packed(north / STEEPEST);
     }
   }
 
   geometry(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
-    const packed = (from: number[], max: number) =>
-      Int16Array.from(from, (v) => Math.max(-1, Math.min(1, v / max)) * 32767);
-    g.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute('color', new THREE.BufferAttribute(packed(this.colors, 1), 3, true));
-    g.setAttribute('slopes', new THREE.BufferAttribute(packed(this.slopes, STEEPEST), 4, true));
+    const n = this.corners;
+    g.setAttribute('position', new THREE.BufferAttribute(this.positions.slice(0, n * 3), 3));
+    g.setAttribute('color', new THREE.BufferAttribute(this.colors.slice(0, n * 3), 3, true));
+    g.setAttribute('slopes', new THREE.BufferAttribute(this.slopes.slice(0, n * 4), 4, true));
     g.computeBoundingSphere();
     return g;
   }
@@ -210,7 +224,9 @@ export function hillsGeometry(
   const random = rng(6161);
   const color = new THREE.Color();
   const [ab, ac, normal] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const sheet = new Sheet();
+  let rings = 0;
+  for (let d = 0, step = FIRST_RING; d < reach; d += step, step *= RING_GROWTH) rings++;
+  const sheet = new Sheet(rings * around * 2);
   const sea = !!land.river?.seasBeyond().length;
   const tri = (...three: Corner[]) => {
     const [a, b, c] = three.map((p) => p.at);
