@@ -108,8 +108,9 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0100](0100-hills-are-the-same-land-raised.md) | Hills are the same land, raised | Accepted; implemented; how hills are made and saved superseded by 0103 |
 | [0101](0101-the-sea-is-deep-water-and-beaches-lie-on-it.md) | The sea is deep water, and beaches lie on its shore | Accepted; implemented; amends 0074, 0080, 0082 |
 | [0102](0102-dynamic-maps-cliffs-lakes-and-biomes.md) | Dynamic maps with cliffs, lakes and biomes | Accepted; relief, cliffs, saves and land past the map superseded by 0103 |
-| [0103](0103-rivers-wear-the-land-and-saves-remake-it.md) | Rivers wear the land, it goes on past the map, and a save makes it again | Accepted; implemented; supersedes parts of 0074, 0080, 0100, 0102 |
+| [0103](0103-rivers-wear-the-land-and-saves-remake-it.md) | Rivers wear the land, it goes on past the map, and a save makes it again | Accepted; implemented; supersedes parts of 0074, 0080, 0100, 0102; the river among hills and steep slopes superseded by 0105 |
 | [0104](0104-everyone-moves-in-by-a-road-from-outside.md) | Everyone moves in by a road from outside | Accepted; implemented |
+| [0105](0105-rivers-keep-to-valleys-tops-stand-out-and-streams-are-for-looks.md) | Rivers keep to valleys, tops stand out, and streams are for looks | Accepted; implemented; supersedes parts of 0103 |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.
