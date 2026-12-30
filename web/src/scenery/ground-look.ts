@@ -28,7 +28,8 @@ float landNoise(vec2 p) {
     mix(landHash(i + vec2(0.0, 1.0)), landHash(i + 1.0), f.x), f.y);
 }`;
 
-/** Needs `landRise`, the slope each way; `landFacet`, the same of the triangle; `landHigh`, metres up;
+/** Needs `landRise`, the slope each way; `landFacet`, the same of the triangle
+ * (`flat`, or its shade would be speckled); `landHigh`, metres up;
  * `landAt`, the sim point; and `landPixel`, metres to the next pixel. */
 const LOOK = `
   float landSteep = length(landRise);
@@ -46,6 +47,11 @@ const LOOK = `
     float landFine = 1.0 - smoothstep(0.25, 0.8, landPixel * landSteep / ${LAYER.toFixed(1)});
     landStone *= 1.0 + (landHash(landFacet * 61.0) - 0.5) * 0.12
       + (landHash(vec2(floor(landLayer), 7.0)) - 0.5) * rockAt.z * landFine;
+    // In a desert a ledge catches the light on top of each layer and shades the foot of the next. On
+    // mountains, with their long slopes, they would look like a map's contour lines.
+    float landLedge = fract(landLayer);
+    landStone *= 1.0 + max(rockAt.z - 0.12, 0.0) * landFine * 0.83
+      * (smoothstep(0.78, 0.84, landLedge) - 1.6 * (1.0 - smoothstep(0.1, 0.16, landLedge)));
     diffuseColor.rgb = mix(diffuseColor.rgb, landStone, landRock);
   }
   // Slopes this gentle hardly change how light falls on them, and from above that is all there is to see.

@@ -272,10 +272,10 @@ export function groundMaterial(hills: Biome | null = null) {
   });
   material.customProgramCacheKey = () => `ground-${hills !== null}`;
   material.onBeforeCompile = (shader) => {
-    if (hills) groundLook(shader, hills, SLOPES, 'varying vec2 vLandFacet;');
+    if (hills) groundLook(shader, hills, SLOPES, 'flat varying vec2 vLandFacet;');
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;
-      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;\nvarying vec2 vLandFacet;' : ''}
+      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;\nflat varying vec2 vLandFacet;' : ''}
       ${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `vec2 point = position.x < 1.5

@@ -104,19 +104,20 @@ function hillsMaterial(biome: Biome): THREE.Material {
   });
   material.customProgramCacheKey = () => 'hills';
   material.onBeforeCompile = (shader) => {
-    const varying = 'varying vec3 vLandPoint;\nvarying vec4 vSlopes;';
+    const varying = 'varying vec3 vLandPoint;\nvarying vec2 vRise;\nflat varying vec2 vFacet;';
     shader.vertexShader = `attribute vec4 slopes;\n${varying}\n${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `#include <begin_vertex>
         vLandPoint = position;
-        vSlopes = slopes * ${STEEPEST.toFixed(1)};`,
+        vRise = slopes.xy * ${STEEPEST.toFixed(1)};
+        vFacet = slopes.zw * ${STEEPEST.toFixed(1)};`,
     );
     groundLook(
       shader,
       biome,
       `vec2 landAt = vLandPoint.xz;
-      vec2 landRise = vSlopes.xy;
-      vec2 landFacet = vSlopes.zw;
+      vec2 landRise = vRise;
+      vec2 landFacet = vFacet;
       float landHigh = vLandPoint.y;
       float landPixel = length(fwidth(landAt));`,
       `${varying}\n${RELIEF_LIGHT}`,

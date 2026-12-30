@@ -134,8 +134,8 @@ const LUSH_WARM = {
   conifer: 0x457848,
 };
 
-const BASE_CLIFF = 0xaeac98;
-const BASE_CLIFF_DARK = 0x928f7f;
+const BASE_CLIFF = 0xacad95;
+const BASE_CLIFF_DARK = 0x8f8f7c;
 const BASE_VALLEY = 0x9cc070;
 const SNOW = 0xeef3f6;
 
