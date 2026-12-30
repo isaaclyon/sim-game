@@ -38,7 +38,7 @@ impl World {
         let f = &self.outside.freight;
         let known = self.residents.registered;
         ensure(
-            f.due.len() <= known && f.partner.len() == f.due.len(),
+            f.due.len() <= known && [f.partner.len(), f.failed.len()] == [f.due.len(); 2],
             "goods of buildings",
         )?;
         let hauls = || f.hauls.iter().flatten();

@@ -7,7 +7,7 @@ use super::super::{Errand, World};
 use super::{APART_S, Partner};
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
-use crate::road::{NodeId, RoadClass, RoadId};
+use crate::road::{LaneId, NodeId, RoadClass};
 use crate::traffic::ACCEL;
 
 pub type HaulId = u32;
@@ -20,6 +20,21 @@ const PACE: f32 = 0.8;
 const PASSING: u64 = 5;
 /// How far right of the road's middle a truck stands without parking there: half on the pavement.
 const ON_KERB_M: f32 = 0.9;
+
+/// Cars are drawn passing a standing truck with their middles this far apart, metres, or as near to that
+/// as the oncoming ones allow, all along it and easing over this much before and after.
+const ROOM_BESIDE_M: f32 = 2.3;
+const MOST_OVER_M: f32 = 1.2;
+const ROOM_ALONG_M: f32 = 6.5;
+const EASE_M: f32 = 10.0;
+
+/// Where a truck stands: metres along a lane, and right of the road's middle.
+#[derive(Clone, Copy, Debug)]
+pub(in crate::world) struct Standing {
+    lane: LaneId,
+    at: f32,
+    side: f32,
+}
 
 /// How far a truck has got.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -43,6 +58,8 @@ pub(in crate::world::outside) struct Haul {
     pub to: Option<BuildingId>,
     pub leg: Leg,
     agent: AgentId,
+    /// How far sending it moved on when its maker has the next load, ticks; taken back if it is lost.
+    taken: u64,
 }
 
 impl Haul {
@@ -77,6 +94,7 @@ impl Haul {
             Leg::Unloading(at) => (3, at),
             Leg::Leaving => (4, 0),
         };
+        mix(self.taken);
         mix(leg << 56 | at);
     }
 
@@ -139,7 +157,8 @@ impl World {
         to: BuildingId,
     ) -> Option<(NodeId, NodeId)> {
         let (at, stop) = (self.haul_stops(from, to)?, self.haul_stops(to, from)?);
-        self.linked(at, stop).then_some((at, stop))
+        // Next door, on the same junction, there is nothing to drive: they trade with others.
+        (at != stop && self.linked(at, stop)).then_some((at, stop))
     }
 
     /// Sends a truck for a load: from maker `from`, or from outside, to shop `to`, or out.
@@ -179,10 +198,16 @@ impl World {
             to,
             leg,
             agent,
+            taken: 0,
         });
         self.set_leg(id, leg);
         if let (Some(maker), Some(_)) = (from, to) {
+            let m = maker as usize;
+            let was = self.outside.freight.due[m];
             self.traded(maker, Partner::Town);
+            let f = &mut self.outside.freight;
+            let sent = f.hauls[id as usize].as_mut().expect("just sent");
+            sent.taken = f.due[m] - was;
         }
         self.set_off(agent, stop);
     }
@@ -213,15 +238,19 @@ impl World {
         self.parking.activity_changed();
     }
 
-    /// Its way was lost for good: whoever waits for the load asks again, and a maker has it back.
+    /// Its way was lost for good: whoever waits for the load asks another, and a maker has it back.
     pub(in crate::world::outside) fn haul_lost(&mut self, id: HaulId) {
         let haul = self.haul_of(id);
         self.set_leg(id, Leg::Leaving);
         self.outside.freight.hauls[id as usize] = None;
+        let f = &mut self.outside.freight;
+        if let Some(b) = haul.place().filter(|_| haul.leg != Leg::Leaving) {
+            let failed = &mut f.failed[b as usize];
+            *failed = failed.wrapping_add(1);
+        }
         if let (Leg::Bringing, Some(maker)) = (haul.leg, haul.from) {
-            let ticks = self.load_ticks(maker);
-            let due = &mut self.outside.freight.due[maker as usize];
-            *due = due.saturating_sub(ticks).max(1);
+            let due = &mut f.due[maker as usize];
+            *due = due.saturating_sub(haul.taken).max(1);
         }
     }
 
@@ -287,11 +316,11 @@ impl World {
         };
         let haul = self.haul_of(id);
         (!haul.drives()).then_some(())?;
-        self.truck_place(haul.place()?)
+        Some(self.truck_pose(self.truck_place(haul.place()?)?))
     }
 
     /// Where trucks stand for building `b`: along the kerb outside it. None on a street without cars.
-    fn truck_place(&self, b: BuildingId) -> Option<[f32; 3]> {
+    fn truck_place(&self, b: BuildingId) -> Option<Standing> {
         let (road, at) = self.frontage(b)?;
         if self.roads.road_class(road) == RoadClass::Pedestrian {
             return None;
@@ -301,21 +330,55 @@ impl World {
         let heading = self.roads.lane_heading(2 * road, at);
         let right = (centre.0 - on.0) * heading.sin() - (centre.1 - on.1) * heading.cos();
         let lane = 2 * road + u32::from(right <= 0.0);
-        let at = self.along(lane, at);
-        let off = (self.roads.side(lane).parking_m()).unwrap_or(self.half_road(road) + ON_KERB_M);
-        let (x, y) = self.roads.lane_point(lane, at, off);
-        Some([x, y, self.roads.lane_heading(lane, at)])
+        let half = self.roads.road_class(road).half_m();
+        Some(Standing {
+            lane,
+            at: self.along(lane, at),
+            side: (self.roads.side(lane).parking_m()).unwrap_or(half + ON_KERB_M),
+        })
     }
 
-    fn half_road(&self, road: RoadId) -> f32 {
-        self.roads.road_class(road).half_m()
+    fn truck_pose(&self, s: Standing) -> [f32; 3] {
+        let (x, y) = self.roads.lane_point(s.lane, s.at, s.side);
+        [x, y, self.roads.lane_heading(s.lane, s.at)]
+    }
+
+    fn all_standing(&self) -> impl Iterator<Item = Standing> {
+        (self.outside.freight.hauls.iter().flatten())
+            .filter(|h| !h.drives())
+            .filter_map(|h| self.truck_place(h.place()?))
     }
 
     /// Where trucks stand now, so that no parked car is drawn there.
     pub(in crate::world) fn standing_trucks(&self) -> Vec<[f32; 3]> {
-        (self.outside.freight.hauls.iter().flatten())
-            .filter(|h| !h.drives())
-            .filter_map(|h| self.truck_place(h.place()?))
-            .collect()
+        self.all_standing().map(|s| self.truck_pose(s)).collect()
+    }
+
+    /// The same for `steer_round`, in the order of their lanes.
+    pub(in crate::world) fn trucks_in_the_way(&self) -> Vec<Standing> {
+        let mut all: Vec<_> = self.all_standing().collect();
+        all.sort_by_key(|s| s.lane);
+        all
+    }
+
+    /// How far to the left of its track a car is drawn, so as not to touch a truck standing there.
+    /// Display only.
+    pub(in crate::world) fn steer_round(&self, trucks: &[Standing], agent: AgentId) -> f32 {
+        let (a, first) = (agent as usize, |lane| {
+            trucks.partition_point(|s| s.lane < lane)
+        });
+        let lane = self.agents.lane[a];
+        let mut over = 0.0;
+        for s in &trucks[first(lane)..first(lane + 1)] {
+            let track = self.roads.side(lane).track_m(self.agents.on_track[a]);
+            let far = (self.agents.pos[a] - s.at).abs() - ROOM_ALONG_M;
+            let near = (1.0 - far / EASE_M).clamp(0.0, 1.0);
+            let near = near * near * (3.0 - 2.0 * near);
+            over = f32::max(
+                over,
+                near * (track + ROOM_BESIDE_M - s.side).clamp(0.0, MOST_OVER_M),
+            );
+        }
+        over
     }
 }

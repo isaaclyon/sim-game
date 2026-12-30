@@ -69,7 +69,8 @@ fn a_cut_road_keeps_them_away_and_loses_nobody() {
             assert!(t.link());
             t.run(20);
         }
-        until_on_the_way(&mut t, 3);
+        // Those whose cars were taken off the road come again.
+        until_on_the_way(&mut t, 1);
         assert!(t.cut());
         t.run(4 * 4800);
         assert_eq!((t.w.commuters(), on_the_way(&t)), (0, 0));

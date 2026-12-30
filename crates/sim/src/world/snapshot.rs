@@ -24,6 +24,7 @@ impl World {
         let a = &self.agents;
         out.clear();
         out.reserve(a.len() * SNAPSHOT_STRIDE);
+        let trucks = self.trucks_in_the_way();
         for i in 0..a.len() {
             let lane = a.lane[i];
             let (limit, kind) = match a.state[i] {
@@ -68,7 +69,11 @@ impl World {
                     continue;
                 }
             };
-            let [x, y, heading] = self.pose(i as AgentId);
+            let [mut x, mut y, heading] = self.pose(i as AgentId);
+            if a.state[i] == AgentState::Driving && !trucks.is_empty() {
+                let over = self.steer_round(&trucks, i as AgentId);
+                (x, y) = (x - heading.sin() * over, y + heading.cos() * over);
+            }
             out.extend([x, y, heading, a.speed[i] / limit, kind]);
         }
     }

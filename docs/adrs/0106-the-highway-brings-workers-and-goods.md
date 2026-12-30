@@ -38,7 +38,17 @@ town, and trucks supplying shops and industry". Neither may make homes pointless
 - **Going without costs tax, and nothing else.** A shop out of goods for a day, or industry with a load waiting for two and a half,
   pays no job tax until a truck gets there. Its card and a sign say so. Nobody loses their job and nothing closes. Goods are worth
   no money of their own, so a supplied town earns what it did before.
-- A drive that fails loses nothing: the shop orders again and the maker has its load back.
+- **A drive that fails loses nothing, and is not tried again the same way.** The maker has its load back; the shop asks out of town next, then
+  a maker farther off, and round again until a truck gets there. A shop and a maker on one junction trade with others: there is no street
+  between them for a truck to drive.
+- For looks only, cars are drawn pulling out round a standing truck, up to 1.2 m.
+
+### Busy ways in
+
+- **New families wait their turn.** While ten cars or more stand on the road from outside, no more set out. Commuters and trucks still
+  do. Before, families setting out faster than a street lets them in (about 0.4 cars a second) jammed the road for days.
+- **Cars look again on the way.** Drivers bound for town choose their way in anew every five seconds while on the road from outside, by the
+  queues of the moment: those they saw on setting out are minutes old. So a second street into town takes its share.
 
 ## Consequences
 

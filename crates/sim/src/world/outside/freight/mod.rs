@@ -75,6 +75,8 @@ pub(super) struct Freight {
     /// Per building, 0 until it is first looked at.
     due: Vec<u64>,
     partner: Vec<Partner>,
+    /// Per building: trucks sent for it in a row that never got there.
+    failed: Vec<u8>,
     /// Trucks under way; a slot is used again.
     hauls: Vec<Option<Haul>>,
     /// When the next may set out.
@@ -120,7 +122,7 @@ impl Freight {
         mix(self.next);
         for (b, (&due, &partner)) in self.due.iter().zip(&self.partner).enumerate() {
             if due != 0 {
-                mix((b as u64) << 8 | partner as u64);
+                mix((b as u64) << 16 | u64::from(self.failed[b]) << 8 | partner as u64);
                 mix(due);
             }
         }
@@ -171,6 +173,7 @@ impl World {
         if f.due.len() <= i {
             f.due.resize(i + 1, 0);
             f.partner.resize(i + 1, Partner::None);
+            f.failed.resize(i + 1, 0);
             f.booked.resize(i + 1, false);
         }
         let Some(trade) = self.trading(b) else {
@@ -194,21 +197,31 @@ impl World {
         }
         let due = f.due[i];
         match trade {
-            Trade::Sells if now + self.clock_hours(AHEAD_H) >= due => match self.maker_for(b) {
-                Some(maker) => self.haul(Some(maker), Some(b)),
-                None => self.haul(None, Some(b)),
-            },
-            Trade::Makes if now >= due + self.clock_hours(OFFERED_H) => self.haul(Some(b), None),
+            Trade::Sells if now + self.clock_hours(AHEAD_H) >= due => {
+                if let Some(maker) = self.supplier(b) {
+                    self.haul(maker, Some(b));
+                }
+            }
+            // One nobody got to is offered in town again first.
+            Trade::Makes
+                if now
+                    >= due + self.clock_hours(OFFERED_H * (1 + u32::from(f.failed[i].min(2)))) =>
+            {
+                self.haul(Some(b), None);
+            }
             _ => {}
         }
     }
 
-    /// The nearest workshop or factory in town with a load ready that a truck can bring to shop `b`.
-    fn maker_for(&mut self, b: BuildingId) -> Option<BuildingId> {
+    /// Who shop `b` has its next load from: the nearest maker in town with one ready that a truck can bring, or
+    /// Some(None) for a truck from outside. After each that failed to get there it asks the next: outside,
+    /// then makers farther off, and round again. None if nobody can.
+    fn supplier(&mut self, b: BuildingId) -> Option<Option<BuildingId>> {
         self.refresh_resident_connectivity();
         let (x, y) = self.building_front(b);
         let f = &self.outside.freight;
-        (0..f.due.len() as BuildingId)
+        let failed = usize::from(f.failed[b as usize]);
+        let mut makers: Vec<(f32, BuildingId)> = (0..f.due.len() as BuildingId)
             .filter(|&m| {
                 let i = m as usize;
                 f.due[i] != 0
@@ -220,9 +233,20 @@ impl World {
                 let (u, v) = self.building_front(m);
                 ((u - x).hypot(v - y), m)
             })
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
+            .collect();
+        makers.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let mut makers = (makers.into_iter())
             .map(|(_, m)| m)
-            .filter(|&m| self.haul_in_town(m, b).is_some())
+            .filter(|&m| self.haul_in_town(m, b).is_some());
+        let nearest = makers.next();
+        if failed == 0 && nearest.is_some() {
+            return Some(nearest);
+        }
+        let outside = self.gate(0).and_then(|gate| self.stop_for(gate, b));
+        let mut all: Vec<_> = nearest.into_iter().map(Some).collect();
+        all.extend(outside.map(|_| None));
+        all.extend(makers.map(Some));
+        (!all.is_empty()).then(|| all[failed % all.len()])
     }
 
     /// A load of `b` was brought or fetched. A long wait is made up for by one.
@@ -236,6 +260,7 @@ impl World {
             _ => (*due + ticks).max(now),
         };
         f.partner[b as usize] = partner;
+        f.failed[b as usize] = 0;
     }
 
     /// Whether `b` has had no goods to sell, or nobody to take what it makes, for too long. It then

@@ -2,6 +2,7 @@
 
 use super::{Leg, Partner, Trade};
 use crate::building::BuildingId;
+use crate::power::PlantKind;
 use crate::world::outside::tests::{Town, works};
 use crate::world::{Command, Need};
 use crate::zone::Zone;
@@ -128,4 +129,99 @@ fn edits_under_trucks_lose_no_load() {
         }
         until_trucks(&mut t, 1);
     }
+}
+
+/// Three rows of homes, and workplaces all round behind them: shops and makers back to back on many junctions.
+fn working_town(days: u32) -> Town {
+    let mut t = Town::new(1, 8, Zone::IndustrialLow);
+    for row in [0, 1, 2] {
+        t.paint(row, 8, Zone::ResidentialLow);
+    }
+    t.w.apply(Command::SetFires { on: false });
+    for (u, v) in [(-60.0, 100.0), (-60.0, 300.0)] {
+        let (x, y) = t.at(u, v);
+        let kind = PlantKind::Coal;
+        t.w.apply(Command::PlacePlant { kind, x, y });
+    }
+    for _ in 0..10 * days * DAY {
+        t.w.tick();
+    }
+    t
+}
+
+fn made(t: &Town, trade: Trade) -> Vec<BuildingId> {
+    let of = |(b, g): (BuildingId, super::Goods)| (g.trade == trade).then_some(b);
+    traders(t).into_iter().filter_map(of).collect()
+}
+
+#[test]
+fn neighbours_on_one_junction_trade_with_others() {
+    let mut t = working_town(3);
+    let (shops, makers) = (made(&t, Trade::Sells), made(&t, Trade::Makes));
+    let next_door: Vec<_> = (shops.iter())
+        .filter(|&&s| {
+            let at = t.w.building_node(s);
+            makers.iter().any(|&m| t.w.building_node(m) == at)
+        })
+        .copied()
+        .collect();
+    assert!(next_door.len() > 2, "{next_door:?} of {shops:?}");
+    // Every maker has a load ready, the neighbour too.
+    for &m in &makers {
+        t.w.outside.freight.due[m as usize] = 1;
+    }
+    for &s in &next_door {
+        let from =
+            t.w.supplier(s)
+                .expect("somebody has goods")
+                .expect("in town");
+        assert_ne!(t.w.building_node(from), t.w.building_node(s));
+    }
+    for day in 0..12 {
+        for _ in 0..10 * DAY {
+            t.w.tick();
+        }
+        assert_eq!(short(&t), 0, "day {day}: {:?}", traders(&t));
+    }
+}
+
+#[test]
+fn a_shop_asks_another_after_a_truck_that_never_came() {
+    let mut t = working_town(3);
+    let makers = made(&t, Trade::Makes);
+    let shop = made(&t, Trade::Sells)[0];
+    // Nothing on the road and every load ready: whom it asks is up to the shop alone.
+    while trucks(&t) > 0 {
+        t.w.outside.freight.next = u64::MAX;
+        t.w.tick();
+    }
+    let now = t.w.totals.tick;
+    for &m in &makers {
+        t.w.outside.freight.due[m as usize] = now - 50;
+    }
+    let mut asked = Vec::new();
+    for _ in 0..makers.len() + 1 {
+        t.w.outside.freight.due[shop as usize] = now;
+        t.w.outside.freight.next = 0;
+        t.w.look_at_goods(shop);
+        let haul = |h: &&super::Haul| h.to == Some(shop);
+        let hauls = &t.w.outside.freight.hauls;
+        let haul = *hauls.iter().flatten().find(haul).expect("a truck");
+        asked.push(haul.from);
+        // As a jam it is taken out of does, once it has tried again often enough.
+        let agent = haul.agent();
+        while trucks(&t) > 0 {
+            t.w.outsider_lost(agent);
+        }
+        let due = |m: &BuildingId| t.w.outside.freight.due[*m as usize];
+        assert!(makers.iter().all(|m| due(m) == now - 50), "a load is lost");
+    }
+    assert!(asked[0].is_some() && asked[1].is_none(), "{asked:?}");
+    let mut all = asked.clone();
+    all.sort_unstable();
+    all.dedup();
+    assert!(
+        all.len() > 2 && asked.windows(2).all(|w| w[0] != w[1]),
+        "{asked:?}"
+    );
 }

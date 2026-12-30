@@ -11,6 +11,7 @@ mod freight;
 mod tests;
 mod through;
 mod way_in;
+mod ways_in;
 mod young;
 
 use std::collections::BTreeSet;
@@ -268,6 +269,10 @@ impl World {
         let from = self.outside.below(gates);
         let from = self.gate(from as usize)?;
         let next = self.totals.tick + self.secs_to_ticks(APART_S / gates as f32);
+        if self.way_in_is_full() {
+            self.outside.next_in = next;
+            return Some(APART_S);
+        }
         if self.is_young() {
             if self.turn_in(home, to) {
                 self.outside.next_in = next;

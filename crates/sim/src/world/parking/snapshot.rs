@@ -27,7 +27,7 @@ pub struct ParkingStats {
 }
 
 /// Metres between a standing truck's middle and the nearest parked car's.
-const TRUCK_ROOM: f32 = 6.0;
+const TRUCK_ROOM: f32 = 6.6;
 
 impl World {
     /// Summary parking statistics for the HUD and Parking panel.
