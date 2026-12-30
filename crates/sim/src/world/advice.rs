@@ -60,6 +60,8 @@ pub enum Need {
     Sidewalk = 14,
     /// Homes standing empty because no road joins them to the one from outside (ADR 0104).
     RoadOutside = 15,
+    /// Shops without goods, and industry nobody fetches its goods from (ADR 0106).
+    Goods = 16,
 }
 
 /// One sign: how many are affected in the city, how many of them around `at`, and where the
@@ -126,7 +128,9 @@ impl World {
             at: None,
         };
         let (mut dark, mut dry) = (Spots::default(), Spots::default());
+        let mut goods = Spots::default();
         for b in self.buildings.active_buildings() {
+            goods.add(self.building_centre(b), u32::from(self.goods_short(b)));
             dark.add(
                 self.building_centre(b),
                 u32::from(!self.building_powered(b)),
@@ -159,6 +163,7 @@ impl World {
         stranded.sign(Need::CarAccess, 1, &mut out);
         dark.sign(lit, 1, &mut out);
         dry.sign(Need::Water, 1, &mut out);
+        goods.sign(Need::Goods, 1, &mut out);
         // Lots that only wait for batteries to charge ask for nothing, so they go last.
         let wait = grow == Need::ChargingToGrow;
         if !any_dark && power > 0 && !wait {

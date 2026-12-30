@@ -32,6 +32,7 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
     secondOfDay: 21600,
     population: 1234,
     children: 0,
+    commuters: 0,
     unemployed: 56,
     unemploymentPercent: 4.538087,
     demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },

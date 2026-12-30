@@ -156,11 +156,11 @@ export class Soundscape {
         if (Math.abs(x - at.x) > 125 || Math.abs(y - at.y) > 125) continue;
         const w = local(x, y) * near;
         if (speed > 0) {
-          if (kind === 0 || kind === 2 || kind === 4)
+          if (kind === 0 || kind === 2 || kind === 4 || kind === 6)
             movingCars += local(x, y) * Math.min(1, speed);
           if (kind === 0) hear('motor', x, y, i);
           if (kind === 1 || kind === 3) hear('steps', x, y, i);
-          if (kind === 4 || kind === 2) hear('diesel', x, y, i);
+          if (kind === 4 || kind === 2 || kind === 6) hear('diesel', x, y, i);
           if (kind === 2) hear('siren', x, y, i);
         }
         if (kind === 5 && speed > 0) hear('bell', x, y, i);

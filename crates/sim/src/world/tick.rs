@@ -10,9 +10,12 @@ impl World {
         self.ensure_water();
         self.tick_residents();
         self.tick_through_traffic();
+        self.tick_commuters();
+        self.tick_freight();
         self.wake_parked();
         self.measure_queues();
         self.plan_paths();
+        self.look_for_a_way_in();
         self.tick_transit();
         self.tick_doors();
         self.enter_lanes();
@@ -22,6 +25,7 @@ impl World {
         self.junctions
             .update_signals(&self.roads, &self.traffic, &self.agents, self.cfg.dt);
         self.advance_walkers();
+        self.slow_trucks();
         let exits = self.traffic.advance(
             &self.roads,
             &mut self.agents,

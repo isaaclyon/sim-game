@@ -3,11 +3,15 @@
 //! home kept for it; they become residents at the door, so a drive that fails loses nobody.
 //! Without such a road, as in most tests, people appear in their homes.
 
+mod commuters;
 mod edits;
+mod facts;
+mod freight;
 #[cfg(test)]
 mod tests;
 mod through;
 mod way_in;
+mod ways_in;
 mod young;
 
 use std::collections::BTreeSet;
@@ -15,10 +19,15 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::World;
-use super::inspect::{Place, TripProgress};
+pub(super) use commuters::COMMUTER_TAX;
+use commuters::Commuters;
+pub use commuters::SeatId;
+pub use facts::OutsiderInfo;
+use freight::Freight;
+pub use freight::{Goods, HaulId, Leg, Partner, Trade};
+
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
-use crate::check::{Check, below, ensure, finite};
 use crate::citizen::HomeId;
 use crate::geometry::Point;
 use crate::land::Land;
@@ -44,6 +53,7 @@ const PATIENCE_S: f32 = 45.0;
 const LEAVING: usize = 60;
 /// A car whose way is lost starts again from the next junction this many times.
 const TRIES: u8 = 3;
+
 /// What a car on the road from outside is doing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Errand {
@@ -57,6 +67,11 @@ pub enum Errand {
     PassingThrough,
     /// Come by a road that ends in town to look round, and back out from its end.
     Looking,
+    /// Driving in to a job in town, and home from it (ADR 0106).
+    ToWork(SeatId),
+    FromWork(SeatId),
+    /// Carrying goods.
+    Truck(HaulId),
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -64,6 +79,8 @@ struct Car {
     agent: AgentId,
     errand: Errand,
     lost: u8,
+    /// It is a truck, whatever became of its load.
+    truck: bool,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -86,13 +103,8 @@ pub(super) struct Outside {
     stood: Vec<edits::Stood>,
     /// When homes stop waiting for a passing car; None once every home has a family coming.
     patience: Option<u64>,
-}
-
-/// What a car says about itself.
-pub struct OutsiderInfo {
-    pub errand: Errand,
-    pub home: Option<Place>,
-    pub trip: Option<TripProgress>,
+    commuters: Commuters,
+    freight: Freight,
 }
 
 impl Outside {
@@ -134,6 +146,8 @@ impl Outside {
         self.expected = (self.cars.iter())
             .filter_map(|c| Self::bound_for(c.errand))
             .collect();
+        self.commuters.restore();
+        self.freight.restore();
     }
 
     fn set(&mut self, car: usize, errand: Errand) {
@@ -168,9 +182,14 @@ impl Outside {
                 Errand::PassingThrough => 2,
                 Errand::Looking => 3,
                 Errand::MovingIn(home) => 4 + u64::from(home),
+                Errand::ToWork(seat) => 1 << 32 | u64::from(seat),
+                Errand::FromWork(seat) => 2 << 32 | u64::from(seat),
+                Errand::Truck(haul) => 3 << 32 | u64::from(haul),
             });
-            mix(u64::from(car.lost));
+            mix(u64::from(car.lost) << 1 | u64::from(car.truck));
         }
+        self.commuters.hash_into(mix);
+        self.freight.hash_into(mix);
     }
 }
 
@@ -250,6 +269,10 @@ impl World {
         let from = self.outside.below(gates);
         let from = self.gate(from as usize)?;
         let next = self.totals.tick + self.secs_to_ticks(APART_S / gates as f32);
+        if self.way_in_is_full() {
+            self.outside.next_in = next;
+            return Some(APART_S);
+        }
         if self.is_young() {
             if self.turn_in(home, to) {
                 self.outside.next_in = next;
@@ -310,10 +333,12 @@ impl World {
                 agent,
                 errand: Errand::None,
                 lost: 0,
+                truck: false,
             });
             self.outside.cars.len() - 1
         });
         self.outside.set(car, errand);
+        self.outside.cars[car].truck = false;
         let agent = self.outside.cars[car].agent;
         self.agents.node[agent as usize] = from;
         agent
@@ -343,9 +368,14 @@ impl World {
         let Some(car) = self.outside.find(agent) else {
             return;
         };
-        let Errand::MovingIn(home) = self.outside.cars[car].errand else {
-            self.stow(car);
-            return;
+        let home = match self.outside.cars[car].errand {
+            Errand::MovingIn(home) => home,
+            Errand::ToWork(seat) => return self.commuter_at_work(car, seat),
+            Errand::Truck(haul) => return self.truck_there(car, haul),
+            errand => {
+                self.stow(car);
+                return self.errand_over(errand);
+            }
         };
         let (h, b) = (home as usize, self.homes.building[home as usize]);
         if self.homes.household[h].is_none() && self.building_fills_vacancies(b) {
@@ -400,68 +430,17 @@ impl World {
             }
         }
         self.stow(car);
-        if let Errand::MovingIn(home) = c.errand {
-            self.ask_again(home);
-        }
+        self.errand_over(c.errand);
     }
 
-    /// What a car of the road from outside is doing; None for any other.
-    pub fn outsider_info(&self, agent: AgentId) -> Option<OutsiderInfo> {
-        let car = self.outside.cars[self.outside.find(agent)?];
-        if car.errand == Errand::None {
-            return None;
+    /// A car is off the road, or on it with something else to do: whoever waits for it hears.
+    fn errand_over(&mut self, errand: Errand) {
+        match errand {
+            Errand::MovingIn(home) => self.ask_again(home),
+            Errand::ToWork(seat) => self.commuter_missed(seat),
+            Errand::FromWork(seat) => self.commuter_home(seat),
+            Errand::Truck(haul) => self.haul_lost(haul),
+            _ => {}
         }
-        let home = Outside::bound_for(car.errand)
-            .map(|h| self.homes.building[h as usize])
-            .filter(|&b| self.buildings.active[b as usize])
-            .map(|b| Place {
-                building: b,
-                zone: self.buildings.zone[b as usize],
-            });
-        Some(OutsiderInfo {
-            errand: car.errand,
-            home,
-            trip: self.route_progress(agent),
-        })
-    }
-
-    pub(super) fn check_outside(&self) -> Check {
-        let o = &self.outside;
-        finite(
-            o.gates
-                .iter()
-                .chain(o.tails.iter().flatten())
-                .flat_map(|p| [&p.0, &p.1]),
-            "outside road",
-        )?;
-        ensure(
-            o.gates.len() <= 2 && o.gates.len() == o.tails.len(),
-            "gates",
-        )?;
-        ensure(o.rng.is_some() || o.gates.is_empty(), "outside road's dice")?;
-        ensure(self.outside_road_is_a_line(), "outside road's course")?;
-        ensure(
-            o.cars.is_sorted_by(|a, b| a.agent < b.agent),
-            "outside cars",
-        )?;
-        below(
-            o.cars.iter().map(|c| &c.agent),
-            self.agents.len(),
-            "outside cars",
-        )?;
-        let homes: Vec<HomeId> = (o.cars.iter())
-            .filter_map(|c| Outside::bound_for(c.errand))
-            .collect();
-        below(&homes, self.homes.building.len(), "homes kept")?;
-        let once: BTreeSet<_> = homes.iter().collect();
-        ensure(once.len() == homes.len(), "homes kept twice")?;
-        ensure(
-            o.cars.iter().all(|c| {
-                let a = c.agent as usize;
-                self.agents.citizen[a].is_none()
-                    && (c.errand == Errand::None) == (self.agents.state[a] == AgentState::Dormant)
-            }),
-            "outside errands",
-        )
     }
 }

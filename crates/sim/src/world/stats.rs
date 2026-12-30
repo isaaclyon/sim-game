@@ -9,6 +9,7 @@ impl World {
         s.agents = self.agents.len() as u32;
         s.population = self.residents.population;
         s.children = self.residents.children;
+        s.commuters = self.commuters();
         let adults = s.population - s.children;
         s.unemployed = adults - self.residents.employed;
         s.demand = self.demand();

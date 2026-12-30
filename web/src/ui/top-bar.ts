@@ -163,7 +163,7 @@ export class TopBar {
     put($('money-balance'), dollars(s.balance));
     const adults = s.population - s.children;
     put($('money-home-taxes'), taxText(s.homeTaxes, adults, 'adult'));
-    put($('money-job-taxes'), taxText(s.jobTaxes, adults - s.unemployed, 'job'));
+    put($('money-job-taxes'), taxText(s.jobTaxes, adults - s.unemployed + s.commuters, 'job'));
     put($('money-fares'), perHour(s.fares));
     put($('money-grant'), perHour(s.grant));
     put($('money-upkeep'), perHour(-s.upkeep));

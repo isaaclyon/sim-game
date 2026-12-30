@@ -67,6 +67,7 @@ export function readStats(s: Sim): Stats {
     agents: st.agents,
     population: st.population,
     children: st.children,
+    commuters: st.commuters,
     unemployed: st.unemployed,
     unemploymentPercent: st.unemployment_percent,
     era: st.era as Stats['era'],

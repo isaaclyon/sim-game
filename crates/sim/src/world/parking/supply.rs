@@ -116,7 +116,7 @@ pub fn building_stalls_for(
 }
 
 impl super::Parking {
-    fn occupied_mut(&mut self, spot: ParkingSpot) -> Option<&mut u16> {
+    pub(super) fn occupied_mut(&mut self, spot: ParkingSpot) -> Option<&mut u16> {
         match spot {
             ParkingSpot::Building(b) => self.building_used.get_mut(b as usize),
             ParkingSpot::Road(r, side) => self
@@ -127,7 +127,7 @@ impl super::Parking {
         }
     }
 
-    fn count_car(&mut self, spot: ParkingSpot) {
+    pub(super) fn count_car(&mut self, spot: ParkingSpot) {
         if let Some(used) = self.occupied_mut(spot) {
             *used = used.saturating_add(1);
         }
@@ -176,32 +176,37 @@ impl World {
             let Some(spot) = self.parking.parked_at[c] else {
                 continue;
             };
-            let valid = match spot {
-                ParkingSpot::Building(b) => {
-                    let i = b as usize;
-                    self.buildings.active.get(i) == Some(&true)
-                        && i < self.parking.building_stalls.len()
-                        && self.parking.building_used[i] < self.parking.building_stalls[i]
-                }
-                ParkingSpot::Road(r, side) => {
-                    let i = r as usize;
-                    let s = usize::from(side);
-                    s < 2
-                        && self.roads.is_road_active(r)
-                        && i < self.parking.curb_stalls.len()
-                        && self.parking.curb_used[i][s] < self.parking.curb_stalls[i][s]
-                }
-                ParkingSpot::Garage(g) => {
-                    let i = g as usize;
-                    self.parking.garage_active.get(i) == Some(&true)
-                        && self.parking.garage_used[i] < self.parking.garage_kind[i].stalls()
-                }
-            };
-            if valid {
+            if self.has_stall(spot) {
                 self.parking.count_car(spot);
             } else {
                 // Keep any walk to the missing car a pickup. It will retry, not arrive.
                 self.parking.parked_at[c] = None;
+            }
+        }
+        self.count_outsiders();
+    }
+
+    /// Whether `spot` still stands with a stall that no car counted so far is on.
+    pub(super) fn has_stall(&self, spot: ParkingSpot) -> bool {
+        match spot {
+            ParkingSpot::Building(b) => {
+                let i = b as usize;
+                self.buildings.active.get(i) == Some(&true)
+                    && i < self.parking.building_stalls.len()
+                    && self.parking.building_used[i] < self.parking.building_stalls[i]
+            }
+            ParkingSpot::Road(r, side) => {
+                let i = r as usize;
+                let s = usize::from(side);
+                s < 2
+                    && self.roads.is_road_active(r)
+                    && i < self.parking.curb_stalls.len()
+                    && self.parking.curb_used[i][s] < self.parking.curb_stalls[i][s]
+            }
+            ParkingSpot::Garage(g) => {
+                let i = g as usize;
+                self.parking.garage_active.get(i) == Some(&true)
+                    && self.parking.garage_used[i] < self.parking.garage_kind[i].stalls()
             }
         }
     }
@@ -214,7 +219,8 @@ impl World {
         if std::mem::take(used) == 0 {
             return;
         }
-        for parked in &mut self.parking.parked_at {
+        let p = &mut self.parking;
+        for parked in p.parked_at.iter_mut().chain(&mut p.outsiders) {
             if *parked == Some(spot) {
                 *parked = None;
             }

@@ -50,6 +50,7 @@ const showCars = (t) =>
       secondOfDay: 0,
       population: 0,
       children: 0,
+      commuters: 0,
       unemployed: 0,
       unemploymentPercent: 0,
       demand: { residential: 0, commercial: 0, offices: 0, industrial: 0 },

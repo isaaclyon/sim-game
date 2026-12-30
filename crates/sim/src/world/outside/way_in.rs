@@ -8,7 +8,7 @@ use crate::geometry::{Point, dist, lerp};
 use crate::road::{NodeId, RoadClass};
 
 /// People drive as near as this to a home cars cannot reach and walk the rest, metres.
-const ON_FOOT_M: f32 = 400.0;
+pub(super) const ON_FOOT_M: f32 = 400.0;
 
 impl World {
     /// A first street to suggest: `[ax, ay, bx, by]` from the road from outside towards the middle
@@ -71,7 +71,7 @@ impl World {
     }
 
     /// Whether cars can drive from the gate to `node` and back.
-    fn linked(&self, gate: NodeId, node: NodeId) -> bool {
+    pub(super) fn linked(&self, gate: NodeId, node: NodeId) -> bool {
         let component = &self.residents.component;
         let there = component.get(node as usize);
         there.is_some() && there == component.get(gate as usize)

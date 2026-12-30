@@ -22,6 +22,7 @@ test('lighting receives sim snapshot time and never advances from animation fram
       secondOfDay: 64800,
       population: 0,
       children: 0,
+      commuters: 0,
       unemployed: 0,
       unemploymentPercent: 0,
       driving: 0,

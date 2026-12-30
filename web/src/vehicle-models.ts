@@ -397,6 +397,42 @@ export const BUS: VehicleModel = {
   far: far(6.6, 2.4, 1.4, 2.8, [-3.3, 3.2]),
 };
 
+/** Hauliers' colours: stronger than most cars'. */
+const TRUCK_PAINTS = [0xc8502c, 0x2f6fa8, 0x3f7d4e, 0xd9a02b, 0x7a3b52].map(
+  (c) => new THREE.Color(c),
+);
+
+export const truckPaint = (agent: number) =>
+  TRUCK_PAINTS[Math.floor(agentHash(agent, 3) * TRUCK_PAINTS.length)];
+
+/** A goods truck (ADR 0106): a flat-nosed cab, a gap, and a tall ribbed box with the haulier's band. As
+ * long as the sim's spacing allows, and the tallest thing on the road. */
+export const GOODS_TRUCK: VehicleModel = {
+  name: 'goods truck',
+  weight: 0,
+  length: 6.7,
+  tail: tail(6.76, 2.2, 0.7),
+  body: () => {
+    const mb = new MeshBuilder();
+    box(2.5, 0, 0.55, 1.7, 2.1, 2.3)(mb, WHITE);
+    box(2.3, 0, 2.65, 1.1, 0.45, 2)(mb, WHITE);
+    box(-0.95, 0, 1.7, 4.84, 0.6, 2.46)(mb, WHITE);
+    return mb.geometry();
+  },
+  trim: () => {
+    const mb = new MeshBuilder();
+    box(3.34, 0, 1.6, 0.06, 0.85, 2.1)(mb, GLASS);
+    for (const z of [-1.16, 1.16]) box(2.75, z, 1.6, 0.8, 0.75, 0.05)(mb, GLASS);
+    box(-0.95, 0, 0.95, 4.8, 2.45, 2.4)(mb, CARGO);
+    for (let x = -2.9; x <= 1.1; x += 0.8) box(x, 0, 0.98, 0.07, 2.35, 2.44)(mb, HUB);
+    box(0, 0, 0.5, 6.4, 0.4, 1.5)(mb, TYRE);
+    wheels(mb, [-2.4, -1.4, 2.4], 2.1, 0.48);
+    lights(mb, 6.76, 2.2, 0.7);
+    return mb.geometry();
+  },
+  far: far(6.7, 2.4, 1.2, 3.4, [-3.35, 1.45]),
+};
+
 /** Integer hash of an agent id to [0, 1); `salt` picks an independent choice. */
 export function agentHash(agent: number, salt: number): number {
   let n = Math.imul(agent ^ (salt * 0x9e3779b9), 0x85ebca6b);

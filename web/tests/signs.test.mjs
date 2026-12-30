@@ -13,6 +13,7 @@ const stats = {
   secondOfDay: 0,
   population: 0,
   children: 0,
+  commuters: 0,
   unemployed: 0,
   unemploymentPercent: 0,
   era: 0,
