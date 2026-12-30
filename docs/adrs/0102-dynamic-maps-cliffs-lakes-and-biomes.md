@@ -43,7 +43,8 @@ sliders to dial in a map or randomize one.
   `custom cols rows water shoreline lakes relief cliffs forest warmth lushness`.
 - **The page** derives ground, rock/cliff, snow, shore, field and tree palettes from `Climate`,
   paints steep triangles as rock faces and high cold ground as snow, scales wild tree density and
-  conifer mix from `forest` and `warmth`, and replaces the card grid in New Town with a live
+  conifer mix from `forest` and `warmth`, grows cacti instead of wild, roadside and garden trees where it
+  is hot and arid (`Biome.desert`: `warmth` above 62, `lushness` below 22), and replaces the card grid in New Town with a live
   preview, quick presets (classic and biome), sliders and Randomize.
 - **The page carries the land on past the map**, for display only. `web/src/relief-beyond.ts` mirrors the
   sim's heights at the map's edge and warps them, so cliffs and tops run on, and brings them down to the

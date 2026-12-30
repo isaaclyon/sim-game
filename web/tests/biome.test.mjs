@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { GROUND, TREES } from '../src/palette.ts';
 import { TEMPERATE } from '../src/protocol-land.ts';
 import { biomeOf } from '../src/scenery/biome.ts';
+import { Forest } from '../src/scenery/trees.ts';
 import { mapPicture, PRESETS } from '../src/ui/map-kinds.ts';
 
 test('temperate biome reproduces the exact classic ground and tree palette', () => {
@@ -42,4 +43,37 @@ test('mapPicture reflects climate ground color, forest count, snow and cliffs', 
   assert.ok(PRESETS.some((p) => p.name === 'Alpine'));
   assert.ok(PRESETS.some((p) => p.name === 'Lakes'));
   assert.ok(PRESETS.some((p) => p.name === 'Highlands'));
+});
+
+test('only hot, arid maps grow cacti, and there they replace every tree', () => {
+  const at = (warmth, lushness, forest = 5) => biomeOf({ warmth, lushness, forest });
+  assert.ok(at(92, 8).desert, 'the Desert preset');
+  assert.ok(!at(92, 60).desert, 'hot but green');
+  assert.ok(!at(12, 8).desert, 'arid but cold');
+  assert.ok(!biomeOf().desert);
+  assert.equal(at(92, 8, 0).scatterChance, 0, 'no forest means bare ground');
+
+  const wild = new Float64Array(Array.from({ length: 60 }, (_, i) => [i * 37, i * 11, 1]).flat());
+  const street = [{ x: 5, y: 900, kind: 'street', scale: 1 }];
+  const meshes = (biome) => {
+    const forest = new Forest(biome);
+    forest.index(street, wild, () => true);
+    forest.update(wild);
+    const found = [];
+    forest.group.traverse((o) => o.isMesh && found.push(o));
+    return found;
+  };
+  const cacti = meshes(at(92, 8));
+  assert.ok(
+    cacti.every((m) => !m.isInstancedMesh),
+    'no round crowns',
+  );
+  assert.equal(
+    cacti.reduce((n, m) => n + m.geometry.instanceCount, 0),
+    61,
+  );
+  assert.ok(meshes(biomeOf()).some((m) => m.isInstancedMesh));
+
+  assert.ok(mapPicture([], 0, 0, undefined, at(92, 8).climate).includes('class="cacti"'));
+  assert.ok(!mapPicture([], 0, 0, undefined, at(92, 8, 0).climate).includes('class="cacti"'));
 });

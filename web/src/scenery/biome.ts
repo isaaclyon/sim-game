@@ -20,6 +20,8 @@ export interface BiomeGround {
 
 export interface Biome {
   climate: Climate;
+  /** Hot and arid (“Warm” or “Hot” and “Arid” on the sliders): cacti stand in for all trees. */
+  desert: boolean;
   ground: BiomeGround;
   canopy: [number, number, number];
   conifer: number;
@@ -188,7 +190,10 @@ export function biomeOf(climate: Climate = TEMPERATE): Biome {
       : forest <= 45
         ? 0.92 - (forest / 45) * 0.24
         : 0.68 - ((forest - 45) / 55) * 0.32;
-  const scatterChance =
+  const desert = warmth > 62 && lushness < 22;
+  // Cacti stand apart over open ground, rather than in woods.
+  const cacti = forest <= 0 ? 0 : 0.5 + (forest / 100) * 0.5;
+  const scatter =
     forest <= 0 ? 0 : forest <= 45 ? (forest / 45) * 0.14 : 0.14 + ((forest - 45) / 55) * 0.28;
   const fieldThreshold = lushness < 22 ? 1.1 : 0.55 + Math.max(0, (60 - lushness) / 60) * 0.22;
 
@@ -197,12 +202,13 @@ export function biomeOf(climate: Climate = TEMPERATE): Biome {
 
   return {
     climate: { warmth, lushness, forest },
+    desert,
     ground,
     canopy,
     conifer,
     coniferShare,
     woodsThreshold,
-    scatterChance,
+    scatterChance: desert ? cacti : scatter,
     fieldThreshold,
     snowLine,
   };

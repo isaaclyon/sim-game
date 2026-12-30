@@ -5,6 +5,7 @@ import { type Building, houseDoorAt, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { area, type Edge, edge, inside, type Pt } from '../building-kit/polygon.ts';
 import { Zone } from '../protocol.ts';
+import { cactusGardens, gardenCactus } from '../scenery/cactus.ts';
 import type { Clearance } from '../scenery/clearance.ts';
 import { rectangle } from './placement.ts';
 
@@ -86,7 +87,8 @@ export function yardTrees(
     if (roads.roadGap(...p) < ROAD_ROOM) continue;
     trees.push(p);
   }
-  for (const p of trees) broadleaf(mb, p, seeded([p], SEED), far);
+  const plant = cactusGardens() ? gardenCactus : broadleaf;
+  for (const p of trees) plant(mb, p, seeded([p], SEED), far);
   return trees.map(([x, y]) => OCTAGON.map(([u, v]): Pt => [x + u * CROWN, y + v * CROWN]));
 }
 

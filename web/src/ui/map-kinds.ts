@@ -57,7 +57,7 @@ export const PRESETS: MapPreset[] = [
   },
   {
     name: 'Desert',
-    tip: 'Desert\nSun-baked mesas, canyons and scarce water.\n+ Warm climate and sweeping red-rock cliffs\n− Arid ground cuts inland pump output in half',
+    tip: 'Desert\nSun-baked mesas, cacti and scarce water.\n+ Warm climate and sweeping red-rock cliffs\n− Arid ground cuts inland pump output in half',
     settings: base({
       water: 22,
       lakes: 15,
@@ -146,6 +146,19 @@ const WOODS: [number, number, number][] = [
   [0.34, 0.62, 100],
 ];
 
+/** A few cacti drawn far over life size where the woods would be, more of them with `forest`. */
+function cactusPicture(forest: number): string {
+  if (forest <= 0) return '';
+  const [w, d] = VIEW;
+  const path = WOODS.slice(0, Math.round(6 + (forest / 100) * (WOODS.length - 6)))
+    .map(
+      ([x, y]) =>
+        `M${Math.round(x * w)} ${Math.round(y * d + 90)}v-190m-62 40v40q0 30 30 30h64q30 0 30-30v-60`,
+    )
+    .join('');
+  return `<path class="cacti" d="${path}" fill="none" stroke="#4f7d48" stroke-width="34" stroke-linecap="round"/>`;
+}
+
 /** Elevation bands, snow caps, and steep cliff shading. */
 function hillShade(
   height: (x: number, y: number) => number,
@@ -222,15 +235,17 @@ export function mapPicture(
   const treeCount = Math.round((climate.forest / 100) * WOODS.length);
   const scale = 0.75 + (climate.forest / 100) * 0.55;
   const treeColor = hex(biome.coniferShare > 0.55 ? biome.conifer : biome.canopy[0]);
-  const woods = WOODS.slice(0, treeCount)
-    .map(
-      ([x, y, r]) =>
-        `<circle cx="${x * w}" cy="${y * d}" r="${Math.round(r * scale)}" fill="${treeColor}"/>`,
-    )
-    .join('');
+  const woods = biome.desert
+    ? cactusPicture(climate.forest)
+    : WOODS.slice(0, treeCount)
+        .map(
+          ([x, y, r]) =>
+            `<circle cx="${x * w}" cy="${y * d}" r="${Math.round(r * scale)}" fill="${treeColor}"/>`,
+        )
+        .join('');
   const shore = `stroke="${hex(WATER.shore)}" stroke-width="36" stroke-linejoin="round"`;
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
-    <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${woods}
-    ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}
+    <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${biome.desert ? '' : woods}
+    ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}${biome.desert ? woods : ''}
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/></svg>`;
 }

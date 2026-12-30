@@ -9,6 +9,7 @@ import { type Climate, TEMPERATE } from '../protocol-land.ts';
 import { hilly, setRelief } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import { biomeOf } from './biome.ts';
+import { setCactusGardens } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
 import { samples } from './fields.ts';
 import { hills } from './hills.ts';
@@ -68,6 +69,7 @@ export class Scenery {
     const river = rings.length ? new River(rings, edges) : null;
     this.river = river;
     this.climate = climate;
+    setCactusGardens(biomeOf(climate).desert);
     const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
     setRelief(heights, edges, margin, river ? (x, y) => river.distance(x, y) : undefined);
     return river;

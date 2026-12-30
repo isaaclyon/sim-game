@@ -11,6 +11,7 @@ import { roadHalfWidth } from '../road-widths.ts';
 import { CELL, PointTiles, type SceneDetail } from '../scene-detail.ts';
 import { Uprights, uprightPoses } from '../upright.ts';
 import { type Biome, biomeOf } from './biome.ts';
+import { CactusLayer } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
 import type { Land } from './land.ts';
 import { hash2, rng } from './noise.ts';
@@ -311,8 +312,8 @@ export class TreeLayer {
 const REGION = 4 * CELL;
 class Grove {
   readonly cells = new PointTiles();
-  private near?: TreeLayer;
-  private far?: TreeLayer;
+  private near?: TreeLayer | CactusLayer;
+  private far?: TreeLayer | CactusLayer;
 
   update(group: THREE.Group, roads: Tree[], wild: Float64Array, biome: Biome, view?: SceneDetail) {
     this.cells.update(view, (indices, far) => {
@@ -320,7 +321,7 @@ class Grove {
       let layer = this[key];
       if (!layer) {
         if (!indices.length) return;
-        layer = new TreeLayer(far, biome);
+        layer = biome.desert ? new CactusLayer(far) : new TreeLayer(far, biome);
         this[key] = layer;
         group.add(layer.group);
       }
