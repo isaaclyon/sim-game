@@ -128,7 +128,7 @@ impl World {
         self.ensure_schools();
         self.sync_roadside();
         self.put_back_outsiders();
-        if self.has_outside_road() {
+        if roads != self.roads.version && self.has_outside_road() {
             // Whether homes can be reached is shown at once.
             self.refresh_resident_connectivity();
         }
