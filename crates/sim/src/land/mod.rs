@@ -8,6 +8,9 @@ mod check;
 mod climate;
 mod coasts;
 mod courses;
+mod crags;
+#[cfg(test)]
+mod crags_tests;
 mod custom;
 mod kind;
 #[cfg(test)]

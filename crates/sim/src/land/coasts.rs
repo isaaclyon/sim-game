@@ -10,7 +10,7 @@ use crate::rng::Rng;
 const INLAND: [Point; 2] = [(OUT, OUT), (-OUT, OUT)];
 
 /// Smooth bell in `[0, 1]`, 1 at `at == centre` and 0 past `width` away.
-fn bump(at: f32, centre: f32, width: f32) -> f32 {
+pub(super) fn bump(at: f32, centre: f32, width: f32) -> f32 {
     let d = ((at - centre) / width).abs();
     if d >= 1.0 {
         return 0.0;
@@ -84,7 +84,14 @@ fn x_at(side: &[Pull], y: f32) -> f32 {
 }
 
 /// An organic 3-point island around `(cx, cy)`, aligned along `(dx, dy)` with curvature `arc`.
-fn islet(dice: &mut Dice, cx: f32, cy: f32, dir: Point, len: f32, mid: f32) -> Vec<Pull> {
+pub(super) fn islet(
+    dice: &mut Dice,
+    cx: f32,
+    cy: f32,
+    dir: Point,
+    len: f32,
+    mid: f32,
+) -> Vec<Pull> {
     let end_a = dice.near(mid * 0.62, mid * 0.16).max(46.0);
     let end_b = dice.near(mid * 0.62, mid * 0.16).max(46.0);
     let arc = dice.near(0.0, 42.0);

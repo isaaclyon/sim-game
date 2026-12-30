@@ -77,7 +77,7 @@ fn many_seeds() {
 #[test]
 fn shores_are_whole_and_smooth() {
     for kind in MapKind::ALL.into_iter().skip(1) {
-        for seed in 0..4 {
+        for seed in 0..12 {
             let land = Land::new(kind, seed, MAP);
             // Every few points of each ring, with how far along it they are.
             let mut places: Vec<(usize, f32, f32, Point)> = Vec::new();
