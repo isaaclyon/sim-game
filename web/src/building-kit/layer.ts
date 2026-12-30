@@ -7,6 +7,7 @@ import type { Level, SceneDetail } from '../scene-detail.ts';
 import { Paint } from './condition.ts';
 import { buildBuildingGeometry } from './index.ts';
 import { dropArraysOnUpload } from './mesh.ts';
+import type { Region } from './parts.ts';
 import type { Pt } from './polygon.ts';
 import { buildScaffoldGeometry } from './scaffold.ts';
 import { footing, standOnLand } from './stand.ts';
@@ -48,6 +49,8 @@ interface Tile {
   hash: number;
   mesh: THREE.Mesh;
   ids: number[];
+  /** The climate it is drawn for, so picking rebuilds what is on screen. */
+  region: Region;
   /** The tile's snapshot records, kept to rebuild one building at a time for picking. */
   records: Float32Array;
   /** Per building, in `ids` order: where its record starts in `records`. */
@@ -100,6 +103,10 @@ export class BuildingLayer {
 
   private readonly view?: SceneDetail;
 
+  /** The map's climate, for designs that belong to it. Set it with the land, before the city's
+   * buildings: the next `update` redraws every tile drawn for another one. */
+  region: Region = 'temperate';
+
   /** Draws MeshBuilder's compact format, so a lit `material` needs `compactMaterial`. */
   constructor(material: THREE.Material, style?: Style, view?: SceneDetail) {
     this.view = view;
@@ -147,7 +154,10 @@ export class BuildingLayer {
       const o = tile.starts[b];
       const record = tile.records.subarray(o, o + 6 + 2 * tile.records[o + 5]);
       probe.geometry = standOnLand(
-        buildBuildingGeometry(record, this.style, { far: tile.level === 'far' }),
+        buildBuildingGeometry(record, this.style, {
+          far: tile.level === 'far',
+          region: tile.region,
+        }),
         record,
       );
       const hit = ray.intersectObject(probe, false)[0];
@@ -251,7 +261,7 @@ export class BuildingLayer {
       const tile = this.tiles.get(key);
       const tileIds = starts.map((r) => r.id);
       if (tile) tile.ids = tileIds;
-      if (tile?.hash === hash) continue;
+      if (tile?.hash === hash && tile.region === this.region) continue;
       const records = new Float32Array(length);
       const offsets: number[] = [];
       let at = 0;
@@ -274,6 +284,7 @@ export class BuildingLayer {
         mesh: tile?.mesh ?? this.tileMesh(),
         ids: tileIds,
         records,
+        region: this.region,
         starts: offsets,
         extent,
         level: 'out',
@@ -319,6 +330,7 @@ export class BuildingLayer {
         ends,
         compact: true,
         far: level === 'far',
+        region: tile.region,
       }),
       tile.records,
       tile.starts,
@@ -378,7 +390,7 @@ export class BuildingLayer {
 
   private rise(id: number, record: Float32Array, now: number) {
     const geometry = standOnLand(
-      buildBuildingGeometry(record, this.style, { compact: true }),
+      buildBuildingGeometry(record, this.style, { compact: true, region: this.region }),
       record,
       [0],
       false,

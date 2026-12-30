@@ -2,9 +2,11 @@
 // Each use has several designs; a hash of the footprint picks one, never sim randomness, so a
 // building keeps its look and the sim stays deterministic (ADR 0027). The designs live in one
 // file per use: houses, flats, shops, stores, offices, townhouses, industry (workshops) and factories. Village
-// buildings draw from their own cottage, shop and workshop lists (ADR 0059).
+// buildings draw from their own cottage, shop and workshop lists (ADR 0059), and cold and arid
+// maps mix in designs of their own (`climate.ts`, ADR 0102).
 import * as THREE from 'three';
 import { Era, Zone } from '../protocol.ts';
+import { climateDesign } from './climate.ts';
 import { FACTORIES } from './factories.ts';
 import { FLATS } from './flats.ts';
 import { HOUSES, VILLAGE_HOUSES } from './houses.ts';
@@ -56,6 +58,8 @@ const VILLAGE_DESIGNS: Archetype[][] = [
 const DESIGN_SEED = 0x64657369;
 
 function design(b: Building): Archetype {
+  const local = climateDesign(b);
+  if (local) return local;
   if (b.zone === Zone.Townhouse) return townhouseDesign(b);
   const lists = b.era === Era.Village ? VILLAGE_DESIGNS : DESIGNS;
   const list =

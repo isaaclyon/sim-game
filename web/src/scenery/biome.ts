@@ -1,5 +1,6 @@
 // Biome palettes and foliage rules derived from a map's Climate (ADR 0102).
 // Temperate (warmth 50, lushness 60, forest 45) reproduces the exact classic palette.
+import type { Region } from '../building-kit/parts.ts';
 import { GROUND, TREES } from '../palette.ts';
 import { type Climate, TEMPERATE } from '../protocol-land.ts';
 
@@ -35,6 +36,12 @@ export interface Biome {
   fieldThreshold: number;
   /** Elevation in metres where snow begins, or null on warm maps. */
   snowLine: number | null;
+}
+
+/** Which climate's buildings join the ordinary ones: where cacti grow, or where tops have snow. */
+export function regionOf(climate: Climate): Region {
+  const { desert, snowLine } = biomeOf(climate);
+  return desert ? 'desert' : snowLine === null ? 'temperate' : 'alpine';
 }
 
 function mixHex(a: number, b: number, t: number): number {

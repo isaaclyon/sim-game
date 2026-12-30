@@ -17,7 +17,7 @@ const FLOOR = 3.2;
 export const STOOP = 1.5;
 export const STOOP_WIDTH = 1.7;
 const STEPS = 5;
-const PARAPET = 0.45;
+export const PARAPET = 0.45;
 const RUN_SEED = 0x726f7773;
 
 const floorsOf = (h: number) => Math.max(1, Math.floor((h - RAISED) / FLOOR));
@@ -39,11 +39,14 @@ export function facing(b: Building, i: number): 'front' | 'back' | 'side' {
   return d < -0.7 ? 'back' : 'side';
 }
 
-interface Look {
+export interface Look {
   walls: (s: Style['townhouse']) => number[];
   /** Hoods, sills, steps and door surround; null takes the wall's own stone. */
   trim: (s: Style['townhouse']) => number | null;
-  cornice: (s: Style['townhouse']) => number[];
+  /** Null leaves the cornice out, for a front that ends in a gable. */
+  cornice: ((s: Style['townhouse']) => number[]) | null;
+  /** Walls away from the street, if not brick. */
+  rear?: number[];
   /** A bay of windows standing out beside the door, up to this floor. */
   bay?: number;
 }
@@ -51,14 +54,14 @@ interface Look {
 /** A shade of the wall, a little lighter or darker than the next house's. */
 const shaded = (c: THREE.Color, r: number) => c.multiplyScalar(0.9 + 0.2 * r);
 
-const house =
+export const house =
   (look: Look): Part =>
   (mb, b, _box, style, rand, glass) => {
     const s = style.townhouse;
     const wall = shaded(pick(look.walls(s), rand()), rand());
     const stone = look.trim(s);
     const trim = stone === null ? wall.clone().multiplyScalar(1.16) : new THREE.Color(stone);
-    const brick = shaded(pick(s.rear, rand()), rand());
+    const brick = shaded(pick(look.rear ?? s.rear, rand()), rand());
     const h = b.height;
     for (let i = 0; i < b.ring.length; i++) {
       const [p, q] = [b.ring[i], b.ring[(i + 1) % b.ring.length]];
@@ -71,7 +74,7 @@ const house =
     const floors = floorsOf(h);
     if (e.L >= 3) {
       frontage(mb, b, e, floors, style, look, wall, trim, rand, glass);
-      cornice(mb, e, h, pick(look.cornice(s), rand()), rand());
+      if (look.cornice) cornice(mb, e, h, pick(look.cornice(s), rand()), rand());
     }
     for (let i = 0; i < b.ring.length; i++) {
       const way = facing(b, i);
@@ -381,9 +384,18 @@ function roofline(
   }
 }
 
-const BROWN: Look = { walls: (s) => s.brown, trim: () => null, cornice: (s) => s.cornices };
-const BRICK: Look = { walls: (s) => s.brick, trim: (s) => s.stone, cornice: (s) => s.cornices };
-const CREAM: Look = { walls: (s) => s.cream, trim: () => null, cornice: (s) => s.pale };
+type Colours = Style['townhouse'];
+const BROWN = {
+  walls: (s: Colours) => s.brown,
+  trim: () => null,
+  cornice: (s: Colours) => s.cornices,
+};
+const BRICK = {
+  walls: (s: Colours) => s.brick,
+  trim: (s: Colours) => s.stone,
+  cornice: (s: Colours) => s.cornices,
+};
+const CREAM = { walls: (s: Colours) => s.cream, trim: () => null, cornice: (s: Colours) => s.pale };
 
 const brownstone: Archetype = { name: 'brownstone', draw: house(BROWN) };
 const brick: Archetype = { name: 'brick', draw: house(BRICK) };
@@ -392,7 +404,11 @@ const brownBay: Archetype = { name: 'brownstone-bay', draw: house({ ...BROWN, ba
 const brickBay: Archetype = { name: 'brick-bay', draw: house({ ...BRICK, bay: 2 }) };
 const creamBay: Archetype = { name: 'cream-bay', draw: house({ ...CREAM, bay: 3 }) };
 
-function row(name: string, look: Look, profile: number[]): [Archetype, Archetype] {
+function row(
+  name: string,
+  look: Look & { cornice: NonNullable<Look['cornice']> },
+  profile: number[],
+): [Archetype, Archetype] {
   const design = (bay?: number): Archetype => {
     const draw = house({ ...look, bay });
     return {

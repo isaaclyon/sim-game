@@ -3,12 +3,13 @@
 
 import * as THREE from 'three';
 import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
+import type { Region } from '../building-kit/parts.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
 import { type Climate, TEMPERATE } from '../protocol-land.ts';
 import { hilly, setRelief } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
-import { biomeOf } from './biome.ts';
+import { biomeOf, regionOf } from './biome.ts';
 import { setCactusGardens } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
 import { samples } from './fields.ts';
@@ -48,6 +49,11 @@ export class Scenery {
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
+  }
+
+  /** Whose buildings join the ordinary ones here (ADR 0102). */
+  get region(): Region {
+    return regionOf(this.climate);
   }
 
   /**
