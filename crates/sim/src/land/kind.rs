@@ -1,12 +1,14 @@
 //! The kinds of map a new city can start on (ADR 0080), and making the land of each from a seed.
 
+use serde::{Deserialize, Serialize};
+
 use super::canvas::Canvas;
-use super::{check, coasts, courses, river, slopes};
+use super::{check, coasts, courses, river};
 use crate::block::Rect;
 use crate::rng::{Rng, mix};
 
 /// What water a map has. The numbers are the page's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[repr(u8)]
 pub enum MapKind {
     Flat = 0,
@@ -56,25 +58,17 @@ impl MapKind {
 /// shape of its kind, and the last not at all; the tests check that one.
 pub(super) const TRIES: u32 = 12;
 
-/// Heights in centimetres on a `cols` × `rows` grid from the corner of `bounds`.
+/// Heights in centimetres of the water and the level land round it, on a `cols` × `rows` grid from the corner of `bounds`.
 pub(super) fn heights(kind: MapKind, seed: u64, bounds: Rect, cols: u32, rows: u32) -> Vec<i16> {
     match kind {
         MapKind::Flat => Vec::new(),
-        MapKind::River => river::heights(seed, bounds, cols, rows, &river::PLAIN),
+        MapKind::River | MapKind::Hills => river::heights(seed, bounds, cols, rows, &river::PLAIN),
         MapKind::WideRiver => river::heights(seed, bounds, cols, rows, &river::WIDE),
-        MapKind::Hills => {
-            let mut out = river::heights(seed, bounds, cols, rows, &river::PLAIN);
-            slopes::raise(seed, &mut out, cols, rows);
-            out
-        }
         _ => {
             // Only a map much smaller than the game's can fail them all: it keeps the last.
             for k in 0..TRIES {
-                let (mut heights, pieces) = attempt(kind, seed, k, bounds, cols, rows);
+                let (heights, pieces) = attempt(kind, seed, k, bounds, cols, rows);
                 if k + 1 == TRIES || check::playable(&heights, cols, rows, pieces).is_ok() {
-                    if kind == MapKind::HillyCoast {
-                        slopes::raise(seed, &mut heights, cols, rows);
-                    }
                     return heights;
                 }
             }

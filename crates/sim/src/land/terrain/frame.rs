@@ -6,7 +6,7 @@ use crate::rng::mix;
 
 /// Where a grid of heights lies. The playable map is one, and so is the coarse land far past it.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Frame {
+pub(crate) struct Frame {
     pub x0: f32,
     pub y0: f32,
     pub cell: f32,
@@ -17,10 +17,6 @@ pub struct Frame {
 impl Frame {
     pub fn len(&self) -> usize {
         self.cols * self.rows
-    }
-
-    pub fn is_empty(&self) -> bool {
-        self.len() == 0
     }
 
     pub fn at(&self, k: usize) -> Point {
@@ -52,13 +48,13 @@ impl Frame {
         }
     }
 
-    pub(super) fn holds(&self, p: Point) -> bool {
+    pub fn holds(&self, p: Point) -> bool {
         let far = self.far();
         p.0 >= self.x0 && p.1 >= self.y0 && p.0 <= far.0 && p.1 <= far.1
     }
 
     /// The point of the grid nearest to `p`.
-    pub(super) fn nearest(&self, p: Point) -> usize {
+    pub fn nearest(&self, p: Point) -> usize {
         let near = |v: f32, origin: f32, n: usize| {
             (((v - origin) / self.cell + 0.5).max(0.0) as usize).min(n - 1)
         };
@@ -66,7 +62,7 @@ impl Frame {
     }
 
     /// `v`, one value a grid point, at any point: straight lines between them.
-    pub fn sample(&self, v: &[f32], p: Point) -> f32 {
+    pub fn sample<T: Copy + Into<f32>>(&self, v: &[T], p: Point) -> f32 {
         let cell = |v: f32, origin: f32, n: usize| {
             let v = ((v - origin) / self.cell).clamp(0.0, (n - 1) as f32);
             let i = (v as usize).min(n - 2);
@@ -74,8 +70,9 @@ impl Frame {
         };
         let ((i, u), (j, t)) = (cell(p.0, self.x0, self.cols), cell(p.1, self.y0, self.rows));
         let k = j * self.cols + i;
-        let low = v[k] + (v[k + 1] - v[k]) * u;
-        let high = v[k + self.cols] + (v[k + self.cols + 1] - v[k + self.cols]) * u;
+        let at = |k: usize| -> f32 { v[k].into() };
+        let low = at(k) + (at(k + 1) - at(k)) * u;
+        let high = at(k + self.cols) + (at(k + self.cols + 1) - at(k + self.cols)) * u;
         low + (high - low) * t
     }
 
@@ -111,12 +108,6 @@ impl Frame {
         }
         out
     }
-}
-
-/// Metres between two points. `geometry::dist` takes `hypot`, which builds round differently.
-pub(super) fn dist(a: Point, b: Point) -> f32 {
-    let (x, y) = (a.0 - b.0, a.1 - b.1);
-    (x * x + y * y).sqrt()
 }
 
 /// A grid whose points are pushed about, so that what follows its lines still bends: water on a

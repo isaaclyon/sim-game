@@ -1,44 +1,76 @@
-//! PROTOTYPE pictures and measurements for docs/explorations/realistic-terrain.md: today's land
-//! beside land worn by rivers, from the same water and seed.
-//!   cargo run --release -p sim --example terrain_gallery -- /tmp/terrain-realism [variant …]
+//! Pictures and measurements of the land the generator makes (ADR 0103), for tuning it.
+//!   cargo run --release -p sim --example terrain_gallery -- <folder> [map …]
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
 use std::time::Instant;
 
-use sim::land::prototype::{Made, Recipe, raise};
-use sim::land::{CLIFF_GRADE, Land, MapKind, MapSettings};
+use sim::land::{CLIFF_GRADE, Land, MapKind, MapSettings, Source};
 use sim::{Config, World};
 
-/// Chosen before any picture was made.
 const SEEDS: [u64; 4] = [3, 7, 11, 42];
 /// Streets each way the game's map is made for, which makes it 8 km wide.
 const SIZE: u32 = 60;
+const MAPS: [&str; 10] = [
+    "rolling",
+    "coast",
+    "alpine",
+    "desert",
+    "mix",
+    "low",
+    "highest",
+    "cliffs",
+    "mesa-coast",
+    "river",
+];
 
-fn settings(water: u8, lakes: u8, relief: u8, cliffs: u8, climate: [u8; 3]) -> MapSettings {
-    let [forest, warmth, lushness] = climate;
-    MapSettings {
+fn source(name: &str, seed: u64) -> Source {
+    let custom = |[
         water,
-        shoreline: 0,
+        shoreline,
         lakes,
         relief,
         cliffs,
         forest,
         warmth,
         lushness,
+    ]: [u8; 8]| {
+        let settings = MapSettings {
+            water,
+            shoreline,
+            lakes,
+            relief,
+            cliffs,
+            forest,
+            warmth,
+            lushness,
+        };
+        Source::Custom { settings, seed }
+    };
+    match name {
+        "rolling" => Source::Kind {
+            kind: MapKind::Hills,
+            seed,
+        },
+        "coast" => Source::Kind {
+            kind: MapKind::HillyCoast,
+            seed,
+        },
+        "river" => Source::Kind {
+            kind: MapKind::River,
+            seed,
+        },
+        // The New Town screen's presets, then mixes and extremes.
+        "alpine" => custom([35, 0, 60, 90, 70, 85, 12, 70]),
+        "desert" => custom([22, 0, 15, 60, 80, 5, 92, 8]),
+        "mix" => custom([40, 30, 40, 55, 40, 50, 60, 35]),
+        "low" => custom([20, 0, 0, 10, 0, 50, 50, 60]),
+        "highest" => custom([0, 0, 0, 100, 0, 50, 50, 60]),
+        "cliffs" => custom([50, 90, 0, 100, 100, 50, 30, 60]),
+        _ => custom([30, 50, 20, 40, 60, 10, 80, 20]),
     }
 }
 
-/// Today's world of each sort, as the New Town screen's presets make it.
-fn old(name: &str, seed: u64) -> World {
-    let cfg = Config {
-        seed,
-        ..Config::default()
-    };
-    match name {
-        "rolling" => World::on_map(MapKind::Hills, cfg, SIZE, SIZE),
-        "coast" => World::on_map(MapKind::HillyCoast, cfg, SIZE, SIZE),
-        "alpine" => World::on_custom(settings(35, 60, 90, 70, [85, 12, 70]), cfg, SIZE, SIZE),
-        _ => World::on_custom(settings(22, 15, 60, 80, [5, 92, 8]), cfg, SIZE, SIZE),
-    }
+fn made(source: Source, rough: bool) -> Land {
+    World::land_for(source, Config::default(), SIZE, SIZE, rough)
 }
 
 struct Facts {
@@ -100,9 +132,10 @@ fn measure(land: &Land) -> Facts {
     }
     slopes.sort_by(f32::total_cmp);
     let n = slopes.len();
+    // Empty on a level map.
     let h = land.heights();
     let w = c + 1;
-    let pits = (1..r)
+    let pits = (1..if h.is_empty() { 1 } else { r })
         .flat_map(|j| (1..c).map(move |i| j * w + i))
         .filter(|&k| {
             h[k] > 0
@@ -128,8 +161,8 @@ type Rgb = [f32; 3];
 fn tint(name: &str, h: f32, slope: f32) -> Rgb {
     let mix = |a: Rgb, b: Rgb, t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0));
     let (low, high, rock) = match name {
-        "desert" => ([0.86, 0.73, 0.52], [0.80, 0.56, 0.38], [0.62, 0.36, 0.24]),
-        "alpine" => ([0.55, 0.64, 0.46], [0.66, 0.68, 0.62], [0.50, 0.49, 0.48]),
+        "desert" | "mesa-coast" => ([0.86, 0.73, 0.52], [0.80, 0.56, 0.38], [0.62, 0.36, 0.24]),
+        "alpine" | "cliffs" => ([0.55, 0.64, 0.46], [0.66, 0.68, 0.62], [0.50, 0.49, 0.48]),
         _ => ([0.60, 0.70, 0.45], [0.70, 0.70, 0.52], [0.55, 0.52, 0.46]),
     };
     let mut c = mix(low, high, h / 110.0);
@@ -150,16 +183,23 @@ fn shade(name: &str, land: &Land, part: [f32; 4], px: f32) -> (usize, usize, Vec
         ((part[3] - part[1]) / px) as usize,
     );
     let mut out = Vec::with_capacity(w * hgt * 3);
+    let edges = land.edges();
     for r in 0..hgt {
         for c in 0..w {
             let p = (
                 part[0] + (c as f32 + 0.5) * px,
                 part[1] + (r as f32 + 0.5) * px,
             );
-            let rgb = if land.in_river(p) {
+            let on_map = p.0 >= edges[0] && p.1 >= edges[1] && p.0 <= edges[2] && p.1 <= edges[3];
+            let wet = if on_map {
+                land.in_river(p)
+            } else {
+                land.height_anywhere(p) <= 0.0
+            };
+            let rgb = if wet {
                 [0.36, 0.56, 0.70]
             } else {
-                let at = |dx: f32, dy: f32| land.height((p.0 + dx, p.1 + dy));
+                let at = |dx: f32, dy: f32| land.height_anywhere((p.0 + dx, p.1 + dy));
                 let (gx, gy) = (
                     (at(8.0, 0.0) - at(-8.0, 0.0)) / 16.0,
                     (at(0.0, 8.0) - at(0.0, -8.0)) / 16.0,
@@ -167,7 +207,7 @@ fn shade(name: &str, land: &Land, part: [f32; 4], px: f32) -> (usize, usize, Vec
                 let (gx, gy) = (gx * 2.2, gy * 2.2);
                 let l = (gx * 0.6 - gy * 0.6 + 0.62) / (1.0 + gx * gx + gy * gy).sqrt();
                 let light = 0.35 + 1.05 * l.max(0.0);
-                tint(name, at(0.0, 0.0), land.slope(p)).map(|v| v * light)
+                tint(name, at(0.0, 0.0), (gx * gx + gy * gy).sqrt() / 2.2).map(|v| v * light)
             };
             // BMP wants blue first; its rows go up, as the sim's y does.
             out.extend([2, 1, 0].map(|i| (rgb[i] * 255.0).clamp(0.0, 255.0) as u8));
@@ -204,18 +244,10 @@ fn bmp(path: &str, (w, h, rgb): (usize, usize, Vec<u8>)) {
     std::fs::write(path, out).expect("write picture");
 }
 
-fn save(dir: &str, file: &str, name: &str, land: &Land) {
-    let e = land.edges();
-    bmp(
-        &format!("{dir}/{file}.bmp"),
-        shade(name, land, [e[0], e[1], e[2], e[3]], 16.0),
-    );
-}
-
-fn row(name: &str, seed: u64, which: &str, ms: f64, land: &Land) {
+fn row(name: &str, seed: u64, ms: f64, rough: f64, land: &Land) {
     let f = measure(land);
     println!(
-        "{name},{seed},{which},{ms:.0},{:.1},{:.1},{:.2},{:.3},{:.2},{:.0},{},{}",
+        "{name},{seed},{ms:.0},{rough:.0},{:.1},{:.1},{:.2},{:.3},{:.2},{:.0},{},{}",
         f.buildable * 100.0,
         f.gentle * 100.0,
         f.start,
@@ -235,52 +267,36 @@ fn time<T>(make: impl Fn() -> T) -> (T, f64) {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let dir = args.first().map_or("/tmp/terrain-realism", String::as_str);
-    let only: Vec<&str> = args.iter().skip(1).map(String::as_str).collect();
+    let dir = args.first().map_or("/tmp/terrain", String::as_str);
     std::fs::create_dir_all(dir).expect("make folder");
     println!(
-        "map,seed,which,ms,buildable%,gentle%,start_km2,median_slope,p95_slope,top_m,pits,dry_cells"
+        "map,seed,ms,rough_ms,buildable%,gentle%,start_km2,median_slope,p95_slope,top_m,pits,dry_cells"
     );
-    for recipe in [
-        Recipe::ROLLING,
-        Recipe::ALPINE,
-        Recipe::DESERT,
-        Recipe::COAST,
-    ] {
-        let name = recipe.name;
-        if !only.is_empty() && !only.contains(&name) {
+    for name in MAPS {
+        if args.len() > 1 && !args[1..].iter().any(|a| a == name) {
             continue;
         }
         for seed in SEEDS {
-            let (world, ms) = time(|| old(name, seed));
-            row(name, seed, "old", ms, &world.land);
-            save(dir, &format!("{name}-{seed}-old"), name, &world.land);
-            let (made, ms): (Made, f64) = time(|| raise(&world.land, seed, &recipe, 5));
-            row(name, seed, "new", ms, &made.land);
-            save(dir, &format!("{name}-{seed}-new"), name, &made.land);
-            save(
-                dir,
-                &format!("{name}-{seed}-wide"),
-                name,
-                &made.wide(5000.0),
+            let source = source(name, seed);
+            let (land, ms) = time(|| made(source, false));
+
+            let (sketch, rough) = time(|| made(source, true));
+            row(name, seed, ms, rough, &land);
+            let e = land.edges();
+            let part = [e[0], e[1], e[2], e[3]];
+            bmp(
+                &format!("{dir}/{name}-{seed}.bmp"),
+                shade(name, &land, part, 16.0),
             );
-            // The same land without soil creep, and with rain on top.
-            let bare = Recipe {
-                creep: 0.0,
-                soften: 0.0,
-                ..recipe
-            };
-            let rained = Recipe {
-                drops: 200_000,
-                ..recipe
-            };
-            for (which, recipe) in [("bare", bare), ("rain", rained)] {
-                let (made, ms) = time(|| raise(&world.land, seed, &recipe, 5));
-                row(name, seed, which, ms, &made.land);
-                save(dir, &format!("{name}-{seed}-{which}"), name, &made.land);
-            }
-            let (_, ms) = time(|| raise(&world.land, seed, &recipe, 3));
-            println!("# preview of {name} {seed}: {ms:.0} ms");
+            bmp(
+                &format!("{dir}/{name}-{seed}-rough.bmp"),
+                shade(name, &sketch, part, 16.0),
+            );
+            let wide = [e[0] - 9000.0, e[1] - 9000.0, e[2] + 9000.0, e[3] + 9000.0];
+            bmp(
+                &format!("{dir}/{name}-{seed}-wide.bmp"),
+                shade(name, &land, wide, 32.0),
+            );
         }
     }
 }

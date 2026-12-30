@@ -1,6 +1,7 @@
 //! The water past the map: every river and coast that leaves it runs on, read off the map's own
 //! heights at its edge, so the two always meet.
 
+use super::super::canvas::dist;
 use super::super::{BED, EDGE, FALL};
 use super::frame::{Frame, noise};
 use crate::geometry::{Point, lerp, project};
@@ -13,19 +14,29 @@ const PIECE: f32 = 64.0;
 /// How far inside the map the way it leaves is read, in points of its grid.
 const INSIDE: usize = 12;
 
-struct Path {
-    line: Vec<Point>,
-    half: f32,
+/// A line and half the width of what runs along it.
+#[derive(Clone, Debug)]
+pub(crate) struct Path {
+    pub line: Vec<Point>,
+    pub half: f32,
+}
+
+/// Sea past the map: the ring round it, and the shore from where it leaves the map outwards at both
+/// ends, the first with the sea on its left.
+#[derive(Clone, Debug)]
+pub(crate) struct Sea {
+    pub ring: Vec<Point>,
+    pub shores: [Vec<Point>; 2],
 }
 
 pub(super) struct Around {
     map: Frame,
     /// Metres from the water's edge at each of the map's points, negative in it.
     inside: Vec<f32>,
-    rivers: Vec<Path>,
-    /// Rings of sea past the map.
-    seas: Vec<Vec<Point>>,
-    shores: Vec<Path>,
+    pub rivers: Vec<Path>,
+    pub seas: Vec<Sea>,
+    /// Low ways out of the lakes, to other water: mountains all round one look like a crater.
+    outlets: Vec<Path>,
 }
 
 impl Around {
@@ -39,7 +50,7 @@ impl Around {
             inside,
             rivers: Vec::new(),
             seas: Vec::new(),
-            shores: Vec::new(),
+            outlets: outlets(map, heights, seed),
         };
         let (c, r) = (map.cols, map.rows);
         // Anticlockwise, y up, and which way is out.
@@ -51,6 +62,17 @@ impl Around {
             .collect();
         let n = rim.len();
         let wet = |k: usize| heights[rim[k % n].0] < EDGE;
+        // Exactly where the edge of the water is between a wet point of the rim and its neighbour.
+        let bank = |wet: usize, dry: usize| {
+            let ((a, b), (p, q)) = (
+                (rim[wet % n].0, rim[dry % n].0),
+                (
+                    f32::from(heights[rim[wet % n].0]),
+                    f32::from(heights[rim[dry % n].0]),
+                ),
+            );
+            lerp(map.at(a), map.at(b), (f32::from(EDGE) - p) / (q - p))
+        };
         let Some(dry) = (0..n).find(|&k| !wet(k)) else {
             return out;
         };
@@ -69,23 +91,35 @@ impl Around {
             let sea = (from..=to).any(|k| heights[rim[k % n].0] < BED);
             if sea {
                 let ends = [from, to].map(|k| rim[k % n]);
+                let starts = [bank(from, from + n - 1), bank(to, to + 1)];
                 // Both shores leave by one side: a peninsula, which widens into its mainland.
                 let neck = ends[0].1 == ends[1].1 && to - from > 2 * c;
                 let flare = if neck { 1.1 } else { 0.0 };
                 let [a, b] = [0, 1].map(|e| {
                     let along = if e == 0 { flare } else { -flare };
-                    out.leave(heights, ends[e], along, world, mix(seed, e as u64))
+                    out.leave(
+                        heights,
+                        ends[e],
+                        starts[e],
+                        along,
+                        world,
+                        mix(seed, e as u64),
+                    )
+                    .0
                 });
                 let mut ring: Vec<Point> = a.iter().rev().copied().collect();
                 ring.extend((from + 1..to).map(|k| map.at(rim[k % n].0)));
                 ring.extend(&b);
                 ring.extend(corners(world, b[b.len() - 1], a[a.len() - 1]));
-                out.seas.push(ring);
-                out.shores
-                    .extend([a, b].map(|line| Path { line, half: 0.0 }));
+                out.seas.push(Sea {
+                    ring,
+                    shores: [a, b],
+                });
             } else {
-                let half = (to - from + 1) as f32 * map.cell / 2.0;
-                let line = out.leave(heights, rim[(from + to) / 2 % n], 0.0, world, seed);
+                let (a, b) = (bank(from, from + n - 1), bank(to, to + 1));
+                let middle = rim[(from + to) / 2 % n];
+                let (line, lean) = out.leave(heights, middle, lerp(a, b, 0.5), 0.0, world, seed);
+                let half = dist(a, b) / 2.0 / (1.0 + lean * lean).sqrt();
                 out.rivers.push(Path { line, half });
             }
         }
@@ -93,16 +127,16 @@ impl Around {
     }
 
     /// A line that leaves the map at grid point `at` and wanders outwards until it is off `world`.
-    /// `aside` turns it anticlockwise along the map's edge.
+    /// `aside` turns it anticlockwise along the map's edge. Also returns how it slants there.
     fn leave(
         &self,
         heights: &[i16],
         (at, way): (usize, Point),
+        start: Point,
         aside: f32,
         world: Frame,
         seed: u64,
-    ) -> Vec<Point> {
-        let start = self.map.at(at);
+    ) -> (Vec<Point>, f32) {
         let along = (-way.1, way.0);
         // The water's nearest edge, or middle, a little further in.
         let c = self.map.cols as i64;
@@ -136,8 +170,9 @@ impl Around {
         for k in 0..4000 {
             let gone = k as f32 * PIECE;
             let free = gone / (gone + 900.0);
-            let bend = noise(seed, (gone, 0.0), 2300.0) + 0.45 * noise(seed, (gone, 9000.0), 800.0);
-            let turn = lean * (1.0 - free) + free * (aside + 3.2 * (bend - 0.72));
+            let bend =
+                noise(seed, (gone, 0.0), 3300.0) + 0.36 * noise(seed, (gone, 9000.0), 1100.0);
+            let turn = lean * (1.0 - free) + free * (aside + 2.2 * (bend - 0.68));
             let long = (1.0 + turn * turn).sqrt();
             p = (
                 p.0 + PIECE * (way.0 + along.0 * turn) / long,
@@ -148,18 +183,28 @@ impl Around {
                 break;
             }
         }
-        line
+        (line, lean)
+    }
+
+    /// Metres from the nearest low way out of a lake, at most `FAR`.
+    pub fn gaps(&self, f: &Frame) -> Vec<f32> {
+        let mut out = vec![FAR; f.len()];
+        for path in &self.outlets {
+            near(f, &path.line, 0.0, &mut out);
+        }
+        out
     }
 
     /// Metres from the water's edge at every point of `f`, negative in it, at most `FAR`. On a
     /// grid coarser than the map's a point stands for all the map within half a cell.
     pub fn dry(&self, f: &Frame) -> Vec<f32> {
         let mut out = vec![FAR; f.len()];
-        for path in self.rivers.iter().chain(&self.shores) {
-            near(f, path, &mut out);
+        for path in &self.rivers {
+            near(f, &path.line, path.half, &mut out);
         }
-        for ring in &self.seas {
-            fill(f, ring, |k| out[k] = -out[k].abs());
+        for sea in &self.seas {
+            sea.shores.iter().for_each(|s| near(f, s, 0.0, &mut out));
+            fill(f, &sea.ring, |k| out[k] = -out[k].abs());
         }
         let reach = (f.cell / self.map.cell / 2.0) as i64;
         for (k, out) in out.iter_mut().enumerate() {
@@ -184,6 +229,73 @@ impl Around {
         }
         out
     }
+}
+
+/// For each lake, a winding line to the nearest water that already has a way out.
+fn outlets(map: Frame, heights: &[i16], seed: u64) -> Vec<Path> {
+    let (c, r) = (map.cols, map.rows);
+    let mut lake = vec![0u32; heights.len()];
+    let mut lakes: Vec<Vec<usize>> = Vec::new();
+    // What has a way out: other water, then each lake in turn once it has one.
+    let mut out: Vec<Point> = Vec::new();
+    for first in 0..heights.len() {
+        if heights[first] >= EDGE || lake[first] != 0 {
+            continue;
+        }
+        let id = lakes.len() as u32 + 1;
+        let (mut points, mut open, mut leaves) = (Vec::new(), vec![first], false);
+        lake[first] = id;
+        while let Some(k) = open.pop() {
+            points.push(k);
+            let (i, j) = (k % c, k / c);
+            if i == 0 || j == 0 || i + 1 == c || j + 1 == r {
+                leaves = true;
+                continue;
+            }
+            for n in [k - 1, k + 1, k - c, k + c] {
+                if heights[n] < EDGE && lake[n] == 0 {
+                    lake[n] = id;
+                    open.push(n);
+                }
+            }
+        }
+        if leaves {
+            out.extend(points.iter().step_by(7).map(|&k| map.at(k)));
+        }
+        lakes.push(if leaves { Vec::new() } else { points });
+    }
+    if out.is_empty() {
+        // Nothing but lakes: they drain off the map.
+        let far = map.far();
+        out.extend([(map.x0, map.y0), (far.0, map.y0), (map.x0, far.1), far]);
+    }
+    let mut paths = Vec::new();
+    for points in lakes.iter().filter(|l| !l.is_empty()) {
+        let mut best = (f32::MAX, map.at(points[0]), out[0]);
+        for &k in points.iter().step_by(23) {
+            let p = map.at(k);
+            for &q in &out {
+                let d = (p.0 - q.0) * (p.0 - q.0) + (p.1 - q.1) * (p.1 - q.1);
+                if d < best.0 {
+                    best = (d, p, q);
+                }
+            }
+        }
+        let (length, a, b) = (best.0.sqrt(), best.1, best.2);
+        let steps = (length / PIECE).ceil().max(1.0);
+        let aside = ((a.1 - b.1) / length.max(1.0), (b.0 - a.0) / length.max(1.0));
+        let line = (0..=steps as usize)
+            .map(|n| {
+                let t = n as f32 / steps;
+                let p = lerp(a, b, t);
+                let by = (noise(seed, p, 700.0) - 0.5) * 4.0 * t * (1.0 - t) * length.min(900.0);
+                (p.0 + aside.0 * by, p.1 + aside.1 * by)
+            })
+            .collect();
+        paths.push(Path { line, half: 0.0 });
+        out.extend(points.iter().step_by(23).map(|&k| map.at(k)));
+    }
+    paths
 }
 
 /// The corners of `f` passed going clockwise from about `a` to about `b`, which are on its edge.
@@ -224,9 +336,9 @@ fn corners(f: Frame, a: Point, b: Point) -> Vec<Point> {
     out.into_iter().map(|p| lerp(m, p, 1.01)).collect()
 }
 
-fn near(f: &Frame, path: &Path, out: &mut [f32]) {
-    let reach = path.half + FAR;
-    for w in path.line.windows(2) {
+fn near(f: &Frame, line: &[Point], half: f32, out: &mut [f32]) {
+    let reach = half + FAR;
+    for w in line.windows(2) {
         let cells = |a: f32, b: f32, origin: f32, n: usize| {
             let first = ((a.min(b) - reach - origin) / f.cell).ceil().max(0.0) as usize;
             let end = ((a.max(b) + reach - origin) / f.cell).floor().max(-1.0) + 1.0;
@@ -237,7 +349,7 @@ fn near(f: &Frame, path: &Path, out: &mut [f32]) {
                 let k = j * f.cols + i;
                 let p = f.at(k);
                 let q = lerp(w[0], w[1], project(w[0], w[1], p));
-                out[k] = out[k].min(super::frame::dist(p, q) - path.half);
+                out[k] = out[k].min(dist(p, q) - half);
             }
         }
     }

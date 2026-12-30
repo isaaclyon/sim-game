@@ -4,8 +4,8 @@
 //! The law is `dh/dt = U - K A^m S^n`. With `m = 1/2` and `n = 1` one implicit step needs one square
 //! root a point, so it follows the generator's rule and is stable however long the step is.
 
-use super::Rock;
 use super::frame::Frame;
+use super::shape::Rock;
 use crate::rng::mix;
 
 /// What may happen to a point.
@@ -180,7 +180,7 @@ impl Flow {
         time: f32,
         rock: &Rock,
     ) {
-        let (soft, steepest) = rock.wears();
+        let (soft, steepest, dry) = (rock.soft(), rock.steepest, rock.dry());
         for &k in &self.order {
             let k = k as usize;
             if hold[k] != Hold::Free {
@@ -189,7 +189,7 @@ impl Flow {
             let run = self.run(f, k);
             let below = h[self.to[k] as usize];
             let raised = h[k] + uplift[k] * time;
-            let cut = soft * time * (self.area[k] - rock.dry()).max(0.0).sqrt() / run;
+            let cut = soft * time * (self.area[k] - dry).max(0.0).sqrt() / run;
             let worn = (raised + cut * below) / (1.0 + cut);
             h[k] = worn.clamp(below + TRICKLE * run, below + steepest * run);
         }
