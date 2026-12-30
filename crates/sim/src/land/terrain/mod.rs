@@ -27,6 +27,10 @@ use flow::{Flow, Hold};
 use frame::Bent;
 use passes::{PASSES, Pass, ROUGH};
 
+/// The first streets' ground is quite level this far from the middle, and as the land is there from
+/// the second, metres.
+const SITE: (f32, f32) = (240.0, 420.0);
+
 /// One pass's heights, metres.
 struct Layer {
     frame: Frame,
@@ -92,10 +96,17 @@ pub(super) fn raise(
     if !recipe.level {
         let last = &layers[layers.len() - 1];
         let middle = map.middle();
+        // The first streets' ground is level at the height of its lowest point: water that finds no
+        // way out has filled it to there, and any lower it would lie in a pit with cliffs round it.
+        let floor = (0..heights.len())
+            .filter(|&k| dist(map.at(k), middle) < SITE.1)
+            .map(|k| last.frame.sample(&last.heights, map.at(k)))
+            .fold(f32::INFINITY, f32::min)
+            .max(0.0);
         for (k, height) in heights.iter_mut().enumerate().filter(|(_, h)| **h >= 0) {
             let p = map.at(k);
-            let site = super::river::ease(dist(p, middle), 240.0, 420.0);
-            let h = last.frame.sample(&last.heights, p) * site;
+            let site = super::river::ease(dist(p, middle), SITE.0, SITE.1);
+            let h = floor + (last.frame.sample(&last.heights, p) - floor) * site;
             *height = (h * 100.0).round().clamp(0.0, f32::from(SUMMIT)) as i16;
         }
     }

@@ -132,8 +132,10 @@ impl Recipe {
         // Rolling land, then craggy, then in beds.
         let of =
             |rolling: f32, craggy: f32, bed: f32| mixed(mixed(rolling, craggy, crag), bed, beds);
+        // In step with `Rock::soft`, or land with a few beds in it would be sharper than any other.
+        let hard = beds * beds * beds;
         let per =
-            |rolling: f32, craggy: f32, bed: f32| blend(blend(rolling, craggy, crag), bed, beds);
+            |rolling: f32, craggy: f32, bed: f32| blend(blend(rolling, craggy, crag), bed, hard);
         let shore = if sea { 0.5 } else { 1.0 };
         let peak = if level {
             60.0

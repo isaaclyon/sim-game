@@ -281,3 +281,33 @@ fn a_road_uphill_is_slower_and_dearer_and_a_flat_map_has_neither() {
     assert_eq!(flat.climb(line(low, high)), (0.0, 0.0));
     assert!(!flat.has_hills() && flat.heights().is_empty());
 }
+
+/// Without a river to drain to, water stands on the level ground in the middle and fills it.
+#[test]
+fn a_town_on_dry_mountains_can_leave_its_first_streets() {
+    let [cols, rows] = grid_size(MAP);
+    let settings = MapSettings {
+        water: 0,
+        shoreline: 0,
+        lakes: 0,
+        relief: 100,
+        cliffs: 0,
+        forest: 50,
+        warmth: 50,
+        lushness: 60,
+    };
+    for seed in [7, 11, 42] {
+        let land = Land::made(Source::Custom { settings, seed }, MAP, false);
+        let near = |k: u32, n: u32| k.abs_diff(n / 2) < 30;
+        for j in (1..rows).filter(|j| near(*j, rows)) {
+            for i in (1..cols).filter(|i| near(*i, cols)) {
+                let at = |i: u32, j: u32| f32::from(land.heights[(j * cols + i) as usize]) / 100.0;
+                let step = (at(i, j) - at(i - 1, j)).hypot(at(i, j) - at(i, j - 1));
+                assert!(
+                    step / LAND_CELL < CLIFF_GRADE,
+                    "{seed}: a cliff at {i}, {j}"
+                );
+            }
+        }
+    }
+}
