@@ -19,14 +19,9 @@ function scene(map, seed, climate) {
 }
 /** Calls `each` with the three corners of every triangle. */
 function triangles(geometry, each) {
-  const [position, index] = [geometry.getAttribute('position'), geometry.getIndex()];
-  for (let i = 0; i < index.count; i += 3)
-    each(
-      ...[0, 1, 2].map((k) => {
-        const v = index.getX(i + k);
-        return [position.getX(v), position.getY(v), position.getZ(v)];
-      }),
-    );
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i < position.count; i += 3)
+    each(...[i, i + 1, i + 2].map((v) => [position.getX(v), position.getY(v), position.getZ(v)]));
 }
 /** The height of a triangle at a point, or null beside it. */
 function over(a, b, c, x, y) {

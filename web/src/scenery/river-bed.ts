@@ -2,11 +2,13 @@
 // the river's outline first marks the pixels where that ground is open; the banks, the water and
 // whatever stands under a bridge draw only there. Layers over the ground may keep off the mark.
 import * as THREE from 'three';
-import { MeshBuilder } from '../building-kit/mesh.ts';
+import { MeshBuilder, type V3 } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
 import { LEVEL } from '../drape.ts';
 import { WATER } from '../palette.ts';
+import { wildLift } from '../relief.ts';
 import type { Bank } from './banks.ts';
+import { biomeOf } from './biome.ts';
 import type { River } from './river.ts';
 
 /** The water's surface, metres below the ground. */
@@ -27,6 +29,15 @@ const SEA = {
   shallow: [16, 60],
   mid: [16, 150],
 } as const;
+
+/** And where the shore is rock (ADR 0107), under the cliffs of `crags.ts`. */
+const ROCK: Record<keyof typeof SEA, readonly [number, number]> = {
+  ...SEA,
+  sand: [-10, -5],
+  wet: [-5, 0],
+  run: [0, 4],
+  surf: [5, 11],
+};
 
 const MARK = 1;
 const only = {
@@ -58,10 +69,12 @@ export const OFF_LOTS = {
 } as const;
 
 type Across = readonly [number, number];
-/** A bank, and how much of the sea's shore each point of it is. */
+/** A bank, how much of the sea's shore each point of it is, and of what. */
 interface Side {
   bank: Bank;
   sea: number[];
+  /** How much of it is rock. */
+  rock: number[];
 }
 
 /** Each point pushed into the river by `by`, keeping the band's width round bends. The way out to
@@ -101,26 +114,27 @@ function inward(bank: Bank, by: (i: number) => number, sea: number[]): Pt[] {
   });
 }
 
-/** The strip along a bank, `river` or by the sea `coast` metres from it into the water, at heights `y0` and `y1`. */
+/** The strip along a bank, `river` or by the sea `coast` metres from it into the water, at heights `y0` and
+ * `y1`, or on the land. Stretches of rock may have a colour of their own. */
 function band(
   mb: MeshBuilder,
-  { bank, sea }: Side,
+  { bank, sea, rock }: Side,
   river: Across,
-  coast: Across,
-  [y0, y1]: [number, number],
+  coast: keyof typeof SEA,
+  heights: [number, number] | null,
   color: THREE.Color,
+  rocky = color,
 ) {
-  const at = (k: 0 | 1) => inward(bank, (i) => river[k] + (coast[k] - river[k]) * sea[i], sea);
+  const at = (k: 0 | 1) => {
+    const by = (i: number) => {
+      const shore = SEA[coast][k] + (ROCK[coast][k] - SEA[coast][k]) * rock[i];
+      return river[k] + (shore - river[k]) * sea[i];
+    };
+    return inward(bank, by, sea).map(([x, y]): V3 => [x, heights ? heights[k] : wildLift(x, y), y]);
+  };
   const [a, b] = [at(0), at(1)];
   for (let i = 0; i + 1 < bank.length; i++)
-    mb.quad(
-      [a[i][0], y0, a[i][1]],
-      [a[i + 1][0], y0, a[i + 1][1]],
-      [b[i + 1][0], y1, b[i + 1][1]],
-      [b[i][0], y1, b[i][1]],
-      color,
-      [0, 1, 0],
-    );
+    mb.quad(a[i], a[i + 1], b[i + 1], b[i], rock[i] + rock[i + 1] > 1 ? rocky : color, [0, 1, 0]);
 }
 
 /** Fans round the points of a rugged shore, so that everywhere within `reach` metres of the sea's
@@ -179,29 +193,43 @@ const deepest = () =>
 
 /** The river's layers in drawing order, from `order` up to `order + 1`: the sandy shore on the
  * ground, the opening, then water and banks in it. */
-export function riverMeshes(river: River, order: number, hills = false): THREE.Mesh[] {
-  const banks = river.outline().map((bank): Side => ({ bank, sea: river.seaside(bank) }));
+export function riverMeshes(
+  river: River,
+  order: number,
+  hills = false,
+  { cliff, cliffDark } = biomeOf().ground,
+): THREE.Mesh[] {
+  const banks = river.outline().map(
+    (bank): Side => ({
+      bank,
+      sea: river.seaside(bank),
+      rock: bank.map((p) => river.rock(p)),
+    }),
+  );
   const color = (hex: number) => new THREE.Color(hex);
   const shore = new MeshBuilder();
-  const ground: [number, number] = [0, 0];
-  for (const bank of banks) band(shore, bank, SHORE, SEA.sand, ground, color(WATER.shore));
-  for (const bank of banks) band(shore, bank, VERGE, SEA.wet, ground, color(WATER.bank));
+  // On steep coasts sand laid flat would go under the land behind it, a bite here and a bite there.
+  for (const bank of banks)
+    band(shore, bank, SHORE, 'sand', null, color(WATER.shore), color(cliff));
+  for (const bank of banks)
+    band(shore, bank, VERGE, 'wet', null, color(WATER.bank), color(cliffDark));
   const opening = new MeshBuilder();
   surface(opening, river, 0, color(0));
   const water = new MeshBuilder();
   surface(water, river, WATER_Y, color(WATER.deep));
   const level: [number, number] = [WATER_Y, WATER_Y];
   for (const bank of banks) {
-    band(water, bank, [0, MID], SEA.mid, level, color(WATER.mid));
+    band(water, bank, [0, MID], 'mid', level, color(WATER.mid));
     rounds(water, bank, SEA.mid[1], WATER_Y, color(WATER.mid));
   }
   for (const bank of banks) {
-    band(water, bank, [0, SHALLOW], SEA.shallow, level, color(WATER.shallow));
+    band(water, bank, [0, SHALLOW], 'shallow', level, color(WATER.shallow));
     rounds(water, bank, SEA.shallow[1], WATER_Y, color(WATER.shallow));
   }
-  for (const bank of banks) band(water, bank, [5, 6], SEA.surf, level, color(WATER.surf));
+  for (const bank of banks) band(water, bank, [5, 6], 'surf', level, color(WATER.surf));
   const wall = color(WATER.shore).multiplyScalar(0.86);
-  for (const bank of banks) band(water, bank, [0, BANK_RUN], SEA.run, [0, WATER_Y], wall);
+  for (const bank of banks)
+    band(water, bank, [0, BANK_RUN], 'run', [0, WATER_Y], wall, color(cliffDark));
   const flat = { vertexColors: true, depthWrite: false };
   const mark = new THREE.MeshBasicMaterial({
     colorWrite: false,

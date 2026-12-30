@@ -23,6 +23,11 @@ const BESIDE = [16, 60, 0.2];
 const OPEN = 0.045;
 /** How far to each side a slope is measured, metres. */
 const LIE = 60;
+/** Woods this deep have all their trees; they thin out from here to their edge, and to as far outside it. */
+export const THICK = 0.045;
+/** Valley floors are greener than what stands this far off, as deep as from the first to the second below
+ * it and no steeper than from the third to the fourth. All but the last two in metres. */
+const VALLEY = { away: 230, deep: [1.5, 16], flat: [0.05, 0.14] };
 
 export class Land {
   readonly extent: [number, number, number, number];
@@ -54,8 +59,13 @@ export class Land {
 
   /** Metres from the nearest shore; negative in the water. */
   waterDistance(x: number, y: number): number {
-    return this.river ? this.river.distance(x, y) : Infinity;
+    if (!this.river) return Infinity;
+    // What is laid at a point asks this several times over, and far out it takes a while.
+    const last = this.lastShore;
+    if (x !== last[0] || y !== last[1]) this.lastShore = [x, y, this.river.distance(x, y)];
+    return this.lastShore[2];
   }
+  private lastShore: [number, number, number] = [Number.NaN, 0, 0];
 
   /** Metres outside the countryside, or as a negative number how far inside it. */
   outside(x: number, y: number): number {
@@ -71,11 +81,16 @@ export class Land {
   }
 
   woods(x: number, y: number): boolean {
-    if (this.waterDistance(x, y) <= 14 || this.streams.distance(x, y) < 2) return false;
+    return this.depth(x, y) > 0;
+  }
+
+  /** How far into a wood this is, as a share of the noise that places them; outside one, negative. */
+  depth(x: number, y: number): number {
+    if (this.waterDistance(x, y) <= 14 || this.streams.distance(x, y) < 2) return -1;
     const more = fbm(x / 330 + 11, y / 330 + 4, 9) - this.biome.woodsThreshold;
     // No lie of the land makes up for more than this.
-    if (more < -SLOPES[2] - BESIDE[2]) return this.hidesRoad(x, y);
-    return more + this.shelter(x, y) > 0 || this.hidesRoad(x, y);
+    const depth = more < -SLOPES[2] - BESIDE[2] ? more : more + this.shelter(x, y);
+    return depth <= 0 && this.hidesRoad(x, y) ? THICK : depth;
   }
 
   /** How much more woods like it here than on open ground, for the slope and the streams nearby. */
@@ -100,8 +115,23 @@ export class Land {
     return out;
   }
 
-  /** Whether the road from outside is lost from sight here: it ends in woods of its own (ADR 0104). */
+  /** How much of a green valley floor this is, 0 to 1. */
+  valley(x: number, y: number): number {
+    if (!hilly()) return 0;
+    const { away, deep, flat } = VALLEY;
+    const [e, w] = [liftAt(x + away, y), liftAt(x - away, y)];
+    const [n, s] = [liftAt(x, y + away), liftAt(x, y - away)];
+    const below = (e + w + n + s) / 4 - liftAt(x, y);
+    if (below <= deep[0]) return 0;
+    const slope =
+      Math.hypot(liftAt(x + 24, y) - liftAt(x - 24, y), liftAt(x, y + 24) - liftAt(x, y - 24)) / 48;
+    return ramp(below, deep[0], deep[1]) * (1 - ramp(slope, flat[0], flat[1]));
+  }
+
+  /** Whether the road from outside is lost from sight here: it ends in woods of its own (ADR 0104). In a
+   * desert rocks hide it instead (`crags.ts`). */
   private hidesRoad(x: number, y: number): boolean {
+    if (this.biome.desert) return false;
     const { ends } = this;
     for (let i = 0; i < ends.length; i += 1 + 2 * ends[i]) {
       const last = i + 2 * ends[i] - 1;

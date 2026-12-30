@@ -6,17 +6,20 @@ import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import type { Region } from '../building-kit/parts.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
+import { WATER } from '../palette.ts';
+import type { FromWorker } from '../protocol.ts';
 import { type BeyondLand, type Climate, TEMPERATE } from '../protocol-land.ts';
 import { hilly, setRelief } from '../relief.ts';
 import type { SceneDetail } from '../scene-detail.ts';
 import { biomeOf, regionOf } from './biome.ts';
 import { setCactusGardens } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
+import { Crags } from './crags.ts';
 import { samples } from './fields.ts';
 import { hills } from './hills.ts';
 import { Land } from './land.ts';
 import { River } from './river.ts';
-import { riverMeshes } from './river-bed.ts';
+import { riverMeshes, WATER_Y } from './river-bed.ts';
 import { Streams } from './streams.ts';
 import { fieldsGeometry, groundGeometry, groundMaterial } from './terrain.ts';
 import {
@@ -36,6 +39,8 @@ const GROUND_CELL = 40;
 /** The countryside reaches this much of the map's size past it. */
 export const COUNTRYSIDE = 0.2;
 
+type LandMessage = Extract<FromWorker, { type: 'land' }>;
+
 export class Scenery {
   readonly group = new THREE.Group();
   private readonly clearance: Clearance;
@@ -47,6 +52,8 @@ export class Scenery {
   private wild: Float64Array = new Float64Array();
   private streams = new Streams();
   private brooks?: THREE.Mesh;
+  private crags?: Crags;
+  private rocks?: THREE.Mesh;
   private fields?: THREE.Mesh;
   private trees?: Forest;
   private drawnRevision = -1;
@@ -68,6 +75,12 @@ export class Scenery {
     this.rebuild(extent, reach);
   }
 
+  /** The sim's `land` message. */
+  receive(land: LandMessage): River | null {
+    const { river, edges, heights, climate, beyond, tails, streams, rocky } = land;
+    return this.setLand(river, edges, heights, climate, beyond, tails, streams, rocky);
+  }
+
   /** The sim's rivers and heights, as in the `land` message; all empty for a flat map. Call
    * before `setExtent`. */
   setLand(
@@ -78,8 +91,9 @@ export class Scenery {
     beyond?: BeyondLand,
     tails: Float32Array = new Float32Array(),
     streams: Float32Array = new Float32Array(),
+    rocky: Uint8Array = new Uint8Array(),
   ): River | null {
-    const river = rings.length ? new River(rings, edges, beyond?.water) : null;
+    const river = rings.length ? new River(rings, edges, beyond?.water, rocky) : null;
     this.river = river;
     this.climate = climate;
     this.tails = tails;
@@ -107,6 +121,7 @@ export class Scenery {
     const biome = biomeOf(this.climate);
     const land = new Land(extent, this.river, biome, this.tails, this.streams);
     this.land = land;
+    if (land.river?.seasBeyond().length) this.group.add(seaFloor(extent, reach));
     const outer = hills(land, reach, -11);
     outer.userData = LEVEL;
     this.group.add(outer);
@@ -116,7 +131,7 @@ export class Scenery {
     const ground = groundMaterial(hilly() ? biome : null);
     if (hilly()) lift(ground, true);
     this.group.add(flat(groundGeometry(land, hilly() ? 28 : GROUND_CELL), ground, -10));
-    if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly()));
+    if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly(), biome.ground));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
       if (!(object instanceof THREE.Mesh)) return;
@@ -131,6 +146,12 @@ export class Scenery {
     // Over the fields' tracks, and ending at the river's shore, which is drawn before.
     this.brooks = flat(new THREE.BufferGeometry(), material, -7.9);
     this.group.add(this.fields, this.brooks);
+    this.crags = new Crags(land, this.tails);
+    const stone = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+    this.rocks = new THREE.Mesh(new THREE.BufferGeometry(), stone);
+    this.rocks.castShadow = this.rocks.receiveShadow = true;
+    this.rocks.userData = LEVEL;
+    this.group.add(this.rocks);
     this.wild = wildTrees(land);
     this.trees = forest ?? new Forest(biome);
     this.group.add(this.trees.group);
@@ -177,6 +198,13 @@ export class Scenery {
     this.fields.geometry.dispose();
     this.fields.geometry = fieldsGeometry(fields, this.land.biome);
     dropArraysOnUpload(this.fields.geometry);
+    const rocks = this.crags?.geometry((x, y, margin) => !c.blocked(x, y, margin));
+    if (rocks && this.rocks) {
+      this.rocks.geometry.dispose();
+      this.rocks.geometry = rocks;
+      this.rocks.visible = rocks.getAttribute('position').count > 0;
+      dropArraysOnUpload(rocks);
+    }
     const { land, river } = this;
     this.brooks.geometry.dispose();
     this.brooks.geometry = land.streams.geometry(
@@ -206,5 +234,26 @@ function flat(geometry: THREE.BufferGeometry, material: THREE.Material, order: n
   mesh.receiveShadow = true;
   mesh.renderOrder = order;
   mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** The sea's colour under all else: between triangles of land and water a pixel here and there is left
+ * open, and the sky or the far side of the sea's bed would show through as white specks. */
+function seaFloor([x0, y0, x1, y1]: [number, number, number, number], reach: number): THREE.Mesh {
+  const geometry = new THREE.PlaneGeometry(x1 - x0 + 2 * reach, y1 - y0 + 2 * reach);
+  geometry.rotateX(-Math.PI / 2);
+  geometry.translate((x0 + x1) / 2, 0, (y0 + y1) / 2);
+  geometry.computeBoundingSphere();
+  const material = new THREE.MeshLambertMaterial({
+    color: WATER.deep,
+    side: THREE.DoubleSide,
+    // It hides the bed, but land level with it far off comes first.
+    polygonOffset: true,
+    polygonOffsetFactor: 2,
+    polygonOffsetUnits: 32,
+  });
+  const mesh = flat(geometry, material, -12);
+  mesh.position.y = WATER_Y;
+  mesh.userData = LEVEL;
   return mesh;
 }

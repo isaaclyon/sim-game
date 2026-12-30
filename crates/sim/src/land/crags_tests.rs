@@ -176,3 +176,31 @@ fn lakes_never_break_into_the_sea() {
     }
     assert!(lakes_seen > 150, "{lakes_seen} of 160 maps have lakes");
 }
+
+/// Points are rock and coves sand (ADR 0107), with room for beaches on every coast; other banks have none.
+#[test]
+fn coasts_have_rock_on_their_points_and_sand_for_beaches() {
+    for seed in 0..20 {
+        for kind in COASTS {
+            let land = Land::new(kind, seed, MAP);
+            let (mut rock, mut sand) = (0.0, 0.0);
+            for (ring, rocky) in land.rings.iter().zip(land.rocky()) {
+                assert_eq!(ring.len(), rocky.len());
+                for (k, &p) in ring.iter().enumerate() {
+                    let q = ring[(k + 1) % ring.len()];
+                    let edge = p.0 == q.0 && (p.0 <= land.x0 || p.0 >= MAP[2])
+                        || p.1 == q.1 && (p.1 <= land.y0 || p.1 >= MAP[3]);
+                    match rocky[k] {
+                        0..60 if !edge => sand += dist(p, q),
+                        128.. => rock += dist(p, q),
+                        _ => {}
+                    }
+                }
+            }
+            assert!(rock > 400.0, "{kind:?} {seed}: {rock} m of rock");
+            assert!(sand > rock * 1.5, "{kind:?} {seed}: {sand} m, {rock} m");
+        }
+        let land = Land::new(MapKind::WideRiver, seed, MAP);
+        assert!(land.rocky().iter().flatten().all(|&r| r == 0));
+    }
+}

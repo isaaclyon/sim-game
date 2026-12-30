@@ -24,6 +24,8 @@ export interface Water {
 export class River {
   /** The sim's outline: closed rings, the river on their left. */
   readonly rings: Pt[][] = [];
+  /** Points of `rings`, which banks are made of, by how much of the shore there is rock. */
+  private readonly rocky = new WeakMap<Pt, number>();
   /** `[x0, y0, x1, y1]` where rivers leave the map. */
   private readonly edges: readonly number[];
   private readonly banks: Bank[] = [];
@@ -31,11 +33,13 @@ export class River {
   private readonly index: Banks;
   private readonly squares = SQUARES.map((s) => ({ ...s, corners: new Map<number, number>() }));
 
-  /** `rings` and `edges` as in the `land` message, not empty; `past` as `beyond.water` there. */
+  /** `rings` and `edges` as in the `land` message, not empty; `past` as `beyond.water` there, `rocky` as
+   * there. */
   constructor(
     rings: Float32Array,
     edges: ArrayLike<number>,
     past: Float32Array = new Float32Array(),
+    rocky: Uint8Array = new Uint8Array(),
   ) {
     this.edges = Array.from(edges);
     for (let i = 0; i < rings.length; i += 1 + 2 * rings[i])
@@ -45,6 +49,9 @@ export class River {
           (_, k): Pt => [rings[i + 1 + 2 * k], rings[i + 2 + 2 * k]],
         ),
       );
+    if (rocky.length)
+      for (const [i, p] of this.rings.flat().entries())
+        if (rocky[i]) this.rocky.set(p, rocky[i] / 255);
     for (const ring of this.rings) this.cut(ring);
     this.index = new Banks(this.banks, this.edges);
     this.past = new WaterBeyond(
@@ -79,6 +86,11 @@ export class River {
       }
     }
     this.banks.push(...mine);
+  }
+
+  /** How much of the shore at a point of a bank is rock, 0 = sand to 1 (ADR 0107). */
+  rock(p: Pt): number {
+    return this.rocky.get(p) ?? 0;
   }
 
   private readonly coast = new WeakMap<Bank, number[]>();

@@ -96,6 +96,7 @@ report a small bug than wait for a polished one.
   and `water`, `[half, n, x0, y0, …]` per river that leaves the map (its middle, outwards), then per sea `[-1, n, …]` round it and `[-2, n, …]`
   for each of its two shores. A flat map has it too. In the sim ask `Land::height_anywhere`.
   `land` and `mapPreview` carry `streams`, `[n, x0, y0, half0, …]` per stream from its source down (ADR 0105): for looks only, no rule minds them.
+  `land` carries `rocky`, a byte per point of `river` in its order, 0 = sand to 255 = rock (ADR 0107): not saved, and beaches lie on sand only.
   A save holds what the land is made from (`Source`: kind or settings, and seed) and a checksum, never heights, and makes it again. Any change to
   what `land/` generates therefore refuses every hilly town saved before it: re-bless `tests/land/pinned.txt` (`BLESS_LAND=1`) only on purpose, and say so. Everything is still sent and built flat: `web/src/drape.ts` lifts what is drawn, `liftAt` and `meetLand`
   (`web/src/relief.ts`) are for screen points and rays, and `userData = LEVEL` leaves an object alone. `Site` bit 2048 = a view.

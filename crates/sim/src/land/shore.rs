@@ -10,7 +10,7 @@ const SHORE_REACH_M: f32 = 128.0;
 const SEA_BOOST: f32 = 0.22;
 const SEA_REACH_M: f32 = 224.0;
 /// The sea is this deep, and so no river, this near its shore, metres.
-const OFFSHORE_M: f32 = 60.0;
+pub(super) const OFFSHORE_M: f32 = 60.0;
 /// A boost from here on is worth naming on a home's card.
 pub(crate) const SHORE_NOTABLE: f32 = 0.03;
 /// A pump this near the river draws from it.
@@ -51,15 +51,19 @@ impl Land {
         self.sea_within(lerp(a, b, 0.5), OFFSHORE_M)
     }
 
-    /// The point of the sea's shore nearest `p`, within `reach` metres, and the way inland from
-    /// it, evened out over `half` metres to both sides.
+    /// The point of the sea's sandy shore nearest `p`, within `reach` metres, and the way inland from
+    /// it, evened out over `half` metres to both sides. No beach lies on rock (ADR 0107).
     pub(crate) fn seashore(&self, p: Point, reach: f32, half: f32) -> Option<(Point, Point)> {
         let near = |a: Point, b: Point| lerp(a, b, project(a, b, p));
-        let (_, on) = self
-            .banks()
-            .map(|(a, b)| (dist(p, near(a, b)), near(a, b), a, b))
-            .filter(|&(d, _, a, b)| d <= reach && self.is_seashore(a, b))
-            .map(|(d, on, ..)| (d, on))
+        let pieces = self.rings.iter().enumerate().flat_map(|(r, ring)| {
+            (0..ring.len()).map(move |k| (r, k, ring[k], ring[(k + 1) % ring.len()]))
+        });
+        let (_, on) = pieces
+            .map(|(r, k, a, b)| (dist(p, near(a, b)), near(a, b), (r, k, a, b)))
+            .filter(|&(d, _, (r, k, a, b))| {
+                d <= reach && self.is_seashore(a, b) && self.sandy(r, k)
+            })
+            .map(|(d, on, _)| (d, on))
             .min_by(|a, b| a.0.total_cmp(&b.0))?;
         // Banks run with the water on their left.
         let (x, y) = self

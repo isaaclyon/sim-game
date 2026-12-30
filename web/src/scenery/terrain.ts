@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
-import { hilly, liftAt, RELIEF } from '../relief.ts';
+import { hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import type { Field } from './fields.ts';
+import { groundLook } from './ground-look.ts';
 import type { Land } from './land.ts';
 import { fbm, hash2 } from './noise.ts';
 
@@ -33,14 +34,7 @@ export function groundPlane(a: Pt, b: Pt, c: Pt): [number, number, number] {
 }
 
 const { smoothstep } = THREE.MathUtils;
-const [over, dark] = [new THREE.Color(), new THREE.Color()];
-/** Slopes from which rock begins to show and is all there is, then those where it darkens. */
-const ROCK: [number, number] = [0.22, 0.34];
-const ROCK_DARK: [number, number] = [0.4, 0.56];
-/** Snow lies on slopes this many times as steep before rock shows through. */
-const CLINGS = 2.1;
-/** How much lighter ground is for the slope it faces the upper left with. */
-const SHADE = 1.3;
+const over = new THREE.Color();
 
 /** How deep snow lies at a height, 0 to 1. `far` past the countryside, where mountains stand several
  * times as high, it starts higher. */
@@ -67,12 +61,16 @@ export function weather(color: THREE.Color, biome: Biome, height: number, at: Pt
   return snow;
 }
 
-/** Bares the rock of ground so steep, over what lies on it. */
-export function bare(color: THREE.Color, { ground }: Biome, steep: number, snow = 0) {
-  const slope = steep / (1 + (CLINGS - 1) * snow);
-  if (slope < ROCK[0]) return;
-  over.set(ground.cliff).lerp(dark.set(ground.cliffDark), smoothstep(slope, ...ROCK_DARK));
-  color.lerp(over, smoothstep(slope, ...ROCK));
+/** The ground's own colour at a point, before heights and snow: by the noise that lays it out, and greener
+ * on valley floors. */
+export function soil(land: Land, x: number, y: number, dirt = true): THREE.Color {
+  const { ground } = land.biome;
+  const patch = land.patch(x, y);
+  const color = new THREE.Color(ground[patch === 'dirt' && !dirt ? 'meadow' : patch]);
+  const valley = land.valley(x, y);
+  if (valley > 0)
+    color.lerp(over.set(ground.valley), valley * (patch === 'woodsFloor' ? 0.2 : 0.45));
+  return color;
 }
 
 const middle = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
@@ -97,7 +95,13 @@ function steepCells(cols: number, rows: number, at: (i: number, k: number) => Pt
   return out;
 }
 
-/** Jittered triangles `cell` metres wide, each coloured by the patch under its centre. */
+/** Where triangles meet, and the ground's colour there once it is asked for. */
+interface Corner {
+  at: Pt;
+  soil?: THREE.Color;
+}
+
+/** Jittered triangles `cell` metres wide, each coloured by the patches under its corners. */
 export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   const [x0, y0, x1, y1] = land.extent;
   const [i0, k0] = [Math.floor(x0 / cell), Math.floor(y0 / cell)];
@@ -140,11 +144,25 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 6), 6)
     : null;
   const color = new THREE.Color();
-  const { ground } = land.biome;
+  // A triangle has what its corners have between them: where woods end and meadows begin, that is a
+  // step or two, not one hard edge.
+  const column = (i: number): Corner[] =>
+    Array.from({ length: rows + 1 }, (_, k) => ({ at: vertex(i, k0 + k) }));
+  const soilOf = (p: Corner): THREE.Color => {
+    p.soil ??= soil(land, ...p.at);
+    return p.soil;
+  };
+  const between = (a: Corner, b: Corner): Corner => ({
+    at: middle(a.at, b.at),
+    soil: soilOf(a).clone().lerp(soilOf(b), 0.5),
+  });
   let n = 0;
-  const paint = (attr: THREE.InterleavedBufferAttribute, a: Pt, b: Pt, c: Pt) => {
+  const paint = (attr: THREE.InterleavedBufferAttribute, ...three: Corner[]) => {
+    const [a, b, c] = three.map((p) => p.at);
     const [cx, cy] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
-    color.set(ground[land.patch(cx, cy)]);
+    color.setRGB(0, 0, 0);
+    for (const p of three) color.add(soilOf(p));
+    color.multiplyScalar(1 / 3);
     const plane = planes ? groundPlane(a, b, c) : null;
     if (plane) {
       const height = (liftAt(...a) + liftAt(...b) + liftAt(...c)) / 3;
@@ -155,32 +173,34 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
     color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
     attr.setXYZ(n, color.r, color.g, color.b);
   };
-  const quad = (a: Pt, b: Pt, c: Pt, d: Pt, turned: boolean) => {
+  const quad = (a: Corner, b: Corner, c: Corner, d: Corner, turned: boolean) => {
     // Rotate the template by a corner to take the other diagonal.
     if (turned) {
-      ab.setXYZW(n, ...a, ...b);
-      cd.setXYZW(n, ...c, ...d);
+      ab.setXYZW(n, ...a.at, ...b.at);
+      cd.setXYZW(n, ...c.at, ...d.at);
       paint(first, a, b, c);
       if (c === d) paint(second, a, b, c);
       else paint(second, a, c, d);
     } else {
-      ab.setXYZW(n, ...d, ...a);
-      cd.setXYZW(n, ...b, ...c);
+      ab.setXYZW(n, ...d.at, ...a.at);
+      cd.setXYZW(n, ...b.at, ...c.at);
       paint(first, a, b, d);
       paint(second, b, c, d);
     }
     n++;
   };
-  for (let i = i0; i < i1; i++)
+  let [left, right] = [[] as Corner[], column(i0)];
+  for (let i = i0; i < i1; i++) {
+    [left, right] = [right, column(i + 1)];
     for (let k = k0; k < k1; k++) {
       const parts = pieces[(i - i0) * rows + k - k0];
       if (!parts) continue;
-      const [a, b, c, d] = [vertex(i, k), vertex(i + 1, k), vertex(i + 1, k + 1), vertex(i, k + 1)];
+      const [a, d, b, c] = [left[k - k0], left[k - k0 + 1], right[k - k0], right[k - k0 + 1]];
       const turned = hash2(i, k) < 0.5;
       if (parts === 1) {
         const corners = [a, b, c, d];
         const middles = across(i - i0, k - k0).map(
-          (on, e) => on && middle(corners[e], corners[(e + 1) % 4]),
+          (on, e) => on && between(corners[e], corners[(e + 1) % 4]),
         );
         const from = middles.findIndex(Boolean);
         if (from < 0) {
@@ -197,15 +217,17 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
           quad(round[0], round[e], round[e + 1], round[e + 2] ?? round[e + 1], true);
         continue;
       }
-      const [ab, bc, cd, da] = [middle(a, b), middle(b, c), middle(c, d), middle(d, a)];
-      const m = middle(ab, cd);
+      const [ab, bc, cd, da] = [between(a, b), between(b, c), between(c, d), between(d, a)];
+      const m = between(ab, cd);
       // The diagonal that lies along the cliff keeps its edge from looking like a saw.
-      const along = Math.abs(liftAt(...a) - liftAt(...c)) < Math.abs(liftAt(...b) - liftAt(...d));
+      const along =
+        Math.abs(liftAt(...a.at) - liftAt(...c.at)) < Math.abs(liftAt(...b.at) - liftAt(...d.at));
       quad(a, ab, m, da, along);
       quad(ab, b, bc, m, along);
       quad(m, bc, c, cd, along);
       quad(da, m, cd, d, along);
     }
+  }
   const g = new THREE.InstancedBufferGeometry();
   g.instanceCount = count;
   // Template x selects a corner, y the paint. Wound up as ACB, ADC.
@@ -229,26 +251,17 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
   return g;
 }
 
-/** Rock shows where the land itself is steep, not where a triangle happens to be, and light falls on
- * the land's own slope: triangles would give every cliff a row of teeth. */
-const BARE = `
-  float landWide = max(landBox.z * 0.6, length(fwidth(vLandAt)));
-  vec2 landRise = vec2(
-    landLift(vLandAt + vec2(landWide, 0.0)) - landLift(vLandAt - vec2(landWide, 0.0)),
-    landLift(vLandAt + vec2(0.0, landWide)) - landLift(vLandAt - vec2(0.0, landWide))
-  ) / (2.0 * landWide);
-  float landSteep = length(landRise);
-  float landHeld = landSteep / (1.0 + ${(CLINGS - 1).toFixed(2)} * smoothstep(snowLine, snowLine + 40.0, landLift(vLandAt)));
-  diffuseColor.rgb = mix(
-    diffuseColor.rgb,
-    mix(rock, rockDark, smoothstep(${ROCK_DARK.join(', ')}, landHeld)),
-    smoothstep(${ROCK.join(', ')}, landHeld)
-  );
-  // Slopes this gentle hardly change how light falls on them, and from above that is all there is to see.
-  diffuseColor.rgb *= 1.0 + clamp(dot(landRise, vec2(1.0, -1.0)) * ${SHADE.toFixed(1)}, -0.2, 0.13);`;
-const SLOPED = `
-  normal = normalize((viewMatrix * vec4(
-    -landRise.x * ${RELIEF.toFixed(1)}, 1.0, landRise.y * ${RELIEF.toFixed(1)}, 0.0)).xyz);`;
+/** Rock shows where the land itself is steep, not where a triangle happens to be: triangles would give
+ * every cliff a row of teeth. */
+const SLOPES = `
+  float landPixel = length(fwidth(vLandAt));
+  float landWide = max(landBox.z * 0.6, landPixel);
+  vec2 landAt = vLandAt;
+  vec2 landFacet = vLandFacet;
+  float landE = landLift(landAt + vec2(landWide, 0.0)), landW = landLift(landAt - vec2(landWide, 0.0));
+  float landN = landLift(landAt + vec2(0.0, landWide)), landS = landLift(landAt - vec2(0.0, landWide));
+  vec2 landRise = vec2(landE - landW, landN - landS) / (2.0 * landWide);
+  float landHigh = (landE + landW + landN + landS) / 4.0;`;
 
 /** Expands the shared ground template before Lambert lighting and shadow lookup. With the `hills` of
  * a biome it hides what is behind it, as flat ground never does, and has `landPlane` for `lift`. */
@@ -259,21 +272,10 @@ export function groundMaterial(hills: Biome | null = null) {
   });
   material.customProgramCacheKey = () => `ground-${hills !== null}`;
   material.onBeforeCompile = (shader) => {
-    if (hills) {
-      shader.uniforms.rock = { value: new THREE.Color(hills.ground.cliff) };
-      shader.uniforms.rockDark = { value: new THREE.Color(hills.ground.cliffDark) };
-      shader.uniforms.snowLine = { value: hills.snowLine ?? 1e6 };
-      shader.fragmentShader =
-        `uniform vec3 rock, rockDark;\nuniform float snowLine;\n${shader.fragmentShader}`
-          .replace('#include <color_fragment>', `#include <color_fragment>\n${BARE}`)
-          .replace(
-            '#include <normal_fragment_begin>',
-            `#include <normal_fragment_begin>\n${SLOPED}`,
-          );
-    }
+    if (hills) groundLook(shader, hills, SLOPES, 'flat varying vec2 vLandFacet;');
     shader.vertexShader = `attribute vec4 ab, cd;
       attribute vec3 second;
-      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;' : ''}
+      ${hills ? 'attribute vec3 plane, secondPlane;\nvec3 landPlane;\nflat varying vec2 vLandFacet;' : ''}
       ${shader.vertexShader}`.replace(
       '#include <begin_vertex>',
       `vec2 point = position.x < 1.5
@@ -281,7 +283,7 @@ export function groundMaterial(hills: Biome | null = null) {
         : (position.x < 2.5 ? cd.xy : cd.zw);
       vec3 transformed = vec3(point.x, 0.0, point.y);
       if (position.y > 0.5) vColor.rgb = second;
-      ${hills ? 'landPlane = position.y > 0.5 ? secondPlane : plane;' : ''}`,
+      ${hills ? 'landPlane = position.y > 0.5 ? secondPlane : plane;\nvLandFacet = landPlane.xy;' : ''}`,
     );
   };
   return material;
