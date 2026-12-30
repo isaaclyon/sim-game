@@ -173,7 +173,7 @@ test('a town that cannot be opened says why in full and leads to a new one', asy
   assert.equal(t.elements['menu-new'].hidden, false);
   assert.equal(t.elements['new-town-trouble'].hidden, false);
   assert.equal(
-    t.elements['new-town-trouble'].textContent,
+    t.elements['new-town-reason'].textContent,
     `${why} Starting a new town replaces it.`,
   );
   assert.equal(t.elements['new-town-start'].disabled, false);

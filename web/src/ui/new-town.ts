@@ -1,10 +1,9 @@
 // Starting a new town (ADR 0074, 0080, 0102): live preview, quick presets, dynamic sliders
 // and Randomize. The sim builds every map; this only asks and draws what it answers.
-import { type FromWorker, MapKind, type MapSettings, type ToWorker } from '../protocol';
+import { MapKind, type MapSettings, type ToWorker } from '../protocol';
+import type { MapPreview, PreviewMap } from '../protocol-land';
 import { h, press } from './dom';
 import { type MapPreset, mapPicture, PRESETS } from './map-kinds';
-
-type Preview = Extract<FromWorker, { type: 'mapPreview' }>;
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
@@ -53,6 +52,8 @@ export class NewTown {
   private seed = randomSeed();
   private rev = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  /** Makes the maps to look at, while the page is open. */
+  private maker: Worker | null = null;
   private busy = false;
   private waiting = false;
 
@@ -128,7 +129,20 @@ export class NewTown {
 
   /** Draws the map in hand, once its page of the menu is open. */
   open() {
+    if (!this.maker) {
+      const url = new URL('../map-preview.worker.ts', import.meta.url);
+      this.maker = new Worker(url, { type: 'module' });
+      this.maker.onmessage = (e: MessageEvent<MapPreview>) => this.receive(e.data);
+    }
     this.requestPreview();
+  }
+
+  /** Ends whatever map is being made. */
+  close() {
+    this.maker?.terminate();
+    this.maker = null;
+    clearTimeout(this.timer);
+    this.busy = this.waiting = false;
   }
 
   private applyPreset(preset: MapPreset) {
@@ -199,7 +213,7 @@ export class NewTown {
     this.busy = true;
     this.waiting = false;
     const { seed, rev } = this;
-    this.send(
+    const ask: PreviewMap =
       this.classic !== null
         ? { type: 'previewMap', map: this.classic, seed, rev, rough }
         : {
@@ -209,11 +223,11 @@ export class NewTown {
             settings: { ...this.settings },
             rev,
             rough,
-          },
-    );
+          };
+    this.maker?.postMessage(ask);
   }
 
-  receive({ rev, rough, river, bounds: [x0, y0, x1, y1], heights, climate }: Preview) {
+  private receive({ rev, rough, river, bounds: [x0, y0, x1, y1], heights, climate }: MapPreview) {
     this.busy = false;
     const moved = rev !== this.rev;
     if (moved && this.classic === MapKind.Flat) return;

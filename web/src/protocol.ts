@@ -315,6 +315,8 @@ export interface CityStatus {
   dirty: boolean;
   savedAt: number | null;
   error: string | null;
+  /** `exportCity` gives the file of the saved town, which this version cannot open. */
+  refusedFile: boolean;
 }
 
 export type FromWorker =

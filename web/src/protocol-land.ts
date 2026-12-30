@@ -79,20 +79,35 @@ export interface BeyondLand {
 }
 export const BEYOND_STRIDE = 5;
 
-export type LandCommand =
-  /** The UI must confirm before requesting a fresh city and replacing the save. It starts
-   * on a map of this kind (or dynamic `settings`), with the land `seed` makes. */
-  | { type: 'newCity'; map: MapKind; seed: number; settings?: MapSettings }
-  /** Asks what `seed` would make of a kind of map or `settings`. Answered with `mapPreview`.
-   * A `rough` answer comes several times sooner and misses the smaller valleys. */
-  | {
-      type: 'previewMap';
-      map: MapKind;
-      seed: number;
-      settings?: MapSettings;
-      rev?: number;
-      rough?: boolean;
-    };
+/** The UI must confirm before requesting a fresh city and replacing the save. It starts on a map of
+ * this kind (or dynamic `settings`), with the land `seed` makes. */
+export type LandCommand = {
+  type: 'newCity';
+  map: MapKind;
+  seed: number;
+  settings?: MapSettings;
+};
+
+/** Asks `map-preview.worker.ts`, not the town's, what `seed` would make of a kind of map or
+ * `settings`. A `rough` answer comes several times sooner and misses the smaller valleys. */
+export interface PreviewMap {
+  type: 'previewMap';
+  map: MapKind;
+  seed: number;
+  settings?: MapSettings;
+  rev?: number;
+  rough?: boolean;
+}
+
+/** Its answer: `river`, `heights` and `climate` as in `land`; `bounds` is `[minX, minY, maxX, maxY]`
+ * of the map. */
+export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
+  type: 'mapPreview';
+  river: Float32Array;
+  heights: Int16Array;
+  bounds: [number, number, number, number];
+  climate: Climate;
+}
 
 export type LandMessage =
   /** The city's rivers, once after every `cityReset` and before its roads: `[n, x0, y0, …]` per
@@ -100,23 +115,11 @@ export type LandMessage =
    * maxX, maxY]`, where they leave the map. Both empty on a flat map. `heights` is each grid point's
    * height in centimetres, row by row over `edges`, empty without hills. `climate` is its biome.
    * `beyond` is the land past the map. */
-  | {
-      type: 'land';
-      river: Float32Array;
-      edges: Float32Array;
-      heights: Int16Array;
-      climate: Climate;
-      beyond: BeyondLand;
-    }
-  /** `river`, `heights` and `climate` as in `land`; `bounds` is `[minX, minY, maxX, maxY]` of the map. */
-  | {
-      type: 'mapPreview';
-      map: MapKind;
-      seed: number;
-      rev?: number;
-      rough?: boolean;
-      river: Float32Array;
-      heights: Int16Array;
-      bounds: [number, number, number, number];
-      climate: Climate;
-    };
+  {
+    type: 'land';
+    river: Float32Array;
+    edges: Float32Array;
+    heights: Int16Array;
+    climate: Climate;
+    beyond: BeyondLand;
+  };

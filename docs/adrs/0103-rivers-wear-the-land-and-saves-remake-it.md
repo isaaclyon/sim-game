@@ -27,8 +27,10 @@ the owner chose worn land, inside and outside, and accepted that older towns no 
 - **Water first, land once.** Courses and coasts are drawn, checked and tried again on level land as before; only the
   accepted one is raised. This keeps a map under about a second.
 - **A rough picture is the first three grids** of the same run, so New Town can show it while sliders move and the full one resembles it.
+  A worker of its own makes them, so the town in play does not stop.
 - **A save holds the `Source`** (kind or settings, and seed) and a checksum of the heights. Loading makes the land
-  again, inside and out, and refuses the town if the checksum differs. The save version is 36 and all others are refused, in
+  again, inside and out, and refuses the town if the checksum differs. Maps over 10 km a side and settings past 100 are refused
+  before any land is made, or a short link could ask for hours of work. The save version is 36 and all others are refused, in
   words the player sees in full, on a page where a new town can be started.
 - **One result on every machine.** Only adds, multiplies, divides and square roots, and dice from the seed. `tests/land/pinned.txt`
   holds hashes that the native and the WASM build both have to make.

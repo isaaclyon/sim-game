@@ -17,6 +17,8 @@ export class CitySession {
   private savedRevision = 0;
   private savedAt: number | null = null;
   private error: string | null = null;
+  /** The saved town as stored, if it could not be opened: only its file is left of it. */
+  private refused: Uint8Array | null = null;
   private operations = 0;
   private queue = Promise.resolve();
   private readonly post: (status: CityStatus) => void;
@@ -41,6 +43,7 @@ export class CitySession {
       dirty: this.revision !== this.savedRevision,
       savedAt: this.savedAt,
       error: this.error,
+      refusedFile: !!this.refused,
     });
   }
 
@@ -69,7 +72,9 @@ export class CitySession {
     if (options.test) this.storage.useTestCity?.();
     const loading = this.run(async () => {
       const record = await this.storage.read();
+      this.refused = record?.bytes ?? null;
       const sim = record ? Sim.load(record.bytes) : this.create(options);
+      this.refused = null;
       this.sim = sim;
       this.revision = record ? 0 : 1;
       this.savedRevision = 0;
@@ -121,8 +126,9 @@ export class CitySession {
     return this.run(() => this.persist(sim), 'Could not save your city. Try Save now again');
   }
 
-  /** The current city's save bytes, for sharing. Changes nothing. */
+  /** The current city's save bytes, for sharing, or those of one that did not open. Changes nothing. */
   bytes(): Uint8Array {
+    if (this.refused) return this.refused.slice();
     if (!this.ready || !this.sim) throw new Error('The city is still opening. Try again.');
     return this.sim.save();
   }
@@ -157,6 +163,7 @@ export class CitySession {
   private replace(next: Sim, speed: number) {
     this.sim?.free();
     this.sim = next;
+    this.refused = null;
     this.revision = 1;
     this.savedRevision = 0;
     this.savedAt = null;

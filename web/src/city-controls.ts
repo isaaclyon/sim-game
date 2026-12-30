@@ -61,6 +61,7 @@ export class CityControls {
       if (!this.save.disabled) send({ type: 'saveCity' });
     };
     downloadCity.onclick = () => this.export('download');
+    byId('download-old').onclick = () => this.export('download');
     copyLink.onclick = () => this.export('link');
     openFile.onclick = () => fileInput.click();
     fileInput.onchange = async () => {

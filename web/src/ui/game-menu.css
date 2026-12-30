@@ -167,6 +167,15 @@
   margin-bottom: 14px;
   font-weight: 700;
 }
+.trouble span {
+  display: block;
+}
+.game-menu .trouble button {
+  margin: 8px 0 4px;
+}
+.trouble button[hidden] {
+  display: none;
+}
 
 /* A new town: the map beside the presets, and what can be changed about it below. */
 .menu-page.new-town:not([hidden]) {

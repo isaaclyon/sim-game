@@ -80,7 +80,8 @@ report a small bug than wait for a polished one.
   `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `map` and `seed`, map
   0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend, 6 = hills, 7 = coast,
   8 = bay, 9 = hilly coast, 10 = peninsula (`MapKind`, ADR 0080, 0100, 0101);
-  `previewMap` answers `mapPreview` with the river they make; `rough` asks for a coarse picture in about half the time, while sliders move. In code, "water" is the supply of ADR 0052; say river, shore, land.
+  `previewMap` answers `mapPreview` with the river they make; `rough` asks for a coarse picture in about half the time, while sliders move. It goes to a worker of its own
+  (`web/src/map-preview.worker.ts`), open only with the New town page, so the town in play does not wait. In code, "water" is the supply of ADR 0052; say river, shore, land.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;

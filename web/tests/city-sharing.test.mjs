@@ -96,7 +96,11 @@ test('a shared city can replace an unreadable save only through an explicit open
 });
 
 test('exporting before a city is ready reports an error instead of bytes', async () => {
-  const t = await worker(12, 3, memory({ bytes: new Uint8Array([9]), savedAt: 1 }));
+  const store = memory(null);
+  store.read = async () => {
+    throw new Error('unreadable');
+  };
+  const t = await worker(12, 3, store);
   t.ready();
   await t.init;
   await t.send({ type: 'exportCity' });

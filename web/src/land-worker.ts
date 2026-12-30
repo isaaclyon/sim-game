@@ -1,6 +1,6 @@
 // Sends the river once per city, and the roads and their bridges when they change (ADR 0074).
 // Worker side: only passes on the WASM answers.
-import { MapSketch, type Sim } from './pkg/sim_wasm';
+import type { Sim } from './pkg/sim_wasm';
 import {
   type BridgeDraft,
   type Climate,
@@ -8,14 +8,10 @@ import {
   type LandRefusal,
   type MapSettings,
   TEMPERATE,
-  type ToWorker,
 } from './protocol';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
-type PreviewMap = Extract<ToWorker, { type: 'previewMap' }>;
 type Bounds = [number, number, number, number];
-/** The game's maps, in blocks each way. */
-const MAP = 60;
 
 export const encodeSettings = (s: MapSettings) =>
   new Uint8Array([
@@ -29,7 +25,7 @@ export const encodeSettings = (s: MapSettings) =>
     s.lushness,
   ]);
 
-const decodeClimate = (c: Uint8Array): Climate =>
+export const decodeClimate = (c: Uint8Array): Climate =>
   c.length >= 3 ? { warmth: c[0], lushness: c[1], forest: c[2] } : TEMPERATE;
 
 export class LandSender {
@@ -75,20 +71,6 @@ export class LandSender {
       mouths.buffer,
       bays.buffer,
       bridges.buffer,
-    ]);
-  }
-
-  preview({ map, seed, settings, rev, rough = false }: PreviewMap) {
-    const sketch = settings
-      ? MapSketch.of_custom(encodeSettings(settings), seed, MAP, MAP, rough)
-      : MapSketch.of_map(map, seed, MAP, MAP, rough);
-    const [river, heights] = [sketch.river_outline(), sketch.heights()];
-    const bounds = [...sketch.bounds()] as Bounds;
-    const climate = decodeClimate(sketch.climate());
-    sketch.free();
-    this.post({ type: 'mapPreview', map, seed, rev, rough, river, bounds, heights, climate }, [
-      river.buffer,
-      heights.buffer,
     ]);
   }
 }
