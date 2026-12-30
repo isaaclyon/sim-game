@@ -195,7 +195,7 @@ impl Recipe {
             drops: (200_000.0 * crag) as u32,
             tops: [1.0, 0.6, crag, 0.7 * crag].map(|t| t * of(1.9, 1.6, 0.6)),
             foot: of(1900.0, 1500.0, 1300.0),
-            skyline: [1.0, 0.8, 0.65].map(|t| t * of(700.0, 700.0, 400.0) / peak),
+            skyline: [1.0, 0.8, 0.65].map(|t| t * of(3000.0, 2600.0, 1800.0) / peak),
             beyond: of(1000.0, 700.0, 700.0) / peak,
             spring: 1.3e6 * 0.36 / (lush * lush).max(0.0036),
             level,

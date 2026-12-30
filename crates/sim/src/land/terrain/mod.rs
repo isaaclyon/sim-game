@@ -181,7 +181,7 @@ impl Worn {
 /// still runs where it did. `past` the map mountains may stand higher.
 fn squash(h: f32, past: f32) -> f32 {
     let free = 190.0;
-    let room = f32::from(SUMMIT) / 100.0 - free + past * 0.06;
+    let room = f32::from(SUMMIT) / 100.0 - free + past * 0.25;
     let over = (h - free).max(0.0);
     h.min(free) + room * over / (room + over)
 }

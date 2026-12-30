@@ -23,7 +23,7 @@ const TRIES: u64 = 70;
 const NEAR: f32 = 1900.0;
 const RIM: f32 = 500.0;
 /// How far past the edge those on the skyline stand, metres.
-const FAR: (f32, f32) = (1900.0, 5200.0);
+const FAR: (f32, f32) = (1700.0, 3600.0);
 /// Water this near leaves no room for one, on the map and past it, metres.
 const SHORE: (f32, f32) = (750.0, 1500.0);
 
