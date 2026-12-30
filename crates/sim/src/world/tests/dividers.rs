@@ -142,7 +142,7 @@ fn cars_pick_their_group_before_a_bend() {
     for road in 0..3 {
         set_near_middle(&mut w, road, class);
     }
-    assert!(w.roads.is_parted(0) && !w.dividers_new());
+    assert!(w.roads.is_parted(0));
     let mut cars = Vec::new();
     for to in [6, 8, 10] {
         for _ in 0..30 {

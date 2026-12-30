@@ -174,15 +174,13 @@ export type DesignMessage =
   /** Presets to start from, packed like `designs`, by `RoadClass`; empty for one without.
    * `widths` is `[narrowest, usual, widest]` decimetres per `StripKind`. `sections` has every
    * preset's, as in `designs` but without strips. `ready` has more to start from, by name, packed
-   * together (ADR 0091). `dividersNew`: this city was saved when dividers were only looks, and has
-   * roads where they now part lanes (ADR 0092). */
+   * together (ADR 0091). */
   | {
       type: 'presetDesigns';
       layouts: Uint8Array[];
       widths: Uint8Array;
       sections: Int16Array;
       ready: { layouts: Uint8Array; names: string[] };
-      dividersNew: boolean;
     }
   /** `roads` would change for `cost` dollars, all or none. `reclass` is `[n, x0, y0, …]` per road that
    * would, `kept` `[code, x, y]` per road that cannot and stays: a refusal code as in `clearance`

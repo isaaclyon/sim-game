@@ -1,6 +1,6 @@
 # 0102. Dynamic maps with cliffs, lakes and biomes
 
-- Status: Accepted
+- Status: Accepted; relief, cliffs, saves and the land past the map superseded by [0103](0103-rivers-wear-the-land-and-saves-remake-it.md)
 - Date: 2026-12-29
 - Extends: [0074](0074-the-land-is-a-height-field-with-a-river.md),
   [0080](0080-kinds-of-map.md), [0100](0100-hills-are-the-same-land-raised.md),

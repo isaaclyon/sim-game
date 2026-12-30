@@ -65,7 +65,7 @@ export interface MapSettings {
   lushness: number;
 }
 
-/** The land past the map (ADR 0103), which the sim makes with the map. Empty for a flat one. */
+/** The land past the map (ADR 0103), which the sim makes with the map, a level one too. */
 export interface BeyondLand {
   /** `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first, each holding the
    * next. The finest that holds a point has its height. */

@@ -90,12 +90,6 @@ impl World {
         self.designs.layouts.iter().zip(&self.designs.labels)
     }
 
-    /// Whether this city was saved when dividers were only looks, and has roads where they now
-    /// part lanes that go the same way (ADR 0092).
-    pub fn dividers_new(&self) -> bool {
-        self.dividers_new
-    }
-
     pub fn designs_version(&self) -> u32 {
         self.designs.version
     }

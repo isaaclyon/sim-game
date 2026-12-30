@@ -1,5 +1,8 @@
 # More realistic terrain, inside and outside the map
 
+**Built since, as [ADR 0103](../adrs/0103-rivers-wear-the-land-and-saves-remake-it.md) has it.** This is the note the
+owner decided from: the prototype it names is gone, and its numbers and faults are the prototype's.
+
 An exploration for the owner to decide from. The game still makes the maps it made before. The
 prototype is `crates/sim/src/land/prototype/`, drawn and measured by
 `crates/sim/examples/terrain_gallery.rs`. "Measured" means I ran it, "read" means I found it in a

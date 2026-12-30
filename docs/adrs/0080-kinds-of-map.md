@@ -1,6 +1,6 @@
 # 0080. A new town starts on one of six kinds of map, drawn from a seed and checked
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; "Saves do not change" superseded by [0103](0103-rivers-wear-the-land-and-saves-remake-it.md)
 - Date: 2026-12-23
 - Amends: [0074](0074-the-land-is-a-height-field-with-a-river.md)
 - Extends: [0034](0034-command-log-replay-tests.md)
