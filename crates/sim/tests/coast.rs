@@ -255,8 +255,11 @@ fn people_drive_to_a_beach_too_far_to_walk() {
         street(&mut w, ends[0], ends[1]);
     }
     for side in [-160.0, 160.0] {
-        let ends = [1000.0, 1200.0].map(|b| from_shore(at, b, side));
-        street(&mut w, ends[0], ends[1]);
+        // In two pieces: one long one may just miss the end of the street between them.
+        for back in [1000.0, 1100.0] {
+            let ends = [back, back + 100.0].map(|b| from_shore(at, b, side));
+            street(&mut w, ends[0], ends[1]);
+        }
     }
     for (back, side) in [(1050.0, -80.0), (1050.0, 80.0), (1150.0, 80.0)] {
         let (x, y) = from_shore(at, back, side);

@@ -123,6 +123,32 @@ function band(
     );
 }
 
+/** Fans round the points of a rugged shore, so that everywhere within `reach` metres of the sea's
+ * shore has the colour: at sharp capes and coves a wide `band` alone would end in frayed edges. */
+function rounds(
+  mb: MeshBuilder,
+  { bank, sea }: Side,
+  reach: number,
+  y: number,
+  color: THREE.Color,
+) {
+  if (!sea.some((v) => v > 0.5)) return;
+  const by = (i: number) => reach * sea[i];
+  const out = inward(bank, by, sea);
+  let since = Infinity;
+  for (const [i, [px, py]] of bank.entries()) {
+    since += i ? Math.hypot(px - bank[i - 1][0], py - bank[i - 1][1]) : 0;
+    if (sea[i] <= 0.5 || since < by(i) / 5) continue;
+    since = 0;
+    const middle = Math.atan2(out[i][1] - py, out[i][0] - px);
+    const rim = (k: number): [number, number, number] => {
+      const a = middle + (k * Math.PI) / 15;
+      return [px + Math.cos(a) * by(i), y, py + Math.sin(a) * by(i)];
+    };
+    for (let k = -8; k < 8; k++) mb.tri([px, y, py], rim(k), rim(k + 1), color, [0, 1, 0]);
+  }
+}
+
 /** The whole river at height `y`, for `reach` metres past the map. */
 function surface(mb: MeshBuilder, river: River, reach: number, y: number, color: THREE.Color) {
   for (const { outer, islands } of river.waters()) mb.poly(outer, y, color, islands);
@@ -170,9 +196,14 @@ export function riverMeshes(
   const water = new MeshBuilder();
   surface(water, river, reach, WATER_Y, color(WATER.deep));
   const level: [number, number] = [WATER_Y, WATER_Y];
-  for (const bank of banks) band(water, bank, [0, MID], SEA.mid, level, color(WATER.mid));
-  for (const bank of banks)
+  for (const bank of banks) {
+    band(water, bank, [0, MID], SEA.mid, level, color(WATER.mid));
+    rounds(water, bank, SEA.mid[1], WATER_Y, color(WATER.mid));
+  }
+  for (const bank of banks) {
     band(water, bank, [0, SHALLOW], SEA.shallow, level, color(WATER.shallow));
+    rounds(water, bank, SEA.shallow[1], WATER_Y, color(WATER.shallow));
+  }
   for (const bank of banks) band(water, bank, [5, 6], SEA.surf, level, color(WATER.surf));
   const wall = color(WATER.shore).multiplyScalar(0.86);
   for (const bank of banks) band(water, bank, [0, BANK_RUN], SEA.run, [0, WATER_Y], wall);

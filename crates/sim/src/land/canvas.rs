@@ -1,9 +1,11 @@
 //! Drawing rivers and islands into the land's heights (ADR 0080). Only adds, multiplies, divides
 //! and takes square roots, so every machine draws the same.
 
-use super::{BED, EDGE, FALL, LAND_CELL, SEABED};
+use super::courses::Plan;
+use super::{BED, EDGE, FALL, LAND_CELL, SEABED, crags};
 use crate::block::Rect;
 use crate::geometry::{Point, lerp, project};
+use crate::rng::Rng;
 
 /// Distances are kept up to this far from a river's edge, metres; the ground is flat by then.
 const FAR: f32 = 100.0;
@@ -45,25 +47,56 @@ impl Canvas {
     }
 
     pub(super) fn river(&mut self, course: &[Pull]) {
-        let layer = self.layer(course);
+        let layer = self.layer(&smooth(course));
         for (dry, d) in self.dry.iter_mut().zip(layer) {
             *dry = nearer(*dry, d);
         }
     }
 
     pub(super) fn island(&mut self, course: &[Pull]) {
-        let layer = self.layer(course);
+        self.fine_island(&smooth(course));
+    }
+
+    /// An island whose course is a line of short pieces already.
+    fn fine_island(&mut self, line: &[Pull]) {
+        let layer = self.layer(line);
         for (dry, d) in self.dry.iter_mut().zip(layer) {
             *dry = -nearer(-*dry, d);
         }
     }
 
-    /// The sea is everything the coast does not go round: `coast` runs from one side of the map to
+    /// Draws `plan`: the sea and its coast (ADR 0101), then rivers `scale` times as wide, if any,
+    /// then islands. Returns how many pieces of land it should leave. `rng` is left as it was.
+    pub(super) fn draw(&mut self, plan: &Plan, rng: &Rng, loose: f32, scale: Option<f32>) -> usize {
+        let coast = crags::coast(plan, rng, loose, self.half());
+        if let (Some(coast), Some((_, behind))) = (&coast, &plan.sea) {
+            self.sea(&coast.shore, behind);
+        }
+        for course in plan.rivers.iter().filter(|_| scale.is_some()) {
+            let by = scale.unwrap_or(1.0);
+            let scaled: Vec<Pull> = course.iter().map(|&(p, w)| (p, w * by)).collect();
+            self.river(&scaled);
+        }
+        let Some(coast) = coast else {
+            plan.islands.iter().for_each(|c| self.island(c));
+            return plan.pieces;
+        };
+        coast.islands.iter().for_each(|c| self.fine_island(c));
+        plan.pieces + coast.islets
+    }
+
+    /// How far the map reaches from its middle, as courses have it.
+    fn half(&self) -> Point {
+        let (x, y) = (self.middle.0 - self.x0, self.middle.1 - self.y0);
+        if self.turn & 1 == 1 { (y, x) } else { (x, y) }
+    }
+
+    /// The sea is everything the shore does not go round: `shore` runs from one side of the map to
     /// another and `behind` closes it round the land.
-    pub(super) fn sea(&mut self, coast: &[Pull], behind: &[Point]) {
-        let shore = self.layer(coast);
-        let mut ring: Vec<Point> = smooth(coast).into_iter().map(|(p, _)| p).collect();
-        ring.extend(behind);
+    fn sea(&mut self, shore: &[Point], behind: &[Point]) {
+        let ring: Vec<Point> = shore.iter().chain(behind).copied().collect();
+        let line: Vec<Pull> = shore.iter().map(|&p| (p, 0.0)).collect();
+        let shore = self.layer(&line);
         let ring: Vec<Point> = ring.into_iter().map(|p| self.place(p)).collect();
         for j in 0..self.rows {
             let y = self.y0 + j as f32 * LAND_CELL;
@@ -84,6 +117,25 @@ impl Canvas {
         }
     }
 
+    /// Whether any sea is within `reach` metres of a course's point.
+    pub(super) fn sea_within(&self, p: Point, reach: f32) -> bool {
+        let (x, y) = self.place(p);
+        let cell = |v: f32, from: f32, n: u32| {
+            (((v - from) / LAND_CELL).round().max(0.0) as u32).min(n - 1)
+        };
+        let [i0, i1] = [x - reach, x + reach].map(|x| cell(x, self.x0, self.cols));
+        let [j0, j1] = [y - reach, y + reach].map(|y| cell(y, self.y0, self.rows));
+        (j0..=j1).any(|j| {
+            (i0..=i1).any(|i| {
+                let (dx, dy) = (
+                    self.x0 + i as f32 * LAND_CELL - x,
+                    self.y0 + j as f32 * LAND_CELL - y,
+                );
+                self.sea[(j * self.cols + i) as usize] && dx * dx + dy * dy <= reach * reach
+            })
+        })
+    }
+
     pub(super) fn heights(&self) -> Vec<i16> {
         let height = |(d, &sea): (&f32, &bool)| {
             let bed = if sea { SEABED } else { BED };
@@ -102,12 +154,11 @@ impl Canvas {
         (self.middle.0 + x, self.middle.1 + y)
     }
 
-    /// Metres from the edge of a course at each grid point, at most `FAR`.
-    fn layer(&self, course: &[Pull]) -> Vec<f32> {
+    /// Metres from the edge of a course, a line of short pieces, at each grid point, at most `FAR`.
+    fn layer(&self, line: &[Pull]) -> Vec<f32> {
         let mut out = vec![FAR; self.dry.len()];
-        let line: Vec<Pull> = smooth(course)
-            .into_iter()
-            .map(|(p, half)| (self.place(p), half))
+        let line: Vec<Pull> = (line.iter())
+            .map(|&(p, half)| (self.place(p), half))
             .collect();
         let cells = |lo: f32, hi: f32, origin: f32, n: u32| {
             let first = ((lo - origin) / LAND_CELL).ceil().max(0.0) as u32;
@@ -154,7 +205,7 @@ fn nearer(a: f32, b: f32) -> f32 {
 
 /// The course as a line of short pieces: a cubic B-spline, which has no corner or sudden bend and
 /// never leaves the shape its points span. It starts and ends at the first and last point.
-fn smooth(course: &[Pull]) -> Vec<Pull> {
+pub(super) fn smooth(course: &[Pull]) -> Vec<Pull> {
     let (first, last) = (course[0], course[course.len() - 1]);
     let mut pulls = vec![first; 2];
     pulls.extend_from_slice(course);

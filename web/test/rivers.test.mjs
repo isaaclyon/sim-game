@@ -157,3 +157,41 @@ test('a peninsula widens into a mainland past the map', () => {
       }
   }
 });
+
+test('the shallows keep their width round sharp capes and coves', () => {
+  // A cape 240 m long and 100 m wide at its foot, and coves on both sides of it.
+  const at = [0, 300, 600, 800, 950, 1000, 1050, 1200, 1400, 1700, 2000];
+  const far = [500, 500, 620, 700, 640, 400, 640, 700, 620, 500, 500];
+  const line = [];
+  for (let k = 0; k + 1 < at.length; k++)
+    for (let t = 0; t < 1; t += 0.05)
+      line.push([at[k] + (at[k + 1] - at[k]) * t, far[k] + (far[k + 1] - far[k]) * t]);
+  const sea = new River(
+    new Float32Array(flat([[0, 0], [2000, 0], [2000, 500], ...line.reverse()])),
+    EDGES,
+  );
+  const water = riverMeshes(sea, 500, -9)[2].geometry;
+  const [position, color] = [water.getAttribute('position'), water.getAttribute('color')];
+  const index = (i) => (water.index ? water.index.getX(i) : i);
+  const deep = [0, 1, 2].map((k) => color.getComponent(index(0), k));
+  const shaded = (x, y) => {
+    for (let i = 0; i < (water.index ?? position).count; i += 3) {
+      const v = [0, 1, 2].map((k) => index(i + k));
+      if ([0, 1, 2].every((k) => color.getComponent(v[0], k) === deep[k])) continue;
+      const [a, b, c] = v.map((n) => [position.getX(n), position.getZ(n)]);
+      const side = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]);
+      const sides = [side(a, b), side(b, c), side(c, a)];
+      if (sides.every((s) => s >= 0) || sides.every((s) => s <= 0)) return true;
+    }
+    return false;
+  };
+  let seen = 0;
+  for (let x = 603; x < 1400; x += 20)
+    for (let y = 203; y < 700; y += 20) {
+      const d = sea.distance(x, y);
+      if (d > -20 || d < -145) continue;
+      seen++;
+      assert.ok(shaded(x, y), `${x}, ${y} is ${-d} m from the shore`);
+    }
+  assert.ok(seen > 200);
+});
