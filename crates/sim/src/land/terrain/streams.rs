@@ -2,6 +2,7 @@
 //! water runs over the finished land, so each keeps to the bottom of its valley, runs downhill and
 //! ends in other water. They are for looks: nothing in the town minds them.
 
+use super::super::canvas::dist;
 use super::flow::{Flow, Hold};
 use super::frame::{Bent, Frame, noise};
 use crate::geometry::Point;
@@ -11,6 +12,8 @@ use crate::rng::mix;
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Stream {
     pub line: Vec<(Point, f32)>,
+    /// Whether it ends in a river, a lake or the sea.
+    wet: bool,
 }
 
 /// None shorter is worth drawing, metres.
@@ -22,6 +25,13 @@ const DEEP: f32 = 18.0;
 /// Half the width, metres per square root of a square metre drained, and at the least and most.
 const WIDE: f32 = 0.0011;
 const HALF: (f32, f32) = (1.1, 4.5);
+/// One that leaves its grid goes on to a stream of the grid round it if there is one this close, and one
+/// begins where another ends if that is as close as the second, metres.
+const LINK: f32 = 200.0;
+const SAME: f32 = 60.0;
+/// Over how far one that begins, or that sinks into the ground, narrows to nothing, metres.
+const RISES: f32 = 90.0;
+const SINKS: f32 = 260.0;
 
 /// The streams on a grid that water runs over as `flow` has it. One starts where `spring` square metres
 /// drain. `keep` says which points to draw, for the parts another grid has more finely.
@@ -85,7 +95,8 @@ pub(super) fn trace(
                 part.push(line[n]);
             }
             if (n + 1 == line.len() || (!on(n) && !on(n + 1))) && !part.is_empty() {
-                finish(std::mem::take(&mut part), seed, out);
+                let wet = n + 1 == line.len() && dry[way[0]] < 0.0;
+                finish(std::mem::take(&mut part), wet, seed, out);
             }
         }
     }
@@ -112,7 +123,7 @@ fn into_water(f: &Frame, dry: &[f32], k: usize) -> Vec<usize> {
     way
 }
 
-fn finish(line: Vec<(Point, f32)>, seed: u64, out: &mut Vec<Stream>) {
+fn finish(line: Vec<(Point, f32)>, wet: bool, seed: u64, out: &mut Vec<Stream>) {
     if line.len() < 2 {
         return;
     }
@@ -143,5 +154,67 @@ fn finish(line: Vec<(Point, f32)>, seed: u64, out: &mut Vec<Stream>) {
         .filter(|(k, _)| k % 2 == 0 || *k == last)
         .map(|(_, v)| v)
         .collect();
-    out.push(Stream { line });
+    out.push(Stream { line, wet });
+}
+
+/// Sees to the ends of all the streams there are: no two grids have them in quite the same places, so
+/// one may leave a grid where the next has none. It then sinks into the ground instead of stopping short.
+pub(super) fn join(all: &mut [Stream]) {
+    let ends: Vec<_> = all.iter().filter_map(|s| s.line.last().copied()).collect();
+    let found: Vec<_> = (0..all.len())
+        .map(|n| {
+            let (first, last) = (all[n].line.first()?.0, all[n].line.last()?.0);
+            let begun = (ends.iter().enumerate()).any(|(k, e)| k != n && dist(e.0, first) < SAME);
+            Some((begun, nearest(all, n, last)))
+        })
+        .collect();
+    for (stream, found) in all.iter_mut().zip(found) {
+        let Some((begun, (far, to))) = found else {
+            continue;
+        };
+        if !begun {
+            narrow(stream.line.iter_mut(), RISES);
+        }
+        if stream.wet {
+            continue;
+        }
+        if far > LINK {
+            narrow(stream.line.iter_mut().rev(), SINKS);
+        } else if far > 1.0 {
+            let half = stream.line[stream.line.len() - 1].1;
+            stream.line.push((to, half));
+        }
+    }
+}
+
+/// How far `p` is from the nearest stream but the `n`th, and where that is.
+fn nearest(all: &[Stream], n: usize, p: Point) -> (f32, Point) {
+    let mut best = (f32::INFINITY, p);
+    for (_, stream) in all.iter().enumerate().filter(|(k, _)| *k != n) {
+        for pair in stream.line.windows(2) {
+            let (a, b) = (pair[0].0, pair[1].0);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let long = (dx * dx + dy * dy).max(1e-6);
+            let t = (((p.0 - a.0) * dx + (p.1 - a.1) * dy) / long).clamp(0.0, 1.0);
+            let q = (a.0 + dx * t, a.1 + dy * t);
+            let far = dist(p, q);
+            if far < best.0 {
+                best = (far, q);
+            }
+        }
+    }
+    best
+}
+
+fn narrow<'a>(line: impl Iterator<Item = &'a mut (Point, f32)>, over: f32) {
+    let mut run = 0.0;
+    let mut before = None;
+    for (p, half) in line {
+        run += before.map_or(0.0, |b| dist(b, *p));
+        before = Some(*p);
+        if run >= over {
+            break;
+        }
+        *half *= run / over;
+    }
 }

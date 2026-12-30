@@ -1,10 +1,12 @@
 // Where decorative scenery must give way: near roads, on zoned land and inside lots.
 import { type Pt, rayCrosses } from '../building-kit/polygon.ts';
-import { roadHalfWidth } from '../road-widths.ts';
+import { roadHalfWidth, roadKerb } from '../road-widths.ts';
 
 const BUCKET = 48;
 /** Roads are indexed this far past their edges, the widest margin callers ask about. */
 const REACH = 12;
+/** Ground a culvert's wall keeps between it and the pavement, metres. */
+const VERGE = 0.6;
 /** One number per bucket; distinct while bucket coordinates stay within ±2^19 (25,000 km). */
 const key = (x: number, y: number) => x * 0x100000 + y;
 
@@ -209,6 +211,15 @@ export class Clearance {
     const [dx, dy] = [bx - ax, by - ay];
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
     return Math.hypot(x - ax - dx * t, y - ay - dy * t) - roadHalfWidth(s[i + 4]);
+  }
+
+  /** Whether this is under a road or the pavement beside it. */
+  paved(x: number, y: number): boolean {
+    const list = this.roads.get(key(Math.floor(x / BUCKET), Math.floor(y / BUCKET)));
+    const s = this.segments;
+    return !!list?.some(
+      (i) => this.gap(i, x, y) < roadKerb(s[i + 4]) - roadHalfWidth(s[i + 4]) + VERGE,
+    );
   }
 
   private zoneAt(x: number, y: number): number {

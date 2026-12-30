@@ -1,7 +1,7 @@
 //! What ADR 0105 promises: rivers lie in valleys, streams run down into them, and there is room to build.
 
 use super::*;
-use crate::geometry::{lerp, project};
+use crate::geometry::{dist, lerp, project};
 use crate::rng::Rng;
 use crate::{Config, World};
 
@@ -183,4 +183,36 @@ fn hills_leave_room_to_build() {
 fn a_flat_map_has_no_streams_and_a_river_map_does() {
     assert!(streams(&world(MapKind::Flat, 1).land).is_empty());
     assert!(!streams(&world(MapKind::River, 1).land).is_empty());
+}
+
+/// Where one leaves its grid the next may have none: it narrows to nothing there, and so do all where
+/// they rise (ADR 0105).
+#[test]
+fn no_stream_stops_short() {
+    for world in [
+        custom([22, 0, 15, 60, 80, 5, 92, 8], 7),
+        world(MapKind::Hills, 7),
+    ] {
+        let land = &world.land;
+        let lines = streams(land);
+        let edges = land.edges();
+        for (n, line) in lines.iter().enumerate() {
+            let end = line[line.len() - 1];
+            let past = [edges[0] - end[0], end[0] - edges[2]].into_iter();
+            let past = past.chain([edges[1] - end[1], end[1] - edges[3]]);
+            // The page draws none farther out.
+            if past.fold(0.0, f32::max) > 1500.0 || end[2] < 0.3 {
+                continue;
+            }
+            let p = (end[0], end[1]);
+            let joins = (lines.iter().enumerate()).any(|(k, o)| {
+                k != n
+                    && o.windows(2).any(|w| {
+                        let (a, b) = ((w[0][0], w[0][1]), (w[1][0], w[1][1]));
+                        dist(lerp(a, b, project(a, b, p)), p) < 5.0
+                    })
+            });
+            assert!(joins || land.wet_anywhere(p, 40.0), "ends at {end:?}");
+        }
+    }
 }

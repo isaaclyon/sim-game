@@ -74,7 +74,7 @@ test('the road from outside fades past the edge of whatever map it is on', () =>
     const shader = { uniforms: { ...uniforms }, vertexShader, fragmentShader };
     mesh.material.onBeforeCompile(shader);
     assert.deepEqual(shader.uniforms.mapEdges.value.toArray(), [0, -50, 7200, 7150]);
-    assert.match(shader.fragmentShader, /diffuseColor\.a \*= seen\(\)/);
+    assert.match(shader.fragmentShader, /diffuseColor\.a \*= pow\(seen\(\)/);
   }
 });
 

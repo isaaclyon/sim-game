@@ -39,6 +39,15 @@ const ROCK: Record<keyof typeof SEA, readonly [number, number]> = {
   surf: [5, 11],
 };
 
+/** How far the sand reaches inland at a point of the shore, and how far out the bank runs down to the
+ * water, metres. */
+export function shoreShape(river: River, x: number, y: number): { sand: number; run: number } {
+  const [sea, rock] = river.shoreAt(x, y);
+  const mix = (inland: number, coast: 'sand' | 'run', k: 0 | 1) =>
+    inland + (SEA[coast][k] + (ROCK[coast][k] - SEA[coast][k]) * rock - inland) * sea;
+  return { sand: -mix(SHORE[0], 'sand', 0), run: mix(BANK_RUN, 'run', 1) };
+}
+
 const MARK = 1;
 const only = {
   stencilWrite: true,
@@ -191,6 +200,15 @@ const deepest = () =>
     fragmentShader: 'void main() { gl_FragColor = vec4(0.0); gl_FragDepth = 1.0; }',
   });
 
+/** For what lies below the ground in the river's opening. The opening was tested against the hills. */
+export const wetMaterial = () =>
+  new THREE.MeshLambertMaterial({
+    vertexColors: true,
+    depthWrite: false,
+    ...IN_RIVER,
+    depthTest: false,
+  });
+
 /** The river's layers in drawing order, from `order` up to `order + 1`: the sandy shore on the
  * ground, the opening, then water and banks in it. */
 export function riverMeshes(
@@ -238,14 +256,12 @@ export function riverMeshes(
     stencilFunc: THREE.AlwaysStencilFunc,
     stencilZPass: THREE.ReplaceStencilOp,
   });
-  // The opening was tested against the hills; what is in it lies below them.
-  const wet = new THREE.MeshLambertMaterial({ ...flat, ...IN_RIVER, depthTest: false });
   const open = opening.geometry();
   return [
     new THREE.Mesh(shore.geometry(), new THREE.MeshLambertMaterial(flat)),
     new THREE.Mesh(open, mark),
     ...(hills ? [new THREE.Mesh(open, deepest())] : []),
-    new THREE.Mesh(water.geometry(), wet),
+    new THREE.Mesh(water.geometry(), wetMaterial()),
   ].map((mesh, i) => {
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;

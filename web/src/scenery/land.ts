@@ -12,6 +12,8 @@ export type Patch = 'grass' | 'grassLight' | 'grassDark' | 'meadow' | 'dirt' | '
 
 /** Woods stand in clumps from about this far inside the countryside's border, metres. */
 const CLUMPS = 700;
+/** Trees thin out over this many metres into the clumps, whose first are hardly wider than they are. */
+export const MINGLE = 260;
 /** The woods the road from outside ends in reach this far to its sides, up to this much more, and
  * as a whole this far from its end, metres. */
 const END_WOODS = [130, 330, 1500];
