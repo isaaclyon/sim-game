@@ -354,16 +354,26 @@ impl World {
         self.all_standing().map(|s| self.truck_pose(s)).collect()
     }
 
-    /// The same for `steer_round`, in the order of their lanes.
+    /// The same for `pose_round`, in the order of their lanes.
     pub(in crate::world) fn trucks_in_the_way(&self) -> Vec<Standing> {
         let mut all: Vec<_> = self.all_standing().collect();
         all.sort_by_key(|s| s.lane);
         all
     }
 
+    /// Where to draw an agent: a car passes the standing `trucks` with room between them.
+    pub(in crate::world) fn pose_round(&self, trucks: &[Standing], agent: AgentId) -> [f32; 3] {
+        let [x, y, heading] = self.pose(agent);
+        if trucks.is_empty() || self.agents.state[agent as usize] != AgentState::Driving {
+            return [x, y, heading];
+        }
+        let over = self.steer_round(trucks, agent);
+        [x - heading.sin() * over, y + heading.cos() * over, heading]
+    }
+
     /// How far to the left of its track a car is drawn, so as not to touch a truck standing there.
     /// Display only.
-    pub(in crate::world) fn steer_round(&self, trucks: &[Standing], agent: AgentId) -> f32 {
+    fn steer_round(&self, trucks: &[Standing], agent: AgentId) -> f32 {
         let (a, first) = (agent as usize, |lane| {
             trucks.partition_point(|s| s.lane < lane)
         });

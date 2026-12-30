@@ -69,11 +69,7 @@ impl World {
                     continue;
                 }
             };
-            let [mut x, mut y, heading] = self.pose(i as AgentId);
-            if a.state[i] == AgentState::Driving && !trucks.is_empty() {
-                let over = self.steer_round(&trucks, i as AgentId);
-                (x, y) = (x - heading.sin() * over, y + heading.cos() * over);
-            }
+            let [x, y, heading] = self.pose_round(&trucks, i as AgentId);
             out.extend([x, y, heading, a.speed[i] / limit, kind]);
         }
     }
