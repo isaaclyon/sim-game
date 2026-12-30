@@ -239,6 +239,7 @@ export function mapPicture(
   height?: (x: number, y: number) => number,
   climate: Climate = TEMPERATE,
   road: ArrayLike<number> = [],
+  streams: ArrayLike<number> = [],
 ): string {
   const [w, d] = VIEW;
   const [x0, y0] = [cx - (w / 2) * METRES, cy - (d / 2) * METRES];
@@ -256,6 +257,14 @@ export function mapPicture(
   let way = '';
   for (let k = 0; k < road.length; k += 2)
     way += `${way ? 'L' : 'M'}${near((road[k] - x0) / METRES, w)} ${near(d - (road[k + 1] - y0) / METRES, d)}`;
+  let brooks = '';
+  for (let i = 0; i < streams.length; i += 1 + 3 * streams[i])
+    for (let k = i + 1, on = false; k < i + 1 + 3 * streams[i]; k += 6) {
+      const [u, v] = [(streams[k] - x0) / METRES, d - (streams[k + 1] - y0) / METRES];
+      const inside = u > -20 && v > -20 && u < w + 20 && v < d + 20;
+      if (inside) brooks += `${on ? 'L' : 'M'}${Math.round(u)} ${Math.round(v)}`;
+      on = inside;
+    }
   const line = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
   const treeCount = Math.round((climate.forest / 100) * WOODS.length);
   const scale = 0.75 + (climate.forest / 100) * 0.55;
@@ -272,6 +281,7 @@ export function mapPicture(
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
     <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${biome.desert ? '' : woods}
     ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}${biome.desert ? woods : ''}
+    <path d="${brooks}" stroke="${hex(WATER.mid)}" stroke-width="9" ${line}/>
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/>
     <path d="${way}" stroke="#fff" stroke-width="52" ${line}/>
     <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/></svg>`;

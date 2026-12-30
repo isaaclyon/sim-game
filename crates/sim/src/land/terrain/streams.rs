@@ -3,8 +3,9 @@
 //! ends in other water. They are for looks: nothing in the town minds them.
 
 use super::flow::{Flow, Hold};
-use super::frame::Bent;
+use super::frame::{Bent, noise};
 use crate::geometry::Point;
+use crate::rng::mix;
 
 /// A stream from its source down: points, and half its width at each, metres.
 #[derive(Clone, Debug, Default)]
@@ -14,6 +15,8 @@ pub(crate) struct Stream {
 
 /// None shorter is worth drawing, metres.
 const SHORTEST: f32 = 260.0;
+/// It winds this often and this far to its sides, metres: no farther than its valley's floor.
+const WINDS: (f32, f32) = (85.0, 34.0);
 /// Half the width, metres per square root of a square metre drained, and at the least and most.
 const WIDE: f32 = 0.0011;
 const HALF: (f32, f32) = (1.1, 4.5);
@@ -24,7 +27,7 @@ pub(super) fn trace(
     grid: &Bent,
     flow: &Flow,
     hold: &[Hold],
-    spring: f32,
+    (spring, seed): (f32, u64),
     keep: impl Fn(Point) -> bool,
     out: &mut Vec<Stream>,
 ) {
@@ -61,13 +64,13 @@ pub(super) fn trace(
                 part.push(line[n]);
             }
             if n + 1 == line.len() || (!on(n) && !on(n + 1)) {
-                finish(std::mem::take(&mut part), f.cell, out);
+                finish(std::mem::take(&mut part), f.cell, seed, out);
             }
         }
     }
 }
 
-fn finish(line: Vec<(Point, f32)>, cell: f32, out: &mut Vec<Stream>) {
+fn finish(line: Vec<(Point, f32)>, cell: f32, seed: u64, out: &mut Vec<Stream>) {
     if (line.len() as f32) * cell < SHORTEST {
         return;
     }
@@ -86,6 +89,12 @@ fn finish(line: Vec<(Point, f32)>, cell: f32, out: &mut Vec<Stream>) {
             let all = (2 * r + 1) as f32;
             at.0 = (x / all, y / all);
         }
+    }
+    // Over level ground it would run as straight as a ditch. Moved by where they are, streams that meet
+    // still do.
+    for (p, _) in &mut line {
+        let by = |n: u64| (noise(mix(seed, n), *p, WINDS.0) - 0.5) * WINDS.1;
+        *p = (p.0 + by(70), p.1 + by(71));
     }
     let last = line.len() - 1;
     let line = (line.into_iter().enumerate())

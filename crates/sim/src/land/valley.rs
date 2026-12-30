@@ -236,8 +236,8 @@ fn bent(hills: u64, way: &[Point], bounds: Rect, loose: f32, rng: &mut Rng) -> V
         let low = 1.0 - ranges(hills, (middle.0 + even.0, middle.1 + even.1));
         // Past the town and off the map it runs straight.
         let edge = (middle.0 - bounds[0] - even.0.abs()).min(middle.1 - bounds[1] - even.1.abs());
-        let free = river::ease(dist(even, (0.0, 0.0)), 500.0, 1100.0)
-            * river::ease(edge, 150.0, 900.0);
+        let free =
+            river::ease(dist(even, (0.0, 0.0)), 500.0, 1100.0) * river::ease(edge, 150.0, 900.0);
         let by = side * swing * free * SWING * (2.0 * low).min(1.4);
         out.push(((even.0 + across.0 * by, even.1 + across.1 * by), half));
     }

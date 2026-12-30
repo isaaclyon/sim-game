@@ -216,7 +216,7 @@ impl Recipe {
         };
         let high = ranges(seed, p);
         // Between ranges a valley is broad, and where it cuts through one, narrow.
-        let wide = self.valley.1 * (1.75 - 1.5 * high);
+        let wide = self.valley.1 * (1.7 - 1.1 * high);
         let room = ease(shore, self.valley.0, wide.max(self.valley.0 + 150.0)) * open;
         let ranges = ease(high, self.cover.0, self.cover.1);
         let some = self.lowland + (1.0 - self.lowland) * ranges;

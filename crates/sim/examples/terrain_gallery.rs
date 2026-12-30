@@ -236,7 +236,9 @@ fn tint(name: &str, h: f32, slope: f32) -> Rgb {
     let mix = |a: Rgb, b: Rgb, t: f32| [0, 1, 2].map(|i| a[i] + (b[i] - a[i]) * t.clamp(0.0, 1.0));
     let (low, high, rock) = match name {
         "desert" | "mesa-coast" => ([0.86, 0.73, 0.52], [0.80, 0.56, 0.38], [0.62, 0.36, 0.24]),
-        "alpine" | "cliffs" | "highlands" => ([0.55, 0.64, 0.46], [0.66, 0.68, 0.62], [0.50, 0.49, 0.48]),
+        "alpine" | "cliffs" | "highlands" => {
+            ([0.55, 0.64, 0.46], [0.66, 0.68, 0.62], [0.50, 0.49, 0.48])
+        }
         _ => ([0.60, 0.70, 0.45], [0.70, 0.70, 0.52], [0.55, 0.52, 0.46]),
     };
     let mut c = mix(low, high, h / 110.0);

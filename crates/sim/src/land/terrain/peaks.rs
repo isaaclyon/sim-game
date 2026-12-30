@@ -84,7 +84,8 @@ pub(super) fn place(seed: u64, map: &Frame, recipe: &Recipe, f: &Frame, away: &[
 pub(super) fn rise(seed: u64, peaks: &[Peak], p: Point) -> f32 {
     let mut out = 0.0;
     for (n, peak) in peaks.iter().enumerate() {
-        if (p.0 - peak.at.0).abs() > 1.4 * peak.reach || (p.1 - peak.at.1).abs() > 1.4 * peak.reach {
+        if (p.0 - peak.at.0).abs() > 1.4 * peak.reach || (p.1 - peak.at.1).abs() > 1.4 * peak.reach
+        {
             continue;
         }
         // No foot is round.

@@ -114,7 +114,8 @@ pub(super) fn slump(f: &Frame, h: &mut [f32], held: &[bool], limit: f32) {
 fn even(f: &Frame, v: &mut [f32], reach: usize) {
     let mut line = Vec::new();
     for _ in 0..2 {
-        for (step, count, lines, next) in [(1, f.cols, f.rows, f.cols), (f.cols, f.rows, f.cols, 1)] {
+        for (step, count, lines, next) in [(1, f.cols, f.rows, f.cols), (f.cols, f.rows, f.cols, 1)]
+        {
             for l in 0..lines {
                 let start = l * next;
                 line.clear();

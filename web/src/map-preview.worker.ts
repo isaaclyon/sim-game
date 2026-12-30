@@ -20,6 +20,7 @@ self.onmessage = async (e: MessageEvent<PreviewMap>) => {
   // The land decides where the road runs, so a rough map would show it in the wrong place.
   const road = rough ? new Float32Array() : sketch.outside_road();
   const climate = decodeClimate(sketch.climate());
+  const streams = sketch.streams();
   sketch.free();
   const answer: MapPreview = {
     type: 'mapPreview',
@@ -32,6 +33,7 @@ self.onmessage = async (e: MessageEvent<PreviewMap>) => {
     heights,
     climate,
     road,
+    streams,
   };
   self.postMessage(answer, { transfer: [river.buffer, heights.buffer] });
 };

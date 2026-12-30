@@ -94,7 +94,7 @@ pub(super) fn raise(
                 &grid,
                 &land.flow,
                 &land.hold,
-                recipe.spring,
+                (recipe.spring, seed),
                 |p| next.is_none_or(|f| !f.holds(p)),
                 &mut streams,
             );
@@ -162,9 +162,12 @@ impl Worn {
             .map(|k| (k, dist(grid.at(k), middle)))
             .filter(|&(k, d)| d < SITE.1 && !self.wet[k])
             .collect();
-        let floor = (site.iter().filter(|v| v.1 < SITE.0 + 180.0).map(|&(k, _)| h[k]))
-            .fold(f32::INFINITY, f32::min)
-            .max(0.0);
+        let floor = (site
+            .iter()
+            .filter(|v| v.1 < SITE.0 + 180.0)
+            .map(|&(k, _)| h[k]))
+        .fold(f32::INFINITY, f32::min)
+        .max(0.0);
         for (k, d) in site {
             let own = ease(d, SITE.0, SITE.1);
             h[k] = floor + (h[k] - floor) * own + RISE * (1.0 - ease(d, 0.0, SITE.1));
@@ -182,6 +185,10 @@ fn squash(h: f32, past: f32) -> f32 {
     let over = (h - free).max(0.0);
     h.min(free) + room * over / (room + over)
 }
+
+/// Hills are as high as their recipe says where a tenth of the map is this far from water, metres, and
+/// this share of that at the least.
+const ROOMY: (f32, f32) = (0.55, 1300.0);
 
 /// A low way out of a lake counts as this far from water, metres.
 const GAP: f32 = 60.0;
@@ -218,6 +225,16 @@ fn wear(
     if n == 0 {
         *peaks = peaks::place(seed, map, recipe, &f, &away);
     }
+    // On a strip of land between waters, hills as high as elsewhere would leave no way past them.
+    let room = {
+        let mut gaps: Vec<f32> = (0..f.len())
+            .filter(|&k| n == 0 && map.holds(grid.at(k)))
+            .map(|k| away[k])
+            .collect();
+        gaps.sort_by(f32::total_cmp);
+        let far = gaps.get(gaps.len() * 9 / 10).copied().unwrap_or(ROOMY.1);
+        (far / ROOMY.1).clamp(ROOMY.0, 1.0)
+    };
     let mut uplift = recipe.uplift(seed, map, peaks, grid, &away);
     let loose = recipe.loose(seed, grid);
     let mut hold: Vec<Hold> = wet
@@ -300,7 +317,8 @@ fn wear(
                 .map(|k| h[k])
                 .collect();
             tops.sort_by(f32::total_cmp);
-            let by = (recipe.peak * 0.55 / tops[tops.len() * 98 / 100].max(0.5)).clamp(0.2, 5.0);
+            let by =
+                (recipe.peak * 0.55 * room / tops[tops.len() * 98 / 100].max(0.5)).clamp(0.2, 5.0);
             *scale *= by;
             h.iter_mut().chain(&mut uplift).for_each(|v| *v *= by);
         }
