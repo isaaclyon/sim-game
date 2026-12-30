@@ -206,22 +206,30 @@ export function citizenCard(c: Citizen): Card {
   return { title: c.name, sub: citizenSub(c), alert, trip: under, ...nobody, facts };
 }
 
+/** What each `errand` of an `Outsider` is, on the way. */
+const OUTSIDE = [
+  'Moving in',
+  'Moving out',
+  'Passing through',
+  'Having a look',
+  'Driving to work',
+  'Driving home',
+];
+
 /** The card for a car whose people do not live in town (ADR 0104). */
 export function outsiderCard(o: Outsider): Card {
+  const bound = o.home ? capital(place(o.home)) : 'Town';
   const [title, sub, from, to] = {
-    1: [
-      'A new family',
-      'On their way to a home in town',
-      'Out of town',
-      o.home ? capital(place(o.home)) : 'Town',
-    ],
+    1: ['A new family', 'On their way to a home in town', 'Out of town', bound],
     2: ['Leaving town', 'Moving away for good', 'Town', 'Out of town'],
     3: ['A passing car', 'On its way somewhere else', 'Out of town', 'Out of town'],
     4: ['Visitors', 'Come to see the new town', 'Out of town', 'Out of town'],
+    5: ['A commuter', 'Lives out of town, works here', 'Out of town', bound],
+    6: ['A commuter', 'Lives out of town, works here', bound, 'Out of town'],
   }[o.errand];
   const minutes = o.trip?.minutesLeft ?? 0;
   const trip: TripPlate = {
-    doing: ['Moving in', 'Moving out', 'Passing through', 'Having a look'][o.errand - 1],
+    doing: OUTSIDE[o.errand - 1],
     left: o.trip ? `${minutes} min left` : 'Setting off',
     from,
     to,
@@ -355,9 +363,12 @@ export function buildingCard(b: Building): Card {
   } else if (b.seats !== null && b.pupils !== null) {
     sub = `${fmt(b.pupils)} of ${fmt(b.seats)} seats taken`;
     facts.push(['Teachers', `${fmt(b.occupied)} of ${fmt(b.capacity)}`]);
-  } else sub = `${fmt(b.occupied)} of ${fmt(b.capacity)} jobs filled`;
+  } else {
+    const outside = b.commuters ? `\n${fmt(b.commuters)} by people from outside` : '';
+    sub = `${fmt(b.occupied + b.commuters)} of ${fmt(b.capacity)} jobs filled${outside}`;
+  }
   const mixed = b.zone === Zone.Mixed;
-  if (mixed) facts.push(['Shop jobs filled', `${fmt(b.workers)} of ${fmt(b.jobs)}`]);
+  if (mixed) facts.push(['Shop jobs filled', `${fmt(b.workers + b.commuters)} of ${fmt(b.jobs)}`]);
   facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);
   if (b.payers > 1) {
     const each = mixed ? 'Per adult or job' : home ? 'Per adult' : 'Per job';

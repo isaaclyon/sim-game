@@ -3,6 +3,7 @@
 //! every reading, so nothing here is saved or hashed; only the balance it feeds is.
 
 use super::World;
+use super::outside::COMMUTER_TAX;
 use crate::building::{BuildingId, NO_LOT};
 use crate::land::{SHORE_NOTABLE, VIEW_NOTABLE};
 use crate::pollution::{POLLUTION_CELL, Sources};
@@ -78,6 +79,10 @@ impl World {
                 pay(job, JOB_TAX[people.education[i] as usize], false);
             }
         }
+        // People from outside pay the least a job does, and nothing for a home (ADR 0106).
+        for job in self.commuter_jobs() {
+            pay(job, COMMUTER_TAX, false);
+        }
     }
 
     /// Per building ID: the cents it pays per clock hour, and how many adults or jobs pay them.
@@ -103,7 +108,8 @@ impl World {
     /// there: the inspector reads it every frame.
     pub(super) fn building_tax(&self, b: BuildingId) -> (u32, u32) {
         let people = &self.citizens;
-        let mut tax = (0, 0);
+        let commuters = self.commuters_at(b);
+        let mut tax = (commuters * COMMUTER_TAX, commuters);
         if let Some(land) = self.home_land(b) {
             // Homes are appended in building ID order, as in `building_info`.
             let start = self.homes.building.partition_point(|&home| home < b);
@@ -114,7 +120,8 @@ impl World {
                 .flat_map(|hh| &self.households.members[hh as usize])
                 .filter(|&&c| people.active[c as usize] && !people.child[c as usize])
                 .count() as u32;
-            tax = (adults * home_rate(land), adults);
+            tax.0 += adults * home_rate(land);
+            tax.1 += adults;
             if self.residents.workers[b as usize] == 0 {
                 return tax;
             }

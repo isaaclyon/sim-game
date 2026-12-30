@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, VecDeque};
 use super::ParkingSpot;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
-use crate::citizen::{Activity, CAR_OWNERSHIP_PERCENT, CitizenId, Traits, traits};
+use crate::citizen::{Activity, CAR_OWNERSHIP_PERCENT, CitizenId, Education, Traits, traits};
 use crate::clock::{CLOCK_SECONDS_PER_SIM_SECOND, clock_at};
 use crate::geometry::Point;
 use crate::road::{LaneId, NodeId};
@@ -19,6 +19,13 @@ const PARK_NOISE_S: f32 = 6.0;
 const MAX_SEARCH_NODES: usize = 48;
 /// Car ownership chance (%) in car-lite neighbourhoods with scarce home parking + transit/shops.
 const CAR_LITE_OWNERSHIP_PERCENT: u32 = 35;
+
+/// Someone looking for somewhere to park.
+pub(super) struct Parker {
+    pub traits: Traits,
+    pub walk_speed: f32,
+    pub schooling: Education,
+}
 
 /// Deterministic walking-distance tolerance from a parking spot to a destination (100–350 m).
 pub(super) fn walk_tolerance(seed: u64, c: CitizenId) -> f32 {
@@ -37,6 +44,10 @@ fn spot_key(spot: ParkingSpot) -> u64 {
 impl World {
     pub(in crate::world) fn park_car(&mut self, c: CitizenId, spot: ParkingSpot) {
         self.parking.occupy(c as usize, spot);
+        self.take_parking_fee(spot);
+    }
+
+    pub(super) fn take_parking_fee(&mut self, spot: ParkingSpot) {
         let fee = match spot {
             ParkingSpot::Building(_) => 0,
             ParkingSpot::Road(_, _) => i64::from(self.parking.policy.curb_fee),
@@ -77,7 +88,7 @@ impl World {
     }
 
     /// Door point for a `ParkingSpot` (for park-and-walk legs).
-    fn spot_door(&self, spot: ParkingSpot) -> Option<Door> {
+    pub(super) fn spot_door(&self, spot: ParkingSpot) -> Option<Door> {
         match spot {
             ParkingSpot::Building(b) => self.door(b),
             ParkingSpot::Garage(g) => self.parking.garage_doors.get(g as usize).copied().flatten(),
@@ -101,6 +112,22 @@ impl World {
         at_node: NodeId,
         max_walk: f32,
     ) -> Option<ParkingSpot> {
+        let who = Parker {
+            traits: Traits::of(self.cfg.seed, c),
+            walk_speed: self.citizens.walk_speed[c as usize].max(1.0),
+            schooling: self.citizens.education[c as usize],
+        };
+        self.spot_for(&who, dest, at_node, max_walk)
+    }
+
+    /// The same for anybody with a car.
+    pub(super) fn spot_for(
+        &mut self,
+        who: &Parker,
+        dest: BuildingId,
+        at_node: NodeId,
+        max_walk: f32,
+    ) -> Option<ParkingSpot> {
         let b = dest as usize;
         // 1. Destination building's own off-street stalls (free, zero walk).
         if b < self.parking.building_stalls.len()
@@ -112,9 +139,10 @@ impl World {
         self.refresh_resident_connectivity();
         let districts = &self.residents.component;
         let dest_pt = self.building_front(dest);
-        let walk_speed = self.citizens.walk_speed[c as usize].max(1.0);
-        let traits = Traits::of(self.cfg.seed, c);
-        let fee_per_dollar = traits.dollar_s(self.citizens.education[c as usize]);
+        let Parker {
+            traits, walk_speed, ..
+        } = *who;
+        let fee_per_dollar = traits.dollar_s(who.schooling);
         let curb_fee_s = f32::from(self.parking.policy.curb_fee) * fee_per_dollar;
         let garage_fee_s = f32::from(self.parking.policy.garage_fee) * fee_per_dollar;
         let day = u64::from(clock_at(self.totals.tick, self.cfg.dt).day);

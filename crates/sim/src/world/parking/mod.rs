@@ -1,6 +1,7 @@
 //! Parking supply, requirements, park-and-walk and visible cruising (ADR 0097).
 mod curbs;
 mod garages;
+mod outsiders;
 mod search;
 mod snapshot;
 mod supply;
@@ -127,6 +128,26 @@ pub enum ParkingSpot {
     Garage(u32),
 }
 
+impl ParkingSpot {
+    fn hash_into(self, mix: &mut impl FnMut(u64)) {
+        match self {
+            Self::Building(b) => {
+                mix(1);
+                mix(u64::from(b));
+            }
+            Self::Road(r, side) => {
+                mix(2);
+                mix(u64::from(r));
+                mix(u64::from(side));
+            }
+            Self::Garage(g) => {
+                mix(3);
+                mix(u64::from(g));
+            }
+        }
+    }
+}
+
 #[derive(Default, Serialize, Deserialize)]
 pub struct Parking {
     pub policy: ParkingPolicy,
@@ -139,6 +160,8 @@ pub struct Parking {
     pub building_stalls: Vec<u16>,
     /// Where each citizen's car is currently parked, parallel to `Citizens::active`.
     pub parked_at: Vec<Option<ParkingSpot>>,
+    /// The same for people from outside who work in town, by their seat (ADR 0106).
+    pub(super) outsiders: Vec<Option<ParkingSpot>>,
     /// Remaining cruise legs for each citizen (0 = not cruising).
     pub cruising: Vec<u8>,
     /// Walking to `parked_at`, until the path queue takes the hand-off to driving.
@@ -297,21 +320,12 @@ impl Parking {
         for (c, spot) in self.parked_at.iter().enumerate() {
             let Some(spot) = spot else { continue };
             mix(c as u64);
-            match spot {
-                ParkingSpot::Building(b) => {
-                    mix(1);
-                    mix(u64::from(*b));
-                }
-                ParkingSpot::Road(r, side) => {
-                    mix(2);
-                    mix(u64::from(*r));
-                    mix(u64::from(*side));
-                }
-                ParkingSpot::Garage(g) => {
-                    mix(3);
-                    mix(u64::from(*g));
-                }
-            }
+            spot.hash_into(mix);
+        }
+        for (seat, spot) in self.outsiders.iter().enumerate() {
+            let Some(spot) = spot else { continue };
+            mix(seat as u64 ^ 0x1_0000_0000);
+            spot.hash_into(mix);
         }
         for (c, &n) in self.cruising.iter().enumerate() {
             if n > 0 {

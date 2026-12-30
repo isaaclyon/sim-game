@@ -86,6 +86,8 @@ pub struct BuildingInfo {
     /// flats (ADR 0067), 0 for other homes.
     pub jobs: u32,
     pub workers: u32,
+    /// People from outside who fill more of the jobs (ADR 0106).
+    pub commuters: u32,
     pub closing: bool,
     /// Taxes it pays now, in cents per clock hour, and the adults or filled jobs paying them.
     pub tax_cents: u32,
@@ -127,6 +129,7 @@ impl World {
             occupied,
             jobs: self.residents.jobs[i],
             workers: self.residents.workers[i],
+            commuters: self.commuters_at(b),
             closing: self.building_closing(b),
             tax_cents,
             payers,

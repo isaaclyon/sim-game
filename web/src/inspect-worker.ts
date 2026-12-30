@@ -135,6 +135,7 @@ export function readBuilding(s: Sim, id: number): Building | null {
     occupied: v.occupied,
     jobs: v.jobs,
     workers: v.workers,
+    commuters: v.commuters,
     closing: v.closing,
     powered: v.powered,
     watered: v.watered,

@@ -123,9 +123,10 @@ export interface Budget {
 }
 
 /** A car on the road from outside (ADR 0104), whose people do not live in town: `errand` 1 = moving
- * in, to `home`, 2 = leaving for good, 3 = passing through, 4 = come to look and going back. */
+ * in, to `home`, 2 = leaving for good, 3 = passing through, 4 = come to look and going back, 5 = to a
+ * job in town, at `home`, 6 = back out from it (ADR 0106). */
 export interface Outsider {
-  errand: 1 | 2 | 3 | 4;
+  errand: 1 | 2 | 3 | 4 | 5 | 6;
   home: Place | null;
   trip: Citizen['trip'];
 }
@@ -168,6 +169,8 @@ export interface Building extends Place {
   /** Jobs and assigned workers; the shops' under flats (ADR 0067), 0 for other homes. */
   jobs: number;
   workers: number;
+  /** People from outside in more of the jobs (ADR 0106). */
+  commuters: number;
   closing: boolean;
   /** Starter power or its grid covers it (ADR 0041); if not, its vacancies stay empty. */
   powered: boolean;

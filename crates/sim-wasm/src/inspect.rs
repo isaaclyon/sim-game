@@ -74,6 +74,8 @@ pub struct BuildingView {
     /// Jobs and workers; the shops' under flats (ADR 0067), 0 for other homes.
     pub jobs: u32,
     pub workers: u32,
+    /// People from outside in more of the jobs (ADR 0106).
+    pub commuters: u32,
     pub closing: bool,
     pub powered: bool,
     /// Has water, or is low density and does not need it (ADR 0052).
@@ -109,6 +111,7 @@ impl Sim {
             occupied: b.occupied,
             jobs: b.jobs,
             workers: b.workers,
+            commuters: b.commuters,
             closing: b.closing,
             powered: self.world.building_powered(id),
             watered: self.world.building_watered(id),
@@ -191,7 +194,8 @@ impl Sim {
 }
 
 /// A car of the road from outside (ADR 0104): `errand` 1 = a family moving in, 2 = people leaving
-/// town, 3 = only passing through. `home` is where a family is bound.
+/// town, 3 = only passing through, 4 = having a look, 5 = coming to work in town, 6 = going home
+/// from it (ADR 0106). `home` is where a family is bound, or the workplace.
 #[wasm_bindgen]
 pub struct OutsiderView {
     pub errand: u8,
@@ -213,6 +217,8 @@ impl Sim {
                 Errand::MovingOut => 2,
                 Errand::PassingThrough => 3,
                 Errand::Looking => 4,
+                Errand::ToWork(_) => 5,
+                Errand::FromWork(_) => 6,
             },
             home: info.home.as_ref().map(|p| p.building),
             home_zone: info.home.as_ref().map(|p| p.zone as u8),

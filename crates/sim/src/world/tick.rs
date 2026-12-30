@@ -10,6 +10,7 @@ impl World {
         self.ensure_water();
         self.tick_residents();
         self.tick_through_traffic();
+        self.tick_commuters();
         self.wake_parked();
         self.measure_queues();
         self.plan_paths();

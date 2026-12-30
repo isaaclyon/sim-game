@@ -258,10 +258,11 @@ export interface Stats {
   /** Day clock from the sim (`sim::clock`): 1-based day and seconds since midnight. */
   day: number;
   secondOfDay: number;
-  /** Resident individuals, children included, at home/work/shop. Not a vehicle count. */
+  /** Residents, children included. */
   population: number;
-  /** Residents who are children (ADR 0054); the rest are adults. */
   children: number;
+  /** Who work in town but live elsewhere (ADR 0106). */
+  commuters: number;
   /** Adults without an assigned job, from the sim. A disconnected job still counts. */
   unemployed: number;
   /** Sim-computed `unemployed` as a percentage of adults; 0 with no adults. */
@@ -328,8 +329,7 @@ export type FromWorker =
    * `prices` lists what plants, pumps, towers and stations cost (ADR 0036). */
   | { type: 'cityReset'; speed: number; prices: Prices }
   /**
-   * `segments` is `[ax, ay, bx, by, class]` per active rendered segment (many per curve), not
-   * per road ID. `class` is a `RoadClass`. `bridges` is `[ax, ay, bx, by, class]` per stretch of
+   * `segments` is `[ax, ay, bx, by, class]` per active rendered segment, not per road. `bridges` is `[ax, ay, bx, by, class]` per stretch of
    * road over the river, bank to bank (ADR 0074). `mouths` is `[at a, at b]` per segment: how far
    * from that end a junction with a road wider than a main road begins; 0 = none (ADR 0091). `bays` is
    * `[until, from, hands]` per segment, where its turn lanes lie (ADR 0095; `road-bays.ts`).

@@ -5,6 +5,7 @@ export const STATS = {
   secondOfDay: 8 * 3600 + 5 * 60,
   population: 1234,
   children: 234,
+  commuters: 12,
   unemployed: 56,
   unemploymentPercent: 4.538087,
   demand: { residential: 60, commercial: 0, offices: 0, industrial: -60 },

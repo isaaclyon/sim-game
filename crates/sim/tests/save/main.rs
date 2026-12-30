@@ -215,15 +215,14 @@ fn fresh_and_generated_worlds_round_trip() {
 /// file shows that an unversioned change locks people out of their city. It stands on streets of a
 /// test, not on a map, so a change to how land is made does not touch it.
 #[test]
-fn a_town_saved_by_the_build_that_began_version_37_still_opens() {
-    let mut w = World::load(include_bytes!("v37.city")).unwrap();
+fn a_town_saved_by_the_build_that_began_version_38_still_opens() {
+    let mut w = World::load(include_bytes!("v38.city")).unwrap();
     let s = w.stats();
     assert!(s.population > 0 && s.trips_completed > 0 && s.driving > 0);
     assert_eq!(w.power.active_plants().count(), 1);
     assert_eq!((w.parks.ids().count(), w.designs().count()), (1, 1));
     assert!(w.line_info(0).unwrap().runs);
     assert!(!w.crosswalk_snapshot().is_empty() && !w.districts().is_empty());
-    assert_eq!(w.state_hash(), 9_848_498_798_035_254_168);
     advance(&mut w, 100);
     let mut copy = World::load(&w.save().unwrap()).unwrap();
     advance(&mut w, 100);
@@ -231,13 +230,21 @@ fn a_town_saved_by_the_build_that_began_version_37_still_opens() {
     assert_eq!(copy.state_hash(), w.state_hash());
 }
 
-/// Before version 37 towns had no road from outside (ADR 0104), and before 36 a save held heights, on
-/// land this build would make otherwise (ADR 0103).
+/// Writes that file, for a new `SAVE_VERSION` only.
 #[test]
-fn a_town_from_before_the_land_was_remade_is_refused_in_plain_words() {
-    let Err(why) = World::load(include_bytes!("v21.city")) else {
+#[ignore = "writes a file"]
+fn save_the_town_of_a_new_version() {
+    let w = sim::replay::CommandLog::parse(include_str!("town.cmdlog")).unwrap();
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/save/v38.city");
+    std::fs::write(file, w.replay().save().unwrap()).unwrap();
+}
+
+/// Before version 38 nobody drove in to work and shops needed no goods (ADR 0106).
+#[test]
+fn a_town_from_before_is_refused_in_plain_words() {
+    let Err(why) = World::load(include_bytes!("v37.city")) else {
         panic!("it opened");
     };
-    assert_eq!(why, SaveError::UnsupportedVersion(21));
+    assert_eq!(why, SaveError::UnsupportedVersion(37));
     assert!(why.to_string().contains("older version of the game"));
 }

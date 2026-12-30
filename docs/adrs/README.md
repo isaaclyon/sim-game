@@ -110,6 +110,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0102](0102-dynamic-maps-cliffs-lakes-and-biomes.md) | Dynamic maps with cliffs, lakes and biomes | Accepted; relief, cliffs, saves and land past the map superseded by 0103 |
 | [0103](0103-rivers-wear-the-land-and-saves-remake-it.md) | Rivers wear the land, it goes on past the map, and a save makes it again | Accepted; implemented; supersedes parts of 0074, 0080, 0100, 0102 |
 | [0104](0104-everyone-moves-in-by-a-road-from-outside.md) | Everyone moves in by a road from outside | Accepted; implemented |
+| [0106](0106-the-highway-brings-workers-and-goods.md) | The highway brings workers and goods | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

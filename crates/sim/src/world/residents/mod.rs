@@ -7,6 +7,7 @@ mod hash;
 mod lifecycle;
 mod schedule;
 mod shift;
+pub(in crate::world) use shift::Shift;
 #[cfg(test)]
 mod tests;
 

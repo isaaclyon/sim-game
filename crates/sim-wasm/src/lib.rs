@@ -57,6 +57,8 @@ pub struct SimStats {
     pub population: u32,
     /// Residents who are children (ADR 0054); unemployment counts adults only.
     pub children: u32,
+    /// People from outside with a job in town (ADR 0106).
+    pub commuters: u32,
     pub unemployed: u32,
     pub unemployment_percent: f32,
     /// The city's era (ADR 0059): 0 = village, 1 = town.
@@ -342,6 +344,7 @@ impl Sim {
             agents: s.agents,
             population: s.population,
             children: s.children,
+            commuters: s.commuters,
             unemployed: s.unemployed,
             unemployment_percent: s.unemployment_percent,
             era: s.era as u8,

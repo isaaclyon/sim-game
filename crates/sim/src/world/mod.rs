@@ -133,6 +133,8 @@ pub struct Stats {
     pub population: u32,
     /// Residents who are children (ADR 0054); the rest are adults.
     pub children: u32,
+    /// People from outside with a job in town (ADR 0106).
+    pub commuters: u32,
     /// Adult residents without an assigned job. Disconnected jobs still count as jobs.
     pub unemployed: u32,
     /// `unemployed` as a percentage of adults; 0 when no adult lives in town.

@@ -17,8 +17,8 @@ use crate::land::{Land, SavedLand};
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Every other version is
-/// refused: towns saved before version 37 have no road from outside (ADR 0104).
-pub const SAVE_VERSION: u32 = 37;
+/// refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
+pub const SAVE_VERSION: u32 = 38;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.

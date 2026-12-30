@@ -81,6 +81,7 @@ export function populationRows(s: Stats): Record<string, string> {
     'pop-adults': fmt(s.population - s.children),
     'pop-children': fmt(s.children),
     'pop-unemployed': `${fmt(s.unemployed)} (${s.unemploymentPercent.toFixed(1)}%)`,
+    'pop-commuters': fmt(s.commuters),
     'pop-education': educationText(s.education),
     'pop-unschooled': fmt(s.education.unschooled),
     'pop-happiness': s.population ? moodText(s.happiness.average) : 'nobody yet',

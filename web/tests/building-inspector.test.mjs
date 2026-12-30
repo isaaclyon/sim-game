@@ -34,6 +34,7 @@ const home = {
   zone: 2,
   capacity: 84,
   occupied: 53,
+  commuters: 0,
   closing: false,
   powered: true,
   watered: true,
@@ -132,7 +133,10 @@ test('a house is its family; workplaces and schools say how full they are and wh
   const shop = show({ building: 7, ...work });
   assert.match(shop, /^Corner shop$/m);
   assert.match(shop, /^71 of 120 jobs filled$/m);
-  assert.doesNotMatch(shop, /spot/, 'only homes have a land value');
+  const more = show({ building: 7, ...work, commuters: 9 });
+  assert.match(more, /^80 of 120 jobs filled$/m);
+  assert.match(more, /^9 by people from outside$/m);
+  assert.doesNotMatch(shop, /outside|spot/, 'only homes have a land value');
   const school = { ...work, zone: 7, capacity: 4, occupied: 3, seats: 60, pupils: 60 };
   const full = show({ building: 8, ...school });
   assert.match(full, /^Primary school$/m);

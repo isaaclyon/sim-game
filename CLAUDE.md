@@ -89,7 +89,7 @@ report a small bug than wait for a polished one.
   `[n, x0, y0, …]` per end that is only seen, round which the page plants woods; `mapPreview` carries `road`, `[x, y]` along it, empty if `rough`.
   An edit keeps its cars where they are (`world/outside/edits.rs`), so none vanish in the open.
   `inspect` of a car on it whose people do not live in town answers `outsider`: `errand` 1 = moving in, to `home`, 2 = leaving,
-  3 = passing through, 4 = come to look at a town the road ends in. `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
+  3 = passing through, 4 = come to look at a town the road ends in, 5 = driving to a job in town, at `home`, 6 = home from it (ADR 0106; `commuters` in stats and on a building's card). `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;

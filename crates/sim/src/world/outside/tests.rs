@@ -1,5 +1,7 @@
 //! What may go wrong on the way in or out (ADR 0104): nobody and no home is lost or counted twice.
 
+mod commuters;
+
 use std::collections::BTreeSet;
 
 use super::{Errand, World};
@@ -177,6 +179,8 @@ fn whole(w: &World) {
     let once: BTreeSet<_> = kept.iter().copied().collect();
     assert_eq!(once.len(), kept.len(), "two families for a home");
     assert_eq!(once, w.outside.expected);
+    // Each commuter is in one place, with at most one car, and in nobody's way (ADR 0106).
+    w.check_outside().expect("commuters");
     let asked: BTreeSet<_> = w.residents.arrivals.iter().map(|r| r.0.1).collect();
     for h in &w.residents.vacant {
         assert!(asked.contains(h) || once.contains(h), "home {h} forgotten");
