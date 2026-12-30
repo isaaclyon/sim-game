@@ -9,6 +9,9 @@ export type Patch = 'grass' | 'grassLight' | 'grassDark' | 'meadow' | 'dirt' | '
 
 /** Woods stand in clumps from about this far inside the countryside's border, metres. */
 const CLUMPS = 700;
+/** The woods the road from outside ends in reach this far to its sides, up to this much more, and
+ * as a whole this far from its end, metres. */
+const END_WOODS = [130, 330, 1500];
 
 export class Land {
   readonly extent: [number, number, number, number];
@@ -17,16 +20,20 @@ export class Land {
   /** The sim's river, or null where there is no water. */
   readonly river: River | null;
   readonly biome: Biome;
+  /** The ends of the road from outside, `tails` in the `land` message. */
+  private readonly ends: Float32Array;
 
   /** `extent` is `[x0, y0, x1, y1]` in sim metres, including any margin around the map. */
   constructor(
     extent: [number, number, number, number],
     river: River | null = null,
     biome: Biome = biomeOf(),
+    ends: Float32Array = new Float32Array(),
   ) {
     this.extent = extent;
     this.river = river;
     this.biome = biome;
+    this.ends = ends;
     this.fields = placeFields(this);
     this.inField = fieldIndex(this.fields);
   }
@@ -51,8 +58,29 @@ export class Land {
 
   woods(x: number, y: number): boolean {
     return (
-      this.waterDistance(x, y) > 14 && fbm(x / 330 + 11, y / 330 + 4, 9) > this.biome.woodsThreshold
+      this.waterDistance(x, y) > 14 &&
+      (fbm(x / 330 + 11, y / 330 + 4, 9) > this.biome.woodsThreshold || this.hidesRoad(x, y))
     );
+  }
+
+  /** Whether the road from outside is lost from sight here: it ends in woods of its own (ADR 0104). */
+  private hidesRoad(x: number, y: number): boolean {
+    const { ends } = this;
+    for (let i = 0; i < ends.length; i += 1 + 2 * ends[i]) {
+      const last = i + 2 * ends[i] - 1;
+      if (Math.hypot(x - ends[last], y - ends[last + 1]) > END_WOODS[2]) continue;
+      const wide = END_WOODS[0] + END_WOODS[1] * fbm(x / 160 - 5, y / 160 + 9, 23);
+      for (let k = i + 1; k < last; k += 2) {
+        const [ax, ay, bx, by] = ends.subarray(k, k + 4);
+        const [dx, dy] = [bx - ax, by - ay];
+        const t = Math.min(
+          Math.max(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1), 0),
+          1,
+        );
+        if (Math.hypot(ax + dx * t - x, ay + dy * t - y) < wide) return true;
+      }
+    }
+    return false;
   }
 
   patch(x: number, y: number): Patch {

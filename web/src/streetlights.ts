@@ -30,8 +30,9 @@ const POOL_RADIUS = 14;
 // `RoadClass` values, inlined so this module loads in Node tests without a bundler.
 const ALLEY = 2;
 const PEDESTRIAN = 6;
-/** Out in the country, so unlit (ADR 0104). */
 const OUTSIDE_ROAD = 9;
+/** The road from outside runs in the country: it is lit this far from where streets meet it (ADR 0104). */
+const LIT = 130;
 
 const STEEL = new THREE.Color(0x6f747a);
 const HOUSING = new THREE.Color(0x3a3d42);
@@ -47,6 +48,7 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     if (spots.length) cornered.add(`${j.x},${j.z}`);
     for (const spot of spots) out.push(...spot);
   }
+  const lit = streetEnds(segments);
   const ends = new Map<string, number>();
   for (let i = 0; i < segments.length; i += 5)
     for (const k of [0, 2]) {
@@ -77,9 +79,10 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
     const start = continues ? chain : 0;
     chain = start + length;
     last = [bx, by, cls];
-    if (length === 0 || cls === OUTSIDE_ROAD) continue;
+    const outside = cls === OUTSIDE_ROAD;
+    if (length === 0 || (outside && !lit.length)) continue;
     const [ux, uy] = [(bx - ax) / length, (by - ay) / length];
-    const step = STEP[isMain(cls) ? 1 : cls] ?? STEP[0];
+    const step = outside ? STEP[0] : (STEP[isMain(cls) ? 1 : cls] ?? STEP[0]);
     const half = roadHalfWidth(cls) + INSET;
     const [offA, offB] = [keepOff(ax, ay), keepOff(bx, by)];
     for (let k = Math.floor(start / step) + 1; k * step <= chain; k++) {
@@ -87,12 +90,25 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
       if (s < offA || length - s < offB) continue;
       const side = k % 2 ? 1 : -1;
       const [x, y] = [ax + ux * s - uy * half * side, ay + uy * s + ux * half * side];
+      if (outside && !lit.some(([jx, jy]) => Math.hypot(jx - x, jy - y) < LIT)) continue;
       // Closer to some other road than to its own: inside a junction or on other asphalt.
       if (clearance.roadGap(x, y) < INSET / 2) continue;
       out.push(x, y, Math.atan2(-ux * side, uy * side));
     }
   }
   return new Float32Array(out);
+}
+
+/** Where streets meet the road from outside. */
+function streetEnds(segments: Float32Array): [number, number][] {
+  const [own, others] = [new Map<string, [number, number]>(), new Set<string>()];
+  for (let i = 0; i < segments.length; i += 5)
+    for (const k of [i, i + 2]) {
+      const key = `${segments[k]},${segments[k + 1]}`;
+      if (segments[i + 4] === OUTSIDE_ROAD) own.set(key, [segments[k], segments[k + 1]]);
+      else others.add(key);
+    }
+  return [...own].filter(([key]) => others.has(key)).map(([, at]) => at);
 }
 
 /** One lamp at a junction of streets, two across from each other where a main road crosses. */

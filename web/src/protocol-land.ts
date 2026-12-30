@@ -107,6 +107,8 @@ export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
   heights: Int16Array;
   bounds: [number, number, number, number];
   climate: Climate;
+  /** `[x, y]` along the road from outside (ADR 0104), from end to end; empty if `rough`. */
+  road: Float32Array;
 }
 
 export type LandMessage =
@@ -125,4 +127,6 @@ export type LandMessage =
     /** `[ax, ay, bx, by]` of a first street to suggest, from the road from outside towards the
      * middle (ADR 0104); empty for a city without that road. */
     firstStreet: Float32Array;
+    /** Where that road is only seen, past where its cars come and go: `[n, x0, y0, …]` per end, outwards. */
+    tails: Float32Array;
   };

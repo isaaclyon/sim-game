@@ -1,18 +1,20 @@
 //! Finding the way of the road from outside over the land: the cheapest one on a coarse grid, where
 //! slopes, shores, water and the first streets' ground cost extra.
 
+use std::cell::RefCell;
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 
-use super::{PAST, dist, past};
+use super::{PAST, dist, past, smooth};
 use crate::block::Rect;
-use crate::geometry::{Point, lerp};
+use crate::geometry::{Point, Shape, lerp};
 use crate::land::Land;
 use crate::rng::mix;
 
-const CELL: f32 = 64.0;
-/// Water is crossed in one straight line of at most this many moves.
-const LONGEST_BRIDGE: i32 = 14;
+/// The grid's cells, metres: finer ones where the first find no easy way.
+const CELLS: [f32; 3] = [64.0, 32.0, 20.0];
+/// Water is crossed in one straight line of at most this many metres along each axis.
+const LONGEST_BRIDGE: f32 = 900.0;
 /// What a metre over water costs, and any bridge at all, in metres of level road.
 const OVER_WATER: f32 = 20.0;
 const BRIDGE: f32 = 1500.0;
@@ -21,6 +23,14 @@ const WADING: f32 = 400.0;
 /// Within these distances of water the road keeps off, metres, and what a metre
 /// costs there, in metres of level road.
 const SHORE: [(f32, f32); 2] = [(80.0, 4.0), (220.0, 2.0)];
+/// Up to this slope a road only costs more to climb; past it, it goes a long way round.
+pub(super) const EASY: f32 = 0.06;
+const STEEP: f32 = 600.0;
+/// A first town wants this much of the ground about its first street to be dry and no steeper.
+const ROOM: f32 = 0.85;
+const LEVEL: f32 = 0.1;
+/// A crossing no steeper than this in all is kept, as `smooth::steep` counts.
+const SLIGHT: f32 = 120.0;
 /// A cliff is all but out of the question.
 const CLIFF: f32 = 60.0;
 /// Past the map the road costs more, so that it does not run along the outside of the edge.
@@ -57,6 +67,7 @@ const MOVES: [(i32, i32); 16] = [
 /// What the road passes over, looked up once.
 pub(super) struct Ground<'a> {
     land: &'a Land,
+    cell: f32,
     bounds: Rect,
     seed: u64,
     middle: Point,
@@ -69,18 +80,75 @@ pub(super) struct Ground<'a> {
     wet: Vec<bool>,
     /// What a level metre costs here for the water nearby.
     shore: Vec<f32>,
+    /// What each move from each point to its neighbour costs, once asked; NaN before.
+    moves: RefCell<Vec<f32>>,
 }
 
 /// The way from outside to the end, or to outside again, and whether it is the latter.
-pub(super) fn find(land: &Land, bounds: Rect, seed: u64) -> Option<(Vec<Point>, bool)> {
+pub(super) fn find(land: &Land, bounds: Rect, seed: u64) -> Option<(Vec<Shape>, bool)> {
     let seed = mix(seed, 0x6f75_7473_6964_6572);
-    let ground = Ground::new(land, bounds, seed)?;
-    let crossing = mix(seed, 1).is_multiple_of(2);
-    if crossing && let Some(way) = ground.crossing() {
-        return Some((ground.simple(&way), true));
+    let far_steep = |legs: &[Shape]| {
+        legs.iter()
+            .map(|&leg| smooth::steep(land, leg))
+            .sum::<f32>()
+    };
+    let mut best: Option<(f32, (Vec<Shape>, bool))> = None;
+    for cell in CELLS {
+        let ground = Ground::new(land, bounds, seed, cell)?;
+        let crosses = mix(seed, 1).is_multiple_of(2);
+        for across in [true, false] {
+            if across && !crosses {
+                continue;
+            }
+            let way = if across {
+                ground.crossing()
+            } else {
+                ground.connector()
+            };
+            let Some(way) = way else { continue };
+            let legs = smooth::legs(land, &ground.simple(&way));
+            let short = (ROOM - room(land, bounds, &legs)).max(0.0);
+            let steep = far_steep(&legs) + SLIGHT * 20.0 * short;
+            if steep < SLIGHT {
+                return Some((legs, across));
+            }
+            if best.as_ref().is_none_or(|(least, _)| steep < *least) {
+                best = Some((steep, (legs, across)));
+            }
+        }
     }
-    let way = ground.connector()?;
-    Some((ground.simple(&way), false))
+    best.map(|(_, road)| road)
+}
+
+/// How much of the ground where the first street would lead is dry and level enough for a first
+/// town, `0..1`.
+fn room(land: &Land, bounds: Rect, legs: &[Shape]) -> f32 {
+    /// How far the first street leads, and the ground looked at round its end, metres.
+    const ON: f32 = 160.0;
+    const STEP: f32 = 50.0;
+    let middle = ((bounds[0] + bounds[2]) / 2.0, (bounds[1] + bounds[3]) / 2.0);
+    let near = (legs.iter())
+        .flat_map(|leg| (0..=32).map(|k| leg.point(k as f32 / 32.0)))
+        .min_by(|&a, &b| dist(a, middle).total_cmp(&dist(b, middle)));
+    let Some(near) = near.filter(|&p| dist(p, middle) > 1.0) else {
+        return 0.0;
+    };
+    let end = lerp(near, middle, (ON / dist(near, middle)).min(1.0));
+    let (mut good, mut all) = (0.0, 0.0);
+    for (i, j) in (-5..=5).flat_map(|i| (-5..=5).map(move |j| (i, j))) {
+        if i * i + j * j > 25 {
+            continue;
+        }
+        let at = |i: f32, j: f32| (end.0 + i * STEP, end.1 + j * STEP);
+        let (i, j) = (i as f32, j as f32);
+        let h = |i, j| land.height_anywhere(at(i, j));
+        let rise = (h(i + 0.5, j) - h(i - 0.5, j), h(i, j + 0.5) - h(i, j - 0.5));
+        all += 1.0;
+        if !land.wet_anywhere(at(i, j), 0.0) && dist((0.0, 0.0), rise) < LEVEL * STEP {
+            good += 1.0;
+        }
+    }
+    good / all
 }
 
 /// `0..1` from a seed.
@@ -89,13 +157,14 @@ fn share(seed: u64, n: u64) -> f32 {
 }
 
 impl<'a> Ground<'a> {
-    fn new(land: &'a Land, bounds: Rect, seed: u64) -> Option<Self> {
+    fn new(land: &'a Land, bounds: Rect, seed: u64, cell: f32) -> Option<Self> {
         let size = (bounds[2] - bounds[0]).min(bounds[3] - bounds[1]);
-        if size < 10.0 * CELL {
+        if size < 10.0 * CELLS[0] {
             return None;
         }
-        let count = |a: f32, b: f32| ((b - a + 2.0 * PAST) / CELL).ceil() as i32 + 1;
+        let count = |a: f32, b: f32| ((b - a + 2.0 * PAST) / cell).ceil() as i32 + 1;
         let mut g = Self {
+            cell,
             land,
             bounds,
             seed,
@@ -107,13 +176,14 @@ impl<'a> Ground<'a> {
             rows: count(bounds[1], bounds[3]),
             wet: Vec::new(),
             shore: Vec::new(),
+            moves: RefCell::default(),
         };
         let all = 0..(g.cols * g.rows) as usize;
         // Past the map a point stands for the ground up to the next one.
         g.wet = (all.clone())
             .map(|k| {
                 let p = g.at(k);
-                g.land.wet_anywhere(p, 0.8 * CELL)
+                g.land.wet_anywhere(p, 0.8 * cell)
             })
             .collect();
         g.shore = all
@@ -129,6 +199,7 @@ impl<'a> Ground<'a> {
                 near.map_or(1.0, |&(_, dearer)| dearer)
             })
             .collect();
+        g.moves = RefCell::new(vec![f32::NAN; g.wet.len() * MOVES.len()]);
         Some(g)
     }
 
@@ -137,7 +208,7 @@ impl<'a> Ground<'a> {
         if !self.off(p) {
             return self.land.needs_bridge(p);
         }
-        let near = |v: f32, v0: f32, n: i32| (((v - v0) / CELL + 0.5) as i32).clamp(0, n - 1);
+        let near = |v: f32, v0: f32, n: i32| (((v - v0) / self.cell + 0.5) as i32).clamp(0, n - 1);
         let (i, j) = (near(p.0, self.x0, self.cols), near(p.1, self.y0, self.rows));
         self.wet[(j * self.cols + i) as usize]
     }
@@ -145,8 +216,8 @@ impl<'a> Ground<'a> {
     fn at(&self, k: usize) -> Point {
         let k = k as i32;
         (
-            self.x0 + (k % self.cols) as f32 * CELL,
-            self.y0 + (k / self.cols) as f32 * CELL,
+            self.x0 + (k % self.cols) as f32 * self.cell,
+            self.y0 + (k / self.cols) as f32 * self.cell,
         )
     }
 
@@ -183,7 +254,7 @@ impl<'a> Ground<'a> {
     /// What a straight road from `a` to `b` costs, in metres of level road.
     fn cost(&self, a: Point, b: Point) -> f32 {
         let length = dist(a, b);
-        let steps = (length / 24.0).ceil().max(1.0);
+        let steps = (length / 16.0).ceil().max(1.0);
         let step = length / steps;
         let mut before = self.land.height_anywhere(a);
         let (mut total, mut bridged) = (0.0, false);
@@ -198,7 +269,9 @@ impl<'a> Ground<'a> {
                 total += step * if self.off(mid) { WADING } else { OVER_WATER };
                 continue;
             }
-            let mut rate = 1.0 + 25.0 * grade + 500.0 * grade * grade;
+            let steep = (grade - EASY).max(0.0);
+            let mut rate =
+                1.0 + 25.0 * grade + 500.0 * grade * grade + STEEP * (1.0 + 16.0 * steep) * steep;
             if self.land.on_cliff(mid) {
                 rate += CLIFF;
             }
@@ -219,6 +292,7 @@ impl<'a> Ground<'a> {
         let n = self.wet.len();
         let (mut cost, mut via) = (vec![f32::INFINITY; n], vec![usize::MAX; n]);
         let mut open = BinaryHeap::new();
+        let mut moves = self.moves.borrow_mut();
         for &k in from {
             cost[k] = 0.0;
             open.push(Open(0.0, k));
@@ -228,9 +302,10 @@ impl<'a> Ground<'a> {
                 continue;
             }
             let (i, j) = (k as i32 % self.cols, k as i32 / self.cols);
-            for (di, dj) in MOVES {
+            let longest = (LONGEST_BRIDGE / self.cell) as i32;
+            for (m, (di, dj)) in MOVES.into_iter().enumerate() {
                 // On over any water to the first dry point.
-                let landing = (1..=LONGEST_BRIDGE).find_map(|n| {
+                let landing = (1..=longest).find_map(|n| {
                     let (i, j) = (i + n * di, j + n * dj);
                     if i < 0 || j < 0 || i >= self.cols || j >= self.rows {
                         return Some(None);
@@ -240,7 +315,11 @@ impl<'a> Ground<'a> {
                 });
                 let Some(Some(next)) = landing else { continue };
                 let (a, b) = (self.at(k), self.at(next));
-                let mut step = self.cost(a, b) + (self.shore[next] - 1.0) * dist(a, b);
+                let known = &mut moves[k * MOVES.len() + m];
+                if known.is_nan() {
+                    *known = self.cost(a, b);
+                }
+                let mut step = *known + (self.shore[next] - 1.0) * dist(a, b);
                 if avoid.get(next) == Some(&true) {
                     step *= 20.0;
                 }
@@ -305,7 +384,7 @@ impl<'a> Ground<'a> {
             let u = (i as f32 / long, j as f32 / long);
             let far = PASS.0 + (PASS.1 - PASS.0) * share(self.seed, 20 + n as u64);
             let far = far * self.scale;
-            let near = |v: f32, v0: f32| ((v - v0) / CELL).round() as i32;
+            let near = |v: f32, v0: f32| ((v - v0) / self.cell).round() as i32;
             let (i, j) = (
                 near(self.middle.0 + u.0 * far, self.x0),
                 near(self.middle.1 + u.1 * far, self.y0),
@@ -357,7 +436,7 @@ impl<'a> Ground<'a> {
         let avoid: Vec<bool> = (0..self.wet.len())
             .map(|k| {
                 let q = self.at(k);
-                dist(p, q) > 4.0 * CELL && one.iter().any(|&o| dist(o, q) < 4.0 * CELL)
+                dist(p, q) > 4.0 * self.cell && one.iter().any(|&o| dist(o, q) < 4.0 * self.cell)
             })
             .collect();
         let (cost, via) = self.spread(&[near], &avoid);

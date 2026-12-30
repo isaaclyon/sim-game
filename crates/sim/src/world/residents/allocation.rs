@@ -195,7 +195,10 @@ impl World {
                     if !self.building_closing(b as u32) {
                         self.residents.vacant.insert(h);
                     }
-                    let delay = 5 + self.residents.rng.below(41);
+                    let mut delay = 5 + self.residents.rng.below(41);
+                    if self.first_families_drive() {
+                        delay /= 5; // Driving here takes long enough.
+                    }
                     self.residents.arrivals.push(Reverse((
                         self.totals.tick + self.secs_to_ticks(delay as f32),
                         h,
@@ -221,7 +224,11 @@ impl World {
             self.residents.arrivals.pop();
             let h = home as usize;
             let b = self.homes.building[h];
-            if self.homes.household[h].is_some() || !self.buildings.active[b as usize] {
+            // A family on its way asks again itself if it fails.
+            if self.homes.household[h].is_some()
+                || !self.buildings.active[b as usize]
+                || self.outside.expects(home)
+            {
                 continue;
             }
             if !self.building_fills_vacancies(b) {

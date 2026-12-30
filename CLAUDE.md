@@ -85,9 +85,11 @@ report a small bug than wait for a polished one.
 - The road from outside (ADR 0104): class 9 (`RoadClass::Outside`), which only the map lays; nobody removes, changes or pays for it
   and no lot faces it. Only `World::with_outside_road` adds it (the game, and command logs whose map line ends in `outside`); without it
   people appear in their homes, as in most tests. `roads` ends with what is seen of it past where its cars come and go, as more class 9
-  segments that are no road of the sim. `land` carries `firstStreet`, `[ax, ay, bx, by]` from it towards the middle, empty without it.
+  segments that are no road of the sim. `land` carries `firstStreet`, `[ax, ay, bx, by]` from it towards the middle, empty without it, and `tails`,
+  `[n, x0, y0, …]` per end that is only seen, round which the page plants woods; `mapPreview` carries `road`, `[x, y]` along it, empty if `rough`.
+  An edit keeps its cars where they are (`world/outside/edits.rs`), so none vanish in the open.
   `inspect` of a car on it whose people do not live in town answers `outsider`: `errand` 1 = moving in, to `home`, 2 = leaving,
-  3 = passing through. `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
+  3 = passing through, 4 = come to look at a town the road ends in. `Need` 15 = homes no road joins to it. What `outside/` generates is saved with the town, so changing it refuses none.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;

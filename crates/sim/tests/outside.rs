@@ -176,7 +176,7 @@ fn people_move_in_by_car_and_only_once_the_town_is_linked() {
             waited += 1;
             assert!(waited < 600, "nobody came");
         }
-        assert!((30..150).contains(&waited), "they came in {waited} s");
+        assert!(waited < 90, "they came in {waited} s");
         assert!(coming(&w) > 0 && !needs_road(&w));
         run(&mut w, 600);
         assert!(w.stats().population > 60, "{}", w.stats().population);
@@ -258,9 +258,63 @@ fn through_traffic_keeps_to_its_road() {
         }
     }
     assert!(seen > 0);
+    // Where it ends in town, people come to look and are gone again.
     let mut w = town(IN);
-    run(&mut w, 300);
-    assert_eq!(on(&w, |_| true), 0);
+    run(&mut w, 900);
+    assert_eq!(on(&w, |_| true), on(&w, |e| e == Errand::Looking));
+    assert!((5..60).contains(&on(&w, |_| true)));
+}
+
+/// Where each car on the road from outside is, and what for; None for any other.
+fn on_the_highway(w: &World) -> Vec<Option<(f32, f32, Errand)>> {
+    let mut agents = Vec::new();
+    w.write_agent_snapshot(&mut agents);
+    let (cars, _) = agents.as_chunks::<5>();
+    (cars.iter().enumerate())
+        .map(|(a, car)| {
+            let errand = w.outsider_info(a as u32)?.errand;
+            let outside = w.roads.lane_class(w.agents.lane[a]) == RoadClass::Outside;
+            (car[3] >= 0.0 && outside).then_some((car[0], car[1], errand))
+        })
+        .collect()
+}
+
+#[test]
+fn nobody_appears_or_vanishes_on_the_open_road() {
+    for seed in [ACROSS, IN] {
+        let mut w = town(seed);
+        let mut before = on_the_highway(&w);
+        assert!(before.iter().flatten().count() > 10, "cars to start with");
+        let [ax, ay, bx, by] = settle(&mut w, true);
+        let [x0, y0, x1, y1] = w.bounds();
+        let (mx, my) = ((ax + bx) / 2.0, (ay + by) / 2.0);
+        for t in 0..6000 {
+            // The street is taken away and put back under the traffic now and then.
+            match t % 1500 {
+                1000 => assert!(w.apply(Command::DeleteRoad { x: mx, y: my })),
+                1200 => assert!(w.apply(Command::Undo)),
+                _ => {}
+            }
+            w.tick();
+            let now = on_the_highway(&w);
+            for (a, &is) in now.iter().enumerate() {
+                let was = before.get(a).copied().flatten();
+                let ((Some((x, y, errand)), None) | (None, Some((x, y, errand)))) = (is, was)
+                else {
+                    continue;
+                };
+                let off = x < x0 || x > x1 || y < y0 || y > y1;
+                let street = (x - ax).hypot(y - ay) < 40.0;
+                // Where the road ends, some turn round.
+                let turns = seed == IN && matches!(errand, Errand::Looking | Errand::MovingOut);
+                assert!(
+                    off || street || turns,
+                    "seed {seed}, tick {t}: car {a}, {errand:?}, at {x}, {y}"
+                );
+            }
+            before = now;
+        }
+    }
 }
 
 #[test]

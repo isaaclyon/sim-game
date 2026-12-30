@@ -212,6 +212,7 @@ impl Sim {
                 Errand::MovingIn(_) => 1,
                 Errand::MovingOut => 2,
                 Errand::PassingThrough => 3,
+                Errand::Looking => 4,
             },
             home: info.home.as_ref().map(|p| p.building),
             home_zone: info.home.as_ref().map(|p| p.zone as u8),

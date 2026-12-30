@@ -2,6 +2,7 @@
 //! straight (ADR 0074).
 
 use super::dist;
+use super::route::EASY;
 use crate::geometry::{Point, Shape, lerp};
 use crate::land::Land;
 
@@ -37,6 +38,15 @@ pub(super) fn legs(land: &Land, way: &[Point]) -> Vec<Shape> {
         reach[k - 1][1] = from;
         reach[k][0] = to;
     }
+    for k in 1..n - 1 {
+        let [before, after] = reach[k];
+        if before > 1.0 && after > 1.0 {
+            let from = toward(way[k], way[k - 1], before);
+            let to = toward(way[k], way[k + 1], after);
+            let share = best_share(land, from, way[k], to);
+            reach[k] = [before * share, after * share];
+        }
+    }
     let mut out = Vec::new();
     let mut at = way[0];
     for k in 1..n {
@@ -59,6 +69,45 @@ fn push(out: &mut Vec<Shape>, a: Point, b: Point, control: Option<Point>) {
     if dist(a, b) > 1.0 {
         out.push(Shape { a, control, b });
     }
+}
+
+/// How much too steep a leg is: metres of it times how far it is past an easy slope, in hundredths.
+pub(super) fn steep(land: &Land, leg: Shape) -> f32 {
+    let steps = (dist(leg.a, leg.b) / 12.0).ceil().max(1.0);
+    let mut last = leg.a;
+    let mut total = 0.0;
+    for k in 1..=steps as u32 {
+        let p = leg.point(k as f32 / steps);
+        if !land.wet_anywhere(p, 0.0) && !land.wet_anywhere(last, 0.0) {
+            let rise = (land.height_anywhere(p) - land.height_anywhere(last)).abs();
+            total += (rise - EASY * dist(last, p)).max(0.0) * 100.0;
+        }
+        last = p;
+    }
+    total
+}
+
+/// How much of the room at a corner its curve takes to climb least, preferring a wide one.
+fn best_share(land: &Land, a: Point, corner: Point, b: Point) -> f32 {
+    let on = |share: f32| {
+        let (start, end) = (lerp(corner, a, share), lerp(corner, b, share));
+        let curve = Shape {
+            a: start,
+            control: Some(corner),
+            b: end,
+        };
+        let line = |a, b| Shape {
+            a,
+            control: None,
+            b,
+        };
+        steep(land, curve) + steep(land, line(a, start)) + steep(land, line(end, b))
+    };
+    [1.0, 0.75, 0.5, 0.33]
+        .into_iter()
+        .map(|share| (on(share) + 40.0 * (1.0 - share), share))
+        .min_by(|a, b| a.0.total_cmp(&b.0))
+        .map_or(1.0, |(_, share)| share)
 }
 
 /// The point `far` metres from `a` towards `b`.

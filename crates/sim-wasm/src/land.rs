@@ -25,15 +25,16 @@ fn decode_settings(s: &[u8]) -> MapSettings {
 #[wasm_bindgen]
 pub struct MapSketch {
     land: Land,
-    bounds: Vec<f32>,
+    bounds: [f32; 4],
+    seed: u64,
 }
 
 impl MapSketch {
-    fn new(source: Source, cols: u32, rows: u32, rough: bool) -> Self {
+    fn new(source: Source, seed: u64, cols: u32, rows: u32, rough: bool) -> Self {
         let cfg = Config::default();
-        let bounds = World::empty(cfg.clone(), cols, rows).bounds().to_vec();
+        let bounds = World::empty(cfg.clone(), cols, rows).bounds();
         let land = World::land_for(source, cfg, cols, rows, rough);
-        Self { land, bounds }
+        Self { land, bounds, seed }
     }
 }
 
@@ -44,19 +45,25 @@ impl MapSketch {
     pub fn of_map(kind: u8, seed: u32, cols: u32, rows: u32, rough: bool) -> MapSketch {
         let kind = MapKind::from_u8(kind).unwrap_or(MapKind::Flat);
         let seed = seed.into();
-        Self::new(Source::Kind { kind, seed }, cols, rows, rough)
+        Self::new(Source::Kind { kind, seed }, seed, cols, rows, rough)
     }
 
     /// The map `Sim::on_custom` would start on.
     pub fn of_custom(settings: &[u8], seed: u32, cols: u32, rows: u32, rough: bool) -> MapSketch {
         let settings = decode_settings(settings);
         let seed = seed.into();
-        Self::new(Source::Custom { settings, seed }, cols, rows, rough)
+        Self::new(Source::Custom { settings, seed }, seed, cols, rows, rough)
     }
 
     /// `[min_x, min_y, max_x, max_y]` of the map.
     pub fn bounds(&self) -> Vec<f32> {
-        self.bounds.clone()
+        self.bounds.to_vec()
+    }
+
+    /// `[x, y]` along the road from outside a town here would start with (ADR 0104). It takes a while,
+    /// and on a rough map it would run elsewhere.
+    pub fn outside_road(&self) -> Vec<f32> {
+        World::outside_road_on(&self.land, self.bounds, self.seed)
     }
 
     /// As `Sim::river_outline`.

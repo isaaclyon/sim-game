@@ -13,6 +13,7 @@ impl World {
         let versions = self.site_versions();
         let roads = self.roads.version;
         let captured = self.before_command(&cmd);
+        self.note_outsiders();
         let chain = matches!(cmd, Command::BuildCurve { chain: true, .. });
         let changed = match cmd {
             Command::SpawnAgents { count } => self.spawn_agents(count),
@@ -126,6 +127,7 @@ impl World {
         self.ensure_fire();
         self.ensure_schools();
         self.sync_roadside();
+        self.put_back_outsiders();
         if changed {
             self.after_command(chain, captured);
         }

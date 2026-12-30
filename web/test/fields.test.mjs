@@ -41,3 +41,11 @@ test('nobody farms a hillside or the snow', () => {
   assert.equal(on(cold, 4100, 9000), 0, `snow lies at ${liftAt(6000, 0)} m`);
   setRelief(new Int16Array(), []);
 });
+
+test('the road from outside ends in woods', () => {
+  const tail = new Float32Array([3, -800, 0, -1100, 40, -1450, 60]);
+  const land = new Land(EXTENT, null, biomeOf(), tail);
+  for (let k = 1; k < 7; k += 2) assert.ok(land.woods(tail[k], tail[k + 1]));
+  const open = new Land(EXTENT);
+  assert.equal(land.woods(3000, 3000), open.woods(3000, 3000));
+});

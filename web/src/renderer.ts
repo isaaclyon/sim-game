@@ -190,10 +190,10 @@ export class Renderer {
 
   /** The sim's river (`land` in protocol-land.ts); give it before a new city's roads. */
   setLand(land: Extract<FromWorker, { type: 'land' }>) {
-    const { river, edges, heights, climate, beyond } = land;
-    this.firstStreet = land.firstStreet;
+    const { river, edges, heights, climate, beyond, tails, firstStreet } = land;
+    this.firstStreet = firstStreet;
     this.roads.edges.fromArray(edges);
-    this.power.river = this.scenery.setLand(river, edges, heights, climate, beyond);
+    this.power.river = this.scenery.setLand(river, edges, heights, climate, beyond, tails);
     this.buildings.region = this.scenery.region;
   }
 

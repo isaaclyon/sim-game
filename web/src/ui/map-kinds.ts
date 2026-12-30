@@ -1,7 +1,8 @@
 // Map presets and SVG map preview (ADR 0080, 0102): classic shapes plus dynamic biome/terrain
 // presets, and a live preview reflecting water, hills, cliffs, snow and forest coverage.
-import { WATER } from '../palette.ts';
+import { ROADS, WATER } from '../palette.ts';
 import { type Climate, MapKind, type MapSettings, TEMPERATE } from '../protocol.ts';
+import { OUTSIDE_ROAD } from '../protocol-designs.ts';
 import { biomeOf } from '../scenery/biome.ts';
 
 export interface MapPreset {
@@ -229,13 +230,15 @@ function hillShade(
 }
 
 /** A picture of a map: `river` rings as in the `land` message, around `(cx, cy)`,
- * with `height` in metres and `climate` biome tinting. */
+ * with `height` in metres and `climate` biome tinting, and the `[x, y]` points of the `road` from
+ * outside. */
 export function mapPicture(
   river: ArrayLike<number>,
   cx: number,
   cy: number,
   height?: (x: number, y: number) => number,
   climate: Climate = TEMPERATE,
+  road: ArrayLike<number> = [],
 ): string {
   const [w, d] = VIEW;
   const [x0, y0] = [cx - (w / 2) * METRES, cy - (d / 2) * METRES];
@@ -250,6 +253,10 @@ export function mapPicture(
     }
     if (points.length > 2) path += `M${points.join('L')}Z`;
   }
+  let way = '';
+  for (let k = 0; k < road.length; k += 2)
+    way += `${way ? 'L' : 'M'}${near((road[k] - x0) / METRES, w)} ${near(d - (road[k + 1] - y0) / METRES, d)}`;
+  const line = 'fill="none" stroke-linecap="round" stroke-linejoin="round"';
   const treeCount = Math.round((climate.forest / 100) * WOODS.length);
   const scale = 0.75 + (climate.forest / 100) * 0.55;
   const treeColor = hex(biome.coniferShare > 0.55 ? biome.conifer : biome.canopy[0]);
@@ -265,5 +272,7 @@ export function mapPicture(
   return `<svg viewBox="0 0 ${w} ${d}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">
     <rect width="${w}" height="${d}" fill="${hex(biome.ground.grass)}"/>${biome.desert ? '' : woods}
     ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}${biome.desert ? woods : ''}
-    <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/></svg>`;
+    <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/>
+    <path d="${way}" stroke="#fff" stroke-width="52" ${line}/>
+    <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/></svg>`;
 }

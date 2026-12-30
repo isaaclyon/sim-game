@@ -123,9 +123,9 @@ export interface Budget {
 }
 
 /** A car on the road from outside (ADR 0104), whose people do not live in town: `errand` 1 = moving
- * in, to `home`, 2 = leaving for good, 3 = passing through. */
+ * in, to `home`, 2 = leaving for good, 3 = passing through, 4 = come to look and going back. */
 export interface Outsider {
-  errand: 1 | 2 | 3;
+  errand: 1 | 2 | 3 | 4;
   home: Place | null;
   trip: Citizen['trip'];
 }

@@ -81,6 +81,9 @@ impl World {
                 self.agents.look_ahead(agent);
                 continue;
             }
+            if self.lift_outsider(agent) {
+                continue;
+            }
             if driving {
                 self.traffic.remove(agent, &self.agents);
                 self.agents.node[a] = self.roads.lane_to[self.agents.lane[a] as usize];

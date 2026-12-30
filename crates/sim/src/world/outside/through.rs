@@ -1,14 +1,18 @@
 //! The cars that only pass through (ADR 0104), from one end of the road from outside to the other.
 
-use super::{Errand, NEAR_M};
+use super::Errand;
 use crate::agents::{AgentId, AgentState};
 use crate::clock::clock_at;
-use crate::geometry::dist;
 use crate::road::{LaneId, NodeId, RoadClass};
 use crate::world::World;
 
 /// Seconds between cars passing through, by the hours of the day in fours from midnight.
 const THROUGH_S: [f32; 6] = [70.0, 14.0, 12.0, 14.0, 12.0, 30.0];
+
+/// While the town is young the road is busier by this much, and one that ends in town has somebody
+/// come to look about this often: its first families are among them.
+const YOUNG: f32 = 0.6;
+const LOOKING_S: f32 = 20.0;
 
 impl World {
     /// The lanes along the road from outside from one of its nodes to another.
@@ -26,48 +30,70 @@ impl World {
         (!way.is_empty()).then_some(way)
     }
 
-    /// The last junction or bend of the road from outside on the way from its end `gate` that is still
-    /// `NEAR_M` from `to`.
-    pub(super) fn on_the_way(&self, gate: NodeId, to: NodeId) -> NodeId {
-        let far = |n: NodeId| {
-            let at = |n: usize| (self.roads.node_x[n], self.roads.node_y[n]);
-            dist(at(n as usize), at(to as usize)) >= NEAR_M
-        };
-        let (mut at, mut came) = (gate, None);
-        loop {
-            let on = (self.roads.out_lanes(at).iter().copied())
-                .find(|&l| self.roads.lane_class(l) == RoadClass::Outside && Some(l ^ 1) != came);
-            // It never comes near: all the way from its end, then.
-            let Some(on) = on else { return gate };
-            let next = self.roads.lane_to[on as usize];
-            if !far(next) {
-                return at;
-            }
-            (at, came) = (next, Some(on));
-        }
-    }
-
-    /// Now and then a car passes through, more by day than at night. Never on a road that ends in
-    /// town: whoever comes in there has come to stay.
+    /// Now and then a car passes through, more by day than at night. Where the road ends in town
+    /// there is no through: while the town is young, people come to look and turn round.
     pub(in crate::world) fn tick_through_traffic(&mut self) {
-        if self.outside.gates.len() < 2 || self.totals.tick < self.outside.next_through {
+        if !self.has_outside_road() || self.totals.tick < self.outside.next_through {
             return;
         }
         let hour = clock_at(self.totals.tick, self.cfg.dt).second_of_day / 3600;
-        let apart = THROUGH_S[hour as usize / 4];
+        let young = self.is_young();
+        let apart = match self.outside.gates.len() {
+            1 if !young => return,
+            1 => LOOKING_S,
+            _ if young => THROUGH_S[hour as usize / 4] * YOUNG,
+            _ => THROUGH_S[hour as usize / 4],
+        };
         let share = self.outside.below(1000) as f32 / 1000.0;
         self.outside.next_through =
             self.totals.tick + self.secs_to_ticks(apart * (0.4 + 1.2 * share));
-        let k = self.outside.below(2) as usize;
-        let (Some(from), Some(to)) = (self.gate(k), self.gate(1 - k)) else {
+        let k = self.outside.below(self.outside.gates.len() as u32) as usize;
+        let Some((errand, way)) = self.way_from_gate(k) else {
             return;
         };
-        let Some(way) = self.along_outside_road(from, to) else {
-            return;
-        };
-        let agent = self.send_car(Errand::PassingThrough, from, to);
-        self.path_queue.pop_back();
+        let to = self.roads.lane_to[way[way.len() - 1] as usize];
+        let agent = self.car_for(errand, self.roads.lane_from[way[0] as usize]);
         self.pass(agent, way, to);
+    }
+
+    /// Where those who only pass by go from gate `k`: out by the other, or to where the road ends.
+    pub(super) fn way_from_gate(&self, k: usize) -> Option<(Errand, Vec<LaneId>)> {
+        let from = self.gate(k)?;
+        if self.outside.gates.len() == 2 {
+            let way = self.along_outside_road(from, self.gate(1 - k)?)?;
+            return Some((Errand::PassingThrough, way));
+        }
+        Some((
+            Errand::Looking,
+            self.along_outside_road(from, self.road_end(from)?)?,
+        ))
+    }
+
+    /// Where the road from outside ends in town, coming from its gate.
+    fn road_end(&self, gate: NodeId) -> Option<NodeId> {
+        let (mut at, mut came) = (gate, None);
+        while let Some(on) = (self.roads.out_lanes(at).iter().copied())
+            .find(|&l| self.roads.lane_class(l) == RoadClass::Outside && Some(l ^ 1) != came)
+        {
+            (at, came) = (self.roads.lane_to[on as usize], Some(on));
+        }
+        (at != gate).then_some(at)
+    }
+
+    /// Sends somebody who came to look, over `path`, back out from where the road ends. False if they
+    /// are out already or cannot.
+    pub(super) fn turn_round(&mut self, agent: AgentId, path: Vec<LaneId>) -> bool {
+        let gate = self.gate(0);
+        let way = back_along(path);
+        let to = way.last().map(|&l| self.roads.lane_to[l as usize]);
+        let Some(to) = to.filter(|_| gate != Some(self.agents.dest[agent as usize])) else {
+            return false;
+        };
+        if !way.iter().all(|&l| self.roads.drives(l)) {
+            return false;
+        }
+        self.pass(agent, way, to);
+        true
     }
 
     /// Puts a car on a way that is known, so that it never goes through town.

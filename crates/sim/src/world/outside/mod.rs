@@ -3,7 +3,12 @@
 //! home kept for it; they become residents at the door, so a drive that fails loses nobody.
 //! Without such a road, as in most tests, people appear in their homes.
 
+mod edits;
+#[cfg(test)]
+mod tests;
 mod through;
+mod way_in;
+mod young;
 
 use std::collections::BTreeSet;
 
@@ -16,6 +21,7 @@ use crate::building::BuildingId;
 use crate::check::{Check, below, ensure, finite};
 use crate::citizen::HomeId;
 use crate::geometry::Point;
+use crate::land::Land;
 use crate::outside::lay;
 use crate::rng::Rng;
 use crate::road::{NodeId, RoadClass};
@@ -29,12 +35,8 @@ const APART_S: f32 = 1.5;
 /// A home no car can reach asks again after this long, and one whose family turned back.
 const ASK_AGAIN_S: f32 = 5.0;
 const TURNED_BACK_S: f32 = 30.0;
-/// The first residents, who set out from this near by: the edge of the map is minutes away, long for a
-/// player who waits for anybody at all.
-const FIRST: u32 = 150;
-const NEAR_M: f32 = 1200.0;
-/// People drive as near as this to a home cars cannot reach and walk the rest, metres.
-const ON_FOOT_M: f32 = 400.0;
+/// A young town's homes wait for a car that is near already, but for those past this many.
+const WAITING: usize = 6;
 /// Cars on their way out at once; the rest of a mass departure is not shown.
 const LEAVING: usize = 60;
 /// A car whose way is lost starts again from the next junction this many times.
@@ -50,6 +52,8 @@ pub enum Errand {
     MovingOut,
     /// On the way from one end of the road to the other.
     PassingThrough,
+    /// Come by a road that ends in town to look round, and back out from its end.
+    Looking,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -74,6 +78,9 @@ pub(super) struct Outside {
     /// The homes families are on their way to; from `cars`.
     #[serde(skip)]
     expected: BTreeSet<HomeId>,
+    /// Where they stood before the command being carried out.
+    #[serde(skip)]
+    stood: Vec<edits::Stood>,
 }
 
 /// What a car says about itself.
@@ -93,7 +100,12 @@ impl Outside {
     }
 
     pub fn passes_through(&self, agent: AgentId) -> bool {
-        (self.find(agent)).is_some_and(|c| self.cars[c].errand == Errand::PassingThrough)
+        (self.find(agent)).is_some_and(|c| {
+            matches!(
+                self.cars[c].errand,
+                Errand::PassingThrough | Errand::Looking
+            )
+        })
     }
 
     /// How many homes a family is on its way to, and whether this is one.
@@ -149,7 +161,8 @@ impl Outside {
                 Errand::None => 0,
                 Errand::MovingOut => 1,
                 Errand::PassingThrough => 2,
-                Errand::MovingIn(home) => 3 + u64::from(home),
+                Errand::Looking => 3,
+                Errand::MovingIn(home) => 4 + u64::from(home),
             });
             mix(u64::from(car.lost));
         }
@@ -180,7 +193,15 @@ impl World {
         self.ensure_water();
         self.sync_roadside();
         self.refresh_upkeep();
+        self.fill_outside_road();
         self
+    }
+
+    /// `[x, y]` along the road from outside that a town of `seed` on `land` would start with, before
+    /// there is one.
+    pub fn outside_road_on(land: &Land, bounds: [f32; 4], seed: u64) -> Vec<f32> {
+        let line = lay(land, bounds, seed).map_or_else(Vec::new, |r| r.line());
+        line.into_iter().flat_map(|p| [p.0, p.1]).collect()
     }
 
     pub fn has_outside_road(&self) -> bool {
@@ -227,60 +248,6 @@ impl World {
         self.roads.nearest_node(x, y, 1.0)
     }
 
-    /// Where a car from outside can stop for building `b`: at its own street, or as near as cars
-    /// get to one that is only for walking. None if it cannot get there and back out.
-    pub(super) fn way_in_from_outside(&mut self, b: BuildingId) -> Option<NodeId> {
-        self.refresh_resident_connectivity();
-        self.stop_for(self.gate(0)?, b)
-    }
-
-    /// As `way_in_from_outside`, with the connections as they were last worked out.
-    fn stop_for(&self, gate: NodeId, b: BuildingId) -> Option<NodeId> {
-        let node = self.building_node(b)?;
-        if self.linked(gate, node) {
-            return Some(node);
-        }
-        let on_foot = &self.residents.walk_component;
-        if on_foot.get(node as usize) != on_foot.get(gate as usize) {
-            return None;
-        }
-        let n = node as usize;
-        self.nearest_linked(gate, (self.roads.node_x[n], self.roads.node_y[n]))
-    }
-
-    /// Whether cars can drive from the gate to `node` and back.
-    fn linked(&self, gate: NodeId, node: NodeId) -> bool {
-        let component = &self.residents.component;
-        let there = component.get(node as usize);
-        there.is_some() && there == component.get(gate as usize)
-    }
-
-    fn nearest_linked(&self, gate: NodeId, from: Point) -> Option<NodeId> {
-        let at = |n: NodeId| {
-            let n = n as usize;
-            (self.roads.node_x[n], self.roads.node_y[n])
-        };
-        (0..self.roads.node_count() as NodeId)
-            .filter(|&n| self.linked(gate, n))
-            .map(|n| (crate::geometry::dist(from, at(n)), n))
-            .filter(|&(far, _)| far <= ON_FOOT_M)
-            .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
-            .map(|(_, n)| n)
-    }
-
-    /// The buildings with homes that stay empty because nobody can drive there from outside.
-    pub(super) fn homes_without_way_in(&self) -> BTreeSet<BuildingId> {
-        let Some(gate) = self.gate(0) else {
-            return BTreeSet::new();
-        };
-        let waiting: BTreeSet<BuildingId> = (self.residents.vacant.iter())
-            .map(|&h| self.homes.building[h as usize])
-            .collect();
-        (waiting.into_iter())
-            .filter(|&b| self.building_fills_vacancies(b) && self.stop_for(gate, b).is_none())
-            .collect()
-    }
-
     /// Sends a family in for a vacant home. None if the town has no road for it to come by, so
     /// that they simply appear; else the seconds after which to ask again, 0 once they are coming.
     pub(super) fn send_for_household(&mut self, home: HomeId) -> Option<f32> {
@@ -296,11 +263,16 @@ impl World {
         }
         let gates = self.outside.gates.len() as u32;
         let from = self.outside.below(gates);
-        let mut from = self.gate(from as usize)?;
-        if self.residents.population < FIRST {
-            from = self.on_the_way(from, to);
-        }
+        let from = self.gate(from as usize)?;
         self.outside.next_in = self.totals.tick + self.secs_to_ticks(APART_S / gates as f32);
+        if self.is_young() {
+            if self.turn_in(home, to) {
+                return Some(0.0);
+            }
+            if self.homes_nobody_comes_to() <= WAITING {
+                return Some(APART_S);
+            }
+        }
         self.send_car(Errand::MovingIn(home), from, to);
         Some(0.0)
     }
@@ -325,8 +297,14 @@ impl World {
         }
     }
 
+    /// Sends a car for `errand` from one junction to another.
+    fn send_car(&mut self, errand: Errand, from: NodeId, to: NodeId) {
+        let agent = self.car_for(errand, from);
+        self.set_off(agent, to);
+    }
+
     /// A car for `errand` at `from`, in the first free slot.
-    fn send_car(&mut self, errand: Errand, from: NodeId, to: NodeId) -> AgentId {
+    fn car_for(&mut self, errand: Errand, from: NodeId) -> AgentId {
         let free = (self.outside.cars.iter()).position(|c| c.errand == Errand::None);
         let car = free.unwrap_or_else(|| {
             let agent = self.agents.push(from);
@@ -340,7 +318,6 @@ impl World {
         self.outside.set(car, errand);
         let agent = self.outside.cars[car].agent;
         self.agents.node[agent as usize] = from;
-        self.set_off(agent, to);
         agent
     }
 
@@ -359,6 +336,8 @@ impl World {
         let a = self.outside.cars[car].agent as usize;
         self.agents.state[a] = AgentState::Dormant;
         self.agents.cleared[a] = false;
+        self.agents.path[a].clear();
+        self.agents.path_idx[a] = 0;
     }
 
     /// Called when one of these cars reaches the end of its route.
@@ -366,6 +345,13 @@ impl World {
         let Some(car) = self.outside.find(agent) else {
             return;
         };
+        if self.outside.cars[car].errand == Errand::Looking {
+            let path = std::mem::take(&mut self.agents.path[agent as usize]);
+            if !self.turn_round(agent, path) {
+                self.stow(car);
+            }
+            return;
+        }
         let Errand::MovingIn(home) = self.outside.cars[car].errand else {
             self.stow(car);
             return;
@@ -387,6 +373,13 @@ impl World {
         }
     }
 
+    /// Empty homes without a family on its way. One on its way to a home that is closing counts for none.
+    pub(in crate::world) fn homes_nobody_comes_to(&self) -> usize {
+        let vacant = &self.residents.vacant;
+        let coming = self.outside.expected.iter().filter(|h| vacant.contains(h));
+        vacant.len() - coming.count()
+    }
+
     fn ask_again(&mut self, home: HomeId) {
         let at = self.totals.tick + self.secs_to_ticks(TURNED_BACK_S);
         (self.residents.arrivals).push(std::cmp::Reverse((at, home)));
@@ -402,7 +395,7 @@ impl World {
         self.outside.cars[car].lost += 1;
         let c = self.outside.cars[car];
         if c.lost <= TRIES {
-            if c.errand != Errand::PassingThrough {
+            if !matches!(c.errand, Errand::PassingThrough | Errand::Looking) {
                 self.set_off(agent, self.agents.dest[agent as usize]);
                 return;
             }

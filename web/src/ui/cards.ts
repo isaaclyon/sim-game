@@ -217,10 +217,11 @@ export function outsiderCard(o: Outsider): Card {
     ],
     2: ['Leaving town', 'Moving away for good', 'Town', 'Out of town'],
     3: ['A passing car', 'On its way somewhere else', 'Out of town', 'Out of town'],
+    4: ['Visitors', 'Come to see the new town', 'Out of town', 'End of the highway'],
   }[o.errand];
   const minutes = o.trip?.minutesLeft ?? 0;
   const trip: TripPlate = {
-    doing: ['Moving in', 'Moving out', 'Passing through'][o.errand - 1],
+    doing: ['Moving in', 'Moving out', 'Passing through', 'Having a look'][o.errand - 1],
     left: o.trip ? `${minutes} min left` : 'Setting off',
     from,
     to,

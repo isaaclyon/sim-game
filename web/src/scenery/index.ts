@@ -42,6 +42,7 @@ export class Scenery {
   private river: River | null = null;
   private climate: Climate = TEMPERATE;
   private reach = 0;
+  private tails: Float32Array = new Float32Array();
   private wild: Float64Array = new Float64Array();
   private fields?: THREE.Mesh;
   private trees?: Forest;
@@ -72,10 +73,12 @@ export class Scenery {
     heights: Int16Array = new Int16Array(),
     climate: Climate = TEMPERATE,
     beyond?: BeyondLand,
+    tails: Float32Array = new Float32Array(),
   ): River | null {
     const river = rings.length ? new River(rings, edges, beyond?.water) : null;
     this.river = river;
     this.climate = climate;
+    this.tails = tails;
     setCactusGardens(biomeOf(climate).desert);
     const margin = Math.max(edges[2] - edges[0], edges[3] - edges[1]) * COUNTRYSIDE + 200;
     setRelief(heights, edges, beyond, margin);
@@ -97,7 +100,7 @@ export class Scenery {
     this.group.clear();
     this.reach = reach;
     const biome = biomeOf(this.climate);
-    const land = new Land(extent, this.river, biome);
+    const land = new Land(extent, this.river, biome, this.tails);
     this.land = land;
     const outer = hills(land, reach, -11);
     outer.userData = LEVEL;

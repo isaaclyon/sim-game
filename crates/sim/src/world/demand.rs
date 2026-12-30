@@ -76,8 +76,7 @@ impl World {
         let office_jobs = self.supply.office_jobs as i32;
         let jobs = (commercial_jobs + industrial_jobs) as i32 + office_jobs;
         let taken = office_jobs.min(population * OFFICE_TAKE_MAX / 100) / 2;
-        let room =
-            (self.residents.vacant.len() - self.outside.expected()) as i32 * ROOM_PER_VACANT_HOME;
+        let room = self.homes_nobody_comes_to() as i32 * ROOM_PER_VACANT_HOME;
         Demand {
             residential: RESIDENTIAL_BASE + jobs - adults - room + self.happiness_demand(),
             commercial: COMMERCIAL_BASE + population * COMMERCIAL_SHARE / 100

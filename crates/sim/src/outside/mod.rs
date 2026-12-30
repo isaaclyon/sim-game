@@ -40,9 +40,20 @@ fn dist(a: Point, b: Point) -> f32 {
 
 /// The road for this land, or None on a map too small for one.
 pub(crate) fn lay(land: &Land, bounds: Rect, seed: u64) -> Option<OutsideRoad> {
-    let (path, crosses) = route::find(land, bounds, seed)?;
-    let legs = smooth::legs(land, &path);
+    let (legs, crosses) = route::find(land, bounds, seed)?;
     Some(cut(bounds, legs, crosses))
+}
+
+impl OutsideRoad {
+    /// The road from end to end in short straight pieces, with what is only seen of it.
+    pub fn line(&self) -> Vec<Point> {
+        let mut line: Vec<Point> = self.tails[0].iter().rev().copied().collect();
+        for leg in &self.legs {
+            line.extend((0..=8).map(|k| leg.point(k as f32 / 8.0)));
+        }
+        line.extend(self.tails.get(1).into_iter().flatten());
+        line
+    }
 }
 
 /// Parts what cars drive on from what is only seen. The first leg starts outside, and so does the

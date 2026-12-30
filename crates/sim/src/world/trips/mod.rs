@@ -55,6 +55,9 @@ impl World {
             {
                 continue;
             }
+            if self.lift_outsider(agent) {
+                continue;
+            }
             if state == AgentState::Driving {
                 self.traffic.remove(agent, &self.agents);
                 self.agents.node[a] = self.roads.lane_to[self.agents.lane[a] as usize];
