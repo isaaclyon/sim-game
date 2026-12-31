@@ -49,6 +49,9 @@ pub(super) fn write_loss(out: &mut Vec<f32>, (x, y): Point) {
     out.extend([1., x, y]);
 }
 impl Crosswalks {
+    pub(super) fn points(&self) -> impl Iterator<Item = Point> + '_ {
+        self.sites.iter().map(|s| s.on)
+    }
     pub(super) fn records(&self) -> Vec<Record> {
         self.sites.iter().map(|s| Record::Crosswalk(s.on)).collect()
     }

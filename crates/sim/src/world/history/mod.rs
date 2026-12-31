@@ -167,6 +167,7 @@ pub enum StepKind {
     Unzone,
     Crosswalk,
     Garage(GarageKind),
+    Quarter,
 }
 
 impl StepKind {
@@ -182,6 +183,7 @@ impl StepKind {
                 | Self::School(_)
                 | Self::Park(_)
                 | Self::Garage(_)
+                | Self::Quarter
         )
     }
 
@@ -191,6 +193,7 @@ impl StepKind {
             Command::BuildRoad { .. } => Self::Road,
             Command::BuildCurve { .. } => Self::Curve,
             Command::BuildGrid { .. } => Self::Grid,
+            Command::LayOut { .. } => Self::Quarter,
             Command::SetRoadClass { .. } | Command::RefitRoads { .. } => Self::Class,
             Command::DeleteRoad { .. } => Self::Bulldoze,
             Command::PlacePlant { kind, .. } => Self::Plant(kind),

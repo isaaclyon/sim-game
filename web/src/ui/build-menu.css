@@ -308,6 +308,7 @@ kbd {
 .strip .options button:hover {
   background: var(--lit);
 }
+#quarter-build,
 .strip .options button[aria-pressed="true"],
 .strip .options button[aria-expanded="true"] {
   background: var(--white);

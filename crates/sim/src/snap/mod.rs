@@ -31,6 +31,7 @@ pub struct Stop {
     pub join: Join,
 }
 
+#[derive(Clone)]
 pub(crate) struct Plan {
     pub stops: Vec<Stop>,
     pub legs: Vec<Shape>,

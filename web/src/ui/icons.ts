@@ -59,6 +59,7 @@ const PATHS = {
   lock: '<rect class="fill" x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   close: '<path d="M6 6l12 12M18 6 6 18"/>',
   warning: '<path d="M12 4 21 19.5H3zM12 10v4.5M12 17v.5"/>',
+  dice: '<rect x="4.5" y="4.5" width="15" height="15" rx="3"/><path class="fill" d="M8 7.5h1.5V9H8zM14.5 7.5H16V9h-1.500zM11.250 11.250h1.500v1.500h-1.500zM8 15h1.500v1.500H8zM14.500 15H16v1.500h-1.500z"/>',
   undo: '<path d="M9 5 4.5 9.5 9 14M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/>',
   redo: '<path d="m15 5 4.5 4.5L15 14m4.5-4.5H10a5.5 5.5 0 0 0 0 11h3"/>',
 } as const;

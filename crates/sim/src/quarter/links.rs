@@ -1,0 +1,248 @@
+//! Joining a quarter to the roads near by: dead ends that point at it are carried on into it, and
+//! it gets a few links of its own if it has too few ways in.
+
+use super::draft::STREET;
+use super::edge::nearest_of;
+use super::ring::{Loop, cross, dot, hit, left, off, towards, unit};
+use super::{Work, first};
+use crate::geometry::{Point, Shape, dist};
+use crate::road::{LaneId, NodeId, RoadClass, RoadId};
+use crate::snap::Join;
+
+/// Links stand at least this far apart, metres.
+const SPACED: f32 = 130.0;
+/// Between two points on a network's roads that could be the start of a link.
+const EVERY: f32 = 14.0;
+
+fn straight(a: Point, b: Point) -> Shape {
+    Shape {
+        a,
+        b,
+        control: None,
+    }
+}
+
+impl Work<'_> {
+    pub(super) fn join_up(&mut self) {
+        self.carry_on();
+        let mut spots = self.ways_in();
+        for _ in 0..self.kind.links {
+            if spots.len() >= self.kind.links {
+                break;
+            }
+            let Some(at) = self.link(&spots) else {
+                break;
+            };
+            spots.push(at);
+        }
+        self.join_islands();
+    }
+
+    fn street(&self) -> RoadClass {
+        first(self.kind.street, self.draft.site)
+    }
+
+    fn is_new(&self, r: RoadId) -> bool {
+        r as usize >= self.draft.old().1
+    }
+
+    /// The city's dead ends near the quarter go on to it.
+    fn carry_on(&mut self) {
+        for tip in self.draft.tips.clone() {
+            let p = self.draft.node(tip);
+            let [lane] = *self.draft.net.out_lanes(tip) else {
+                continue;
+            };
+            if self.draft.net.road_class(lane / 2) == RoadClass::Outside {
+                continue;
+            }
+            let ahead = self.leaving(lane);
+            let ahead = (-ahead.0, -ahead.1);
+            // Dead ends inside are for the streets there to meet.
+            if crate::poly::contains(&self.region, p) {
+                continue;
+            }
+            let new: Vec<Vec<Point>> = (self.draft.net.active_roads())
+                .filter(|&r| self.is_new(r))
+                .map(|r| self.draft.line(r))
+                .collect();
+            let far = self.kind.link.min(150.0);
+            let straight_on = (new.iter())
+                .flat_map(|l| l.windows(2))
+                .filter_map(|w| hit(p, ahead, w[0], w[1], 8.0))
+                .min_by(f32::total_cmp)
+                .filter(|&t| t <= far)
+                .map(|t| off(p, ahead, t));
+            let (gap, aside) = nearest_of(&new, p);
+            let aside = (gap <= far && dot(towards(p, aside), ahead) > 0.5).then_some(aside);
+            for to in [straight_on, aside].into_iter().flatten() {
+                if self.draft.lay(&[straight(p, to)], self.street(), STREET) {
+                    break;
+                }
+            }
+        }
+    }
+
+    /// The unit direction in which `lane` leaves its node.
+    fn leaving(&self, lane: LaneId) -> Point {
+        let shape = self.draft.net.shape(lane / 2);
+        let t = if lane.is_multiple_of(2) {
+            shape.tangent(0.0)
+        } else {
+            let t = shape.tangent(1.0);
+            (-t.0, -t.1)
+        };
+        unit(t)
+    }
+
+    /// Per node, its network: those the city joins somewhere else count as one.
+    fn parts(&self) -> Vec<u32> {
+        let mut parts = self.draft.net.walk_components();
+        for (i, &p) in self.draft.parts.iter().enumerate() {
+            // The first node of the same city network names both.
+            let same = (self.draft.parts.iter())
+                .position(|&q| q == p)
+                .expect("itself");
+            let (from, to) = (parts[i], parts[same]);
+            if from != to {
+                parts
+                    .iter_mut()
+                    .filter(|q| **q == from)
+                    .for_each(|q| *q = to);
+            }
+        }
+        parts
+    }
+
+    /// Where the plan's roads meet the city's.
+    fn ways_in(&self) -> Vec<Point> {
+        let net = &self.draft.net;
+        (0..net.node_count() as NodeId)
+            .filter(|&n| {
+                let lanes = net.out_lanes(n);
+                let new = lanes.iter().filter(|&&l| self.is_new(l / 2)).count();
+                new > 0 && new < lanes.len()
+            })
+            .map(|n| self.draft.node(n))
+            .collect()
+    }
+
+    /// One street from the quarter's edge out to the city, away from those it has.
+    fn link(&mut self, spots: &[Point]) -> Option<Point> {
+        if self.rim.len() < 3 {
+            return None;
+        }
+        let edge = Loop::new(&self.rim);
+        let joined = !spots.is_empty();
+        let city: Vec<(Vec<Point>, bool)> = (0..self.draft.old().1 as RoadId)
+            .filter(|&r| self.draft.net.is_road_active(r))
+            .map(|r| (self.draft.line(r), self.draft.net.road_class(r).is_main()))
+            .collect();
+        let mut ways = Vec::new();
+        for i in (0..edge.pts.len()).step_by(2) {
+            let d = edge.dir(i);
+            let p = edge.pts[i];
+            if spots.iter().any(|&s| dist(s, p) < SPACED) {
+                continue;
+            }
+            let out = (d.1, -d.0);
+            for (w, main) in (city.iter()).flat_map(|(l, m)| l.windows(2).map(move |w| (w, *m))) {
+                let Some(t) = hit(p, out, w[0], w[1], 12.0).filter(|&t| t <= self.kind.link) else {
+                    continue;
+                };
+                let square = cross(out, towards(w[0], w[1])).abs();
+                if square > 0.55 {
+                    // A second way in is not worth as long a road as the first.
+                    let cost = t + 120.0 * (1.0 - square) - if main { 60.0 } else { 0.0 };
+                    if !joined || t < 0.5 * self.kind.link {
+                        ways.push((cost, p, off(p, out, t)));
+                    }
+                }
+            }
+        }
+        let class = first(self.kind.around, self.draft.site);
+        self.first_that_fits(ways, class).or_else(|| {
+            // None straight across: the shortest way at all.
+            if joined {
+                return None;
+            }
+            let lines: Vec<Vec<Point>> = city.iter().map(|c| c.0.clone()).collect();
+            let ways = (edge.pts.iter())
+                .map(|&p| (p, nearest_of(&lines, p)))
+                .filter(|(_, (d, _))| (12.0..=self.kind.link).contains(d))
+                .map(|(p, (d, q))| (d, p, q))
+                .collect();
+            self.first_that_fits(ways, class)
+        })
+    }
+
+    /// Lays the cheapest of `ways` that can be. Its start, or None.
+    fn first_that_fits(
+        &mut self,
+        mut ways: Vec<(f32, Point, Point)>,
+        class: RoadClass,
+    ) -> Option<Point> {
+        ways.sort_by(|a, b| a.0.total_cmp(&b.0));
+        for (_, p, q) in ways.into_iter().take(60) {
+            let ends = (self.draft.settled(p), self.draft.settled(q));
+            if let (Some((p, from)), Some((q, to))) = ends
+                // From a street to a street, never out into the open.
+                && from != Join::New
+                && to != Join::New
+                && self.draft.lay(&[straight(p, q)], class, STREET)
+            {
+                return Some(p);
+            }
+        }
+        None
+    }
+
+    /// Roads inside that nothing joins to the rest get a street or two to it.
+    fn join_islands(&mut self) {
+        for _ in 0..12 {
+            let parts = self.parts();
+            let net = &self.draft.net;
+            let part = |r: RoadId| parts[net.road_ends(r).0 as usize];
+            let Some(home) = net
+                .active_roads()
+                .filter(|&r| self.is_new(r))
+                .map(part)
+                .next()
+            else {
+                return;
+            };
+            let (mut inside, mut rest) = (Vec::new(), Vec::new());
+            for r in net.active_roads() {
+                let line = self.draft.line(r);
+                if part(r) == home {
+                    rest.push(line);
+                } else if line.iter().all(|&p| crate::poly::contains(&self.region, p)) {
+                    inside.push((line, part(r)));
+                }
+            }
+            let Some(&(_, island)) = inside.first() else {
+                return;
+            };
+            let mut ways = Vec::new();
+            for (line, _) in inside.iter().filter(|i| i.1 == island) {
+                for w in line.windows(2) {
+                    let d = towards(w[0], w[1]);
+                    let n = (dist(w[0], w[1]) / EVERY).ceil().max(1.0) as u32;
+                    for k in 0..=n {
+                        let p = crate::geometry::lerp(w[0], w[1], k as f32 / n as f32);
+                        let near = [left(d), (d.1, -d.0), d, (-d.0, -d.1)];
+                        for d in near {
+                            let best = (rest.iter().flat_map(|l| l.windows(2)))
+                                .filter_map(|w| hit(p, d, w[0], w[1], 12.0))
+                                .min_by(f32::total_cmp);
+                            ways.extend(best.map(|t| (t, p, off(p, d, t))));
+                        }
+                    }
+                }
+            }
+            if self.first_that_fits(ways, self.street()).is_none() {
+                return;
+            }
+        }
+    }
+}

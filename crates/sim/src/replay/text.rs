@@ -147,6 +147,17 @@ fn command_text(cmd: &Command) -> String {
             }
             s
         }
+        Command::LayOut {
+            kind,
+            ref outline,
+            seed,
+        } => {
+            s = format!("quarter {} {seed}", name(&QUARTERS, kind));
+            for (x, y) in outline {
+                write!(s, " {x} {y}").expect("writing to a String");
+            }
+            s
+        }
         Command::PlacePlant { kind, x, y } => {
             nums("plant", &[x, y]);
             s + " " + name(&PLANTS, kind)
