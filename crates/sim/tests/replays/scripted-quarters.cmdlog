@@ -12,4 +12,4 @@ river 30 30
 40 quarter industrial-park 9 300 700 660 700 660 1080 300 1080
 50 plant 690 1120 coal
 end 60000
-expect hash 3837fe84a5c66ec6 population 92 buildings 34 trips 159
+expect hash 7d788f4f44dd37b8 population 94 buildings 36 trips 161

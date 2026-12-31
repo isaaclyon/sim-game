@@ -1,10 +1,11 @@
 // Which era unlocks what, for the menu and the tools.
-import { Era, GarageKind, PlantKind, RoadClass, Zone } from '../protocol';
-import { isDesign } from '../road-designs';
+import { Era, GarageKind, PlantKind, RoadClass, Zone } from '../protocol.ts';
+import { QuarterKind } from '../protocol-quarter.ts';
+import { isDesign } from '../road-designs.ts';
 import type { Tool } from './catalog';
 
 /** The era that unlocks a tool (ADR 0059): the town brings main roads, one-way
- * streets, bike and bus lanes, buses, townhouses and dense zones. The
+ * streets, bike and bus lanes, buses, townhouses, dense zones and the quarters made of those. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
   if (tool?.kind === 'stop' || tool?.kind === 'design') return Era.Town;
@@ -28,5 +29,14 @@ export function unlockEra(tool: Tool | null): Era {
     Zone.Townhouse,
   ];
   if (tool?.kind === 'zone' && later.includes(tool.zone)) return Era.Town;
+  const quarters: QuarterKind[] = [
+    QuarterKind.TownhouseRows,
+    QuarterKind.ApartmentQuarter,
+    QuarterKind.ShoppingCenter,
+    QuarterKind.OfficePark,
+    QuarterKind.Downtown,
+    QuarterKind.TransitVillage,
+  ];
+  if (tool?.kind === 'quarter' && quarters.includes(tool.quarter)) return Era.Town;
   return Era.Village;
 }

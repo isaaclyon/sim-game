@@ -684,17 +684,16 @@ place, and the town does the local streets. Main roads, bridges, services and tr
 stands is kept, so you can draw the main street or square and let the rest fill in around it. Building everything by
 hand stays possible.
 
-- **Quarters – first version built** ([ADR 0108](adrs/0108-a-quarter-is-laid-out-by-one-seeded-command.md)). Outline
-  land, pick a kind, and get streets and zoning. Next are the rough edges under [Known bugs](#known-bugs), starting with
-  open land that is refused and outlines left mostly empty.
-- **Fifteen kinds**, a list the owner agreed. Three are built, marked ✓.
+- **Quarters – built, all fifteen kinds** ([ADR 0108](adrs/0108-a-quarter-is-laid-out-by-one-seeded-command.md)). Outline
+  land, pick a kind, and get streets and zoning. What is still rough is under [Known bugs](#known-bugs).
   - Mostly one use: cottage lanes, winding suburb, townhouse rows, apartment quarter, shopping center, strip mall,
-    office park, industrial park ✓.
-  - Mixed use: old town ✓, main street, planned neighborhood ✓ ("Neighborhood" in the game), downtown, waterfront
-    quarter, transit village (densest at the bus stop), workshop quarter (small industry, shops and homes).
+    office park, industrial park.
+  - Mixed use: old town, main street, planned neighborhood ("Neighborhood" in the game), downtown, waterfront
+    quarter (on a river or the sea only), transit village (densest at a bus stop), workshop quarter (small industry,
+    shops and homes).
 
-  Done when (proposed): a player outlines open land at the edge of a town, picks any of the fifteen kinds, and gets a
-  filled-in place they can tell from the others and want to keep.
+  Next: the owner tries them. Done when (proposed): a player outlines open land at the edge of a town, picks any of the
+  fifteen kinds, and gets a filled-in place they can tell from the others and want to keep.
 - **Growth areas**, once quarters look right. The owner wants them to respond more directly to demand. **ADR** before
   code. The rest is proposed, not decided:
   - The player marks several areas and gives each a kind. Demand decides which one grows and, in a mixed one, which part
@@ -745,21 +744,16 @@ Only ones the owner has agreed to leave, or that are waiting their turn. Others 
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
 - Redo sometimes brings a road back as two pieces in the same place, or a bus line without one of its stops (ADR 0051).
 - In a badly jammed town, people who take the bus around 7:00 can arrive later than on foot (ADR 0072).
-- Quarters (ADR 0108, `crates/sim/src/quarter/`) are a first version, and the layouts have rough edges. No cause is known unless one is given:
-  - Open land can be refused with “No open, level ground here wide enough for a block”. Seen for a large outline between the highway
-    and a stream, just north of a town. The page says this for every `Room` refusal, also when the ground is fine and the planner
-    failed to put a street round it (`edge.rs`) or gave up after four plans that would each have cost a building (`world/quarter.rs`).
-  - Most of an outline can stay empty. Seen south of a built neighborhood: one new road round a single huge block against the town, nothing
-    in the rest, for $5,570.
-  - Roads and zoning can go outside the outline, as in that same plan. A block at least half inside is zoned whole (`zoning.rs`).
-  - Streets and zoning run straight over streams, as in that same plan. Streams are for looks and no rule minds them (ADR 0105), so the
-    planner does not know of them. No bridge over the river itself has been seen.
+- Quarters (ADR 0108, `crates/sim/src/quarter/`). `examples/quarter_survey.rs` draws random outlines round grown towns and measures these:
+  - About one outline in 350 stays more than a third empty, where a road or stream leaves odd pieces of land.
   - Beside a town whose edge street it cannot share, a quarter stands about 50 m off (`STAND_OFF`), with an empty strip between and
     sometimes a kink or sharp corner in its edge.
-  - Neighborhoods have spiky, triangular lots where streets meet at a slant and round cul-de-sacs.
+  - About one lot in five is a sharp wedge in neighborhoods, cottage lanes and winding suburbs, round cul-de-sacs and where
+    curved streets meet at a slant. Other kinds have few.
+  - Beside existing roads, up to a quarter of what is zoned can lie outside a small outline, as whole blocks are zoned.
+  - Ground on the far bank of a river is laid out too, without a bridge: nobody moves in there until the player builds one.
   - An old town's square is bare grass until the player puts a plaza or park there.
-  - Steep hills have not been looked at, only gentle ground and riversides.
-  - Previews of very large neighborhoods take about a quarter of a second.
+  - Previews of very large old towns and neighborhoods take about a fifth of a second.
 
 ## Parking lot
 

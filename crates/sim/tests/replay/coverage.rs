@@ -157,3 +157,22 @@ fn saved_sessions_cover_every_kind_of_map() {
         "no session with a road from outside"
     );
 }
+
+#[test]
+fn every_quarter_in_a_saved_session_is_built() {
+    for path in super::logs() {
+        let text = std::fs::read_to_string(&path).expect("readable log");
+        let log = CommandLog::parse(&text).expect("valid log");
+        if !(log.commands.iter()).any(|(_, c)| matches!(c, Command::LayOut { .. })) {
+            continue;
+        }
+        let mut world = log.world();
+        for (_, c) in &log.commands {
+            let done = world.apply(c.clone());
+            assert!(
+                done || !matches!(c, Command::LayOut { .. }),
+                "{path:?} {c:?}"
+            );
+        }
+    }
+}

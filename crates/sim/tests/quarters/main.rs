@@ -1,6 +1,8 @@
 //! Laying out a quarter (ADR 0108): the plan shown is what gets built, all of it or nothing, as one
 //! step; it joins the town, keeps what stands there, and leaves no scraps, whatever the seed.
 
+mod kinds;
+
 use sim::land::MapKind;
 use sim::quarter::{QuarterKind, QuarterRefusal};
 use sim::road::RoadClass;

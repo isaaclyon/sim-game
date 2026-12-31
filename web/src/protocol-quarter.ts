@@ -2,7 +2,23 @@
 // its streets and zoning.
 
 /** What kind of place, by the sim's `QuarterKind` codes. */
-export const QuarterKind = { OldTown: 0, Neighborhood: 1, IndustrialPark: 2 } as const;
+export const QuarterKind = {
+  OldTown: 0,
+  Neighborhood: 1,
+  IndustrialPark: 2,
+  CottageLanes: 3,
+  WindingSuburb: 4,
+  TownhouseRows: 5,
+  ApartmentQuarter: 6,
+  ShoppingCenter: 7,
+  StripMall: 8,
+  OfficePark: 9,
+  MainStreet: 10,
+  Downtown: 11,
+  Waterfront: 12,
+  TransitVillage: 13,
+  Workshop: 14,
+} as const;
 export type QuarterKind = (typeof QuarterKind)[keyof typeof QuarterKind];
 
 /** Why there is no plan, by the sim's `QuarterRefusal` codes. */
@@ -13,6 +29,7 @@ export const QuarterRefusal = {
   Large: 3,
   Era: 4,
   Room: 5,
+  Shore: 6,
 } as const;
 export type QuarterRefusal = (typeof QuarterRefusal)[keyof typeof QuarterRefusal];
 

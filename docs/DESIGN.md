@@ -24,7 +24,8 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
   new way of building, such as transit lines.
 - **A board is one low row** in a window 1,280 pixels wide, no wider than what is on it. It holds about ten
   items, told apart by their own names and pictures: a thin line parts the groups, and only screen readers hear
-  what a group is called. Past that, a group moves out to its own button. The player's own road designs come
+  what a group is called. Past that, a group moves out to its own button. Quarters are the exception: fifteen kinds of
+  one thing, in two rows. The player's own road designs come
   last, so that many of them get a row of their own.
 - **What waits for a later era keeps its place**, so nothing moves when the era comes: small and dim under a
   padlock, without a price. What the padlocks wait for, with the residents still needed, is said once, on a sign

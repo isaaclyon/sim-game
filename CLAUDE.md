@@ -175,13 +175,13 @@ report a small bug than wait for a polished one.
   were left out for, coded as a road's; ADR 0085), `lost` (absent, or the buildings it would demolish, as `clearance`), `cost` and `affordable`. One `buildGrid` is
   one all-or-nothing `BuildGrid` command (`roadgrid` in command logs); it answers `buildResult`
   with `end` null.
-- Quarters (ADR 0108): `previewQuarter` and `layOut` take a `kind` (0 old town, 1 neighborhood, 2 industrial park), an `outline`
+- Quarters (ADR 0108): `previewQuarter` and `layOut` take a `kind` (`QuarterKind`, 0 old town to 14 workshop quarter), an `outline`
   `[x0, y0, …]` per corner and a `seed`, another of which is another version. `quarterPreview` answers with `refusal` (0 none, 1 no outline,
-  2 too small, 3 too large, 4 a later era, 5 no room), `cost`, `affordable`, `length`, `roads` `[class, n, x0, y0, …]` per new road and
+  2 too small, 3 too large, 4 a later era, 5 no room, 6 not on a shore), `cost`, `affordable`, `length`, `roads` `[class, n, x0, y0, …]` per new road and
   `zones` `[x0, y0, x1, y1, zone]` per run of cells. `layOut` carries the `cost` on screen: it answers `quarterBuilt`, or, if the plan
   now costs something else, builds nothing and answers with a fresh preview, `retry` true. One `LayOut` command
-  (`quarter old-town|neighborhood|industrial-park <seed> x y …` in command logs) and one undo step for roads and zoning. Changing what
-  `crates/sim/src/quarter/` plans changes what recorded commands build. A new kind is an entry in its `kinds.rs` and one in `web/src/ui/quarter-items.ts`.
+  (`quarter <kind> <seed> x y …`, kinds as `QUARTERS` in `replay/mod.rs` in command logs) and one undo step for roads and zoning. Changing what
+  `crates/sim/src/quarter/` plans changes what recorded commands build. A new kind is an entry in its `kinds/`, one in `web/src/ui/quarter-items.ts` and a sketch in `quarter-plans.ts`; its era goes in `unlocks.ts` too.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
   9 = flats over shops (ADR 0067), 10 = offices (ADR 0075), 11 = townhouses (ADR 0076); 7 and 8 are placed schools, never painted.

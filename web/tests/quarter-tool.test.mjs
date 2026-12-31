@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { Era } from '../src/protocol.ts';
+import { QuarterKind } from '../src/protocol-quarter.ts';
 import { quarterCommand } from '../src/quarter-worker.ts';
+import { QUARTERS } from '../src/ui/quarter-items.ts';
+import { PLANS } from '../src/ui/quarter-plans.ts';
+import { unlockEra } from '../src/ui/unlocks.ts';
 import { PRICES, tools } from './main-harness.mjs';
 
 const CORNERS = [
@@ -136,4 +142,25 @@ test('the worker builds the plan at the price shown, or answers with a fresh one
     true,
   );
   assert.deepEqual(sent[1], { type: 'quarterBuilt', revision: 4 });
+});
+
+test('every kind the sim knows is on the board, once, with a picture and the era it needs', () => {
+  const items = QUARTERS.items.map((i) => i.tool.quarter);
+  const kinds = Object.values(QuarterKind);
+  assert.deepEqual(
+    [...items].sort((a, b) => a - b),
+    kinds,
+  );
+  const names = Object.keys(QuarterKind);
+  const source = ['single', 'mixed']
+    .map((f) => readFileSync(`${import.meta.dirname}/../../crates/sim/src/quarter/kinds/${f}.rs`))
+    .join('\n');
+  for (const { tool } of QUARTERS.items) {
+    assert.ok(PLANS[tool.quarter], names[tool.quarter]);
+    const constant = names[tool.quarter].replace(/(?<=.)([A-Z])/g, '_$1').toUpperCase();
+    const [, era] = source.match(
+      new RegExp(`const ${constant}: Kind = Kind \\{\\s*era: Era::(\\w+)`),
+    );
+    assert.equal(unlockEra(tool), Era[era], `${constant} waits for the same era in the sim`);
+  }
 });

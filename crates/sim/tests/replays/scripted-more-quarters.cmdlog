@@ -1,0 +1,22 @@
+# The other kinds of quarter (ADR 0108), each on ground of its own beside a river, some against one
+# another, and a bus stop for the transit village to lie round.
+sim-game command log 1
+seed 22
+river 30 30
+0 unlock
+0 quarter cottage-lanes 1 1300 300 1700 300 1700 640 1300 640
+0 quarter winding-suburb 2 1760 300 2200 300 2200 640 1760 640
+0 quarter townhouse-rows 3 2260 300 2600 300 2600 640 2260 640
+0 quarter apartment-quarter 4 1300 700 1700 700 1700 1040 1300 1040
+0 quarter shopping-center 5 1760 700 2200 700 2200 1040 1760 1040
+0 quarter strip-mall 6 2260 700 2600 700 2600 1040 2260 1040
+0 quarter office-park 7 1300 1100 1700 1100 1700 1440 1300 1440
+0 quarter main-street 8 1760 1100 2200 1100 2200 1440 1760 1440
+0 quarter downtown 9 2260 1100 2600 1100 2600 1440 2260 1440
+0 quarter waterfront 10 300 1200 900 1200 900 1700 300 1700
+0 road 1500 1500 1500 1900 street
+0 stop 1500 1700 0 loop
+0 quarter transit-village 11 1300 1500 1700 1500 1700 1900 1300 1900
+0 quarter workshop-quarter 12 1760 1500 2200 1500 2200 1900 1760 1900
+end 20000
+expect hash fe576d433febebce population 94 buildings 33 trips 47

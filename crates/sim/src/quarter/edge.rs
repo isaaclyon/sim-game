@@ -28,6 +28,8 @@ const STAND_OFF: [f32; 4] = [0.0, 48.0, 62.0, 80.0];
 const ENOUGH: f32 = 0.5;
 /// Most separate parts of an outline that are laid out.
 const PARTS: usize = 7;
+/// The least ground on another bank that is laid out with no bridge to it, square metres.
+const WORTH_A_BRIDGE: f32 = 16_000.0;
 
 const EDGE: Rule = Rule {
     over: true,
@@ -62,8 +64,10 @@ impl Work<'_> {
             };
             parts.extend(rest);
             self.join_up(&ring, before.roads_here());
-            // Across a river, say. Streets nothing leads to are only right if there is no town at all.
-            if (i > 0 || !whole.is_empty()) && self.cut_off(&ring) {
+            // Streets nothing leads to are only right if there is no town at all, or on the far bank of a
+            // river, where the player can build a bridge.
+            let first = i == 0 && whole.is_empty();
+            if !first && self.cut_off(&ring) && !self.far_bank(&ring, &known) {
                 self.draft = before;
                 continue;
             }
@@ -75,6 +79,17 @@ impl Work<'_> {
             return Err(QuarterRefusal::Room);
         }
         Ok(())
+    }
+
+    /// Whether water, and ground worth a bridge, is between `rim` and the rest of the quarter.
+    fn far_bank(&self, rim: &[Point], known: &[Vec<Point>]) -> bool {
+        let closest = (known.iter().flatten())
+            .flat_map(|&p| rim.iter().map(move |&q| (p, q)))
+            .min_by(|a, b| dist(a.0, a.1).total_cmp(&dist(b.0, b.1)));
+        super::ring::area(rim) >= WORTH_A_BRIDGE
+            && closest.is_some_and(|(p, q)| {
+                (1..40).any(|k| self.draft.site.land.in_river(lerp(p, q, k as f32 / 40.0)))
+            })
     }
 
     /// Lays a street round `part` of the outline, with the roads there as part of the edge if that

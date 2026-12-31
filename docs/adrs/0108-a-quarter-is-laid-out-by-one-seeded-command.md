@@ -1,6 +1,6 @@
 # 0108. A quarter is laid out by one seeded command
 
-- Status: Accepted; first three kinds implemented
+- Status: Accepted; all fifteen kinds implemented
 - Date: 2026-12-30
 - Extends: [0049](0049-grid-tool.md), [0034](0034-command-log-replay-tests.md), [0051](0051-road-edit-history-revised.md),
   [0083](0083-zoning-follows-lots.md)
@@ -21,11 +21,11 @@ such streets a few at a time by itself as demand rises.
 - **The planner is a function** of the network, the land, the outline, the kind and the seed (`crates/sim/src/quarter/`).
   It answers with an ordered list of roads and zoned cells and edits nothing. `world/quarter.rs` runs it on a scratch copy
   for the preview and for the build alike. Whatever adds streets later can ask it the same way.
-- **A kind is an entry in a table** (`quarter/kinds.rs`): block sizes, how streets run, what is at its heart, road classes
+- **A kind is an entry in a table** (`quarter/kinds/`): block sizes, how streets run, what is at its heart, road classes
   and zoning rules, each with a fallback for a village. A new kind should need new code only for a new pattern.
 - **It never takes anything away.** Roads, buildings, placed pieces and zoning inside the outline stay as they are, and the plan goes
   round them; no road changes class. Steep ground, shores and water are left out, and it builds no bridges.
-- **Kinds have fixed codes** (0 old town, 1 neighborhood, 2 industrial park), used by the page and in command logs. Saves
+- **Kinds have fixed codes** (0 old town to 14 workshop quarter, in the order of `QuarterKind`), used by the page and in command logs. Saves
   hold only the roads and zoning, plus a new step kind at the end of the list, so the save version stays.
 
 ## Consequences

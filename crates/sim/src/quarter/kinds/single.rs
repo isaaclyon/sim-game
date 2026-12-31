@@ -174,7 +174,7 @@ pub(super) const STRIP_MALL: Kind = Kind {
     length: 260.0,
     deepest: 112.0,
     gap: 70.0,
-    uneven: 0.0,
+    uneven: 0.45,
     regular: true,
     lengthwise: true,
     straight_on: 0.2,
