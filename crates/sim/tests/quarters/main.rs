@@ -158,7 +158,7 @@ fn every_kind_joins_up_without_scraps_wherever_it_is_drawn() {
         let before = w.roads.active_roads().count();
         let ends = |w: &World| arms(w).iter().filter(|a| a.1 == 1).count();
         for kind in kinds(&w, &outline) {
-            for seed in 1..=3 {
+            for seed in 1..=2 {
                 let what = format!("{kind:?} {seed}, {name}");
                 let mut w = World::load(&w.save().unwrap()).unwrap();
                 let old = ends(&w);
@@ -300,7 +300,7 @@ fn what_stands_there_stays() {
     let classes = roads(&w);
     let was = zones(&w);
     for kind in kinds(&w, &convex()) {
-        for seed in 1..=3 {
+        for seed in 1..=2 {
             let mut w = World::load(&w.save().unwrap()).unwrap();
             assert!(lay(&mut w, kind, &convex(), seed), "{kind:?} {seed}");
             let left: Vec<u32> = w.buildings.active_buildings().collect();

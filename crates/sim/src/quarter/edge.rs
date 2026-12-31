@@ -54,7 +54,7 @@ impl Work<'_> {
         self.region = outline.to_vec();
         self.size = whole.iter().map(|r| super::ring::area(r)).sum();
         let mut parts = VecDeque::from(open_ground(&self.draft, outline, &known, 0.0));
-        for i in 0..PARTS {
+        for _ in 0..PARTS {
             let Some(part) = parts.pop_front() else {
                 break;
             };
@@ -66,7 +66,7 @@ impl Work<'_> {
             self.join_up(&ring, before.roads_here());
             // Streets nothing leads to are only right if there is no town at all, or on the far bank of a
             // river, where the player can build a bridge.
-            let first = i == 0 && whole.is_empty();
+            let first = self.rims == 0 && whole.is_empty();
             if !first && self.cut_off(&ring) && !self.far_bank(&ring, &known) {
                 self.draft = before;
                 continue;
