@@ -48,6 +48,11 @@ impl World {
                 },
                 class,
             ),
+            Command::LayOut {
+                kind,
+                ref outline,
+                seed,
+            } => self.lay_out(kind, outline, seed),
             Command::BuildGrid { .. } => self.build_grid(&cmd),
             Command::DefineRoad { layout } => self.define_road(layout),
             Command::RefitRoads { from, to } => self.refit_roads(from, to),

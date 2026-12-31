@@ -35,6 +35,8 @@ export interface Selection {
   /** The grid's block size in metres. */
   gridCell: number;
   zonePick: ZonePick;
+  /** Whether some land is outlined, so its plan can be varied and built. */
+  quarterPlanned: boolean;
 }
 
 export interface MenuActions {
@@ -70,6 +72,7 @@ export class BuildMenu {
     snap: 0,
     gridCell: 0,
     zonePick: ZonePick.Block,
+    quarterPlanned: false,
   };
   private readonly categories: Category[];
   private readonly bulldoze: Item;

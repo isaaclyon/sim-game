@@ -18,6 +18,7 @@ import {
   Zone,
   type ZonePreview,
 } from './protocol';
+import { QuarterTool } from './quarter-tool';
 import type { Renderer } from './renderer';
 import { RoadTool } from './road-tool';
 import { SchoolTools } from './school-tools';
@@ -40,6 +41,7 @@ export class Toolbox {
   readonly stops: StopTools;
   readonly parking: ParkingTools;
   readonly districts: DistrictTool;
+  readonly quarters: QuarterTool;
   /** The drag tool the button is down with. */
   private held: DragTool | null = null;
   /** The road shape the road items start with: the last one picked. */
@@ -81,12 +83,13 @@ export class Toolbox {
     this.parking = new ParkingTools(send, renderer, el.hint, () => this.use(null));
     const draw = (mode: DistrictMode) => this.use({ kind: 'district', mode });
     this.districts = new DistrictTool(send, renderer, el.hint, draw);
+    this.quarters = new QuarterTool(send, renderer, el, changed);
   }
 
   get active() {
     const { roads, power, fire, schools, stops, parking } = this;
     const placing = power.active || fire.active || schools.active || stops.active || parking.active;
-    return roads.mode !== null || this.drag !== null || placing;
+    return roads.mode !== null || this.drag !== null || placing || this.quarters.active;
   }
 
   /** The tool in use, if it works by dragging over the ground. */
@@ -120,9 +123,18 @@ export class Toolbox {
                         ? { kind: 'garage', garage: this.parking.tool }
                         : districts.mode
                           ? { kind: 'district', mode: districts.mode }
-                          : null;
+                          : this.quarters.kind !== null
+                            ? { kind: 'quarter', quarter: this.quarters.kind }
+                            : null;
     const roadMode = roads.roadMode ? this.shape : null;
-    return { tool, roadMode, snap: roads.snaps, gridCell: roads.cell, zonePick: zoning.pick };
+    return {
+      tool,
+      roadMode,
+      snap: roads.snaps,
+      gridCell: roads.cell,
+      zonePick: zoning.pick,
+      quarterPlanned: this.quarters.planned,
+    };
   }
 
   /** Whether the city's era has not unlocked `tool` yet. */
@@ -165,6 +177,11 @@ export class Toolbox {
       this.roads.setRoadClass(tool.roadClass);
       return this.changed();
     }
+    if (tool?.kind === 'quarter' && this.quarters.active) {
+      // The outline stays, to see the same land as another kind.
+      this.quarters.set(tool.quarter);
+      return this.changed();
+    }
     // The hint line is shared, and each tool clears only what it wrote: stop them all first.
     this.power.set(null);
     this.fire.set(false);
@@ -174,6 +191,7 @@ export class Toolbox {
     this.renderer.showVias(tool?.kind === 'bulldoze');
     this.zoning.set(null);
     this.districts.set(null);
+    this.quarters.set(null);
     this.roads.setMode(null);
     this.hint.clear();
     if (tool) this.hint.picked(tool.kind === 'road' ? this.shape : lesson(tool));
@@ -193,6 +211,7 @@ export class Toolbox {
     else if (tool?.kind === 'stop') this.stops.set(true);
     else if (tool?.kind === 'garage') this.parking.set(tool.garage);
     else if (tool?.kind === 'district') this.districts.set(tool.mode);
+    else if (tool?.kind === 'quarter') this.quarters.set(tool.quarter);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';
     const supply = water ? 'water' : t !== null ? 'power' : null;
@@ -223,6 +242,7 @@ export class Toolbox {
     this.use(null);
     this.zoning.reset();
     this.districts.reset();
+    this.quarters.reset();
   }
 
   /** The sim's prices, for the placement tools' hints. */
@@ -239,7 +259,7 @@ export class Toolbox {
 
   /** Esc: drops a zoning drag, or puts the tool in use away; false if none was. */
   cancel(): boolean {
-    if (this.stops.finish() || this.drag?.cancelDrag()) return true;
+    if (this.stops.finish() || this.quarters.back() || this.drag?.cancelDrag()) return true;
     if (!this.active) {
       if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.
@@ -262,6 +282,8 @@ export class Toolbox {
     } else if (action.kind === 'zonePick') {
       this.zoning.setPick(action.pick);
       this.pickChanged();
+    } else if (action.kind === 'quarter') {
+      this.quarters[action.act]();
     } else {
       this.roads.toggleSnap(action.flag);
       this.changed();
@@ -294,6 +316,8 @@ export class Toolbox {
     else if (k === 'j') this.zoneKey(Zone.Office);
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
+    else if (k === 'k' && this.quarters.active) this.quarters.another();
+    else if (k === 'enter' && this.quarters.active) this.quarters.enter();
     else if (k === 'k' && this.zoning.zone !== null) {
       this.zoning.nextPick();
       this.pickChanged();

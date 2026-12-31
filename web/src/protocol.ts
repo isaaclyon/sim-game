@@ -17,6 +17,7 @@ import type { BridgeDraft, LandCommand, LandMessage, MapKind } from './protocol-
 import type { OrganicCommand, OrganicMessage } from './protocol-organic.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type { ParkingCommand, ParkingMessage } from './protocol-parking.ts';
+import type { QuarterCommand, QuarterMessage } from './protocol-quarter.ts';
 import type {
   EducationStats,
   FireStats,
@@ -42,6 +43,7 @@ export * from './protocol-land.ts';
 export * from './protocol-organic.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-parking.ts';
+export * from './protocol-quarter.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
@@ -55,6 +57,7 @@ export type ToWorker =
   | HistoryCommand
   | LandCommand
   | OrganicCommand
+  | QuarterCommand
   | CouncilCommand
   | ParkingCommand
   | ServiceCommand
@@ -476,6 +479,7 @@ export type FromWorker =
   | { type: 'station'; selection: number; station: Station | null }
   | { type: 'plant'; selection: number; plant: Plant | null }
   | OrganicMessage
+  | QuarterMessage
   /**
    * `agents` is `[x, y, heading, speedRatio, kind]` per agent id (`AGENT_STRIDE`); speedRatio
    * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053). `signals` is `[x, y, heading, state]`

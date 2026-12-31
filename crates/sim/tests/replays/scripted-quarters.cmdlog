@@ -1,0 +1,15 @@
+# Every kind of quarter (ADR 0108): an old town against a street, a neighborhood, an industrial park
+# past the river's bank, one taken back and made again, and one left to grow.
+sim-game command log 1
+seed 21
+river 30 30
+0 unlock
+0 road 700 700 700 1100 main
+0 quarter old-town 5 706 720 1040 700 1060 1040 720 1080
+10 quarter neighborhood 3 1100 700 1600 720 1580 1080 1090 1060
+20 undo
+30 redo
+40 quarter industrial-park 9 300 700 660 700 660 1080 300 1080
+50 plant 690 1120 coal
+end 60000
+expect hash 3837fe84a5c66ec6 population 92 buildings 34 trips 159

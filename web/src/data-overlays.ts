@@ -11,6 +11,7 @@ import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { ParkingLayer } from './parking-layer.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, type OverlayMessage, TRAFFIC_STRIDE } from './protocol.ts';
+import { QuarterLayer } from './quarter-layer.ts';
 import { roadHalfWidth } from './road-widths.ts';
 import { SchoolView } from './school-view.ts';
 import { SidewalkView } from './sidewalk-view.ts';
@@ -91,6 +92,8 @@ export class DataOverlays {
   readonly parking = new ParkingLayer();
   /** The districts (ADR 0099), over any view while one is drawn or the council sits. */
   readonly districts = new DistrictLayer();
+  /** The quarter being laid out (ADR 0108). */
+  readonly quarters = new QuarterLayer();
   private readonly sidewalks = new SidewalkView();
   private jams = new Map<number, number>();
 
@@ -103,6 +106,7 @@ export class DataOverlays {
       this.schools.group,
       this.parking.group,
       this.districts.group,
+      this.quarters.group,
       this.taxes,
     );
   }

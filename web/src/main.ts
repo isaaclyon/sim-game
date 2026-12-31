@@ -68,7 +68,7 @@ const designer = new RoadDesigner(send, {
     popovers.close();
   },
 });
-const { roads, zoning, power, fire, schools, stops, parking, districts } = tools;
+const { roads, zoning, power, fire, schools, stops, parking, districts, quarters } = tools;
 const undoRedo = new HistoryButtons(menu.bar, send, renderer, () => tools.dropDrafts());
 const topBar = new TopBar(byId, popovers, {
   setSpeed,
@@ -160,7 +160,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     return;
   }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
-  if (districts.receive(msg) || gameMenu.receive(msg)) return;
+  if (districts.receive(msg) || gameMenu.receive(msg) || quarters.receive(msg)) return;
   if (msg.type === 'cityStatus') {
     gameMenu.setCity(msg);
     topBar.setCity(msg);
@@ -320,7 +320,7 @@ canvas.addEventListener('pointerup', (e) => {
   if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (parking.active) return parking.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.release(e.button, !moved, renderer.pick(e.clientX, e.clientY));
-  if (!roads.mode) {
+  if (!roads.mode && !quarters.active) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
       const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
@@ -336,7 +336,8 @@ canvas.addEventListener('pointerup', (e) => {
   if (e.button === 2) return tools.use(null);
   if (e.button !== 0 || !still) return;
   const p = renderer.pick(e.clientX, e.clientY);
-  if (p) roads.click(p, e.shiftKey, e);
+  if (p && quarters.active) quarters.click(p);
+  else if (p) roads.click(p, e.shiftKey, e);
 });
 // The last cursor position over the canvas, so previews can follow a moving camera.
 let pointer: { clientX: number; clientY: number } | null = null;
@@ -349,6 +350,7 @@ function hover(e: { clientX: number; clientY: number }) {
   if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
   if (parking.active) return parking.hover(renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.hover(renderer.pick(e.clientX, e.clientY));
+  if (quarters.active) return quarters.hover(renderer.pick(e.clientX, e.clientY), e);
   if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
   if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
 }
@@ -439,7 +441,7 @@ addEventListener('keydown', (e) => {
     return;
   }
   if (e.repeat) return;
-  if (e.key === ' ' && target?.closest('button, a[href], [role="button"]')) return;
+  if ([' ', 'Enter'].includes(e.key) && target?.closest('button, a[href], [role="button"]')) return;
   if (e.key === 'Escape') return cancel();
   if (e.key === '/') {
     e.preventDefault?.();

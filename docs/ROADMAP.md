@@ -708,6 +708,21 @@ Only ones the owner has agreed to leave, or that are waiting their turn. Others 
 - A piece can be placed on up to 2 m of the sidewalk of a main road it does not face (ADR 0085).
 - Redo sometimes brings a road back as two pieces in the same place, or a bus line without one of its stops (ADR 0051).
 - In a badly jammed town, people who take the bus around 7:00 can arrive later than on foot (ADR 0072).
+- Quarters (ADR 0108, `crates/sim/src/quarter/`) are a first version, and the layouts have rough edges. No cause is known unless one is given:
+  - Open land can be refused with “No open, level ground here wide enough for a block”. Seen for a large outline between the highway
+    and a stream, just north of a town. The page says this for every `Room` refusal, also when the ground is fine and the planner
+    failed to put a street round it (`edge.rs`) or gave up after four plans that would each have cost a building (`world/quarter.rs`).
+  - Most of an outline can stay empty. Seen south of a built neighborhood: one new road round a single huge block against the town, nothing
+    in the rest, for $5,570.
+  - Roads and zoning can go outside the outline, as in that same plan. A block at least half inside is zoned whole (`zoning.rs`).
+  - Streets and zoning run straight over streams, as in that same plan. Streams are for looks and no rule minds them (ADR 0105), so the
+    planner does not know of them. No bridge over the river itself has been seen.
+  - Beside a town whose edge street it cannot share, a quarter stands about 50 m off (`STAND_OFF`), with an empty strip between and
+    sometimes a kink or sharp corner in its edge.
+  - Neighborhoods have spiky, triangular lots where streets meet at a slant and round cul-de-sacs.
+  - An old town's square is bare grass until the player puts a plaza or park there.
+  - Steep hills have not been looked at, only gentle ground and riversides.
+  - Previews of very large neighborhoods take about a quarter of a second.
 
 ## Parking lot
 

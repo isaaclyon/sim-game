@@ -2,7 +2,7 @@
 
 use super::{
     CLASSES, CommandLog, DISTRICT_POLICIES, DRAWINGS, GARAGES, LOG_VERSION, LogError, Outcome,
-    PARKS, PICKS, PLANTS, POLICIES, SCHOOLS, Start, TITLE, WATER, ZONES, design,
+    PARKS, PICKS, PLANTS, POLICIES, QUARTERS, SCHOOLS, Start, TITLE, WATER, ZONES, design,
 };
 use crate::Command;
 use crate::land::MapSettings;
@@ -208,6 +208,16 @@ impl<'a> Line<'a> {
                 let zone = self.named(&ZONES, "zone")?;
                 let path = self.path()?;
                 Command::ZoneSweep { pick, path, zone }
+            }
+            "quarter" => {
+                let kind = self.named(&QUARTERS, "kind of quarter")?;
+                let seed = self.number("seed")?;
+                let outline = self.path()?;
+                Command::LayOut {
+                    kind,
+                    outline,
+                    seed,
+                }
             }
             "plant" => {
                 let [x, y] = self.coords()?;

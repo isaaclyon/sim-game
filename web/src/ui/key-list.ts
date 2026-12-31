@@ -66,6 +66,13 @@ const GROUPS: [string, Line[]][] = [
     ],
   ],
   [
+    'Quarters',
+    [
+      ['Another version', 'K'],
+      ['Close the outline, then build', 'Enter'],
+    ],
+  ],
+  [
     'Game',
     [
       ['Cancel', 'Esc', '(or right-click)'],
