@@ -676,6 +676,43 @@ The village becomes a town, with councilors as an optional helper for players wh
 Done when: a player can take a village to a town entirely by hand, and a player who hires a
 councilor for a new district is happy with what they build.
 
+### Quarters and growth areas
+
+The player should not have to draw every back street, but the owner does not want to take their hands too far off
+the game, nor to end up with a traffic simulator. So the player decides where the town goes, what shape and what kind of
+place, and the town does the local streets. Main roads, bridges, services and transit stay the player's. What already
+stands is kept, so you can draw the main street or square and let the rest fill in around it. Building everything by
+hand stays possible.
+
+- **Quarters – first version built** ([ADR 0108](adrs/0108-a-quarter-is-laid-out-by-one-seeded-command.md)). Outline
+  land, pick a kind, and get streets and zoning. Next are the rough edges under [Known bugs](#known-bugs), starting with
+  open land that is refused and outlines left mostly empty.
+- **Fifteen kinds**, a list the owner agreed. Three are built, marked ✓.
+  - Mostly one use: cottage lanes, winding suburb, townhouse rows, apartment quarter, shopping center, strip mall,
+    office park, industrial park ✓.
+  - Mixed use: old town ✓, main street, planned neighborhood ✓ ("Neighborhood" in the game), downtown, waterfront
+    quarter, transit village (densest at the bus stop), workshop quarter (small industry, shops and homes).
+
+  Done when (proposed): a player outlines open land at the edge of a town, picks any of the fifteen kinds, and gets a
+  filled-in place they can tell from the others and want to keep.
+- **Growth areas**, once quarters look right. The owner wants them to respond more directly to demand. **ADR** before
+  code. The rest is proposed, not decided:
+  - The player marks several areas and gives each a kind. Demand decides which one grows and, in a mixed one, which part
+    comes next: a shortage of homes extends the neighborhood, a shortage of jobs the industrial park. They grow a street
+    and a few lots at a time from existing roads, using the quarters' planner.
+  - They never spread past the line the player drew, and the town says when one is full. Density stays the player's
+    choice and does not creep up.
+  - The player can build inside one, bulldoze parts of it or stop it at any time.
+  - When demand has nowhere to go, the town proposes a place and a kind, such as an office park by the highway. The
+    player accepts, moves it, picks another kind or refuses.
+  - Developers pay for the local streets and the town pays their upkeep, so sprawl is cheap now and costs later.
+  - Open: how they relate to councilors, which overlap with them. They may be one idea or two; the ADR has to settle it.
+
+  Done when (proposed): a player marks a neighborhood and an industrial park, works elsewhere, and sees each grow when
+  the town is short of homes or jobs, without crossing its line.
+- **Residents' requests** (later, proposed). They come from how people travel: a footpath where many take a long way
+  round, or a link between two dead ends. The player accepts or ignores each.
+
 ## M7 – Scale and Steam (1.0)
 
 - Reach the scale target in ADR 0012: a Los Angeles-sized city at rush hour (about 250k cars
