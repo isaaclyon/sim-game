@@ -1,6 +1,8 @@
 //! The street round a quarter. Roads that run along the edge already are taken as they are; new
 //! street only closes the gaps between them.
 
+use std::collections::VecDeque;
+
 use super::draft::{APART, Rule};
 use super::ground::{open_ground, overlap};
 use super::kinds::Way;
@@ -21,9 +23,11 @@ const NEAR: f32 = 40.0;
 const PART: f32 = 0.6;
 
 /// How far the edge keeps from the roads there, metres, in the order tried; 0 = it uses them.
-const STAND_OFF: [f32; 3] = [0.0, 48.0, 76.0];
+const STAND_OFF: [f32; 4] = [0.0, 48.0, 62.0, 80.0];
 /// The share of the ground that has to end up enclosed.
 const ENOUGH: f32 = 0.5;
+/// Most separate parts of an outline that are laid out.
+const PARTS: usize = 7;
 
 const EDGE: Rule = Rule {
     over: true,
@@ -44,33 +48,73 @@ impl Work<'_> {
                 others.push(ring);
             }
         }
-        let known: Vec<Vec<Point>> = whole.iter().chain(&others).cloned().collect();
+        let mut known: Vec<Vec<Point>> = whole.iter().chain(&others).cloned().collect();
         self.region = outline.to_vec();
-        // With the roads there as part of the edge if that works out, or else at a distance from
-        // them, for streets to join up afterwards.
-        let before = self.draft.clone();
-        for apart in STAND_OFF {
-            let Some(ring) = open_ground(&self.draft, outline, &known, apart) else {
+        self.size = whole.iter().map(|r| super::ring::area(r)).sum();
+        let mut parts = VecDeque::from(open_ground(&self.draft, outline, &known, 0.0));
+        for i in 0..PARTS {
+            let Some(part) = parts.pop_front() else {
+                break;
+            };
+            let before = self.draft.clone();
+            let Some((ring, rest)) = self.enclose_part(outline, part, &known) else {
                 continue;
             };
+            parts.extend(rest);
+            self.join_up(&ring, before.roads_here());
+            // Across a river, say. Streets nothing leads to are only right if there is no town at all.
+            if (i > 0 || !whole.is_empty()) && self.cut_off(&ring) {
+                self.draft = before;
+                continue;
+            }
+            self.size += super::ring::area(&ring);
+            known.push(ring);
+            self.rims += 1;
+        }
+        if whole.is_empty() && self.rims == 0 {
+            return Err(QuarterRefusal::Room);
+        }
+        Ok(())
+    }
+
+    /// Lays a street round `part` of the outline, with the roads there as part of the edge if that
+    /// works out, or else at a distance from them, for streets to join up afterwards. Its line, and
+    /// what else a road through the part leaves of it then.
+    fn enclose_part(
+        &mut self,
+        outline: &[Point],
+        part: Vec<Point>,
+        known: &[Vec<Point>],
+    ) -> Option<(Vec<Point>, Vec<Vec<Point>>)> {
+        let before = self.draft.clone();
+        // Along a stream only where nothing else will do.
+        let ways = [false, true]
+            .iter()
+            .flat_map(|&along| STAND_OFF.map(|apart| (along, apart)));
+        for (along, apart) in ways {
+            let mut rings = if apart == 0.0 {
+                vec![part.clone()]
+            } else {
+                open_ground(&before, outline, known, apart)
+            };
+            rings.retain(|r| apart == 0.0 || overlap(r, &part) > 0.5);
+            if rings.is_empty() {
+                continue;
+            }
+            let ring = rings.remove(0);
+            self.draft.along_streams = along;
             self.close(&ring);
+            self.draft.along_streams = false;
             // Nothing can be zoned that streets do not enclose.
             let enclosed: f32 = (self.draft.faces(&ring).iter())
                 .map(|f| super::ring::area(&f.ring))
                 .sum();
-            if enclosed > ENOUGH * super::ring::area(&ring) {
-                if whole.is_empty() {
-                    self.region.clone_from(&ring);
-                }
-                self.rim = ring;
-                return Ok(());
+            if enclosed > ENOUGH * super::ring::area(&ring) && !self.draft.dangles() {
+                return Some((ring, rings));
             }
             self.draft = before.clone();
         }
-        if whole.is_empty() {
-            return Err(QuarterRefusal::Room);
-        }
-        Ok(())
+        None
     }
 
     /// The point of a road running alongside `p` in direction `d`, if there is one.

@@ -58,11 +58,12 @@ impl Work<'_> {
         }
         let class = first(self.kind.main, self.draft.site);
         for attempt in 0..6 {
-            let tilt = self.rng.range(-0.35, 0.35);
+            let loose = if self.kind.regular { 0.0 } else { 1.0 };
+            let tilt = loose * self.rng.range(-0.35, 0.35);
             let side = left(f.along);
             let u = unit((f.along.0 + side.0 * tilt, f.along.1 + side.1 * tilt));
             let v = left(u);
-            let shake = |w: &mut Self| w.rng.range(-4.0, 4.0);
+            let shake = |w: &mut Self| loose * w.rng.range(-4.0, 4.0);
             let mut corners = Vec::new();
             for (x, y) in [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)] {
                 let (dx, dy) = (shake(self), shake(self));
@@ -100,6 +101,7 @@ impl Work<'_> {
                 self.draft = before;
                 continue;
             }
+            self.grain = Some(u);
             self.heart = Some(centre);
             self.open.push(centre);
             self.mains = mains;
@@ -141,7 +143,11 @@ impl Work<'_> {
         ways.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, q) in ways {
             let len = dist(from, q);
-            let by = len * self.rng.range(-0.09, 0.09);
+            let by = if self.kind.regular {
+                0.0
+            } else {
+                len * self.rng.range(-0.09, 0.09)
+            };
             let bend = off(lerp(from, q, 0.5), left(towards(from, q)), by);
             let shape = Shape {
                 a: from,
@@ -156,8 +162,8 @@ impl Work<'_> {
         None
     }
 
-    /// The street the others branch from, the long way through.
-    pub(super) fn collector(&mut self) {
+    /// The street the others branch from, the long way through, and past `by` if it can.
+    pub(super) fn collector(&mut self, by: Option<Point>) {
         let Some(face) = self.largest() else {
             return;
         };
@@ -172,16 +178,20 @@ impl Work<'_> {
             pieces: 2,
             way: self.kind.way,
             sway: (0.30 * f.short).min(75.0),
+            by,
         };
         let Some(line) = self.cut(&ground, &cut, class) else {
             return;
         };
+        if self.kind.regular {
+            self.grain = Some(towards(line[0], line[line.len() - 1]));
+        }
         self.heart = Some(middle_of(&line));
         self.mains.push(line);
     }
 
     fn quota(&mut self, hectares: f32, used: usize) -> bool {
-        let most = super::ring::area(&self.region) / 10_000.0 / hectares.max(0.1);
+        let most = self.size / 10_000.0 / hectares.max(0.1);
         hectares > 0.0 && (used as f32) < most
     }
 

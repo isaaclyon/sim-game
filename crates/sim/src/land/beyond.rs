@@ -115,6 +115,10 @@ impl Beyond {
         }
     }
 
+    pub fn streams(&self) -> impl Iterator<Item = &[(Point, f32)]> {
+        self.streams.iter().map(|s| &s.line[..])
+    }
+
     /// `[n, x0, y0, half0, …]` per stream from its source down: points, and half its width at each.
     pub fn write_streams(&self, out: &mut Vec<f32>) {
         for stream in &self.streams {

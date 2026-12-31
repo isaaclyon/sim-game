@@ -15,11 +15,13 @@ use crate::zone::Zone;
 
 /// Smaller blocks, such as the middle of a turning circle, stay open.
 const LEAST: f32 = 1_900.0;
+/// Zoning may pass the outline by this much, metres: as far as a road there may serve as its edge.
+const ABOUT: f32 = 40.0;
 
 impl Work<'_> {
     /// One block near the heart is left open, for a park.
     pub(super) fn leave_park(&mut self) {
-        let size = super::ring::area(&self.region) / 10_000.0;
+        let size = self.size / 10_000.0;
         let (from, Some(heart)) = (self.kind.park_from, self.heart) else {
             return;
         };
@@ -60,6 +62,11 @@ impl Work<'_> {
         })
     }
 
+    /// Whether `p` is outside the outline and not merely between it and the street that is its edge.
+    fn beyond(&self, border: &[Point], p: Point) -> bool {
+        !crate::poly::contains(&self.region, p) && nearest(border, p).0 > ABOUT
+    }
+
     pub(super) fn zoning(&mut self) -> Vec<(Zone, Vec<u32>)> {
         let site = self.draft.site;
         let blocks = Blocks::find(&self.draft.net);
@@ -68,6 +75,7 @@ impl Work<'_> {
             .map(|&p| self.heart.map_or(0.0, |h| dist(h, p)))
             .fold(1.0, f32::max);
         let mut out: BTreeMap<Zone, Vec<u32>> = BTreeMap::new();
+        let border = closed(&self.region);
         let salt = self.rng.next_u64();
         for b in 0..blocks.len() {
             let ring = blocks.outline(b);
@@ -77,12 +85,16 @@ impl Work<'_> {
             {
                 continue;
             }
+            // Of a block the outline cuts through, only what is in it, or about.
+            let all = super::ground::overlap(ring, &self.region) > 0.95;
             let mut sides: BTreeMap<RoadId, Option<&Rule>> = BTreeMap::new();
             for cell in blocks.cells(b, site.zones) {
                 if cell.dist > LOT_REACH
                     || site.zones.zone(cell.index) != Zone::None
                     || site.land.unbuildable(cell.at)
                     || (site.taken)(cell.at)
+                    || self.draft.streams.bank(cell.at)
+                    || !all && self.beyond(&border, cell.at)
                 {
                     continue;
                 }
@@ -138,6 +150,7 @@ impl Work<'_> {
                 Place::Square => square.is_some_and(on),
                 Place::Main(reach) => away <= reach && self.mains.iter().any(|m| on(m)),
                 Place::Within(share) => away <= share * far,
+                Place::Shore(reach) => super::shore::wet(self.draft.site.land, at, reach),
                 Place::Corner(_) => false,
                 Place::Rest => true,
             };

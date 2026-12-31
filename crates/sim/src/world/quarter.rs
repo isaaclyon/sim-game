@@ -1,9 +1,10 @@
 //! Laying out a quarter in the city (ADR 0108): the plan of `crate::quarter`, kept off all that
 //! stands, priced, and built as one edit.
 
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
-use super::{World, money, short_blocks};
+use super::{BUS_STOP_STRIDE, World, money, short_blocks};
 use crate::block::{self, Rect, intersects};
 use crate::frontage::kerb;
 use crate::geometry::{Point, Shape};
@@ -16,7 +17,26 @@ use crate::world::sites::Ground;
 /// Room between a new kerb and a wall, metres.
 const WALL: f32 = 1.0;
 /// Times a plan is made again round something it would have taken.
-const TRIES: usize = 4;
+const TRIES: usize = 6;
+/// How far a new street keeps from a building whose lot a plan would have cut otherwise, metres.
+const ROOM: f32 = 48.0;
+
+/// Something a plan would have taken.
+struct Spared {
+    at: Point,
+    rect: Rect,
+    lot: Vec<Ring>,
+    /// How far from it new streets stay, metres; 0 = only off its lot.
+    room: f32,
+}
+
+impl Spared {
+    fn hit(&self, shape: Shape, near: Rect, strips: &[Ring]) -> bool {
+        intersects(self.rect, near) && !poly::intersect(strips, &self.lot).is_empty()
+            || self.room > 0.0
+                && crate::geometry::dist(shape.point(shape.nearest(self.at)), self.at) < self.room
+    }
+}
 
 /// What `Command::LayOut` would build, for the page: changes nothing.
 #[derive(Clone, Debug, Default)]
@@ -56,6 +76,8 @@ impl World {
             })
             .collect();
         let crossings: Vec<Point> = self.crosswalks.points().collect();
+        // What earlier plans would have taken: new streets keep off it.
+        let spared: RefCell<Vec<Spared>> = RefCell::default();
         let clear = |shape: Shape, class: RoadClass| {
             let half = kerb(class) + WALL;
             let rect = block::shape_rect(shape);
@@ -69,6 +91,7 @@ impl World {
             ground.road(shape, class);
             let strips: Vec<Ring> = strips(shape, half);
             sites.under(&ground).is_empty()
+                && !(spared.borrow().iter()).any(|s| s.hit(shape, near, &strips))
                 && !(walls.iter())
                     .filter(|(r, _)| intersects(*r, near))
                     .any(|(_, w)| !poly::intersect(&strips, std::slice::from_ref(w)).is_empty())
@@ -84,6 +107,11 @@ impl World {
             .collect();
         fronts.extend(sites.centres());
         fronts.extend(self.fire.ruin_lot.iter().map(|&l| self.lots.front(l)));
+        let mut data = Vec::new();
+        self.write_bus_stops(&mut data);
+        let stops: Vec<Point> = (data.as_chunks::<BUS_STOP_STRIDE>().0.iter())
+            .map(|s| (s[0], s[1]))
+            .collect();
         let mut site = Site {
             net: &roads,
             land: &self.land,
@@ -92,6 +120,7 @@ impl World {
             clear: &clear,
             taken: &taken,
             fronts: &fronts,
+            stops: &stops,
             whole: &[],
             narrow: false,
         };
@@ -123,19 +152,39 @@ impl World {
             if lost.is_empty() {
                 return Ok((plan, cost));
             }
-            whole.extend(lost);
+            let mut spared = spared.borrow_mut();
+            for new in lost {
+                // Off its lot first, then well off it, and at last its block is left as it is.
+                match spared.iter_mut().find(|s| s.at == new.at) {
+                    None => spared.push(new),
+                    Some(old) if old.room < ROOM => old.room = ROOM,
+                    Some(old) => whole.push(old.at),
+                }
+            }
         }
         Err(QuarterRefusal::Room)
     }
 
-    /// Where buildings stand and crosswalks lie that a plan would take after all.
-    fn lost_to(&self, plan: &QuarterPlan) -> Vec<Point> {
+    /// Lots with buildings and crosswalks that a plan would take after all.
+    fn lost_to(&self, plan: &QuarterPlan) -> Vec<Spared> {
         let plans: Vec<(&Plan, RoadClass)> = plan.roads.iter().map(|(p, c)| (p, *c)).collect();
         let (lots, crosswalks): (Option<BTreeSet<_>>, _) = self.preview_recut_of(&plans);
-        (lots.into_iter().flatten())
-            .filter_map(|l| self.buildings.middle(l))
-            .chain(crosswalks)
-            .collect()
+        let lots = (lots.into_iter().flatten()).filter_map(|l| {
+            let lot = poly::ring(self.lots.parcel(l).iter().copied());
+            Some(Spared {
+                at: self.buildings.middle(l)?,
+                rect: poly::bounds(&lot),
+                lot: vec![lot],
+                room: 0.0,
+            })
+        });
+        let crosswalks = crosswalks.into_iter().map(|at| Spared {
+            at,
+            rect: [at.0, at.1, at.0, at.1],
+            lot: Vec::new(),
+            room: 30.0,
+        });
+        lots.chain(crosswalks).collect()
     }
 
     /// `Command::LayOut`: all or nothing.

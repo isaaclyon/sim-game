@@ -1,6 +1,9 @@
 //! What each kind of quarter is like, as data (ADR 0108). Another kind is another entry in `kind`, and
 //! another number in `QuarterKind`.
 
+mod mixed;
+mod single;
+
 use crate::era::Era;
 use crate::road::RoadClass;
 use crate::zone::Zone;
@@ -12,10 +15,38 @@ pub enum QuarterKind {
     OldTown = 0,
     Neighborhood = 1,
     IndustrialPark = 2,
+    CottageLanes = 3,
+    WindingSuburb = 4,
+    TownhouseRows = 5,
+    ApartmentQuarter = 6,
+    ShoppingCenter = 7,
+    StripMall = 8,
+    OfficePark = 9,
+    MainStreet = 10,
+    Downtown = 11,
+    Waterfront = 12,
+    TransitVillage = 13,
+    Workshop = 14,
 }
 
 impl QuarterKind {
-    pub const ALL: [QuarterKind; 3] = [Self::OldTown, Self::Neighborhood, Self::IndustrialPark];
+    pub const ALL: [QuarterKind; 15] = [
+        Self::OldTown,
+        Self::Neighborhood,
+        Self::IndustrialPark,
+        Self::CottageLanes,
+        Self::WindingSuburb,
+        Self::TownhouseRows,
+        Self::ApartmentQuarter,
+        Self::ShoppingCenter,
+        Self::StripMall,
+        Self::OfficePark,
+        Self::MainStreet,
+        Self::Downtown,
+        Self::Waterfront,
+        Self::TransitVillage,
+        Self::Workshop,
+    ];
 
     pub fn from_u8(v: u8) -> Option<Self> {
         Self::ALL.get(v as usize).copied()
@@ -46,6 +77,10 @@ pub(super) enum Heart {
     Square(f32, f32),
     /// A street running the length of it, from which the others branch.
     Collector,
+    /// The same, past a bus stop if there is one, which is then its heart.
+    Stop,
+    /// The middle of its shore. Without a river or the sea beside it there is no such quarter.
+    Shore,
 }
 
 /// Which street sides a zoning rule is for.
@@ -57,6 +92,8 @@ pub(super) enum Place {
     Corner(f32),
     /// Facing one of its main streets within this many metres of the heart.
     Main(f32),
+    /// Within this many metres of a river or the sea.
+    Shore(f32),
     /// Within this share of the way from the heart to the edge.
     Within(f32),
     Rest,
@@ -84,6 +121,8 @@ pub(super) struct Kind {
     pub uneven: f32,
     /// Whether all its streets run along or across one line, rather than each as its ground lies.
     pub regular: bool,
+    /// Whether its streets run the long way of the ground they divide, beside its main street.
+    pub lengthwise: bool,
     /// What a street gains by going straight on over another. Below 0 it keeps to T-junctions.
     pub straight_on: f32,
     pub way: Way,
@@ -105,127 +144,37 @@ pub(super) struct Kind {
     pub rules: &'static [Rule],
 }
 
-const OLD_TOWN: Kind = Kind {
-    era: Era::Village,
-    depth: 58.0,
-    length: 92.0,
-    deepest: 80.0,
-    gap: 27.0,
-    uneven: 1.0,
-    regular: false,
-    straight_on: -0.5,
-    way: Way::Bent(0.07),
-    rounding: 16.0,
-    heart: Heart::Square(62.0, 46.0),
-    crescents: 0.0,
-    closes: 0.0,
-    around: &[RoadClass::Street],
-    main: &[RoadClass::Street],
-    street: &[RoadClass::Street],
-    park_from: 0.0,
-    link: 160.0,
-    links: 3,
-    rules: &[
-        Rule {
-            place: Place::Square,
-            share: 100,
-            zones: &[Zone::Mixed, Zone::CommercialLow],
-        },
-        Rule {
-            place: Place::Main(105.0),
-            share: 60,
-            zones: &[Zone::Mixed, Zone::CommercialLow],
-        },
-        Rule {
-            place: Place::Within(0.6),
-            share: 80,
-            zones: &[Zone::Townhouse, Zone::ResidentialLow],
-        },
-        Rule {
-            place: Place::Rest,
-            share: 20,
-            zones: &[Zone::Townhouse, Zone::ResidentialLow],
-        },
-        Rule {
-            place: Place::Rest,
-            share: 100,
-            zones: &[Zone::ResidentialLow],
-        },
-    ],
-};
+/// A rule for all such sides.
+const fn all(place: Place, zones: &'static [Zone]) -> Rule {
+    some(place, 100, zones)
+}
 
-const NEIGHBORHOOD: Kind = Kind {
-    era: Era::Village,
-    depth: 72.0,
-    length: 165.0,
-    deepest: 96.0,
-    gap: 42.0,
-    uneven: 0.45,
-    regular: false,
-    straight_on: -0.6,
-    way: Way::Smooth,
-    rounding: 48.0,
-    heart: Heart::Collector,
-    crescents: 7.0,
-    closes: 6.0,
-    around: &[RoadClass::Street],
-    main: &[RoadClass::TreeLined],
-    street: &[RoadClass::Street],
-    park_from: 6.0,
-    link: 200.0,
-    links: 2,
-    rules: &[
-        Rule {
-            place: Place::Corner(46.0),
-            share: 100,
-            zones: &[Zone::CommercialLow],
-        },
-        Rule {
-            place: Place::Main(f32::MAX),
-            share: 40,
-            zones: &[Zone::Townhouse, Zone::ResidentialLow],
-        },
-        Rule {
-            place: Place::Rest,
-            share: 100,
-            zones: &[Zone::ResidentialLow],
-        },
-    ],
-};
-
-const INDUSTRIAL_PARK: Kind = Kind {
-    era: Era::Village,
-    depth: 116.0,
-    length: 240.0,
-    deepest: 126.0,
-    gap: 60.0,
-    uneven: 0.0,
-    regular: true,
-    straight_on: 0.8,
-    way: Way::Straight,
-    rounding: 26.0,
-    heart: Heart::None,
-    crescents: 0.0,
-    closes: 0.0,
-    around: &[RoadClass::Main, RoadClass::Street],
-    main: &[RoadClass::Street],
-    street: &[RoadClass::Street],
-    park_from: 0.0,
-    link: 260.0,
-    links: 2,
-    rules: &[Rule {
-        place: Place::Rest,
-        share: 100,
-        zones: &[Zone::IndustrialLow],
-    }],
-};
+const fn some(place: Place, share: u32, zones: &'static [Zone]) -> Rule {
+    Rule {
+        place,
+        share,
+        zones,
+    }
+}
 
 impl QuarterKind {
     pub(super) fn table(self) -> &'static Kind {
         match self {
-            Self::OldTown => &OLD_TOWN,
-            Self::Neighborhood => &NEIGHBORHOOD,
-            Self::IndustrialPark => &INDUSTRIAL_PARK,
+            Self::OldTown => &mixed::OLD_TOWN,
+            Self::Neighborhood => &mixed::NEIGHBORHOOD,
+            Self::MainStreet => &mixed::MAIN_STREET,
+            Self::Downtown => &mixed::DOWNTOWN,
+            Self::Waterfront => &mixed::WATERFRONT,
+            Self::TransitVillage => &mixed::TRANSIT_VILLAGE,
+            Self::Workshop => &mixed::WORKSHOP,
+            Self::CottageLanes => &single::COTTAGE_LANES,
+            Self::WindingSuburb => &single::WINDING_SUBURB,
+            Self::TownhouseRows => &single::TOWNHOUSE_ROWS,
+            Self::ApartmentQuarter => &single::APARTMENT_QUARTER,
+            Self::ShoppingCenter => &single::SHOPPING_CENTER,
+            Self::StripMall => &single::STRIP_MALL,
+            Self::OfficePark => &single::OFFICE_PARK,
+            Self::IndustrialPark => &single::INDUSTRIAL_PARK,
         }
     }
 }

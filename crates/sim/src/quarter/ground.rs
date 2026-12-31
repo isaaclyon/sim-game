@@ -22,6 +22,8 @@ const WAIST: f32 = 30.0;
 /// Corners sharper than this cosine (about 65°) are cut off where the ground is `BLUNT` metres wide.
 const SHARP_COS: f32 = 0.42;
 const BLUNT: f32 = 52.0;
+/// The least ground a street goes round, square metres.
+const LEAST: f32 = MIN_AREA * 0.8;
 
 /// The outline as one counter-clockwise ring, if the sim takes it. Where it crosses itself, the
 /// outer edge counts.
@@ -46,11 +48,17 @@ pub(super) fn outline(points: &[Point]) -> Result<Vec<Point>, QuarterRefusal> {
     }
 }
 
-/// The outside of the largest of some areas.
-fn largest(areas: Vec<poly::Area>) -> Option<Vec<Point>> {
-    (areas.into_iter())
-        .max_by(|a, b| poly::area(&a[0]).total_cmp(&poly::area(&b[0])))
+/// The outsides of some areas, the largest first.
+fn outsides(areas: Vec<poly::Area>) -> Vec<Vec<Point>> {
+    let mut out: Vec<Vec<Point>> = (areas.into_iter())
         .map(|a| a[0].iter().map(|&p| poly::to_point(p)).collect())
+        .collect();
+    out.sort_by(|a, b| area(b).total_cmp(&area(a)));
+    out
+}
+
+fn largest(areas: Vec<poly::Area>) -> Option<Vec<Point>> {
+    outsides(areas).into_iter().next()
 }
 
 /// `[x0, y0, x1, y1]` per run of `on` in a row of cells, as rings.
@@ -100,10 +108,10 @@ fn reach(on: &[bool], cols: usize) -> Vec<f32> {
     d
 }
 
-/// Only the largest part of `on` whose cells touch.
-fn one_part(on: &mut [bool], cols: usize) {
+/// The parts of `on` whose cells touch, but those of fewer than `least`.
+fn parts(on: &[bool], cols: usize, least: usize) -> Vec<Vec<bool>> {
     let mut part = vec![0u32; on.len()];
-    let mut best = (0usize, 0u32);
+    let mut large = Vec::new();
     let mut parts = 0;
     for start in 0..on.len() {
         if !on[start] || part[start] != 0 {
@@ -128,23 +136,24 @@ fn one_part(on: &mut [bool], cols: usize) {
                 }
             }
         }
-        if size > best.0 {
-            best = (size, parts);
+        if size >= least {
+            large.push(parts);
         }
     }
-    for (o, p) in on.iter_mut().zip(part) {
-        *o &= p == best.1;
-    }
+    (large.into_iter())
+        .map(|k| part.iter().map(|&p| p == k).collect())
+        .collect()
 }
 
-/// The part of `outline` a new street can go round: without `without`, water, cliffs and the ground
-/// beside the road from outside, `apart` metres from every other road, without necks too narrow for a block, and in one piece.
+/// The parts of `outline` new streets can go round, the largest first: without `without`, water, cliffs
+/// and the ground beside the road from outside, `apart` metres from every other road, and without
+/// necks too narrow for a block.
 pub(super) fn open_ground(
     d: &Draft,
     outline: &[Point],
     without: &[Vec<Point>],
     apart: f32,
-) -> Option<Vec<Point>> {
+) -> Vec<Vec<Point>> {
     let mut off_limits: Vec<Ring> = without
         .iter()
         .map(|r| poly::ring(r.iter().copied()))
@@ -176,7 +185,7 @@ pub(super) fn open_ground(
     let rows = ((y1 + margin - y0) / CELL) as usize + 1;
     let at = |c: usize, r: usize| (x0 + c as f32 * CELL, y0 + r as f32 * CELL);
     let land = d.site.land;
-    if !land.is_flat() {
+    if !land.is_flat() || outline.iter().any(|&p| land.off_map(p)) {
         let bad: Vec<bool> = (0..rows * cols)
             .map(|i| {
                 let (x, y) = at(i % cols, i / cols);
@@ -214,37 +223,44 @@ pub(super) fn open_ground(
         }
     }
     let whole = poly::ring(outline.iter().copied());
-    let left = largest(poly::subtract(std::slice::from_ref(&whole), &off_limits))?;
-    // Opened up: shrunk by the waist, then grown back.
-    let inside: Vec<bool> = (0..rows * cols)
-        .map(|i| {
-            let (x, y) = at(i % cols, i / cols);
-            poly::contains(&left, (x + CELL / 2.0, y + CELL / 2.0))
-        })
-        .collect();
-    let outside: Vec<bool> = inside.iter().map(|i| !i).collect();
-    let mut core: Vec<bool> = reach(&outside, cols).iter().map(|&d| d >= WAIST).collect();
-    one_part(&mut core, cols);
-    if !core.iter().any(|&c| c) {
-        return None;
+    let mut out: Vec<Vec<Point>> = Vec::new();
+    for left in outsides(poly::subtract(std::slice::from_ref(&whole), &off_limits)) {
+        if area(&left) < LEAST {
+            break;
+        }
+        // Opened up: shrunk by the waist, then grown back, each part by itself.
+        let inside: Vec<bool> = (0..rows * cols)
+            .map(|i| {
+                let (x, y) = at(i % cols, i / cols);
+                poly::contains(&left, (x + CELL / 2.0, y + CELL / 2.0))
+            })
+            .collect();
+        let outside: Vec<bool> = inside.iter().map(|i| !i).collect();
+        let core: Vec<bool> = reach(&outside, cols).iter().map(|&d| d >= WAIST).collect();
+        for core in parts(&core, cols, 3) {
+            let grown: Vec<bool> = reach(&core, cols)
+                .iter()
+                .map(|&d| d <= WAIST + CELL)
+                .collect();
+            let lost = (inside.iter().zip(&grown))
+                .filter(|&(&i, &g)| i && !g)
+                .count();
+            let kept = if lost > 6 {
+                largest(poly::intersect(
+                    &[poly::ring(left.iter().copied())],
+                    &poly::union(&runs(&grown, cols, at), &[]).concat(),
+                ))
+            } else {
+                Some(left.clone())
+            };
+            out.extend(
+                kept.map(|k| blunted(&spaced(simplified_ring(&k, 7.0), 26.0)))
+                    .filter(|r| r.len() >= 3 && area(r) >= LEAST),
+            );
+        }
     }
-    let grown: Vec<bool> = reach(&core, cols)
-        .iter()
-        .map(|&d| d <= WAIST + CELL)
-        .collect();
-    let lost = (inside.iter().zip(&grown))
-        .filter(|&(&i, &g)| i && !g)
-        .count();
-    let kept = if lost > 6 {
-        largest(poly::intersect(
-            &[poly::ring(left.iter().copied())],
-            &poly::union(&runs(&grown, cols, at), &[]).concat(),
-        ))?
-    } else {
-        left
-    };
-    let ring = blunted(&spaced(simplified_ring(&kept, 7.0), 26.0));
-    (ring.len() >= 3 && area(&ring) >= MIN_AREA * 0.8).then_some(ring)
+    out.sort_by(|a, b| area(b).total_cmp(&area(a)));
+    out
 }
 
 /// `ring` without corners nearer than `least` to the one before.

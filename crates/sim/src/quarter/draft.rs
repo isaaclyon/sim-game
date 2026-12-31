@@ -1,9 +1,12 @@
 //! The roads near the outline with the plan's own among them, and the rules every new road keeps.
 //! Works on a small copy, whose numbers are translated to the city's.
 
+use std::rc::Rc;
+
 use super::Site;
 use super::ground::{lived_in, overlap};
 use super::ring::{Loop, nearest};
+use super::streams::Streams;
 use crate::block::{Blocks, Rect, intersects, shape_rect};
 use crate::geometry::{Point, Shape, dist, lerp};
 use crate::road::{NodeId, RoadClass, RoadId, RoadNetwork};
@@ -15,6 +18,8 @@ const STEEP: f32 = 0.2;
 pub(super) const APART: f32 = 34.0;
 /// Near a junction they are apart by this share of the way to it: they meet at 37° or more.
 const SPREAD: f32 = 0.6;
+/// The most a street may run beside a stream, metres: enough to cross it at a slant.
+const ALONG_STREAM: f32 = 48.0;
 
 #[derive(Clone)]
 pub(super) struct Draft<'a> {
@@ -27,6 +32,9 @@ pub(super) struct Draft<'a> {
     pub parts: Vec<u32>,
     pub tips: Vec<NodeId>,
     pub laid: Vec<(Plan, RoadClass)>,
+    pub streams: Rc<Streams>,
+    /// Whether roads may run along those.
+    pub along_streams: bool,
 }
 
 /// A block, or ground yet to be cut into some.
@@ -70,6 +78,8 @@ impl<'a> Draft<'a> {
             parts: Vec::new(),
             tips: Vec::new(),
             laid: Vec::new(),
+            streams: Rc::new(Streams::near(site.land, near)),
+            along_streams: false,
         };
         let roads: Vec<RoadId> = (site.net.active_roads())
             .filter(|&r| intersects(shape_rect(site.net.shape(r)), near))
@@ -108,6 +118,17 @@ impl<'a> Draft<'a> {
     /// How many nodes and roads were there before the plan.
     pub fn old(&self) -> (usize, usize) {
         (self.nodes.len(), self.roads.len())
+    }
+
+    /// Whether a road of the plan leads nowhere.
+    pub fn dangles(&self) -> bool {
+        (self.nodes.len()..self.net.node_count())
+            .any(|n| self.net.out_lanes(n as NodeId).len() == 1)
+    }
+
+    /// Road numbers up to here are taken.
+    pub fn roads_here(&self) -> RoadId {
+        self.net.road_slots() as RoadId
     }
 
     /// Every road as a line of points.
@@ -158,6 +179,12 @@ impl<'a> Draft<'a> {
     ) -> bool {
         let land = self.site.land;
         if !rule.over && plan.stops.len() != 2 {
+            return false;
+        }
+        let most = if rule.over { 2.0 } else { 1.0 } * ALONG_STREAM;
+        if !self.along_streams
+            && (plan.new_legs(net)).any(|(leg, _)| self.streams.under(leg) > most)
+        {
             return false;
         }
         if land.refuses(net, plan).is_some() || land.bridged(net, plan) {

@@ -178,6 +178,11 @@ impl Land {
         self.beyond().inspect(|b| b.write_streams(out));
     }
 
+    /// The same as lines, each point with half the width there.
+    pub(crate) fn streams(&self) -> impl Iterator<Item = &[(Point, f32)]> {
+        self.beyond().into_iter().flat_map(Beyond::streams)
+    }
+
     pub(crate) fn saved(&self) -> SavedLand {
         SavedLand {
             source: self.source,

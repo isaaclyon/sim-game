@@ -7,7 +7,7 @@
 use super::draft::{APART, Face, Rule};
 use super::ground::overlap;
 use super::kinds::Way;
-use super::ring::{Frame, Loop, cross, dot, left, off, towards, unit};
+use super::ring::{Frame, Loop, cross, dot, left, nearest, off, towards, unit};
 use super::{Work, first};
 use crate::block::Rect;
 use crate::geometry::{Point, Shape, dist, lerp};
@@ -17,6 +17,9 @@ use crate::road::RoadClass;
 const MOST: usize = 400;
 /// Ways tried across one piece of ground before it is left as it is.
 const TRIES: usize = 14;
+/// The sines of the sharpest angle streets meet at, and of one that lots fill well.
+const LEAST_SLANT: f32 = 0.6;
+const SQUARE: f32 = 0.88;
 
 /// A cut across some ground.
 pub(super) struct Cut {
@@ -27,6 +30,8 @@ pub(super) struct Cut {
     pub way: Way,
     /// Extra sway of the street, metres.
     pub sway: f32,
+    /// Where it is to pass near.
+    pub by: Option<Point>,
 }
 
 struct Candidate {
@@ -83,14 +88,25 @@ impl Work<'_> {
                 .max((len / most).ceil() as u32)
                 .max(2)
         };
-        // Across the long side, or failing that the short one.
+        // Across the long side, or failing that the short one; the other way round for kinds that
+        // run beside their main street.
         let street = first(k.street, self.draft.site);
         let cut = |along: Point, len: f32| Cut {
             along,
             pieces: pieces(len),
             way: k.way,
             sway: 0.0,
+            by: None,
         };
+        if k.lengthwise && f.short > k.deepest {
+            let along = Cut {
+                pieces: ((f.short / k.depth).round() as u32).max(2),
+                ..cut(left(f.along), f.short)
+            };
+            if self.cut(&ground, &along, street).is_some() {
+                return true;
+            }
+        }
         if self.cut(&ground, &cut(f.along, f.long), street).is_some() {
             return true;
         }
@@ -232,10 +248,14 @@ impl Work<'_> {
                     continue;
                 }
                 let d = towards(p, q);
-                let (slant_p, slant_q) =
-                    (cross(d, ground.dir(i)).abs(), cross(d, ground.dir(j)).abs());
+                // At a corner of the ground, against both streets that meet there.
+                let slant = |i: usize| {
+                    let (a, b) = (ground.dir((i + n - 1) % n), ground.dir(i));
+                    cross(d, a).abs().min(cross(d, b).abs())
+                };
+                let (slant_p, slant_q) = (slant(i), slant(j));
                 let (crossing_p, crossing_q) = (meet && !end, near(&meets, q) < 1.0);
-                if (slant_p < 0.62 && !end && !meet) || (slant_q < 0.62 && !crossing_q) {
+                if (slant_p < LEAST_SLANT && !end) || slant_q < LEAST_SLANT {
                     continue;
                 }
                 let part = ground.share(i, j, q);
@@ -250,6 +270,9 @@ impl Work<'_> {
                 });
                 let mut cost = 3.0 * even
                     + 2.5 * (2.0 - slant_p.max(if end { 1.0 } else { 0.0 }) - slant_q)
+                    // Slight slants do no harm; sharper ones leave lots like slices of pie.
+                    + 16.0 * (SQUARE - slant_p).max(0.0) * if end { 0.0 } else { 1.0 }
+                    + 16.0 * (SQUARE - slant_q).max(0.0)
                     + 0.8 * len / piece.max(40.0) * 0.5
                     + 10.0 * (rise.0 + rise.1) / len
                     + if k.regular {
@@ -266,6 +289,16 @@ impl Work<'_> {
                         cost -= k.straight_on;
                     }
                 }
+                if let Some(by) = cut.by {
+                    cost += (nearest(&[p, q], by).0 / 25.0).min(4.0);
+                }
+                // Better across a stream than along it.
+                let line = Shape {
+                    a: p,
+                    b: q,
+                    control: None,
+                };
+                cost += (self.draft.streams.under(line) - 30.0).max(0.0) / 15.0;
                 // Out of the way of the corners.
                 cost += [i, j].iter().filter(|&&k| ground.bends(k)).count() as f32 * 0.8;
                 if end || ends.iter().any(|&e| dist(e, q) < 1.0) {

@@ -3,8 +3,8 @@
 
 use super::draft::STREET;
 use super::edge::nearest_of;
-use super::ring::{Loop, cross, dot, hit, left, off, towards, unit};
-use super::{Work, first};
+use super::ring::{Loop, cross, dot, hit, left, nearest, off, towards, unit};
+use super::{Work, closed, first};
 use crate::geometry::{Point, Shape, dist};
 use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 use crate::snap::Join;
@@ -23,19 +23,35 @@ fn straight(a: Point, b: Point) -> Shape {
 }
 
 impl Work<'_> {
-    pub(super) fn join_up(&mut self) {
+    /// Joins the street round `rim`, whose roads are those from `since` on, to the others.
+    pub(super) fn join_up(&mut self, rim: &[Point], since: RoadId) {
         self.carry_on();
-        let mut spots = self.ways_in();
+        let mut spots = self.ways_in(rim, since);
         for _ in 0..self.kind.links {
             if spots.len() >= self.kind.links {
                 break;
             }
-            let Some(at) = self.link(&spots) else {
+            let Some(at) = self.link(rim, since, &spots) else {
                 break;
             };
             spots.push(at);
         }
-        self.join_islands();
+    }
+
+    /// Whether no road leads from the street round `rim` to the town, or to the rest of the quarter.
+    pub(super) fn cut_off(&self, rim: &[Point]) -> bool {
+        let parts = self.parts();
+        let net = &self.draft.net;
+        let near = |r: &RoadId| nearest_of(&[self.draft.line(*r)], rim[0]).0;
+        let Some(own) = (net.active_roads().filter(|&r| self.is_new(r)))
+            .min_by(|a, b| near(a).total_cmp(&near(b)))
+        else {
+            return true;
+        };
+        let part = |r: RoadId| parts[net.road_ends(r).0 as usize];
+        (net.active_roads()).all(|r| {
+            part(r) != part(own) || nearest_of(&[closed(rim)], self.draft.line(r)[0]).0 < 45.0
+        })
     }
 
     fn street(&self) -> RoadClass {
@@ -115,26 +131,25 @@ impl Work<'_> {
     }
 
     /// Where the plan's roads meet the city's.
-    fn ways_in(&self) -> Vec<Point> {
+    fn ways_in(&self, rim: &[Point], since: RoadId) -> Vec<Point> {
+        let rim = closed(rim);
         let net = &self.draft.net;
         (0..net.node_count() as NodeId)
             .filter(|&n| {
                 let lanes = net.out_lanes(n);
-                let new = lanes.iter().filter(|&&l| self.is_new(l / 2)).count();
+                let new = lanes.iter().filter(|&&l| l / 2 >= since).count();
                 new > 0 && new < lanes.len()
             })
             .map(|n| self.draft.node(n))
+            .filter(|&p| nearest(&rim, p).0 < 45.0)
             .collect()
     }
 
     /// One street from the quarter's edge out to the city, away from those it has.
-    fn link(&mut self, spots: &[Point]) -> Option<Point> {
-        if self.rim.len() < 3 {
-            return None;
-        }
-        let edge = Loop::new(&self.rim);
+    fn link(&mut self, rim: &[Point], since: RoadId, spots: &[Point]) -> Option<Point> {
+        let edge = Loop::new(rim);
         let joined = !spots.is_empty();
-        let city: Vec<(Vec<Point>, bool)> = (0..self.draft.old().1 as RoadId)
+        let city: Vec<(Vec<Point>, bool)> = (0..since)
             .filter(|&r| self.draft.net.is_road_active(r))
             .map(|r| (self.draft.line(r), self.draft.net.road_class(r).is_main()))
             .collect();
@@ -198,7 +213,7 @@ impl Work<'_> {
     }
 
     /// Roads inside that nothing joins to the rest get a street or two to it.
-    fn join_islands(&mut self) {
+    pub(super) fn join_islands(&mut self) {
         for _ in 0..12 {
             let parts = self.parts();
             let net = &self.draft.net;

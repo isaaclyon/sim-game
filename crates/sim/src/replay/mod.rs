@@ -118,10 +118,22 @@ const GARAGES: [(GarageKind, &str); 2] = [
     (GarageKind::Garage, "deck"),
 ];
 
-const QUARTERS: [(QuarterKind, &str); 3] = [
+const QUARTERS: [(QuarterKind, &str); 15] = [
     (QuarterKind::OldTown, "old-town"),
     (QuarterKind::Neighborhood, "neighborhood"),
     (QuarterKind::IndustrialPark, "industrial-park"),
+    (QuarterKind::CottageLanes, "cottage-lanes"),
+    (QuarterKind::WindingSuburb, "winding-suburb"),
+    (QuarterKind::TownhouseRows, "townhouse-rows"),
+    (QuarterKind::ApartmentQuarter, "apartment-quarter"),
+    (QuarterKind::ShoppingCenter, "shopping-center"),
+    (QuarterKind::StripMall, "strip-mall"),
+    (QuarterKind::OfficePark, "office-park"),
+    (QuarterKind::MainStreet, "main-street"),
+    (QuarterKind::Downtown, "downtown"),
+    (QuarterKind::Waterfront, "waterfront"),
+    (QuarterKind::TransitVillage, "transit-village"),
+    (QuarterKind::Workshop, "workshop-quarter"),
 ];
 const PICKS: [(Pick, &str); 4] = [
     (Pick::Block, "block"),

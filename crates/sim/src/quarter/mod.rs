@@ -16,7 +16,9 @@ mod kinds;
 mod links;
 mod ring;
 mod shapes;
+mod shore;
 mod split;
+mod streams;
 mod zoning;
 
 pub use kinds::QuarterKind;
@@ -50,6 +52,8 @@ pub enum QuarterRefusal {
     Era = 4,
     /// No room for a block: water, cliffs, buildings or streets take the ground, or it is too narrow.
     Room = 5,
+    /// A kind that lies on a shore, and no river or sea is near.
+    Shore = 6,
 }
 
 /// The city as the planner sees it. What stands on the ground is asked for, not known here.
@@ -66,6 +70,8 @@ pub(crate) struct Site<'a> {
     pub taken: &'a dyn Fn(Point) -> bool,
     /// Where the buildings and placed pieces stand.
     pub fronts: &'a [Point],
+    /// Where the bus stops are.
+    pub stops: &'a [Point],
     /// Points whose blocks are to be left whole: dividing them cost something that stands there.
     pub whole: &'a [Point],
     /// Only streets of two lanes: wider ones left some too short for their junctions.
@@ -86,8 +92,9 @@ struct Work<'a> {
     kind: &'static Kind,
     /// The ground asked for, off water and cliffs.
     region: Vec<Point>,
-    /// The street laid round the new part of it.
-    rim: Vec<Point>,
+    /// How much of it streets enclose, square metres, and round how many parts new ones run.
+    size: f32,
+    rims: usize,
     rng: Rng,
     heart: Option<Point>,
     /// The main streets as lines, and points in blocks to leave open.
@@ -119,11 +126,15 @@ pub(crate) fn plan(
         return Err(QuarterRefusal::Era);
     }
     let outline = ground::outline(outline)?;
+    if table.heart == Heart::Shore && shore::middle(site.land, &outline).is_none() {
+        return Err(QuarterRefusal::Shore);
+    }
     let mut work = Work {
         draft: Draft::new(site, &outline, table.link),
         kind: table,
         region: Vec::new(),
-        rim: Vec::new(),
+        size: 0.0,
+        rims: 0,
         rng: Rng::new(mix(u64::from(seed) ^ 0x7175_6172, kind as u64)),
         heart: None,
         mains: Vec::new(),
@@ -134,7 +145,7 @@ pub(crate) fn plan(
         closes: 0,
     };
     work.enclose(&outline)?;
-    work.join_up();
+    work.join_islands();
     work.build_heart();
     work.split();
     work.leave_park();
@@ -153,11 +164,28 @@ impl Work<'_> {
         match self.kind.heart {
             Heart::None => {}
             Heart::Square(long, wide) => self.square(long, wide),
-            Heart::Collector => self.collector(),
+            Heart::Collector => self.collector(None),
+            Heart::Stop => {
+                let stop = self.stop();
+                self.collector(stop);
+                self.heart = stop.or(self.heart);
+            }
+            Heart::Shore => self.heart = shore::middle(self.draft.site.land, &self.region),
         }
         if self.heart.is_none() {
             self.heart = self.busiest_junction();
         }
+    }
+
+    /// The bus stop in or just outside the outline that is nearest its middle.
+    fn stop(&self) -> Option<Point> {
+        let middle = ring::frame(&self.region).centre;
+        let border = closed(&self.region);
+        (self.draft.site.stops.iter().copied())
+            .filter(|&p| {
+                crate::poly::contains(&self.region, p) || ring::nearest(&border, p).0 < 50.0
+            })
+            .min_by(|&a, &b| dist(a, middle).total_cmp(&dist(b, middle)))
     }
 
     /// Without a heart of its own, the quarter's junction nearest its middle is one.

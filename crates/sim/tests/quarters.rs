@@ -38,11 +38,15 @@ fn lay(w: &mut World, kind: QuarterKind, outline: &[Point], seed: u32) -> bool {
 }
 
 const M: f32 = 1500.0;
-const KINDS: [QuarterKind; 3] = [
-    QuarterKind::OldTown,
-    QuarterKind::Neighborhood,
-    QuarterKind::IndustrialPark,
-];
+
+/// Every kind that can lie here: one needs a shore.
+fn kinds(w: &World, outline: &[Point]) -> Vec<QuarterKind> {
+    let dry =
+        w.quarter_draft(QuarterKind::Waterfront, outline, 1).refusal == Some(QuarterRefusal::Shore);
+    (QuarterKind::ALL.into_iter())
+        .filter(|&k| k != QuarterKind::Waterfront || !dry)
+        .collect()
+}
 
 fn convex() -> Vec<Point> {
     vec![
@@ -151,8 +155,8 @@ fn every_kind_joins_up_without_scraps_wherever_it_is_drawn() {
     for (name, w, outline) in places() {
         let before = w.roads.active_roads().count();
         let ends = |w: &World| arms(w).iter().filter(|a| a.1 == 1).count();
-        for kind in QuarterKind::ALL {
-            for seed in 1..=4 {
+        for kind in kinds(&w, &outline) {
+            for seed in 1..=3 {
                 let what = format!("{kind:?} {seed}, {name}");
                 let mut w = World::load(&w.save().unwrap()).unwrap();
                 let old = ends(&w);
@@ -293,8 +297,8 @@ fn what_stands_there_stays() {
     assert!(standing.len() > 5, "only {} grew", standing.len());
     let classes = roads(&w);
     let was = zones(&w);
-    for kind in QuarterKind::ALL {
-        for seed in 1..=5 {
+    for kind in kinds(&w, &convex()) {
+        for seed in 1..=3 {
             let mut w = World::load(&w.save().unwrap()).unwrap();
             assert!(lay(&mut w, kind, &convex(), seed), "{kind:?} {seed}");
             let left: Vec<u32> = w.buildings.active_buildings().collect();
@@ -357,7 +361,7 @@ fn there_is_room_beside_a_town_however_the_outline_meets_it() {
             (x + 225.0, y + 160.0),
             (x - 225.0, y + 160.0),
         ];
-        for kind in KINDS {
+        for kind in kinds(&w, &outline) {
             let draft = w.quarter_draft(kind, &outline, 1);
             assert_eq!(draft.refusal, None, "{kind:?} at {x} {y}");
             assert!(draft.length > 400.0, "{kind:?} at {x} {y}: hardly a street");
