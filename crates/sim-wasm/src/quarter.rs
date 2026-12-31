@@ -7,7 +7,12 @@ use wasm_bindgen::prelude::*;
 use crate::Sim;
 
 fn points(outline: &[f32]) -> Vec<(f32, f32)> {
-    outline.as_chunks::<2>().0.iter().map(|p| (p[0], p[1])).collect()
+    outline
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|p| (p[0], p[1]))
+        .collect()
 }
 
 #[wasm_bindgen]

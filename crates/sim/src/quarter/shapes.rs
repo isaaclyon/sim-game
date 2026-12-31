@@ -280,7 +280,7 @@ impl Work<'_> {
             let len = dist(p, q) - 38.0;
             let o = off(p, d, len - CIRCLE);
             let room = super::ring::nearest(&edge, o).0;
-            if len < 70.0 || len > 170.0 || room < CIRCLE + 32.0 {
+            if !(70.0..=170.0).contains(&len) || room < CIRCLE + 32.0 {
                 continue;
             }
             let cost = dist(o, f.centre) / f.short + self.rng.unit() * 0.2;
