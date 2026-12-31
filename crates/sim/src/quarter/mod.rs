@@ -86,6 +86,8 @@ struct Work<'a> {
     kind: &'static Kind,
     /// The ground asked for, off water and cliffs.
     region: Vec<Point>,
+    /// The street laid round the new part of it.
+    rim: Vec<Point>,
     rng: Rng,
     heart: Option<Point>,
     /// The main streets as lines, and points in blocks to leave open.
@@ -121,6 +123,7 @@ pub(crate) fn plan(
         draft: Draft::new(site, &outline, table.link),
         kind: table,
         region: Vec::new(),
+        rim: Vec::new(),
         rng: Rng::new(mix(u64::from(seed) ^ 0x7175_6172, kind as u64)),
         heart: None,
         mains: Vec::new(),

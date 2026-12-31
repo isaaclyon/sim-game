@@ -38,6 +38,11 @@ fn lay(w: &mut World, kind: QuarterKind, outline: &[Point], seed: u32) -> bool {
 }
 
 const M: f32 = 1500.0;
+const KINDS: [QuarterKind; 3] = [
+    QuarterKind::OldTown,
+    QuarterKind::Neighborhood,
+    QuarterKind::IndustrialPark,
+];
 
 fn convex() -> Vec<Point> {
     vec![
@@ -76,7 +81,12 @@ fn places() -> Vec<(&'static str, World, Vec<Point>)> {
     ];
     let mut w = rich(MapKind::Flat);
     road(&mut w, (900.0, 1450.0), (2100.0, 1540.0), RoadClass::Main);
-    road(&mut w, (1560.0, 1499.5), (1600.0, 2000.0), RoadClass::Street);
+    road(
+        &mut w,
+        (1560.0, 1499.5),
+        (1600.0, 2000.0),
+        RoadClass::Street,
+    );
     out.push(("over streets", w, convex()));
     let mut w = rich(MapKind::Flat);
     for k in 0..5 {
@@ -325,5 +335,32 @@ fn an_outline_that_cannot_be_filled_says_why() {
     let mut turned = square(300.0);
     turned.reverse();
     assert_eq!(why(&turned), None);
-    let _ = why(&[(M, M), (M + 300.0, M + 300.0), (M + 300.0, M), (M, M + 300.0)]);
+    let _ = why(&[
+        (M, M),
+        (M + 300.0, M + 300.0),
+        (M + 300.0, M),
+        (M, M + 300.0),
+    ]);
+}
+
+#[test]
+fn there_is_room_beside_a_town_however_the_outline_meets_it() {
+    let mut w = rich(MapKind::Flat);
+    assert!(lay(&mut w, QuarterKind::Neighborhood, &convex(), 1));
+    for i in 0..60 {
+        let turn = i as f32 * std::f32::consts::TAU / 60.0;
+        let far = 330.0 + 25.0 * (i % 5) as f32;
+        let (x, y) = (M + far * turn.cos(), M + far * turn.sin());
+        let outline = [
+            (x - 225.0, y - 160.0),
+            (x + 225.0, y - 160.0),
+            (x + 225.0, y + 160.0),
+            (x - 225.0, y + 160.0),
+        ];
+        for kind in KINDS {
+            let draft = w.quarter_draft(kind, &outline, 1);
+            assert_eq!(draft.refusal, None, "{kind:?} at {x} {y}");
+            assert!(draft.length > 400.0, "{kind:?} at {x} {y}: hardly a street");
+        }
+    }
 }

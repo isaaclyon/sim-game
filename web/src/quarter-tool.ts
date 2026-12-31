@@ -34,7 +34,7 @@ const REFUSALS: Record<QuarterRefusal, string> = {
   [QuarterRefusal.Small]: 'Too small: leave room for a block or two.',
   [QuarterRefusal.Large]: 'Too large to lay out in one go.',
   [QuarterRefusal.Era]: 'The town does not know how to build this yet.',
-  [QuarterRefusal.Room]: 'No room for a block here: too narrow, too steep, too wet or built up.',
+  [QuarterRefusal.Room]: 'No open, level ground here wide enough for a block.',
 };
 
 export class QuarterTool {

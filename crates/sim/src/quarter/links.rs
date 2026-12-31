@@ -7,6 +7,7 @@ use super::ring::{Loop, cross, dot, hit, left, off, towards, unit};
 use super::{Work, first};
 use crate::geometry::{Point, Shape, dist};
 use crate::road::{LaneId, NodeId, RoadClass, RoadId};
+use crate::snap::Join;
 
 /// Links stand at least this far apart, metres.
 const SPACED: f32 = 130.0;
@@ -128,7 +129,10 @@ impl Work<'_> {
 
     /// One street from the quarter's edge out to the city, away from those it has.
     fn link(&mut self, spots: &[Point]) -> Option<Point> {
-        let edge = Loop::new(&self.region);
+        if self.rim.len() < 3 {
+            return None;
+        }
+        let edge = Loop::new(&self.rim);
         let joined = !spots.is_empty();
         let city: Vec<(Vec<Point>, bool)> = (0..self.draft.old().1 as RoadId)
             .filter(|&r| self.draft.net.is_road_active(r))
@@ -181,7 +185,10 @@ impl Work<'_> {
         ways.sort_by(|a, b| a.0.total_cmp(&b.0));
         for (_, p, q) in ways.into_iter().take(60) {
             let ends = (self.draft.settled(p), self.draft.settled(q));
-            if let (Some((p, _)), Some((q, _))) = ends
+            if let (Some((p, from)), Some((q, to))) = ends
+                // From a street to a street, never out into the open.
+                && from != Join::New
+                && to != Join::New
                 && self.draft.lay(&[straight(p, q)], class, STREET)
             {
                 return Some(p);

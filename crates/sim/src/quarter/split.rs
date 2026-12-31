@@ -5,6 +5,7 @@
 //! far from other junctions, and how little it climbs.
 
 use super::draft::{APART, Face, Rule};
+use super::ground::overlap;
 use super::kinds::Way;
 use super::ring::{Frame, Loop, cross, dot, left, off, towards, unit};
 use super::{Work, first};
@@ -46,7 +47,9 @@ impl Work<'_> {
             let Some(face) = next else {
                 return;
             };
-            if face.whole || self.is_square(&face) || !self.divide(&face) {
+            // Where people live already and only part of it was asked for, it stays one block.
+            let theirs = face.lived_in && overlap(&face.ring, &self.region) < 0.95;
+            if face.whole || theirs || self.is_square(&face) || !self.divide(&face) {
                 done.push(face.rect);
             }
         }

@@ -126,6 +126,7 @@ test('Bulldoze sits apart at the right of the category bar, before undo and redo
   assert.deepEqual(ids, [
     'category-roads',
     'category-zones',
+    'category-quarters',
     'category-power',
     'category-water',
     'category-services',
@@ -241,6 +242,7 @@ test('every control has an accessible name, is a native control, and shows its p
   assert.ok(buttons.length >= 22, 'every category, item and Clear');
   for (const b of buttons) {
     if (b.id === 'strip-current') continue;
+    if (b.id === 'quarter-build') continue; // it spends the money, so it says so in words
     if (b.id === 'block-size') continue; // its choices are lengths, so it says so in words
     if (b.closest('#build-options')) {
       assert.ok(b.querySelector('.lanes, img, svg'), `${b.id} is a picture`);

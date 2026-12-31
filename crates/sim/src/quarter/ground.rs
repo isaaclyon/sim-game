@@ -138,11 +138,12 @@ fn one_part(on: &mut [bool], cols: usize) {
 }
 
 /// The part of `outline` a new street can go round: without `without`, water, cliffs and the ground
-/// beside the road from outside, without necks too narrow for a block, and in one piece.
+/// beside the road from outside, `apart` metres from every other road, without necks too narrow for a block, and in one piece.
 pub(super) fn open_ground(
     d: &Draft,
     outline: &[Point],
     without: &[Vec<Point>],
+    apart: f32,
 ) -> Option<Vec<Point>> {
     let mut off_limits: Vec<Ring> = without
         .iter()
@@ -169,9 +170,10 @@ pub(super) fn open_ground(
         .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |r, p| {
             [r[0].min(p.0), r[1].min(p.1), r[2].max(p.0), r[3].max(p.1)]
         });
-    let (x0, y0) = (x0 - 2.0 * CELL, y0 - 2.0 * CELL);
-    let cols = ((x1 - x0) / CELL) as usize + 3;
-    let rows = ((y1 - y0) / CELL) as usize + 3;
+    let margin = apart + 2.0 * CELL;
+    let (x0, y0) = (x0 - margin, y0 - margin);
+    let cols = ((x1 + margin - x0) / CELL) as usize + 1;
+    let rows = ((y1 + margin - y0) / CELL) as usize + 1;
     let at = |c: usize, r: usize| (x0 + c as f32 * CELL, y0 + r as f32 * CELL);
     let land = d.site.land;
     if !land.is_flat() {
@@ -191,6 +193,25 @@ pub(super) fn open_ground(
             })
             .collect();
         off_limits.extend(runs(&bad, cols, at));
+    }
+    if apart > 0.0 {
+        let mut road = vec![false; rows * cols];
+        for r in d.net.active_roads() {
+            for w in d.line(r).windows(2) {
+                let steps = (dist(w[0], w[1]) / CELL * 2.0).ceil().max(1.0);
+                for k in 0..=steps as u32 {
+                    let (x, y) = lerp(w[0], w[1], k as f32 / steps);
+                    let (c, r) = ((x - x0) / CELL, (y - y0) / CELL);
+                    if c >= 0.0 && r >= 0.0 && (c as usize) < cols && (r as usize) < rows {
+                        road[r as usize * cols + c as usize] = true;
+                    }
+                }
+            }
+        }
+        if road.contains(&true) {
+            let near: Vec<bool> = reach(&road, cols).iter().map(|&d| d <= apart).collect();
+            off_limits.extend(runs(&near, cols, at));
+        }
     }
     let whole = poly::ring(outline.iter().copied());
     let left = largest(poly::subtract(std::slice::from_ref(&whole), &off_limits))?;

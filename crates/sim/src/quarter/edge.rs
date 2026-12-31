@@ -20,6 +20,11 @@ const NEAR: f32 = 40.0;
 /// Of a block of the roads there already, this share inside the outline makes all of it part.
 const PART: f32 = 0.6;
 
+/// How far the edge keeps from the roads there, metres, in the order tried; 0 = it uses them.
+const STAND_OFF: [f32; 3] = [0.0, 48.0, 76.0];
+/// The share of the ground that has to end up enclosed.
+const ENOUGH: f32 = 0.5;
+
 const EDGE: Rule = Rule {
     over: true,
     apart: APART - 6.0,
@@ -40,20 +45,30 @@ impl Work<'_> {
             }
         }
         let known: Vec<Vec<Point>> = whole.iter().chain(&others).cloned().collect();
-        let new = open_ground(&self.draft, outline, &known);
-        if new.is_none() && whole.is_empty() {
-            return Err(QuarterRefusal::Room);
-        }
         self.region = outline.to_vec();
-        if let Some(ring) = new {
+        // With the roads there as part of the edge if that works out, or else at a distance from
+        // them, for streets to join up afterwards.
+        let before = self.draft.clone();
+        for apart in STAND_OFF {
+            let Some(ring) = open_ground(&self.draft, outline, &known, apart) else {
+                continue;
+            };
             self.close(&ring);
             // Nothing can be zoned that streets do not enclose.
-            if self.draft.faces(&ring).is_empty() && whole.is_empty() {
-                return Err(QuarterRefusal::Room);
+            let enclosed: f32 = (self.draft.faces(&ring).iter())
+                .map(|f| super::ring::area(&f.ring))
+                .sum();
+            if enclosed > ENOUGH * super::ring::area(&ring) {
+                if whole.is_empty() {
+                    self.region.clone_from(&ring);
+                }
+                self.rim = ring;
+                return Ok(());
             }
-            if whole.is_empty() {
-                self.region = ring;
-            }
+            self.draft = before.clone();
+        }
+        if whole.is_empty() {
+            return Err(QuarterRefusal::Room);
         }
         Ok(())
     }
