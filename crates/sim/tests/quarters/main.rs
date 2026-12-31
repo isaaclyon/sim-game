@@ -2,6 +2,7 @@
 //! step; it joins the town, keeps what stands there, and leaves no scraps, whatever the seed.
 
 mod kinds;
+mod streets;
 
 use sim::land::MapKind;
 use sim::quarter::{QuarterKind, QuarterRefusal};

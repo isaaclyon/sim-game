@@ -19,4 +19,4 @@ river 30 30
 0 quarter transit-village 11 1300 1500 1700 1500 1700 1900 1300 1900
 0 quarter workshop-quarter 12 1760 1500 2200 1500 2200 1900 1760 1900
 end 20000
-expect hash fe576d433febebce population 94 buildings 33 trips 47
+expect hash f104b4e46b538c24 population 107 buildings 33 trips 65

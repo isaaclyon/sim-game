@@ -101,10 +101,10 @@ impl Work<'_> {
                 self.draft = before;
                 continue;
             }
-            self.grain = Some(u);
+            self.grain.get_or_insert(u);
             self.heart = Some(centre);
             self.open.push(centre);
-            self.mains = mains;
+            self.mains.extend(mains);
             self.square = Some(corners);
             return;
         }
@@ -184,7 +184,8 @@ impl Work<'_> {
             return;
         };
         if self.kind.regular {
-            self.grain = Some(towards(line[0], line[line.len() - 1]));
+            self.grain
+                .get_or_insert_with(|| towards(line[0], line[line.len() - 1]));
         }
         self.heart = Some(middle_of(&line));
         self.mains.push(line);

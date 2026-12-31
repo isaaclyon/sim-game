@@ -25,8 +25,16 @@ fn straight(a: Point, b: Point) -> Shape {
 impl Work<'_> {
     /// Joins the street round `rim`, whose roads are those from `since` on, to the others.
     pub(super) fn join_up(&mut self, rim: &[Point], since: RoadId) {
-        self.carry_on();
+        let carried = self.carry_on();
         let mut spots = self.ways_in(rim, since);
+        // Both the link and the rim are new, so ways_in only sees the city end,
+        // which can be a whole block away. Don't fill that gap with duplicate links.
+        let edge = closed(rim);
+        for p in carried {
+            if nearest(&edge, p).0 < 45.0 && spots.iter().all(|&q| dist(p, q) >= self.kind.gap) {
+                spots.push(p);
+            }
+        }
         for _ in 0..self.kind.links {
             if spots.len() >= self.kind.links {
                 break;
@@ -62,45 +70,62 @@ impl Work<'_> {
         r as usize >= self.draft.old().1
     }
 
-    /// The city's dead ends near the quarter go on to it.
-    fn carry_on(&mut self) {
-        for tip in self.draft.tips.clone() {
+    /// Carry dead ends and the stems of nearby T-junctions across a gap to the new edge.
+    fn carry_on(&mut self) -> Vec<Point> {
+        let mut ends = Vec::new();
+        // Road IDs alone include the far halves of old streets split by the rim. Those
+        // are not new streets to aim at, nor are links we add later in this loop.
+        let new: Vec<Vec<Point>> = self
+            .draft
+            .laid
+            .iter()
+            .flat_map(|(plan, _)| &plan.legs)
+            .map(|s| {
+                std::iter::once(s.a)
+                    .chain(s.segments().map(|(_, _, _, q)| q))
+                    .collect()
+            })
+            .collect();
+        for tip in 0..self.draft.old().0 as NodeId {
             let p = self.draft.node(tip);
-            let [lane] = *self.draft.net.out_lanes(tip) else {
+            let Some((ahead, _)) = self.approach(tip) else {
                 continue;
             };
-            if self.draft.net.road_class(lane / 2) == RoadClass::Outside {
+            let junction = self.draft.net.out_lanes(tip).len() == 3;
+            if junction && (self.kind.links < 2 || ends.len() >= self.kind.links) {
                 continue;
             }
-            let ahead = self.leaving(lane);
-            let ahead = (-ahead.0, -ahead.1);
             // Dead ends inside are for the streets there to meet.
             if crate::poly::contains(&self.region, p) {
                 continue;
             }
-            let new: Vec<Vec<Point>> = (self.draft.net.active_roads())
-                .filter(|&r| self.is_new(r))
-                .map(|r| self.draft.line(r))
-                .collect();
             let far = self.kind.link.min(150.0);
             let straight_on = (new.iter())
                 .flat_map(|l| l.windows(2))
                 .filter_map(|w| hit(p, ahead, w[0], w[1], 8.0))
                 .min_by(f32::total_cmp)
-                .filter(|&t| t <= far)
+                .filter(|&t| {
+                    t <= far
+                        && (!junction
+                            || (!crate::poly::contains(&self.region, off(p, ahead, t * 0.5))
+                                && crate::poly::contains(&self.region, off(p, ahead, t + 25.0))))
+                })
                 .map(|t| off(p, ahead, t));
             let (gap, aside) = nearest_of(&new, p);
-            let aside = (gap <= far && dot(towards(p, aside), ahead) > 0.5).then_some(aside);
+            let aside =
+                (!junction && gap <= far && dot(towards(p, aside), ahead) > 0.5).then_some(aside);
             for to in [straight_on, aside].into_iter().flatten() {
                 if self.draft.lay(&[straight(p, to)], self.street(), STREET) {
+                    ends.push(to);
                     break;
                 }
             }
         }
+        ends
     }
 
     /// The unit direction in which `lane` leaves its node.
-    fn leaving(&self, lane: LaneId) -> Point {
+    pub(super) fn leaving(&self, lane: LaneId) -> Point {
         let shape = self.draft.net.shape(lane / 2);
         let t = if lane.is_multiple_of(2) {
             shape.tangent(0.0)
@@ -157,7 +182,10 @@ impl Work<'_> {
         for i in (0..edge.pts.len()).step_by(2) {
             let d = edge.dir(i);
             let p = edge.pts[i];
-            if spots.iter().any(|&s| dist(s, p) < SPACED) {
+            // A shared edge needs no link back through a block of the old town.
+            if spots.iter().any(|&s| dist(s, p) < SPACED)
+                || city.iter().any(|(line, _)| nearest(line, p).0 < 12.0)
+            {
                 continue;
             }
             let out = (d.1, -d.0);

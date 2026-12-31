@@ -4,7 +4,8 @@
 //! that it could be built a street at a time too.
 //!
 //! First comes a street round the land, where no road runs along its edge already (`edge`), and links
-//! to the roads near by (`links`). What lies inside is then divided by one street after another, each
+//! to the roads near by (`links`). Streets of the town continue across it (`through`) before
+//! its own centre and back streets go in. What remains is divided by one street after another, each
 //! across the ground it halves, until every block is as large as the kind's are (`split`), with the
 //! kind's own shapes where they fit (`shapes`). Zoning follows from what each street side faces
 //! (`zoning`).
@@ -19,6 +20,7 @@ mod shapes;
 mod shore;
 mod split;
 mod streams;
+mod through;
 mod zoning;
 
 pub use kinds::QuarterKind;
@@ -146,6 +148,7 @@ pub(crate) fn plan(
     };
     work.enclose(&outline)?;
     work.join_islands();
+    work.through_streets(kind);
     work.build_heart();
     work.split();
     work.leave_park();

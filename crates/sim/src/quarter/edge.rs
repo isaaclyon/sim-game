@@ -13,7 +13,7 @@ use crate::geometry::{Point, Shape, dist, lerp, project};
 use crate::road::RoadClass;
 
 /// A road this near the edge, metres, and this near to going its way (sine) is that edge.
-const BESIDE: f32 = 40.0;
+const BESIDE: f32 = 55.0;
 /// Unless it is right on the edge, it must be so for this many steps of the edge.
 const A_WHILE: usize = 8;
 const ALONGSIDE: f32 = 0.42;
