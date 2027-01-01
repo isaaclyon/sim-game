@@ -122,6 +122,8 @@ export interface Category {
   /** ID in index.html of the button whose board starts these tools, if not one of the menu's own:
    * such a category has no button on the bar, only a strip and its names in Find. */
   home?: string;
+  /** Stands each group in two rows under its name, for a board with many of one thing. */
+  named?: boolean;
   /** A category with no items is not shown. */
   items: Item[];
   options?: Option[];

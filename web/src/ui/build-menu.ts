@@ -446,7 +446,7 @@ export class BuildMenu {
   private board(c: Category) {
     const board = h('div', {
       id: `items-${c.id}`,
-      class: 'sign info board',
+      class: c.named ? 'sign info board named' : 'sign info board',
       role: 'group',
       'aria-label': c.label,
       hidden: true,
@@ -457,9 +457,13 @@ export class BuildMenu {
       return h(
         'section',
         { class: 'group', 'aria-label': name },
+        ...(c.named ? [h('h3', { 'aria-hidden': 'true' }, name)] : []),
         h(
           'div',
-          { class: name === OWN_ROADS ? 'items own-roads' : 'items' },
+          {
+            class: name === OWN_ROADS ? 'items own-roads' : 'items',
+            style: c.named && `--columns: ${Math.ceil(items.length / 2)}`,
+          },
           ...items.map((i) => this.itemButton(i)),
         ),
       );

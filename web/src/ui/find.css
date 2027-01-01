@@ -1,0 +1,43 @@
+/* Find anything by name. */
+.find-button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 14px 6px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.find-button:hover {
+  background: var(--lit);
+}
+.panel.find {
+  width: 360px;
+  padding: 18px;
+}
+.find input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px 6px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--white);
+  color: var(--ink);
+  font: 700 17px var(--font);
+}
+.find .results {
+  display: grid;
+  gap: 2px;
+  margin-top: 8px;
+}
+.panel.find .results button {
+  justify-content: space-between;
+  box-shadow: none;
+}
+.find .results small {
+  font-size: 13.5px;
+  font-weight: 600;
+  opacity: 0.8;
+}
+.find p:empty {
+  display: none;
+}

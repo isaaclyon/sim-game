@@ -22,6 +22,7 @@ export const QUARTERS: Category = {
   label: 'Quarters',
   tip: 'Outline some land and have its streets and zoning laid out in one go',
   icon: { kind: 'icon', name: 'quarters' },
+  named: true,
   items: [
     quarter(
       'Homes',
