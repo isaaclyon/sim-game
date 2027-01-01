@@ -273,28 +273,44 @@ function land(b: Building): Card['land'] {
 const isHome = (zone: number) =>
   ([1, 2, Zone.Townhouse, Zone.Mixed, Zone.Plex, Zone.WalkUp] as number[]).includes(zone);
 
-/** What a home may give way to (ADR 0109), by `Zone`. */
+/** What a building may give way to (ADR 0109, 0110), by `Zone`. */
 const NEXT: Record<number, string> = {
-  0: 'denser homes',
-  2: 'apartments',
+  0: 'something denser',
+  [Zone.ResidentialHigh]: 'apartments',
   [Zone.Townhouse]: 'townhouses',
   [Zone.Plex]: 'two to four homes',
   [Zone.WalkUp]: 'small apartments',
+  [Zone.CommercialHigh]: 'a store',
+  [Zone.IndustrialHigh]: 'a factory',
+  [Zone.Office]: 'taller offices',
 };
-/** What that waits for, by the sim's `Hold`. */
-const HOLDS = [
-  ' Soon',
-  '',
-  ' Zoned for houses only',
-  ' Too far from jobs and shops for now',
-  ' The town has homes enough for now',
-  ' Too new to replace',
-  ' The people here have nowhere to go',
-  ' Once this is a town',
-  ' Needs more piped water',
-  ' The lot is too small',
-  ' Needs more power',
-];
+/** Why a place, the town's demand or the zoning holds that back, for homes, shops, offices and industry. */
+const HOLDS_BY_USE = {
+  home: ['homes', 'Too far from jobs and shops for now', 'houses'],
+  [Zone.CommercialHigh]: ['shops', 'Too far from the middle of town for now', 'small shops'],
+  [Zone.Office]: ['offices', 'Too far from the middle of town for now', 'offices'],
+  [Zone.IndustrialHigh]: ['industry', 'Too close to the middle of town', 'light industry'],
+};
+/** What `next` waits for, by the sim's `Hold`. */
+function hold(next: number, why: number): string {
+  const use = next as keyof typeof HOLDS_BY_USE;
+  const [kind, place, zoned] = HOLDS_BY_USE[use] ?? HOLDS_BY_USE.home;
+  const words = [
+    'Soon',
+    '',
+    `Zoned for ${zoned} only`,
+    place,
+    `The town has ${kind} enough for now`,
+    'Too new to replace',
+    'The people here have nowhere to go',
+    'Once this is a town',
+    'Needs more piped water',
+    'The lot is too small',
+    'Needs more power',
+    'Builders are busy elsewhere',
+  ];
+  return words[why] ?? '';
+}
 
 /** What is wrong with a building, the worst first. */
 function trouble(b: Building): string | null {
@@ -373,7 +389,10 @@ export function buildingCard(b: Building): Card {
   const mixed = b.zone === Zone.Mixed;
   if (mixed) facts.push(['Shop jobs filled', `${fmt(b.workers + b.commuters)} of ${fmt(b.jobs)}`]);
   if (b.next !== null)
-    facts.push(['Could become', `${capital(NEXT[b.next])}.${HOLDS[b.hold ?? 0]}`]);
+    facts.push([
+      'Could become',
+      `${capital(NEXT[b.next])}. ${hold(b.next, b.hold ?? 0)}`.trimEnd(),
+    ]);
   if (b.goods) facts.push(goodsFact(b.goods));
   facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);
   if (b.payers > 1) {

@@ -312,9 +312,9 @@ export class Toolbox {
     else if (k === 'b') this.use(this.roads.mode === 'bulldoze' ? null : { kind: 'bulldoze' });
     else if (k === 'm') this.toggleMainRoad();
     else if (k === 'z') this.zoneKey(Zone.ResidentialLow, Zone.Homes);
-    else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.CommercialHigh, Zone.Mixed);
+    else if (k === 'x') this.zoneKey(Zone.CommercialLow, Zone.Shops, Zone.Mixed);
     else if (k === 'j') this.zoneKey(Zone.Office);
-    else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.IndustrialHigh);
+    else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.Industry);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
     else if (k === 'k' && this.quarters.active) this.quarters.another();
     else if (k === 'enter' && this.quarters.active) this.quarters.enter();

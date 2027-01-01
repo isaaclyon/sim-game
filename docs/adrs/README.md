@@ -19,7 +19,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0011](0011-absolute-tick-budget.md) | Absolute tick budget for traffic | Accepted |
 | [0012](0012-la-scale-target.md) | Scale target: Los Angeles at rush hour, 10x speed | Accepted |
 | [0013](0013-road-deletion-tombstones.md) | Road deletion uses tombstones | Bulldoze preview shape superseded by 0015; citizen recovery by 0021; otherwise accepted |
-| [0014](0014-zone-grid.md) | Zones live on a fixed grid, independent of blocks | Accepted; painted density of homes superseded by 0109 |
+| [0014](0014-zone-grid.md) | Zones live on a fixed grid, independent of blocks | Accepted; painted density superseded by 0109 and 0110 |
 | [0015](0015-curved-road-snapshots.md) | Curved roads use simulation-sampled segment snapshots | Accepted; road speed field superseded by 0017 |
 | [0016](0016-blocks-lots-and-alleys.md) | Blocks are derived road faces; lots are zone-cell sets; the sim adds alleys | Accepted; lots superseded by 0018, retiring lots by 0086 |
 | [0017](0017-road-classes-and-main-road-routing.md) | Road classes and main-road routing | Accepted; class kept by followed roads superseded by 0048; main-road reach by 0071 |
@@ -114,7 +114,8 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0106](0106-the-highway-brings-workers-and-goods.md) | The highway brings workers and goods | Accepted; implemented |
 | [0107](0107-rock-stands-on-steep-ground-and-points-of-the-coast.md) | Rock stands on steep ground and on points of the coast | Accepted; implemented |
 | [0108](0108-a-quarter-is-laid-out-by-one-seeded-command.md) | A quarter is laid out by one seeded command | Accepted; all fifteen kinds implemented |
-| [0109](0109-homes-grow-denser-by-themselves.md) | Homes grow denser by themselves | Accepted; implemented for homes |
+| [0109](0109-homes-grow-denser-by-themselves.md) | Homes grow denser by themselves | Accepted; implemented; work in 0110 |
+| [0110](0110-work-grows-with-the-town-and-builders-take-time.md) | Work grows with the town, and builders take time | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

@@ -116,6 +116,12 @@ export const ZONE_OVERLAY = [
   null,
   // Homes as dense as the place asks for (ADR 0109).
   0x36a853,
+  // Two to four homes in one, and small apartments: buildings only.
+  null,
+  null,
+  // Shops and industry of any size (ADR 0110), between their small and large kinds.
+  0x4a86ee,
+  0xeb9f3a,
 ];
 /** What homes a place carries (ADR 0109): houses, two to four homes, rows and walk-ups, apartments. */
 export const DENSITY = [0xf1e9c9, 0xf3b35c, 0xd9632f, 0x8c2450];

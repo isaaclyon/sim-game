@@ -1,5 +1,6 @@
-//! A town zoned for homes as dense as the place asks for (ADR 0109), to see whether a centre forms by itself.
-//! `--seed N`, `--ticks N`, `--flat` (no land kept for houses), `--busy` (more jobs), `--save FILE`.
+//! A town zoned for homes, shops, offices and industry of any size (ADR 0109, 0110), to see how fast it grows and
+//! whether a centre forms by itself.
+//! `--seed N`, `--ticks N`, `--flat` (no land kept for houses), `--save FILE`.
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
 use sim::power::PlantKind;
 use sim::road::RoadClass;
@@ -12,8 +13,8 @@ const PLANS: [[&str; 9]; 2] = [
         "LLLHHHHIII",
         "LHHHHHHHHL",
         "LHHHSSHHHI",
-        "HHHSSSSHHI",
-        "HHHSSSSHHI",
+        "HHHOSSSHHI",
+        "HHHOOSSHHI",
         "LHHHSSHHHI",
         "IHHHHHHHHL",
         "IIHHHHHHLI",
@@ -23,8 +24,8 @@ const PLANS: [[&str; 9]; 2] = [
         "HHHHHHHIII",
         "HHHHHHHHHI",
         "HHHHSSHHHI",
-        "HHHSSSSHHI",
-        "HHHSSSSHHI",
+        "HHHOSSSHHI",
+        "HHHOOSSHHI",
         "HHHHSSHHHI",
         "IHHHHHHHHH",
         "IIHHHHHHHI",
@@ -37,7 +38,6 @@ fn main() {
     let value = |n: &str| (args.iter().position(|a| a == n)).and_then(|k| args.get(k + 1).cloned());
     let seed: u64 = value("--seed").map_or(1, |v| v.parse().unwrap());
     let ticks: u64 = value("--ticks").map_or(300_000, |v| v.parse().unwrap());
-    let busy = args.iter().any(|a| a == "--busy");
     let plan = &PLANS[usize::from(args.iter().any(|a| a == "--flat"))];
     let cfg = Config {
         seed,
@@ -82,10 +82,9 @@ fn main() {
         for (c, k) in row.chars().enumerate() {
             let zone = match k {
                 'L' => Zone::ResidentialLow,
-                'S' if busy || (r + c) % 3 == 0 => Zone::CommercialHigh,
-                'S' => Zone::CommercialLow,
-                'I' if busy => Zone::IndustrialHigh,
-                'I' => Zone::IndustrialLow,
+                'S' => Zone::Shops,
+                'O' => Zone::Office,
+                'I' => Zone::Industry,
                 _ => Zone::Homes,
             };
             let (x, y) = (ox + (c as f32 + 0.5) * STEP, oy + (r as f32 + 0.5) * STEP);
@@ -107,7 +106,7 @@ fn main() {
         });
     }
     println!(
-        "tick pop jobless demand houses-wanted | house plex town walkup flats | closing ms/tick"
+        "tick pop jobless demand houses-wanted | house plex town walkup flats | shop store light heavy offices floors | closing ms/tick"
     );
     for part in 1..=12 {
         let start = std::time::Instant::now();
@@ -122,8 +121,13 @@ fn main() {
                 .count()
         };
         let closing = (w.buildings.active_buildings()).filter(|&b| w.building_closing(b));
+        let offices: Vec<f32> = (w.buildings.active_buildings())
+            .filter(|&b| w.buildings.zone[b as usize] == Zone::Office)
+            .map(|b| w.buildings.height[b as usize] / 4.0)
+            .collect();
+        let floors = offices.iter().sum::<f32>() / offices.len().max(1) as f32;
         println!(
-            "{} {} {} {} {} | {} {} {} {} {} | {} {ms:.3}",
+            "{} {} {} {} {} | {} {} {} {} {} | {} {} {} {} {} {floors:.1} | {} {ms:.3}",
             part * ticks / 12,
             s.population,
             s.unemployed,
@@ -134,10 +138,23 @@ fn main() {
             count(Zone::Townhouse),
             count(Zone::WalkUp),
             count(Zone::ResidentialHigh),
+            count(Zone::CommercialLow),
+            count(Zone::CommercialHigh),
+            count(Zone::IndustrialLow),
+            count(Zone::IndustrialHigh),
+            count(Zone::Office),
             closing.count(),
         );
     }
-    // The densest home on each block, and why the rest wait.
+    // What the homes zoned so could carry, then the densest home on each block, and why the rest wait.
+    let mut carries = Vec::new();
+    w.write_density_map(&mut carries);
+    let (mut at, mut levels) = (0, [0; 4]);
+    while at < carries.len() {
+        levels[carries[at] as usize] += 1;
+        at += 2 + 2 * carries[at + 1] as usize;
+    }
+    println!("carries {levels:?}");
     let mut map = vec![vec!['.'; cols]; rows];
     let mut holds = std::collections::BTreeMap::new();
     for b in w.buildings.active_buildings() {
@@ -150,12 +167,12 @@ fn main() {
             Zone::Townhouse => '3',
             Zone::WalkUp => '4',
             Zone::ResidentialHigh => '5',
-            _ => continue,
+            _ => '.',
         };
         if let Some(cell) = map.get_mut(r).and_then(|row| row.get_mut(c)) {
             *cell = (*cell).max(k);
         }
-        if let Some(o) = w.home_outlook(b) {
+        if let Some(o) = w.outlook(b) {
             *holds
                 .entry(format!("{:?} {:?}", o.next, o.hold))
                 .or_insert(0) += 1;

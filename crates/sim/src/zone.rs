@@ -36,11 +36,15 @@ pub enum Zone {
     Plex = 14,
     /// Flats on three or four floors without a lift. A building only, never painted.
     WalkUp = 15,
+    /// Shops as large as the place asks for (ADR 0110): what may grow there, never a building's use.
+    Shops = 16,
+    /// Workshops and factories, as the place asks for (ADR 0110). Never a building's use.
+    Industry = 17,
 }
 
 impl Zone {
     /// One past the highest cell byte, for counts per zone.
-    pub(crate) const BYTES: usize = Zone::Homes as usize + 1;
+    pub(crate) const BYTES: usize = Zone::Industry as usize + 1;
 
     pub fn from_u8(v: u8) -> Option<Zone> {
         Some(match v {
@@ -55,6 +59,8 @@ impl Zone {
             10 => Zone::Office,
             11 => Zone::Townhouse,
             13 => Zone::Homes,
+            16 => Zone::Shops,
+            17 => Zone::Industry,
             _ => return None,
         })
     }
@@ -81,13 +87,33 @@ impl Zone {
             || matches!(self, Zone::ResidentialLow | Zone::Homes)
                 && built.is_home()
                 && built != Zone::Mixed
+            || self == Zone::Shops && matches!(built, Zone::CommercialLow | Zone::CommercialHigh)
+            || self == Zone::Industry && matches!(built, Zone::IndustrialLow | Zone::IndustrialHigh)
+    }
+
+    /// Land where the town decides how large things get (ADR 0109, 0110).
+    pub fn is_open(self) -> bool {
+        matches!(
+            self,
+            Zone::Homes | Zone::Shops | Zone::Industry | Zone::Office
+        )
+    }
+
+    /// What land zoned for one size of building, by a brush that is gone, is zoned for now.
+    pub(crate) fn opened_up(self) -> Zone {
+        match self {
+            Zone::Townhouse | Zone::ResidentialHigh => Zone::Homes,
+            Zone::CommercialHigh => Zone::Shops,
+            Zone::IndustrialHigh => Zone::Industry,
+            zone => zone,
+        }
     }
 
     /// Somewhere people shop.
     pub fn is_shop(self) -> bool {
         matches!(
             self,
-            Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed
+            Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed | Zone::Shops
         )
     }
 

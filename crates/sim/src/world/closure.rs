@@ -51,6 +51,9 @@ impl World {
         while let Some(household) = self.next_household(b) {
             self.relocate_household(household);
         }
+        if self.residents.jobs[b as usize] > 0 {
+            self.release_closing_jobs();
+        }
     }
 
     fn schedule_closure_step(&mut self, b: BuildingId) {
@@ -84,7 +87,7 @@ impl World {
             if self.buildings.switch_tower(b as BuildingId, zone) {
                 self.count_switched_jobs(b);
             }
-            if zone != Zone::Homes {
+            if !self.density.suits(lot, zone) {
                 self.density.call_off(b as BuildingId, lot);
             }
             let matches =

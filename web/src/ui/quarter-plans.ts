@@ -125,7 +125,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
   },
   [QuarterKind.ShoppingCenter]: {
     ground: Zone.CommercialLow,
-    patches: [[Zone.CommercialHigh, box(-22, -7, 22, 7)]],
+    patches: [[Zone.Shops, box(-22, -7, 22, 7)]],
     streets: [at('-11 -15, -11 15'), at('0 -15, 0 15'), at('11 -15, 11 15')],
     main: { line: at('-22 0, 22 0'), half: 1.5, walk: true },
     half: 0.8,
@@ -163,7 +163,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     ground: Zone.Homes,
     patches: [
       [Zone.Office, box(-14, -10, 14, 10)],
-      [Zone.CommercialHigh, box(-8, -5, 8, 5)],
+      [Zone.Shops, box(-8, -5, 8, 5)],
       [Zone.None, box(-4, -4, 4, 4)],
     ],
     streets: [
@@ -196,7 +196,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     patches: [
       [Zone.Homes, arc(0, 0, 14.4, 0, 4)],
       [Zone.Homes, arc(0, 0, 9.5, 0, 4)],
-      [Zone.CommercialHigh, arc(0, 0, 4.8, 0, 4)],
+      [Zone.Shops, arc(0, 0, 4.8, 0, 4)],
     ],
     streets: [
       at('-22 8, -8 7, 8 8, 22 6'),

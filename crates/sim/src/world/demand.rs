@@ -109,7 +109,7 @@ impl World {
             .sum()
     }
 
-    fn demand_for(&self, zone: Zone) -> i32 {
+    pub(super) fn demand_for(&self, zone: Zone) -> i32 {
         let d = self.demand();
         match zone {
             // Mixed use is mostly homes, so homes decide when it grows (ADR 0067).
@@ -120,8 +120,8 @@ impl World {
             | Zone::ResidentialHigh
             | Zone::Mixed
             | Zone::Homes => d.residential,
-            Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
-            Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
+            Zone::CommercialLow | Zone::CommercialHigh | Zone::Shops => d.commercial,
+            Zone::IndustrialLow | Zone::IndustrialHigh | Zone::Industry => d.industrial,
             Zone::Office => d.offices,
             Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
         }
@@ -193,8 +193,12 @@ impl World {
                 continue;
             }
             let homes = painted == Zone::Homes;
+            // The town decides how large these get (ADR 0109, 0110).
+            let chosen = homes || matches!(painted, Zone::Shops | Zone::Industry);
             let Some(zone) = (if homes {
                 self.home_to_build(lot)
+            } else if chosen {
+                self.work_to_build(lot, painted)
             } else {
                 Some(painted)
             }) else {
@@ -202,13 +206,15 @@ impl World {
                     .defer(lot, painted, tick, dt, seed, Wait::Demand);
                 continue;
             };
-            if homes && self.cut_for_row(lot, zone) || !homes && self.lot_waits_for_shape(lot, zone)
+            if homes && self.cut_for_row(lot, zone)
+                || !homes && self.lot_waits_for_shape(lot, painted)
             {
                 continue;
             }
             // The town already had the jobs of an old tower that burnt as offices (ADR 0075).
-            let had = zone == Zone::Office && self.buildings.burnt_tower(lot, zone).is_some();
-            if !homes
+            let had = zone == Zone::Office
+                && (self.buildings.burnt_tower(lot, zone).is_some() || self.density.planned(lot));
+            if !chosen
                 && !self.cfg.ignore_demand
                 && !had
                 && self.demand_for(zone) <= self.land_threshold(lot, zone)
@@ -217,14 +223,7 @@ impl World {
                     .defer(lot, zone, tick, dt, seed, Wait::Demand);
                 continue;
             }
-            let Some(plan) = self.buildings.plan(
-                lot,
-                zone,
-                &self.lots,
-                &self.roads,
-                self.parking.policy,
-                seed,
-            ) else {
+            let Some(plan) = self.plan_building(lot, zone) else {
                 self.density.forget(lot);
                 continue;
             };
@@ -241,12 +240,14 @@ impl World {
                 continue;
             }
             self.buildings.commit(plan, self.era);
-            if homes {
-                self.note_home(lot);
-            }
             self.powered_new_building(demand, lot, source);
             self.watered_new_building(water, lot);
             self.register_buildings();
+            if homes {
+                self.note_home(lot);
+            } else if painted.is_open() {
+                self.note_workplace(lot);
+            }
         }
     }
 

@@ -73,7 +73,7 @@ a bounded area around the camera focus so they stay detailed when viewing a larg
 vehicle lamps use emissive faces rather than individual light sources.
 Cars whose remaining route uses a deleted road park and retry; other traffic continues.
 The zone brush paints residential (`Z`), commercial (`X`) or industrial (`C`); press the key
-again to step through its densities (for homes: houses only, or homes of any size, which grow denser by themselves, [ADR 0109](docs/adrs/0109-homes-grow-denser-by-themselves.md)), or pick it under
+again to step through its densities (kept small, or of any size, which grow denser by themselves, ADRs [0109](docs/adrs/0109-homes-grow-denser-by-themselves.md) and [0110](docs/adrs/0110-work-grows-with-the-town-and-builders-take-time.md)), or pick it under
 Zones in the build menu. `J` paints
 offices ([ADR 0075](docs/adrs/0075-offices-and-stores.md)), once the village is a town. `U` unzones. Click a block
 (land enclosed by roads) to zone all of it, or drag over several; the release zones them in one step

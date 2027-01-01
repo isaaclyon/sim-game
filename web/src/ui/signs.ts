@@ -107,7 +107,7 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     title: 'Shops',
     who: ['person has none to walk to', 'people have none to walk to'],
     category: 'zones',
-    items: ['small-shops', 'stores'],
+    items: ['small-shops', 'shops'],
   },
   [Need.RoadOutside]: {
     icon: 'home',
@@ -142,7 +142,7 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
     title: 'Work',
     who: ['adult has no job', 'adults have no job'],
     category: 'zones',
-    items: ['small-shops', 'stores', 'offices', 'light-industry', 'heavy-industry'],
+    items: ['small-shops', 'shops', 'offices', 'light-industry', 'industry'],
   },
 };
 

@@ -161,8 +161,8 @@ pub(super) const SHOPPING_CENTER: Kind = Kind {
     link: 260.0,
     links: 3,
     rules: &[
-        all(Place::Main(f32::MAX), &[Zone::CommercialHigh]),
-        some(Place::Within(0.6), 50, &[Zone::CommercialHigh]),
+        all(Place::Main(f32::MAX), &[Zone::Shops]),
+        some(Place::Within(0.6), 50, &[Zone::Shops]),
         all(Place::Rest, &[Zone::CommercialLow]),
     ],
 };

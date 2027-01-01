@@ -129,11 +129,11 @@ fn stores_are_one_or_two_floors_in_rows_with_a_few_times_the_jobs_of_small_shops
 }
 
 #[test]
-fn offices_are_towers_on_the_whole_lot_with_many_times_the_jobs_of_stores() {
+fn offices_take_the_whole_lot_and_start_low_away_from_the_middle() {
     let w = shops(Zone::Office);
     assert!(
         (w.buildings.active_buildings())
-            .all(|b| (12.0..=28.0).contains(&w.buildings.height[b as usize]))
+            .all(|b| (8.0..=28.0).contains(&w.buildings.height[b as usize]))
     );
     assert!(w.buildings.active_buildings().any(|b| {
         let ring = w.buildings.footprint(b);
@@ -142,7 +142,7 @@ fn offices_are_towers_on_the_whole_lot_with_many_times_the_jobs_of_stores() {
             (p.0 - q.0).hypot(p.1 - q.1) > 25.0
         })
     }));
-    assert!(jobs(&w) > 5 * jobs(&shops(Zone::CommercialHigh)));
+    assert!(jobs(&w) > 2 * jobs(&shops(Zone::CommercialHigh)));
     let again = shops(Zone::CommercialLow);
     assert_eq!(again.state_hash(), shops(Zone::CommercialLow).state_hash());
 }

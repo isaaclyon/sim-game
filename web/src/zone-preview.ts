@@ -18,6 +18,8 @@ export const ZONE_BRIGHT: Record<number, THREE.Color> = Object.fromEntries(
     [Zone.CommercialHigh]: 0x2f6fd0,
     [Zone.IndustrialLow]: 0xf2c94c,
     [Zone.IndustrialHigh]: 0xd9822b,
+    [Zone.Shops]: 0x4a8fee,
+    [Zone.Industry]: 0xe6a03a,
     [Zone.Mixed]: 0x3fd6cd,
     [Zone.Office]: 0xb768e6,
   }).map(([zone, hex]) => [zone, new THREE.Color(hex)]),

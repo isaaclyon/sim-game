@@ -50,6 +50,8 @@ pub enum Hold {
     Power = 10,
     /// Nothing larger fits on the lot.
     Lot = 9,
+    /// Builders can only do so much at a time (ADR 0110).
+    Builders = 11,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,9 +76,18 @@ pub(super) fn carried(pressure: f32) -> usize {
 }
 
 impl World {
+    /// What building `b` could become and what it waits for; `None` if nothing larger.
+    pub fn outlook(&self, b: BuildingId) -> Option<Outlook> {
+        self.home_outlook(b).or_else(|| {
+            (self.buildings.active.get(b as usize) == Some(&true))
+                .then(|| self.work_outlook(b))
+                .flatten()
+        })
+    }
+
     /// What home `b` could become and what it waits for; `None` for anything else and for homes as
     /// dense as they get. Townhouses stay: each has a lot of its own, and none is wide enough.
-    pub fn home_outlook(&self, b: BuildingId) -> Option<Outlook> {
+    pub(super) fn home_outlook(&self, b: BuildingId) -> Option<Outlook> {
         let i = b as usize;
         let now = *self.buildings.zone.get(i)?;
         let stands = self.buildings.active[i];
@@ -113,14 +124,15 @@ impl World {
             self.homes.building.partition_point(|&home| home < b),
             self.homes.building.partition_point(|&home| home <= b),
         );
-        let room: u32 = (start..end)
-            .map(|h| u32::from(self.homes.capacity[h]))
-            .sum();
+        let room = self.home_room(b);
         let Some((people, water)) = self.would_house(lot, next).filter(|p| p.0 > room) else {
             return hold(Some(Hold::Lot));
         };
         if !self.short_of(people - room) {
             return hold(Some(Hold::Demand));
+        }
+        if !self.builders_free(next) {
+            return hold(Some(Hold::Builders));
         }
         if water > 0 && !self.water_spare(lot, water) {
             return hold(Some(Hold::Water));
@@ -129,7 +141,7 @@ impl World {
         if self.power_spare(lot, people.div_ceil(2)).is_none() {
             return hold(Some(Hold::Power));
         }
-        if self.blocks_lot(lot) || self.station_blocks(lot) || self.school_blocks(lot) {
+        if self.nothing_may_stand(lot) {
             return hold(Some(Hold::Lot));
         }
         let families: Vec<usize> = (start..end)
@@ -137,11 +149,22 @@ impl World {
             .map(|hh| self.households.members[hh as usize].len())
             .collect();
         // In a full town nobody could ever go first, so one house at a time may send its people out of town.
-        let stuck = self.density.plans.is_empty() && families.len() <= FEW;
+        let stuck = !self.density.plans.values().any(|p| p.0.is_home()) && families.len() <= FEW;
         if !stuck && !self.homes_for(b, &families) {
             return hold(Some(Hold::Residents));
         }
         hold(None)
+    }
+
+    /// People home `b` has room for.
+    pub(super) fn home_room(&self, b: BuildingId) -> u32 {
+        let (start, end) = (
+            self.homes.building.partition_point(|&home| home < b),
+            self.homes.building.partition_point(|&home| home <= b),
+        );
+        (start..end)
+            .map(|h| u32::from(self.homes.capacity[h]))
+            .sum()
     }
 
     /// How far the pressure on home `b`'s place is past what the next size up needs; `None` if it is not.
@@ -188,8 +211,7 @@ impl World {
             ));
         }
         let policy = self.parking.policy;
-        let plan =
-            (self.buildings).plan(lot, zone, &self.lots, &self.roads, policy, self.cfg.seed)?;
+        let plan = self.plan_building(lot, zone)?;
         let c = capacity_with_policy(zone, ring_area(&plan.ring), plan.height, policy);
         let water = water_demand(zone, &plan.ring, plan.height);
         Some((c.homes * u32::from(c.home_size), water))
@@ -201,7 +223,10 @@ impl World {
         if self.cfg.ignore_demand {
             return true;
         }
-        let planned: u32 = self.density.plans.values().map(|p| p.1).sum();
+        let planned: u32 = (self.density.plans.values())
+            .filter(|p| p.0.is_home())
+            .map(|p| p.1)
+            .sum();
         // New homes end a shortage before its average shows it.
         let now = (self.demand().residential - self.density.families) as f32;
         self.density.shortage.min(now) >= (planned + people) as f32 / 2.0

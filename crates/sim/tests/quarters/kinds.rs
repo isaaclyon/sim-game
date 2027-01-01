@@ -46,7 +46,7 @@ fn a_transit_village_is_densest_at_its_bus_stop() {
         }));
         let d = w.quarter_draft(QuarterKind::TransitVillage, &convex(), 1);
         let far = (2.0 * M - x, M);
-        let stores = |at| near(&d, at, 90.0, Zone::CommercialHigh);
+        let stores = |at| near(&d, at, 90.0, Zone::Shops);
         assert!(stores(stop) > 0, "no stores at the stop at {x}");
         assert!(stores(stop) > stores(far), "more stores away from {x}");
     }

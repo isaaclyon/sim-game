@@ -281,6 +281,8 @@ pub struct World {
     /// How homes grow denser (ADR 0109). Saved after the rest.
     #[serde(skip)]
     density: density::Density,
+    #[serde(skip)]
+    pace: density::Pace,
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
@@ -315,6 +317,7 @@ impl World {
             crosswalks: Default::default(),
             outside: Default::default(),
             density: Default::default(),
+            pace: Default::default(),
             dropping: BTreeSet::new(),
             designs: Default::default(),
             #[cfg(test)]

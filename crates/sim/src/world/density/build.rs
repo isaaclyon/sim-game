@@ -2,7 +2,7 @@
 
 use super::World;
 use super::outlook::{SETTLED_S, carried};
-use crate::building::Wait;
+use crate::building::{BuildingId, Plan, Wait};
 use crate::era::Era;
 use crate::lot::LotId;
 use crate::rng::Rng;
@@ -29,7 +29,12 @@ impl World {
         if self.lots.frontage[lot as usize] < NARROW && town {
             return Some(Zone::Townhouse);
         }
-        let most = carried(self.lot_pressure(lot)).min(if town { 3 } else { 1 });
+        // Builders busy elsewhere still have time for a house.
+        let most = if self.builders_free(Zone::Homes) {
+            carried(self.lot_pressure(lot)).min(if town { 3 } else { 1 })
+        } else {
+            0
+        };
         let middle = if self.makes_row(lot) {
             Zone::Townhouse
         } else {
@@ -47,17 +52,27 @@ impl World {
             .or(Some(Zone::ResidentialLow))
     }
 
-    /// Land a player zoned for townhouses or apartments before the town chose by itself. What stands stays.
-    pub(in crate::world) fn open_up_homes(&mut self) {
-        self.history.open_up_homes();
-        let old = [Zone::Townhouse as u8, Zone::ResidentialHigh as u8];
-        let cells: Vec<u32> = (0..self.zones.cells.len() as u32)
-            .filter(|&c| old.contains(&self.zones.cells[c as usize]))
-            .collect();
-        if cells.is_empty() {
+    /// Land a player zoned for one size of building before the town chose by itself. What stands stays.
+    pub(in crate::world) fn open_up_land(&mut self) {
+        self.history.open_up_land();
+        let mut changed = false;
+        for zone in [
+            Zone::Townhouse,
+            Zone::ResidentialHigh,
+            Zone::CommercialHigh,
+            Zone::IndustrialHigh,
+        ] {
+            let cells: Vec<u32> = (0..self.zones.cells.len() as u32)
+                .filter(|&c| self.zones.cells[c as usize] == zone as u8)
+                .collect();
+            if !cells.is_empty() {
+                self.zones.set(&cells, zone.opened_up());
+                changed = true;
+            }
+        }
+        if !changed {
             return;
         }
-        self.zones.set(&cells, Zone::Homes);
         let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
         (self.buildings).reconcile(&self.lots, &self.zones, tick, dt, seed);
         self.reconcile_closures();
@@ -65,12 +80,37 @@ impl World {
 
     /// Notes what went up on `lot`, the newest building.
     pub(in crate::world) fn note_home(&mut self, lot: LotId) {
-        self.density.plans.remove(&lot);
         let b = self.buildings.active.len() as u32 - 1;
+        let zone = self.buildings.zone[b as usize];
+        if self.density.plans.remove(&lot).is_none() && zone != Zone::ResidentialLow {
+            let people = self.would_house(lot, zone).map_or(0, |p| p.0);
+            self.take_builders(zone, people);
+        }
+        self.let_stand(b, SETTLED_S);
+    }
+
+    /// Lets a new building stand for `least` sim seconds, up to three times as long.
+    pub(super) fn let_stand(&mut self, b: BuildingId, least: f32) {
         let salt = self.cfg.seed ^ u64::from(b) << 24 ^ self.totals.tick;
         let ages = 1.0 + Rng::new(salt).below(200) as f32 / 100.0;
-        let until = self.totals.tick + self.secs_to_ticks(SETTLED_S * ages);
+        let until = self.totals.tick + self.secs_to_ticks(least * ages);
         self.density.since.insert(b, until);
+    }
+
+    /// The building that would go up on `lot` now.
+    pub(in crate::world) fn plan_building(&self, lot: LotId, zone: Zone) -> Option<Plan> {
+        let floors = if zone == Zone::Office {
+            self.office_floors(lot)
+        } else {
+            0
+        };
+        let (policy, seed) = (self.parking.policy, self.cfg.seed);
+        (self.buildings).plan(lot, zone, &self.lots, &self.roads, policy, floors, seed)
+    }
+
+    /// Whether something the player placed keeps anything new off `lot`.
+    pub(super) fn nothing_may_stand(&self, lot: LotId) -> bool {
+        self.blocks_lot(lot) || self.station_blocks(lot) || self.school_blocks(lot)
     }
 
     /// Cuts `lot` into a lot per townhouse before a row goes up. True if it has gone or must wait:
@@ -95,7 +135,10 @@ impl World {
             (self.buildings).defer(lot, Zone::Homes, tick, dt, seed, Wait::Demand);
             return true;
         };
-        self.density.plans.remove(&lot);
+        if self.density.plans.remove(&lot).is_none() {
+            let people = self.would_house(lot, Zone::Townhouse).map_or(0, |p| p.0);
+            self.take_builders(zone, people);
+        }
         self.lots.retire(lot);
         let first = self.lots.len() as LotId;
         for plan in row {

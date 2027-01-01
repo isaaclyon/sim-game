@@ -148,9 +148,13 @@ pub(super) fn make(
                 Some(clear)
             }
         }
-        Zone::None | Zone::Homes | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => {
-            None
-        }
+        Zone::None
+        | Zone::Homes
+        | Zone::Shops
+        | Zone::Industry
+        | Zone::PrimarySchool
+        | Zone::PublicSpace
+        | Zone::HighSchool => None,
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())
 }

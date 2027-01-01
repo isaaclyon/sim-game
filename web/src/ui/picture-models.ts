@@ -45,6 +45,8 @@ const BUILDINGS: Record<number, [number, number, number, number]> = {
   [Zone.Homes]: [16, 12, 12, 0],
   [Zone.CommercialLow]: [11, 10, 4, 0],
   [Zone.CommercialHigh]: [20, 13, 9, 0],
+  [Zone.Shops]: [20, 13, 9, 0],
+  [Zone.Industry]: [26, 18, 11, 2],
   [Zone.Mixed]: [16, 12, 16, 0],
   [Zone.Office]: [17, 14, 24, 0],
   [Zone.IndustrialLow]: [20, 14, 7, 1],
@@ -61,12 +63,19 @@ function pad(w: number, d: number): THREE.Mesh {
   return meshOf(mb);
 }
 
+/** What stands for land that takes any size. */
+const DRAWN_AS: Partial<Record<Zone, Zone>> = {
+  [Zone.Homes]: Zone.ResidentialHigh,
+  [Zone.Shops]: Zone.CommercialHigh,
+  [Zone.Industry]: Zone.IndustrialHigh,
+};
+
 /** The building kit's model for `zone` on its lot; the front edge faces the viewer. */
 function zoneModel(zone: Zone): THREE.Object3D {
   const [w, d, height, roof] = BUILDINGS[zone];
   // Counter-clockwise, as the sim sends it; edge 0 runs along sim -y, toward the viewer.
   const ring = [-w / 2, -d / 2, w / 2, -d / 2, w / 2, d / 2, -w / 2, d / 2];
-  const data = new Float32Array([zone, height, roof, 0, Era.Town, 4, ...ring]);
+  const data = new Float32Array([DRAWN_AS[zone] ?? zone, height, roof, 0, Era.Town, 4, ...ring]);
   return group(new THREE.Mesh(buildBuildingGeometry(data), lambert), pad(w + 6, d + 6));
 }
 

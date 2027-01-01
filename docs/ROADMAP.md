@@ -694,8 +694,9 @@ hand stays possible.
 
   Next: the owner tries them. Done when (proposed): a player outlines open land at the edge of a town, picks any of the
   fifteen kinds, and gets a filled-in place they can tell from the others and want to keep.
-- **Homes that grow denser – built** ([ADR 0109](adrs/0109-homes-grow-denser-by-themselves.md)). Zone for houses only or for homes of any
-  size; the town decides the rest. Next: the owner plays it. Then the same for shops and stores, and a mixed-use switch.
+- **A town that grows denser by itself – built** ([ADR 0109](adrs/0109-homes-grow-denser-by-themselves.md),
+  [0110](adrs/0110-work-grows-with-the-town-and-builders-take-time.md)). Zone homes, shops or industry for any size or kept small; the town
+  decides the rest. Next: the owner plays it. Then a mixed-use switch and merging lots.
 - **Growth areas**, once quarters look right. The owner wants them to respond more directly to demand. **ADR** before
   code. The rest is proposed, not decided:
   - The player marks several areas and gives each a kind. Demand decides which one grows and, in a mixed one, which part

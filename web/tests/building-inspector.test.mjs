@@ -119,6 +119,19 @@ test('a house is its family; workplaces and schools say how full they are and wh
   assert.doesNotMatch(text(t), /street trees/i, 'plain streets are no fault');
   assert.match(show({ building: 6, site: 128 }), /^Street trees$/m);
   assert.match(show({ building: 6, next: 11, hold: 4 }), /Townhouses\. The town has homes enough/);
+  // Work grows too (ADR 0110), each kind for reasons of its own.
+  assert.match(
+    show({ building: 7, zone: 3, next: 4, hold: 3 }),
+    /A store\. Too far from the middle/,
+  );
+  assert.match(
+    show({ building: 8, zone: 5, next: 6, hold: 3 }),
+    /A factory\. Too close to the middle/,
+  );
+  assert.match(
+    show({ building: 9, zone: 10, next: 10, hold: 11 }),
+    /Taller offices\. Builders are busy/,
+  );
   assert.match(
     show({ building: 6, next: 15, hold: 1, closing: true }),
     /Making way for small apartments/,

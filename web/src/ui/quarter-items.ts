@@ -71,7 +71,7 @@ export const QUARTERS: Category = {
       'shopping-center',
       'Shopping center',
       QuarterKind.ShoppingCenter,
-      'Stores along a pedestrian street, inside a wide road for those who drive there.\n+ Shoppers walk from store to store away from traffic\n− Needs a lot of customers from the rest of town',
+      'Shops along a pedestrian street, inside a wide road for those who drive there.\n+ They grow into stores. Shoppers walk from one to the next away from traffic\n− Needs a lot of customers from the rest of town',
     ),
     quarter(
       'Shops and work',
@@ -120,14 +120,14 @@ export const QUARTERS: Category = {
       'transit-village',
       'Transit village',
       QuarterKind.TransitVillage,
-      'Stores and homes of any size at a bus stop, lower with every street away from it. Outline land with a stop in it, or put one in the middle later.\n+ Most people live near the bus\n− Without a bus line it is only a crowded place',
+      'Shops and homes of any size at a bus stop, lower with every street away from it. Outline land with a stop in it, or put one in the middle later.\n+ Most people live near the bus\n− Without a bus line it is only a crowded place',
     ),
     quarter(
       'Mixed',
       'downtown',
       'Downtown',
       QuarterKind.Downtown,
-      'A tight grid round a square: stores, then offices, then homes of any size, inside a wide road.\n+ The most homes and jobs together\n− Expensive, and busy all day',
+      'A tight grid round a square: shops, then offices, then homes of any size, inside a wide road.\n+ The most homes and jobs together\n− Expensive, and busy all day',
     ),
   ],
   options: [

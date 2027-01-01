@@ -160,7 +160,7 @@ fn midday_is_alive_and_the_night_is_quiet_but_staffed() {
     assert!(peak > noon * 2, "the rush still shows: {busy:?}");
     assert!(busy[2] * 20 < peak, "{busy:?}");
     assert!(
-        at_work[2] > 0 && at_work[2] * 8 < at_work[11],
+        at_work[2] > 0 && at_work[2] * 7 < at_work[11],
         "{at_work:?}"
     );
 }

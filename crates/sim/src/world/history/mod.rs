@@ -246,14 +246,12 @@ impl History {
         })
     }
 
-    /// Steps from before land opened up to homes of any size bring that back instead (ADR 0109).
-    pub(super) fn open_up_homes(&mut self) {
+    /// Steps from before land opened up to any size bring that back instead (ADR 0109, 0110).
+    pub(super) fn open_up_land(&mut self) {
         let steps = self.undo.iter_mut().chain(&mut self.redo);
         for r in steps.flat_map(|s| s.before.iter_mut().chain(&mut s.after)) {
-            if let Record::Zone { zone, .. } = r
-                && matches!(zone, Zone::Townhouse | Zone::ResidentialHigh)
-            {
-                *zone = Zone::Homes;
+            if let Record::Zone { zone, .. } = r {
+                *zone = zone.opened_up();
             }
         }
     }

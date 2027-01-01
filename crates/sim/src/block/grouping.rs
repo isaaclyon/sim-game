@@ -34,6 +34,7 @@ fn group(p: &Piece, grid: &ZoneGrid, lots: &Lots) -> Group {
             | Zone::Homes
             | Zone::IndustrialLow
             | Zone::IndustrialHigh
+            | Zone::Industry
     ) && p
         .cells
         .iter()

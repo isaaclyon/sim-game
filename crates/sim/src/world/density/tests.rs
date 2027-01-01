@@ -6,7 +6,7 @@ use crate::road::RoadClass;
 use crate::{Command, Config};
 
 /// Three blocks of homes beside one of stores and two of factories, far more work than homes.
-fn town(seed: u64, homes: Zone) -> World {
+pub(super) fn town(seed: u64, homes: Zone) -> World {
     let mut w = World::empty(
         Config {
             seed,
@@ -57,13 +57,13 @@ fn town(seed: u64, homes: Zone) -> World {
     w
 }
 
-fn run(w: &mut World, secs: u32) {
+pub(super) fn run(w: &mut World, secs: u32) {
     for _ in 0..secs * 10 {
         w.tick();
     }
 }
 
-fn count(w: &World, zone: Zone) -> usize {
+pub(super) fn count(w: &World, zone: Zone) -> usize {
     (w.buildings.active_buildings())
         .filter(|&b| w.buildings.zone[b as usize] == zone)
         .count()
@@ -195,7 +195,7 @@ fn land_zoned_before_opens_up_and_what_stands_stays() {
     run(&mut w, 1_200);
     let flats = count(&w, Zone::ResidentialHigh);
     assert!(flats > 3);
-    w.open_up_homes();
+    w.open_up_land();
     assert!(!w.zones.cells.contains(&(Zone::ResidentialHigh as u8)));
     run(&mut w, 300);
     assert!(count(&w, Zone::ResidentialHigh) >= flats);
@@ -213,9 +213,9 @@ fn the_card_says_what_a_home_waits_for() {
     assert!(w.lot_pressure(w.buildings.lot[b as usize]) < CARRIES[1]);
     w.density.access.fill(50_000.0);
     w.density.shortage = 0.0;
-    assert_eq!(w.home_outlook(b).unwrap().hold, Some(Hold::Demand));
+    assert_eq!(w.outlook(b).unwrap().hold, Some(Hold::Demand));
     w.density.since.insert(b, u64::MAX);
-    assert_eq!(w.home_outlook(b).unwrap().hold, Some(Hold::New));
+    assert_eq!(w.outlook(b).unwrap().hold, Some(Hold::New));
 }
 
 #[test]
@@ -301,7 +301,7 @@ fn redo_after_an_old_save_does_not_bring_back_what_cannot_be_painted() {
         zone: Zone::ResidentialHigh,
         path,
     }));
-    w.open_up_homes();
+    w.open_up_land();
     assert!(w.apply(Command::Undo));
     assert!(w.apply(Command::Redo));
     assert!(!w.zones.cells.contains(&(Zone::ResidentialHigh as u8)));

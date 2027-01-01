@@ -1,13 +1,13 @@
-# Scripted (ADR 0109): homes of any size beside shops and work, which grow denser, one block of them
+# Scripted (ADR 0109, 0110): homes, shops and industry of any size, which grow denser, one block of them
 # kept for houses half way, an older block of houses opened up, and the first undone.
 sim-game command log 1
 seed 31
 grid 6 6
 1 unlock
 1 fill 60 60 homes
-1 fill 180 60 commercial-high
+1 fill 180 60 shops
 1 fill 60 180 residential-low
-1 fill 300 60 industrial-high
+1 fill 300 60 industry
 1 fill 300 180 industrial-high
 1 fill 180 180 homes
 2 plant 420 420 coal
@@ -16,4 +16,4 @@ grid 6 6
 30000 fill 180 180 residential-low
 33000 undo
 end 40000
-expect hash 89b7a417295162f5 population 93 buildings 38 trips 160
+expect hash a6edfa8ae4a29a01 population 94 buildings 42 trips 160

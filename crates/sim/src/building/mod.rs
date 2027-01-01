@@ -260,6 +260,7 @@ impl Buildings {
         lots: &Lots,
         roads: &RoadNetwork,
         policy: crate::world::ParkingPolicy,
+        office_floors: u32,
         seed: u64,
     ) -> Option<Plan> {
         let l = lot as usize;
@@ -288,7 +289,7 @@ impl Buildings {
             }
             // One or two tall shop floors (ADR 0075); cities saved before then have towers.
             Zone::CommercialHigh => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
-            Zone::Office => 4.0 * (3 + rng.below(5)) as f32,
+            Zone::Office => 4.0 * office_floors as f32,
             // Shops, then three to six floors of flats.
             Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
             Zone::IndustrialLow | Zone::IndustrialHigh => {
@@ -308,6 +309,8 @@ impl Buildings {
             }
             Zone::None
             | Zone::Homes
+            | Zone::Shops
+            | Zone::Industry
             | Zone::PrimarySchool
             | Zone::PublicSpace
             | Zone::HighSchool => {

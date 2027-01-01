@@ -234,6 +234,8 @@ export const Zone = {
   Homes: 13, // As dense as the place asks for (ADR 0109); 14 and 15 are buildings only.
   Plex: 14,
   WalkUp: 15,
+  Shops: 16, // Shops and stores, as the place asks for (ADR 0110).
+  Industry: 17, // Workshops and factories, likewise.
 } as const;
 export type Zone = (typeof Zone)[keyof typeof Zone];
 

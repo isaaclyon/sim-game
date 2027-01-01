@@ -125,8 +125,8 @@ pub(super) const DOWNTOWN: Kind = Kind {
     link: 220.0,
     links: 4,
     rules: &[
-        all(Place::Square, &[Zone::CommercialHigh]),
-        some(Place::Main(f32::MAX), 55, &[Zone::CommercialHigh]),
+        all(Place::Square, &[Zone::Shops]),
+        some(Place::Main(f32::MAX), 55, &[Zone::Shops]),
         all(Place::Main(f32::MAX), &[Zone::Office]),
         some(Place::Within(0.55), 60, &[Zone::Office]),
         some(Place::Rest, 45, &[Zone::Mixed]),
@@ -188,7 +188,7 @@ pub(super) const TRANSIT_VILLAGE: Kind = Kind {
     link: 220.0,
     links: 3,
     rules: &[
-        all(Place::Corner(58.0), &[Zone::CommercialHigh]),
+        all(Place::Corner(58.0), &[Zone::Shops]),
         all(Place::Main(150.0), &[Zone::Mixed]),
         all(Place::Within(0.4), FLATS),
         all(Place::Main(f32::MAX), &[Zone::Mixed]),

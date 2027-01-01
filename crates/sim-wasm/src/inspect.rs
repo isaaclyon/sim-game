@@ -107,7 +107,7 @@ impl Sim {
     pub fn building_info(&self, id: u32) -> Option<BuildingView> {
         let b = self.world.building_info(id)?;
         let school = self.world.school_info(id);
-        let outlook = self.world.home_outlook(id);
+        let outlook = self.world.outlook(id);
         Some(BuildingView {
             building: b.building,
             zone: b.zone as u8,

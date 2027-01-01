@@ -18,8 +18,11 @@ const FAR_MS: u32 = 150_000;
 const JUNCTION_MS: u32 = 4_000;
 /// A shop's job counts as this many: people go there as customers too.
 const SHOP_PULL: f32 = 2.0;
-/// Jobs in reach that make a place half as central as one can be.
-const HALF_JOBS: f32 = 1_200.0;
+/// Jobs in reach that make a place half as central as one can be: these, and this share of what the
+/// town's best connected corner has. So a town keeps an edge as it grows, rather than all of it turning
+/// into the middle (ADR 0110).
+const HALF_JOBS: f32 = 2_500.0;
+const HALF_PEAK: f32 = 0.5;
 /// What a score is made of: access to jobs, then land value. They add up to 1.
 const ACCESS: f32 = 0.65;
 const LAND: f32 = 0.35;
@@ -46,6 +49,7 @@ impl World {
             self.density.next_node = ((n + 1) % nodes) as u32;
             self.density.access[n] = self.jobs_within(n as NodeId, &pull, &mut times);
         }
+        self.density.find_peak();
     }
 
     /// Jobs of open buildings per junction, shops' counting for more.
@@ -119,7 +123,7 @@ impl World {
         } else {
             0.0
         };
-        ACCESS * jobs / (jobs + HALF_JOBS) + LAND * land + stop
+        ACCESS * jobs / (jobs + HALF_JOBS + self.density.peak * HALF_PEAK) + LAND * land + stop
     }
 
     /// `[level, n, x0, y0, …]` per lot zoned for homes that may grow denser: 0 = its place carries

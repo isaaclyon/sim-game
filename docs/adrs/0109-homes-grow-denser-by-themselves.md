@@ -1,6 +1,6 @@
 # 0109. Homes grow denser by themselves
 
-- Status: Accepted; implemented for homes. Shops, offices and industry still have a zone per density
+- Status: Accepted; implemented. Its pace, its measure of a place and the same for work are in [0110](0110-work-grows-with-the-town-and-builders-take-time.md)
 - Date: 2026-12-31
 - Supersedes in part: [0014](0014-zone-grid.md) (density is painted), [0076](0076-townhouses.md) (townhouses have a brush),
   [0023](0023-gradual-closure-of-rezoned-buildings.md) (any change of zone closes a building)

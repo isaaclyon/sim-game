@@ -6,8 +6,12 @@
 mod access;
 mod build;
 mod outlook;
+mod pace;
 #[cfg(test)]
 mod tests;
+mod work;
+#[cfg(test)]
+mod work_tests;
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -21,6 +25,7 @@ use crate::lot::LotId;
 use crate::rng::Rng;
 use crate::zone::Zone;
 pub use outlook::{Hold, Outlook};
+pub(super) use pace::Pace;
 
 /// Sim seconds between steps of the work here.
 const STEP_S: f32 = 2.0;
@@ -44,19 +49,23 @@ const REVIEW_S: f32 = 20.0;
 const LOOKS: usize = 24;
 const LUCK: f32 = 0.15;
 
-/// Saved after the rest of the world. Empty while no land is zoned `Homes`.
+/// Saved after the rest of the world. Empty while no land is zoned so that the town decides what
+/// stands there (`Zone::is_open`).
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Density {
     /// Per junction: jobs within a short drive, nearer ones counting more (`access`).
     access: Vec<f32>,
+    /// The most of them.
+    #[serde(skip)]
+    peak: f32,
     next_node: u32,
     /// Homes the town has lacked lately, in people, beyond those only houses can answer.
     shortage: f32,
     /// People who want a house and have none; part of the demand for homes.
     families: i32,
-    /// What will stand on a lot once it is free, and the people it will have room for.
+    /// What will stand on a lot once it is free, and the people or jobs it will have room for.
     plans: BTreeMap<LotId, (Zone, u32)>,
-    /// Homes emptying for what is planned there.
+    /// Buildings emptying for what is planned there.
     replacing: BTreeSet<BuildingId>,
     /// The tick until which each of the youngest homes is left alone.
     since: BTreeMap<BuildingId, u64>,
@@ -67,10 +76,23 @@ impl Density {
         self.replacing.contains(&b)
     }
 
+    /// Whether what is planned for `lot`, if anything, may still go up on land zoned so.
+    pub(super) fn suits(&self, lot: LotId, zone: Zone) -> bool {
+        zone.is_open() && self.plans.get(&lot).is_none_or(|p| zone.keeps(p.0))
+    }
+
     /// The land was zoned for something else: what was planned there is off.
     pub(super) fn call_off(&mut self, b: BuildingId, lot: LotId) {
         self.replacing.remove(&b);
         self.plans.remove(&lot);
+    }
+
+    pub(super) fn planned(&self, lot: LotId) -> bool {
+        self.plans.contains_key(&lot)
+    }
+
+    pub(super) fn find_peak(&mut self) {
+        self.peak = self.access.iter().copied().fold(0.0, f32::max);
     }
 
     /// Nothing can be built on the lot for now, so nothing waits for it.
@@ -89,10 +111,16 @@ impl Density {
                 (l as usize) < lots
                     && matches!(
                         z,
-                        Zone::Plex | Zone::Townhouse | Zone::WalkUp | Zone::ResidentialHigh
+                        Zone::Plex
+                            | Zone::Townhouse
+                            | Zone::WalkUp
+                            | Zone::ResidentialHigh
+                            | Zone::CommercialHigh
+                            | Zone::IndustrialHigh
+                            | Zone::Office
                     )
             }),
-            "planned homes",
+            "planned buildings",
         )?;
         ensure(
             (self.replacing.iter().chain(self.since.keys())).all(|&b| (b as usize) < buildings),
@@ -136,9 +164,11 @@ impl World {
         if !(self.totals.tick).is_multiple_of(self.secs_to_ticks(STEP_S)) {
             return;
         }
-        if !self.zones.cells.contains(&(Zone::Homes as u8)) {
+        let open = |&c: &u8| Zone::from_u8(c).is_some_and(Zone::is_open);
+        if !self.zones.cells.iter().any(open) {
             if !self.density.access.is_empty() {
                 self.density = Density::default();
+                self.pace = Pace::default();
             }
             return;
         }
@@ -146,9 +176,12 @@ impl World {
         let want = (self.demand().residential - self.density.families).max(0) as f32;
         let d = &mut self.density;
         d.shortage += (want - d.shortage) * STEP_S / SHORTAGE_TAU_S;
+        self.note_work();
+        self.builders_work();
         self.tidy_plans();
         self.survey_access();
         self.review_homes();
+        self.review_work();
     }
 
     fn count_families(&mut self) {
@@ -173,8 +206,9 @@ impl World {
     /// Forgets lots that were cut again or zoned otherwise, and homes no longer new.
     fn tidy_plans(&mut self) {
         let mut plans = std::mem::take(&mut self.density.plans);
-        plans.retain(|&l, _| {
-            self.lots.active[l as usize] && self.lots.zone(l, &self.zones) == Zone::Homes
+        plans.retain(|&l, (planned, _)| {
+            let zone = |l| self.lots.zone(l, &self.zones);
+            self.lots.active[l as usize] && zone(l).is_open() && zone(l).keeps(*planned)
         });
         self.density.plans = plans;
         let tick = self.totals.tick;
@@ -193,7 +227,13 @@ impl World {
     fn review_homes(&mut self) {
         let most = AT_ONCE + self.residents.population as usize / PER_MORE;
         if !(self.totals.tick).is_multiple_of(self.secs_to_ticks(REVIEW_S))
-            || self.density.plans.len() >= most
+            || self
+                .density
+                .plans
+                .values()
+                .filter(|p| p.0.is_home())
+                .count()
+                >= most
         {
             return;
         }
@@ -213,8 +253,11 @@ impl World {
             let Some(Outlook { next, hold: None }) = self.home_outlook(b) else {
                 continue;
             };
+            let lot = self.buildings.lot[b as usize];
             self.density.replacing.insert(b);
-            self.plan_homes(self.buildings.lot[b as usize], next);
+            self.plan_homes(lot, next);
+            let people = self.density.plans[&lot].1;
+            self.take_builders(next, people.saturating_sub(self.home_room(b)));
             self.close_for_denser(b);
             if self.density.plans.len() >= most {
                 return;

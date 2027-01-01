@@ -43,7 +43,7 @@ pub(super) fn of(w: &World, zone: Zone) -> Vec<u32> {
 
 #[test]
 fn offices_give_work_but_no_shops() {
-    let mut w = town(&[Zone::Office], 8_000);
+    let mut w = town(&[Zone::Office, Zone::Office], 8_000);
     let offices = of(&w, Zone::Office);
     assert!(offices.len() > 5);
     let staff: u32 = (offices.iter())
