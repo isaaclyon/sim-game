@@ -70,7 +70,10 @@ impl Face {
     /// The ground of each zone, square metres.
     pub fn ground(&self) -> impl Iterator<Item = (Zone, f32)> + '_ {
         (self.zones.iter()).filter_map(|(z, cells)| {
-            Some((Zone::from_u8(*z)?, cells.len() as f32 * ZONE_CELL * ZONE_CELL))
+            Some((
+                Zone::from_u8(*z)?,
+                cells.len() as f32 * ZONE_CELL * ZONE_CELL,
+            ))
         })
     }
 }
@@ -131,7 +134,11 @@ impl World {
             };
             options.push((reason == Reason::Streets, extra, i, streets, reason));
         }
-        options.sort_by(|a, b| (a.0.cmp(&b.0)).then(a.1.total_cmp(&b.1)).then(a.2.cmp(&b.2)));
+        options.sort_by(|a, b| {
+            (a.0.cmp(&b.0))
+                .then(a.1.total_cmp(&b.1))
+                .then(a.2.cmp(&b.2))
+        });
         // Blocks left open wait until the others are built.
         if unwanted && options.first().is_none_or(|o| o.0) {
             return Err(Some(Wait::Demand));
@@ -250,10 +257,12 @@ impl World {
     }
 
     pub(super) fn cells_rect(&self, cells: &[u32]) -> Rect {
-        cells.iter().fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |r, &c| {
-            let (x, y) = self.zones.centre(c);
-            block::union(r, [x, y, x, y])
-        })
+        cells
+            .iter()
+            .fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |r, &c| {
+                let (x, y) = self.zones.centre(c);
+                block::union(r, [x, y, x, y])
+            })
     }
 
     /// Whether builders still have land in the area.

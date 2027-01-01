@@ -66,7 +66,11 @@ pub struct ProposalView {
 
 impl World {
     pub fn growth_areas(&self) -> Vec<AreaView> {
-        self.growth.areas.iter().map(|a| self.area_view(a)).collect()
+        self.growth
+            .areas
+            .iter()
+            .map(|a| self.area_view(a))
+            .collect()
     }
 
     fn area_view(&self, area: &Area) -> AreaView {
@@ -90,7 +94,11 @@ impl World {
         let mut zones = Vec::new();
         let mut cells = Vec::new();
         let mut homes = 0.0;
-        for (zone, of) in p.faces.iter().flat_map(|&f| &area.faces[usize::from(f)].zones) {
+        for (zone, of) in p
+            .faces
+            .iter()
+            .flat_map(|&f| &area.faces[usize::from(f)].zones)
+        {
             let runs = self.zones.runs(of);
             for r in runs.as_chunks::<5>().0 {
                 zones.extend([r[0], r[1], r[2], r[3], f32::from(*zone)]);

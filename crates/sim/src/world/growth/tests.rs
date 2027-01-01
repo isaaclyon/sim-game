@@ -114,22 +114,23 @@ fn a_village_grows_as_the_player_says_yes() {
     assert!(first.reason == phase::Reason::Homes && first.wanted > 0 && first.lots > 0);
     let (mut yes, mut most) = (0, 0);
     let hour = w.minutes_to_ticks(60);
-    for h in 0..24 * 6 {
+    for _ in 0..24 * 6 {
         if view(&w).proposal.is_some() {
             let money = w.money().balance;
             let cost = view(&w).proposal.unwrap().cost;
             assert!(answer(&mut w, Answer::Yes));
             assert_eq!(w.money().balance, money - cost);
-            assert!(w.buildings.active_buildings().count() >= most, "took a house");
+            assert!(
+                w.buildings.active_buildings().count() >= most,
+                "took a house"
+            );
             yes += 1;
-            println!("hour {h}: yes {yes}, population {}", w.stats().population);
         }
         for _ in 0..hour {
             w.tick();
         }
         most = w.buildings.active_buildings().count();
     }
-    println!("{yes}, {most} buildings, {:?} {:?}", view(&w).wait, view(&w).done);
     assert!(yes >= 3 && most >= 20);
 }
 

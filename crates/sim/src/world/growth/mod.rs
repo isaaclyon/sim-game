@@ -44,7 +44,9 @@ pub enum Answer {
 
 impl Answer {
     pub fn from_u8(v: u8) -> Option<Self> {
-        [Self::Yes, Self::Later, Self::Drop].get(v as usize).copied()
+        [Self::Yes, Self::Later, Self::Drop]
+            .get(v as usize)
+            .copied()
     }
 }
 
@@ -115,10 +117,11 @@ impl Growth {
                 && a.streets.iter().all(|s| s.road.shape().valid())
                 && (a.faces.iter()).all(|f| {
                     index(&f.streets, streets)
-                        && f.zones.iter().all(|(_, of)| of.iter().all(|&c| (c as usize) < cells))
+                        && f.zones
+                            .iter()
+                            .all(|(_, of)| of.iter().all(|&c| (c as usize) < cells))
                 })
-                && (a.proposal.iter())
-                    .all(|p| index(&p.streets, streets) && index(&p.faces, faces))
+                && (a.proposal.iter()).all(|p| index(&p.streets, streets) && index(&p.faces, faces))
         };
         ensure(
             self.areas.len() <= MOST
@@ -200,7 +203,11 @@ impl World {
             area.proposal = None;
             area.phase += 1;
             area.wait = Wait::Pause;
-            let pause = if answer == Answer::Yes { AFTER_YES_MIN } else { AFTER_NO_MIN };
+            let pause = if answer == Answer::Yes {
+                AFTER_YES_MIN
+            } else {
+                AFTER_NO_MIN
+            };
             area.next = self.totals.tick + self.minutes_to_ticks(pause);
             area.around = self.around(area.rect());
         }
@@ -234,7 +241,8 @@ impl World {
     /// Changes with the roads and placed pieces in `rect`, and with the era.
     fn around(&self, rect: Rect) -> u64 {
         let mut h = self.era as u64;
-        let mut point = |p: Point| h = mix(h, u64::from(p.0.to_bits()) << 32 | u64::from(p.1.to_bits()));
+        let mut point =
+            |p: Point| h = mix(h, u64::from(p.0.to_bits()) << 32 | u64::from(p.1.to_bits()));
         for r in self.roads.active_roads() {
             let s = self.roads.shape(r);
             if intersects(shape_rect(s), rect) {

@@ -18,7 +18,7 @@ use crate::past::Past;
 use crate::rail::SavedRail;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older than the ten
+/// Bump on any change to what the payload holds or how it is laid out. Older than the eleven
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
 pub const SAVE_VERSION: u32 = 49;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
