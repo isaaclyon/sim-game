@@ -1,7 +1,7 @@
 import { Playback } from './agent-playback';
 import { AmbientSound } from './ambient-sound';
 import { Inspector } from './inspector';
-import { Era, type FromWorker, MapKind, type Stats, type ToWorker } from './protocol';
+import { Era, type FromWorker, MAP_SIZE, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
 import { setMouths } from './road-junctions';
 import { Toolbox } from './toolbox';
@@ -288,7 +288,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
 
 const test = import.meta.env.DEV && new URLSearchParams(location.search).has('test');
 const seed = test ? 1 : randomSeed();
-send({ type: 'init', seed, cols: 60, rows: 60, agents: 0, grid: false, map: MapKind.River, test });
+send({ type: 'init', seed, ...MAP_SIZE, agents: 0, grid: false, map: MapKind.River, test });
 
 let speed = 1;
 function setSpeed(s: number) {

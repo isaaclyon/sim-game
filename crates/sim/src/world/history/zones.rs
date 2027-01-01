@@ -9,48 +9,43 @@ use crate::zone::{ZONE_CELL, Zone, ZoneGrid};
 
 /// The cells that differ between `old` and the grid, as they were and as they are. Rows with
 /// the same run of cells share a record, so a plain block is one.
-pub(super) fn diff(old: &[u8], grid: &ZoneGrid) -> (Vec<Record>, Vec<Record>) {
-    let one = |cells: &[u8]| {
+pub(super) fn diff(old: &crate::zone::Chunks, grid: &ZoneGrid) -> (Vec<Record>, Vec<Record>) {
+    let changes = old.changes(&grid.chunks, grid.cols);
+    let one = |before: bool| {
         let mut out: Vec<Record> = Vec::new();
-        // Records that reach down to the row above, and to this one, by column.
-        let (mut above, mut here): (Vec<usize>, Vec<usize>) = Default::default();
-        for row in 0..grid.rows {
-            let start = row * grid.cols;
-            let change = |col: u32| {
-                let c = (start + col) as usize;
-                (old[c] != grid.cells[c]).then(|| cells[c])
-            };
-            let mut col = 0;
-            while col < grid.cols {
-                let Some(zone) = change(col) else {
-                    col += 1;
-                    continue;
-                };
-                let from = col;
-                while col < grid.cols && change(col) == Some(zone) {
-                    col += 1;
-                }
-                let zone = Zone::from_u8(zone).unwrap_or(Zone::None);
+        let mut above: Vec<usize> = Vec::new();
+        let mut previous = None;
+        for row in changes.chunk_by(|a, b| a.0 / grid.cols == b.0 / grid.cols) {
+            let y = row[0].0 / grid.cols;
+            if previous != y.checked_sub(1) {
+                above.clear();
+            }
+            previous = Some(y);
+            let mut here = Vec::new();
+            let value = |&(_, old, new): &(u32, u8, u8)| if before { old } else { new };
+            for run in row.chunk_by(|a, b| a.0 + 1 == b.0 && value(a) == value(b)) {
+                let from = run[0].0 % grid.cols;
+                let zone = Zone::from_u8(value(&run[0])).unwrap();
                 let grows = above.iter().copied().find(|&i| {
                     matches!(out[i], Record::Zone { cell, cols, zone: z, .. }
-                        if cell % grid.cols == from && cols == col - from && z == zone)
+                        if cell % grid.cols == from && cols == run.len() as u32 && z == zone)
                 });
                 here.push(grows.unwrap_or(out.len()));
                 match grows.map(|i| &mut out[i]) {
                     Some(Record::Zone { rows, .. }) => *rows += 1,
                     _ => out.push(Record::Zone {
-                        cell: start + from,
-                        cols: col - from,
+                        cell: run[0].0,
+                        cols: run.len() as u32,
                         rows: 1,
                         zone,
                     }),
                 }
             }
-            above = std::mem::take(&mut here);
+            above = here;
         }
         out
     };
-    (one(old), one(&grid.cells))
+    (one(true), one(false))
 }
 
 /// Whether the loaded records of each side of a step lie on the grid, name zones that can be
@@ -206,13 +201,13 @@ mod tests {
     fn a_change_is_recorded_as_rectangles_and_set_back_exactly() {
         let mut grid = ZoneGrid::covering([0.0, 0.0, 200.0, 200.0]);
         grid.paint(0.0, 0.0, 80.0, 80.0, Zone::Mixed);
-        let old = grid.cells.clone();
+        let old = grid.clone();
         grid.paint(40.0, 40.0, 160.0, 120.0, Zone::Office);
-        let (before, after) = diff(&old, &grid);
+        let (before, after) = diff(&old.chunks, &grid);
         assert_eq!((before.len(), after.len()), (3, 1));
         let new = grid.cells.clone();
         set(&mut grid, &[], &before);
-        assert_eq!(grid.cells, old);
+        assert_eq!(grid.cells, old.cells);
         assert_eq!(set(&mut grid, &[], &after).len(), 150);
         assert_eq!(grid.cells, new);
     }
@@ -221,7 +216,7 @@ mod tests {
     fn ground_under_a_piece_is_filled_only_where_nothing_was_zoned_since() {
         let mut grid = ZoneGrid::covering([0.0, 0.0, 200.0, 200.0]);
         grid.paint(0.0, 0.0, 40.0, 40.0, Zone::Mixed);
-        let old = grid.cells.clone();
+        let old = grid.chunks.clone();
         grid.paint(0.0, 0.0, 40.0, 40.0, Zone::None);
         let (before, _) = diff(&old, &grid);
         grid.paint(0.0, 0.0, 16.0, 40.0, Zone::Office);

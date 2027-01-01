@@ -1,5 +1,8 @@
 // The river, its bridges and the start of a new town (ADR 0074). Re-exported from `protocol.ts`.
 
+/** New towns: 75 intervals of 120 m plus two 480 m margins, just under the 10 km save limit. */
+export const MAP_SIZE = { cols: 76, rows: 76 } as const;
+
 /** Floats per bridge in `roads.bridges`. */
 export const BRIDGE_STRIDE = 5;
 

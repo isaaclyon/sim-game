@@ -183,8 +183,7 @@ impl World {
             return;
         }
         self.tick_bustle();
-        let open = |&c: &u8| Zone::from_u8(c).is_some_and(Zone::is_open);
-        if !self.zones.cells.iter().any(open) {
+        if !self.zones.chunks.any_open() {
             if !self.density.access.is_empty() {
                 self.density = Density::default();
                 self.pace = Pace::default();

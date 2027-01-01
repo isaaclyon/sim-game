@@ -45,6 +45,7 @@ fn settings_past_their_scale_are_refused() {
 
 #[test]
 fn the_games_own_maps_are_within_the_limit() {
-    let w = World::on_map(MapKind::Hills, Config::default(), 60, 60);
+    let w = World::on_map(MapKind::Hills, Config::default(), 76, 76);
+    assert_eq!(w.bounds(), [-480., -480., 9480., 9480.]);
     assert!(World::load(&w.save().unwrap()).is_ok());
 }

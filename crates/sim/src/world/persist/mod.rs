@@ -225,6 +225,7 @@ impl World {
         world.roads.measure_mouths_loaded();
         ensure(world.traffic.fits(&world.roads), "turn lanes").map_err(SaveError::Invalid)?;
         land.check(world.bounds()).map_err(SaveError::Invalid)?;
+        world.zones.index_chunks();
         world.land = Land::restore(&land, world.bounds()).ok_or(SaveError::OtherLand)?;
         past.check(world.bounds()).map_err(SaveError::Invalid)?;
         world.land.past = past;

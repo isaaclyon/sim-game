@@ -113,9 +113,7 @@ impl World {
 
     /// Lets go of old passers-by, and looks at who lives near the next few junctions.
     pub(super) fn tick_bustle(&mut self) {
-        let shops =
-            |&c: &u8| Zone::from_u8(c).is_some_and(|z| z.is_open() || z == Zone::CommercialLow);
-        if !self.zones.cells.iter().any(shops) {
+        if !self.zones.chunks.needs_bustle() {
             if !self.bustle.passing.is_empty() {
                 self.bustle = Bustle::default();
             }

@@ -19,7 +19,7 @@ pub(in crate::world) struct Capture {
     /// Each bus line's stops in order.
     bus_lines: Vec<Vec<u32>>,
     /// The zone cells, only for zoning and for pieces, which unzone the ground they stand on.
-    zones: Option<Vec<u8>>,
+    zones: Option<crate::zone::Chunks>,
     balance: i64,
 }
 
@@ -52,7 +52,7 @@ impl Capture {
     }
 
     pub(super) fn with_zones(&mut self, w: &World) {
-        self.zones = Some(w.zones.cells.clone());
+        self.zones = Some(w.zones.chunks.clone());
     }
 
     pub(in crate::world) fn diff(&self, w: &World) -> Change {

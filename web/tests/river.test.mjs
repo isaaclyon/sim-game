@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { LandRefusal, MapKind, RoadClass } from '../src/protocol.ts';
+import { LandRefusal, MAP_SIZE, MapKind, RoadClass } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
@@ -8,7 +8,7 @@ const latest = (w, type) => w.messages.findLast((m) => m.type === type);
 
 /** A town by the river that `seed` makes, and the line across it nearest the map's middle. */
 async function beside(seed) {
-  const w = await worker(0, 60, undefined, false, true);
+  const w = await worker(0, MAP_SIZE.cols, undefined, false, true);
   w.ready();
   await w.init;
   await w.send({ type: 'newCity', map: MapKind.River, seed });
@@ -71,6 +71,8 @@ test('a first visit asks for a river', async () => {
   const t = await tools();
   assert.equal(t.messages[0].type, 'init');
   assert.equal(t.messages[0].map, MapKind.River);
+  assert.equal(t.messages[0].cols, 76);
+  assert.equal(t.messages[0].rows, 76);
 });
 
 test('the sign by the cursor prices the bridge, or says why there cannot be one', async () => {
