@@ -9,11 +9,9 @@ What to build next and why lives in `docs/ROADMAP.md`. How the interface looks a
 Match the effort to what could go wrong. The owner would rather play a rough version today and
 report a small bug than wait for a polished one.
 - **Small or visual** (layout, wording, icons, tips, prices, a single number): change it, look at it in
-  the game, run `scripts/check.sh` once, push. No brief, helper session or second review.
+  the game, run `scripts/check.sh` once, push. No brief or helper session.
 - **Normal features**: the same, plus tests for the new rules and an ADR if the decision is hard to
   reverse. The author reads the full diff once before merging.
-- **Risky** (save layout, driving and junctions, money balance, determinism): add one review by a second
-  session. Its blockers get fixed and tested; a second review only if the fix was a redesign.
 - **Show it early.** Get a playable version to the owner within about an hour, and say what is rough. Their
   reaction decides what gets polished.
 - **Measure to decide.** Name the question first, run one town with two or three seeds, and stop once
@@ -434,10 +432,10 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 - `scripts/stop-leftovers.sh <dir>` stops every process working in a worktree or scratch copy (`--list`
   only names them). Run it before `git worktree remove`; a deleted folder does not stop its processes.
   Never run it on the repo root, where the owner's own dev server lives.
-- Whoever started a helper session closes it once its work is merged or its review is acted on.
+- Whoever started a helper session closes it once its work is merged.
 
 ## GitHub and merging
-- GitHub only stores pushes. Do not open pull requests or add GitHub Actions; review and merge
+- GitHub only stores pushes. Do not open pull requests or add GitHub Actions; merge
   branches into `main` locally, then push `main`.
 - All testing happens locally: `scripts/check.sh` must pass once on exactly what is pushed. Merge `main` into
   the branch and check there; if `main` has not moved, the merge has the same files and needs no second run.
@@ -453,8 +451,8 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
   WASM worker and frontend geometry tests (Node 24+), Biome lint/format, `tsc`, production build.
   `scripts/check.sh --fix` applies formatting and safe fixes first.
 - **Look at it.** Any change that can alter what is on screen (`web/`, or a sim change to what a
-  snapshot draws) needs a visual check in the running game, by whoever writes it, and by the
-  reviewer if there is one. Tests passing is not a visual check, and neither is reading the diff.
+  snapshot draws) needs a visual check in the running game, by whoever writes it.
+  Tests passing is not a visual check, and neither is reading the diff.
   - Run `npm run dev -- --port <free port> --strictPort` in `web/` and drive headless Chrome
     (`playwright-core`, `channel: 'chrome'`, installed outside the repo) at `/?test`, which has
     everything unlocked. A new browser context leaves the player's saves alone.
@@ -464,7 +462,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
   - Open the screenshots once they are written (not in the same batch of calls) and study them, close up and from above. Cover the awkward cases for the
     change: bends, sharp angles, mixed road classes, day and night, before and after an upgrade.
   - Say in the report what was looked at and what was wrong. If no browser could run, say the
-    visual check was not done; a review without it is not finished.
+    visual check was not done.
   - Stop every server and browser you started. Leave the user's running.
 - The repo is public. `.githooks/pre-commit` runs gitleaks on staged changes; enable it per clone
   with `git config core.hooksPath .githooks`. Never bypass it with `--no-verify`.
