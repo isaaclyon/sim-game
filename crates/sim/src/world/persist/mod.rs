@@ -17,9 +17,9 @@ use crate::land::{Land, SavedLand};
 use crate::past::Past;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older than the five
+/// Bump on any change to what the payload holds or how it is laid out. Older than the six
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 43;
+pub const SAVE_VERSION: u32 = 44;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
@@ -30,6 +30,8 @@ const BEFORE_BUSTLE: u32 = 40;
 const BEFORE_MIXED_USE: u32 = 41;
 /// And from before maps had a past (ADR 0113), which those towns go on without.
 const BEFORE_PAST: u32 = 42;
+/// And from before buildings took time to build (ADR 0117): all theirs are finished.
+const BEFORE_CONSTRUCTION: u32 = 43;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -131,6 +133,7 @@ impl World {
                 &self.pace,
                 &self.bustle,
                 &self.land.past,
+                &self.construction,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -211,6 +214,11 @@ impl World {
         } else {
             Past::default()
         };
+        if version > BEFORE_CONSTRUCTION {
+            world.construction = part(&mut rest)?;
+        } else {
+            world.construction.takes_time = true;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }

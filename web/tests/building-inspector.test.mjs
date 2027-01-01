@@ -36,6 +36,7 @@ const home = {
   occupied: 53,
   commuters: 0,
   closing: false,
+  works: null,
   powered: true,
   watered: true,
   seats: null,
@@ -101,6 +102,16 @@ test('homes show who lives there, their spot and their tax, and lead to each per
   t.reply({ type: 'building', selection: visit.selection, building: home });
   const { x, y } = t.previews.findLast((p) => p.type === 'showPoint');
   assert.deepEqual([x, y], [5, 5], 'the camera goes to the middle of the lot');
+});
+
+test('a building site says how far it is and when it opens', async () => {
+  const t = await tools();
+  const empty = { ...home, occupied: 0, people: [], payers: 0, jobs: 0 };
+  select(t, { ...empty, works: { done: 30, minutesLeft: 400 } });
+  assert.match(text(t), /^Under construction$/m);
+  assert.match(text(t), /^Frame going up\nOpens in 7 hours$/m);
+  assert.match(text(t), /^Room for: 84 people$/m);
+  assert.doesNotMatch(text(t), /tax|full/i);
 });
 
 test('a house is its family; workplaces and schools say how full they are and what is wrong', async () => {

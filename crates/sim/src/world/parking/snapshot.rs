@@ -169,7 +169,7 @@ impl World {
         for b in self.buildings.active_buildings() {
             let i = b as usize;
             let stalls = self.parking.building_stalls.get(i).copied().unwrap_or(0);
-            if stalls == 0 {
+            if stalls == 0 || self.under_construction(b) {
                 continue;
             }
             let lot = self.buildings.lot[i];

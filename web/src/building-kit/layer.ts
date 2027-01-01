@@ -1,6 +1,5 @@
 // Buildings drawn in square tiles, so growth rebuilds only the tiles whose buildings changed.
-// A newly grown building rises on its own mesh inside scaffolding, in fresh pale materials,
-// then joins its tile. The rise is display only: the sim placed the building whole (ADR 0027).
+// Buildings still under construction are drawn by `sites`, which hands them over when they open (ADR 0117).
 import * as THREE from 'three';
 import { LEVEL } from '../drape.ts';
 import type { Level, SceneDetail } from '../scene-detail.ts';
@@ -8,40 +7,11 @@ import { Paint } from './condition.ts';
 import { buildBuildingGeometry } from './index.ts';
 import { dropArraysOnUpload } from './mesh.ts';
 import type { Region } from './parts.ts';
-import type { Pt } from './polygon.ts';
-import { buildScaffoldGeometry } from './scaffold.ts';
-import { footing, standOnLand } from './stand.ts';
+import { SiteLayer } from './sites.ts';
+import { standOnLand } from './stand.ts';
 import type { Style } from './style.ts';
 
 const TILE = 256;
-/** How long a new building takes to rise, in seconds. */
-export const RISE_SECONDS = 9.6;
-/** Fresh concrete and render, blended out as the building tops out, on the bytes' sRGB scale. */
-const UNFINISHED = new THREE.Color(0xe6dccb).getRGB({ r: 0, g: 0, b: 0 }, THREE.SRGBColorSpace);
-
-const clamp01 = (x: number) => Math.min(Math.max(x, 0), 1);
-/**
- * Heights as a share of full and the share of finished colour, `p` of the way through a rise:
- * the scaffold goes up first, the building climbs inside it, then the scaffold comes down.
- */
-export function risePhase(p: number): { scaffold: number; building: number; paint: number } {
-  const climb = clamp01((p - 0.1) / 0.75);
-  return {
-    scaffold: Math.min(clamp01(p / 0.12), clamp01((1 - p) / 0.08)),
-    // Fast at first, easing into its full height.
-    building: 1 - (1 - climb) ** 3,
-    paint: THREE.MathUtils.smoothstep(p, 0.55, 0.95),
-  };
-}
-
-interface Rising {
-  mesh: THREE.Mesh;
-  scaffold: THREE.Mesh;
-  /** The kit's sRGB colours, restored as the scaffold tint fades. */
-  colors: Float32Array;
-  start: number;
-}
-
 interface Tile {
   paint?: Paint;
   level: Level;
@@ -85,10 +55,9 @@ function drawnBounds(geometry: THREE.BufferGeometry): Float32Array {
 }
 
 export class BuildingLayer {
-  onFinished?: (id: number) => void;
+  readonly sites: SiteLayer;
   readonly group = Object.assign(new THREE.Group(), { userData: LEVEL });
   private readonly tiles = new Map<string, Tile>();
-  private readonly rising = new Map<number, Rising>();
   private readonly care = new Map<number, number>();
   private readonly changing = new Map<number, { from: number; to: number; start: number }>();
   private known = new Set<number>();
@@ -112,6 +81,7 @@ export class BuildingLayer {
     this.view = view;
     this.material = material;
     this.style = style;
+    this.sites = new SiteLayer(material, style, view);
   }
 
   /** Picks actual roof and facade triangles, not their projection onto the ground. */
@@ -122,11 +92,7 @@ export class BuildingLayer {
   /** As `pick`, with how far along the ray it is. */
   hit(ray: THREE.Raycaster): { distance: number; id: number } | null {
     this.group.updateWorldMatrix(true, true);
-    let best: { distance: number; id: number } | null = null;
-    for (const [id, r] of this.rising) {
-      const hit = ray.intersectObjects([r.mesh, r.scaffold], false)[0];
-      if (hit && (!best || hit.distance < best.distance)) best = { distance: hit.distance, id };
-    }
+    let best = this.sites.hit(ray);
     // Drawn tiles keep no vertices, so rebuild only the buildings whose bounds the ray enters,
     // nearest first, until the next one starts beyond the closest hit.
     const world = this.group.matrixWorld;
@@ -170,6 +136,7 @@ export class BuildingLayer {
 
   /** Rebuilds every tile, whose vertices only the GPU held, after a lost WebGL context. */
   restore() {
+    this.sites.restore();
     for (const tile of this.tiles.values()) {
       this.group.remove(tile.mesh);
       tile.mesh.geometry.dispose();
@@ -180,7 +147,7 @@ export class BuildingLayer {
 
   /**
    * Takes the whole `[zone, height, roof, front, era, n, x0, y0, …]` snapshot. With `now` (seconds),
-   * IDs not seen in the previous snapshot rise from that time; without it they appear at once.
+   * homes change their looks over a few seconds from that time; without it at once.
    */
   update(
     data: Float32Array,
@@ -191,9 +158,7 @@ export class BuildingLayer {
     this.last = { data, ids };
     this.readLooks(ids, looks, now);
     const present = new Set(ids);
-    // A new city can reuse a rising building's ID for a completely different site.
-    for (const [id, r] of this.rising) if (now === null || !present.has(id)) this.settle(id, r);
-    this.retile(data, ids, now);
+    this.retile(data, ids);
     for (const id of this.known)
       if (!present.has(id)) {
         this.changing.delete(id);
@@ -202,7 +167,7 @@ export class BuildingLayer {
     this.known = present;
   }
 
-  /** The worker's paint-only snapshot is parallel to the last geometry, even during a rise. */
+  /** The worker's paint-only snapshot is parallel to the last geometry. */
   setLooks(looks: Int8Array, now: number | null) {
     if (!this.last) return;
     this.readLooks(this.last.ids, looks, now);
@@ -226,16 +191,12 @@ export class BuildingLayer {
     }
   }
 
-  private retile(data: Float32Array, ids: Uint32Array, now: number | null) {
+  private retile(data: Float32Array, ids: Uint32Array) {
     const words = new Uint32Array(data.buffer, data.byteOffset, data.length);
     const records = new Map<string, { offset: number; id: number }[]>();
     for (let o = 0, i = 0; o < data.length; o += 6 + 2 * data[o + 5], i++) {
       // Schools and parks have their own models, drawn from `schools` and `parks`.
       if (data[o] === 7 || data[o] === 8 || data[o] === 12) continue;
-      if (now !== null && !this.known.has(ids[i]) && !this.rising.has(ids[i]))
-        this.rise(ids[i], data.subarray(o, o + 6 + 2 * data[o + 5]), now);
-      // Rising buildings join their tile once they top out.
-      if (this.rising.has(ids[i])) continue;
       // A building belongs to the tile holding its first footprint point.
       const key = `${Math.floor(data[o + 6] / TILE)},${Math.floor(data[o + 7] / TILE)}`;
       const list = records.get(key);
@@ -352,75 +313,14 @@ export class BuildingLayer {
     for (const tile of this.tiles.values()) this.tint(tile);
   }
 
-  /** Advances rising buildings to `now` (seconds); true while any is still rising. */
-  animate(now: number): boolean {
-    if (this.changing.size) {
-      for (const [id, { start, from, to }] of this.changing) {
-        const t = THREE.MathUtils.smoothstep(now - start, 0, 3);
-        this.care.set(id, from + (to - from) * t);
-        if (t === 1) this.changing.delete(id);
-      }
-      this.repaint();
+  /** Changes the looks of homes up to `now` (seconds). */
+  animate(now: number) {
+    if (!this.changing.size) return;
+    for (const [id, { start, from, to }] of this.changing) {
+      const t = THREE.MathUtils.smoothstep(now - start, 0, 3);
+      this.care.set(id, from + (to - from) * t);
+      if (t === 1) this.changing.delete(id);
     }
-    let settled = false;
-    for (const [id, r] of this.rising) {
-      const p = clamp01((now - r.start) / RISE_SECONDS);
-      if (p >= 1) {
-        this.settle(id, r);
-        this.onFinished?.(id);
-        settled = true;
-        continue;
-      }
-      const { scaffold, building, paint } = risePhase(p);
-      r.scaffold.scale.y = Math.max(scaffold, 1e-3);
-      r.mesh.scale.y = Math.max(building, 1e-3);
-      const color = r.mesh.geometry.getAttribute('color') as THREE.InterleavedBufferAttribute;
-      for (let i = 0; i < color.count; i++)
-        color.setXYZ(
-          i,
-          UNFINISHED.r + (r.colors[3 * i] - UNFINISHED.r) * paint,
-          UNFINISHED.g + (r.colors[3 * i + 1] - UNFINISHED.g) * paint,
-          UNFINISHED.b + (r.colors[3 * i + 2] - UNFINISHED.b) * paint,
-        );
-      color.data.needsUpdate = true;
-    }
-    if (settled && this.last) this.retile(this.last.data, this.last.ids, null);
-    return this.rising.size > 0;
-  }
-
-  private rise(id: number, record: Float32Array, now: number) {
-    const geometry = standOnLand(
-      buildBuildingGeometry(record, this.style, { compact: true, region: this.region }),
-      record,
-      [0],
-      false,
-    );
-    const color = geometry.getAttribute('color');
-    const colors = new Float32Array(color.count * 3);
-    for (let i = 0; i < color.count; i++)
-      colors.set([color.getX(i), color.getY(i), color.getZ(i)], 3 * i);
-    // Nobody lives there yet: no lit windows until it joins its tile.
-    geometry.deleteAttribute('nightEmission');
-    geometry.deleteAttribute('lightOff');
-    const mesh = new THREE.Mesh(geometry, this.material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    mesh.scale.y = 1e-3;
-    const ring: Pt[] = [];
-    for (let i = 0; i < record[5]; i++) ring.push([record[6 + 2 * i], record[7 + 2 * i]]);
-    const scaffold = new THREE.Mesh(buildScaffoldGeometry(ring, record[1]), this.material);
-    scaffold.castShadow = true;
-    scaffold.receiveShadow = true;
-    scaffold.scale.y = 1e-3;
-    mesh.position.y = scaffold.position.y = footing(record)[0];
-    this.group.add(mesh, scaffold);
-    this.rising.set(id, { mesh, scaffold, colors, start: now });
-  }
-
-  private settle(id: number, r: Rising) {
-    this.group.remove(r.mesh, r.scaffold);
-    r.mesh.geometry.dispose();
-    r.scaffold.geometry.dispose();
-    this.rising.delete(id);
+    this.repaint();
   }
 }

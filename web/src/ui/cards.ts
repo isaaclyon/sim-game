@@ -243,7 +243,7 @@ const SPOILERS: [number, string][] = [
   [Site.Ground, 'dirty ground'],
 ];
 
-function land(b: Building): Card['land'] {
+export function land(b: Building): Card['land'] {
   if (b.land === null) return null;
   const value = Math.round((b.land / 255) * 100);
   const words =

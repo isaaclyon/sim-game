@@ -169,6 +169,7 @@ impl World {
         self.density.hash_into(mix);
         self.pace.hash_into(mix);
         self.bustle.hash_into(mix);
+        self.hash_construction(mix);
     }
 
     /// People who want a house of their own and have none: the part of the demand for homes that

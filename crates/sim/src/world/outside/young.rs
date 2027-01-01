@@ -21,7 +21,7 @@ const REACH: f32 = 3500.0;
 const ASKED: usize = 8;
 
 impl World {
-    pub(super) fn is_young(&self) -> bool {
+    pub(in crate::world) fn is_young(&self) -> bool {
         self.residents.population < YOUNG
     }
 

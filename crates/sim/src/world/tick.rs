@@ -6,6 +6,7 @@ impl World {
         self.ensure_schools();
         self.sync_roadside();
         self.tick_closures();
+        self.tick_construction();
         self.ensure_power();
         self.ensure_water();
         self.tick_residents();

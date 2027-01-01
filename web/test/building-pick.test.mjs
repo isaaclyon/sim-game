@@ -134,16 +134,6 @@ test('tiles rebuild with fresh vertices when the GPU loses them', () => {
   assert.equal(pick([46, 100, 5], [46, 0, 5]), 21);
 });
 
-test('a city switch cannot leave the previous city’s scaffolding on a reused building ID', () => {
-  const { layer, update, pick } = setup();
-  layer.update(new Float32Array(house(0)), new Uint32Array([7]), 10);
-  assert.ok(layer.animate(11), 'first city is still building');
-  update(apartment(90), [7]);
-  assert.equal(layer.animate(12), false, 'loaded buildings stand immediately');
-  assert.equal(pick([6, 100, 5], [6, 0, 5]), null);
-  assert.equal(pick([96, 100, 5], [96, 0, 5]), 7);
-});
-
 test('homes ease independently, keeping their mesh even across other snapshots', () => {
   const { layer } = setup();
   const data = new Float32Array([...house(1), ...apartment(21)]);

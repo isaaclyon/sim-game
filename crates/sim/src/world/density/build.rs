@@ -99,7 +99,9 @@ impl World {
     pub(super) fn let_stand(&mut self, b: BuildingId, least: f32) {
         let salt = self.cfg.seed ^ u64::from(b) << 24 ^ self.totals.tick;
         let ages = 1.0 + Rng::new(salt).below(200) as f32 / 100.0;
-        let until = self.totals.tick + self.secs_to_ticks(least * ages);
+        // From when it opens.
+        let opens = self.works(b).map_or(self.totals.tick, |w| w.until);
+        let until = opens + self.secs_to_ticks(least * ages);
         self.density.since.insert(b, until);
     }
 

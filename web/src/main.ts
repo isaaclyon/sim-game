@@ -124,7 +124,7 @@ const inspector = new Inspector(
   },
   byId,
 );
-renderer.buildings.onFinished = (id) => sound.finished(id);
+renderer.buildings.sites.onFinished = (id) => sound.finished(id);
 renderer.onUserPan = () => inspector.setFollow(false);
 let prev: Float32Array | undefined;
 let curr: Float32Array | undefined;
@@ -132,7 +132,7 @@ const playback = new Playback();
 let stats: Stats | undefined;
 let tickMs = 0;
 let roadsSeen = false;
-// A city's first zones and buildings appear at once; later changes flash and rise.
+// A city's first zones and buildings appear at once; later changes flash.
 let zonesSeen = false;
 let buildingsSeen = false;
 
@@ -274,7 +274,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     curr = msg.agents;
     stats = msg.stats;
     tickMs = msg.tickMs;
-    renderer.setTime(stats.secondOfDay);
+    renderer.setTime(stats.secondOfDay, stats.tick);
     power.setBalance(stats.balance);
     renderer.setEra(stats.era);
     const village = stats.era === Era.Village;

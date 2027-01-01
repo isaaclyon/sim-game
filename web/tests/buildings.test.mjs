@@ -97,6 +97,7 @@ test('a repaint only transfers condition bytes, never ahead of a new layout', ()
     },
     building_ids: () => new Uint32Array([version]),
     building_stalls: () => new Uint8Array([2]),
+    building_sites: () => new Float64Array([8, 10, 20]),
     home_looks: () => new Int8Array([care]),
   };
   const sent = [];
@@ -107,6 +108,7 @@ test('a repaint only transfers condition bytes, never ahead of a new layout', ()
   sender.send(sim, false, 0);
   assert.deepEqual(sent[0].ids, new Uint32Array([1]));
   assert.deepEqual(sent[0].stalls, new Uint8Array([2]));
+  assert.deepEqual(sent[0].sites, new Float64Array([8, 10, 20]));
   care = 1;
   sender.send(sim, false, 10);
   assert.equal(sent.length, 1);

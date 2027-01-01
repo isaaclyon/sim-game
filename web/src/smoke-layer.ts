@@ -3,7 +3,6 @@
 // Each puff's place is a pure function of time, so there is nothing to step or save.
 import * as THREE from 'three';
 import { isIndustry, smokestack } from './building-kit/kit.ts';
-import { RISE_SECONDS } from './building-kit/layer.ts';
 import type { Pt } from './building-kit/polygon.ts';
 import { COAL_CHIMNEY } from './coal-plant.ts';
 import { drawFirst } from './instances.ts';
@@ -114,7 +113,7 @@ export class SmokeLayer {
 
   /**
    * Takes the whole building snapshot (see `buildings` in protocol.ts). With `now` (seconds),
-   * chimneys of buildings new since the last snapshot start smoking once they have risen.
+   * chimneys of buildings new since the last snapshot start smoking then.
    */
   update(data: Float32Array, ids: Uint32Array, now: number | null = null) {
     const next = new Map<number, Stack>();
@@ -139,7 +138,7 @@ export class SmokeLayer {
         size,
         puffs: zone === 6 ? 16 : 11,
         phase: (ids[i] * 2.39996) % PUFF_LIFE,
-        from: now === null ? 0 : now + RISE_SECONDS,
+        from: now === null ? 0 : now,
       });
     }
     this.stacks = next;

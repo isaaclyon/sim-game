@@ -117,6 +117,7 @@ impl World {
         let i = b as usize;
         self.buildings.active.get(i) == Some(&true)
             && !self.building_closing(b)
+            && !self.under_construction(b)
             && (self.buildings.zone[i].is_service()
                 || (self.lots.zone(self.buildings.lot[i], &self.zones))
                     .keeps(self.buildings.zone[i]))
@@ -189,21 +190,12 @@ impl World {
             self.assign_building_stalls(b as u32, homes.max(jobs).max(1), spare_lot);
             if self.buildings.active[b] {
                 for _ in 0..homes {
-                    let h = self.homes.building.len() as u32;
                     self.homes.building.push(b as u32);
                     self.homes.capacity.push(capacity);
                     self.homes.household.push(None);
-                    if !self.building_closing(b as u32) {
-                        self.residents.vacant.insert(h);
-                    }
-                    let mut delay = 5 + self.residents.rng.below(41);
-                    if self.first_families_drive() {
-                        delay /= 5; // Driving here takes long enough.
-                    }
-                    self.residents.arrivals.push(Reverse((
-                        self.totals.tick + self.secs_to_ticks(delay as f32),
-                        h,
-                    )));
+                }
+                if !self.under_construction(b as u32) {
+                    self.offer_homes(b as u32);
                 }
             }
         }
@@ -211,6 +203,22 @@ impl World {
         self.residents.registered = self.buildings.active.len();
         for b in first..self.residents.registered {
             self.count_supply(b as BuildingId);
+        }
+    }
+
+    /// Lets people move into building `b`, new and empty.
+    pub(in crate::world) fn offer_homes(&mut self, b: BuildingId) {
+        for h in self.homes_of(b) {
+            let h = h as u32;
+            if !self.building_closing(b) {
+                self.residents.vacant.insert(h);
+            }
+            let mut delay = 5 + self.residents.rng.below(41);
+            if self.first_families_drive() {
+                delay /= 5; // Driving here takes long enough.
+            }
+            let at = self.totals.tick + self.secs_to_ticks(delay as f32);
+            self.residents.arrivals.push(Reverse((at, h)));
         }
     }
 

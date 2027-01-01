@@ -60,7 +60,10 @@ impl World {
             }
             let roll = self.fire.rng.below(1_000_000);
             let b = b as BuildingId;
-            if roll < risk(self.buildings.zone[b as usize]) && self.fire.burning(b).is_none() {
+            if roll < risk(self.buildings.zone[b as usize])
+                && self.fire.burning(b).is_none()
+                && !self.under_construction(b)
+            {
                 self.start_fire(b, until);
             }
         }

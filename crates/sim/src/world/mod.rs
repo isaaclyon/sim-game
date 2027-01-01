@@ -9,6 +9,7 @@ mod clearance;
 mod closure;
 mod command;
 mod config;
+mod construction;
 mod council;
 mod crosswalk;
 mod crowds;
@@ -86,6 +87,7 @@ pub use advice::{ADVICE_STRIDE, Advice, Need};
 pub use budget::{Budget, MAX_UNITS, MIN_UNITS, StationInfo};
 pub use command::Command;
 pub use config::Config;
+pub use construction::Works;
 pub use council::{CouncilFacts, Policy};
 pub use crowds::CROWD_STRIDE;
 pub use demand::Demand;
@@ -287,6 +289,9 @@ pub struct World {
     /// Who passes where, for shops (ADR 0112). Saved after the rest.
     #[serde(skip)]
     bustle: density::Bustle,
+    /// What is being built (ADR 0117). Saved after the rest.
+    #[serde(skip)]
+    construction: construction::Construction,
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
@@ -323,6 +328,7 @@ impl World {
             density: Default::default(),
             pace: Default::default(),
             bustle: Default::default(),
+            construction: Default::default(),
             dropping: BTreeSet::new(),
             designs: Default::default(),
             #[cfg(test)]

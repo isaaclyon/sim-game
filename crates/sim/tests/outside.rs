@@ -456,3 +456,12 @@ fn the_highway_stays_near_the_edge_of_the_map() {
         }
     }
 }
+
+/// The first houses take a minute to build (ADR 0117), so a new town is not empty for long.
+#[test]
+fn the_first_people_come_soon_though_houses_take_time() {
+    let mut w = town(3).with_construction();
+    settle(&mut w, true);
+    run(&mut w, 300);
+    assert!(w.stats().population > 0);
+}

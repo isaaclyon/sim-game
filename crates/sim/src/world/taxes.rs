@@ -221,6 +221,7 @@ impl World {
             let lot = self.buildings.lot[b as usize];
             self.buildings.zone[b as usize].is_shop()
                 && lot != NO_LOT
+                && !self.under_construction(b)
                 && (self.lot_cells(lot).iter()).any(|&s| cells.iter().any(|&c| near(s, c)))
         })
     }
@@ -233,7 +234,10 @@ impl World {
         let mut d = vec![u32::MAX / 2; p.len()];
         for b in self.buildings.active_buildings() {
             let lot = self.buildings.lot[b as usize];
-            if self.buildings.zone[b as usize].is_shop() && lot != NO_LOT {
+            if self.buildings.zone[b as usize].is_shop()
+                && lot != NO_LOT
+                && !self.under_construction(b)
+            {
                 for c in self.lot_cells(lot) {
                     d[c] = 0;
                 }

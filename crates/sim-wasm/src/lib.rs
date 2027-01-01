@@ -240,6 +240,13 @@ impl Sim {
         self.world.buildings.active_buildings().collect()
     }
 
+    /// `[id, from, until]` in ticks per building under construction (ADR 0117).
+    pub fn building_sites(&self) -> Vec<f64> {
+        let mut out = Vec::new();
+        self.world.write_sites(&mut out);
+        out
+    }
+
     /// One condition per packed building, in `building_ids` order (ADR 0087).
     pub fn home_looks(&self) -> Vec<i8> {
         self.world.buildings.home_looks()

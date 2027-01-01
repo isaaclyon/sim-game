@@ -14,8 +14,9 @@ import { AgentLayer } from './agent-layer';
 import { pixelsPerMetre } from './agent-lod.ts';
 import type { Listener } from './ambience';
 import { BridgeLayer } from './bridge-layer.ts';
-import { homeMaterial, study } from './building-kit/condition.ts';
+import { homeMaterial } from './building-kit/condition.ts';
 import { BuildingLayer } from './building-kit/layer.ts';
+import { showBuildings } from './building-snapshot.ts';
 import {
   bearing,
   clearLand,
@@ -141,6 +142,7 @@ export class Renderer {
       this.overlay.group,
       this.ground.group,
       this.buildings.group,
+      this.buildings.sites.group,
       this.power.group,
       this.water.group,
       this.fire.group,
@@ -193,25 +195,19 @@ export class Renderer {
   setLand(land: Extract<FromWorker, { type: 'land' }>) {
     this.firstStreet = land.firstStreet;
     this.power.river = this.scenery.receive(land);
-    this.buildings.region = this.scenery.region;
+    this.buildings.region = this.buildings.sites.region = this.scenery.region;
   }
 
   setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
 
-  setBuildings(message: BuildingMessage, rise: boolean) {
-    const layout = message.paintOnly ? this.buildings.layout : message;
-    if (!layout) return;
-    const { data, ids } = layout;
-    const from = rise && !reducedMotion() ? seconds() : null;
-    const shown = import.meta.env.DEV ? study(data, ids, message.looks) : message.looks;
-    if (message.paintOnly) {
-      this.buildings.setLooks(shown, from);
-      this.lotScenery.setLooks(shown, from !== null);
-    } else {
-      this.buildings.update(data, ids, from, shown);
-      this.smoke.update(data, ids, from);
-      this.lotScenery.setBuildings(data, shown, from !== null, ids, message.stalls);
-    }
+  setBuildings(message: BuildingMessage, grown: boolean) {
+    const { buildings, lotScenery, smoke } = this;
+    showBuildings(
+      { buildings, lotScenery, smoke },
+      message,
+      grown,
+      grown && !reducedMotion() ? seconds() : null,
+    );
   }
 
   drawSignals(signals: Float32Array, crosswalks: Float32Array) {
@@ -460,8 +456,9 @@ export class Renderer {
   }
 
   /** Snapshot time only: paused frames keep the same lighting. */
-  setTime(secondOfDay: number) {
+  setTime(secondOfDay: number, tick: number) {
     this.lighting.setTime(secondOfDay);
+    this.buildings.sites.setTick(tick);
   }
 
   /** Draws a frame; true if the camera moved. */
@@ -472,6 +469,7 @@ export class Renderer {
     clearLand(this.camera);
     const now = seconds();
     this.buildings.animate(now);
+    this.buildings.sites.animate(reducedMotion() ? null : now);
     this.overlay.animate(now);
     this.power.animate(now, this.lighting.night.value);
     this.fire.animate(reducedMotion() ? 0 : now);
