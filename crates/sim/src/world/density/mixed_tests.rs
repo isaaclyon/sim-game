@@ -174,7 +174,7 @@ fn whatever_the_review_ranks_can_become_something() {
 #[test]
 fn nothing_goes_from_a_shop_or_bare_land_to_a_tall_block_at_once() {
     let mut w = mixed_town();
-    let mut size = std::collections::BTreeMap::new();
+    let mut size = BTreeMap::new();
     for _ in 0..1_500 {
         run_at(&mut w, 50_000.0, 10);
         for b in w.buildings.active_buildings() {

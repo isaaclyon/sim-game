@@ -40,7 +40,7 @@ impl World {
     pub(super) fn flats_over(&self, lot: LotId) -> u32 {
         let extra = |n| {
             let salt = u64::from(lot) << 20 ^ 0x666c_6174;
-            Rng::new(self.cfg.seed ^ salt).below(n) as u32
+            Rng::new(self.cfg.seed ^ salt).below(n)
         };
         match carried(self.lot_pressure(lot)).min(self.size_there(lot) + 1) {
             0 | 1 => 1,

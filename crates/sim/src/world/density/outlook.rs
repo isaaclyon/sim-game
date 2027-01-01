@@ -241,7 +241,7 @@ impl World {
         let road = self.lots.road[lot as usize];
         let run = self.roads.road_offset(road, self.lots.front(lot)) / RUN;
         let salt = self.cfg.seed ^ (u64::from(road) << 32) ^ run as u64 ^ what;
-        Rng::new(salt).below(10) as u32
+        Rng::new(salt).below(10)
     }
 
     /// People `zone` on `lot` has room for and the piped water it needs; `None` if it does not fit.
