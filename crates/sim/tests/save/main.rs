@@ -215,11 +215,12 @@ fn fresh_and_generated_worlds_round_trip() {
 /// file shows that an unversioned change locks people out of their city. It stands on streets of a
 /// test, not on a map, so a change to how land is made does not touch it.
 #[test]
-fn towns_saved_by_the_builds_that_began_versions_38_to_40_still_open() {
+fn towns_saved_by_the_builds_that_began_versions_38_to_41_still_open() {
     for bytes in [
         &include_bytes!("v38.city")[..],
         include_bytes!("v39.city"),
         include_bytes!("v40.city"),
+        include_bytes!("v41.city"),
     ] {
         still_opens(World::load(bytes).unwrap());
     }
@@ -244,7 +245,7 @@ fn still_opens(mut w: World) {
 #[ignore = "writes a file"]
 fn save_the_town_of_a_new_version() {
     let w = sim::replay::CommandLog::parse(include_str!("town.cmdlog")).unwrap();
-    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/save/v40.city");
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/save/v41.city");
     std::fs::write(file, w.replay().save().unwrap()).unwrap();
 }
 

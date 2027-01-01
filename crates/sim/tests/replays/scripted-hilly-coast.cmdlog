@@ -10,4 +10,4 @@ hilly-coast 60 60
 0 fill 3650 2950 residential-low
 0 plant 3500 3115 coal
 end 24000
-expect hash e7bd1ada1a6b9914 population 70 buildings 38 trips 80
+expect hash f84b54297dd230ea population 70 buildings 39 trips 88

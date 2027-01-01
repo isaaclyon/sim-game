@@ -78,6 +78,12 @@ pub(super) fn carried(pressure: f32) -> usize {
 impl World {
     /// What building `b` could become and what it waits for; `None` if nothing larger.
     pub fn outlook(&self, b: BuildingId) -> Option<Outlook> {
+        if self.density.replacing(b) {
+            let lot = self.buildings.lot[b as usize];
+            let next = self.density.plans.get(&lot)?.0;
+            let hold = Some(Hold::Under);
+            return Some(Outlook { next, hold });
+        }
         self.home_outlook(b).or_else(|| {
             (self.buildings.active.get(b as usize) == Some(&true))
                 .then(|| self.work_outlook(b))
@@ -120,10 +126,6 @@ impl World {
         if self.density.since.contains_key(&b) {
             return hold(Some(Hold::New));
         }
-        let (start, end) = (
-            self.homes.building.partition_point(|&home| home < b),
-            self.homes.building.partition_point(|&home| home <= b),
-        );
         let room = self.home_room(b);
         let Some((people, water)) = self.would_house(lot, next).filter(|p| p.0 > room) else {
             return hold(Some(Hold::Lot));
@@ -144,16 +146,23 @@ impl World {
         if self.nothing_may_stand(lot) {
             return hold(Some(Hold::Lot));
         }
-        let families: Vec<usize> = (start..end)
-            .filter_map(|h| self.homes.household[h])
-            .map(|hh| self.households.members[hh as usize].len())
-            .collect();
+        let families = self.families_in(b);
         // In a full town nobody could ever go first, so one house at a time may send its people out of town.
         let stuck = !self.density.plans.values().any(|p| p.0.is_home()) && families.len() <= FEW;
         if !stuck && !self.homes_for(b, &families) {
             return hold(Some(Hold::Residents));
         }
         hold(None)
+    }
+
+    /// The size of each household in home `b`.
+    pub(super) fn families_in(&self, b: BuildingId) -> Vec<usize> {
+        let start = self.homes.building.partition_point(|&home| home < b);
+        let end = self.homes.building.partition_point(|&home| home <= b);
+        (start..end)
+            .filter_map(|h| self.homes.household[h])
+            .map(|hh| self.households.members[hh as usize].len())
+            .collect()
     }
 
     /// People home `b` has room for.

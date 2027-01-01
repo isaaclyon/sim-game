@@ -88,7 +88,7 @@ pub use config::Config;
 pub use council::{CouncilFacts, Policy};
 pub use crowds::CROWD_STRIDE;
 pub use demand::Demand;
-pub use density::{Hold, Outlook};
+pub use density::{Footfall, Hold, Outlook};
 pub use districts::{
     DistrictInfo, DistrictPlan, DistrictPolicy, DistrictRefusal, MOST_DISTRICTS, STREET_STRIDE,
 };
@@ -283,6 +283,9 @@ pub struct World {
     density: density::Density,
     #[serde(skip)]
     pace: density::Pace,
+    /// Who passes where, for shops (ADR 0112). Saved after the rest.
+    #[serde(skip)]
+    bustle: density::Bustle,
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
@@ -318,6 +321,7 @@ impl World {
             outside: Default::default(),
             density: Default::default(),
             pace: Default::default(),
+            bustle: Default::default(),
             dropping: BTreeSet::new(),
             designs: Default::default(),
             #[cfg(test)]

@@ -1,6 +1,8 @@
 //! A town zoned for homes, shops, offices and industry of any size (ADR 0109, 0110), to see how fast it grows and
 //! whether a centre forms by itself.
-//! `--seed N`, `--ticks N`, `--flat` (no land kept for houses), `--save FILE`.
+//! `--seed N`, `--ticks N`, `--flat` (no land kept for houses), `--no-shops` (none zoned, so they only open where
+//! enough people pass, ADR 0112), `--main N` (which street across is the main road), `--through N` (the only street
+//! that joins the two halves of town), `--save FILE`.
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
 use sim::power::PlantKind;
 use sim::road::RoadClass;
@@ -39,6 +41,9 @@ fn main() {
     let seed: u64 = value("--seed").map_or(1, |v| v.parse().unwrap());
     let ticks: u64 = value("--ticks").map_or(300_000, |v| v.parse().unwrap());
     let plan = &PLANS[usize::from(args.iter().any(|a| a == "--flat"))];
+    let unpainted = args.iter().any(|a| a == "--no-shops");
+    let main: usize = value("--main").map_or(4, |v| v.parse().unwrap());
+    let through: Option<usize> = value("--through").map(|v| v.parse().unwrap());
     let cfg = Config {
         seed,
         ..Config::default()
@@ -69,20 +74,22 @@ fn main() {
     for r in 0..=rows {
         for c in 0..cols {
             let (x, y) = (c as f32 * STEP, r as f32 * STEP);
-            road((x, y), (x + STEP, y), r == 4);
+            road((x, y), (x + STEP, y), r == main);
         }
     }
     for c in 0..=cols {
         for r in 0..rows {
             let (x, y) = (c as f32 * STEP, r as f32 * STEP);
-            road((x, y), (x, y + STEP), c == 5);
+            if r != 4 || through.is_none_or(|t| t == c) {
+                road((x, y), (x, y + STEP), c == 5);
+            }
         }
     }
     for (r, row) in plan.iter().enumerate() {
         for (c, k) in row.chars().enumerate() {
             let zone = match k {
                 'L' => Zone::ResidentialLow,
-                'S' => Zone::Shops,
+                'S' if !unpainted => Zone::Shops,
                 'O' => Zone::Office,
                 'I' => Zone::Industry,
                 _ => Zone::Homes,
@@ -155,6 +162,7 @@ fn main() {
         at += 2 + 2 * carries[at + 1] as usize;
     }
     println!("carries {levels:?}");
+    busy_places(&w, (ox, oy), (cols, rows));
     let mut map = vec![vec!['.'; cols]; rows];
     let mut holds = std::collections::BTreeMap::new();
     for b in w.buildings.active_buildings() {
@@ -184,5 +192,55 @@ fn main() {
     println!("{holds:#?}");
     if let Some(path) = value("--save") {
         std::fs::write(path, w.save().unwrap()).unwrap();
+    }
+}
+
+/// How busy the lots are by tenths, and how busy shops' places are; then the busiest lot on each block, in
+/// tenths, and the shops on land for homes as `+`.
+fn busy_places(w: &World, (ox, oy): (f32, f32), (cols, rows): (usize, usize)) {
+    let mut map = Vec::new();
+    w.write_bustle_map(&mut map);
+    let (mut at, mut tenths) = (0, [0; 11]);
+    let mut blocks = vec![vec![0.0f32; cols]; rows];
+    while at < map.len() {
+        let (level, n) = (map[at], map[at + 1] as usize);
+        tenths[(level * 10.0) as usize] += 1;
+        let (x, y) = (map[at + 2], map[at + 3]);
+        let (c, r) = (((x - ox) / STEP) as usize, ((y - oy) / STEP) as usize);
+        if let Some(b) = blocks.get_mut(r).and_then(|row| row.get_mut(c)) {
+            *b = b.max(level);
+        }
+        at += 2 + 2 * n;
+    }
+    println!("busy by tenths {tenths:?}");
+    let mut here = vec![vec![0; cols]; rows];
+    let (mut shops, mut corners, mut among, mut corner_shops) = ([0; 11], 0, 0, String::new());
+    for b in w.buildings.active_buildings() {
+        let Some(f) = w.shop_footfall(b) else {
+            continue;
+        };
+        shops[(f.score * 10.0) as usize] += 1;
+        corners += u32::from(f.corner);
+        let (x, y) = w.buildings.footprint(b)[0];
+        let (c, r) = (((x - ox) / STEP) as usize, ((y - oy) / STEP) as usize);
+        here[r.min(rows - 1)][c.min(cols - 1)] += 1;
+        if w.lots.zone(w.buildings.lot[b as usize], &w.zones) == Zone::Homes {
+            among += 1;
+            corner_shops += &format!(
+                "{:.2}/{}/{}{} ",
+                f.score,
+                f.on_foot,
+                f.driving,
+                if f.corner { "c" } else { "" }
+            );
+        }
+    }
+    println!("shops {shops:?}, on corners {corners}, among homes {among}: {corner_shops}");
+    println!("busiest lot on each block, in tenths, and how many shops there are on it");
+    for (busy, shops) in blocks.iter().zip(&here).rev() {
+        let busy: String = (busy.iter())
+            .map(|v| ((v * 10.0) as u32).to_string())
+            .collect();
+        println!("{busy} {shops:2?}");
     }
 }

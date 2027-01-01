@@ -231,7 +231,7 @@ impl World {
     }
 
     /// Demand a due lot's use needs before it builds: 0 on clean land, more as land value
-    /// falls below that (ADR 0037, 0060). Mean land value over the lot's zone cells.
+    /// falls below that (ADR 0037, 0060), and for a shop while a busier place is free (ADR 0112). Mean land value over the lot's zone cells.
     /// Townhouses fill last on land with no shops, school or trees nearby (ADR 0076).
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
@@ -243,6 +243,8 @@ impl World {
         let dull = if zone == Zone::Townhouse {
             let better = TOWNHOUSE_LAND - base;
             (TOWNHOUSE_LAND - land).clamp(0, better) * TOWNHOUSE_PEOPLE / better
+        } else if matches!(zone, Zone::CommercialLow | Zone::CommercialHigh) {
+            self.holds_out(lot)
         } else {
             0
         };

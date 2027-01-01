@@ -13,4 +13,4 @@ hills 60 60
 0 plant 3500 3115 coal
 600 road 3900 3000 4000 2900 street
 end 24000
-expect hash 125a2c0f6560360e population 59 buildings 30 trips 66
+expect hash bc1287a8654656ab population 59 buildings 31 trips 76

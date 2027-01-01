@@ -39,6 +39,12 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// `[level, n, x0, y0, …]` per zoned lot, how busy its place is; see `World::write_bustle_map`.
+    pub fn bustle_map(&mut self) -> Vec<f32> {
+        self.world.write_bustle_map(&mut self.buf);
+        self.buf.clone()
+    }
+
     /// Whether missing fire cover counts in `service_gaps`; it turns with population, which
     /// no version tracks.
     pub fn fire_gaps_shown(&self) -> bool {

@@ -122,8 +122,12 @@ test('a house is its family; workplaces and schools say how full they are and wh
   // Work grows too (ADR 0110), each kind for reasons of its own.
   assert.match(
     show({ building: 7, zone: 3, next: 4, hold: 3 }),
-    /A store\. Too far from the middle/,
+    /A store\. Not busy or central enough/,
   );
+  const footfall = { score: 0.7, onFoot: 1204, driving: 80, corner: true, stop: false };
+  assert.match(show({ building: 7, zone: 3, footfall }), /1,204 on foot, 80 driving/);
+  assert.match(text(t), /On a corner$/m);
+  assert.match(show({ building: 7, zone: 3, next: 1, hold: 1, closing: true }), /way for a house/);
   assert.match(
     show({ building: 8, zone: 5, next: 6, hold: 3 }),
     /A factory\. Too close to the middle/,

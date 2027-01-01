@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { DistrictLayer } from './district-layer.ts';
 import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
-import { DENSITY, SERVICES, TAXES, TRAFFIC } from './palette.ts';
+import { BUSTLE, DENSITY, SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { ParkingLayer } from './parking-layer.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, type OverlayMessage, TRAFFIC_STRIDE } from './protocol.ts';
@@ -66,6 +66,17 @@ export function taxColor(level: number): THREE.Color {
     : TAX_MID.clone().lerp(TAX_HIGH, level * 2 - 1);
 }
 
+const QUIET = new THREE.Color(BUSTLE.quiet);
+const SOME = new THREE.Color(BUSTLE.some);
+const BUSY = new THREE.Color(BUSTLE.busy);
+/** No place gets close to 1, so the darkest colour stands for this. */
+const BUSIEST = 0.8;
+/** Colour for how busy a place is, 0 to 1. */
+function bustleColor(level: number): THREE.Color {
+  const t = Math.min(level / BUSIEST, 1) * 2;
+  return t < 1 ? QUIET.clone().lerp(SOME, t) : SOME.clone().lerp(BUSY, t - 1);
+}
+
 /** Fills `m` with `[value, n, x0, y0, …]` lots, each in its value's colour. */
 function fillLots(m: THREE.Mesh, lots: Float32Array, color: (value: number) => THREE.Color) {
   const fills = new Triangles();
@@ -88,6 +99,9 @@ export class DataOverlays {
   /** What homes each place carries (ADR 0109). */
   private readonly density = mesh(flat(0.7), 1.2, 0);
   private densityLots: Float32Array = new Float32Array();
+  /** How busy each place is (ADR 0112). */
+  private readonly bustle = mesh(flat(0.7), 1.2, 0);
+  private bustleLots: Float32Array = new Float32Array();
   private serviceLots: Float32Array = new Float32Array();
   private segments: Float32Array = new Float32Array();
   /** The schools view (ADR 0055); it also knows which school stands where. */
@@ -112,6 +126,7 @@ export class DataOverlays {
       this.quarters.group,
       this.taxes,
       this.density,
+      this.bustle,
     );
   }
 
@@ -132,6 +147,7 @@ export class DataOverlays {
     else if (msg.type === 'services') this.setServices(msg.lots);
     else if (msg.type === 'taxes') this.setTaxes(msg.lots);
     else if (msg.type === 'density') this.setDensity(msg.lots);
+    else if (msg.type === 'bustle') this.setBustle(msg.lots);
     else this.schools.set(msg);
   }
 
@@ -145,6 +161,7 @@ export class DataOverlays {
       view === 'schools' ||
       view === 'taxes' ||
       view === 'density' ||
+      view === 'bustle' ||
       view === 'parking';
     this.pollution.setView(data ? 'plain' : view);
     this.sidewalks.visible = view === 'sidewalks';
@@ -165,6 +182,10 @@ export class DataOverlays {
     if (this.density.visible !== (view === 'density')) {
       this.density.visible = view === 'density';
       this.drawDensity();
+    }
+    if (this.bustle.visible !== (view === 'bustle')) {
+      this.bustle.visible = view === 'bustle';
+      this.drawBustle();
     }
   }
 
@@ -208,6 +229,17 @@ export class DataOverlays {
   private drawDensity() {
     if (!this.density.visible) return clearMesh(this.density);
     fillLots(this.density, this.densityLots, (level) => new THREE.Color(DENSITY[level]));
+  }
+
+  /** `lots` as in the `bustle` message. */
+  private setBustle(lots: Float32Array) {
+    this.bustleLots = lots;
+    this.drawBustle();
+  }
+
+  private drawBustle() {
+    if (!this.bustle.visible) return clearMesh(this.bustle);
+    fillLots(this.bustle, this.bustleLots, bustleColor);
   }
 
   /** `lots` as in the `services` message: each building's lot, filled by `gapColor`. */

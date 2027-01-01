@@ -8,7 +8,7 @@ use crate::check::{Check, ensure};
 use crate::zone::Zone;
 
 /// Sim seconds in a clock day.
-const DAY_S: f32 = 4_800.0;
+pub(super) const DAY_S: f32 = 4_800.0;
 /// Room that denser homes add in a day, and jobs that larger shops, offices and factories add: this
 /// share of the town's people, and never less than a few buildings' worth.
 const SHARE: f32 = 0.35;
