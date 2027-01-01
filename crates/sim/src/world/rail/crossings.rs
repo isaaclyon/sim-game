@@ -9,7 +9,7 @@ use crate::traffic::{SPACING, Track, braking};
 
 /// The barriers come down this long before a train is there. For the first seconds of it only those
 /// stop who can do so in time.
-const WARNING_S: f32 = 11.0;
+pub(super) const WARNING_S: f32 = 11.0;
 const AMBER_S: f32 = 3.0;
 /// From the edge of the railway's ground to the stop line, metres.
 const LINE: f32 = 2.5;

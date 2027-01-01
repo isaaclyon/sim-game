@@ -7,8 +7,8 @@ mod passengers;
 #[cfg(test)]
 mod tests;
 
-use crossings::Crossing;
 pub use crossings::LEVEL_CROSSING_STRIDE;
+use crossings::{Crossing, WARNING_S};
 
 use super::World;
 use super::walking::Door;
@@ -17,6 +17,9 @@ use crate::geometry::Point;
 
 /// Seconds between trains, which come from either end in turn. At night every other pair is left out.
 const APART_S: f32 = 300.0;
+/// A new town's first people need not wait so long: until a street leads to the station, this many trains
+/// run for each of those.
+const AT_FIRST: i64 = 4;
 const MORNING: u32 = 5;
 /// Metres a second, and how fast they gain and lose it.
 const SPEED: f32 = 30.0;
@@ -45,6 +48,17 @@ pub(super) struct Railway {
     roads: Option<u32>,
     /// The last tick at which somebody stepped off a train.
     stepped_off: Option<u64>,
+    /// The tick after which only the trains of the timetable stop here; None while the station waits for a
+    /// new town. The one thing saved of all this.
+    pub(super) thins_out: Option<u64>,
+}
+
+impl Railway {
+    pub(super) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
+        if let Some(tick) = self.thins_out.filter(|&tick| tick > 0) {
+            mix(tick);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -76,14 +90,18 @@ fn from_station(since: f32) -> f32 {
 
 impl World {
     fn ticks_apart(&self) -> i64 {
-        self.secs_to_ticks(APART_S) as i64
+        self.secs_to_ticks(APART_S / AT_FIRST as f32) as i64
     }
 
     /// Whether train `number` runs.
     fn runs(&self, number: i64) -> bool {
         let tick = (number * self.ticks_apart()).max(0) as u64;
+        if self.railway.thins_out.is_none_or(|end| tick < end) {
+            return true;
+        }
         let hour = clock_at(tick, self.cfg.dt).second_of_day / 3600;
-        hour >= MORNING || number.rem_euclid(4) < 2
+        number.rem_euclid(AT_FIRST) == 0
+            && (hour >= MORNING || (number / AT_FIRST).rem_euclid(4) < 2)
     }
 
     /// The trains on the line `ahead` seconds from now.
@@ -100,7 +118,10 @@ impl World {
             .filter(|&number| self.runs(number))
             .filter_map(|number| {
                 let gone = from_station((now - number * apart) as f32 * self.cfg.dt);
-                let on = number.rem_euclid(2) == 0;
+                // By turns, those of the timetable among themselves.
+                let listed = number.rem_euclid(AT_FIRST) == 0;
+                let turn = if listed { number / AT_FIRST } else { number };
+                let on = turn.rem_euclid(2) == 0;
                 let at = station.at + if on { gone } else { -gone };
                 let here = at > -TRAIN_HALF && at < length + TRAIN_HALF;
                 here.then_some(Train { number, at, on })
@@ -130,12 +151,24 @@ impl World {
 
     /// Looks at the roads again if they have changed.
     pub(super) fn sync_rail(&mut self) {
-        if self.railway.roads == Some(self.roads.version) {
-            return;
+        if self.railway.roads != Some(self.roads.version) {
+            self.railway.roads = Some(self.roads.version);
+            self.railway.crossings = self.find_crossings();
+            self.railway.door = self.find_station_door();
         }
-        self.railway.roads = Some(self.roads.version);
-        self.railway.crossings = self.find_crossings();
-        self.railway.door = self.find_station_door();
+        let started = self.railway.door.is_some() || !self.first_families_drive();
+        if self.railway.thins_out.is_none() && started {
+            self.railway.thins_out = Some(self.thin_out_tick());
+        }
+    }
+
+    /// By when every train now on its way to the station has got there, so that none vanishes. 0 without one.
+    fn thin_out_tick(&self) -> u64 {
+        let Some(station) = self.land.rail.station() else {
+            return 0;
+        };
+        let far = station.at.max(self.land.rail.length() - station.at) + TRAIN_HALF;
+        self.totals.tick + self.secs_to_ticks(far / SPEED + SPEED / PULL + WARNING_S)
     }
 
     /// `[train, carriage, x, y, heading, last]` per carriage on the line: which train it belongs to, the
