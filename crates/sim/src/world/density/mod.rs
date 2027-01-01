@@ -73,6 +73,11 @@ impl Density {
         self.plans.remove(&lot);
     }
 
+    /// Nothing can be built on the lot for now, so nothing waits for it.
+    pub(super) fn forget(&mut self, lot: LotId) {
+        self.plans.remove(&lot);
+    }
+
     pub(super) fn emptied(&mut self, b: BuildingId) {
         self.replacing.remove(&b);
     }

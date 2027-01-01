@@ -302,7 +302,7 @@ impl World {
         self.power_cache.blocked.get(lot as usize) == Some(&true)
     }
 
-    fn blocks_lot(&self, lot: LotId) -> bool {
+    pub(super) fn blocks_lot(&self, lot: LotId) -> bool {
         let ring = self.lots.outline(lot);
         let plant = self
             .power

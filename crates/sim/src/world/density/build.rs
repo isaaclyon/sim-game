@@ -49,6 +49,7 @@ impl World {
 
     /// Land a player zoned for townhouses or apartments before the town chose by itself. What stands stays.
     pub(in crate::world) fn open_up_homes(&mut self) {
+        self.history.open_up_homes();
         let old = [Zone::Townhouse as u8, Zone::ResidentialHigh as u8];
         let cells: Vec<u32> = (0..self.zones.cells.len() as u32)
             .filter(|&c| old.contains(&self.zones.cells[c as usize]))

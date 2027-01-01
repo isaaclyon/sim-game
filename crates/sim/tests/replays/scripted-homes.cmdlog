@@ -16,4 +16,4 @@ grid 6 6
 30000 fill 180 180 residential-low
 33000 undo
 end 40000
-expect hash 2614814b013bae83 population 93 buildings 38 trips 160
+expect hash 89b7a417295162f5 population 93 buildings 38 trips 160

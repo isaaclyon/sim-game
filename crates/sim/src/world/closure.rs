@@ -38,7 +38,8 @@ impl World {
             .is_some_and(|&due| due != u64::MAX)
     }
 
-    /// Starts emptying a home that something denser will replace (ADR 0109).
+    /// Empties a home that something denser will replace (ADR 0109). Its people move at once, before
+    /// newcomers take the homes counted on for them; the house stands until the next step.
     pub(super) fn close_for_denser(&mut self, b: BuildingId) {
         // Buildings put up since the last edit have no slot yet.
         self.closures
@@ -47,6 +48,9 @@ impl World {
         self.schedule_closure_step(b);
         self.list_vacancies(b, false);
         self.count_supply(b);
+        while let Some(household) = self.next_household(b) {
+            self.relocate_household(household);
+        }
     }
 
     fn schedule_closure_step(&mut self, b: BuildingId) {

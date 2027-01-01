@@ -22,8 +22,8 @@ at a time, and nobody can order it.
 - **A place carries a size** by its `lot_pressure`: jobs in reach by road (shops count double), land value, and a bus stop
   close by. Roads, since distance over the ground would put a far river bank next to downtown.
 - **The town decides when.** A home gives way only if the town has been short of homes for a while, its place carries the
-  next size, it has stood for a while, there is water and power, and its people have somewhere in town to go. They get
-  the nearest free home. In a town with none free at all, one house at a time may send its people away, or a full town
+  next size, it has stood for a while, there is water and power, and its people have somewhere in town to go. They move
+  at once, to the nearest free home large enough. In a town without one for each of them, one house at a time may send its people away, or a full town
   could never grow. A few lots change at a time, more in a larger town.
 - **One size at a time**, house, plex, then a row or a walk-up, then apartments. Empty land goes straight to what its
   place carries. About four stretches of street in ten turn to rows; those lots are cut into one per house. A row stays.
@@ -31,7 +31,7 @@ at a time, and nobody can order it.
   of the town's people, and nothing denser counts that part of the demand.
 - **Homes that stood before stay** when land is zoned for houses or for homes of any size. So painting houses protects a street.
 - **Quarters zone `Homes`** where they zoned townhouses or apartments.
-- **Save version 39** adds `Density` after the rest. Version 38 opens: its land for townhouses and apartments becomes
+- **Save version 39** adds `Density` after the rest. Version 38 opens: its land for townhouses and apartments, in its undo steps too, becomes
   `Homes`, and what stands stays. Zones 2 and 11 still work in command logs and generated test towns.
 
 ## Consequences

@@ -217,3 +217,93 @@ fn the_card_says_what_a_home_waits_for() {
     w.density.since.insert(b, u64::MAX);
     assert_eq!(w.home_outlook(b).unwrap().hold, Some(Hold::New));
 }
+
+#[test]
+fn a_lot_under_a_line_keeps_its_house_and_holds_nobody_up() {
+    let mut w = town(3, Zone::Homes);
+    settle(&mut w);
+    assert!(w.apply(Command::BuildLine {
+        ax: 612.0,
+        ay: 650.0,
+        bx: 925.0,
+        by: 650.0,
+    }));
+    let under: Vec<u32> = (w.buildings.active_buildings())
+        .filter(|&b| w.buildings.zone[b as usize].is_home())
+        .filter(|&b| w.blocks_lot(w.buildings.lot[b as usize]))
+        .collect();
+    assert!(under.len() > 3, "{}", under.len());
+    press_on(&mut w, 4_000);
+    assert!(under.iter().all(|&b| w.buildings.active[b as usize]));
+    assert!(denser(&w) > 3, "{}", denser(&w));
+}
+
+#[test]
+fn a_plan_for_land_nothing_can_stand_on_is_given_up() {
+    let mut w = town(3, Zone::Homes);
+    w.apply(Command::BuildLine {
+        ax: 612.0,
+        ay: 650.0,
+        bx: 925.0,
+        by: 650.0,
+    });
+    let lots: Vec<LotId> = w.lots.active_lots().filter(|&l| w.blocks_lot(l)).collect();
+    for &l in &lots {
+        if w.lots.zone(l, &w.zones) == Zone::Homes {
+            w.plan_homes(l, Zone::Plex);
+        }
+    }
+    assert!(!w.density.plans.is_empty());
+    run(&mut w, 1_200);
+    assert!(lots.iter().all(|l| !w.density.plans.contains_key(l)));
+}
+
+#[test]
+fn people_move_at_once_when_there_is_a_home_for_each() {
+    let mut w = town(3, Zone::Homes);
+    settle(&mut w);
+    let houses: Vec<u32> = (w.buildings.active_buildings())
+        .filter(|&b| w.buildings.zone[b as usize].is_home())
+        .filter(|&b| w.next_household(b).is_some())
+        .collect();
+    let (going, other) = (houses[0], houses[1]);
+    let size = |w: &World, b| {
+        let hh = w.next_household(b).unwrap();
+        w.households.members[hh as usize].len()
+    };
+    let n = size(&w, going);
+    let hh = w.next_household(other).unwrap();
+    w.household_leaves_city(hh);
+    w.residents
+        .vacant
+        .retain(|&h| w.homes.building[h as usize] == other);
+    let room =
+        usize::from(w.homes.capacity[w.residents.vacant.iter().next().copied().unwrap() as usize]);
+    assert!(w.homes_for(going, &[room]));
+    assert!(!w.homes_for(going, &[room + 1]), "too large a family");
+    assert!(!w.homes_for(going, &[1, 1]), "one home is not two");
+    assert!(!w.homes_for(other, &[1]), "its own homes do not count");
+    if n <= room {
+        let before = w.households.active.iter().filter(|&&a| a).count();
+        w.close_for_denser(going);
+        let after = w.households.active.iter().filter(|&&a| a).count();
+        assert_eq!((before, w.next_household(going)), (after, None));
+    }
+}
+
+#[test]
+fn redo_after_an_old_save_does_not_bring_back_what_cannot_be_painted() {
+    let mut w = town(3, Zone::ResidentialLow);
+    settle(&mut w);
+    let path = vec![(655.0, 655.0)];
+    assert!(w.apply(Command::ZoneSweep {
+        pick: crate::zone::Pick::Block,
+        zone: Zone::ResidentialHigh,
+        path,
+    }));
+    w.open_up_homes();
+    assert!(w.apply(Command::Undo));
+    assert!(w.apply(Command::Redo));
+    assert!(!w.zones.cells.contains(&(Zone::ResidentialHigh as u8)));
+    assert!((w.buildings.active_buildings()).all(|b| !w.building_closing(b)));
+}

@@ -1,5 +1,7 @@
 //! What a home could become, and what keeps it as it is (ADR 0109). The review and the card ask the same.
 
+use std::cmp::Reverse;
+
 use super::World;
 use crate::building::BuildingId;
 use crate::era::Era;
@@ -127,12 +129,16 @@ impl World {
         if self.power_spare(lot, people.div_ceil(2)).is_none() {
             return hold(Some(Hold::Power));
         }
-        let families = (start..end)
-            .filter(|&h| self.homes.household[h].is_some())
-            .count();
+        if self.blocks_lot(lot) || self.station_blocks(lot) || self.school_blocks(lot) {
+            return hold(Some(Hold::Lot));
+        }
+        let families: Vec<usize> = (start..end)
+            .filter_map(|h| self.homes.household[h])
+            .map(|hh| self.households.members[hh as usize].len())
+            .collect();
         // In a full town nobody could ever go first, so one house at a time may send its people out of town.
-        let stuck = self.density.plans.is_empty() && families <= FEW;
-        if !stuck && self.free_homes(families) < families {
+        let stuck = self.density.plans.is_empty() && families.len() <= FEW;
+        if !stuck && !self.homes_for(b, &families) {
             return hold(Some(Hold::Residents));
         }
         hold(None)
@@ -201,14 +207,20 @@ impl World {
         self.density.shortage.min(now) >= (planned + people) as f32 / 2.0
     }
 
-    /// Homes in town somebody could move to now, counting to `enough`.
-    fn free_homes(&self, enough: usize) -> usize {
-        (self.residents.vacant.iter())
-            .filter(|&&h| {
-                !self.outside.expects(h)
-                    && self.building_fills_vacancies(self.homes.building[h as usize])
-            })
-            .take(enough)
-            .count()
+    /// Whether each of `families`, by size, could move to a home of its own in town, outside `b`.
+    pub(super) fn homes_for(&self, b: BuildingId, families: &[usize]) -> bool {
+        // Largest first on both sides: if any way of sharing them out works, this one does.
+        let mut wanted = families.to_vec();
+        wanted.sort_unstable_by_key(|&n| Reverse(n));
+        let largest = wanted.first().copied().unwrap_or(0);
+        // Rooms past the largest family's size make no difference.
+        let mut rooms = vec![0usize; largest + 1];
+        for &h in &self.residents.vacant {
+            let at = self.homes.building[h as usize];
+            if at != b && !self.outside.expects(h) && self.building_fills_vacancies(at) {
+                rooms[usize::from(self.homes.capacity[h as usize]).min(largest)] += 1;
+            }
+        }
+        (wanted.iter().enumerate()).all(|(k, &n)| rooms[n..].iter().sum::<usize>() > k)
     }
 }

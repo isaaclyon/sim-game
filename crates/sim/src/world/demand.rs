@@ -183,6 +183,7 @@ impl World {
         let (dt, seed) = (self.cfg.dt, self.cfg.seed);
         while let Some((lot, painted)) = self.buildings.next_due(tick) {
             if self.lot_blocked(lot) || self.station_blocks(lot) || self.school_blocks(lot) {
+                self.density.forget(lot);
                 continue;
             }
             // Ruins hold the lot for a day (ADR 0053).
@@ -224,6 +225,7 @@ impl World {
                 self.parking.policy,
                 seed,
             ) else {
+                self.density.forget(lot);
                 continue;
             };
             let demand = power_demand(plan.zone, &plan.ring, plan.height);
