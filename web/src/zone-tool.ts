@@ -2,7 +2,7 @@
 // sim picks the blocks, sides and lots. The build menu owns the buttons.
 import type { Vector3 } from 'three';
 import type { DragTool } from './district-tool';
-import { type ToWorker, type Zone, ZonePick, type ZonePreview } from './protocol';
+import { type ToWorker, Zone, ZonePick, type ZonePreview } from './protocol';
 import { ZonePath } from './zone-path';
 
 interface Drawing {
@@ -47,6 +47,7 @@ export class ZoneTool implements DragTool {
   }
 
   set(zone: Zone | null) {
+    if (zone === Zone.Agriculture) this.pick = ZonePick.Block;
     this.brush = zone;
     this.path = null;
     this.refused = 0;
@@ -103,7 +104,11 @@ export class ZoneTool implements DragTool {
     const { path, brush: zone, dropped } = this;
     this.dropped = false;
     this.path = null;
-    if (path && zone !== null && (this.pick !== ZonePick.Area || path.length > 1)) {
+    if (
+      path &&
+      zone !== null &&
+      (zone === Zone.Agriculture || this.pick !== ZonePick.Area || path.length > 1)
+    ) {
       const gone = this.shown?.gone;
       this.send({ type: 'sweepZone', pick: this.pick, path: path.flat(), zone, gone });
     }
@@ -126,7 +131,11 @@ export class ZoneTool implements DragTool {
   /** A click is about the point pressed, however much the hand shook. */
   private extend(point: Vector3 | null, moved: boolean) {
     if (point && (moved || this.panned))
-      this.path?.extend(point.x, point.z, this.pick === ZonePick.Area);
+      this.path?.extend(
+        point.x,
+        point.z,
+        this.brush !== Zone.Agriculture && this.pick === ZonePick.Area,
+      );
   }
 
   cameraMoved() {

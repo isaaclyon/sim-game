@@ -9,6 +9,7 @@ import { Zone, type ZonePreview } from './protocol.ts';
 /** Bright versions of the zone colours, which must stand out over the plain tints. */
 export const ZONE_BRIGHT: Record<number, THREE.Color> = Object.fromEntries(
   Object.entries({
+    [Zone.Agriculture]: 0xffdf69,
     [Zone.None]: 0xe5484d,
     [Zone.ResidentialLow]: 0x7bd88f,
     [Zone.Townhouse]: 0x58b84a,
@@ -63,7 +64,7 @@ export class ZonePreviewLayer {
   set(preview: ZonePreview | null, zone: Zone) {
     this.group.visible = !!preview && preview.outlines.length > 0;
     if (!preview || !this.group.visible) return;
-    const color = ZONE_BRIGHT[zone] ?? WHITE;
+    const color = preview.farm && preview.farm[0] < 0 ? GONE : (ZONE_BRIGHT[zone] ?? WHITE);
     const [ground, stripes, edges, buildings] = [0, 1, 2, 3].map(() => new Triangles());
     const { changes } = preview;
     for (let i = 0; i < changes.length; i += 5) {

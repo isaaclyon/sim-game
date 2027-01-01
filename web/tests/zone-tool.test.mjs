@@ -185,3 +185,19 @@ test('growth refreshes a held drag, and the release says which demolitions it sh
   settle({ gone });
   assert.doesNotMatch(hint(), /Not zoned/);
 });
+
+test('agriculture previews a preparation and retires whole fields with a click', async () => {
+  const t = await tools();
+  t.pressId('category-zones');
+  t.pressId('agriculture');
+  t.pressId('farm-prepare');
+  t.move(50, 60);
+  const msg = t.messages.at(-1);
+  assert.deepEqual([msg.type, msg.zone, msg.pick], ['previewZones', 20, 1]);
+  t.reply({ ...answer(msg), farm: new Float32Array([1000, 75, 135]) });
+  assert.match(t.elements['build-hint'].textContent, /75% fertile/);
+  t.pressId('farm-retire');
+  t.down(50, 60);
+  t.up(50, 60);
+  assert.equal(swept(t).at(-1).pick, 3);
+});

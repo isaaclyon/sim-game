@@ -642,8 +642,7 @@ The village becomes a town, with councilors as an optional helper for players wh
   roads, cottages, small shops) and town (paved streets, shopfronts, apartments). A new city is
   a village; 1,500 residents unlock the town era, which brings main roads and dense zones.
   Roads follow the city's era; each building keeps the era it was built in.
-- **Era zones.** Farms are a village-era zone: fields and barns around the edge of town that
-  supply early jobs. Offices (clean jobs, no shops) are in
+- **Era zones.** Agriculture is in ([ADR 0114](adrs/0114-agriculture.md)). The Agriculture slider sets how much prepared land a new map tries to place. Where there is a way in, a family already works fields near the first street. The Farmland view shows what can be worked. A player can work, prepare, protect or retire fields. Farm jobs count towards industry and their goods supply shops or go for export. Offices (clean jobs, no shops) are in
   ([ADR 0075](adrs/0075-offices-and-stores.md)), from the town era.
   Townhouses, between houses and apartments, are in ([ADR 0076](adrs/0076-townhouses.md)), from the town era.
   Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.

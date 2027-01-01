@@ -10,7 +10,17 @@ const pick = (
   what: ZonePick,
 ): Option => ({ id, icon, label, tip, key: 'K', action: { kind: 'zonePick', pick: what } });
 
+const FARM_HELP = [
+  'Work fields: click or drag from a road or working field.',
+  'Prepare: click or drag over open land, up to 64 fields.',
+  'Protect: toggle a field’s protection against zoning.',
+  'Retire fields: the last one closes the farm.',
+];
 export const ZONE_PICKS: Option[] = [
+  pick('farm-work', 'work', 'Farm fields', FARM_HELP[0], 0),
+  pick('farm-prepare', 'hill', 'Prepare farmland', FARM_HELP[1], 1),
+  pick('farm-protect', 'tree', 'Protect farmland', FARM_HELP[2], 2),
+  pick('farm-retire', 'close', 'Retire fields', FARM_HELP[3], 3),
   pick('zone-block', 'block', 'Whole blocks', 'Click or drag over blocks.', ZonePick.Block),
   pick(
     'zone-side',
@@ -38,6 +48,7 @@ const HELP: Record<ZonePick, string> = {
 
 /** How to use the zone brushes. */
 export function zoneHelp(zone: Zone, by: ZonePick) {
+  if (zone === Zone.Agriculture) return FARM_HELP[by];
   const does = zone === Zone.None ? 'Unzones' : zone === Zone.HomesMixed ? 'Adds to' : 'Zones';
   return `${does} ${HELP[by]}. K switches, Esc drops a drag.`;
 }
@@ -61,6 +72,18 @@ export function zoneRefusal(demolished: number, full: boolean) {
 /** What a click or release would do beyond colouring the highlighted ground. */
 export function zoneNews(preview: ZonePreview | null, zone: Zone, by: ZonePick) {
   if (!preview) return '';
+  if (preview.farm) {
+    const [cost, quality, seconds] = preview.farm;
+    if (cost === -2) return 'Not enough money to prepare this land.';
+    if (cost < 0)
+      return [
+        'Needs a prepared field near a road or another farm.',
+        'Choose clear, dry land away from roads and fields.',
+        'Pick prepared farmland.',
+        'Pick a working field without protection.',
+      ][by];
+    return `${Math.round(quality)}% fertile${cost ? ` · $${cost} · ${Math.ceil(seconds)}s at 1×` : ''}`;
+  }
   if (by !== ZonePick.Area) {
     if (!preview.outlines.length) return 'Streets must enclose the land first.';
     if (!preview.changes.length)

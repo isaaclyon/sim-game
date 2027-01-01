@@ -89,6 +89,7 @@ export class Renderer {
   );
   private readonly clearance = new Clearance();
   private readonly scenery = new Scenery(this.clearance);
+  readonly farms = this.scenery.farms;
   private readonly bridges = new BridgeLayer(this.clearance);
   private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
@@ -306,8 +307,7 @@ export class Renderer {
   /** Moves the camera, smoothly, to look at sim point (x, y), from no farther than `within` metres. */
   showPoint(x: number, y: number, within = Infinity) {
     if (this.controls.distance > within) void this.controls.dollyTo(within, true);
-    this.look.set(x, liftAt(x, y), y);
-    this.scene.localToWorld(this.look);
+    this.scene.localToWorld(this.look.set(x, liftAt(x, y), y));
     void this.controls.moveTo(this.look.x, this.look.y, this.look.z, true);
   }
 
@@ -488,7 +488,7 @@ export class Renderer {
     );
     this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
     this.detail.update(this.scene, this.camera, this.lighting.shadowLight, innerHeight);
-    this.scenery.update(this.detail);
+    this.scenery.update(this.detail, reducedMotion() ? 0 : now);
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);

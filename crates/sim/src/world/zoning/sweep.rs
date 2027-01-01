@@ -32,7 +32,8 @@ struct Swept {
 impl World {
     /// `Command::ZoneSweep`.
     pub(in crate::world) fn zone_sweep(&mut self, pick: Pick, path: &[Point], zone: Zone) -> bool {
-        let swept = self.swept(pick, path);
+        let mut swept = self.swept(pick, path);
+        swept.cells.retain(|c| !self.protected_field(*c));
         let now = |c: &u32| self.zones.zone(*c);
         let mut to: BTreeMap<Zone, Vec<u32>> = BTreeMap::new();
         for c in &swept.cells {
@@ -176,7 +177,8 @@ impl World {
         if !self.allows_zone(zone) {
             return;
         }
-        let swept = self.swept(pick, path);
+        let mut swept = self.swept(pick, path);
+        swept.cells.retain(|c| !self.protected_field(*c));
         let mut changed = swept.cells;
         changed.retain(|&c| self.zones.zone(c) != self.zones.zone(c).after(zone));
         let mut put = |k: usize, list: Vec<f32>| {

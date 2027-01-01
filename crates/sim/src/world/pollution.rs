@@ -173,6 +173,9 @@ impl World {
 
     /// An industrial building's emission, by its footprint's area.
     fn factory_sources(&self, b: BuildingId, src: &mut Sources) {
+        if self.farms.barn(b) {
+            return;
+        }
         let scale = match self.buildings.zone[b as usize] {
             Zone::IndustrialLow => 1.0,
             Zone::IndustrialHigh => HIGH_DENSITY,

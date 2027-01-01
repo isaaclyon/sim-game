@@ -5,10 +5,17 @@ import { Era, OUTSIDE_ROAD, RoadClass, Snap } from '../src/protocol.ts';
 import { tools } from './main-harness.mjs';
 import { worker } from './worker-harness.mjs';
 
-test('a fresh game city is an empty map with starting funds, and roads are quoted and charged', async () => {
+test('a city without agriculture is an empty map with starting funds, and roads are quoted and charged', async () => {
   const w = await worker(0, 60, undefined, false);
   w.ready();
   await w.init;
+  const fields = () => w.messages.findLast((msg) => msg.type === 'fields').fields;
+  assert.ok(
+    fields().some((v, i) => i % 16 === 0 && v === 3),
+    'a working farm by default',
+  );
+  await w.send({ type: 'newCity', map: 0, seed: 1, agriculture: 0 });
+  assert.equal(fields().length, 0);
   const roads = w.messages.findLast((msg) => msg.type === 'roads');
   const classes = roads.segments.filter((_, i) => i % 5 === 4);
   assert.ok(classes.length > 0);

@@ -91,7 +91,7 @@ export class Past {
   /** Whether the sim knows the farms on the map, so no others may be made up there. */
   owns(x: number, y: number): boolean {
     const [x0, y0, x1, y1] = Array.from(this.edges);
-    return this.lines.length > 0 && x > x0 - 20 && x < x1 + 20 && y > y0 - 20 && y < y1 + 20;
+    return this.edges.length === 4 && x > x0 - 20 && x < x1 + 20 && y > y0 - 20 && y < y1 + 20;
   }
 
   /** Whether an old line runs here, where nothing wild grows. */

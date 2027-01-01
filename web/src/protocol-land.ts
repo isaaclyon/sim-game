@@ -58,6 +58,7 @@ export const TEMPERATE: Climate = { warmth: 50, lushness: 60, forest: 45 };
 
 /** Sliders for dynamic map generation, each 0–100 (ADR 0102). */
 export interface MapSettings {
+  agriculture: number;
   water: number;
   shoreline: number;
   lakes: number;
@@ -86,6 +87,7 @@ export const BEYOND_STRIDE = 5;
  * this kind (or dynamic `settings`), with the land `seed` makes. */
 export type LandCommand = {
   type: 'newCity';
+  agriculture?: number;
   map: MapKind;
   seed: number;
   settings?: MapSettings;
@@ -95,6 +97,7 @@ export type LandCommand = {
  * `settings`. A `rough` answer comes several times sooner and misses the smaller valleys. */
 export interface PreviewMap {
   type: 'previewMap';
+  agriculture?: number;
   map: MapKind;
   seed: number;
   settings?: MapSettings;

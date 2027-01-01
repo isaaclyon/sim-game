@@ -11,6 +11,7 @@ import { FACTORIES } from './factories.ts';
 import { FLATS } from './flats.ts';
 import { HOUSES, VILLAGE_HOUSES } from './houses.ts';
 import {
+  barn,
   classic,
   hasStack,
   type Smokestack,
@@ -58,6 +59,7 @@ const VILLAGE_DESIGNS: Archetype[][] = [
 const DESIGN_SEED = 0x64657369;
 
 function design(b: Building): Archetype {
+  if (b.zone === Zone.IndustrialLow && b.roof === 4) return barn;
   const local = climateDesign(b);
   if (local) return local;
   if (b.zone === Zone.Townhouse) return townhouseDesign(b);

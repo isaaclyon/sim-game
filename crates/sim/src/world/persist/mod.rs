@@ -17,9 +17,9 @@ use crate::land::{Land, SavedLand};
 use crate::past::Past;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older than the six
+/// Bump on any change to what the payload holds or how it is laid out. Older than the seven
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 44;
+pub const SAVE_VERSION: u32 = 45;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
@@ -31,7 +31,7 @@ const BEFORE_MIXED_USE: u32 = 41;
 /// And from before maps had a past (ADR 0113), which those towns go on without.
 const BEFORE_PAST: u32 = 42;
 /// And from before residents asked for things (ADR 0116): without `Requests`.
-const BEFORE_REQUESTS: u32 = 43;
+const BEFORE_REQUESTS: u32 = 44;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -133,6 +133,7 @@ impl World {
                 &self.pace,
                 &self.bustle,
                 &self.land.past,
+                &self.farms,
                 &self.requests,
             ),
         );
@@ -214,6 +215,9 @@ impl World {
         } else {
             Past::default()
         };
+        if version >= 44 {
+            world.farms = part(&mut rest)?;
+        }
         if version > BEFORE_REQUESTS {
             world.requests = part(&mut rest)?;
         }
@@ -248,6 +252,11 @@ impl World {
             .restore_owners(false)
             .map_err(SaveError::Invalid)?;
         world.lots.fit(&world.roads);
+        if version == 43 {
+            world.prepare_old_fields();
+            world.check_fields();
+        }
+        world.restore_farms().map_err(SaveError::Invalid)?;
         world.ensure_power();
         world.ensure_water();
         world.refresh_upkeep();

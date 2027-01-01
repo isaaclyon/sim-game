@@ -198,7 +198,10 @@ impl Outside {
 impl World {
     /// Lays the road from outside a new town starts with, over its land. Homes then fill only
     /// once a road joins them to it.
-    pub fn with_outside_road(mut self) -> Self {
+    pub fn with_outside_road(self) -> Self {
+        self.with_countryside(None)
+    }
+    pub fn with_countryside(mut self, agriculture: Option<u8>) -> Self {
         let Some(road) = lay(&self.land, self.bounds(), self.cfg.seed) else {
             return self;
         };
@@ -215,6 +218,7 @@ impl World {
                 self.cfg.seed,
                 &road.line(),
                 street,
+                agriculture,
             );
         }
         self.outside = Outside {
@@ -229,18 +233,29 @@ impl World {
         self.sync_roadside();
         self.refresh_upkeep();
         self.fill_outside_road();
+        if agriculture.is_some() {
+            self.start_farms();
+        }
         self
     }
 
     /// What a town of `seed` on `land` would start with, before there is one: `[x, y]` along the road from
     /// outside, and the land's past (ADR 0113).
     pub fn start_on(land: &Land, bounds: [f32; 4], seed: u64) -> (Vec<f32>, Past) {
+        Self::start_with_fields(land, bounds, seed, None)
+    }
+    pub fn start_with_fields(
+        land: &Land,
+        bounds: [f32; 4],
+        seed: u64,
+        agriculture: Option<u8>,
+    ) -> (Vec<f32>, Past) {
         let Some(road) = lay(land, bounds, seed) else {
             return Default::default();
         };
         let line = road.line();
         let past = first_street(land, bounds, road.legs.iter().copied())
-            .map(|street| Past::lay(land, bounds, seed, &line, street));
+            .map(|street| Past::lay(land, bounds, seed, &line, street, agriculture));
         let line = line.into_iter().flat_map(|p| [p.0, p.1]).collect();
         (line, past.unwrap_or_default())
     }

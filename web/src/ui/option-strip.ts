@@ -1,5 +1,6 @@
 // The strip a board folds to while its tool is in use: pictures of the item and its near
 // neighbours, its name and price, its options as icons, and the line of words tools write to.
+import { Zone } from '../protocol';
 import type { Selection } from './build-menu';
 import { sameTool, shortcut } from './build-menu';
 import type { Category, Item, Option } from './catalog';
@@ -20,7 +21,10 @@ interface StripActions {
 /** Whether `o` can do anything for what is in use: shapes and snaps only while drawing roads,
  * block sizes only for a grid. */
 function optionShown(o: Option, s: Selection) {
-  if (o.action.kind === 'zonePick') return s.tool?.kind === 'zone';
+  if (o.action.kind === 'zonePick')
+    return (
+      s.tool?.kind === 'zone' && (s.tool.zone === Zone.Agriculture) === o.id.startsWith('farm-')
+    );
   // There is nothing to vary or build until some land is outlined.
   if (o.action.kind === 'quarter') return s.quarterPlanned;
   if (s.tool?.kind !== 'road') return false;
@@ -109,7 +113,10 @@ export class OptionStrip {
     }
     this.current.hidden = this.siblings.hidden = !item;
     for (const [i, b] of this.siblingButtons) press(b, sameTool(i.tool, s.tool));
-    for (const [o, b] of this.options) press(b, optionOn(o, s));
+    for (const [o, b] of this.options) {
+      if (o.action.kind === 'zonePick') b.hidden = !optionShown(o, s);
+      press(b, optionOn(o, s));
+    }
     for (const { el, options } of this.sets) el.hidden = !options.some((o) => optionShown(o, s));
     for (const [id, group] of this.groups) group.hidden = id !== category;
   }

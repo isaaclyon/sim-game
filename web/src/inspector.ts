@@ -19,6 +19,7 @@ import { plantCard } from './ui/plant-words';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
+  farms?: { card(id: number, card: Card): Card };
   /** Camera follows car `agent`; false while it is not drawn. */
   follow(agent: number, seconds: number): boolean;
   /** Zoom toward the followed car instead of the cursor while following. */
@@ -185,7 +186,7 @@ export class Inspector {
     const card =
       building.park !== undefined && this.prices
         ? parkCard(building, this.prices)
-        : buildingCard(building);
+        : (this.view.farms?.card(s.id, buildingCard(building)) ?? buildingCard(building));
     if (building.asked) {
       const [asked, been] = building.asked;
       const came = building.park === undefined ? 'have had a seat' : 'have been';

@@ -219,7 +219,14 @@ export class Toolbox {
     else if (tool?.kind === 'quarter') this.quarters.set(tool.quarter);
     const t = this.power.tool;
     const water = t === 'pump' || t === 'tower';
-    const supply = water ? 'water' : t !== null ? 'power' : null;
+    const supply =
+      this.zoning.zone === Zone.Agriculture
+        ? 'fields'
+        : water
+          ? 'water'
+          : t !== null
+            ? 'power'
+            : null;
     this.views.forTool(this.fire.active ? 'fire' : this.stops.active ? 'buses' : supply);
     this.renderer.renderer.domElement.style.cursor = tool ? 'crosshair' : '';
     this.changed();

@@ -23,7 +23,7 @@ and to act on it, without a list of missions.
   command logs) is the only new command. It is no undo step.
 - **What came of it is counted**: for what was built on request the sim keeps who asked and who of them has been, or has had a seat. The news shows from two to three
   days after, and stays on the building's card.
-- **Save version 44** holds the requests after the land's past. Versions 38 to 43 open with none.
+- **Save version 45** holds the requests after the farms. Versions 38 to 44 open with none.
 
 ## Consequences
 
