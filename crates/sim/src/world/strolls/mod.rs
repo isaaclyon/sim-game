@@ -208,6 +208,7 @@ impl World {
         let onto = self.agents.path[a][index + 1];
         self.agents.path_idx[a] += 1;
         self.agents.lane[a] = onto;
+        self.note_passing(agent, false);
         self.agents.pos[a] = self.junctions.clear_of(&self.roads, onto);
         self.settle_turn(agent);
         false

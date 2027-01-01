@@ -5,6 +5,10 @@
 
 mod access;
 mod build;
+mod bustle;
+#[cfg(test)]
+mod bustle_tests;
+mod corner;
 mod mixed;
 #[cfg(test)]
 mod mixed_tests;
@@ -27,6 +31,8 @@ use crate::check::{Check, ensure, finite};
 use crate::lot::LotId;
 use crate::rng::Rng;
 use crate::zone::Zone;
+pub(super) use bustle::Bustle;
+pub use bustle::Footfall;
 pub use outlook::{Hold, Outlook};
 pub(super) use pace::Pace;
 
@@ -114,7 +120,9 @@ impl Density {
                 (l as usize) < lots
                     && matches!(
                         z,
-                        Zone::Plex
+                        Zone::ResidentialLow
+                            | Zone::CommercialLow
+                            | Zone::Plex
                             | Zone::Townhouse
                             | Zone::WalkUp
                             | Zone::ResidentialHigh
@@ -160,6 +168,7 @@ impl World {
     pub(super) fn hash_density(&self, mix: &mut impl FnMut(u64)) {
         self.density.hash_into(mix);
         self.pace.hash_into(mix);
+        self.bustle.hash_into(mix);
     }
 
     /// People who want a house of their own and have none: the part of the demand for homes that
@@ -173,6 +182,7 @@ impl World {
         if !(self.totals.tick).is_multiple_of(self.secs_to_ticks(STEP_S)) {
             return;
         }
+        self.tick_bustle();
         let open = |&c: &u8| Zone::from_u8(c).is_some_and(Zone::is_open);
         if !self.zones.cells.iter().any(open) {
             if !self.density.access.is_empty() {
@@ -190,6 +200,7 @@ impl World {
         self.tidy_plans();
         self.survey_access();
         self.review_homes();
+        self.review_corners();
         self.review_work();
     }
 

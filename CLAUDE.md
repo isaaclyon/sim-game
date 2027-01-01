@@ -207,6 +207,9 @@ report a small bug than wait for a polished one.
   1 = two to four homes, 2 = townhouses and walk-ups, 3 = apartments; sent like `taxes`. A home's card carries `next`, the zone of what could
   replace it, and `hold`, why not yet (`Hold`, 0 = about to, 11 = builders are busy); shops, offices and industry have them too (ADR 0110); `closing` with `hold` 1 = it makes way. `demand.houses` is the part of
   `residential` only houses answer.
+- Busy places (ADR 0112): `bustle` carries `lots`, `[level, n, x0, y0, …]` per zoned lot, 0 = quiet to 1, in steps of a twentieth; empty while no land is zoned
+  for shops or for any size; sent like `taxes`. A shop's card carries `footfall`: `score`, `onFoot` and `driving` a day, `corner`, `stop`. Whatever moves an agent
+  onto another road calls `World::note_passing`. Small shops may stand on land zoned 13.
 - Lots: `[n, x0, y0, …]` per lot, its outline's point count then its points, sent whole when
   the lots version changes (ADR 0018). Block preview: `[x, y]` per outline sample of the block
   under the cursor, closed; empty = no block. Read-only.
@@ -443,7 +446,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v41.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v42.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

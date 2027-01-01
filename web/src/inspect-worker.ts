@@ -135,6 +135,13 @@ function readGoods(s: Sim, id: number): Building['goods'] {
   return { sells: sells > 0, partner, coming: coming > 0, short: short > 0 };
 }
 
+function readFootfall(s: Sim, id: number): Building['footfall'] {
+  const f = s.building_footfall(id);
+  if (!f.length) return null;
+  const [score, onFoot, driving, corner, stop] = f;
+  return { score, onFoot, driving, corner: corner > 0, stop: stop > 0 };
+}
+
 /** The sim's details of building `id`; null once it is gone. */
 export function readBuilding(s: Sim, id: number): Building | null {
   const v = s.building_info(id);
@@ -148,6 +155,7 @@ export function readBuilding(s: Sim, id: number): Building | null {
     workers: v.workers,
     commuters: v.commuters,
     goods: readGoods(s, id),
+    footfall: readFootfall(s, id),
     closing: v.closing,
     powered: v.powered,
     watered: v.watered,

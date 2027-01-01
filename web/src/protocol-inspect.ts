@@ -165,6 +165,15 @@ export interface Plant {
   ground: Float32Array;
 }
 
+/** Who passes a shop in a day (ADR 0112), and what else makes its place busy: `score`, 0 to 1. */
+export interface Footfall {
+  score: number;
+  onFoot: number;
+  driving: number;
+  corner: boolean;
+  stop: boolean;
+}
+
 /** How a shop is supplied, or where industry's goods go (ADR 0106). */
 export interface Goods {
   sells: boolean;
@@ -189,6 +198,8 @@ export interface Building extends Place {
   commuters: number;
   /** Null for a building without goods. */
   goods: Goods | null;
+  /** Null for anything but a shop. */
+  footfall: Footfall | null;
   closing: boolean;
   /** Starter power or its grid covers it (ADR 0041); if not, its vacancies stay empty. */
   powered: boolean;
@@ -213,7 +224,7 @@ export interface Building extends Place {
   condition: number | null;
   /** `Site` bits behind a home's land value; 0 for anything else. */
   site: number;
-  /** The zone value of what could replace a home (ADR 0109), and why it does not yet: `Hold`,
+  /** The zone value of what could replace a building (ADR 0109, 0110, 0112), and why it does not yet: `Hold`,
    * 0 = about to; null for anything that stays. */
   next: number | null;
   hold: number | null;

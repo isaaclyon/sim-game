@@ -1,7 +1,7 @@
 // The key to each view: its colours in words, one line on how to read it, and which of the
 // town's needs it explains (ADR 0037, 0057, 0058, 0060). Colours come from the palette the map
 // itself uses.
-import { DENSITY, POLLUTION, SCHOOL_VIEW, SERVICES, TAXES, TRAFFIC } from '../palette';
+import { BUSTLE, DENSITY, POLLUTION, SCHOOL_VIEW, SERVICES, TAXES, TRAFFIC } from '../palette';
 import { Need } from '../protocol';
 import type { IconName } from './icons';
 
@@ -19,6 +19,7 @@ export type ViewId =
   | 'schools'
   | 'taxes'
   | 'density'
+  | 'bustle'
   | 'power'
   | 'water'
   | 'fire';
@@ -160,6 +161,19 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     about:
       'What each place zoned for homes of any size could carry. Jobs and shops close by, land value and bus stops push it up. It is built once the town is short of homes.',
     needs: [],
+  },
+  bustle: {
+    label: 'Busy places',
+    title: 'Busy places',
+    icon: 'shop',
+    group: 'People',
+    scale: {
+      colors: ramp(BUSTLE.quiet, BUSTLE.some, BUSTLE.busy),
+      words: ['Quiet', 'Some pass by', 'Busy'],
+    },
+    about:
+      'Where shops want to be. People passing on foot count most, then homes close by, corners, bus stops and cars. It shifts as people change their way through town.',
+    needs: [Need.Shops],
   },
   traffic: {
     label: 'Traffic',

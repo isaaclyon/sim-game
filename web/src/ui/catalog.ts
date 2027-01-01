@@ -258,7 +258,7 @@ export const CATEGORIES: Category[] = [
         'Homes of any size',
         Zone.Homes,
         'Z twice',
-        `Houses first. Near jobs and shops they give way to townhouses and apartments as the town runs short of homes.\n+ Houses far more people where they want to live\n− Families who want a house of their own look elsewhere, and apartments need piped water`,
+        `Houses first. Near jobs and shops they give way to townhouses and apartments as the town runs short of homes, and small shops open on the busiest corners.\n+ Houses far more people where they want to live\n− Families who want a house of their own look elsewhere, and apartments need piped water`,
       ),
       zone(
         'Shops',
@@ -274,7 +274,7 @@ export const CATEGORIES: Category[] = [
         'Shops of any size',
         Zone.Shops,
         'X twice',
-        `Small shops first. In the middle of town they give way to stores as it runs short of shops.\n+ A block of stores has about four times the jobs of small shops\n− Stores need piped water, and prefer staff who finished primary school`,
+        `Small shops first, on the busiest lots. Where many people pass or in the middle of town they give way to stores as it runs short of shops.\n+ A block of stores has about four times the jobs of small shops\n− Stores need piped water, and prefer staff who finished primary school`,
       ),
       zone(
         'Shops',

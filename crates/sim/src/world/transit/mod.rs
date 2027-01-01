@@ -392,6 +392,14 @@ impl Transit {
     }
 
     /// Whether any active bus stop is within `radius` metres of `pt` (ADR 0097).
+    /// Metres from `pt` to the nearest stop.
+    pub(in crate::world) fn nearest_stop(&self, pt: crate::geometry::Point) -> Option<f32> {
+        (0..self.active.len())
+            .filter(|&i| self.active[i] && !self.via[i])
+            .map(|i| (self.x[i] - pt.0).hypot(self.y[i] - pt.1))
+            .min_by(f32::total_cmp)
+    }
+
     pub(in crate::world) fn has_stop_near(&self, pt: crate::geometry::Point, radius: f32) -> bool {
         let r2 = radius * radius;
         (0..self.active.len()).any(|i| {

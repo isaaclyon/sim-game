@@ -20,6 +20,7 @@ export class OverlaySender {
   private schoolsAt = -Infinity;
   private taxes: Float32Array | null = null;
   private density: Float32Array | null = null;
+  private bustle: Float32Array | null = null;
   private taxesAt = -Infinity;
   private pollutionVersion = -1;
   private pollutionAt = -Infinity;
@@ -37,6 +38,7 @@ export class OverlaySender {
     this.services = this.schools = '';
     this.taxes = null;
     this.density = null;
+    this.bustle = null;
     this.taxesAt = -Infinity;
     this.pollutionVersion = -1;
     this.pollutionAt = -Infinity;
@@ -99,9 +101,14 @@ export class OverlaySender {
     this.taxesAt = now;
     this.taxes = this.sendLots('taxes', s.tax_map(), this.taxes);
     this.density = this.sendLots('density', s.density_map(), this.density);
+    this.bustle = this.sendLots('bustle', s.bustle_map(), this.bustle);
   }
 
-  private sendLots(type: 'taxes' | 'density', lots: Float32Array, was: Float32Array | null) {
+  private sendLots(
+    type: 'taxes' | 'density' | 'bustle',
+    lots: Float32Array,
+    was: Float32Array | null,
+  ) {
     if (was && was.length === lots.length && lots.every((v, i) => v === was[i])) return was;
     const copy = lots.slice();
     this.post({ type, lots: copy }, [copy.buffer]);

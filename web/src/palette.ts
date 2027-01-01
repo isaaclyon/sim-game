@@ -128,6 +128,8 @@ export const ZONE_OVERLAY = [
 ];
 /** What homes a place carries (ADR 0109): houses, two to four homes, rows and walk-ups, apartments. */
 export const DENSITY = [0xf1e9c9, 0xf3b35c, 0xd9632f, 0x8c2450];
+/** How busy a place is (ADR 0112). */
+export const BUSTLE = { quiet: 0xe9eddc, some: 0x58b3c4, busy: 0x1d3c8f };
 export const ZONE_OVERLAY_ALPHA = 0.38;
 
 /**

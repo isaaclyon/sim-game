@@ -19,4 +19,4 @@ grid 4 4
 20000 delete 380 60
 20100 undo
 end 30000
-expect hash 9724563798b769cb population 38 buildings 16 trips 62
+expect hash fed275732ac9595f population 38 buildings 17 trips 63

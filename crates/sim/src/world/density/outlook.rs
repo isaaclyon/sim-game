@@ -81,15 +81,23 @@ impl World {
         if self.buildings.active.get(b as usize) != Some(&true) {
             return None;
         }
-        let ready =
-            |o: &Option<Outlook>| o.is_some_and(|o| matches!(o.hold, None | Some(Hold::Under)));
+        if self.density.replacing(b) {
+            let lot = self.buildings.lot[b as usize];
+            let next = self.density.plans.get(&lot)?.0;
+            let hold = Some(Hold::Under);
+            return Some(Outlook { next, hold });
+        }
         let home = self.home_outlook(b);
-        if ready(&home) {
+        if home.is_some_and(|o| o.hold.is_none()) {
             return home;
         }
         // A shop may become a store or get flats above it: whichever comes first.
         let work = self.work_outlook(b);
-        if ready(&work) { work } else { home.or(work) }
+        if work.is_some_and(|o| o.hold.is_none()) {
+            work
+        } else {
+            home.or(work)
+        }
     }
 
     /// What home `b` could become and what it waits for; `None` for anything else and for homes as
@@ -148,10 +156,6 @@ impl World {
         if self.density.since.contains_key(&b) {
             return hold(Some(Hold::New));
         }
-        let (start, end) = (
-            self.homes.building.partition_point(|&home| home < b),
-            self.homes.building.partition_point(|&home| home <= b),
-        );
         let room = self.home_room(b);
         let Some((people, water)) = self.would_house(lot, next).filter(|p| p.0 > room) else {
             return hold(Some(Hold::Lot));
@@ -173,16 +177,23 @@ impl World {
         if self.nothing_may_stand(lot) {
             return hold(Some(Hold::Lot));
         }
-        let families: Vec<usize> = (start..end)
-            .filter_map(|h| self.homes.household[h])
-            .map(|hh| self.households.members[hh as usize].len())
-            .collect();
+        let families = self.families_in(b);
         // In a full town nobody could ever go first, so one house at a time may send its people out of town.
         let stuck = !self.density.plans.values().any(|p| p.0.is_home()) && families.len() <= FEW;
         if !stuck && !self.homes_for(b, &families) {
             return hold(Some(Hold::Residents));
         }
         hold(None)
+    }
+
+    /// The size of each household in home `b`.
+    pub(super) fn families_in(&self, b: BuildingId) -> Vec<usize> {
+        let start = self.homes.building.partition_point(|&home| home < b);
+        let end = self.homes.building.partition_point(|&home| home <= b);
+        (start..end)
+            .filter_map(|h| self.homes.household[h])
+            .map(|hh| self.households.members[hh as usize].len())
+            .collect()
     }
 
     /// People home `b` has room for.
@@ -232,16 +243,11 @@ impl World {
 
     /// Whether this stretch of street turns into townhouses rather than walk-ups.
     pub(super) fn makes_row(&self, lot: LotId) -> bool {
-        self.lots.frontage[lot as usize] >= ROW_FRONTAGE
-            && self.stretch_luck(lot, 0x726f_7773) < ROWS_IN_TEN
-    }
-
-    /// 0 to 9, the same for all lots along a stretch of street, so they choose together.
-    pub(super) fn stretch_luck(&self, lot: LotId, what: u64) -> u32 {
-        let road = self.lots.road[lot as usize];
+        let l = lot as usize;
+        let road = self.lots.road[l];
         let run = self.roads.road_offset(road, self.lots.front(lot)) / RUN;
-        let salt = self.cfg.seed ^ (u64::from(road) << 32) ^ run as u64 ^ what;
-        Rng::new(salt).below(10)
+        let salt = self.cfg.seed ^ (u64::from(road) << 32) ^ run as u64 ^ 0x726f_7773;
+        self.lots.frontage[l] >= ROW_FRONTAGE && Rng::new(salt).below(10) < ROWS_IN_TEN
     }
 
     /// People `zone` on `lot` has room for and the piped water it needs; `None` if it does not fit.

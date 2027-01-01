@@ -26,7 +26,7 @@ const INDUSTRIAL_BASE: i32 = 15;
 /// Shares of residents wanted as commercial and industrial jobs, in percent. They add up to
 /// 100, so a balanced town keeps every demand positive and keeps growing. Office jobs come half
 /// out of each, so the sum stays the same (ADR 0075).
-const COMMERCIAL_SHARE: i32 = 40;
+pub(super) const COMMERCIAL_SHARE: i32 = 40;
 const INDUSTRIAL_SHARE: i32 = 60;
 /// Office jobs a town wants per hundred adults who finished high school (ADR 0075).
 const OFFICE_SHARE: i32 = 75;

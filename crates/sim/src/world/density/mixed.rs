@@ -10,9 +10,6 @@ use crate::lot::LotId;
 use crate::rng::Rng;
 use crate::zone::Zone;
 
-/// Share of stretches of street zoned for homes where shops come in, in ten: shops seek each other out.
-const SHOPS_IN_TEN: u32 = 4;
-
 /// Floors of flats in a mixed building `height` tall.
 fn flats(height: f32) -> u32 {
     ((height - 4.0) / 3.0).round().max(0.0) as u32
@@ -65,14 +62,13 @@ impl World {
             .is_some_and(|(people, water)| self.short_of(people) && self.water_for(lot, water))
     }
 
-    /// Whether homes of density `from` on `lot` would make way for shops with flats above, rather
-    /// than for more homes alone.
+    /// Whether homes of density `from` on `lot` would make way for shops with flats above, rather than for
+    /// more homes alone: where enough people pass (ADR 0112).
     pub(super) fn house_to_shop(&self, lot: LotId, painted: Zone, from: usize) -> bool {
         painted == Zone::HomesMixed
             && self.era >= Era::Town
-            && self.lots.frontage[lot as usize] >= NARROW
             && carried(self.lot_pressure(lot)) > from.max(1)
-            && self.stretch_luck(lot, 0x7368_6f70) < SHOPS_IN_TEN
+            && self.draws_shop(lot).is_some()
             && self
                 .would_employ(lot, Zone::Mixed)
                 .is_some_and(|(jobs, ..)| self.short_of_work(Zone::CommercialLow, jobs))
@@ -82,7 +78,7 @@ impl World {
     pub(super) fn may_get_flats(&self, b: BuildingId, painted: Zone) -> bool {
         let i = b as usize;
         match self.buildings.zone[i] {
-            Zone::CommercialLow => painted == Zone::ShopsMixed,
+            Zone::CommercialLow => painted.allows_mixed(),
             Zone::Mixed => painted.allows_mixed() && flats(self.buildings.height[i]) < 4,
             _ => false,
         }

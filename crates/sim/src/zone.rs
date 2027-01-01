@@ -96,6 +96,8 @@ impl Zone {
             || (is(Zone::ResidentialLow) || is(Zone::Homes))
                 && built.is_home()
                 && built != Zone::Mixed
+            // A corner shop among homes (ADR 0112).
+            || is(Zone::Homes) && built == Zone::CommercialLow
             || is(Zone::Shops) && matches!(built, Zone::CommercialLow | Zone::CommercialHigh)
             || is(Zone::Industry) && matches!(built, Zone::IndustrialLow | Zone::IndustrialHigh)
     }

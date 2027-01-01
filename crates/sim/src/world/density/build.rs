@@ -21,6 +21,12 @@ impl World {
             }
             self.density.plans.remove(&lot);
         }
+        if self.would_mix(lot, painted) {
+            return Some(Zone::Mixed);
+        }
+        if self.shop_to_build(lot) {
+            return Some(Zone::CommercialLow);
+        }
         let demand = self.demand().residential > self.land_threshold(lot, Zone::ResidentialLow);
         if !demand && !self.cfg.ignore_demand {
             return None;
@@ -28,9 +34,6 @@ impl World {
         let town = self.era >= Era::Town;
         if self.lots.frontage[lot as usize] < NARROW && town {
             return Some(Zone::Townhouse);
-        }
-        if self.would_mix(lot, painted) {
-            return Some(Zone::Mixed);
         }
         // Builders busy elsewhere still have time for a house.
         let most = if self.builders_free(Zone::Homes) {

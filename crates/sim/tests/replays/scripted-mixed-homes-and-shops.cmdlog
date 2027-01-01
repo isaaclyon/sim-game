@@ -16,4 +16,4 @@ grid 6 6
 6000 zone block shops 60 180
 6100 undo
 end 12000
-expect hash 71394d4dd34fce2d population 137 buildings 58 trips 80
+expect hash 0b240ca7077c8187 population 139 buildings 58 trips 85

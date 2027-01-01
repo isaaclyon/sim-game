@@ -449,6 +449,7 @@ impl World {
             before = way.entry;
             self.agents.path_idx[a] = next as u32;
             self.agents.lane[a] = self.agents.path[a][next];
+            self.note_passing(agent, false);
             self.settle_turn(agent);
         }
         self.agents.pos[a] = pos;
