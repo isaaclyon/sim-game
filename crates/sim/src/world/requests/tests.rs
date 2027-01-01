@@ -116,12 +116,8 @@ fn a_wish_turned_down_is_not_repeated_but_a_shortage_is() {
         );
     }
     let schools = |w: &World| {
-        (w.requests
-            .open
-            .iter()
-            .filter(|r| r.ask == Ask::PrimarySchool)
-            .cloned())
-        .next()
+        let mut open = w.requests.open.iter();
+        open.find(|r| r.ask == Ask::PrimarySchool).cloned()
     };
     let short = schools(&w).expect("children without a seat");
     assert!(short.count >= MIN_CHILDREN && short.helped <= short.count);
@@ -182,6 +178,7 @@ fn requests_are_saved_and_asking_about_them_changes_nothing() {
 /// `cargo test -p sim --release --lib requests -- --ignored --nocapture`
 #[test]
 #[ignore = "prints how long a look takes"]
+#[allow(clippy::print_stdout)]
 fn how_long_a_look_takes() {
     let mut w = town(18, 2);
     let n = w.stats().population;

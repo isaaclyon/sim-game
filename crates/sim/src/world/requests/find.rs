@@ -232,7 +232,7 @@ impl World {
     }
 
     fn takes(&self, at: Footprint, b: BuildingId) -> bool {
-        let [x0, y0, x1, y1] = <[f32; 4]>::from(at.bounds());
+        let [x0, y0, x1, y1] = at.bounds();
         let ring = self.buildings.footprint(b);
         // Most are off to one side, which is quick to see.
         ring.iter().any(|p| p.0 >= x0)
