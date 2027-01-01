@@ -55,6 +55,8 @@ export class Farmland {
     vertexColors: true,
     side: THREE.DoubleSide,
   });
+  /** Snow lies on fields, not on what moves over them. */
+  private readonly movers = this.mat.clone();
   private readonly paint = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
@@ -74,7 +76,8 @@ export class Farmland {
     this.clearTrees = clearTrees;
     this.hint.visible = false;
     this.hint.renderOrder = 9;
-    this.machinery.userData = LEVEL;
+    this.rows.userData.season = 'ground';
+    this.machinery.userData = { ...LEVEL, season: 'bare' };
     this.group.add(this.rows, this.hint, this.machinery);
   }
   show(on: boolean) {
@@ -84,7 +87,7 @@ export class Farmland {
     for (const move of this.moves) move(now);
   }
   private moving(f: ReturnType<typeof frame>, animal: boolean, k: number) {
-    const mesh = new THREE.Mesh(animal ? this.cattle : this.tractor, this.mat);
+    const mesh = new THREE.Mesh(animal ? this.cattle : this.tractor, this.movers);
     this.machinery.add(mesh);
     this.moves.push((now) => {
       const t = now / (animal ? 60 : 35) + k * 0.37;

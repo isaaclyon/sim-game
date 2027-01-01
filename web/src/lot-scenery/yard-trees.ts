@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { type Building, houseDoorAt, seeded } from '../building-kit/kit.ts';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import { area, type Edge, edge, inside, type Pt } from '../building-kit/polygon.ts';
+import { TREES } from '../palette.ts';
 import { Zone } from '../protocol.ts';
 import { cactusGardens, gardenCactus } from '../scenery/cactus.ts';
 import type { Clearance } from '../scenery/clearance.ts';
@@ -11,7 +12,7 @@ import { rectangle } from './placement.ts';
 
 const SEED = 0x7ee5;
 const bark = new THREE.Color(0x8a6f50);
-const leaves = [0x6b9054, 0x7e9b5e, 0x527c51, 0x74a05a].map((c) => new THREE.Color(c));
+const leaves = TREES.garden.map((c) => new THREE.Color(c));
 /** Widest crown, and how far a trunk keeps from walls, fences and paths so that it fits. */
 const CROWN = 2;
 const ROOM = CROWN + 0.2;

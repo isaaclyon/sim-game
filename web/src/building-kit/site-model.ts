@@ -7,6 +7,7 @@ import type { MeshBuilder, V3 } from './mesh.ts';
 import type { Region } from './parts.ts';
 import { along, type Box, edge, obb, type Pt } from './polygon.ts';
 import { scaffold } from './scaffold.ts';
+import { openCorner, openSpans, type Span } from './site-room.ts';
 import { footing, standOnLand } from './stand.ts';
 import type { Style } from './style.ts';
 
@@ -33,6 +34,8 @@ type Frame = 'timber' | 'concrete' | 'steel';
 
 export interface SitePlan {
   ring: Pt[];
+  /** The stretches of each edge with room in front of them. */
+  open: Span[][];
   box: Box;
   height: number;
   front: number;
@@ -80,6 +83,7 @@ export function planSite(record: Float32Array, style?: Style, region?: Region): 
   const steel = zone === Zone.IndustrialLow || zone === Zone.IndustrialHigh;
   return {
     ring,
+    open: openSpans(ring, []),
     box: obb(ring),
     height,
     front,
@@ -97,45 +101,54 @@ export function planSite(record: Float32Array, style?: Style, region?: Region): 
 export function craneSpot(plan: SitePlan): Pt | null {
   if (plan.height < TALL) return null;
   const front = edge(plan.ring, plan.front).n;
-  let best = 0;
+  let best = -1;
   let least = Infinity;
   plan.ring.forEach((_, i) => {
     const e = edge(plan.ring, i);
     const towards = e.n[0] * front[0] + e.n[1] * front[1] - e.L / 200;
-    if (e.L > 5 && towards < least) [best, least] = [i, towards];
+    const free = plan.open[i].some(([from, to]) => from < e.L / 2 - 1.5 && to > e.L / 2 + 1.5);
+    if (free && e.L > 5 && towards < least) [best, least] = [i, towards];
   });
+  if (best < 0) return null;
   const e = edge(plan.ring, best);
   return along(e, e.L / 2, 2.6);
 }
 
 const turn = (u: Pt) => Math.atan2(-u[1], u[0]);
 
-function ground(mb: MeshBuilder, { ring, base, low, height, front }: SitePlan, p: number) {
+function ground(mb: MeshBuilder, plan: SitePlan, p: number) {
+  const { ring, open, base, low, height, front } = plan;
   const y = base + 0.07;
   mb.prism(ring, low - 0.4, y, DIRT, true);
   for (let i = 0; i < ring.length; i++) {
     const e = edge(ring, i);
-    const yard = [along(e, -YARD, 0), along(e, -YARD, YARD), along(e, e.L + YARD, YARD)];
-    mb.prism([...yard.reverse(), along(e, e.L + YARD, 0)].reverse(), low - 0.4, y, DIRT, true);
-    if (p > 0.93) continue;
     const rot = turn(e.u);
-    // The way in is left open.
-    const gate = i === front ? Math.min(4, e.L / 2) : 0;
-    const parts: [number, number][] = gate
-      ? [
-          [-YARD, e.L / 2 - gate / 2],
-          [e.L / 2 + gate / 2, e.L + YARD],
-        ]
-      : [[-YARD, e.L + YARD]];
-    for (const [from, to] of parts) {
-      if (height >= TALL) {
-        mb.box(along(e, (from + to) / 2, YARD), y, to - from, 1.9, 0.08, rot, HOARDING);
-        continue;
+    for (const [start, end] of open[i]) {
+      const before = start === 0 && openCorner(ring, open, (i + ring.length - 1) % ring.length);
+      const f = start - (before ? YARD : 0);
+      const t = end + (end === e.L && openCorner(ring, open, i) ? YARD : 0);
+      const yard = [along(e, t), along(e, f), along(e, f, YARD), along(e, t, YARD)];
+      mb.prism(yard, low - 0.4, y, DIRT, true);
+      if (p > 0.93) continue;
+      // The way in is left open.
+      const gate = i === front ? Math.min(4, (end - start) / 2) / 2 : 0;
+      const mid = (start + end) / 2;
+      const parts: Span[] = gate
+        ? [
+            [f, mid - gate],
+            [mid + gate, t],
+          ]
+        : [[f, t]];
+      for (const [from, to] of parts) {
+        if (height >= TALL) {
+          mb.box(along(e, (from + to) / 2, YARD), y, to - from, 1.9, 0.08, rot, HOARDING);
+          continue;
+        }
+        const posts = Math.max(1, Math.round((to - from) / 2.5));
+        for (let k = 0; k <= posts; k++)
+          mb.box(along(e, from + ((to - from) * k) / posts, YARD), y, 0.1, 1.1, 0.1, rot, DARK);
+        mb.box(along(e, (from + to) / 2, YARD), y + 0.45, to - from, 0.5, 0.04, rot, FENCE);
       }
-      const posts = Math.max(1, Math.round((to - from) / 2.5));
-      for (let k = 0; k <= posts; k++)
-        mb.box(along(e, from + ((to - from) * k) / posts, YARD), y, 0.1, 1.1, 0.1, rot, DARK);
-      mb.box(along(e, (from + to) / 2, YARD), y + 0.45, to - from, 0.5, 0.04, rot, FENCE);
     }
   }
 }
@@ -259,15 +272,25 @@ function below(face: V3[], limit: number): V3[] {
   return out;
 }
 
-/** Draws the site `p` of the way from 0 to 1. */
-export function drawSite(mb: MeshBuilder, plan: SitePlan, p: number) {
-  const { ring, base, low, levels, height, frame } = plan;
-  ground(mb, plan, p);
-  if (p < 0.12) return digging(mb, plan, p);
-  mb.prism(ring, low - 0.4, base + 0.25, CONCRETE, true);
+/** How far each part of the work is when the whole is `p` of the way: storeys framed, of them with a floor
+ * over them, the share of the walls, and metres of scaffolding. */
+export function stageOf({ levels, height, frame }: SitePlan, p: number) {
   const storeys = levels.length - 1;
   const framed = span(p, 0.14, 0.58) * storeys;
   const clad = span(p, 0.4, 0.8);
+  // Scaffolding goes up ahead of the walls and comes down from the top.
+  const rising = clad > 0 ? Math.min(clad * height + 2, height) : 0;
+  const lifts = p < 0.88 ? rising : height * span(p, 1, 0.88);
+  return { storeys, framed, decks: frame === 'steel' ? 0 : Math.floor(framed + 0.4), clad, lifts };
+}
+
+/** Draws the site `p` of the way from 0 to 1. */
+export function drawSite(mb: MeshBuilder, plan: SitePlan, p: number) {
+  const { ring, base, low, height, frame } = plan;
+  ground(mb, plan, p);
+  if (p < 0.12) return digging(mb, plan, p);
+  mb.prism(ring, low - 0.4, base + 0.25, CONCRETE, true);
+  const { storeys, framed, clad, lifts } = stageOf(plan, p);
   const open = clad < 1;
   if (open) {
     for (let k = 0; k < Math.ceil(framed); k++) storey(mb, plan, k, framed - k > 0.6);
@@ -278,8 +301,5 @@ export function drawSite(mb: MeshBuilder, plan: SitePlan, p: number) {
     }
   }
   if (clad > 0) walls(mb, plan, open ? clad * height : Infinity, span(p, 0.78, 0.94));
-  // It goes up ahead of the walls and comes down from the top.
-  const lifts =
-    p < 0.88 ? Math.min(clad * height + 2, height) * Number(clad > 0) : height * span(p, 1, 0.88);
-  if (lifts >= 2) scaffold(mb, ring, base, lifts);
+  if (lifts >= 2) scaffold(mb, ring, plan.open, base, lifts);
 }

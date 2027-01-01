@@ -58,6 +58,10 @@ const clamp01 = (v: number) => Math.min(Math.max(v, 0), 1);
 const saturate = (sum: number, full: number) => 1 - Math.exp(-sum / full);
 
 /** Birds sing from dawn to dusk: silent at night, fading in 05:00–06:30 and out 19:00–21:00. */
+/** Whether builders are at work, from six to eight in the evening. */
+export const builderHours = (secondOfDay: number) =>
+  secondOfDay >= 6 * 3600 && secondOfDay < 20 * 3600;
+
 export function daylight(secondOfDay: number): number {
   const h = secondOfDay / 3600;
   return clamp01(Math.min((h - 5) / 1.5, (21 - h) / 2));

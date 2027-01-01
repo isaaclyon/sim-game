@@ -59,8 +59,8 @@ test('Tab goes round inside the menu', async () => {
   t.key('Tab', { target: t.document.body });
   assert.equal(focused(), 'menu-tab-town', 'in from the page');
   t.key('Tab', { target: t.elements['menu-tab-town'], shiftKey: true });
-  assert.equal(focused(), 'daylight-setting');
-  t.key('Tab', { target: t.elements['daylight-setting'] });
+  assert.equal(focused(), 'weather-sound');
+  t.key('Tab', { target: t.elements['weather-sound'] });
   assert.equal(focused(), 'menu-tab-town');
 });
 
@@ -85,7 +85,7 @@ test('a new town asks before it replaces one that people live in', async () => {
   t.frame();
   t.pressId('menu-button');
   t.frame();
-  assert.match(t.elements['menu-town-facts'].textContent, /^1,234 people\. Day 2, 08:05$/);
+  assert.match(t.elements['menu-town-facts'].textContent, /^1,234 people\. Spring, day 2, 08:05$/);
   t.pressId('menu-tab-new');
   const starts = () => t.messages.filter((m) => m.type === 'newCity').length;
   t.pressId('new-town-start');

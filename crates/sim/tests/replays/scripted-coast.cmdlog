@@ -13,4 +13,4 @@ coast 60 60
 600 park 4390 3570 beach
 700 undo
 end 24000
-expect hash 56867fb17066cc62 population 70 buildings 40 trips 95
+expect hash cf9b62a44d0470ed population 70 buildings 40 trips 95

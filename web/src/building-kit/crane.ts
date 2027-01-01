@@ -132,7 +132,13 @@ export class CraneLayer {
 
   set(cranes: Crane[]) {
     const same =
-      cranes.length === this.cranes.length && cranes.every((c, i) => c.id === this.cranes[i].id);
+      cranes.length === this.cranes.length &&
+      cranes.every(
+        (c, i) =>
+          c.id === this.cranes[i].id &&
+          c.at[0] === this.cranes[i].at[0] &&
+          c.at[1] === this.cranes[i].at[1],
+      );
     if (same) return;
     this.cranes = cranes;
     this.still = false;

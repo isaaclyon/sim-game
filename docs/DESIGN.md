@@ -72,6 +72,13 @@ with its name and one line, a setting a switch, and a key its cap. Whatever cann
 on a sign of our own (`ask.ts`), never the browser's: red is on the answer that loses something, and Enter and
 Esc keep what is there.
 
+## Seasons and weather
+
+The year shows on things, never on signs: only the clock names the season. Colours stay flat, as snow, turned leaves and wet
+asphalt are new paint on the same shapes. Snow keeps off walls, and roads stay mostly clear, so that lanes, zones
+and previews can be read in any season; overlays and signs take no weather at all. Fog stays below the roofs and thins for
+whoever looks down on it. With reduced motion nothing falls or drifts, but streets are still wet and roofs white.
+
 ## Saying things
 
 - A sign states what is wrong and where, in the sim's numbers. It never promises a result.

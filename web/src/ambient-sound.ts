@@ -1,6 +1,7 @@
 // Short, local recordings. Only successful edits get a cue from the worker.
 import { type AmbientMix, ambientMix, buildingCentres, type Listener } from './ambience';
 import type { FromWorker } from './protocol';
+import { Weather } from './seasons/weather.ts';
 import {
   buildGraph,
   type Clip,
@@ -10,7 +11,6 @@ import {
   sample,
 } from './sound-player';
 import { Volume } from './sound-volume';
-import { WeatherSound } from './sound-weather';
 import { type EventSound, type Place, places, Soundscape } from './soundscape';
 import { Soundtrack } from './soundtrack';
 
@@ -54,7 +54,7 @@ interface Button {
 export class AmbientSound {
   private readonly music = new Soundtrack();
   private readonly volume = new Volume();
-  private readonly weather = new WeatherSound();
+  private readonly weather: Weather;
   private at?: Listener;
   private traffic?: Origin;
   private lastLength = 0;
@@ -73,8 +73,9 @@ export class AmbientSound {
 
   private readonly button: Button;
 
-  constructor(button: Button) {
+  constructor(button: Button, weather = new Weather()) {
     this.button = button;
+    this.weather = weather;
     this.on = localStorage.getItem(STORAGE_KEY) !== 'off';
     button.onclick = () => this.toggle();
     this.drawButton();
@@ -136,7 +137,7 @@ export class AmbientSound {
 
   receive(msg: FromWorker) {
     if (msg.type === 'frame') {
-      this.weather.time(msg.stats.day, msg.stats.secondOfDay);
+      this.weather.time(msg.stats);
       this.music.hear(
         msg.stats,
         this.on &&
@@ -177,9 +178,13 @@ export class AmbientSound {
   }
 
   /** The buildings snapshot (see `buildings` in protocol.ts), whenever it changes. */
-  setBuildings(data: Float32Array, ids: Uint32Array = new Uint32Array()) {
+  setBuildings(
+    data: Float32Array,
+    ids: Uint32Array = new Uint32Array(),
+    sites: Float64Array = new Float64Array(),
+  ) {
     this.buildings = buildingCentres(data);
-    this.landscape.buildings(data, ids, this.buildings, this.graph?.ctx.state === 'running');
+    this.landscape.buildings(data, ids, this.buildings, sites);
   }
 
   /** Called every frame with the agent snapshot, the sim clock and where the camera looks. */
@@ -197,7 +202,7 @@ export class AmbientSound {
       this.mixedAt = seconds;
       this.music.update(g, this.volume.musicEnabled);
       this.mix = ambientMix(agents, this.buildings, at, secondOfDay);
-      const sky = this.weather.mix();
+      const sky = this.weather.now();
       const {
         origins,
         levels: volumes,

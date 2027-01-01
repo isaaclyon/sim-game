@@ -169,3 +169,12 @@ fn a_new_farm_works_its_field_once_the_barn_stands() {
     }
     assert_eq!(w.fields()[0], 3.);
 }
+
+#[test]
+fn crops_follow_the_year() {
+    let year = |crop| [0.0, 0.3, 1.0, 1.7, 2.3, 2.9, 3.5].map(|y| crop_stage(crop, y));
+    assert_eq!(year(0), [1, 2, 2, 3, 4, 0, 1]);
+    assert_eq!(year(1), [0, 1, 2, 3, 4, 0, 0]);
+    // A field that is late at new year is still in the old one.
+    assert_eq!(crop_stage(1, -0.36), crop_stage(1, 3.64));
+}

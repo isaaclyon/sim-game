@@ -2,8 +2,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
+import { crew, round } from '../src/building-kit/builders.ts';
 import { MeshBuilder } from '../src/building-kit/mesh.ts';
 import { craneSpot, drawSite, planSite } from '../src/building-kit/site-model.ts';
+import { openSpans } from '../src/building-kit/site-room.ts';
 import { SiteLayer } from '../src/building-kit/sites.ts';
 
 const block = (zone, height, x, size = 12) =>
@@ -62,7 +64,7 @@ test('sites are left out of the finished buildings until they open', () => {
   assert.deepEqual([...rest.data], [...both[0]]);
   assert.equal(rest.stalls.length, 1);
   assert.deepEqual([...sites.finished(new Int8Array([1, -1]))], [1]);
-  sites.setTick(50);
+  sites.setTime({ tick: 50, secondOfDay: 43200 });
   sites.animate(0);
   assert.equal(sites.hit(down(46)).id, 7);
   assert.equal(sites.hit(down(6)), null);
@@ -80,9 +82,53 @@ test('a site that is demolished does not open, and another city takes nothing ov
   sites.split(snapshot([], [], []), true);
   sites.split(snapshot([block(1, 6, 0)], [7], [[7, 0, 100]]), true);
   sites.split(snapshot([block(2, 30, 90)], [7], [[7, 0, 100]]), false);
-  sites.setTick(50);
+  sites.setTime({ tick: 50, secondOfDay: 43200 });
   sites.animate(0);
   assert.equal(sites.hit(down(6)), null);
   assert.equal(sites.hit(down(96)).id, 7);
   assert.deepEqual(opened, []);
+});
+
+test('there is no scaffolding or fence where a neighbour stands', () => {
+  const ring = [
+    [0, 0],
+    [12, 0],
+    [12, 10],
+    [0, 10],
+  ];
+  const next = ring.map(([x, y]) => [x + 12, y]);
+  const half = ring.map(([x, y]) => [x - 12.5, y / 2]);
+  const open = openSpans(ring, [next, half]);
+  assert.deepEqual([open[0], open[1], open[2]], [[[0, 12]], [], [[0, 12]]]);
+  assert.equal(open[3].length, 1, 'beside the shorter neighbour, only past it');
+  assert.ok(open[3][0][0] === 0 && open[3][0][1] > 4 && open[3][0][1] < 6);
+
+  const top = (sites) => {
+    const mb = new MeshBuilder({ compact: true });
+    const plan = planSite(block(11, 9, 0));
+    if (sites) plan.open = [[], [], [], []];
+    drawSite(mb, plan, 0.7);
+    return mb.indexCount;
+  };
+  assert.ok(top(true) < top(false));
+});
+
+test('people work where there is something to stand on, and walk back and forth', () => {
+  for (const [zone, height] of [
+    [1, 6],
+    [2, 24],
+    [5, 9],
+  ]) {
+    const plan = planSite(block(zone, height, 0, 18));
+    for (let p = 0; p < 1; p += 0.05)
+      for (const { a, b, y } of crew(plan, 7, p)) {
+        assert.ok([...a, ...b, y].every(Number.isFinite));
+        assert.ok(y >= 0 && y <= height + 0.3, `${y} at ${p}`);
+      }
+    assert.ok(crew(plan, 7, 0.3).length > 1);
+  }
+  assert.deepEqual(round(11, 5).back, false);
+  assert.equal(round(11, 12).at, 11);
+  assert.equal(round(11, 12).walks, false);
+  assert.ok(round(11, 20).back && round(11, 20).at < 11);
 });

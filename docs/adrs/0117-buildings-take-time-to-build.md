@@ -21,7 +21,7 @@ how fast a town answers a shortage would not change.
 - **Small ones take two clock hours, middling ones ten and large ones a day**, each give or take a fifth. Houses, two to four homes, corner
   shops and workshops are small; townhouses, walk-ups, stores and low offices middling; the rest large. In a village that still waits for
   its first people small ones take about 18 minutes, a minute of play, so that a new town does not open on a wait.
-- **No builders or deliveries are simulated.** The digger, scaffolding and crane are display only. Only the ticks cross to the page, which draws
+- **No builders or deliveries are simulated.** The digger, scaffolding, crane, the people at work from 6:00 to 20:00 and their hammering are display only. Only the ticks cross to the page, which draws
   each stage from them, so a saved or paused town shows the same one.
 - **Tests and generated streets stay instant** unless they ask for it (`with_construction`). The game, and command logs with the
   outside road, always have it.

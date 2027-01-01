@@ -187,7 +187,7 @@ test('distant streetlights retain a lens and a smaller night pool at every place
   const layer = new StreetlightLayer(new THREE.MeshLambertMaterial());
   const view = { level: () => 'far', canRefine: () => true };
   layer.set(new Float32Array([0, 0, 300, 0, 0]));
-  const [posts, pools, markers, glow] = layer.group.children;
+  const [posts, pools, , markers, glow] = layer.group.children;
   const count = posts.count;
   assert.ok(count > 0);
   layer.update(1, view);

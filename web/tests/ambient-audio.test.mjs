@@ -110,14 +110,16 @@ async function audio(firstGesture) {
     addEventListener: (name, fn) => events.set(name, fn),
   });
   const modules = new Map();
-  async function source(name) {
-    if (modules.has(name)) return modules.get(name);
-    const module = new SourceTextModule(
-      stripTypeScriptTypes(readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8')),
-      { context },
-    );
-    modules.set(name, module);
-    await module.link((specifier) => source(specifier.replace(/^\.\//, '').replace(/\.ts$/, '')));
+  const root = new URL('../src/', import.meta.url);
+  async function source(name, from = root) {
+    const url = new URL(`${name.replace(/\.ts$/, '')}.ts`, from).href;
+    if (modules.has(url)) return modules.get(url);
+    const module = new SourceTextModule(stripTypeScriptTypes(readFileSync(new URL(url), 'utf8')), {
+      context,
+      identifier: url,
+    });
+    modules.set(url, module);
+    await module.link((specifier) => source(specifier, url));
     return module;
   }
   const module = await source('ambient-sound');
@@ -269,19 +271,20 @@ test('the shore blends into a river and is quiet inland', async () => {
     assert.equal(sound.graph.scene[name].gain.calls.at(-1)[0], 0);
 });
 
-test('a loaded town is quiet until it grows, parks need visitors, and each zone has a sound', async () => {
+test('sites are loud until they open, parks need visitors, and each zone has a sound', async () => {
   const { sound, ctx, update } = await audio();
-  const buildings = (zones) =>
+  const buildings = (zones, ...sites) =>
     sound.setBuildings(
       new Float32Array(zones.flatMap((z) => [z, 5, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3])),
       new Uint32Array(zones.map((_, i) => i)),
+      new Float64Array(sites.flatMap((id) => [id, 0, 100])),
     );
   const heard = () => samples(ctx).map((n) => n.buffer.url.split('/').pop());
   buildings([1, 3, 6, 12]);
   update(0, cars(0), 45, 43200);
   assert.deepEqual(heard(), ['homes.wav', 'shops.wav', 'works.wav', 'bird.wav']);
   sound.receive({ type: 'visitors', people: new Uint32Array([3, 42, 19, 1]) });
-  buildings([1, 3, 6, 12, 2]);
+  buildings([1, 3, 6, 12, 2], 4);
   update(1, cars(0), 45, 43200);
   assert.deepEqual(heard().slice(-2), ['park.wav', 'hammer.wav']);
   sound.receive({ type: 'cityReset' });
@@ -338,14 +341,14 @@ test('moving sounds follow the same agent, turn with the camera and fade away wh
 
 test('the volume menu can call up a storm at night with wet tires, then clear it', async () => {
   const { sound, ctx, update } = await audio();
-  sound.weather.mode = 'storm';
+  sound.weather.set({ mode: 'storm' });
   update(0, cars(3));
   for (const clip of ['rain', 'wind', 'thunder', 'wet'])
     assert.ok(
       samples(ctx).some((node) => node.buffer.url.endsWith(`${clip}.wav`)),
       clip,
     );
-  sound.weather.mode = 'clear';
+  sound.weather.set({ mode: 'clear' });
   update(1, cars(3));
   assert.equal(sound.graph.scene.rain.gain.calls.at(-1)[0], 0);
 });

@@ -1,5 +1,16 @@
 // The town's name and its problem signs (ADR 0061). Re-exported from `protocol.ts`.
 
+/** Day clock from the sim (`sim::clock`). */
+export interface Calendar {
+  /** 1-based day and seconds since midnight. */
+  day: number;
+  secondOfDay: number;
+  /** How far into the year (ADR 0115): 0 = the start of spring, 1 summer, 2 autumn, 3 winter, below 4. */
+  year: number;
+  /** Whether today is warm enough to fill the beaches. */
+  warm: boolean;
+}
+
 /** What the city lacks, matching the sim's `Need`. */
 export const Need = {
   Power: 0,

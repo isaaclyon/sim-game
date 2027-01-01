@@ -94,7 +94,7 @@ report a small bug than wait for a polished one.
   `[x, y]` per corner, four to a field; `mapPreview` carries the lines as `old`, empty if `rough`. Only maps with the outside road have one; it is laid
   once from the seed and saved, so changing `past/` refuses no town but changes hashes of command logs with `outside`. `roadPreview` and `gridPreview` carry
   `saved`, the dollars it takes off `cost`. `BuildGrid` has `bend` (`bend` at the end of a `roadgrid` line), set with the guide-line snap. Crops and ruts give way to roads and zones on the page only.
-- Agriculture (ADR 0114): new maps use `agriculture` (0–100, ninth custom setting), `outside farms N` in command logs. `fields` has `[state, fertility, protected, barn, home, crop, stage, seconds left, x0, y0, …, x3, y3]` per field. State 0 developed, 1 preparing, 2 ready, 3 working; building ids −1 if none. Roof 4 of a workshop is a barn. Zone tool 20 is agriculture (never painted); picks 0 work, 1 prepare, 2 protect, 3 retire (`farm <pick> x y …` in logs). Save 44 appends agriculture. Version 43 opens with its old fields but no working farms.
+- Agriculture (ADR 0114): new maps use `agriculture` (0–100, ninth custom setting), `outside farms N` in command logs. `fields` has `[state, fertility, protected, barn, home, crop, stage, seconds left, x0, y0, …, x3, y3]` per field. State 0 developed, 1 preparing, 2 ready, 3 working; `stage` follows the calendar (0 ploughed to 4 harvested, ADR 0115); building ids −1 if none. Roof 4 of a workshop is a barn. Zone tool 20 is agriculture (never painted); picks 0 work, 1 prepare, 2 protect, 3 retire (`farm <pick> x y …` in logs). Save 44 appends agriculture. Version 43 opens with its old fields but no working farms.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
@@ -212,6 +212,10 @@ report a small bug than wait for a polished one.
   1 = two to four homes, 2 = townhouses and walk-ups, 3 = apartments; sent like `taxes`. A home's card carries `next`, the zone of what could
   replace it, and `hold`, why not yet (`Hold`, 0 = about to, 11 = builders are busy); shops, offices and industry have them too (ADR 0110); `closing` with `hold` 1 = it makes way. `demand.houses` is the part of
   `residential` only houses answer.
+- Seasons and weather (ADR 0115): eight days make a year, two to a season, from spring on day 1 (`Season::of`, `SEASON_DAYS`). Frame stats carry `year`,
+  0 to 4 from the start of spring, and `warm`, whether today fills the beaches: all the sim knows of it. Weather, snow, leaves, crops and fog are worked out on the page
+  from the clock (`web/src/seasons/weather.ts`), never sent, saved or hashed; nothing in the sim may ask for them. `seasons/dress.ts` teaches every
+  lit (`MeshLambertMaterial`) material the year the first time it is drawn: say how one takes it with `userData.season` on it or on a group (`Kind`), `bare` for water, people and smoke.
 - Busy places (ADR 0112): `bustle` carries `lots`, `[level, n, x0, y0, …]` per zoned lot, 0 = quiet to 1, in steps of a twentieth; empty while no land is zoned
   for shops or for any size; sent like `taxes`. A shop's card carries `footfall`: `score`, `onFoot` and `driving` a day, `corner`, `stop`. Whatever moves an agent
   onto another road calls `World::note_passing`. Small shops may stand on land zoned 13.

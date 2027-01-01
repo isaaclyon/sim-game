@@ -1,13 +1,17 @@
 // Buildings under construction (ADR 0117). The sim says when each started and will open; the page
 // works out how far it is and draws sites together, a tile at a time, when one of them has come on.
 import * as THREE from 'three';
+import { builderHours } from '../ambience.ts';
+import { LEVEL } from '../drape.ts';
 import type { BuildingMessage } from '../protocol.ts';
 import type { Level, SceneDetail } from '../scene-detail.ts';
+import { Builders, crew, type Post } from './builders.ts';
 import { type Crane, CraneLayer } from './crane.ts';
 import { MeshBuilder } from './mesh.ts';
 import type { Region } from './parts.ts';
 import type { Pt } from './polygon.ts';
 import { craneSpot, drawSite, planSite, type SitePlan } from './site-model.ts';
+import { Neighbours, openSpans } from './site-room.ts';
 import type { Style } from './style.ts';
 
 const TILE = 256;
@@ -22,6 +26,7 @@ interface Site {
   from: number;
   until: number;
   step: number;
+  crew: Post[];
   crane: Pt | null;
 }
 
@@ -39,13 +44,16 @@ type Layout = Extract<BuildingMessage, { paintOnly: false }>;
 const length = (data: Float32Array, o: number) => 6 + 2 * data[o + 5];
 
 export class SiteLayer {
-  readonly group = new THREE.Group();
+  /** Sites stand on the land by themselves, as buildings do. */
+  readonly group = Object.assign(new THREE.Group(), { userData: LEVEL });
   onFinished?: (id: number) => void;
   /** The climate new sites are planned for. */
   region: Region = 'temperate';
   private readonly sites = new Map<number, Site>();
   private readonly tiles = new Map<string, Tile>();
   private readonly cranes: CraneLayer;
+  private readonly builders = new Builders();
+  private working = true;
   private readonly material: THREE.Material;
   private readonly style?: Style;
   private readonly view?: SceneDetail;
@@ -58,7 +66,7 @@ export class SiteLayer {
     this.style = style;
     this.view = view;
     this.cranes = new CraneLayer(material);
-    this.group.add(this.cranes.group);
+    this.group.add(this.cranes.group, this.builders.group);
   }
 
   /** Takes the sites out of a snapshot and returns the rest of it. `grown` is false for a city just opened. */
@@ -84,6 +92,7 @@ export class SiteLayer {
       this.remove(id);
       if (standing.has(id)) this.onFinished?.(id);
     }
+    this.makeRoom(data, ids);
     this.placeCranes();
     if (!works.size) return message;
     const rest = new Float32Array(size);
@@ -115,7 +124,7 @@ export class SiteLayer {
     if (this.sites.has(id)) return;
     const plan = planSite(record, this.style, this.region);
     const key = `${Math.floor(record[6] / TILE)},${Math.floor(record[7] / TILE)}`;
-    this.sites.set(id, { plan, tile: key, from, until, step: -1, crane: craneSpot(plan) });
+    this.sites.set(id, { plan, tile: key, from, until, step: -1, crew: [], crane: null });
     let tile = this.tiles.get(key);
     if (!tile) {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.material);
@@ -143,6 +152,21 @@ export class SiteLayer {
     this.tiles.delete(site.tile);
   }
 
+  /** Leaves the fence and scaffolding away where a neighbour stands. */
+  private makeRoom(data: Float32Array, ids: Uint32Array) {
+    const rings = [...this.sites].map(([id, s]): [number, Pt[]] => [id, s.plan.ring]);
+    const near = new Neighbours(data, ids, rings);
+    for (const [id, site] of this.sites) {
+      const open = openSpans(site.plan.ring, near.of(id, site.plan.ring));
+      const same = `${open}` === `${site.plan.open}`;
+      if (same && site.step >= 0) continue;
+      site.plan.open = open;
+      site.crane = craneSpot(site.plan);
+      // Drawn again at its next look.
+      site.step = -1;
+    }
+  }
+
   /** Tall sites side by side share the crane of the oldest, or a row of flats would be a thicket. */
   private placeCranes() {
     const cranes: Crane[] = [];
@@ -153,19 +177,21 @@ export class SiteLayer {
     this.cranes.set(cranes);
   }
 
-  /** The sim's tick, which says how far each site is. */
-  setTick(tick: number) {
+  /** The sim's tick says how far each site is, and the hour whether anyone is at work. */
+  setTime({ tick, secondOfDay }: { tick: number; secondOfDay: number }) {
     this.tick = tick;
+    this.working = builderHours(secondOfDay);
   }
 
   /** `now` in seconds turns the cranes; null holds them still. */
   animate(now: number | null) {
     this.cranes.animate(now);
-    for (const site of this.sites.values()) {
+    for (const [id, site] of this.sites) {
       const p = (this.tick - site.from) / (site.until - site.from);
       const step = Math.floor(Math.min(Math.max(p, 0), 0.999) * site.plan.steps);
       if (step === site.step) continue;
       site.step = step;
+      site.crew = crew(site.plan, id, (step + 0.5) / site.plan.steps);
       const tile = this.tiles.get(site.tile);
       if (tile) tile.stale = true;
     }
@@ -177,6 +203,17 @@ export class SiteLayer {
       this.draw(tile);
       drawn++;
     }
+    this.drawBuilders(now);
+  }
+
+  /** Only where they are large enough to see. */
+  private drawBuilders(now: number | null) {
+    const posts: Post[] = [];
+    if (this.working)
+      for (const tile of this.tiles.values())
+        if (tile.level === 'near')
+          for (const id of tile.ids) posts.push(...(this.sites.get(id)?.crew ?? []));
+    this.builders.draw(posts, now ?? 0);
   }
 
   private draw(tile: Tile) {

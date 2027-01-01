@@ -217,7 +217,10 @@ export class TreeLayer {
     new THREE.CylinderGeometry(0.22, 0.22, 1, 5).translate(0, 0.5, 0),
     new THREE.MeshLambertMaterial({ flatShading: true, color: TREES.trunk }),
   );
-  private readonly material = new THREE.MeshLambertMaterial({ flatShading: true });
+  private readonly material = new THREE.MeshLambertMaterial({
+    flatShading: true,
+    userData: { season: 'canopy' },
+  });
   private readonly canopyPalette: [number, number, number];
   private canopies?: THREE.InstancedMesh;
 
