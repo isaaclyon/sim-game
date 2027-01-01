@@ -29,7 +29,11 @@ fn group(p: &Piece, grid: &ZoneGrid, lots: &Lots) -> Group {
     let zone = grid.zone(first);
     if matches!(
         zone,
-        Zone::ResidentialLow | Zone::ResidentialHigh | Zone::IndustrialLow | Zone::IndustrialHigh
+        Zone::ResidentialLow
+            | Zone::ResidentialHigh
+            | Zone::Homes
+            | Zone::IndustrialLow
+            | Zone::IndustrialHigh
     ) && p
         .cells
         .iter()
@@ -51,7 +55,7 @@ pub(super) fn coalesce(pieces: Vec<Piece>, grid: &ZoneGrid, lots: &Lots) -> Vec<
             Group::Vacant(zone) => {
                 // By the strip's place, independent of traffic and command order.
                 let roll = Rng::new(p.roll).below(10);
-                if matches!(zone, Zone::ResidentialLow | Zone::ResidentialHigh) {
+                if zone.is_home() {
                     // Standard frontages remain common; wider homes get real side yards.
                     if roll < 6 { 1 } else { 2 }
                 } else {
@@ -66,7 +70,7 @@ pub(super) fn coalesce(pieces: Vec<Piece>, grid: &ZoneGrid, lots: &Lots) -> Vec<
         };
         let homes = matches!(
             key,
-            Group::Vacant(Zone::ResidentialLow | Zone::ResidentialHigh)
+            Group::Vacant(Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Homes)
         );
         for _ in 1..count {
             let Some(next) = input.peek() else { break };

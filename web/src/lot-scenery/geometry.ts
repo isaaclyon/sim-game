@@ -40,20 +40,23 @@ export function lotGeometry(
     lawns.add(surface, lot, id, b.care === -1);
     return townhouseGeometry(mb, surface, lot, b, roads);
   }
-  if (b.zone >= 5) return industrialGeometry(mb, surface, lot, b, roads);
+  const plex = b.zone === Zone.Plex;
+  const flats = b.zone === Zone.WalkUp;
+  if (b.zone >= 5 && !plex && !flats) return industrialGeometry(mb, surface, lot, b, roads);
   if (b.zone === Zone.CommercialLow) {
     const planted = yardTrees(trees, lot, b, roads, null, surface.far);
     return commercialGeometry(mb, surface, lot, b, roads, planted);
   }
-  if (b.zone >= 3) return commercialGeometry(mb, surface, lot, b, roads);
+  if (b.zone >= 3 && !plex && !flats) return commercialGeometry(mb, surface, lot, b, roads);
   const rand = seeded(b.ring);
   // Flat surfaces share the terrain plane without depth writes. Zones and roads draw later.
   lawns.add(surface, lot, id, b.care === -1);
   rand(); // Keep existing garden layouts: the first draw used to choose the grass.
-  const drive = b.zone === 1 && b.stalls ? homeDriveway(surface, lot, b) : null;
+  const house = b.zone === 1 || plex;
+  const drive = house && b.stalls ? homeDriveway(surface, lot, b) : null;
   const planted = yardTrees(trees, lot, b, roads, drive, surface.far);
   if (surface.far) return;
-  if (b.zone === 1) return residentialGeometry(mb, surface, lot, b, roads, drive, planted);
+  if (house) return residentialGeometry(mb, surface, lot, b, roads, drive, planted);
 
   // Flats: a shared entrance, hedged grounds, planters and a rear garden.
   const front = edge(b.ring, b.front);

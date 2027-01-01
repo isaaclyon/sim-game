@@ -100,12 +100,21 @@ test('the tax map runs red to green, is grey where nobody pays, and builds only 
   assert.equal(taxColor(1).getHex(), TAXES.high);
   assert.equal(taxColor(-1).getHex(), TAXES.none);
   const o = new DataOverlays();
-  const taxes = o.group.children.at(-1);
+  const taxes = o.group.children.at(-2);
   o.setTaxes(new Float32Array([0.5, 4, 0, 0, 10, 0, 10, 10, 0, 10]));
   assert.equal(taxes.geometry.getAttribute('position'), undefined, 'hidden: nothing built');
   o.setView('taxes');
   assert.ok(taxes.visible);
   assert.equal(taxes.geometry.getAttribute('position').count, 6);
+});
+
+test('the density map shows what each place carries, only while shown', () => {
+  const o = new DataOverlays();
+  const density = o.group.children.at(-1);
+  o.receive({ type: 'density', lots: new Float32Array([3, 4, 0, 0, 10, 0, 10, 10, 0, 10]) });
+  assert.equal(density.geometry.getAttribute('position'), undefined, 'hidden: nothing built');
+  o.setView('density');
+  assert.equal(density.geometry.getAttribute('position').count, 6);
 });
 
 test('the worker sends traffic once a real second and service gaps as the city changes', async () => {

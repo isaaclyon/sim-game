@@ -158,7 +158,15 @@ fn repainting_cuts_the_land_again_once_the_buildings_have_gone() {
     assert!(standing(&w).iter().all(|b| !houses.contains(b)));
     assert!(standing(&w).len() >= 32, "{}", standing(&w).len());
     assert!(shared_walls(&w) >= standing(&w).len() - 4);
+    let rows = standing(&w);
     fill(&mut w, Zone::ResidentialLow);
+    run(&mut w, 1_500);
+    assert_eq!(
+        standing(&w),
+        rows,
+        "homes that stood before stay (ADR 0109)"
+    );
+    fill(&mut w, Zone::ResidentialHigh);
     run(&mut w, 6_000);
     let narrowest = (w.lots.active_lots()).map(|l| w.lots.frontage[l as usize]);
     assert!(narrowest.fold(f32::MAX, f32::min) > 11.0);
@@ -166,7 +174,7 @@ fn repainting_cuts_the_land_again_once_the_buildings_have_gone() {
     assert!(
         standing(&w)
             .iter()
-            .all(|&b| zone(b) == Zone::ResidentialLow)
+            .all(|&b| zone(b) == Zone::ResidentialHigh)
     );
     assert!(standing(&w).len() >= 6);
 }
@@ -174,11 +182,7 @@ fn repainting_cuts_the_land_again_once_the_buildings_have_gone() {
 /// A strip half in townhouses keeps its narrow lots, which would make a tower one window wide.
 #[test]
 fn nothing_else_builds_on_lots_one_house_wide() {
-    for zone in [
-        Zone::ResidentialHigh,
-        Zone::ResidentialLow,
-        Zone::CommercialLow,
-    ] {
+    for zone in [Zone::ResidentialHigh, Zone::Mixed, Zone::CommercialLow] {
         let mut w = block();
         fill(&mut w, Zone::Townhouse);
         run(&mut w, 1_500);

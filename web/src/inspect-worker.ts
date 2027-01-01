@@ -161,6 +161,8 @@ export function readBuilding(s: Sim, id: number): Building | null {
     condition: v.condition ?? null,
     land: v.land ?? null,
     site: v.site ?? 0,
+    next: v.next ?? null,
+    hold: v.hold ?? null,
     budget: v.budget ? readBudget(v.budget) : null,
     people: Array.from(s.building_people(id, PEOPLE)).flatMap((c) => readCitizen(s, c) ?? []),
     ground: s.building_ground(id),

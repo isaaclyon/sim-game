@@ -73,7 +73,7 @@ a bounded area around the camera focus so they stay detailed when viewing a larg
 vehicle lamps use emissive faces rather than individual light sources.
 Cars whose remaining route uses a deleted road park and retry; other traffic continues.
 The zone brush paints residential (`Z`), commercial (`X`) or industrial (`C`); press the key
-again to step through its densities (for homes: houses, townhouses, apartments), or pick it under
+again to step through its densities (for homes: houses only, or homes of any size, which grow denser by themselves, [ADR 0109](docs/adrs/0109-homes-grow-denser-by-themselves.md)), or pick it under
 Zones in the build menu. `J` paints
 offices ([ADR 0075](docs/adrs/0075-offices-and-stores.md)), once the village is a town. `U` unzones. Click a block
 (land enclosed by roads) to zone all of it, or drag over several; the release zones them in one step
@@ -114,8 +114,8 @@ small, shallow shops, mostly one storey, with individual doors and awnings, mixe
 pitched roofs, and occasional attached pairs. Most shops keep side gaps and rear space.
 Stores are one or two floors along the street with a yard behind.
 Townhouses ([ADR 0076](docs/adrs/0076-townhouses.md)) stand wall to wall in rows, three or four floors
-high, each on its own narrow lot with a stoop, a railed front area and a back garden. They come with the
-town, need no piped water and fill in last where no shops, school or trees are near.
+high, each on its own narrow lot with a stoop, a railed front area and a back garden. They replace
+houses once the village is a town, and need no piped water.
 Apartments and offices follow lot shapes and share side walls
 ([ADR 0031](docs/adrs/0031-small-low-density-shops.md)). Newly zoned industrial land mixes small workshop lots, wider
 warehouses and occasional factory-sized sites, with varied hall sizes, heights, yards and roof

@@ -131,6 +131,13 @@ pub(super) fn make(
                 depth.max(wider + ROAD_HALF_WIDTH + 10.0),
             )
         }
+        // Both stand in their garden, nearer the street than houses do, and take more of the lot.
+        Zone::Plex | Zone::WalkUp => {
+            let most = if zone == Zone::Plex { 15.0 } else { 26.0 };
+            let width = ((lots.frontage[l] - 3.0) * shrink).clamp(7.0, most);
+            let setback = wider + 8.0 + rng.below(3) as f32;
+            road_box(&clear, front, facing, (width, 13.0), setback)
+        }
         Zone::Townhouse => super::row::house(clear, lots, lot, roads, &nearby, rng),
         Zone::ResidentialHigh | Zone::Mixed | Zone::Office => {
             if apron_depth > 1.5 {
@@ -141,7 +148,9 @@ pub(super) fn make(
                 Some(clear)
             }
         }
-        Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => None,
+        Zone::None | Zone::Homes | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => {
+            None
+        }
     }?;
     Some(ring.into_iter().map(poly::to_point).collect())
 }

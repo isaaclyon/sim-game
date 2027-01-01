@@ -38,6 +38,8 @@ impl World {
             .validate(self.buildings.active.len(), self.citizens.active.len())?;
         ensure(self.council_is_sound(), "council terms")?;
         ensure(self.districts_are_sound(), "districts")?;
+        self.density
+            .check(self.buildings.active.len(), self.lots.len())?;
         self.power.check()?;
         self.water.check(self.buildings.active.len())?;
         self.fire.check(

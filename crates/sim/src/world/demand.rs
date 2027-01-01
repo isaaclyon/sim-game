@@ -34,7 +34,7 @@ const OFFICE_SHARE: i32 = 75;
 /// always wants some of both.
 const OFFICE_TAKE_MAX: i32 = 40;
 /// Residents expected per empty home that will admit a household (ADR 0021 sizes average ~2).
-const ROOM_PER_VACANT_HOME: i32 = 2;
+pub(super) const ROOM_PER_VACANT_HOME: i32 = 2;
 
 /// Demand per use, in people: positive wants more buildings, negative has a surplus.
 #[derive(Clone, Copy, Default, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,6 +45,9 @@ pub struct Demand {
     /// 0 in a village, which has no offices (ADR 0075). Skipped, as saved totals hold a demand.
     #[serde(skip)]
     pub offices: i32,
+    /// The part of `residential` that only houses answer (ADR 0109).
+    #[serde(skip)]
+    pub houses: i32,
 }
 
 /// Jobs offered by open buildings: active and not closing. Derived from hashed state, so it is
@@ -91,6 +94,7 @@ impl World {
             } else {
                 0
             },
+            houses: self.families_wanting(),
         }
     }
 
@@ -109,9 +113,13 @@ impl World {
         let d = self.demand();
         match zone {
             // Mixed use is mostly homes, so homes decide when it grows (ADR 0067).
-            Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed => {
-                d.residential
-            }
+            Zone::ResidentialLow
+            | Zone::Plex
+            | Zone::Townhouse
+            | Zone::WalkUp
+            | Zone::ResidentialHigh
+            | Zone::Mixed
+            | Zone::Homes => d.residential,
             Zone::CommercialLow | Zone::CommercialHigh => d.commercial,
             Zone::IndustrialLow | Zone::IndustrialHigh => d.industrial,
             Zone::Office => d.offices,
@@ -173,22 +181,34 @@ impl World {
     pub(super) fn grow_buildings(&mut self) {
         let tick = self.totals.tick;
         let (dt, seed) = (self.cfg.dt, self.cfg.seed);
-        while let Some((lot, zone)) = self.buildings.next_due(tick) {
+        while let Some((lot, painted)) = self.buildings.next_due(tick) {
             if self.lot_blocked(lot) || self.station_blocks(lot) || self.school_blocks(lot) {
                 continue;
             }
             // Ruins hold the lot for a day (ADR 0053).
             if self.fire.ruined(lot) {
                 self.buildings
-                    .defer(lot, zone, tick, dt, seed, Wait::Demand);
+                    .defer(lot, painted, tick, dt, seed, Wait::Demand);
                 continue;
             }
-            if self.lot_waits_for_shape(lot, zone) {
+            let homes = painted == Zone::Homes;
+            let Some(zone) = (if homes {
+                self.home_to_build(lot)
+            } else {
+                Some(painted)
+            }) else {
+                self.buildings
+                    .defer(lot, painted, tick, dt, seed, Wait::Demand);
+                continue;
+            };
+            if homes && self.cut_for_row(lot, zone) || !homes && self.lot_waits_for_shape(lot, zone)
+            {
                 continue;
             }
             // The town already had the jobs of an old tower that burnt as offices (ADR 0075).
             let had = zone == Zone::Office && self.buildings.burnt_tower(lot, zone).is_some();
-            if !self.cfg.ignore_demand
+            if !homes
+                && !self.cfg.ignore_demand
                 && !had
                 && self.demand_for(zone) <= self.land_threshold(lot, zone)
             {
@@ -209,14 +229,19 @@ impl World {
             let demand = power_demand(plan.zone, &plan.ring, plan.height);
             let water = water_demand(plan.zone, &plan.ring, plan.height);
             let Some(source) = self.power_for(lot, demand) else {
-                self.buildings.defer(lot, zone, tick, dt, seed, Wait::Power);
+                self.buildings
+                    .defer(lot, painted, tick, dt, seed, Wait::Power);
                 continue;
             };
             if !self.water_for(lot, water) {
-                self.buildings.defer(lot, zone, tick, dt, seed, Wait::Water);
+                self.buildings
+                    .defer(lot, painted, tick, dt, seed, Wait::Water);
                 continue;
             }
             self.buildings.commit(plan, self.era);
+            if homes {
+                self.note_home(lot);
+            }
             self.powered_new_building(demand, lot, source);
             self.watered_new_building(water, lot);
             self.register_buildings();

@@ -231,7 +231,7 @@ impl World {
                     Err(_) => self.zones.zone(c),
                 };
                 let zone = self.lots.zone_by(lot, now);
-                zone != self.buildings.zone[b as usize]
+                !zone.keeps(self.buildings.zone[b as usize])
                     && !self.building_closing(b)
                     && !self.buildings.switches_tower(b, zone)
             })

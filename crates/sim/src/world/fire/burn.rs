@@ -8,12 +8,16 @@ use crate::zone::Zone;
 /// Chance per fire check that a building catches fire, per million.
 pub(super) fn risk(zone: Zone) -> u32 {
     match zone {
-        Zone::ResidentialLow | Zone::Townhouse | Zone::CommercialLow => 150,
-        Zone::ResidentialHigh | Zone::CommercialHigh | Zone::Mixed | Zone::Office => 300,
+        Zone::ResidentialLow | Zone::Plex | Zone::Townhouse | Zone::CommercialLow => 150,
+        Zone::WalkUp
+        | Zone::ResidentialHigh
+        | Zone::CommercialHigh
+        | Zone::Mixed
+        | Zone::Office => 300,
         Zone::IndustrialLow => 450,
         Zone::IndustrialHigh => 750,
         // Schools do not burn (ADR 0055).
-        Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
+        Zone::None | Zone::Homes | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
     }
 }
 

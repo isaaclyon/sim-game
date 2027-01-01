@@ -219,6 +219,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     msg.type === 'sidewalks' ||
     msg.type === 'services' ||
     msg.type === 'taxes' ||
+    msg.type === 'density' ||
     msg.type === 'schoolView'
   ) {
     renderer.ground.receive(msg);

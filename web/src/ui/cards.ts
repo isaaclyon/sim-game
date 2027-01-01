@@ -88,11 +88,16 @@ const PLACES = [
   'office',
   'townhouse',
   'public space',
+  'building',
+  'multi-family house',
+  'small apartments',
 ];
 export const place = (p: Place) => PLACES[p.zone] ?? 'building';
 /** Where someone lives, as their card says it. */
 const homeWords = (p: Place) =>
-  p.zone === Zone.Mixed ? 'A flat over a shop' : `${p.zone === 2 ? '' : 'A '}${place(p)}`;
+  p.zone === Zone.Mixed
+    ? 'A flat over a shop'
+    : `${p.zone === 2 || p.zone === Zone.WalkUp ? '' : 'A '}${place(p)}`;
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const surname = (name: string) => name.split(' ').slice(1).join(' ');
 
@@ -265,8 +270,35 @@ function land(b: Building): Card['land'] {
   };
 }
 
+const isHome = (zone: number) =>
+  ([1, 2, Zone.Townhouse, Zone.Mixed, Zone.Plex, Zone.WalkUp] as number[]).includes(zone);
+
+/** What a home may give way to (ADR 0109), by `Zone`. */
+const NEXT: Record<number, string> = {
+  0: 'denser homes',
+  2: 'apartments',
+  [Zone.Townhouse]: 'townhouses',
+  [Zone.Plex]: 'two to four homes',
+  [Zone.WalkUp]: 'small apartments',
+};
+/** What that waits for, by the sim's `Hold`. */
+const HOLDS = [
+  ' Soon',
+  '',
+  ' Zoned for houses only',
+  ' Too far from jobs and shops for now',
+  ' The town has homes enough for now',
+  ' Too new to replace',
+  ' The people here have nowhere to go',
+  ' Once this is a town',
+  ' Needs more piped water',
+  ' The lot is too small',
+  ' Needs more power',
+];
+
 /** What is wrong with a building, the worst first. */
 function trouble(b: Building): string | null {
+  if (b.closing && b.hold === 1) return `Making way for ${NEXT[b.next ?? 0]}`;
   if (b.closing) return 'Closing: takes nobody new';
   if (!b.watered) return 'No water: people leave after a day';
   if (!b.powered) return 'No power: nobody new moves in';
@@ -291,7 +323,8 @@ function townhouseTitle(b: Building): string {
 function homeTitle(b: Building): string {
   if (b.zone === Zone.Mixed) return 'Flats over shops';
   if (b.zone === Zone.Townhouse) return townhouseTitle(b);
-  if (b.zone !== 1) return 'Apartments';
+  if (b.zone === Zone.Plex) return 'Multi-family house';
+  if (b.zone !== 1) return b.zone === Zone.WalkUp ? 'Small apartments' : 'Apartments';
   const names = new Set(b.people.map((c) => surname(c.name)));
   if (!b.occupied) return 'Empty house';
   return names.size === 1 && b.people.length === b.occupied
@@ -323,7 +356,7 @@ function goodsFact(g: Goods): [string, string] {
 
 /** The card for a building: who is there, then what its spot and its people bring in. */
 export function buildingCard(b: Building): Card {
-  const home = b.zone === 1 || b.zone === 2 || b.zone === Zone.Townhouse || b.zone === Zone.Mixed;
+  const home = isHome(b.zone);
   const free = b.capacity - b.occupied;
   const facts: [string, string][] = [];
   let sub: string;
@@ -339,6 +372,8 @@ export function buildingCard(b: Building): Card {
   }
   const mixed = b.zone === Zone.Mixed;
   if (mixed) facts.push(['Shop jobs filled', `${fmt(b.workers + b.commuters)} of ${fmt(b.jobs)}`]);
+  if (b.next !== null)
+    facts.push(['Could become', `${capital(NEXT[b.next])}.${HOLDS[b.hold ?? 0]}`]);
   if (b.goods) facts.push(goodsFact(b.goods));
   facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);
   if (b.payers > 1) {

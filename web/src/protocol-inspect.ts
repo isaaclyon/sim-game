@@ -213,6 +213,10 @@ export interface Building extends Place {
   condition: number | null;
   /** `Site` bits behind a home's land value; 0 for anything else. */
   site: number;
+  /** The zone value of what could replace a home (ADR 0109), and why it does not yet: `Hold`,
+   * 0 = about to; null for anything that stays. */
+  next: number | null;
+  hold: number | null;
   /** A school's budget in wings (ADR 0056); null for anything else. */
   budget: Budget | null;
   /** The first few people living here, adults first in each household, or working here. */

@@ -53,7 +53,7 @@ despawns, and the road tool feels good with snapping, curves and bulldozing.
   ([ADR 0083](adrs/0083-zoning-follows-lots.md)).
 - Zoning brush: residential, commercial and industrial, each with a low- and high-density
   brush (houses vs. apartments, corner shops vs. stores). You choose density; it doesn't creep
-  up on its own. Zones live on a fixed grid ([ADR 0014](adrs/0014-zone-grid.md)).
+  up on its own (homes do since [ADR 0109](adrs/0109-homes-grow-denser-by-themselves.md)). Zones live on a fixed grid ([ADR 0014](adrs/0014-zone-grid.md)).
 - Block-filling lots: zoning paints whole blocks, and the sim cuts lots to fill the space
   between roads, including odd shapes left by curves. Where a block is too deep to reach from
   its edges, the sim adds alleys and small connector streets to reach interior lots. These
@@ -686,7 +686,7 @@ hand stays possible.
 
 - **Quarters – built, all fifteen kinds** ([ADR 0108](adrs/0108-a-quarter-is-laid-out-by-one-seeded-command.md)). Outline
   land, pick a kind, and get streets and zoning. What is still rough is under [Known bugs](#known-bugs).
-  - Mostly one use: cottage lanes, winding suburb, townhouse rows, apartment quarter, shopping center, strip mall,
+  - Mostly one use: cottage lanes, winding suburb, straight rows, deep blocks, shopping center, strip mall,
     office park, industrial park.
   - Mixed use: old town, main street, planned neighborhood ("Neighborhood" in the game), downtown, waterfront
     quarter (on a river or the sea only), transit village (densest at a bus stop), workshop quarter (small industry,
@@ -694,13 +694,15 @@ hand stays possible.
 
   Next: the owner tries them. Done when (proposed): a player outlines open land at the edge of a town, picks any of the
   fifteen kinds, and gets a filled-in place they can tell from the others and want to keep.
+- **Homes that grow denser – built** ([ADR 0109](adrs/0109-homes-grow-denser-by-themselves.md)). Zone for houses only or for homes of any
+  size; the town decides the rest. Next: the owner plays it. Then the same for shops and stores, and a mixed-use switch.
 - **Growth areas**, once quarters look right. The owner wants them to respond more directly to demand. **ADR** before
   code. The rest is proposed, not decided:
   - The player marks several areas and gives each a kind. Demand decides which one grows and, in a mixed one, which part
     comes next: a shortage of homes extends the neighborhood, a shortage of jobs the industrial park. They grow a street
     and a few lots at a time from existing roads, using the quarters' planner.
-  - They never spread past the line the player drew, and the town says when one is full. Density stays the player's
-    choice and does not creep up.
+  - They never spread past the line the player drew, and the town says when one is full. Homes in them grow denser as
+    anywhere else (ADR 0109).
   - The player can build inside one, bulldoze parts of it or stop it at any time.
   - When demand has nowhere to go, the town proposes a place and a kind, such as an office park by the highway. The
     player accepts, moves it, picks another kind or refuses.

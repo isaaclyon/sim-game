@@ -45,6 +45,8 @@ const home = {
   condition: 5,
   land: 158,
   site: 2 | 32,
+  next: null,
+  hold: null,
   people: [ada, hugo],
   ground: new Float32Array([0, 0, 10, 0, 10, 10, 0, 10]),
 };
@@ -116,6 +118,11 @@ test('a house is its family; workplaces and schools say how full they are and wh
   assert.match(show({ building: 2, zone: 1, occupied: 2, people: [ada, lodger] }), /^House$/m);
   assert.doesNotMatch(text(t), /street trees/i, 'plain streets are no fault');
   assert.match(show({ building: 6, site: 128 }), /^Street trees$/m);
+  assert.match(show({ building: 6, next: 11, hold: 4 }), /Townhouses\. The town has homes enough/);
+  assert.match(
+    show({ building: 6, next: 15, hold: 1, closing: true }),
+    /Making way for small apartments/,
+  );
   assert.match(show({ building: 6, site: 512 }), /^By the river$/m);
   assert.match(show({ building: 3, zone: 1, occupied: 0, people: [] }), /^Empty house$/m);
   const row = { zone: 11, capacity: 14, occupied: 2 };

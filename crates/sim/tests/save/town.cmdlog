@@ -1,4 +1,4 @@
-# The town `v38.city` was saved from, with a little of everything a save holds.
+# The town `v39.city` was saved from (`v38.city` without the homes that may grow denser), with a little of everything a save holds.
 sim-game command log 1
 seed 14
 grid 8 4
@@ -9,6 +9,8 @@ grid 8 4
 0 fill 340 40 commercial-low
 0 fill 340 140 industrial-low
 0 fill 640 40 commercial-low
+0 fill 740 40 homes
+0 fill 740 140 homes
 0 plant 420 420 coal
 0 water 420 305 pump
 0 park 36 -10 pocket

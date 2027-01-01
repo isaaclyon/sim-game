@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { DistrictLayer } from './district-layer.ts';
 import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
-import { SERVICES, TAXES, TRAFFIC } from './palette.ts';
+import { DENSITY, SERVICES, TAXES, TRAFFIC } from './palette.ts';
 import { ParkingLayer } from './parking-layer.ts';
 import { PollutionOverlay } from './pollution-overlay.ts';
 import { Gap, type OverlayMessage, TRAFFIC_STRIDE } from './protocol.ts';
@@ -85,6 +85,9 @@ export class DataOverlays {
   /** The tax map (ADR 0060). Its mesh is built only while it shows. */
   private readonly taxes = mesh(flat(0.7), 1.2, 0);
   private taxLots: Float32Array = new Float32Array();
+  /** What homes each place carries (ADR 0109). */
+  private readonly density = mesh(flat(0.7), 1.2, 0);
+  private densityLots: Float32Array = new Float32Array();
   private serviceLots: Float32Array = new Float32Array();
   private segments: Float32Array = new Float32Array();
   /** The schools view (ADR 0055); it also knows which school stands where. */
@@ -108,6 +111,7 @@ export class DataOverlays {
       this.districts.group,
       this.quarters.group,
       this.taxes,
+      this.density,
     );
   }
 
@@ -127,6 +131,7 @@ export class DataOverlays {
     else if (msg.type === 'sidewalks') this.sidewalks.set(msg.segments);
     else if (msg.type === 'services') this.setServices(msg.lots);
     else if (msg.type === 'taxes') this.setTaxes(msg.lots);
+    else if (msg.type === 'density') this.setDensity(msg.lots);
     else this.schools.set(msg);
   }
 
@@ -139,6 +144,7 @@ export class DataOverlays {
       view === 'services' ||
       view === 'schools' ||
       view === 'taxes' ||
+      view === 'density' ||
       view === 'parking';
     this.pollution.setView(data ? 'plain' : view);
     this.sidewalks.visible = view === 'sidewalks';
@@ -155,6 +161,10 @@ export class DataOverlays {
     if (this.taxes.visible !== (view === 'taxes')) {
       this.taxes.visible = view === 'taxes';
       this.drawTaxes();
+    }
+    if (this.density.visible !== (view === 'density')) {
+      this.density.visible = view === 'density';
+      this.drawDensity();
     }
   }
 
@@ -187,6 +197,17 @@ export class DataOverlays {
   private drawTaxes() {
     if (!this.taxes.visible) return clearMesh(this.taxes);
     fillLots(this.taxes, this.taxLots, taxColor);
+  }
+
+  /** `lots` as in the `density` message. */
+  private setDensity(lots: Float32Array) {
+    this.densityLots = lots;
+    this.drawDensity();
+  }
+
+  private drawDensity() {
+    if (!this.density.visible) return clearMesh(this.density);
+    fillLots(this.density, this.densityLots, (level) => new THREE.Color(DENSITY[level]));
   }
 
   /** `lots` as in the `services` message: each building's lot, filled by `gapColor`. */

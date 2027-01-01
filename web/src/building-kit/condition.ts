@@ -13,7 +13,9 @@ export function study(data: Float32Array, ids: Uint32Array, looks: Int8Array): I
       z !== Zone.ResidentialLow &&
       z !== Zone.ResidentialHigh &&
       z !== Zone.Mixed &&
-      z !== Zone.Townhouse
+      z !== Zone.Townhouse &&
+      z !== Zone.Plex &&
+      z !== Zone.WalkUp
     )
       continue;
     if (mode === 'street') {

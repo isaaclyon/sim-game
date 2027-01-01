@@ -53,6 +53,12 @@ export type OverlayMessage =
    */
   | { type: 'taxes'; lots: Float32Array }
   /**
+   * What homes each place carries (ADR 0109). `lots` is `[level, n, x0, y0, …]` per lot zoned
+   * `Homes`: 0 = houses, 1 = two to four homes in one, 2 = townhouses and walk-ups, 3 =
+   * apartments; then its outline. Sent like `taxes`.
+   */
+  | { type: 'density'; lots: Float32Array }
+  /**
    * The schools view (ADR 0055). `schools` is `[x, y, half_size, front_x, front_y, kind,
    * seats, pupils, building]` per school (`SCHOOL_VIEW_STRIDE`), building its stable building
    * ID for `inspectBuilding`. `roads` is `[ax, ay, bx, by, areas]` per rendered segment of a

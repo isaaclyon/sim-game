@@ -17,10 +17,12 @@ pub fn apron_area(zone: Zone, policy: ParkingPolicy, lot_area: f32) -> f32 {
     // Single-family homes pay lot space for every required off-street stall; commercial and
     // industrial lots fit a modest baseline in existing yards and shrink above it (ADR 0097).
     let (req_per_10, baseline) = match zone {
-        Zone::ResidentialLow => (policy.res, 0),
+        Zone::ResidentialLow | Zone::Plex => (policy.res, 0),
         Zone::CommercialLow | Zone::CommercialHigh => (policy.com, 5),
         Zone::IndustrialLow | Zone::IndustrialHigh => (policy.ind, 4),
         Zone::Townhouse
+        | Zone::WalkUp
+        | Zone::Homes
         | Zone::ResidentialHigh
         | Zone::Mixed
         | Zone::Office
@@ -35,6 +37,7 @@ pub fn apron_area(zone: Zone, policy: ParkingPolicy, lot_area: f32) -> f32 {
     }
     let expected_units = match zone {
         Zone::ResidentialLow => 1.0,
+        Zone::Plex => 3.0,
         Zone::CommercialLow => (lot_area / 75.0).clamp(2.0, 6.0),
         Zone::CommercialHigh => (lot_area / 45.0).clamp(4.0, 24.0),
         Zone::IndustrialLow => (lot_area / 90.0).clamp(2.0, 10.0),
@@ -50,7 +53,7 @@ pub fn apron_area(zone: Zone, policy: ParkingPolicy, lot_area: f32) -> f32 {
 /// carved out of dense residential, townhouse and office buildings (ADR 0097).
 pub fn structured_parking_factor(zone: Zone, policy: ParkingPolicy) -> f32 {
     let (req_per_10, unit_m2) = match zone {
-        Zone::ResidentialHigh | Zone::Mixed => (policy.res, 80.0),
+        Zone::WalkUp | Zone::ResidentialHigh | Zone::Mixed => (policy.res, 80.0),
         // Townhouses have no off-street parking by default (relying on curbs/garages/transit);
         // mandating > 1.0/home forces tuck-under garages that eat living space.
         Zone::Townhouse => (policy.res.saturating_sub(10), 120.0),
@@ -85,14 +88,14 @@ pub fn building_stalls_for(
     spare_lot_m2: Option<f32>,
 ) -> u16 {
     let req_per_10 = match zone {
-        Zone::ResidentialLow | Zone::ResidentialHigh => policy.res,
+        Zone::ResidentialLow | Zone::Plex | Zone::WalkUp | Zone::ResidentialHigh => policy.res,
         Zone::Townhouse => policy.res.saturating_sub(10),
         Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed => policy.com,
         Zone::Office => policy.off,
         Zone::IndustrialLow | Zone::IndustrialHigh => policy.ind,
         Zone::PrimarySchool => 8,
         Zone::HighSchool => 14,
-        Zone::PublicSpace | Zone::None => return 0,
+        Zone::PublicSpace | Zone::Homes | Zone::None => return 0,
     };
     if req_per_10 == 0 {
         return 0;
@@ -101,6 +104,7 @@ pub fn building_stalls_for(
     let surface_zone = matches!(
         zone,
         Zone::ResidentialLow
+            | Zone::Plex
             | Zone::CommercialLow
             | Zone::CommercialHigh
             | Zone::IndustrialLow

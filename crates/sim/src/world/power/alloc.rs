@@ -273,6 +273,11 @@ impl World {
     /// the grid carries through the coming nights (ADR 0073).
     pub(in crate::world) fn power_for(&mut self, lot: LotId, demand: u32) -> Option<Source> {
         self.ensure_power();
+        self.power_spare(lot, demand)
+    }
+
+    /// `power_for` as of the last tick, for reading only.
+    pub(in crate::world) fn power_spare(&self, lot: LotId, demand: u32) -> Option<Source> {
         self.power_source(demand, self.lot_grid(lot))
             .filter(|&source| match source {
                 Source::Starter => true,

@@ -77,6 +77,7 @@ export function readStats(s: Sim): Stats {
       commercial: st.demand_commercial,
       industrial: st.demand_industrial,
       offices: st.demand_offices,
+      houses: st.demand_houses,
     },
     power: {
       supply: st.power_supply,

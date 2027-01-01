@@ -100,11 +100,12 @@ const DRAWINGS: [(bool, &str); 2] = [(false, "add"), (true, "erase")];
 const SCHOOLS: [(SchoolKind, &str); 2] =
     [(SchoolKind::Primary, "primary"), (SchoolKind::High, "high")];
 const WATER: [(WaterKind, &str); 2] = [(WaterKind::Pump, "pump"), (WaterKind::Tower, "tower")];
-const ZONES: [(Zone, &str); 10] = [
+const ZONES: [(Zone, &str); 11] = [
     (Zone::None, "none"),
     (Zone::ResidentialLow, "residential-low"),
     (Zone::ResidentialHigh, "residential-high"),
     (Zone::Townhouse, "townhouses"),
+    (Zone::Homes, "homes"),
     (Zone::CommercialLow, "commercial-low"),
     (Zone::CommercialHigh, "commercial-high"),
     (Zone::Mixed, "mixed"),

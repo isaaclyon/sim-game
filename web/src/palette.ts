@@ -112,7 +112,13 @@ export const ZONE_OVERLAY = [
   0x8e44ad,
   // Townhouses: the middle green between houses and apartments.
   0x58b84a,
+  // Placed public spaces, never painted.
+  null,
+  // Homes as dense as the place asks for (ADR 0109).
+  0x36a853,
 ];
+/** What homes a place carries (ADR 0109): houses, two to four homes, rows and walk-ups, apartments. */
+export const DENSITY = [0xf1e9c9, 0xf3b35c, 0xd9632f, 0x8c2450];
 export const ZONE_OVERLAY_ALPHA = 0.38;
 
 /**

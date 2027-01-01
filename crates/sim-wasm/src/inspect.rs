@@ -95,6 +95,9 @@ pub struct BuildingView {
     pub land: Option<u8>,
     pub condition: Option<u8>,
     pub site: Option<u16>,
+    /// The zone value of what could replace a home and its `Hold` code, 0 = about to (ADR 0109).
+    pub next: Option<u8>,
+    pub hold: Option<u8>,
     /// A school's budget (ADR 0056); `None` for anything else.
     pub budget: Option<BudgetView>,
 }
@@ -104,6 +107,7 @@ impl Sim {
     pub fn building_info(&self, id: u32) -> Option<BuildingView> {
         let b = self.world.building_info(id)?;
         let school = self.world.school_info(id);
+        let outlook = self.world.home_outlook(id);
         Some(BuildingView {
             building: b.building,
             zone: b.zone as u8,
@@ -126,6 +130,8 @@ impl Sim {
             condition: b.condition.map(|c| c as u8),
             land: b.land.map(|l| l.0),
             site: b.land.map(|l| l.1),
+            next: outlook.map(|o| o.next as u8),
+            hold: outlook.map(|o| o.hold.map_or(0, |h| h as u8)),
             budget: self.world.school_budget(id).map(BudgetView::from),
         })
     }

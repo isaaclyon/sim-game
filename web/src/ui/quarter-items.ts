@@ -48,16 +48,16 @@ export const QUARTERS: Category = {
     quarter(
       'Homes',
       'townhouse-rows',
-      'Townhouse rows',
+      'Straight rows',
       QuarterKind.TownhouseRows,
-      'Rows of narrow houses on a straight grid, with shops at the middle corner.\n+ Many more homes than houses with gardens\n− Few jobs, and a lot of street to build',
+      'Homes of any size on a straight grid, with shops at the middle corner. Houses at first, rows and flats once the town needs them.\n+ Can house many more people later\n− Few jobs, and a lot of street to build',
     ),
     quarter(
       'Homes',
       'apartment-quarter',
-      'Apartments',
+      'Deep blocks',
       QuarterKind.ApartmentQuarter,
-      'Apartment buildings in deep blocks along tree-lined streets, with flats over shops in the middle.\n+ The most homes for the land\n− Needs power, water and a way to work for a lot of people',
+      'Homes of any size in deep blocks along tree-lined streets, with flats over shops in the middle.\n+ Room for large apartment buildings once the town needs them\n− Will need power, water and a way to work for a lot of people',
     ),
     quarter(
       'Shops and work',
@@ -92,7 +92,7 @@ export const QUARTERS: Category = {
       'old-town',
       'Old town',
       QuarterKind.OldTown,
-      'Small, crooked blocks round a square, with shops about it and rows of houses behind. The square is left open for a plaza or a park.\n+ Shops and jobs within a short walk\n− Takes the most street for the land, and has no room for many cars',
+      'Small, crooked blocks round a square, with shops about it and homes of any size behind. The square is left open for a plaza or a park.\n+ Shops and jobs within a short walk\n− Takes the most street for the land, and has no room for many cars',
     ),
     quarter(
       'Mixed',
@@ -120,14 +120,14 @@ export const QUARTERS: Category = {
       'transit-village',
       'Transit village',
       QuarterKind.TransitVillage,
-      'Stores and apartments at a bus stop, lower with every street away from it. Outline land with a stop in it, or put one in the middle later.\n+ Most people live near the bus\n− Without a bus line it is only a crowded place',
+      'Stores and homes of any size at a bus stop, lower with every street away from it. Outline land with a stop in it, or put one in the middle later.\n+ Most people live near the bus\n− Without a bus line it is only a crowded place',
     ),
     quarter(
       'Mixed',
       'downtown',
       'Downtown',
       QuarterKind.Downtown,
-      'A tight grid round a square: stores, then offices, then apartments, inside a wide road.\n+ The most homes and jobs together\n− Expensive, and busy all day',
+      'A tight grid round a square: stores, then offices, then homes of any size, inside a wide road.\n+ The most homes and jobs together\n− Expensive, and busy all day',
     ),
   ],
   options: [

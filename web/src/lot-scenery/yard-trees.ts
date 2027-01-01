@@ -40,7 +40,8 @@ function kept(b: Building, front: Edge): Pt[][] {
       rear,
     ];
   }
-  if (b.zone === Zone.ResidentialLow) return [rectangle(front, houseDoorAt(b), 30, 1.6, 60), rear];
+  if (b.zone === Zone.ResidentialLow || b.zone === Zone.Plex)
+    return [rectangle(front, houseDoorAt(b), 30, 1.6, 60), rear];
   return [rectangle(front, front.L / 2, 30, Math.min(5.5, front.L), 60)];
 }
 

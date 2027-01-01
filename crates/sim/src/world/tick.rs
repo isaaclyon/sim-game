@@ -42,6 +42,7 @@ impl World {
         self.tick_water();
         self.tick_fire();
         self.tick_parking();
+        self.tick_density();
         self.grow_buildings();
         self.advance_era();
         // Current at every tick boundary, so a loaded world reads the same allocation.

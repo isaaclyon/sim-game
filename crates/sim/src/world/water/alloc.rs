@@ -207,6 +207,11 @@ impl World {
     /// alone. Tower storage covers dips; it does not let new buildings grow.
     pub(in crate::world) fn water_for(&mut self, lot: LotId, demand: u32) -> bool {
         self.ensure_water();
+        self.water_spare(lot, demand)
+    }
+
+    /// `water_for` as of the last tick, for reading only.
+    pub(in crate::world) fn water_spare(&self, lot: LotId, demand: u32) -> bool {
         if demand == 0 || self.cfg.ignore_demand {
             return true;
         }

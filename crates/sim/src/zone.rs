@@ -30,11 +30,17 @@ pub enum Zone {
     Townhouse = 11,
     /// A public space (ADR 0082), never painted.
     PublicSpace = 12,
+    /// Homes as dense as the place asks for (ADR 0109): what may grow there, never a building's use.
+    Homes = 13,
+    /// Two to four homes in one house. A building only, never painted.
+    Plex = 14,
+    /// Flats on three or four floors without a lift. A building only, never painted.
+    WalkUp = 15,
 }
 
 impl Zone {
     /// One past the highest cell byte, for counts per zone.
-    pub(crate) const BYTES: usize = Zone::Townhouse as usize + 1;
+    pub(crate) const BYTES: usize = Zone::Homes as usize + 1;
 
     pub fn from_u8(v: u8) -> Option<Zone> {
         Some(match v {
@@ -48,6 +54,7 @@ impl Zone {
             9 => Zone::Mixed,
             10 => Zone::Office,
             11 => Zone::Townhouse,
+            13 => Zone::Homes,
             _ => return None,
         })
     }
@@ -56,8 +63,24 @@ impl Zone {
     pub fn is_home(self) -> bool {
         matches!(
             self,
-            Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed
+            Zone::ResidentialLow
+                | Zone::Plex
+                | Zone::Townhouse
+                | Zone::WalkUp
+                | Zone::ResidentialHigh
+                | Zone::Mixed
+                | Zone::Homes
         )
+    }
+
+    /// Whether a building of use `built` may stay on land zoned this way. Denser homes that stood
+    /// before land was zoned for houses stay, as they may in a real town, so painting a street for houses
+    /// protects it (ADR 0109).
+    pub fn keeps(self, built: Zone) -> bool {
+        self == built
+            || matches!(self, Zone::ResidentialLow | Zone::Homes)
+                && built.is_home()
+                && built != Zone::Mixed
     }
 
     /// Somewhere people shop.

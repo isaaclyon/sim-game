@@ -72,6 +72,8 @@ pub struct SimStats {
     pub demand_industrial: i32,
     /// Offices (ADR 0075), 0 in a village.
     pub demand_offices: i32,
+    /// The part of residential demand only houses answer (ADR 0109).
+    pub demand_houses: i32,
     /// Power (ADR 0041): plant output now, starter power, demand of powered and of all
     /// buildings, unpowered buildings and lots waiting for power.
     pub power_supply: u32,
@@ -354,6 +356,7 @@ impl Sim {
             demand_commercial: s.demand.commercial,
             demand_industrial: s.demand.industrial,
             demand_offices: s.demand.offices,
+            demand_houses: s.demand.houses,
             power_supply: s.power.supply,
             power_starter: s.power.starter,
             power_used: s.power.used,

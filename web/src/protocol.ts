@@ -1,7 +1,7 @@
 // Messages between the main thread and the sim worker. The worker owns the sim; the main
 // thread only sends commands and draws snapshots.
 
-import type { CityStatus } from './protocol-city.ts';
+import type { CityStatus, Demand } from './protocol-city.ts';
 import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
 import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
 import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
@@ -231,6 +231,9 @@ export const Zone = {
   Mixed: 9,
   Office: 10, // Only work, and nothing to buy (ADR 0075).
   Townhouse: 11, // Rows of narrow houses (ADR 0076).
+  Homes: 13, // As dense as the place asks for (ADR 0109); 14 and 15 are buildings only.
+  Plex: 14,
+  WalkUp: 15,
 } as const;
 export type Zone = (typeof Zone)[keyof typeof Zone];
 
@@ -241,14 +244,6 @@ export const Era = {
   Town: 1,
 } as const;
 export type Era = (typeof Era)[keyof typeof Era];
-
-export interface Demand {
-  residential: number;
-  commercial: number;
-  industrial: number;
-  /** 0 in a village, which has no offices (ADR 0075). */
-  offices: number;
-}
 
 export interface Stats {
   tick: number;

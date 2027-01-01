@@ -13,6 +13,7 @@ export const ZONE_BRIGHT: Record<number, THREE.Color> = Object.fromEntries(
     [Zone.ResidentialLow]: 0x7bd88f,
     [Zone.Townhouse]: 0x58b84a,
     [Zone.ResidentialHigh]: 0x2e9e4f,
+    [Zone.Homes]: 0x36b257,
     [Zone.CommercialLow]: 0x6fb3ff,
     [Zone.CommercialHigh]: 0x2f6fd0,
     [Zone.IndustrialLow]: 0xf2c94c,

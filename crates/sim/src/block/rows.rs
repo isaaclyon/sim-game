@@ -2,7 +2,7 @@
 
 use super::{Blocks, LOT_WIDTH, LotPlan, dist, left_of, lerp, sub, unit};
 use crate::geometry::{Point, project};
-use crate::lot::Lots;
+use crate::lot::{LotId, Lots};
 use crate::poly::{self, Ring};
 use crate::road::RoadId;
 use crate::zone::{Zone, ZoneGrid};
@@ -86,6 +86,27 @@ impl Blocks {
                 row: wants_row(&p, grid) && self.row(&p, &roads, grid).len() > 1,
                 cells: p.cells,
             })
+            .collect()
+    }
+
+    /// `lot` of block `i` as a row of townhouse lots (ADR 0109); empty if it is not a strip or several.
+    pub(crate) fn split_lot(&self, i: usize, lot: LotId, site: CutSite) -> Vec<LotPlan> {
+        let roads = self.roads_near(self.rect[i]);
+        let mut own = self.pieces(i, &roads, site);
+        own.retain(|p| !p.cells.is_empty());
+        own.retain(|p| p.cells.iter().all(|&c| site.lots.owner(c) == Some(lot)));
+        let Some(mut piece) = own.pop() else {
+            return Vec::new();
+        };
+        // The lot as it stands, which may be several strips (ADR 0043).
+        for p in own {
+            piece.span = (piece.span.0.min(p.span.0), piece.span.1.max(p.span.1));
+        }
+        piece.ring = poly::ring(site.lots.parcel(lot).iter().copied());
+        piece.rect = poly::bounds(&piece.ring);
+        piece.cells = site.lots.cells(lot).to_vec();
+        (self.row(&piece, &roads, site.zones).iter())
+            .map(|p| self.lot_plan(p))
             .collect()
     }
 

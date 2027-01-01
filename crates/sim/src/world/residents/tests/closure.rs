@@ -237,9 +237,9 @@ fn exact_restoration_cancels_closure_without_recalling_anyone() {
     let shops = in_block(&w, Zone::CommercialLow);
     let flats = in_block(&w, Zone::ResidentialHigh);
     let jobs = w.residents.employed;
-    // A density change still mismatches, so it closes like any other repaint.
+    // A change of shops' density still mismatches, so it closes like any other repaint.
     paint(&mut w, 170.0, Zone::CommercialHigh);
-    paint(&mut w, 50.0, Zone::ResidentialLow);
+    paint(&mut w, 50.0, Zone::Mixed);
     assert!(shops.iter().all(|&b| w.building_closing(b)));
     assert!(flats.iter().all(|&b| w.building_closing(b)));
     assert!(shops.iter().all(|&b| !w.building_accepts_assignments(b)));

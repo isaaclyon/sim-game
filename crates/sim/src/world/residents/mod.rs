@@ -13,7 +13,7 @@ mod tests;
 
 use crate::citizen::{CitizenId, HomeId, HouseholdId};
 use crate::rng::Rng;
-pub(in crate::world) use allocation::{capacity, ring_area};
+pub(in crate::world) use allocation::{capacity, capacity_with_policy, ring_area};
 use std::cmp::Reverse;
 use std::collections::{BTreeSet, BinaryHeap};
 

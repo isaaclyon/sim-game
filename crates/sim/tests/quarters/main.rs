@@ -323,7 +323,12 @@ fn what_stands_there_stays() {
 fn a_village_gets_what_a_village_knows() {
     let mut w = World::on_map(MapKind::Flat, Config::default(), 30, 30);
     assert!(lay(&mut w, QuarterKind::OldTown, &convex(), 1));
-    let known = [Zone::None, Zone::ResidentialLow, Zone::CommercialLow];
+    let known = [
+        Zone::None,
+        Zone::ResidentialLow,
+        Zone::CommercialLow,
+        Zone::Homes,
+    ];
     assert!(zones(&w).iter().all(|z| known.contains(z)));
 }
 

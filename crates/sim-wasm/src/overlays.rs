@@ -32,6 +32,13 @@ impl Sim {
         self.buf.clone()
     }
 
+    /// `[level, n, x0, y0, …]` per lot for homes that may grow denser; see
+    /// `World::write_density_map`.
+    pub fn density_map(&mut self) -> Vec<f32> {
+        self.world.write_density_map(&mut self.buf);
+        self.buf.clone()
+    }
+
     /// Whether missing fire cover counts in `service_gaps`; it turns with population, which
     /// no version tracks.
     pub fn fire_gaps_shown(&self) -> bool {

@@ -40,7 +40,7 @@ const arc = (x: number, y: number, r: number, from: number, to: number): Line =>
 
 export const PLANS: Record<QuarterKind, QuarterPlan> = {
   [QuarterKind.OldTown]: {
-    ground: Zone.Townhouse,
+    ground: Zone.Homes,
     patches: [
       [Zone.Mixed, at('-10 -9, 9 -8, 11 9, -9 8')],
       [Zone.None, at('-4 -4, 5 -3, 4 4, -5 3')],
@@ -102,7 +102,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     half: 0.75,
   },
   [QuarterKind.TownhouseRows]: {
-    ground: Zone.Townhouse,
+    ground: Zone.Homes,
     patches: [[Zone.CommercialLow, box(-3.6, -3.5, 3.6, 3.5)]],
     streets: [
       at('-22 0, 22 0'),
@@ -115,7 +115,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     half: 0.7,
   },
   [QuarterKind.ApartmentQuarter]: {
-    ground: Zone.ResidentialHigh,
+    ground: Zone.Homes,
     patches: [
       [Zone.Mixed, box(-7, -6, 7, 6)],
       [Zone.None, box(8, 1, 22, 15)],
@@ -147,7 +147,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
   [QuarterKind.MainStreet]: {
     ground: Zone.ResidentialLow,
     patches: [
-      [Zone.Townhouse, box(-22, -8.5, 22, 8.5)],
+      [Zone.Homes, box(-22, -8.5, 22, 8.5)],
       [Zone.Mixed, box(-22, -5, 22, 5)],
     ],
     streets: [
@@ -160,7 +160,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     half: 0.7,
   },
   [QuarterKind.Downtown]: {
-    ground: Zone.ResidentialHigh,
+    ground: Zone.Homes,
     patches: [
       [Zone.Office, box(-14, -10, 14, 10)],
       [Zone.CommercialHigh, box(-8, -5, 8, 5)],
@@ -179,7 +179,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     half: 0.75,
   },
   [QuarterKind.Waterfront]: {
-    ground: Zone.Townhouse,
+    ground: Zone.Homes,
     patches: [[Zone.Mixed, at('-22 -8, -10 -6, 4 -7, 22 -4, 22 3, 4 0, -10 1, -22 -1')]],
     streets: [
       at('-22 -8, -10 -6, 4 -7, 22 -4'),
@@ -194,8 +194,8 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
   [QuarterKind.TransitVillage]: {
     ground: Zone.ResidentialLow,
     patches: [
-      [Zone.Townhouse, arc(0, 0, 14.4, 0, 4)],
-      [Zone.ResidentialHigh, arc(0, 0, 9.5, 0, 4)],
+      [Zone.Homes, arc(0, 0, 14.4, 0, 4)],
+      [Zone.Homes, arc(0, 0, 9.5, 0, 4)],
       [Zone.CommercialHigh, arc(0, 0, 4.8, 0, 4)],
     ],
     streets: [
@@ -208,7 +208,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     half: 0.7,
   },
   [QuarterKind.Workshop]: {
-    ground: Zone.Townhouse,
+    ground: Zone.Homes,
     patches: [
       [Zone.IndustrialLow, box(-22, 1, -10, 15)],
       [Zone.IndustrialLow, box(-1, -15, 11, -7)],

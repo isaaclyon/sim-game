@@ -103,17 +103,28 @@ impl World {
     /// Lowest-id vacant home other than `old` that fits `size` and accepts assignments. The
     /// index only narrows the candidates; the full eligibility test still decides.
     pub(in crate::world) fn vacant_home(&self, old: usize, size: usize) -> Option<usize> {
+        // Who has to go for something denser gets the nearest home (ADR 0109); others the oldest.
+        let front = (self.homes.building.get(old))
+            .filter(|&&b| self.density.replacing(b))
+            .map(|&b| self.building_front(b));
+        let near = |h: usize| {
+            front.map_or(0, |a| {
+                let b = self.building_front(self.homes.building[h]);
+                (a.0 - b.0).hypot(a.1 - b.1) as u32
+            })
+        };
         self.residents
             .vacant
             .iter()
             .map(|&h| h as usize)
-            .find(|&h| {
+            .filter(|&h| {
                 h != old
                     && !self.outside.expects(h as HomeId)
                     && self.homes.household[h].is_none()
                     && self.homes.capacity[h] as usize >= size
                     && self.building_fills_vacancies(self.homes.building[h])
             })
+            .min_by_key(|&h| (near(h), h))
     }
 
     /// The vacancy index lists exactly the vacant homes of active buildings that are not closing.

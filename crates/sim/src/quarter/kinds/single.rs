@@ -106,11 +106,11 @@ pub(super) const TOWNHOUSE_ROWS: Kind = Kind {
     links: 3,
     rules: &[
         all(Place::Corner(30.0), &[Zone::CommercialLow]),
-        all(Place::Rest, &[Zone::Townhouse]),
+        all(Place::Rest, &[Zone::Homes]),
     ],
 };
 
-/// Towers of flats in deep green blocks.
+/// Deep green blocks, with room for towers of flats once the town asks for them (ADR 0109).
 pub(super) const APARTMENT_QUARTER: Kind = Kind {
     era: Era::Town,
     depth: 112.0,
@@ -134,7 +134,7 @@ pub(super) const APARTMENT_QUARTER: Kind = Kind {
     links: 3,
     rules: &[
         all(Place::Corner(60.0), &[Zone::Mixed]),
-        all(Place::Rest, &[Zone::ResidentialHigh]),
+        all(Place::Rest, &[Zone::Homes]),
     ],
 };
 

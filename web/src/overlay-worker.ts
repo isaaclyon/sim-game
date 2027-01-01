@@ -19,6 +19,7 @@ export class OverlaySender {
   private schools = '';
   private schoolsAt = -Infinity;
   private taxes: Float32Array | null = null;
+  private density: Float32Array | null = null;
   private taxesAt = -Infinity;
   private pollutionVersion = -1;
   private pollutionAt = -Infinity;
@@ -35,6 +36,7 @@ export class OverlaySender {
     this.trafficAt = this.servicesAt = this.schoolsAt = -Infinity;
     this.services = this.schools = '';
     this.taxes = null;
+    this.density = null;
     this.taxesAt = -Infinity;
     this.pollutionVersion = -1;
     this.pollutionAt = -Infinity;
@@ -95,12 +97,15 @@ export class OverlaySender {
   private sendTaxes(s: Sim, force: boolean, now: number) {
     if (!force && now - this.taxesAt < TAXES_INTERVAL_MS) return;
     this.taxesAt = now;
-    const lots = s.tax_map();
-    const was = this.taxes;
-    if (was && was.length === lots.length && lots.every((v, i) => v === was[i])) return;
-    this.taxes = lots;
+    this.taxes = this.sendLots('taxes', s.tax_map(), this.taxes);
+    this.density = this.sendLots('density', s.density_map(), this.density);
+  }
+
+  private sendLots(type: 'taxes' | 'density', lots: Float32Array, was: Float32Array | null) {
+    if (was && was.length === lots.length && lots.every((v, i) => v === was[i])) return was;
     const copy = lots.slice();
-    this.post({ type: 'taxes', lots: copy }, [copy.buffer]);
+    this.post({ type, lots: copy }, [copy.buffer]);
+    return lots;
   }
 
   /** `schoolView`: the sim's one array is `[schools_len, roads_len, schools…, roads…, homes…]`. */

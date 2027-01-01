@@ -77,7 +77,7 @@ fn a_waterfront_needs_a_shore_and_puts_its_shops_there() {
             .collect();
         far.iter().sum::<f32>() / far.len().max(1) as f32
     };
-    assert!(away(Zone::Mixed) < away(Zone::Townhouse));
+    assert!(away(Zone::Mixed) < away(Zone::ResidentialLow));
 }
 
 #[test]

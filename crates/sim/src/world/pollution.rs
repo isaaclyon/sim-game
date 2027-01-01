@@ -235,9 +235,7 @@ impl World {
     /// Townhouses fill last on land with no shops, school or trees nearby (ADR 0076).
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
-            Zone::ResidentialLow | Zone::Townhouse | Zone::ResidentialHigh | Zone::Mixed => {
-                RESIDENTIAL_LAND_PEOPLE
-            }
+            zone if zone.is_home() => RESIDENTIAL_LAND_PEOPLE,
             Zone::CommercialLow | Zone::CommercialHigh | Zone::Office => COMMERCIAL_LAND_PEOPLE,
             _ => return 0,
         };

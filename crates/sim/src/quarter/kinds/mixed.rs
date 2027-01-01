@@ -7,11 +7,11 @@ use crate::zone::Zone;
 
 const STREET: &[RoadClass] = &[RoadClass::Street];
 const TREES: &[RoadClass] = &[RoadClass::TreeLined];
-const ROWS: &[Zone] = &[Zone::Townhouse, Zone::ResidentialLow];
+const ROWS: &[Zone] = &[Zone::Homes];
 const HOUSES: &[Zone] = &[Zone::ResidentialLow];
 /// Flats over shops, or only shops in a village.
 const OVER_SHOPS: &[Zone] = &[Zone::Mixed, Zone::CommercialLow];
-const FLATS: &[Zone] = &[Zone::ResidentialHigh];
+const FLATS: &[Zone] = &[Zone::Homes];
 
 pub(super) const OLD_TOWN: Kind = Kind {
     era: Era::Village,
@@ -37,12 +37,8 @@ pub(super) const OLD_TOWN: Kind = Kind {
     rules: &[
         all(Place::Square, &[Zone::Mixed, Zone::CommercialLow]),
         some(Place::Main(105.0), 60, &[Zone::Mixed, Zone::CommercialLow]),
-        some(
-            Place::Within(0.6),
-            80,
-            &[Zone::Townhouse, Zone::ResidentialLow],
-        ),
-        some(Place::Rest, 20, &[Zone::Townhouse, Zone::ResidentialLow]),
+        some(Place::Within(0.6), 80, &[Zone::Homes]),
+        some(Place::Rest, 20, &[Zone::Homes]),
         all(Place::Rest, &[Zone::ResidentialLow]),
     ],
 };
@@ -70,11 +66,7 @@ pub(super) const NEIGHBORHOOD: Kind = Kind {
     links: 2,
     rules: &[
         all(Place::Corner(46.0), &[Zone::CommercialLow]),
-        some(
-            Place::Main(f32::MAX),
-            40,
-            &[Zone::Townhouse, Zone::ResidentialLow],
-        ),
+        some(Place::Main(f32::MAX), 40, &[Zone::Homes]),
         all(Place::Rest, &[Zone::ResidentialLow]),
     ],
 };
@@ -166,15 +158,8 @@ pub(super) const WATERFRONT: Kind = Kind {
     links: 3,
     rules: &[
         some(Place::Shore(62.0), 75, OVER_SHOPS),
-        all(
-            Place::Shore(62.0),
-            &[Zone::ResidentialHigh, Zone::ResidentialLow],
-        ),
-        some(
-            Place::Shore(150.0),
-            35,
-            &[Zone::ResidentialHigh, Zone::Townhouse, Zone::ResidentialLow],
-        ),
+        all(Place::Shore(62.0), &[Zone::Homes]),
+        some(Place::Shore(150.0), 35, &[Zone::Homes]),
         some(Place::Rest, 75, ROWS),
         all(Place::Rest, HOUSES),
     ],

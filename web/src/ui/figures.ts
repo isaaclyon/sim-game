@@ -3,7 +3,6 @@
 import {
   type CityStatus,
   type Complaint,
-  type Demand,
   type EducationStats,
   Era,
   type FireStats,
@@ -221,11 +220,16 @@ const WANTED = 10;
 /** What the town wants built, the most wanted first, two at most: `Shops and industry`. */
 export function wantsText(s: Pick<Stats, 'demand' | 'population'>): string {
   if (s.population === 0) return 'Somewhere to live';
-  const wanted = (Object.keys(WANTS) as (keyof Demand)[])
+  const wanted = (Object.keys(WANTS) as (keyof typeof WANTS)[])
     .filter((use) => s.demand[use] >= WANTED)
     .sort((a, b) => s.demand[b] - s.demand[a])
     .slice(0, 2)
-    .map((use) => WANTS[use]);
+    // Houses once little but them will do (ADR 0109).
+    .map((use) =>
+      use === 'residential' && s.demand.houses * 3 > s.demand.residential * 2
+        ? 'houses'
+        : WANTS[use],
+    );
   const text = wanted.join(' and ') || 'nothing more';
   return text.charAt(0).toUpperCase() + text.slice(1);
 }

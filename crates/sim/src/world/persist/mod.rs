@@ -16,9 +16,11 @@ use crate::citizen::CitizenId;
 use crate::land::{Land, SavedLand};
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Every other version is
-/// refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 38;
+/// Bump on any change to what the payload holds or how it is laid out. Every version but the one
+/// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
+pub const SAVE_VERSION: u32 = 39;
+/// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
+const BEFORE_DENSITY: u32 = 38;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -116,6 +118,7 @@ impl World {
                 &self.council,
                 &self.districts,
                 &self.outside,
+                &self.density,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -144,7 +147,7 @@ impl World {
             return Err(SaveError::Truncated);
         }
         let version = u32::from_le_bytes(le(bytes, 8));
-        if version != SAVE_VERSION {
+        if version != SAVE_VERSION && version != BEFORE_DENSITY {
             return Err(SaveError::UnsupportedVersion(version));
         }
         if bytes.len() < HEADER {
@@ -182,6 +185,9 @@ impl World {
         world.council = part(&mut rest)?;
         world.districts = part(&mut rest)?;
         world.outside = part(&mut rest)?;
+        if version > BEFORE_DENSITY {
+            world.density = part(&mut rest)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -225,6 +231,9 @@ impl World {
         world.settle_turns();
         world.guess_came_track();
         world.count_crowds();
+        if version == BEFORE_DENSITY {
+            world.open_up_homes();
+        }
         Ok(world)
     }
 }

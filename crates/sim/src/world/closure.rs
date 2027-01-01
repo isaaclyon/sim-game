@@ -38,6 +38,17 @@ impl World {
             .is_some_and(|&due| due != u64::MAX)
     }
 
+    /// Starts emptying a home that something denser will replace (ADR 0109).
+    pub(super) fn close_for_denser(&mut self, b: BuildingId) {
+        // Buildings put up since the last edit have no slot yet.
+        self.closures
+            .due
+            .resize(self.buildings.active.len(), u64::MAX);
+        self.schedule_closure_step(b);
+        self.list_vacancies(b, false);
+        self.count_supply(b);
+    }
+
     fn schedule_closure_step(&mut self, b: BuildingId) {
         let tenths = ((STEP_MAX_S - STEP_MIN_S) * 10.0) as u32 + 1;
         let seconds = STEP_MIN_S + self.residents.rng.below(tenths) as f32 / 10.0;
@@ -69,7 +80,11 @@ impl World {
             if self.buildings.switch_tower(b as BuildingId, zone) {
                 self.count_switched_jobs(b);
             }
-            let matches = zone == self.buildings.zone[b];
+            if zone != Zone::Homes {
+                self.density.call_off(b as BuildingId, lot);
+            }
+            let matches =
+                zone.keeps(self.buildings.zone[b]) && !self.density.replacing(b as BuildingId);
             if !matches && !closing {
                 self.schedule_closure_step(b as BuildingId);
                 self.list_vacancies(b as BuildingId, false);
@@ -185,6 +200,7 @@ impl World {
                 );
                 self.count_supply(b);
                 if gone {
+                    self.density.emptied(b);
                     emptied.push(lot);
                 }
             }

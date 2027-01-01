@@ -1,7 +1,7 @@
 // The key to each view: its colours in words, one line on how to read it, and which of the
 // town's needs it explains (ADR 0037, 0057, 0058, 0060). Colours come from the palette the map
 // itself uses.
-import { POLLUTION, SCHOOL_VIEW, SERVICES, TAXES, TRAFFIC } from '../palette';
+import { DENSITY, POLLUTION, SCHOOL_VIEW, SERVICES, TAXES, TRAFFIC } from '../palette';
 import { Need } from '../protocol';
 import type { IconName } from './icons';
 
@@ -18,6 +18,7 @@ export type ViewId =
   | 'services'
   | 'schools'
   | 'taxes'
+  | 'density'
   | 'power'
   | 'water'
   | 'fire';
@@ -144,6 +145,21 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     about:
       'Per adult or job. Homes pay by land value, jobs by how well schooled their workers are. Grey lots pay nothing.',
     needs: [Need.Shops, Need.PrimarySchool, Need.HighSchool],
+  },
+  density: {
+    label: 'Density',
+    title: 'Room to grow denser',
+    icon: 'building',
+    group: 'People',
+    swatches: [
+      [css(DENSITY[0]), 'Houses'],
+      [css(DENSITY[1]), 'Two to four homes in one'],
+      [css(DENSITY[2]), 'Townhouses and small flats'],
+      [css(DENSITY[3]), 'Apartments'],
+    ],
+    about:
+      'What each place zoned for homes of any size could carry. Jobs and shops close by, land value and bus stops push it up. It is built once the town is short of homes.',
+    needs: [],
   },
   traffic: {
     label: 'Traffic',

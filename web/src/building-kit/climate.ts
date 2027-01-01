@@ -46,9 +46,9 @@ export function climateDesign(b: Building): Archetype | null {
     return lists.rows[Math.floor((own < 0.35 ? own / 0.35 : run()) * lists.rows.length)];
   }
   const list =
-    b.zone === Zone.ResidentialLow
+    b.zone === Zone.ResidentialLow || b.zone === Zone.Plex
       ? lists.houses[b.era === Era.Village ? 1 : 0]
-      : b.zone === Zone.ResidentialHigh && b.height <= LOW_RISE
+      : (b.zone === Zone.ResidentialHigh || b.zone === Zone.WalkUp) && b.height <= LOW_RISE
         ? lists.flats
         : b.zone === Zone.CommercialLow
           ? lists.shops

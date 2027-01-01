@@ -15,6 +15,7 @@ mod crowds;
 mod cycling;
 mod demand;
 mod demolish;
+mod density;
 mod designs;
 mod detours;
 mod districts;
@@ -87,6 +88,7 @@ pub use config::Config;
 pub use council::{CouncilFacts, Policy};
 pub use crowds::CROWD_STRIDE;
 pub use demand::Demand;
+pub use density::{Hold, Outlook};
 pub use districts::{
     DistrictInfo, DistrictPlan, DistrictPolicy, DistrictRefusal, MOST_DISTRICTS, STREET_STRIDE,
 };
@@ -276,6 +278,9 @@ pub struct World {
     /// The road from outside and who is on it (ADR 0104). Saved after the rest.
     #[serde(skip)]
     outside: outside::Outside,
+    /// How homes grow denser (ADR 0109). Saved after the rest.
+    #[serde(skip)]
+    density: density::Density,
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
@@ -309,6 +314,7 @@ impl World {
             views: Vec::new(),
             crosswalks: Default::default(),
             outside: Default::default(),
+            density: Default::default(),
             dropping: BTreeSet::new(),
             designs: Default::default(),
             #[cfg(test)]

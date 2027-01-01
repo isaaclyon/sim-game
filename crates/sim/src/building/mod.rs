@@ -275,6 +275,8 @@ impl Buildings {
         let tower = self.burnt_tower(lot, zone);
         let mut height = match zone {
             Zone::ResidentialLow => 3.0 * (1 + rng.below(2)) as f32,
+            Zone::Plex => 6.0,
+            Zone::WalkUp => 3.0 * (3 + rng.below(2)) as f32,
             Zone::Townhouse => row::height(lots, lot, roads, seed, &mut rng),
             Zone::ResidentialHigh => 3.0 * (4 + rng.below(5)) as f32,
             Zone::CommercialLow => {
@@ -304,7 +306,11 @@ impl Buildings {
                         0.0
                     }
             }
-            Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => {
+            Zone::None
+            | Zone::Homes
+            | Zone::PrimarySchool
+            | Zone::PublicSpace
+            | Zone::HighSchool => {
                 unreachable!("only zoned lots are scheduled")
             }
         };

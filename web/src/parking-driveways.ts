@@ -56,7 +56,7 @@ export function driveway(lot: Pt[], wall: Edge): Driveway | null {
 /** The garage door of flats and townhouses: `s` along the front and its width. Null if the
  * front has no room for one beside the stoop or the shops. */
 export function portal(zone: number, wall: Edge): { s: number; width: number } | null {
-  if (zone === Zone.ResidentialHigh)
+  if (zone === Zone.ResidentialHigh || zone === Zone.WalkUp)
     return { s: wall.L / 2, width: Math.min(Math.max(wall.L * 0.48, 3.2), 5.6) };
   if (zone !== Zone.Townhouse && zone !== Zone.Mixed) return null;
   // Their own doors are at or past the middle, or at the far end.

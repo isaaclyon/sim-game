@@ -62,6 +62,7 @@ function design(b: Building): Archetype {
   if (local) return local;
   if (b.zone === Zone.Townhouse) return townhouseDesign(b);
   const lists = b.era === Era.Village ? VILLAGE_DESIGNS : DESIGNS;
+  const use = b.zone === Zone.Plex ? 1 : b.zone === Zone.WalkUp ? 2 : Math.round(b.zone);
   const list =
     b.zone === Zone.Mixed
       ? MIXED
@@ -70,7 +71,7 @@ function design(b: Building): Archetype {
         : // Stores were towers before offices had a zone, and old cities still have some (ADR 0075).
           b.zone === Zone.CommercialHigh && b.height > STORE_MAX_HEIGHT
           ? STORE_TOWERS
-          : lists[Math.min(Math.max(Math.round(b.zone), 1), 6) - 1];
+          : lists[Math.min(Math.max(use, 1), 6) - 1];
   return list[Math.floor(seeded(b.ring, DESIGN_SEED)() * list.length)];
 }
 

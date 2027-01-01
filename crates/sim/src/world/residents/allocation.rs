@@ -95,10 +95,10 @@ pub(in crate::world) fn capacity_with_policy(
             0.0
         };
         let usable = area * ((height - shop) / 3.0).floor().max(1.0) * keep;
-        c.homes = if zone == Zone::ResidentialLow {
-            1
-        } else {
-            (usable / 80.0).floor().max(1.0) as u32
+        c.homes = match zone {
+            Zone::ResidentialLow => 1,
+            Zone::Plex => (usable / 85.0).round().clamp(2.0, 4.0) as u32,
+            _ => (usable / 80.0).floor().max(1.0) as u32,
         };
         c.home_size = (usable / c.homes as f32 / 25.0).floor().clamp(2.0, 7.0) as u8;
     }
@@ -118,7 +118,8 @@ impl World {
         self.buildings.active.get(i) == Some(&true)
             && !self.building_closing(b)
             && (self.buildings.zone[i].is_service()
-                || self.lots.zone(self.buildings.lot[i], &self.zones) == self.buildings.zone[i])
+                || (self.lots.zone(self.buildings.lot[i], &self.zones))
+                    .keeps(self.buildings.zone[i]))
             && self.building_node(b).is_some()
     }
 

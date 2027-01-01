@@ -64,6 +64,7 @@ const HOMES = new Set<number>([
   Zone.Townhouse,
   Zone.ResidentialHigh,
   Zone.Mixed,
+  Zone.Homes,
 ]);
 
 export class Guide {
@@ -113,7 +114,7 @@ export class Guide {
   /** `cells` as in the `zones` message. */
   setZones(cells: Uint8Array) {
     this.done[1] = cells.some((z) => HOMES.has(z));
-    this.done[2] = cells.some((z) => z >= 3 && z !== Zone.Townhouse);
+    this.done[2] = cells.some((z) => z >= 3 && (z === Zone.Mixed || !HOMES.has(z)));
   }
 
   /** `plants` as in the `power` message. */
