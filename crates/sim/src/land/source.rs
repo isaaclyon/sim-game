@@ -13,7 +13,7 @@ use crate::check::{Check, ensure};
 use crate::geometry::Point;
 
 /// The longest side a saved map may have, and how far from the origin it may lie, metres. The game's
-/// maps are 8 km a side. Making land takes time by its area, so a save must not ask for any size.
+/// new maps are 9.96 km a side. Making land takes time by its area, so a save must not ask for any size.
 const MOST: f32 = 10_000.0;
 
 /// What the generator is told.

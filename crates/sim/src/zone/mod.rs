@@ -1,5 +1,7 @@
 //! The zone grid: what the player painted, one byte per square cell (ADR 0014).
 
+mod chunks;
+pub(crate) use chunks::Chunks;
 use serde::{Deserialize, Serialize};
 
 /// Side of one zone cell, metres.
@@ -214,6 +216,8 @@ pub struct ZoneGrid {
     pub version: u32,
     /// Cells with a zone other than `Zone::None`.
     zoned: u32,
+    #[serde(skip)]
+    pub(crate) chunks: Chunks,
 }
 
 impl ZoneGrid {
@@ -237,6 +241,7 @@ impl ZoneGrid {
             cells: vec![Zone::None as u8; cols as usize * rows as usize],
             version: 0,
             zoned: 0,
+            chunks: Chunks::new(cols, rows),
         }
     }
 
@@ -295,6 +300,7 @@ impl ZoneGrid {
             } else if zone == Zone::None {
                 self.zoned -= 1;
             }
+            self.chunks.set(self.cols, i, zone);
             *cell = zone as u8;
         }
         if !changed.is_empty() {

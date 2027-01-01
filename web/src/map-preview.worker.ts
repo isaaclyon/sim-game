@@ -2,19 +2,17 @@
 // a second and the town in play runs on behind the menu; the page starts and closes it.
 import { decodeClimate, encodeSettings } from './land-worker';
 import init, { MapSketch } from './pkg/sim_wasm';
-import type { MapPreview, PreviewMap } from './protocol-land.ts';
-
-/** The game's maps, in blocks each way. */
-const MAP = 60;
+import { MAP_SIZE, type MapPreview, type PreviewMap } from './protocol-land.ts';
 
 const loading = init();
 
 self.onmessage = async (e: MessageEvent<PreviewMap>) => {
   await loading;
   const { map, seed, settings, rev, rough = false } = e.data;
+  const { cols, rows } = MAP_SIZE;
   const sketch = settings
-    ? MapSketch.of_custom(encodeSettings(settings), seed, MAP, MAP, rough)
-    : MapSketch.of_map(map, seed, MAP, MAP, rough);
+    ? MapSketch.of_custom(encodeSettings(settings), seed, cols, rows, rough)
+    : MapSketch.of_map(map, seed, cols, rows, rough);
   const [river, heights] = [sketch.river_outline(), sketch.heights()];
   const bounds = [...sketch.bounds()] as MapPreview['bounds'];
   // The land decides where roads and farms lie, so a rough map would show them in the wrong place.
