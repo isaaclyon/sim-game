@@ -42,6 +42,7 @@ fn settle(w: &mut World, link: bool) -> [f32; 4] {
         cols: 3,
         rows: 3,
         class: RoadClass::Street,
+        bend: false,
     }));
     let at = |u: f32, v: f32| (bx + ux * u - uy * v, by + uy * u + ux * v);
     for (k, zone) in [
@@ -365,6 +366,7 @@ fn every_linked_home_fills_in_time() {
                 cols: 1,
                 rows: 1,
                 class: RoadClass::Street,
+                bend: false,
             }));
             let (px, py) = (x + (ux - uy) * 40.0, y + (uy + ux) * 40.0);
             assert!(w.apply(Command::ZoneSweep {

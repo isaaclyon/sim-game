@@ -236,6 +236,7 @@ export class NewTown {
     climate,
     road,
     streams,
+    old,
   }: MapPreview) {
     this.busy = false;
     const moved = rev !== this.rev;
@@ -261,6 +262,7 @@ export class NewTown {
       climate,
       road,
       streams,
+      old,
     );
   }
 }

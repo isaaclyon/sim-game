@@ -27,6 +27,8 @@ pub struct MapSketch {
     land: Land,
     bounds: [f32; 4],
     seed: u64,
+    road: Vec<f32>,
+    lines: Vec<f32>,
 }
 
 impl MapSketch {
@@ -34,7 +36,13 @@ impl MapSketch {
         let cfg = Config::default();
         let bounds = World::empty(cfg.clone(), cols, rows).bounds();
         let land = World::land_for(source, cfg, cols, rows, rough);
-        Self { land, bounds, seed }
+        Self {
+            land,
+            bounds,
+            seed,
+            road: Vec::new(),
+            lines: Vec::new(),
+        }
     }
 }
 
@@ -60,10 +68,22 @@ impl MapSketch {
         self.bounds.to_vec()
     }
 
-    /// `[x, y]` along the road from outside a town here would start with (ADR 0104). It takes a while,
-    /// and on a rough map it would run elsewhere.
+    /// Works out what a town here would start with (ADR 0104, 0111), for `outside_road` and `old_lines`.
+    /// It takes a while, and on a rough map it would lie elsewhere.
+    pub fn plan_start(&mut self) {
+        let (road, past) = World::start_on(&self.land, self.bounds, self.seed);
+        self.road = road;
+        past.write_lines(&mut self.lines);
+    }
+
+    /// `[x, y]` along the road from outside; empty before `plan_start`.
     pub fn outside_road(&self) -> Vec<f32> {
-        World::outside_road_on(&self.land, self.bounds, self.seed)
+        self.road.clone()
+    }
+
+    /// As `Sim::old_lines`; empty before `plan_start`.
+    pub fn old_lines(&self) -> Vec<f32> {
+        self.lines.clone()
     }
 
     /// As `Sim::river_outline`.
@@ -156,6 +176,19 @@ impl Sim {
     /// `[ax, ay, bx, by]` of a first street to suggest; see `World::write_first_street`.
     pub fn first_street(&mut self) -> Vec<f32> {
         self.world.write_first_street(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// `[kind, n, x0, y0, …]` per old farm lane (0), field edge (1) and river crossing (2) there was
+    /// before the town (ADR 0111).
+    pub fn old_lines(&mut self) -> Vec<f32> {
+        self.world.land.past().write_lines(&mut self.buf);
+        self.buf.clone()
+    }
+
+    /// `[x, y]` per corner of each old field, four to a field.
+    pub fn old_fields(&mut self) -> Vec<f32> {
+        self.world.land.past().write_fields(&mut self.buf);
         self.buf.clone()
     }
 

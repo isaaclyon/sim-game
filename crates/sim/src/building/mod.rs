@@ -46,6 +46,8 @@ pub enum Wait {
 /// Sim seconds a due lot waits before checking demand again. Tuning, not configuration.
 const DEFER_MIN_S: f32 = 10.0;
 const DEFER_MAX_S: f32 = 30.0;
+/// The share of the first wait that lots along old lanes have.
+const EARLY: f32 = 0.3;
 
 #[derive(Default, Serialize, Deserialize)]
 pub struct Buildings {
@@ -94,6 +96,7 @@ impl Buildings {
         last.filter(|&b| self.active[b as usize])
     }
 
+    /// `early` lots, along old lanes, build sooner (ADR 0111).
     /// Called only after zoning or lot edits, never on the traffic tick's idle path.
     pub(crate) fn reconcile(
         &mut self,
@@ -102,6 +105,7 @@ impl Buildings {
         tick: u64,
         dt: f32,
         seed: u64,
+        early: impl Fn(LotId) -> bool,
     ) {
         self.owner.resize(lots.len(), None);
         self.due.resize(lots.len(), None);
@@ -125,7 +129,7 @@ impl Buildings {
             if zone == Zone::None {
                 self.due[l] = None;
             } else if self.due[l].is_none_or(|(_, old, _)| old != zone) {
-                self.schedule(l, zone, tick, dt, seed);
+                self.schedule(l, zone, tick, dt, seed, early(l as LotId));
             }
         }
         self.pending = self
@@ -139,10 +143,11 @@ impl Buildings {
         }
     }
 
-    fn schedule(&mut self, l: usize, zone: Zone, tick: u64, dt: f32, seed: u64) {
+    fn schedule(&mut self, l: usize, zone: Zone, tick: u64, dt: f32, seed: u64, early: bool) {
         // Per-lot RNG keeps construction independent of traffic RNG and edit order.
         let mut rng = Rng::new(seed.wrapping_add(l as u64));
-        let seconds = 2.0 + rng.below(580) as f32 / 10.0;
+        let wait = rng.below(580) as f32 / 10.0;
+        let seconds = 2.0 + if early { wait * EARLY } else { wait };
         let delay = (seconds / dt).ceil().max(1.0) as u64;
         let at = tick.saturating_add(delay);
         self.due[l] = Some((at, zone, Wait::Demand));
@@ -190,7 +195,7 @@ impl Buildings {
             self.forget_tower(l);
         }
         if lots.active[l] && zone != Zone::None {
-            self.schedule(l, zone, tick, dt, seed);
+            self.schedule(l, zone, tick, dt, seed, false);
         }
         true
     }

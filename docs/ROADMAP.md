@@ -697,6 +697,9 @@ hand stays possible.
 - **A town that grows denser by itself – built** ([ADR 0109](adrs/0109-homes-grow-denser-by-themselves.md),
   [0110](adrs/0110-work-grows-with-the-town-and-builders-take-time.md)). Zone homes, shops or industry for any size or kept small; the town
   decides the rest. Next: the owner plays it. Then a mixed-use switch and merging lots.
+- **Land with a past – built** ([ADR 0111](adrs/0111-a-map-has-a-past.md)). New maps start with farm lanes, fields and an old river
+  crossing. Roads along them cost less, growth starts there and grids bend to them. Next: the owner plays it.
+  Then quarters that bend too.
 - **Growth areas**, once quarters look right. The owner wants them to respond more directly to demand. **ADR** before
   code. The rest is proposed, not decided:
   - The player marks several areas and gives each a kind. Demand decides which one grows and, in a mixed one, which part

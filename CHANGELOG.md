@@ -6,6 +6,7 @@ Notable changes to the game. See the [release policy](docs/RELEASING.md).
 
 ### Added
 
+- **Land with a past:** New maps start with faint farm lanes, fields and the posts of an old river crossing. Roads along them cost up to half as much, homes fill in there first, and a grid bends to meet them. Hold Shift for a straight one. Towns you already have stay as they are.
 - **Town music** changes with the hour and the size and bustle of your town. Set Music separately under Volume and weather.
 
 - **Spatial audio** follows passing vehicles and footsteps. Volume and weather in the menu lets you choose the sounds of wind, rain or thunder.

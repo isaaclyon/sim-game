@@ -148,6 +148,10 @@ impl<'a> Line<'a> {
                 let cols = self.number("column count")?;
                 let rows = self.number("row count")?;
                 let class = self.class()?;
+                let bend = self.words.clone().next() == Some("bend");
+                if bend {
+                    self.words.next();
+                }
                 Command::BuildGrid {
                     ox,
                     oy,
@@ -157,6 +161,7 @@ impl<'a> Line<'a> {
                     cols,
                     rows,
                     class,
+                    bend,
                 }
             }
             "via" => {

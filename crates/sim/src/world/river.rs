@@ -95,7 +95,8 @@ impl World {
                 let mut metres = 0.0;
                 for (leg, _) in plan.new_legs(&self.roads) {
                     self.land.write_bridges(leg, &mut spans);
-                    metres += self.land.bridge_m(leg);
+                    metres +=
+                        self.land.bridge_m(leg) - self.land.past.saving(&self.land, leg).bridge_m;
                 }
                 out[1] = (metres * land::build_rate(class)).round() as f32;
                 for [a, b] in spans {

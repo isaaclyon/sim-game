@@ -4,7 +4,15 @@ import { RoadClass } from '../protocol';
 import { isDesign } from '../road-designs';
 import { h } from './dom';
 import { dollars } from './figures';
-import { blocked, bridgeText, type Quote, quoteText, roadName, roadWarning } from './hints';
+import {
+  blocked,
+  bridgeText,
+  type Quote,
+  quoteText,
+  roadName,
+  roadWarning,
+  savedText,
+} from './hints';
 import { iconSvg } from './icons';
 import { roadLanes } from './road-lanes';
 import { diamond } from './signs';
@@ -41,10 +49,10 @@ export class Readout {
     const reason = blocked(quote);
     if (reason) return this.refuse(at, reason);
     const warning = roadWarning(quote);
-    const bridge = bridgeText(quote);
-    this.set(`${title}|${about}|${bridge}|${warning}`, () => [
+    const notes = [bridgeText(quote), savedText(quote)].filter(Boolean);
+    this.set(`${title}|${about}|${notes}|${warning}`, () => [
       h('span', {}, h('b', {}, title), ...(about ? [h('small', {}, about)] : [])),
-      ...(bridge ? [h('span', {}, h('small', {}, bridge))] : []),
+      ...notes.map((note) => h('span', {}, h('small', {}, note))),
       ...caution(warning),
     ]);
     this.place(at, quote?.affordable === false);

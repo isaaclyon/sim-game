@@ -111,6 +111,8 @@ export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
   road: Float32Array;
   /** As in `land`. */
   streams: Float32Array;
+  /** `old.lines` as in `land` (ADR 0111); empty if `rough`. */
+  old: Float32Array;
 }
 
 export type LandMessage =
@@ -133,6 +135,9 @@ export type LandMessage =
     firstStreet: Float32Array;
     /** Where that road is only seen, past where its cars come and go: `[n, x0, y0, …]` per end, outwards. */
     tails: Float32Array;
+    /** What was here before the town (ADR 0111): `[kind, n, x0, y0, …]` per old farm lane (0), field edge (1)
+     * and river crossing (2), and `[x, y]` per corner of each field, four to one. Empty for older towns. */
+    old: { lines: Float32Array; fields: Float32Array };
     /** `[n, x0, y0, half0, …]` per stream on the map and past it, from its source down (ADR 0105): points
      * and half its width there, metres. For looks only. */
     streams: Float32Array;

@@ -17,8 +17,9 @@ self.onmessage = async (e: MessageEvent<PreviewMap>) => {
     : MapSketch.of_map(map, seed, MAP, MAP, rough);
   const [river, heights] = [sketch.river_outline(), sketch.heights()];
   const bounds = [...sketch.bounds()] as MapPreview['bounds'];
-  // The land decides where the road runs, so a rough map would show it in the wrong place.
-  const road = rough ? new Float32Array() : sketch.outside_road();
+  // The land decides where roads and farms lie, so a rough map would show them in the wrong place.
+  if (!rough) sketch.plan_start();
+  const [road, old] = [sketch.outside_road(), sketch.old_lines()];
   const climate = decodeClimate(sketch.climate());
   const streams = sketch.streams();
   sketch.free();
@@ -34,6 +35,7 @@ self.onmessage = async (e: MessageEvent<PreviewMap>) => {
     climate,
     road,
     streams,
+    old,
   };
   self.postMessage(answer, { transfer: [river.buffer, heights.buffer] });
 };

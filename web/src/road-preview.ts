@@ -103,6 +103,7 @@ export function showRoad(
           ...losses(msg.clearance),
           cutOff: msg.cutOff?.[0],
           bridge: msg.land.cost,
+          saved: msg.saved,
         }
       : null;
   showReadout(
@@ -140,6 +141,7 @@ export function showGrid(
         cost: msg.cost,
         affordable: msg.affordable,
         ...losses(msg.lost),
+        saved: msg.saved,
         ...(clearance ? { around: aroundText(clearance) } : {}),
       }
     : clearance

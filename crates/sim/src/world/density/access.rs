@@ -31,6 +31,8 @@ const DULL_LAND: f32 = 0.25;
 const PRIME_LAND: f32 = 0.85;
 /// What a bus stop adds to places this near it, metres.
 const STOP: f32 = 0.08;
+/// And for a street along an old lane or field edge, where a town comes together first (ADR 0111).
+const OLD_WAY: f32 = 0.05;
 const STOP_REACH: f32 = 250.0;
 
 impl World {
@@ -123,7 +125,11 @@ impl World {
         } else {
             0.0
         };
-        ACCESS * jobs / (jobs + HALF_JOBS + self.density.peak * HALF_PEAK) + LAND * land + stop
+        let old = if self.on_old_way(lot) { OLD_WAY } else { 0.0 };
+        ACCESS * jobs / (jobs + HALF_JOBS + self.density.peak * HALF_PEAK)
+            + LAND * land
+            + stop
+            + old
     }
 
     /// `[level, n, x0, y0, …]` per lot zoned for homes that may grow denser: 0 = its place carries

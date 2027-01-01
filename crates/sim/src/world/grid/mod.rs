@@ -3,6 +3,7 @@
 //! network plus the edges already accepted. Planning works on a scratch copy of the roads, so
 //! previews, quotes and builds share it and change nothing until a build applies the plans.
 
+mod bend;
 mod draft;
 mod sliver;
 
@@ -36,6 +37,8 @@ pub(crate) struct Lattice {
     pub cell: f32,
     pub cols: i32,
     pub rows: i32,
+    /// Whether its points slide to old lines nearby (ADR 0111).
+    pub bend: bool,
 }
 
 /// What a grid would build, for previews and the build itself.
@@ -44,6 +47,8 @@ pub(crate) struct GridPlan {
     pub plans: Vec<Plan>,
     /// Dollars for every accepted edge's new legs.
     pub cost: i64,
+    /// Dollars those save along old lines (ADR 0111).
+    pub saved: i64,
     /// `[ax, ay, a_join, bx, by, b_join]` per new leg; joins as `snap` stops in previews:
     /// 0 new end, 1 existing node, 2 splits a road.
     pub roads: Vec<[f32; 6]>,
@@ -97,15 +102,15 @@ impl Lattice {
 
     /// Edges in planning order: along the axis row by row, then across it column by column,
     /// each by increasing index.
-    fn edges(&self) -> Vec<Edge> {
+    fn edges(&self, at: impl Fn(i32, i32) -> Point) -> Vec<Edge> {
         let (i0, i1) = (self.cols.min(0), self.cols.max(0));
         let (j0, j1) = (self.rows.min(0), self.rows.max(0));
         let width = (i1 - i0 + 1) as usize;
         let index = |i: i32, j: i32| (i - i0) as usize + (j - j0) as usize * width;
         let mut out = Vec::new();
         let edge = |i: i32, j: i32, di: i32, dj: i32| Edge {
-            a: self.point(i, j),
-            b: self.point(i + di, j + dj),
+            a: at(i, j),
+            b: at(i + di, j + dj),
             ends: [index(i, j), index(i + di, j + dj)],
             along_axis: di == 1,
             back: if di == 1 {
@@ -129,6 +134,7 @@ impl Lattice {
 }
 
 /// Plans `lattice` as `class` against `net` (ADR 0049). Changes nothing.
+/// Its points are bent to old lines first, if it asks for that (ADR 0111).
 /// Edges that would need a bridge are left out (ADR 0074), and those that would cross one of
 /// `sites` (ADR 0085).
 pub(crate) fn plan(
@@ -139,7 +145,8 @@ pub(crate) fn plan(
     era: Era,
     sites: &Sites,
 ) -> GridPlan {
-    let edges = lattice.edges();
+    let bent = bend::points(net, &land.past, lattice);
+    let edges = lattice.edges(|i, j| bent[&(i, j)]);
     // 1. Edges with existing roads alongside give way to them.
     let fits: Vec<Fit> = edges.iter().map(|e| sliver::fit(net, e.a, e.b)).collect();
     let points = edges.iter().flat_map(|e| e.ends).max().map_or(0, |n| n + 1);
@@ -152,6 +159,7 @@ pub(crate) fn plan(
     let mut out = GridPlan {
         plans: Vec::new(),
         cost: 0,
+        saved: 0,
         roads: Vec::new(),
         dropped: Vec::new(),
         in_the_way: Sites::default(),
@@ -228,6 +236,7 @@ pub(crate) fn plan(
             continue;
         }
         out.cost += money::plan_cost(&scratch, land, &plan, class, era);
+        out.saved += money::plan_saving(&scratch, land, &plan, class, era);
         let code = |join: Join| match join {
             Join::New => 0.0,
             Join::Split(_) => 2.0,

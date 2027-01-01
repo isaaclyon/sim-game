@@ -232,12 +232,13 @@ impl World {
 
     /// Demand a due lot's use needs before it builds: 0 on clean land, more as land value
     /// falls below that (ADR 0037, 0060). Mean land value over the lot's zone cells.
+    /// Less than none along old lanes and field edges, which fill first (ADR 0111).
     /// Townhouses fill last on land with no shops, school or trees nearby (ADR 0076).
     pub(super) fn land_threshold(&self, lot: LotId, zone: Zone) -> i32 {
         let people = match zone {
             zone if zone.is_home() => RESIDENTIAL_LAND_PEOPLE,
             Zone::CommercialLow | Zone::CommercialHigh | Zone::Office => COMMERCIAL_LAND_PEOPLE,
-            _ => return 0,
+            _ => 0,
         };
         let (base, land) = (i32::from(LAND_BASE_BYTE), i32::from(self.lot_land(lot)));
         let dull = if zone == Zone::Townhouse {
@@ -246,7 +247,7 @@ impl World {
         } else {
             0
         };
-        (base - land).max(0) * people / base + dull
+        (base - land).max(0) * people / base + dull - self.old_way_people(lot)
     }
 
     /// Mean land value over `lot`'s cells, `0..=255`.

@@ -38,6 +38,7 @@ fn town(seed: u64) -> World {
         cols: 3,
         rows: 2,
         class: RoadClass::Street,
+        bend: false,
     }));
     for (i, zone) in ZONES.into_iter().cycle().take(6).enumerate() {
         let at = (60.0 + 120.0 * (i % 3) as f32, 60.0 + 120.0 * (i / 3) as f32);

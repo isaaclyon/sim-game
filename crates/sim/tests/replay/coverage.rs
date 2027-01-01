@@ -61,6 +61,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::SpawnAgents { .. } => (0, None),
         Command::BuildRoad { class, .. } => (1, option(class)),
         Command::BuildCurve { class, .. } => (2, option(class)),
+        Command::BuildGrid { bend: true, .. } => (3, Some("bent grid".into())),
         Command::BuildGrid { class, .. } => (3, option(class)),
         Command::SetRoadClass { class, .. } => (4, option(class)),
         Command::DeleteRoad { .. } => (5, None),
@@ -92,7 +93,9 @@ fn words(c: &Command) -> (usize, Option<String>) {
 /// Every option a command can carry, read from each enum's own numbering.
 fn every_option() -> BTreeSet<String> {
     let all = |f: &dyn Fn(u8) -> Option<String>| (0..=u8::MAX).filter_map(f).collect::<Vec<_>>();
-    let mut out: BTreeSet<String> = ["fires true", "fires false"].map(String::from).into();
+    let mut out: BTreeSet<String> = ["fires true", "fires false", "bent grid"]
+        .map(String::from)
+        .into();
     out.extend(all(&|v| PlantKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| {

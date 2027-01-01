@@ -231,7 +231,7 @@ function hillShade(
 
 /** A picture of a map: `river` rings as in the `land` message, around `(cx, cy)`,
  * with `height` in metres and `climate` biome tinting, and the `[x, y]` points of the `road` from
- * outside. */
+ * outside, and the `old` lines there were before (ADR 0111). */
 export function mapPicture(
   river: ArrayLike<number>,
   cx: number,
@@ -240,6 +240,7 @@ export function mapPicture(
   climate: Climate = TEMPERATE,
   road: ArrayLike<number> = [],
   streams: ArrayLike<number> = [],
+  old: ArrayLike<number> = [],
 ): string {
   const [w, d] = VIEW;
   const [x0, y0] = [cx - (w / 2) * METRES, cy - (d / 2) * METRES];
@@ -257,6 +258,15 @@ export function mapPicture(
   let way = '';
   for (let k = 0; k < road.length; k += 2)
     way += `${way ? 'L' : 'M'}${near((road[k] - x0) / METRES, w)} ${near(d - (road[k + 1] - y0) / METRES, d)}`;
+  let lanes = '';
+  let farms = '';
+  for (let i = 0; i < old.length; i += 2 + 2 * old[i + 1]) {
+    let line = '';
+    for (let k = i + 2; k < i + 2 + 2 * old[i + 1]; k += 2)
+      line += `${line ? 'L' : 'M'}${near((old[k] - x0) / METRES, w)} ${near(d - (old[k + 1] - y0) / METRES, d)}`;
+    if (old[i] === 1) farms += line;
+    else lanes += line;
+  }
   let brooks = '';
   for (let i = 0; i < streams.length; i += 1 + 3 * streams[i])
     for (let k = i + 1, on = false; k < i + 1 + 3 * streams[i]; k += 6) {
@@ -283,6 +293,8 @@ export function mapPicture(
     ${height ? hillShade(height, x0, y0, hex(biome.ground.cliffDark), biome.snowLine, hex(biome.ground.snow)) : ''}${biome.desert ? woods : ''}
     ${brooks && `<path d="${brooks}" stroke="${hex(WATER.mid)}" stroke-width="9" ${line}/>`}
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/>
+    ${farms && `<path d="${farms}" stroke="${hex(biome.ground.fieldPlough)}" stroke-width="5" ${line}/>`}
+    ${lanes && `<path d="${lanes}" stroke="${hex(biome.ground.dirt)}" stroke-width="10" ${line}/>`}
     <path d="${way}" stroke="#fff" stroke-width="52" ${line}/>
     <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/></svg>`;
 }

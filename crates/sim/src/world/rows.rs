@@ -66,13 +66,7 @@ impl World {
         }
         self.lots.version = self.lots.version.wrapping_add(1);
         self.update_lots(Scope::Near(self.blocks.rect(block)), false);
-        self.buildings.reconcile(
-            &self.lots,
-            &self.zones,
-            self.totals.tick,
-            self.cfg.dt,
-            self.cfg.seed,
-        );
+        self.reconcile_buildings();
         self.reconcile_closures();
         true
     }
@@ -131,13 +125,7 @@ impl World {
         lots.fit(&self.roads);
         lots.version = self.lots.version.wrapping_add(1);
         self.lots = lots;
-        self.buildings.reconcile(
-            &self.lots,
-            &self.zones,
-            self.totals.tick,
-            self.cfg.dt,
-            self.cfg.seed,
-        );
+        self.reconcile_buildings();
         self.reconcile_closures();
     }
 }

@@ -11,6 +11,8 @@ export interface Field {
   /** Corners in order; strips run parallel to the first edge. */
   corners: [Pt, Pt, Pt, Pt];
   crop: Crop;
+  /** The part of it that must stay clear for the field to stay; all of it if absent. */
+  core?: [Pt, Pt, Pt, Pt];
   /** Points along the far edge where a hedgerow grows, or empty. */
   hedge: Pt[];
 }
@@ -71,11 +73,12 @@ function split([x, y, w, d]: Box, random: () => number): Box[] {
   return halves.flatMap((half) => split(half, random));
 }
 
-function cropOf(t: number): Crop {
+export function cropOf(t: number): Crop {
   return t < 0.35 ? 'fieldWheat' : t < 0.65 ? 'fieldCrop' : t < 0.85 ? 'fieldPlough' : 'meadow';
 }
 
-/** Farms where a farmland noise field is high, off water, woods, slopes and snow. */
+/** Farms where a farmland noise field is high, off water, woods, slopes and snow, and off a map whose
+ * farms the sim knows (ADR 0111). */
 export function placeFields(land: Land): Field[] {
   const [x0, y0, x1, y1] = land.extent;
   const { fieldThreshold, snowLine } = land.biome;
@@ -84,6 +87,7 @@ export function placeFields(land: Land): Field[] {
     x < x1 &&
     y > y0 &&
     y < y1 &&
+    !land.past.owns(x, y) &&
     arable(x, y, snowLine) &&
     !land.woods(x, y) &&
     land.waterDistance(x, y) > 30 &&

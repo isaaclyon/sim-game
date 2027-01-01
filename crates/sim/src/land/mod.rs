@@ -43,6 +43,7 @@ use std::sync::{Arc, OnceLock};
 
 use crate::block::Rect;
 use crate::geometry::{Point, Shape};
+use crate::past::Past;
 use crate::poly::{self, Ring};
 use beyond::Beyond;
 use terrain::Frame;
@@ -88,6 +89,8 @@ pub struct Land {
     source: Option<Source>,
     /// The grid the map was made on, flat ones included.
     around: Option<Frame>,
+    /// What was here before the town (ADR 0111).
+    pub(crate) past: Past,
     /// The land past the map: made with a hilly map, and for others when first asked for.
     beyond: OnceLock<Arc<Beyond>>,
 }
@@ -314,6 +317,16 @@ impl Land {
         if wet { &self.clip } else { &[] }
     }
 
+    /// The edge of all water, which lies on its left.
+    pub(crate) fn shores(&self) -> &[Vec<Point>] {
+        &self.rings
+    }
+
+    /// What was here before the town (ADR 0111).
+    pub fn past(&self) -> &Past {
+        &self.past
+    }
+
     /// `[n, x0, y0, …]` per ring of the river's edge, the river on its left. Rings run along the
     /// edge of the map where the river leaves it.
     pub fn write_river(&self, out: &mut Vec<f32>) {
@@ -334,6 +347,13 @@ impl Land {
                 mix(u64::from(b));
             }
         }
+    }
+
+    /// With what was there before the town too. A save's checksum of the land leaves that out, since
+    /// opening one makes only the land again (ADR 0111).
+    pub(crate) fn hash_with_past(&self, mix: &mut impl FnMut(u64)) {
+        self.hash_into(mix);
+        self.past.hash_into(mix);
     }
 }
 

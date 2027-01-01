@@ -47,9 +47,10 @@ export function wildTrees(land: Land): Float64Array {
     hasHills &&
     Math.hypot(liftAt(x + 8, y) - liftAt(x - 8, y), liftAt(x, y + 8) - liftAt(x, y - 8)) / 16 >=
       0.32;
-  const add = (x: number, y: number, scale: number) => {
+  const add = (x: number, y: number, scale: number, hedge = false) => {
     if (land.waterDistance(x, y) <= 4 || land.streams.distance(x, y) < 1.5) return;
     if (steep(x, y) || land.inField(x, y)) return;
+    if (!hedge && land.past.trodden(x, y)) return;
     // Nothing grows on the snow.
     if (hasHills && snowAt(land.biome, liftAt(x, y), [x, y]) > 0.6) return;
     out.push(x, y, scale);
@@ -74,7 +75,7 @@ export function wildTrees(land: Land): Float64Array {
         }
       }
   }
-  for (const f of land.fields) for (const [x, y] of f.hedge) add(x, y, 0.6 + r() * 0.35);
+  for (const f of land.fields) for (const [x, y] of f.hedge) add(x, y, 0.6 + r() * 0.35, true);
   return new Float64Array(out);
 }
 

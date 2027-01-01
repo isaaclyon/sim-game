@@ -60,6 +60,7 @@ export class LandSender {
       const tails = s.outside_tails();
       const streams = s.streams();
       const rocky = s.rocky_shore();
+      const old = { lines: s.old_lines(), fields: s.old_fields() };
       this.post(
         {
           type: 'land',
@@ -72,6 +73,7 @@ export class LandSender {
           firstStreet,
           tails,
           streams,
+          old,
         },
         [river.buffer, rocky.buffer, heights.buffer, beyond.heights.buffer, streams.buffer],
       );

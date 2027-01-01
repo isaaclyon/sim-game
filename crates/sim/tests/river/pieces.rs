@@ -43,6 +43,7 @@ fn a_grid_by_the_river_leaves_out_bridges_and_blocked_streets_and_names_the_piec
             cols: 5,
             rows: 2,
             class: Street,
+            bend: false,
         }
     };
     let plan = s.w.grid_preview(&grid(&s)).unwrap();

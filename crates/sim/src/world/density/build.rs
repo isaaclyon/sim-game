@@ -73,8 +73,7 @@ impl World {
         if !changed {
             return;
         }
-        let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
-        (self.buildings).reconcile(&self.lots, &self.zones, tick, dt, seed);
+        self.reconcile_buildings();
         self.reconcile_closures();
     }
 
@@ -149,7 +148,7 @@ impl World {
         }
         self.lots.fit(&self.roads);
         self.lots.version = self.lots.version.wrapping_add(1);
-        (self.buildings).reconcile(&self.lots, &self.zones, tick, dt, seed);
+        self.reconcile_buildings();
         self.reconcile_closures();
         true
     }

@@ -51,6 +51,7 @@ impl Town {
             cols: size,
             rows: size,
             class: RoadClass::Street,
+            bend: false,
         }));
         for row in 0..size {
             let shops = row % 3 == 1;

@@ -26,6 +26,7 @@ fn sweep(w: &World, x: f32, y: f32) {
             cols: 1,
             rows: 1,
             class,
+            bend: false,
         },
         Command::DeleteRoad { x: x + 30., y },
         Command::DeleteRoad { x, y },

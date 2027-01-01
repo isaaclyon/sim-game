@@ -25,6 +25,7 @@ fn grid(
         cols,
         rows,
         class,
+        bend: false,
     }
 }
 
@@ -388,6 +389,7 @@ fn the_command_comes_from_a_guided_edge_and_whole_blocks() {
         cols,
         rows,
         class,
+        bend: false,
     }) = cmd
     else {
         panic!("{cmd:?}");
@@ -434,7 +436,7 @@ fn the_draft_packs_the_edge_and_the_grid() {
     let raw = [0.0, 0.0, 0.0, 80.0, 0.0, 0.0];
     let mut out = Vec::new();
     w.write_grid_draft(&raw, Some((170.0, 90.0)), 80.0, RoadClass::Street, &mut out);
-    let [n, m, length, _angle, k, cols, rows, cost, r, l, g] = out[..11] else {
+    let [n, m, length, _angle, k, cols, rows, cost, r, l, g, saved] = out[..12] else {
         panic!("{out:?}");
     };
     assert_eq!(
@@ -452,7 +454,8 @@ fn the_draft_packs_the_edge_and_the_grid() {
             0.0
         ]
     );
-    assert_eq!(out.len(), 11 + 4 + 6 * 7);
+    assert_eq!(saved, 0.0, "nothing was here before");
+    assert_eq!(out.len(), 12 + 4 + 6 * 7);
     let mut alley = Vec::new();
     w.write_grid_draft(
         &raw,

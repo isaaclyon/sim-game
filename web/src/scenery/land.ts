@@ -5,6 +5,7 @@ import { hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import { type Field, fieldIndex, placeFields } from './fields.ts';
 import { fbm } from './noise.ts';
+import { Past } from './past.ts';
 import type { River } from './river.ts';
 import { Streams } from './streams.ts';
 
@@ -35,10 +36,13 @@ export class Land {
   readonly extent: [number, number, number, number];
   readonly fields: Field[];
   readonly inField: (x: number, y: number) => boolean;
+  private readonly inOldField: (x: number, y: number) => boolean;
   /** The sim's river, or null where there is no water. */
   readonly river: River | null;
   readonly streams: Streams;
   readonly biome: Biome;
+  /** What the sim says was here before the town. */
+  readonly past: Past;
   /** The ends of the road from outside, `tails` in the `land` message. */
   private readonly ends: Float32Array;
 
@@ -49,13 +53,17 @@ export class Land {
     biome: Biome = biomeOf(),
     ends: Float32Array = new Float32Array(),
     streams: Streams = new Streams(),
+    past: Past = new Past(),
   ) {
     this.extent = extent;
     this.river = river;
     this.streams = streams;
     this.biome = biome;
     this.ends = ends;
-    this.fields = placeFields(this);
+    this.past = past;
+    const old = past.fields(biome);
+    this.inOldField = fieldIndex(old);
+    this.fields = [...old, ...placeFields(this)];
     this.inField = fieldIndex(this.fields);
   }
 
@@ -89,6 +97,7 @@ export class Land {
   /** How far into a wood this is, as a share of the noise that places them; outside one, negative. */
   depth(x: number, y: number): number {
     if (this.waterDistance(x, y) <= 14 || this.streams.distance(x, y) < 2) return -1;
+    if (this.past.trodden(x, y) || this.inOldField(x, y)) return -1;
     const more = fbm(x / 330 + 11, y / 330 + 4, 9) - this.biome.woodsThreshold;
     // No lie of the land makes up for more than this.
     const depth = more < -SLOPES[2] - BESIDE[2] ? more : more + this.shelter(x, y);

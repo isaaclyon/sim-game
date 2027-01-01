@@ -94,6 +94,7 @@ fn session() -> (CommandLog, World) {
                 cols: 2,
                 rows: -1,
                 class: RoadClass::Street,
+                bend: false,
             },
         ),
         (

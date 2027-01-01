@@ -272,6 +272,7 @@ fn grid(cols: i32, rows: i32, class: RoadClass) -> Command {
         cols,
         rows,
         class,
+        bend: false,
     }
 }
 

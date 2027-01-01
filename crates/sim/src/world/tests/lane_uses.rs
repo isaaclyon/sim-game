@@ -135,6 +135,7 @@ fn what_each_lane_is_for_follows_every_edit() {
             cols: 2,
             rows: 2,
             class,
+            bend: false,
         };
         if class == RoadClass::Alley {
             assert!(!w.apply(grid), "no grids of alleys");

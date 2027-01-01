@@ -1,0 +1,15 @@
+# Scripted (ADR 0111): a first street, a road along the farm lane that goes on from it, which costs less
+# there, and a grid that bends to the fields of the first farm. The old crossing gets its bridge back.
+# Homes fill along the lane and round the fields.
+sim-game command log 1
+seed 1
+river 60 60 outside
+0 road -47.796814 6231.768 80.18743 6135.747 street
+0 road 80.18743 6135.747 160 6120 street
+0 road 160 6120 400 6000 street
+0 roadgrid 160.42313 6309.5864 0.5531271 -0.83309686 80 5 5 street bend
+0 road 160 6120 160.42313 6309.5864 street
+0 road 2778.5012 5344.218 2910.4934 5342.7793 street
+0 zone area residential-low 150 5900 700 6600
+end 6000
+expect hash 039bff8ea70483a8 population 105 buildings 42 trips 0

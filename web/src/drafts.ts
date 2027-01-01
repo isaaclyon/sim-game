@@ -37,6 +37,7 @@ export function roadPreview(
   // What the guided road would charge (ADR 0036); nothing when no road is planned.
   const cost = msg.plan && stops.length > 0 ? (sim?.draft_cost(raw, msg.class) ?? null) : null;
   const affordable = cost !== null && !!sim?.can_afford(cost);
+  const saved = cost === null ? 0 : (sim?.draft_saving(raw, msg.class) ?? 0);
   const cutOff = cost === null ? undefined : sim?.draft_cut_off(raw, msg.class);
   const clearance = cost === null ? undefined : sim?.road_clearance(raw, msg.class);
   const land = bridgeDraft(msg.plan ? sim : undefined, raw, msg.class);
@@ -44,7 +45,7 @@ export function roadPreview(
     msg: {
       type: 'roadPreview',
       ...{ revision: msg.revision, stops, points, guides, angles, length, angle },
-      ...{ cost, affordable, reclass, land, ...warnings(cutOff, clearance) },
+      ...{ cost, affordable, reclass, land, saved, ...warnings(cutOff, clearance) },
     },
     transfer: [
       stops.buffer,
@@ -57,7 +58,7 @@ export function roadPreview(
   };
 }
 
-/** Answers `previewGrid`: `[n, m, length, angle, k, cols, rows, cost, r, l, g]`, guided points,
+/** Answers `previewGrid`: `[n, m, length, angle, k, cols, rows, cost, r, l, g, saved]`, guided points,
  * guide lines, angle marks, new legs, left-out edges, `g` floats of buildings
  * lost, then what stands in their way (`World::write_grid_draft`). */
 export function gridPreview(
@@ -67,9 +68,9 @@ export function gridPreview(
   const cursor = new Float32Array(msg.cursor ?? []);
   const d =
     sim?.grid_draft(rawDraft(msg), cursor, msg.cell, msg.class) ??
-    new Float32Array([0, 0, 0, Number.NaN, 0, 0, 0, Number.NaN, 0, 0, 0]);
-  const [n, m, length, angle, k, cols, rows, price, r, l, g] = d;
-  let at = 11;
+    new Float32Array([0, 0, 0, Number.NaN, 0, 0, 0, Number.NaN, 0, 0, 0, 0]);
+  const [n, m, length, angle, k, cols, rows, price, r, l, g, saved] = d;
+  let at = 12;
   const take = (count: number) => {
     at += count;
     return d.slice(at - count, at);
@@ -87,7 +88,7 @@ export function gridPreview(
     msg: {
       type: 'gridPreview',
       ...{ revision: msg.revision, points, guides, angles, length, angle },
-      ...{ cols, rows, roads, dropped, cost, affordable, ...warnings(undefined, clearance) },
+      ...{ cols, rows, roads, dropped, cost, affordable, saved, ...warnings(undefined, clearance) },
       ...(g > 0 ? { lost } : {}),
     },
     transfer: [points.buffer, guides.buffer, angles.buffer, roads.buffer, dropped.buffer],

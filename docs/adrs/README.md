@@ -116,6 +116,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0108](0108-a-quarter-is-laid-out-by-one-seeded-command.md) | A quarter is laid out by one seeded command | Accepted; all fifteen kinds implemented |
 | [0109](0109-homes-grow-denser-by-themselves.md) | Homes grow denser by themselves | Accepted; implemented; work in 0110 |
 | [0110](0110-work-grows-with-the-town-and-builders-take-time.md) | Work grows with the town, and builders take time | Accepted; implemented |
+| [0111](0111-a-map-has-a-past.md) | A map has a past | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

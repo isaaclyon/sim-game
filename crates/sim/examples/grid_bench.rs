@@ -36,6 +36,7 @@ fn main() {
         cols: 20,
         rows: 20,
         class: RoadClass::Street,
+        bend: false,
     };
     let empty = World::empty(Config::default(), 30, 30);
     time("20x20 on empty land", &empty, &grid(0.0, 0.0));

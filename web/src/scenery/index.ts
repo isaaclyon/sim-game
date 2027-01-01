@@ -19,6 +19,7 @@ import { Crags } from './crags.ts';
 import { samples } from './fields.ts';
 import { hills } from './hills.ts';
 import { Land } from './land.ts';
+import { Past } from './past.ts';
 import { River } from './river.ts';
 import { riverMeshes, WATER_Y, wetMaterial } from './river-bed.ts';
 import { Streams } from './streams.ts';
@@ -53,6 +54,9 @@ export class Scenery {
   private edges: ArrayLike<number> = [];
   private wild: Float64Array = new Float64Array();
   private streams = new Streams();
+  private past = new Past();
+  private ways?: THREE.Mesh;
+  private posts?: THREE.Mesh;
   private brooks?: THREE.Mesh;
   private mouths?: THREE.Mesh;
   private culverts?: THREE.Mesh;
@@ -81,7 +85,8 @@ export class Scenery {
 
   /** The sim's `land` message. */
   receive(land: LandMessage): River | null {
-    const { river, edges, heights, climate, beyond, tails, streams, rocky } = land;
+    const { river, edges, heights, climate, beyond, tails, streams, rocky, old } = land;
+    this.past = new Past(old?.lines, old?.fields, edges);
     return this.setLand(river, edges, heights, climate, beyond, tails, streams, rocky);
   }
 
@@ -124,7 +129,7 @@ export class Scenery {
     this.group.clear();
     this.reach = reach;
     const biome = biomeOf(this.climate);
-    const land = new Land(extent, this.river, biome, this.tails, this.streams);
+    const land = new Land(extent, this.river, biome, this.tails, this.streams, this.past);
     this.land = land;
     if (land.river?.seasBeyond().length) this.group.add(seaFloor(extent, reach));
     const outer = hills(land, reach, -11);
@@ -148,11 +153,12 @@ export class Scenery {
       }
     });
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
+    this.ways = flat(new THREE.BufferGeometry(), material, -7.95);
     // Over the fields' tracks, and ending at the river's shore, which is drawn before.
     this.brooks = flat(new THREE.BufferGeometry(), material, -7.9);
     this.mouths = flat(new THREE.BufferGeometry(), wetMaterial(), -8.5);
     this.mouths.userData = LEVEL;
-    this.group.add(this.fields, this.brooks, this.mouths);
+    this.group.add(this.fields, this.ways, this.brooks, this.mouths);
     this.crags = new Crags(land, this.tails);
     const stone = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.rocks = new THREE.Mesh(new THREE.BufferGeometry(), stone);
@@ -163,7 +169,13 @@ export class Scenery {
       new THREE.MeshLambertMaterial({ vertexColors: true }),
     );
     this.culverts.receiveShadow = true;
-    this.group.add(this.rocks, this.culverts);
+    this.posts = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshLambertMaterial({ vertexColors: true }),
+    );
+    this.posts.castShadow = true;
+    this.posts.userData = LEVEL;
+    this.group.add(this.rocks, this.culverts, this.posts);
     this.wild = wildTrees(land);
     this.trees = forest ?? new Forest(biome);
     this.group.add(this.trees.group);
@@ -206,7 +218,9 @@ export class Scenery {
       return;
     this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
-    const fields = this.land.fields.filter((f) => samples(f).every(([x, y]) => open(x, y)));
+    const fields = this.land.fields.filter((f) =>
+      samples({ corners: f.core ?? f.corners }).every(([x, y]) => open(x, y)),
+    );
     this.fields.geometry.dispose();
     this.fields.geometry = fieldsGeometry(fields, this.land.biome);
     dropArraysOnUpload(this.fields.geometry);
@@ -229,10 +243,13 @@ export class Scenery {
       this.river,
       land.biome.ground.grassDark,
     );
+    const bare = (x: number, y: number) => !c.paved(x, y) && !c.zoned(x, y) && !c.inLot(x, y);
     for (const [mesh, geometry] of [
       [this.brooks, drawn.water],
       [this.mouths, drawn.mouths],
       [this.culverts, drawn.culverts],
+      [this.ways, land.past.geometry(bare, land.biome, this.river)],
+      [this.posts, land.past.posts(bare, this.river)],
     ] as const) {
       if (!mesh) continue;
       mesh.geometry.dispose();

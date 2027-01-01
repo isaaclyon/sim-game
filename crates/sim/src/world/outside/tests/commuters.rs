@@ -47,6 +47,8 @@ fn they_fill_jobs_left_open_and_go_home() {
             t.run(10);
         }
         let parked = (0..200).filter(|&s| t.w.parking.has_outsider(s)).count();
+        // Of those who work here by now: more came since the count above.
+        let n = t.w.commuters();
         assert!(parked * 4 <= n as usize, "{parked} of {n} still parked");
         let s = t.w.stats();
         assert!(s.despawned_stuck < 10, "{} stuck", s.despawned_stuck);

@@ -106,9 +106,11 @@ fn command_text(cmd: &Command) -> String {
             cols,
             rows,
             class,
+            bend,
         } => {
             nums("roadgrid", &[ox, oy, ux, uy, cell]);
-            format!("{s} {cols} {rows} {}", class_name(class))
+            let bend = if bend { " bend" } else { "" };
+            format!("{s} {cols} {rows} {}{bend}", class_name(class))
         }
         Command::DefineRoad { ref layout } => design::text(layout),
         Command::RefitRoads { from, to } => {

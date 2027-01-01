@@ -3,48 +3,57 @@
 use std::collections::BTreeSet;
 
 use super::World;
+use crate::block::Rect;
 use crate::building::BuildingId;
-use crate::geometry::{Point, dist, lerp};
+use crate::geometry::{Point, Shape, dist, lerp};
+use crate::land::Land;
 use crate::road::{NodeId, RoadClass};
 
 /// People drive as near as this to a home cars cannot reach and walk the rest, metres.
 pub(super) const ON_FOOT_M: f32 = 400.0;
 
+/// `World::write_first_street` for a road from outside of these shapes.
+pub(super) fn first_street(
+    land: &Land,
+    [x0, y0, x1, y1]: Rect,
+    road: impl Iterator<Item = Shape>,
+) -> Option<[Point; 2]> {
+    /// How long the street is, and how far apart the places tried are, metres.
+    const LENGTH: f32 = 160.0;
+    const STEP: f32 = 40.0;
+    /// Clear ground wanted about where it joins, metres.
+    const ROUND: f32 = 24.0;
+    let middle = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+    let mut places = Vec::new();
+    for shape in road {
+        let length = shape.lengths().last().copied().unwrap_or(0.0);
+        let steps = (length / STEP).ceil().max(1.0);
+        places.push(shape.point(shape.nearest(middle)));
+        places.extend((0..=steps as u32).map(|k| shape.point(k as f32 / steps)));
+    }
+    places.retain(|&p| dist(p, middle) > 1.0);
+    places.sort_by(|&a, &b| dist(a, middle).total_cmp(&dist(b, middle)));
+    let street = |a: Point| [a, lerp(a, middle, (LENGTH / dist(a, middle)).min(1.0))];
+    let wet = |p: Point| land.needs_bridge(p) || land.off_map(p);
+    let dry = |&[a, b]: &[Point; 2]| {
+        let corners = [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)];
+        !(corners
+            .iter()
+            .any(|c| wet((a.0 + c.0 * ROUND, a.1 + c.1 * ROUND))))
+            && !(0..=20).any(|k| wet(lerp(a, b, k as f32 / 20.0)))
+    };
+    (places.iter().map(|&a| street(a)).find(dry)).or_else(|| places.first().map(|&a| street(a)))
+}
+
 impl World {
     /// A first street to suggest: `[ax, ay, bx, by]` from the road from outside towards the middle
     /// of the map, from the nearest place where it needs no bridge. Empty without such a road.
     pub fn write_first_street(&self, out: &mut Vec<f32>) {
-        /// How long the street is, and how far apart the places tried are, metres.
-        const LENGTH: f32 = 160.0;
-        const STEP: f32 = 40.0;
-        /// Clear ground wanted about where it joins, metres.
-        const ROUND: f32 = 24.0;
         out.clear();
-        let [x0, y0, x1, y1] = self.bounds();
-        let middle = ((x0 + x1) / 2.0, (y0 + y1) / 2.0);
-        let mut places = Vec::new();
-        for road in self.roads.active_roads() {
-            if self.roads.road_class(road) == RoadClass::Outside {
-                let shape = self.roads.shape(road);
-                let steps = (self.roads.lane_len[2 * road as usize] / STEP).ceil();
-                places.push(shape.point(shape.nearest(middle)));
-                places.extend((0..=steps as u32).map(|k| shape.point(k as f32 / steps)));
-            }
-        }
-        places.retain(|&p| dist(p, middle) > 1.0);
-        places.sort_by(|&a, &b| dist(a, middle).total_cmp(&dist(b, middle)));
-        let street = |a: Point| (a, lerp(a, middle, (LENGTH / dist(a, middle)).min(1.0)));
-        let wet = |p: Point| self.land.needs_bridge(p) || self.land.off_map(p);
-        let dry = |&(a, b): &(Point, Point)| {
-            let corners = [(-1.0, -1.0), (-1.0, 1.0), (1.0, -1.0), (1.0, 1.0)];
-            !(corners
-                .iter()
-                .any(|c| wet((a.0 + c.0 * ROUND, a.1 + c.1 * ROUND))))
-                && !(0..=20).any(|k| wet(lerp(a, b, k as f32 / 20.0)))
-        };
-        let best = (places.iter().map(|&a| street(a)).find(dry))
-            .or_else(|| places.first().map(|&a| street(a)));
-        if let Some((a, b)) = best {
+        let road = (self.roads.active_roads())
+            .filter(|&r| self.roads.road_class(r) == RoadClass::Outside)
+            .map(|r| self.roads.shape(r));
+        if let Some([a, b]) = first_street(&self.land, self.bounds(), road) {
             out.extend([a.0, a.1, b.0, b.1]);
         }
     }

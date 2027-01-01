@@ -49,6 +49,8 @@ alphabet, self-hosted under the SIL Open Font License (`web/src/ui/fonts/OFL.txt
   it costs, true to the sim.
 - **Roads are drawn as their lanes** seen from above (`road-lanes.ts`), so types can be told
   apart without reading. Everything else shows a picture of its own model.
+- **What the land offers is drawn on the land.** Old lanes, field edges and crossings (ADR 0111) are faint, have no sign of
+  their own and give way to what is built. The sign by the cursor says what a road saves along them.
 - **Everything can be found by name** with /.
 - One entry in `web/src/ui/catalog.ts` adds a working item.
 

@@ -363,6 +363,8 @@ export type FromWorker =
       revision: number;
       cost: number | null;
       affordable: boolean;
+      /** Dollars that old lanes, field edges and crossings take off `cost` (ADR 0111). */
+      saved?: number;
       reclass: Float32Array;
       /** What building it would cut off by car (ADR 0066): how many buildings, then
        * `[n, x0, y0, …]` per road they stand on. Absent when nobody. */
@@ -395,6 +397,7 @@ export type FromWorker =
       dropped: Float32Array;
       cost: number | null;
       affordable: boolean;
+      saved?: number;
       clearance?: Float32Array;
       lost?: Float32Array;
     }

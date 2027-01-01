@@ -90,6 +90,10 @@ report a small bug than wait for a polished one.
   3 = passing through, 4 = come to look at a town the road ends in, 5 = driving to a job in town, at `home`, 6 = home from it (ADR 0106; `commuters` in stats and on a building's card),
   7 = a truck with goods: `load` has its `leg`, 0 to 4, `maker` and `shop`, null = out of town. A shop's or industry's card carries `goods`.
   `Need` 15 = homes no road joins to it, 16 = shops and industry no truck has got to for long, which pay no job tax. What `outside/` generates is saved with the town, so changing it refuses none.
+- The land's past (ADR 0111): `land` carries `old`: `lines`, `[kind, n, x0, y0, …]` per farm lane (0), field edge (1) and river crossing (2), and `fields`,
+  `[x, y]` per corner, four to a field; `mapPreview` carries the lines as `old`, empty if `rough`. Only maps with the outside road have one; it is laid
+  once from the seed and saved, so changing `past/` refuses no town but changes hashes of command logs with `outside`. `roadPreview` and `gridPreview` carry
+  `saved`, the dollars it takes off `cost`. `BuildGrid` has `bend` (`bend` at the end of a `roadgrid` line), set with the guide-line snap. Crops and ruts give way to roads and zones on the page only.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
@@ -442,7 +446,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v40.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v41.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

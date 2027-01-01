@@ -98,6 +98,7 @@ fn a_village_refuses_main_roads_and_dense_zones_and_changes_nothing() {
             cols: 2,
             rows: 2,
             class: RoadClass::Main,
+            bend: false,
         },
         Command::SetRoadClass {
             x: 120.0,

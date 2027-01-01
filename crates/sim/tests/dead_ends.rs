@@ -223,6 +223,7 @@ fn a_grid_edge_through_a_dead_end_joins_it() {
             cols: 1,
             rows: 1,
             class: RoadClass::Street,
+            bend: false,
         };
         let shown = w.grid_preview(&cmd).ok_or("no preview")?;
         if !w.apply(cmd) {

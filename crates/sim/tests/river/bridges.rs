@@ -181,6 +181,7 @@ fn a_grid_never_bridges() {
         cols: 6,
         rows: 4,
         class: Street,
+        bend: false,
     };
     let plan = s.w.grid_preview(&grid).unwrap();
     assert!(plan.dropped.len() >= 10, "{}", plan.dropped.len());

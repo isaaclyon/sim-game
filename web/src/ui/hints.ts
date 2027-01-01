@@ -26,6 +26,8 @@ export type Quote = {
   around?: string;
   /** Dollars of `cost` that go into bridges (ADR 0074). */
   bridge?: number;
+  /** Dollars taken off it for old lanes, field edges and crossings (ADR 0111). */
+  saved?: number;
 } | null;
 
 /** Why the land refuses a road, for the sign by the cursor. */
@@ -76,6 +78,10 @@ export function quoteText(quote: Quote) {
 /** What of the price is the bridge's. */
 export const bridgeText = (quote: Quote) =>
   quote?.bridge ? `${dollars(quote.bridge)} of it for the bridge` : '';
+
+/** What following the old lanes and field edges saves. */
+export const savedText = (quote: Quote) =>
+  quote?.saved ? `Saves ${dollars(quote.saved)} along old lanes` : '';
 
 /** The refusal code of roads left too short for the junctions at their ends (ADR 0091). */
 const SHORT = -6;

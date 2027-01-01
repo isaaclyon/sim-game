@@ -110,13 +110,7 @@ impl World {
         let now = self.site_versions();
         self.ensure_parks();
         if versions != now {
-            self.buildings.reconcile(
-                &self.lots,
-                &self.zones,
-                self.totals.tick,
-                self.cfg.dt,
-                self.cfg.seed,
-            );
+            self.reconcile_buildings();
             self.reconcile_closures();
             self.reconcile_residents();
         }

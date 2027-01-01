@@ -20,6 +20,8 @@ pub struct GridPreview {
     pub lost: Vec<f32>,
     /// Dollars, None when nothing would be built.
     pub cost: Option<i64>,
+    /// Dollars saved along old lanes and field edges (ADR 0111).
+    pub saved: i64,
 }
 
 /// The lattice and class of a `BuildGrid` the sim accepts; None for any other command, an
@@ -34,6 +36,7 @@ fn lattice_of(cmd: &Command) -> Option<(Lattice, RoadClass)> {
         cols,
         rows,
         class,
+        bend,
     } = cmd
     else {
         return None;
@@ -44,6 +47,7 @@ fn lattice_of(cmd: &Command) -> Option<(Lattice, RoadClass)> {
         cell,
         cols,
         rows,
+        bend,
     };
     (lattice.valid() && class != RoadClass::Alley).then_some((lattice, class))
 }
@@ -96,6 +100,7 @@ impl World {
             cols: blocks(w.0 * ux + w.1 * uy),
             rows: blocks(w.1 * ux - w.0 * uy),
             class,
+            bend: raw[2] as u8 & crate::guide::GUIDES != 0 && !self.land.past.is_empty(),
         })
     }
 
@@ -126,12 +131,13 @@ impl World {
             clearance,
             lost,
             cost: (!p.plans.is_empty()).then_some(p.cost),
+            saved: p.saved,
             roads: p.roads,
             dropped: p.dropped,
         })
     }
 
-    /// Guides the first edge and writes `[n, m, length, angle, k, cols, rows, cost, r, l, g]`, then
+    /// Guides the first edge and writes `[n, m, length, angle, k, cols, rows, cost, r, l, g, saved]`, then
     /// `[x, y]` per guided point, `[x0, y0, x1, y1]` per guide line, `[x, y, rx, ry, dx, dy]`
     /// per angle mark (the edge's start, then its end), `[ax, ay, a_join, bx, by, b_join]` per
     /// new leg, `[ax, ay, bx, by]` per left-out lattice edge (`l` of them), the
@@ -167,6 +173,7 @@ impl World {
             p.roads.len() as f32,
             p.dropped.len() as f32,
             p.lost.len() as f32,
+            p.saved as f32,
         ]);
         out.extend(d.points.iter().flat_map(|p| [p.0, p.1]));
         out.extend(d.lines.iter().flatten());

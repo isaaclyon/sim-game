@@ -68,6 +68,13 @@ impl Sim {
         Some(self.world.draft_cost(points, class)? as f64)
     }
 
+    /// How much less that is than on untouched land, for the old lanes, field edges and crossings the road
+    /// runs along (ADR 0111).
+    pub fn draft_saving(&self, points: &[f32], class: u32) -> f64 {
+        let class = self.world.class_of(class);
+        class.map_or(0.0, |c| self.world.draft_saving(points, c) as f64)
+    }
+
     /// Buildings a one-way road through these points would cut off by car: how many, then
     /// `[n, x0, y0, …]` per road they stand on; empty = nobody.
     pub fn draft_cut_off(&mut self, points: &[f32], class: u32) -> Vec<f32> {

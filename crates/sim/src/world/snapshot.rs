@@ -456,7 +456,7 @@ impl World {
         self.happiness.hash_into(&mut mix);
         self.hash_designs(&mut mix);
         self.transit.hash_into(&mut mix);
-        self.land.hash_into(&mut mix);
+        self.land.hash_with_past(&mut mix);
         for chunk in self.zones.cells.chunks(8) {
             let mut word = [0u8; 8];
             word[..chunk.len()].copy_from_slice(chunk);

@@ -2,12 +2,13 @@
 
 use super::{Command, World, money};
 use crate::block::{self, Rect};
-use crate::geometry::Shape;
+use crate::geometry::{Point, Shape};
 use crate::guide;
 use crate::land::Refusal;
 use crate::lot::LotId;
 use crate::road::{NodeId, RoadClass, RoadId};
 use crate::snap;
+use crate::zone::{ZONE_CELL, Zone};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
@@ -15,14 +16,23 @@ impl World {
     /// Guides raw `[x, y, snap]` points (ADR 0038). One trailing float is the snap reach in
     /// metres (`guide::draft_within`); without it the default reaches apply. Two trailing
     /// floats are ignored.
-    pub(super) fn draft(&self, raw: &[f32]) -> guide::Draft {
+    pub(crate) fn draft(&self, raw: &[f32]) -> guide::Draft {
         let (records, rest) = raw.as_chunks::<3>();
         let points: Vec<_> = records.iter().map(|p| (p[0], p[1], p[2] as u8)).collect();
         let reach = match rest {
             &[reach] => reach,
             _ => 0.0,
         };
-        guide::draft_within(&self.roads, &points, reach)
+        // Where ground is zoned the old lines are no longer seen, so nothing should catch on them.
+        let past = |(x, y): Point| {
+            let near = ZONE_CELL / 2.0;
+            let bare = (self
+                .zones
+                .cells_in([x - near, y - near, x + near, y + near]))
+            .all(|c| self.zones.zone(c) == Zone::None);
+            bare.then_some(&self.land.past)
+        };
+        guide::draft_over(&self.roads, past, &points, reach)
     }
 
     /// The command that builds the road through guided raw points: two for a straight road,
@@ -172,7 +182,7 @@ impl World {
         &self,
         plans: &[snap::Plan],
         class: RoadClass,
-    ) -> (Option<BTreeSet<LotId>>, Vec<crate::geometry::Point>) {
+    ) -> (Option<BTreeSet<LotId>>, Vec<Point>) {
         let plans: Vec<_> = plans.iter().map(|p| (p, class)).collect();
         self.preview_recut_of(&plans)
     }
@@ -181,7 +191,7 @@ impl World {
     pub(super) fn preview_recut_of(
         &self,
         plans: &[(&snap::Plan, RoadClass)],
-    ) -> (Option<BTreeSet<LotId>>, Vec<crate::geometry::Point>) {
+    ) -> (Option<BTreeSet<LotId>>, Vec<Point>) {
         let adds = |p: &snap::Plan| p.new_legs(&self.roads).next().is_some();
         let cut = !self.lots.is_empty() && plans.iter().any(|p| adds(p.0));
         if plans.is_empty() || (!cut && !self.has_crosswalks()) {

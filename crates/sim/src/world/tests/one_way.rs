@@ -172,6 +172,7 @@ fn a_one_way_grid_can_be_driven_from_anywhere_to_anywhere() {
             cols,
             rows,
             class: RoadClass::OneWay,
+            bend: false,
         }));
         let drive = w.roads.drive_components();
         let used =

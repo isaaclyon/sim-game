@@ -112,6 +112,7 @@ fn a_grid_is_one_step() {
         cols: 3,
         rows: 2,
         class: RoadClass::Street,
+        bend: false,
     }));
     let grid = roads(&w);
     assert!(grid.len() > 10);

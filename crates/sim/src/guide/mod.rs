@@ -2,9 +2,12 @@
 //! snapping apply. Read-only, like `snap::plan`, which still joins junctions and roads after.
 //! Angle steps are fixed unit vectors, so guided points need no trigonometry.
 
+mod old;
+
 use std::f32::consts::FRAC_1_SQRT_2;
 
 use crate::geometry::{Point, Shape, dist};
+use crate::past::Past;
 use crate::road::RoadNetwork;
 use crate::snap::{self, Join, SNAP_RADIUS};
 use crate::zone::ZONE_CELL;
@@ -86,6 +89,17 @@ pub fn draft(net: &RoadNetwork, raw: &[(f32, f32, u8)]) -> Draft {
 /// road is too short for the angle tolerance. Non-finite or nonpositive reaches add nothing;
 /// reaches past `GUIDE_RANGE` count as that.
 pub fn draft_within(net: &RoadNetwork, raw: &[(f32, f32, u8)], reach: f32) -> Draft {
+    draft_over(net, |_| None, raw, reach)
+}
+
+/// `draft_within` on land with a past (ADR 0111): where `past` gives one, guide lines also follow old
+/// lanes and field edges, and their corners catch the cursor.
+pub(crate) fn draft_over<'a>(
+    net: &RoadNetwork,
+    past: impl Fn(Point) -> Option<&'a Past>,
+    raw: &[(f32, f32, u8)],
+    reach: f32,
+) -> Draft {
     let reach = if reach.is_finite() {
         reach.clamp(0.0, GUIDE_RANGE)
     } else {
@@ -99,7 +113,7 @@ pub fn draft_within(net: &RoadNetwork, raw: &[(f32, f32, u8)], reach: f32) -> Dr
     let mut lines = Vec::new();
     let guided = if continuation { &raw[..2] } else { raw };
     for &(x, y, snap) in guided {
-        let (p, l) = guide(net, &points, (x, y), snap, reach);
+        let (p, l) = guide(net, past((x, y)), &points, (x, y), snap, reach);
         points.push(p);
         lines = l;
     }
@@ -186,6 +200,7 @@ pub fn draft_within(net: &RoadNetwork, raw: &[(f32, f32, u8)], reach: f32) -> Dr
 
 fn guide(
     net: &RoadNetwork,
+    past: Option<&Past>,
     before: &[Point],
     cursor: Point,
     snap: u8,
@@ -200,6 +215,13 @@ fn guide(
     }
     let anchor = before.last().copied();
     let mut lines = Vec::new();
+    if let Some(past) = past.filter(|_| snap & GUIDES != 0) {
+        match old::catch(net, past, anchor, cursor, GUIDE_SNAP.max(reach)) {
+            old::Caught::Corner(corner) => return (corner, Vec::new()),
+            old::Caught::Line(line) => lines.push(line),
+            old::Caught::Nothing => {}
+        }
+    }
     if snap & ANGLE != 0
         && let Some(a) = anchor
     {

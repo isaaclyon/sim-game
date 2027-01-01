@@ -19,6 +19,7 @@ pub mod land;
 pub mod lot;
 mod organic;
 mod outside;
+mod past;
 pub mod path;
 pub mod pollution;
 mod poly;
@@ -34,6 +35,7 @@ pub mod world;
 pub mod zone;
 
 pub use era::{Era, TOWN_POPULATION};
+pub use past::Past;
 pub use replay::CommandLog;
 pub use world::{
     Command, Config, FIRE_STRIDE, FireStats, PLANT_STRIDE, PowerStats, STATION_STRIDE, SaveError,

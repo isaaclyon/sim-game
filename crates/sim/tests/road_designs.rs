@@ -96,6 +96,7 @@ fn a_design_draws_costs_reclasses_turns_round_and_undoes() {
         cols: 2,
         rows: 2,
         class,
+        bend: false,
     };
     assert!(w.apply(grid));
     assert!(w.apply(Command::BuildCurve {

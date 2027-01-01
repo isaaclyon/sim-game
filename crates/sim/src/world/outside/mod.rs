@@ -25,6 +25,7 @@ pub use commuters::SeatId;
 pub use facts::OutsiderInfo;
 use freight::Freight;
 pub use freight::{Goods, HaulId, Leg, Partner, Trade};
+use way_in::first_street;
 
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
@@ -32,6 +33,7 @@ use crate::citizen::HomeId;
 use crate::geometry::Point;
 use crate::land::Land;
 use crate::outside::lay;
+use crate::past::Past;
 use crate::rng::Rng;
 use crate::road::{NodeId, RoadClass};
 
@@ -206,6 +208,15 @@ impl World {
             (self.roads).add_shape(last, next, leg.control, RoadClass::Outside);
             last = next;
         }
+        if let Some(street) = first_street(&self.land, self.bounds(), road.legs.iter().copied()) {
+            self.land.past = Past::lay(
+                &self.land,
+                self.bounds(),
+                self.cfg.seed,
+                &road.line(),
+                street,
+            );
+        }
         self.outside = Outside {
             gates: road.gates,
             tails: road.tails,
@@ -221,11 +232,17 @@ impl World {
         self
     }
 
-    /// `[x, y]` along the road from outside that a town of `seed` on `land` would start with, before
-    /// there is one.
-    pub fn outside_road_on(land: &Land, bounds: [f32; 4], seed: u64) -> Vec<f32> {
-        let line = lay(land, bounds, seed).map_or_else(Vec::new, |r| r.line());
-        line.into_iter().flat_map(|p| [p.0, p.1]).collect()
+    /// What a town of `seed` on `land` would start with, before there is one: `[x, y]` along the road from
+    /// outside, and the land's past (ADR 0111).
+    pub fn start_on(land: &Land, bounds: [f32; 4], seed: u64) -> (Vec<f32>, Past) {
+        let Some(road) = lay(land, bounds, seed) else {
+            return Default::default();
+        };
+        let line = road.line();
+        let past = first_street(land, bounds, road.legs.iter().copied())
+            .map(|street| Past::lay(land, bounds, seed, &line, street));
+        let line = line.into_iter().flat_map(|p| [p.0, p.1]).collect();
+        (line, past.unwrap_or_default())
     }
 
     pub fn has_outside_road(&self) -> bool {

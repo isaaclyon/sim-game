@@ -220,7 +220,8 @@ fn shape_len(shape: Shape) -> f32 {
 /// What building `plan` as `class` costs: the length of its new legs, plus the difference in
 /// build rate along followed roads it moves to a dearer class (ADR 0048). Other followed
 /// roads, and moves to a cheaper class, cost nothing. Rates are `era`'s. Each metre over the
-/// river also pays the bridge rate, the same in every era (ADR 0074).
+/// river also pays the bridge rate, the same in every era (ADR 0074). New legs along old lanes, field
+/// edges and crossings cost less (ADR 0111).
 pub(super) fn plan_cost(
     roads: &RoadNetwork,
     land: &Land,
@@ -231,8 +232,10 @@ pub(super) fn plan_cost(
     let new: f64 = plan
         .new_legs(roads)
         .map(|(leg, _)| {
-            (f64::from(shape_len(leg)) + land.slope_m(leg)) * build_rate(class, era)
-                + land.bridge_m(leg) * land::build_rate(class)
+            let old = land.past.saving(land, leg);
+            let metres = f64::from(shape_len(leg)) + land.slope_m(leg);
+            metres * (1.0 - old.share) * build_rate(class, era)
+                + (land.bridge_m(leg) - old.bridge_m) * land::build_rate(class)
         })
         .sum();
     let upgrades: f64 = plan
@@ -246,6 +249,25 @@ pub(super) fn plan_cost(
         })
         .sum();
     (new + upgrades).round() as i64
+}
+
+/// What `plan_cost` charges less for than it would on untouched land (ADR 0111).
+pub(super) fn plan_saving(
+    roads: &RoadNetwork,
+    land: &Land,
+    plan: &Plan,
+    class: RoadClass,
+    era: Era,
+) -> i64 {
+    let saved: f64 = plan
+        .new_legs(roads)
+        .map(|(leg, _)| {
+            let old = land.past.saving(land, leg);
+            let metres = f64::from(shape_len(leg)) + land.slope_m(leg);
+            metres * old.share * build_rate(class, era) + old.bridge_m * land::build_rate(class)
+        })
+        .sum();
+    saved.round() as i64
 }
 
 impl World {
@@ -304,6 +326,30 @@ impl World {
             } => self.curve_cost(ax, ay, cx, cy, bx, by, class),
             _ => None,
         }
+    }
+
+    /// What the road through guided raw points saves by running along old lanes, field edges and
+    /// crossings (ADR 0111); 0 if it would be refused.
+    pub fn draft_saving(&self, raw: &[f32], class: RoadClass) -> i64 {
+        let shape = match self.draft(raw).points[..] {
+            [a, b] => Shape {
+                a,
+                b,
+                control: None,
+            },
+            [a, c, b] => Shape {
+                a,
+                b,
+                control: Some(c),
+            },
+            _ => return 0,
+        };
+        if self.land.past.is_empty() || !self.allows_road(class) {
+            return 0;
+        }
+        self.plan_road(shape, class).map_or(0, |p| {
+            plan_saving(&self.roads, &self.land, &p, class, self.era)
+        })
     }
 
     /// What `BuildRoad` with these arguments would cost, or None if it would be refused for
