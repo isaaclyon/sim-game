@@ -16,7 +16,7 @@ use crate::clock::clock_at;
 use crate::geometry::Point;
 
 /// Seconds between trains, which come from either end in turn. At night every other pair is left out.
-const APART_S: f32 = 150.0;
+const APART_S: f32 = 300.0;
 const MORNING: u32 = 5;
 /// Metres a second, and how fast they gain and lose it.
 const SPEED: f32 = 30.0;

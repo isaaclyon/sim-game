@@ -25,7 +25,7 @@ what divides it, and regional trains before a metro. The first step is a railway
   It may not run along it. Every road keeps as far off as a main road must, so that it can be widened later.
   Lots, placed pieces and fields keep off.
 - **Level crossings have barriers**, which hold cars, bikes and people on foot while a train goes by. They cost nothing.
-- **Trains keep to a timetable**, one every 150 seconds and fewer at night. Where each is follows from the clock, so none
+- **Trains keep to a timetable**, one every 300 seconds (90 minutes on the clock) and fewer at night. Where each is follows from the clock, so none
   is saved. Crossings and the station's door follow from the land and the roads. The timetable does not react to the town.
 - People from a train are walkers without a citizen until they arrive, as the drivers from outside are.
 - Only maps with the road from outside have a railway. Older saves go on without one.
