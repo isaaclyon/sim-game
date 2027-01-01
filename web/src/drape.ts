@@ -129,11 +129,13 @@ function place(o: THREE.Object3D) {
   if (!(o instanceof THREE.Sprite)) {
     o.updateWorldMatrix(true, true);
     inverse.copy(o.matrixWorld).invert();
+    const local = new THREE.Matrix4();
     o.traverse((part) => {
       if (!(part instanceof THREE.Mesh) || !part.geometry.getAttribute('position')?.array) return;
       part.geometry.computeBoundingBox();
       const box = (part.geometry.boundingBox as THREE.Box3).clone();
-      box.applyMatrix4(part.matrixWorld).applyMatrix4(inverse);
+      // Transform once: enclosing a rotated box in world axes first would widen the base.
+      box.applyMatrix4(local.multiplyMatrices(inverse, part.matrixWorld));
       // Blades and wires hang over the ground; they do not stand on it.
       if (box.min.y < 1) stands.union(box);
     });

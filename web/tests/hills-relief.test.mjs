@@ -9,6 +9,7 @@ import { ParkingOverlay } from '../src/parking-overlay.ts';
 import { liftAt, meetLand, setRelief, summit, wildLift } from '../src/relief.ts';
 import { biomeOf } from '../src/scenery/biome.ts';
 import { groundMaterial, groundPlane } from '../src/scenery/terrain.ts';
+import { SchoolLayer } from '../src/school-layer.ts';
 import { subdivide } from '../src/subdivide.ts';
 
 /** A map 320 m square in cells of 16 m that climbs 1 m in 10 to the east, with a river at x = 0. */
@@ -118,6 +119,19 @@ test('a model with a place of its own moves up once, on a base; a flat map moves
   near(plant.position.y, 17);
   assert.equal(plant.children.length, 2);
   assert.ok(new THREE.Box3().setFromObject(plant).min.y < 15);
+  flat();
+});
+
+test('a diagonal school keeps its foundation inside its site on a slope', () => {
+  slope();
+  const schools = new SchoolLayer();
+  schools.set(new Float32Array([0, 260, 0, 14, Math.SQRT1_2, Math.SQRT1_2]));
+  drape(schools.group);
+  const school = schools.group.children[0];
+  const base = school.children[1].geometry.parameters;
+  near(base.width, 28);
+  near(base.depth, 28);
+  near(school.position.y, 16 + 1.4 * Math.SQRT2);
   flat();
 });
 
