@@ -37,4 +37,6 @@ was measured against a fixed number of jobs, all of a large town's middle came t
   Stores took the middle, factories the far side, and houses stayed at the edge.
 - Most industry lots in that town were too small for a factory. Lots are still not merged, so long blocks with deep lots make factories likelier.
 - Flats over shops stay a brush of their own.
-- `traffic_bench` showed no clear change in time per tick (two noisy runs each, at the default size only).
+- `traffic_bench`, against the build before ADR 0109: 0.95 ms a tick before and 0.96 after at the default size (three runs each, p99 1.83 and
+  2.08), and 10.1 before and 10.6 after with `--scale la` (one run each, so a few percent may be noise). Its towns do not grow. In the growing
+  test town all of the sim took about 0.03 ms a tick.
