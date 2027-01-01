@@ -157,7 +157,7 @@ impl World {
     }
 
     /// Homes are registered in building order, so a building's homes are one contiguous run.
-    fn homes_of(&self, b: BuildingId) -> std::ops::Range<usize> {
+    pub(super) fn homes_of(&self, b: BuildingId) -> std::ops::Range<usize> {
         let start = self.homes.building.partition_point(|&home| home < b);
         let end = self.homes.building.partition_point(|&home| home <= b);
         start..end
@@ -169,6 +169,7 @@ impl World {
 
     /// Adds a reopened building's vacant homes to the relocation index, or drops a closing one's.
     fn list_vacancies(&mut self, b: BuildingId, open: bool) {
+        let open = open && !self.under_construction(b);
         for h in self.homes_of(b) {
             if !open {
                 self.residents.vacant.remove(&(h as u32));

@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { Zone } from '../protocol.ts';
 
 /** Dev-only colour study, never a command or stored in the city. */
-export function study(data: Float32Array, ids: Uint32Array, looks: Int8Array): Int8Array {
+export function study(
+  of: { data: Float32Array; ids: Uint32Array } | undefined,
+  looks: Int8Array,
+): Int8Array {
+  if (!import.meta.env.DEV || !of) return looks;
+  const { data, ids } = of;
   const params = new URLSearchParams(location.search);
   const mode = params.get('homes');
   if (!params.has('test') || !mode) return looks;

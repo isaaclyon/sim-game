@@ -98,8 +98,10 @@ impl World {
         }
         self.reconcile_buildings();
         let b = self.buildings.active.len() as u32;
-        self.buildings.commit(barn, self.era);
-        self.buildings.commit(home, self.era);
+        for plan in [barn, home] {
+            self.buildings.commit(plan, self.era);
+            self.break_ground();
+        }
         self.farms.fields[i].barn = Some(b);
         self.farms.yards.insert(b, b + 1);
         self.register_buildings();

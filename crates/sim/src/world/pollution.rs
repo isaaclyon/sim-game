@@ -74,6 +74,9 @@ impl World {
         let mut src = self.pollution.sources();
         self.road_sources(&mut src);
         for b in self.buildings.active_buildings() {
+            if self.under_construction(b) {
+                continue;
+            }
             self.factory_sources(b, &mut src);
         }
         for p in self.power.active_plants() {

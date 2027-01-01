@@ -91,6 +91,8 @@ pub struct BuildingInfo {
     /// How it is supplied, or where its goods go (ADR 0106).
     pub goods: Option<super::Goods>,
     pub closing: bool,
+    /// While it is being built: how much is done in percent, and the clock minutes left (ADR 0117).
+    pub works: Option<(u32, u32)>,
     /// Taxes it pays now, in cents per clock hour, and the adults or filled jobs paying them.
     pub tax_cents: u32,
     pub payers: u32,
@@ -100,6 +102,15 @@ pub struct BuildingInfo {
 }
 
 impl World {
+    fn works_left(&self, b: BuildingId) -> Option<(u32, u32)> {
+        let w = self.works(b)?;
+        let left = w.until.saturating_sub(self.totals.tick);
+        let done = 100 - 100 * left / (w.until - w.from);
+        let seconds = crate::clock::clock_seconds(left, self.cfg.dt)
+            - crate::clock::clock_seconds(0, self.cfg.dt);
+        Some((done as u32, seconds.div_ceil(60) as u32))
+    }
+
     /// Read-only totals for a building, absent after demolition or for an unknown ID.
     pub fn building_info(&self, b: BuildingId) -> Option<BuildingInfo> {
         let i = b as usize;
@@ -134,6 +145,7 @@ impl World {
             commuters: self.commuters_at(b),
             goods: self.goods_at(b),
             closing: self.building_closing(b),
+            works: self.works_left(b),
             tax_cents,
             payers,
             land: self.home_site(b),

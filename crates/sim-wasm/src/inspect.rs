@@ -77,6 +77,9 @@ pub struct BuildingView {
     /// People from outside in more of the jobs (ADR 0106).
     pub commuters: u32,
     pub closing: bool,
+    /// Percent built and clock minutes until it opens; `None` once it has (ADR 0117).
+    pub works_done: Option<u32>,
+    pub works_left: Option<u32>,
     pub powered: bool,
     /// Has water, or is low density and does not need it (ADR 0052).
     pub watered: bool,
@@ -117,6 +120,8 @@ impl Sim {
             workers: b.workers,
             commuters: b.commuters,
             closing: b.closing,
+            works_done: b.works.map(|w| w.0),
+            works_left: b.works.map(|w| w.1),
             powered: self.world.building_powered(id),
             watered: self.world.building_watered(id),
             seats: school.map(|s| s.seats),

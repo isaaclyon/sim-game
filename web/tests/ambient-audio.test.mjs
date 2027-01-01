@@ -271,19 +271,20 @@ test('the shore blends into a river and is quiet inland', async () => {
     assert.equal(sound.graph.scene[name].gain.calls.at(-1)[0], 0);
 });
 
-test('a loaded town is quiet until it grows, parks need visitors, and each zone has a sound', async () => {
+test('sites are loud until they open, parks need visitors, and each zone has a sound', async () => {
   const { sound, ctx, update } = await audio();
-  const buildings = (zones) =>
+  const buildings = (zones, ...sites) =>
     sound.setBuildings(
       new Float32Array(zones.flatMap((z) => [z, 5, 0, 0, 0, 3, 0, 0, 3, 0, 0, 3])),
       new Uint32Array(zones.map((_, i) => i)),
+      new Float64Array(sites.flatMap((id) => [id, 0, 100])),
     );
   const heard = () => samples(ctx).map((n) => n.buffer.url.split('/').pop());
   buildings([1, 3, 6, 12]);
   update(0, cars(0), 45, 43200);
   assert.deepEqual(heard(), ['homes.wav', 'shops.wav', 'works.wav', 'bird.wav']);
   sound.receive({ type: 'visitors', people: new Uint32Array([3, 42, 19, 1]) });
-  buildings([1, 3, 6, 12, 2]);
+  buildings([1, 3, 6, 12, 2], 4);
   update(1, cars(0), 45, 43200);
   assert.deepEqual(heard().slice(-2), ['park.wav', 'hammer.wav']);
   sound.receive({ type: 'cityReset' });

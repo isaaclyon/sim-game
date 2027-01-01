@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
 import { buildBuildingGeometry } from '../src/building-kit/index.ts';
-import { RISE_SECONDS } from '../src/building-kit/layer.ts';
 import { COAL_CHIMNEY, createCoalPlant } from '../src/coal-plant.ts';
 import { MAX_STACKS, PUFF_LIFE, puffAt, SmokeLayer } from '../src/smoke-layer.ts';
 
@@ -54,8 +53,8 @@ test('a new factory smokes only once it has risen', () => {
     const e = m.instanceMatrix.array;
     return Array.from({ length: m.count }, (_, i) => e[16 * i]).some((s) => s > 1e-6);
   };
-  assert.equal(visible(50 + RISE_SECONDS - 0.1), false);
-  assert.equal(visible(50 + RISE_SECONDS + 2), true);
+  assert.equal(visible(50 - 0.1), false);
+  assert.equal(visible(50 + 2), true);
   // A city's first snapshot smokes at once.
   layer.update(snapshot(record(5, 3, 0)), new Uint32Array([2]));
   assert.equal(visible(10), true);

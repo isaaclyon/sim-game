@@ -68,7 +68,7 @@ impl World {
         let mut pull = vec![0.0; self.roads.node_count()];
         for b in self.buildings.active_buildings() {
             let jobs = self.residents.jobs.get(b as usize).copied().unwrap_or(0);
-            if jobs == 0 || self.building_closing(b) {
+            if jobs == 0 || !self.building_open(b) {
                 continue;
             }
             let worth = if self.buildings.zone[b as usize].is_shop() {

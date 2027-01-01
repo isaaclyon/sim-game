@@ -122,6 +122,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0114](0114-agriculture.md) | Fields are resources, farmyards face roads | Accepted; implemented |
 | [0115](0115-eight-days-make-a-year.md) | Eight days make a year, and weather is a picture of it | Accepted; implemented |
 | [0116](0116-residents-ask-for-things.md) | Residents ask for things, at a spot of their own | Accepted; implemented for parks and schools |
+| [0117](0117-buildings-take-time-to-build.md) | Buildings take time to build | Accepted; implemented |
 | [0118](0118-trains-cross-the-map.md) | Trains cross the map, and their station is a second way in | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to

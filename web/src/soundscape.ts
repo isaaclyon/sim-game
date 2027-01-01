@@ -1,6 +1,6 @@
 // Sound follows snapshots only. Positions are in sim metres and elapsed time is audio time.
 
-import { daylight, type Listener, proximity } from './ambience';
+import { builderHours, daylight, type Listener, proximity } from './ambience';
 import type { FromWorker } from './protocol';
 import type { Origin } from './sound-player';
 
@@ -32,9 +32,8 @@ type Volumes<T extends string> = Record<T, number>;
 
 export class Soundscape {
   private zones: number[] = [];
-  private lastId = -1;
-  private seen = false;
-  private growth: number[] = [];
+  /** Where buildings are going up, `x, y` each. */
+  private sites: number[] = [];
   private visitors = new Set<number>();
   private stops: Float32Array = new Float32Array();
   private movingBuses = new Set<number>();
@@ -48,19 +47,19 @@ export class Soundscape {
     }
   }
 
-  buildings(data: Float32Array, ids: Uint32Array, centres: Float32Array, audible = true) {
+  /** `sites` as in `BuildingMessage`. */
+  buildings(data: Float32Array, ids: Uint32Array, centres: Float32Array, sites: Float64Array) {
     this.zones = [];
-    const previous = this.lastId;
+    this.sites = [];
+    const works = new Set<number>();
+    for (let i = 0; i < sites.length; i += 3) works.add(sites[i]);
     for (let i = 0; i < data.length; i += 6 + 2 * data[i + 5]) {
       const zone = data[i];
       const k = this.zones.length;
       this.zones.push(zone);
-      if (audible && this.seen && ids[k] > previous && zone !== 7 && zone !== 8 && zone !== 12)
-        this.growth.push(centres[k * 3], centres[k * 3 + 1]);
+      if (works.has(ids[k])) this.sites.push(centres[k * 3], centres[k * 3 + 1]);
     }
-    this.seen = true;
     this.ids = ids;
-    this.lastId = Math.max(previous, ids[ids.length - 1] ?? -1);
   }
 
   centre(id: number, centres: Float32Array) {
@@ -139,9 +138,9 @@ export class Soundscape {
         kind: offset === undefined ? undefined : agents?.[offset + 4],
       };
     };
-    for (let i = 0; i < this.growth.length; i += 2)
-      hear('hammer', this.growth[i], this.growth[i + 1]);
-    this.growth.length = 0;
+    if (running && builderHours(time))
+      for (let i = 0; i < this.sites.length; i += 2)
+        hear('hammer', this.sites[i], this.sites[i + 1]);
     let slow = 0;
     let movingCars = 0;
     const moving = new Set<number>();

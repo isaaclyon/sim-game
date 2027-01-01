@@ -201,6 +201,8 @@ export interface Building extends Place {
   /** Null for anything but a shop. */
   footfall: Footfall | null;
   closing: boolean;
+  /** While it is being built: percent done and clock minutes left (ADR 0117); null once it is open. */
+  works: { done: number; minutesLeft: number } | null;
   /** Starter power or its grid covers it (ADR 0041); if not, its vacancies stay empty. */
   powered: boolean;
   /** Has water, or is low density and needs none (ADR 0052); if not, its vacancies stay
@@ -249,11 +251,19 @@ export interface Building extends Place {
  * for each packed record in this same message, never a snapshot index.
  * `stalls` holds off-street parking per building, capped at 255 (ADR 0097).
  * `looks` is parallel: -1 run-down, 0 ordinary or not a home, 1 well kept (ADR 0087).
+ * `sites` is `[id, from, until]` per building under construction, the ticks work started and will be done
+ * (ADR 0117). Nobody is in one until a snapshot leaves it out.
  * `paintOnly` carries only these bytes in the order of the last full snapshot in this city.
  * Growth and closure are coalesced to at most four snapshots per real second. Start, edits and pause
  * flush immediately, so paused road edits never leave displaced buildings visible.
  */
 export type BuildingMessage = { type: 'buildings'; looks: Int8Array } & (
   | { paintOnly: true }
-  | { paintOnly: false; data: Float32Array; ids: Uint32Array; stalls: Uint8Array }
+  | {
+      paintOnly: false;
+      data: Float32Array;
+      ids: Uint32Array;
+      stalls: Uint8Array;
+      sites: Float64Array;
+    }
 );

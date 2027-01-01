@@ -3,9 +3,9 @@
 **Core fantasy: grow a village into a city yourself.** You lay the roads and paint the zones,
 and the player is always able to build the whole city by hand.
 
-**Novel feature: councilors.** An optional helper, not the core of the game. Draw a district,
-give a councilor a brief ("dense housing", "industry hub"), and they lay roads and zones inside
-it while you work elsewhere. You can override anything they do, or never hire one at all.
+**Novel feature: growth areas.** Draw a boundary and say what kind of neighborhood you want. Developers
+answer demand with proposals, a street or two at a time, and you approve them. You still decide where the
+town goes, build its important roads and provide services, and you never have to use one.
 
 **Arc: village to city, in eras.** Population unlocks each era. Old buildings stay until demand
 redevelops them, so the old core and the new streets sit side by side. Version one has two eras,
@@ -285,7 +285,7 @@ confirmed New city.
 
 Building is the core fantasy, and M5's build costs will reward precise tools, so the road tool
 gets a Cities: Skylines 2–level pass first. The sim plans every snap, grid and undo, as it
-already plans roads: answers stay deterministic and testable, and M6 councilors can reuse the
+already plans roads: answers stay deterministic and testable, and M6 growth areas can reuse the
 same builders through ordinary commands. Slices ship in this order; each is judged in the
 browser before the next starts. Slices 3–5 wait for [M4.6](#m46--a-proper-interface), so the
 grid tool, upgrade and undo land in the new interface.
@@ -352,14 +352,14 @@ a small town built in the browser with only the new interface. The item pictures
 The interface was still a developer's: one row of about 25 text buttons, a block of monospace
 text that mixes player figures with frame timings and key help, and a save panel that never
 goes away. The roadmap adds roughly three times as many tools (grid, upgrade, undo, services,
-overlays, transit, councilors), so the screen needs a shape that holds them, and it should look
+overlays, transit), so the screen needs a shape that holds them, and it should look
 like a game. It runs before M4.5's slices 3–5. Layout and style need no ADR
 ([adrs/AGENTS.md](adrs/AGENTS.md)); the sim, protocol, saves and replays do not change.
 
 - **Layout.** A slim top bar shows the clock and speed, population, money, power and R/C/I
   demand. Clicking a figure opens its details, and a figure turns red when something is wrong:
   power short, the city in debt, a failed save. The bottom build menu has three levels:
-  categories in build order (Roads, Zones, Power; later Services, Transit, Councilors), picture
+  categories in build order (Roads, Zones, Power; later Services, Transit), picture
   items (street and main road; six zone brushes and unzone; coal, solar, wind and power line)
   and options (straight, curve, continuous, snaps, a one-line hint). Bulldoze and Views sit
   apart on the right. Save, share, sound and the development command log move into a ☰ menu;
@@ -638,9 +638,9 @@ Goals and consequences, kept light so they don't crowd out building.
 Done when: there is a reason to plan and a way to struggle in scenarios, and sandbox still feels
 relaxed.
 
-## M6 – Eras and councilors
+## M6 – Eras and growth areas
 
-The village becomes a town, with councilors as an optional helper for players who want one.
+The village becomes a town, and the town learns to grow where the player lets it.
 
 - **Eras — implemented** ([ADR 0059](adrs/0059-eras-village-and-town.md)). Village (dirt
   roads, cottages, small shops) and town (paved streets, shopfronts, apartments). A new city is
@@ -669,15 +669,8 @@ The village becomes a town, with councilors as an optional helper for players wh
   streams and standout tops ([ADR 0105](adrs/0105-rivers-keep-to-valleys-tops-stand-out-and-streams-are-for-looks.md)). So are four coasts,
   with beaches people visit on warm days ([ADR 0101](adrs/0101-the-sea-is-deep-water-and-beaches-lie-on-it.md)). Next is a river
   that carries dirt downstream, followed by lakes. A harbour could follow the coasts. Editing the land stays out until those are in.
-- **Councilors (optional).** Each era after the village adds one councilor slot. Draw a
-  district, give the councilor a brief (dense housing, shops, industry hub, green), and they lay
-  roads and zones inside it over time. Their plans show as ghosts as they build; you can
-  override or bulldoze anything. **ADR** for the councilor planner: it runs inside the sim and
-  issues ordinary commands, so it stays deterministic and replays from a save.
-- Councilor UI: district outline, brief picker, progress, and a way to recall them.
-
-Done when: a player can take a village to a town entirely by hand, and a player who hires a
-councilor for a new district is happy with what they build.
+Done when: a player can take a village to a town entirely by hand. Councilors, once planned here, gave way to
+[growth areas](#quarters-and-growth-areas).
 
 ### Quarters and growth areas
 
@@ -705,8 +698,15 @@ hand stays possible.
 - **Land with a past – built** ([ADR 0113](adrs/0113-a-map-has-a-past.md)). New maps start with farm lanes, fields and an old river
   crossing. Roads along them cost less, growth starts there and grids bend to them. Next: the owner plays it.
   Then quarters that bend too.
-- **Growth areas**, once quarters look right. The owner wants them to respond more directly to demand. **ADR** before
-  code. The rest is proposed, not decided:
+- **Visible construction – built** ([ADR 0117](adrs/0117-buildings-take-time-to-build.md)). Buildings take hours to a day to build and open
+  when done, from a dug-out lot through frame and scaffolding, with cranes over tall ones. Next: the owner plays it.
+- **Growth areas**, next. **ADR** before code. Decided by the owner on 2027-01-01:
+  - A faint plan shows when the area is drawn. Streets not yet built are planned again around what the player adds.
+  - Developers propose each phase, a street or two, and the player approves it. Each area has a switch to trust them without asking.
+  - What makes a proposal a real choice: how it strains services, and how neighbors take it.
+  - They replace the councilors: one idea, not two.
+
+  Proposed, not decided:
   - The player marks several areas and gives each a kind. Demand decides which one grows and, in a mixed one, which part
     comes next: a shortage of homes extends the neighborhood, a shortage of jobs the industrial park. They grow a street
     and a few lots at a time from existing roads, using the quarters' planner.
@@ -716,7 +716,6 @@ hand stays possible.
   - When demand has nowhere to go, the town proposes a place and a kind, such as an office park by the highway. The
     player accepts, moves it, picks another kind or refuses.
   - Developers pay for the local streets and the town pays their upkeep, so sprawl is cheap now and costs later.
-  - Open: how they relate to councilors, which overlap with them. They may be one idea or two; the ADR has to settle it.
 
   Done when (proposed): a player marks a neighborhood and an industrial park, works elsewhere, and sees each grow when
   the town is short of homes or jobs, without crossing its line.
@@ -786,10 +785,8 @@ Ideas worth keeping that aren't scheduled:
 
 - Outside connections beyond the road people move in by (ADR 0104) and its commuters and freight (ADR 0106): more than one road.
 - Trams, then metro, both after the railways above.
-- A third era (city: towers, highways) and more councilor slots, once village → town works.
+- A third era (city: towers, highways), once village → town works.
 - City policies: [spec](POLICY-SPEC.md). Council sessions decide bus fares and parking, and calm streets for a drawn district (ADR 0098, 0099); petitions are next.
-- Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans
-  for approval.
 - Shared-seed scenarios with scores to compare with friends.
 - Parks that fill irregular gaps or whole empty blocks rather than fixed square sites (ADR 0082).
 - A feed of citizen life events (moving in, changing jobs, complaints).

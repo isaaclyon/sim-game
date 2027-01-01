@@ -159,6 +159,8 @@ export function readBuilding(s: Sim, id: number): Building | null {
     goods: readGoods(s, id),
     footfall: readFootfall(s, id),
     closing: v.closing,
+    works:
+      v.works_left === undefined ? null : { done: v.works_done ?? 0, minutesLeft: v.works_left },
     powered: v.powered,
     watered: v.watered,
     ...(v.park === undefined

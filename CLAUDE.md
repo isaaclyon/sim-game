@@ -244,6 +244,10 @@ report a small bug than wait for a polished one.
   including growth, closure removals (ADR 0023)
   and removals from paused road edits. Growth snapshots are capped at four
   per real second; start, edits and pause flush immediately.
+- Construction (ADR 0117): full `buildings` snapshots carry `sites`, `[id, from, until]` in ticks per building under construction. They are in `data` like the rest;
+  the page takes them out and draws how far they are from `stats.tick` (`web/src/building-kit/sites.ts`). A `building` answer carries `works`, `done` in percent and
+  `minutesLeft`, null once open. In the sim ask `building_open` whether people can live, work or shop there. `World::empty` builds at once; `with_construction`, the game and logs with `outside` do not.
+  `parking` leaves sites out of `lots`.
 - Power (ADR 0041, 0042, 0073): plants `[kind, x, y, half_size, front_x, front_y, terminal_x,
   terminal_y, output, grid, charge]` per plant (`PLANT_STRIDE`), kind 0 = coal, 1 = solar, 2 = wind,
   3 = gas, 4 = geothermal, 5 = nuclear, 6 = battery; output is what it gives now, below 0 for a battery that
@@ -466,7 +470,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v45.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v47.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

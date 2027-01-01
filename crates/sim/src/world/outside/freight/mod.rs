@@ -163,7 +163,7 @@ impl World {
     fn trading(&self, b: BuildingId) -> Option<Trade> {
         let i = b as usize;
         let trade = Trade::of(self.buildings.zone[i])?;
-        let open = self.buildings.active[i] && !self.building_closing(b);
+        let open = self.building_open(b);
         let staffed = self.residents.workers[i] > 0 || self.commuters_at(b) > 0;
         (open && staffed).then_some(trade)
     }

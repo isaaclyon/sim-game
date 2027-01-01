@@ -206,7 +206,7 @@ impl World {
         let mut shops = BTreeMap::<_, Vec<_>>::new();
         for b in self.buildings.active_buildings() {
             if self.buildings.zone[b as usize].is_shop()
-                && !self.building_closing(b)
+                && self.building_open(b)
                 && let Some(g) = group(b)
             {
                 shops

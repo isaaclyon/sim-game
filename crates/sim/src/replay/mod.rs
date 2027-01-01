@@ -267,7 +267,7 @@ impl CommandLog {
         }
     }
 
-    /// The same with the road from outside on its map.
+    /// The same with the road from outside on its map, and buildings that take time to build.
     pub fn with_outside_road(self) -> Self {
         Self {
             outside: true,
@@ -287,7 +287,7 @@ impl CommandLog {
             Start::Custom(s) => World::on_custom(s, cfg, self.cols, self.rows),
         };
         match self.outside {
-            true => world.with_countryside(self.agriculture),
+            true => (world.with_countryside(self.agriculture)).with_construction(),
             false => world,
         }
     }

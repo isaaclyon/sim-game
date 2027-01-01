@@ -178,9 +178,13 @@ export class AmbientSound {
   }
 
   /** The buildings snapshot (see `buildings` in protocol.ts), whenever it changes. */
-  setBuildings(data: Float32Array, ids: Uint32Array = new Uint32Array()) {
+  setBuildings(
+    data: Float32Array,
+    ids: Uint32Array = new Uint32Array(),
+    sites: Float64Array = new Float64Array(),
+  ) {
     this.buildings = buildingCentres(data);
-    this.landscape.buildings(data, ids, this.buildings, this.graph?.ctx.state === 'running');
+    this.landscape.buildings(data, ids, this.buildings, sites);
   }
 
   /** Called every frame with the agent snapshot, the sim clock and where the camera looks. */

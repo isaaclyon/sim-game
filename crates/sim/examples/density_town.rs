@@ -3,7 +3,7 @@
 //! `--seed N`, `--ticks N`, `--flat` (no land kept for houses), `--no-shops` (none zoned, so they only open where
 //! enough people pass, ADR 0112), `--mixed` (homes and shops may share a building everywhere, ADR 0111), `--main N`
 //! (which street across is the main road), `--through N` (the only street that joins the two halves of town),
-//! `--save FILE`.
+//! `--build` (buildings take time to build, ADR 0117), `--save FILE`.
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
 use sim::power::PlantKind;
 use sim::road::RoadClass;
@@ -51,6 +51,9 @@ fn main() {
         ..Config::default()
     };
     let mut w = World::empty(cfg, 30, 30);
+    if args.iter().any(|a| a == "--build") {
+        w = w.with_construction();
+    }
     w.apply(Command::UnlockAll);
     if args.iter().any(|a| a == "--village") {
         w = w.with_era(Era::Village);

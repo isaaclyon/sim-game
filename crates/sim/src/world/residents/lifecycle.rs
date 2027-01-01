@@ -132,7 +132,7 @@ impl World {
     pub(in crate::world) fn vacancies_hold(&self) -> bool {
         (0..self.homes.building.len()).all(|h| {
             let b = self.homes.building[h];
-            let open = self.buildings.active[b as usize] && !self.building_closing(b);
+            let open = self.building_open(b);
             let expected = open && self.homes.household[h].is_none();
             self.residents.vacant.contains(&(h as u32)) == expected
         })

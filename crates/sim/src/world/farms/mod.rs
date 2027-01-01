@@ -284,7 +284,7 @@ impl World {
             let left = f.ready.map(|t| t.saturating_sub(self.tick_count()));
             let state = match left {
                 None => 0,
-                Some(0) if f.barn.is_some() => 3,
+                Some(0) if f.barn.is_some_and(|b| self.building_open(b)) => 3,
                 Some(0) => 2,
                 _ => 1,
             };

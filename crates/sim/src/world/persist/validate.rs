@@ -41,6 +41,7 @@ impl World {
         self.requests
             .check(self.buildings.active.len(), self.citizens.active.len())?;
         self.pace.check()?;
+        self.construction.check(self.buildings.active.len())?;
         self.bustle.check()?;
         self.density
             .check(self.buildings.active.len(), self.lots.len())?;

@@ -80,7 +80,8 @@ impl World {
         let office_jobs = self.supply.office_jobs as i32;
         let jobs = (commercial_jobs + industrial_jobs) as i32 + office_jobs;
         let taken = office_jobs.min(population * OFFICE_TAKE_MAX / 100) / 2;
-        let room = self.homes_nobody_comes_to() as i32 * ROOM_PER_VACANT_HOME;
+        let homes = self.homes_nobody_comes_to() + self.homes_under_construction();
+        let room = homes as i32 * ROOM_PER_VACANT_HOME;
         Demand {
             residential: RESIDENTIAL_BASE + jobs - adults - room + self.happiness_demand(),
             commercial: COMMERCIAL_BASE + population * COMMERCIAL_SHARE / 100
@@ -243,6 +244,7 @@ impl World {
                 continue;
             }
             self.buildings.commit(plan, self.era);
+            self.break_ground();
             self.powered_new_building(demand, lot, source);
             self.watered_new_building(water, lot);
             self.register_buildings();

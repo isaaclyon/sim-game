@@ -17,6 +17,7 @@ import { outsiderCard } from './ui/outsider-card';
 import { parkCard } from './ui/park-items';
 import { plantCard } from './ui/plant-words';
 import { railwayCard } from './ui/railway-card.ts';
+import { worksCard } from './ui/works-card';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
@@ -189,7 +190,9 @@ export class Inspector {
     const card =
       building.park !== undefined && this.prices
         ? parkCard(building, this.prices)
-        : (this.view.farms?.card(s.id, buildingCard(building)) ?? buildingCard(building));
+        : building.works
+          ? worksCard(building, building.works)
+          : (this.view.farms?.card(s.id, buildingCard(building)) ?? buildingCard(building));
     if (building.asked) {
       const [asked, been] = building.asked;
       const came = building.park === undefined ? 'have had a seat' : 'have been';

@@ -138,7 +138,7 @@ const request = new RequestTool(send, renderer, byId, {
   opened: () => [tools.use(null), inspector.select(null)],
 });
 tools.request = request;
-renderer.buildings.onFinished = (id) => sound.finished(id);
+renderer.buildings.sites.onFinished = (id) => sound.finished(id);
 renderer.onUserPan = () => inspector.setFollow(false);
 let prev: Float32Array | undefined;
 let curr: Float32Array | undefined;
@@ -146,7 +146,7 @@ const playback = new Playback();
 let stats: Stats | undefined;
 let tickMs = 0;
 let roadsSeen = false;
-// A city's first zones and buildings appear at once; later changes flash and rise.
+// A city's first zones and buildings appear at once; later changes flash.
 let zonesSeen = false;
 let buildingsSeen = false;
 
@@ -266,7 +266,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     renderer.setBuildings(msg, buildingsSeen);
     if (msg.paintOnly) return;
     buildingsSeen = true;
-    sound.setBuildings(msg.data, msg.ids);
+    sound.setBuildings(msg.data, msg.ids, msg.sites);
     zoning.cityChanged();
     roads.buildingsChanged();
     undoRedo.buildingsChanged();
