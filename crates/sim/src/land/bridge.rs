@@ -20,7 +20,7 @@ pub enum Refusal {
     OffMap = 4,
     /// It would cross an unbuildable cliff (ADR 0102).
     Cliff = 5,
-    /// It would get in the way of the trains (ADR 0115).
+    /// It would get in the way of the trains (ADR 0118).
     Railway = 6,
 }
 

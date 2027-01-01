@@ -4,6 +4,7 @@ import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
 import { groundTop, hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
+import { cropLook, stageOf } from './crops.ts';
 import type { Field } from './fields.ts';
 import { groundLook } from './ground-look.ts';
 import type { Land } from './land.ts';
@@ -301,6 +302,7 @@ export function groundMaterial(hills: Biome | null = null) {
     vertexColors: true,
     depthWrite: hills !== null,
   });
+  material.userData.season = 'ground';
   material.customProgramCacheKey = () => `ground-${hills !== null}`;
   material.onBeforeCompile = (shader) => {
     if (hills) groundLook(shader, hills, SLOPES, 'flat varying vec2 vLandFacet;');
@@ -320,17 +322,24 @@ export function groundMaterial(hills: Biome | null = null) {
   return material;
 }
 
-/** Crop rows 7 m apart, alternating slightly in shade. */
-export function fieldsGeometry(fields: Field[], biome: Biome = biomeOf()): THREE.BufferGeometry {
+/** Crop rows 7 m apart, alternating slightly in shade; as they are at `year`, or ever the same without. */
+export function fieldsGeometry(
+  fields: Field[],
+  biome: Biome = biomeOf(),
+  year: number | null = null,
+): THREE.BufferGeometry {
   const mb = new MeshBuilder();
   const color = new THREE.Color();
-  for (const { corners, crop } of fields) {
+  for (const field of fields) {
+    const { corners, crop } = field;
+    const [tone, shade]: [THREE.Color | number, number] =
+      year === null ? [biome.ground[crop], 0.94] : cropLook(stageOf(field, year), biome.ground);
     const [a, b, , d] = corners;
     const depth = Math.hypot(d[0] - a[0], d[1] - a[1]);
     const [vx, vy] = [(d[0] - a[0]) / depth, (d[1] - a[1]) / depth];
     for (let s = 0, row = 0; s < depth - 0.5; s += 7, row++) {
       const t = Math.min(depth, s + 6.4);
-      color.set(biome.ground[crop]).multiplyScalar(row % 2 ? 0.94 : 1);
+      color.set(tone).multiplyScalar(row % 2 ? shade : 1);
       const at = (p: Pt, m: number): Pt => [p[0] + vx * m, p[1] + vy * m];
       mb.poly([at(a, s), at(b, s), at(b, t), at(a, t)], 0, color);
     }

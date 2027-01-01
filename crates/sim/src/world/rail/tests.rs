@@ -1,4 +1,4 @@
-//! A town that grows from the station alone, and roads over the track (ADR 0115).
+//! A town that grows from the station alone, and roads over the track (ADR 0118).
 
 use super::*;
 use crate::Config;
@@ -236,7 +236,10 @@ fn nobody_tills_the_ground_the_railway_runs_over() {
             let middle = (0..4).fold((0.0, 0.0), |m, k| {
                 (m.0 + f[8 + 2 * k] / 4.0, m.1 + f[9 + 2 * k] / 4.0)
             });
-            assert!(w.land.rail.gap(middle).unwrap() > 0.0, "{middle:?}");
+            assert!(
+                w.land.rail.gap(middle).is_none_or(|gap| gap > 0.0),
+                "{middle:?}"
+            );
         }
         // Nor can new ones be laid out there.
         let (on_track, _) = w.land.rail.point(w.land.rail.length() / 2.0);

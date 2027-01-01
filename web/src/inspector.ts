@@ -210,7 +210,7 @@ export class Inspector {
     this.draw(stationCard(station));
   }
 
-  /** The railway station, with its ground and whether a street leads to it (ADR 0115). */
+  /** The railway station, with its ground and whether a street leads to it (ADR 0118). */
   selectRailway(
     halt: { joined: boolean; ground: Float32Array } | null,
     at: { x: number; y: number },

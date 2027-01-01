@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from './building-kit/mesh.ts';
 import { drawFirst, ensureInstances } from './instances.ts';
+import { TREES } from './palette.ts';
 import { ParkPeople } from './park-people.ts';
 import { SHADES, type Site } from './park-spots.ts';
 import { ParkKind } from './protocol.ts';
@@ -15,7 +16,7 @@ const bark = color(0x926343),
   path = color(0xe2d3b5),
   grass = color(0x84b860),
   stone = color(0xaaa398);
-const canopy = [0x467f4a, 0x93bd51, 0x63a260, 0x478b70].map(color);
+const canopy = TREES.park.map(color);
 const gold = color(0xffb632),
   red = color(0xd45643),
   blue = color(0x469eb9);
@@ -160,6 +161,8 @@ export class ParkLayer {
   readonly people = new ParkPeople();
   constructor(material: THREE.Material) {
     this.material = material;
+    this.group.userData.season = 'garden';
+    this.people.group.userData.season = 'bare';
   }
   set(data: Float32Array, building: Uint32Array) {
     const sites = new Map<number, Site>();

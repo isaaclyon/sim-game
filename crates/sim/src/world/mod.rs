@@ -279,7 +279,7 @@ pub struct World {
     designs: designs::Designs,
     #[serde(skip)]
     crosswalks: crosswalk::Crosswalks,
-    /// Level crossings and the way to the station; from the land and the roads (ADR 0115).
+    /// Level crossings and the way to the station; from the land and the roads (ADR 0118).
     #[serde(skip)]
     railway: rail::Railway,
     /// The road from outside and who is on it (ADR 0104). Saved after the rest.

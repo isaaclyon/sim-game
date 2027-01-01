@@ -40,7 +40,7 @@ const CORNER_M: f32 = 14.0;
 const THREE_WAYS: f32 = 0.7;
 /// A bus stop counts less with distance, up to this, metres.
 const STOP_M: f32 = 120.0;
-/// And the station, which more people come to (ADR 0115), up to this.
+/// And the station, which more people come to (ADR 0118), up to this.
 const STATION_M: f32 = 300.0;
 /// Shops hold out for a busier place that is free: at a difference of `SPAN`, until the town lacks this share
 /// of its people in shop jobs, and never fewer than `LEAST`.

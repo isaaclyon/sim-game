@@ -116,6 +116,7 @@ export class AgentLayer {
   ) {
     this.scene = scene;
     this.material = material;
+    material.userData.season = 'bare';
     this.headlightLevel = headlightLevel;
     this.headlightMat = headlightMaterial(headlightLevel);
   }

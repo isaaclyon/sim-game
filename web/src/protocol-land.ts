@@ -21,7 +21,7 @@ export const LandRefusal = {
   OffMap: 4,
   /** It would cross an unbuildable cliff (ADR 0102). */
   Cliff: 5,
-  /** It would run along the railway or into its station, or meet a road or bend at the track (ADR 0115). */
+  /** It would run along the railway or into its station, or meet a road or bend at the track (ADR 0118). */
   Railway: 6,
 } as const;
 export type LandRefusal = (typeof LandRefusal)[keyof typeof LandRefusal];
@@ -123,7 +123,7 @@ export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
   streams: Float32Array;
   /** `old.lines` as in `land` (ADR 0113); empty if `rough`. */
   old: Float32Array;
-  /** `rail.line` as in `land` (ADR 0115); empty if `rough`. */
+  /** `rail.line` as in `land` (ADR 0118); empty if `rough`. */
   rail: Float32Array;
 }
 

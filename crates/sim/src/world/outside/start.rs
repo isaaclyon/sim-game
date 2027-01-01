@@ -58,7 +58,7 @@ impl World {
     }
 
     /// What a town of `seed` on `land` would start with, before there is one: `[x, y]` along the road from
-    /// outside, the land's past (ADR 0113) and its railway (ADR 0115).
+    /// outside, the land's past (ADR 0113) and its railway (ADR 0118).
     pub fn start_on(land: &Land, bounds: [f32; 4], seed: u64) -> (Vec<f32>, Past, Rail) {
         Self::start_with_fields(land, bounds, seed, None)
     }

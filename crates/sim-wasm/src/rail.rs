@@ -1,4 +1,4 @@
-//! The railway (ADR 0115). Converts types only.
+//! The railway (ADR 0118). Converts types only.
 
 use wasm_bindgen::prelude::*;
 

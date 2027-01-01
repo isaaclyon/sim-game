@@ -6,6 +6,8 @@ pub const CLOCK_SECONDS_PER_SIM_SECOND: u64 = 18;
 /// The clock reads Day 1, 06:00 at tick 0.
 pub const START_SECOND_OF_DAY: u64 = 6 * 3600;
 pub const SECONDS_PER_DAY: u64 = 24 * 3600;
+/// Days each season lasts (ADR 0115): 160 real minutes at 1x, 16 at 10x.
+pub const SEASON_DAYS: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ClockTime {
@@ -13,6 +15,37 @@ pub struct ClockTime {
     pub day: u32,
     /// Seconds since midnight, `0..SECONDS_PER_DAY`.
     pub second_of_day: u32,
+}
+
+/// A quarter of the year (ADR 0115). Day 1 is the first day of spring.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Season {
+    Spring,
+    Summer,
+    Autumn,
+    Winter,
+}
+
+impl Season {
+    /// The season of a 1-based `day`.
+    pub fn of(day: u32) -> Self {
+        match day.saturating_sub(1) / SEASON_DAYS % 4 {
+            0 => Self::Spring,
+            1 => Self::Summer,
+            2 => Self::Autumn,
+            _ => Self::Winter,
+        }
+    }
+}
+
+impl ClockTime {
+    /// How far into the year it is, 0 to 4: the whole part is the `Season`. For display.
+    pub fn year(self) -> f32 {
+        let year = u64::from(SEASON_DAYS * 4) * SECONDS_PER_DAY;
+        let days = u64::from(self.day.saturating_sub(1));
+        let seconds = (days * SECONDS_PER_DAY + u64::from(self.second_of_day)) % year;
+        seconds as f32 * 4.0 / year as f32
+    }
 }
 
 /// The clock reading after `tick` ticks of `dt` sim seconds each.
@@ -52,6 +85,21 @@ mod tests {
                 second_of_day: 6 * 3600
             }
         );
+    }
+
+    #[test]
+    fn seasons_take_turns_from_spring() {
+        let at = |day, second_of_day| ClockTime { day, second_of_day };
+        let seasons: Vec<u32> = (1..=9).map(|d| Season::of(d) as u32).collect();
+        assert_eq!(seasons, [0, 0, 1, 1, 2, 2, 3, 3, 0]);
+        for day in 1..=20 {
+            for second in [0, 43_200, 86_399] {
+                let year = at(day, second).year();
+                assert_eq!(year as u32, Season::of(day) as u32, "day {day} {second}");
+            }
+        }
+        assert_eq!(at(9, 0).year(), 0.0);
+        assert_eq!(at(2, 0).year(), 0.5);
     }
 
     #[test]

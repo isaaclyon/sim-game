@@ -1,4 +1,4 @@
-//! Level crossings (ADR 0115). Nobody places them: there is one wherever a road goes over the track.
+//! Level crossings (ADR 0118). Nobody places them: there is one wherever a road goes over the track.
 
 use super::{TRAIN_HALF, World};
 use crate::agents::AgentId;

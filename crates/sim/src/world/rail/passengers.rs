@@ -1,4 +1,4 @@
-//! Who comes by train (ADR 0115). Homes and workplaces near the station get their newcomers and their
+//! Who comes by train (ADR 0118). Homes and workplaces near the station get their newcomers and their
 //! commuters from it, on foot. Each is an errand like those of the cars from outside
 //! (`world/outside/`), so a walk that fails loses nobody.
 

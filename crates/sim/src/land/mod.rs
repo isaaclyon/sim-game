@@ -92,7 +92,7 @@ pub struct Land {
     around: Option<Frame>,
     /// What was here before the town (ADR 0113).
     pub(crate) past: Past,
-    /// The railway across it (ADR 0115).
+    /// The railway across it (ADR 0118).
     pub(crate) rail: Rail,
     /// The land past the map: made with a hilly map, and for others when first asked for.
     beyond: OnceLock<Arc<Beyond>>,
@@ -333,7 +333,7 @@ impl Land {
         &self.past
     }
 
-    /// The railway across it (ADR 0115).
+    /// The railway across it (ADR 0118).
     pub fn rail(&self) -> &Rail {
         &self.rail
     }

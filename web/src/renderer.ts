@@ -39,7 +39,7 @@ import { ParkLayer } from './park-layer.ts';
 import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
-import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import type { BuildingMessage, Calendar, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
 import type { FrameMessage } from './protocol-frame.ts';
 import { RailLayer } from './rail-layer.ts';
 import { hilly, liftAt, setContours } from './relief.ts';
@@ -50,6 +50,7 @@ import { SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
 import { COUNTRYSIDE, Scenery } from './scenery/index.ts';
 import { SchoolLayer } from './school-layer.ts';
+import { Seasons } from './seasons/index.ts';
 import { SignalLayer } from './signal-layer.ts';
 import { Sky } from './sky.ts';
 import { SmokeLayer } from './smoke-layer.ts';
@@ -91,6 +92,8 @@ export class Renderer {
   );
   private readonly clearance = new Clearance();
   private readonly scenery = new Scenery(this.clearance);
+  private readonly seasons = new Seasons(this.scene, this.scenery, this.lighting);
+  readonly weather = this.seasons.weather;
   readonly farms = this.scenery.farms;
   private readonly bridges = new BridgeLayer(this.clearance);
   readonly rail = new RailLayer(nightMaterial(this.lighting.streetlights));
@@ -189,7 +192,7 @@ export class Renderer {
       // Land reaches past the pan boundary and into solid fog, so it never visibly ends.
       const land = span * COUNTRYSIDE;
       this.scenery.setExtent([x0 - land, y0 - land, x1 + land, y1 + land], span * 6);
-      this.scene.fog = new THREE.Fog(SKY, span * 1.3, span * 3);
+      this.seasons.setFog(SKY, span * 1.3, span * 3);
       frameMap(this.controls, bounds, isUnbuilt(segments) ? this.firstStreet : null);
     }
   }
@@ -242,15 +245,8 @@ export class Renderer {
     selected: number | null = null,
     seconds = 0,
   ) {
-    this.agents.draw(
-      prev,
-      curr,
-      t,
-      selected,
-      this.camera,
-      pixelsPerMetre(this.camera, innerHeight),
-      seconds,
-    );
+    const pixels = pixelsPerMetre(this.camera, innerHeight);
+    this.agents.draw(prev, curr, t, selected, this.camera, pixels, seconds);
     this.rail.draw(t, seconds);
   }
 
@@ -283,15 +279,9 @@ export class Renderer {
 
   /** The agent id of the drawn car or walker nearest a screen point, within a few pixels, or null. */
   carAt(clientX: number, clientY: number): number | null {
-    return nearestCar(
-      this.agents.drawn,
-      this.scene,
-      this.camera,
-      clientX,
-      clientY,
-      innerWidth,
-      innerHeight,
-    );
+    const { scene, camera } = this;
+    const at = [clientX, clientY, innerWidth, innerHeight] as const;
+    return nearestCar(this.agents.drawn, scene, camera, ...at);
   }
 
   /** What `Thing` stands under this screen point, or null. */
@@ -451,8 +441,6 @@ export class Renderer {
 
   setPlantPreview = (outline: Float32Array, ok: boolean, stripes = false) =>
     this.tools.setPlant(outline, ok, stripes);
-
-  /** See `ToolPreview.setLine`; `null` ends hide the preview. */
   setLinePreview = (ends: Float32Array | null, a: Spot | null, b: Spot | null, ok = true) =>
     this.tools.setLine(ends, a, b, ok);
 
@@ -465,8 +453,11 @@ export class Renderer {
     this.bridges.setVillage(era === 0);
   }
 
-  /** Snapshot time only: paused frames keep the same lighting. */
-  setTime = (secondOfDay: number) => this.lighting.setTime(secondOfDay);
+  /** Snapshot time only: paused frames keep the same lighting and weather. */
+  setTime = (now: Calendar) => {
+    this.lighting.setTime(now.secondOfDay);
+    this.weather.time(now);
+  };
 
   /** Draws a frame; true if the camera moved. */
   render(): boolean {
@@ -484,15 +475,18 @@ export class Renderer {
     this.smoke.animate(reducedMotion() ? 1000 : now, [target.x, target.z]);
     this.badges.update(this.controls.distance, this.camera.fov, innerHeight);
     this.tools.update(delta, !reducedMotion());
+    this.seasons.begin();
     const { distance } = this.controls;
     this.lighting.update(this.scene, this.controls.getTarget(this.look, false), distance);
-    this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
+    const moving = reducedMotion() ? null : now;
+    this.sky.update(this.lighting, moving ?? 0);
     this.detail.update(this.scene, this.camera, this.lighting.shadowLight, innerHeight);
-    this.scenery.update(this.detail, reducedMotion() ? 0 : now);
+    this.scenery.update(this.detail, moving ?? 0);
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);
     this.parks.people.look(this.camera);
+    this.seasons.update(this.camera, moving, this.renderer.domElement.height);
     drape(this.scene);
     this.renderer.render(this.scene, this.camera);
     return moved;

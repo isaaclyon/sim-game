@@ -116,6 +116,7 @@ function hillsMaterial(biome: Biome): THREE.Material {
     polygonOffsetFactor: 2,
     polygonOffsetUnits: 16,
   });
+  material.userData.season = 'ground';
   material.customProgramCacheKey = () => 'hills';
   material.onBeforeCompile = (shader) => {
     const varying = 'varying vec3 vLandPoint;\nvarying vec2 vRise;\nflat varying vec2 vFacet;';
@@ -301,9 +302,27 @@ export function hills(land: Land, reach: number, order: number): THREE.Group {
   const ground = new THREE.Mesh(geometry, hillsMaterial(land.biome));
   ground.renderOrder = order;
   ground.frustumCulled = false;
+  const evergreen = (g: Grove) => hash2(Math.floor(g.y), Math.floor(g.x)) < land.biome.coniferShare;
+  group.add(
+    ground,
+    // Only leaves turn with the seasons, needles do not.
+    clumps(
+      land,
+      groves.filter((g) => !evergreen(g)),
+      false,
+    ),
+    clumps(land, groves.filter(evergreen), true),
+  );
+  return group;
+}
+
+function clumps(land: Land, groves: Grove[], conifers: boolean): THREE.InstancedMesh {
   const canopy = new THREE.InstancedMesh(
     new THREE.IcosahedronGeometry(1, 0),
-    new THREE.MeshLambertMaterial({ flatShading: true }),
+    new THREE.MeshLambertMaterial({
+      flatShading: true,
+      userData: { season: conifers ? 'built' : 'canopy' },
+    }),
     groves.length,
   );
   canopy.frustumCulled = false;
@@ -320,12 +339,10 @@ export function hills(land: Land, reach: number, order: number): THREE.Group {
     q.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, pick * 6);
     m.compose(p.set(g.x, g.height, g.y), q, s.set(g.radius, 9 + g.radius * 0.18, g.radius));
     canopy.setMatrixAt(i, m);
-    const { canopy: crowns, conifer, coniferShare } = land.biome;
-    const other = hash2(Math.floor(g.y), Math.floor(g.x)) < coniferShare;
+    const { canopy: crowns, conifer } = land.biome;
     // The ground between its trees shows through a wood, and none does through a clump.
-    c.set(other ? conifer : crowns[Math.floor(pick * crowns.length)]).lerp(floor, 0.4);
+    c.set(conifers ? conifer : crowns[Math.floor(pick * crowns.length)]).lerp(floor, 0.4);
     canopy.setColorAt(i, c);
   }
-  group.add(ground, canopy);
-  return group;
+  return canopy;
 }

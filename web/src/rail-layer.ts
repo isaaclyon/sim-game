@@ -1,4 +1,4 @@
-// Draws the railway (ADR 0115): its line once per town, its trains between the last two frames, and
+// Draws the railway (ADR 0118): its line once per town, its trains between the last two frames, and
 // the barriers of its level crossings. The sim says where all of it is. Display only.
 import * as THREE from 'three';
 import { underGeometry } from './bridge-layer.ts';
@@ -114,6 +114,7 @@ export class RailLayer {
   private flat(order: number): THREE.Mesh {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true });
     Object.assign(material, { transparent: true, depthWrite: false });
+    material.userData.season = 'road';
     fadePastMap(material, this.edges);
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
     mesh.receiveShadow = true;

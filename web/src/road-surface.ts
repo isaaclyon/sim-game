@@ -74,6 +74,8 @@ export class RoadSurface {
     return true;
   }
   constructor() {
+    this.group.userData.season = 'road';
+    this.dividers.group.userData.season = 'ground';
     this.group.add(this.dividers.group);
   }
 

@@ -5,6 +5,7 @@ import { MeshBuilder } from '../src/building-kit/mesh.ts';
 import { flatsDoorAt } from '../src/building-kit/mixed.ts';
 import { inside } from '../src/building-kit/polygon.ts';
 import { lotGeometry } from '../src/lot-scenery/geometry.ts';
+import { TREES } from '../src/palette.ts';
 import { Clearance } from '../src/scenery/clearance.ts';
 
 const rect = (x, y, w, d) => [
@@ -66,7 +67,7 @@ const rearOf = ({ props }) => {
   const rear = (p) => p[2] > 14.2;
   if (has(props, [0xd9cfb8, 0x9a4f4f, 0x4f6f86], rear)) return 'terrace';
   if (has(props, [0x3f5a46, 0x6b6f72], rear)) return 'service';
-  if (has(props, [0x6b9054, 0x7e9b5e, 0x527c51], rear)) return 'garden';
+  if (has(props, TREES.evergreen, rear)) return 'garden';
   return 'lawn';
 };
 
@@ -121,7 +122,7 @@ test('shop rear spaces choose one use: garden, terrace, service corner or open l
     const uses = [
       has(g.props, [0xd9cfb8, 0x9a4f4f, 0x4f6f86], rear),
       has(g.props, [0x3f5a46, 0x6b6f72], rear),
-      has(g.props, [0x6b9054, 0x7e9b5e, 0x527c51], rear),
+      has(g.props, TREES.evergreen, rear),
     ];
     assert.ok(uses.filter(Boolean).length <= 1, 'one main rear use');
     kinds.add(rearOf(g));

@@ -1,4 +1,4 @@
-//! Laying the railway (ADR 0115): first a place for its station, some way from where the road from
+//! Laying the railway (ADR 0118): first a place for its station, some way from where the road from
 //! outside brings people in, then the easiest way from there out of the map on both sides. It uses
 //! the same sums as the road, so every machine lays the same line.
 

@@ -232,7 +232,7 @@ function hillShade(
 
 /** A picture of a map: `river` rings as in the `land` message, around `(cx, cy)`,
  * with `height` in metres and `climate` biome tinting, and the `[x, y]` points of the `road` from
- * outside and of the `rail`way, and the `old` lines there were before (ADR 0113, 0115). */
+ * outside and of the `rail`way, and the `old` lines there were before (ADR 0113, 0118). */
 export function mapPicture(
   river: ArrayLike<number>,
   cx: number,

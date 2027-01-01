@@ -110,14 +110,16 @@ async function audio(firstGesture) {
     addEventListener: (name, fn) => events.set(name, fn),
   });
   const modules = new Map();
-  async function source(name) {
-    if (modules.has(name)) return modules.get(name);
-    const module = new SourceTextModule(
-      stripTypeScriptTypes(readFileSync(new URL(`../src/${name}.ts`, import.meta.url), 'utf8')),
-      { context },
-    );
-    modules.set(name, module);
-    await module.link((specifier) => source(specifier.replace(/^\.\//, '').replace(/\.ts$/, '')));
+  const root = new URL('../src/', import.meta.url);
+  async function source(name, from = root) {
+    const url = new URL(`${name.replace(/\.ts$/, '')}.ts`, from).href;
+    if (modules.has(url)) return modules.get(url);
+    const module = new SourceTextModule(stripTypeScriptTypes(readFileSync(new URL(url), 'utf8')), {
+      context,
+      identifier: url,
+    });
+    modules.set(url, module);
+    await module.link((specifier) => source(specifier, url));
     return module;
   }
   const module = await source('ambient-sound');
@@ -338,14 +340,14 @@ test('moving sounds follow the same agent, turn with the camera and fade away wh
 
 test('the volume menu can call up a storm at night with wet tires, then clear it', async () => {
   const { sound, ctx, update } = await audio();
-  sound.weather.mode = 'storm';
+  sound.weather.set({ mode: 'storm' });
   update(0, cars(3));
   for (const clip of ['rain', 'wind', 'thunder', 'wet'])
     assert.ok(
       samples(ctx).some((node) => node.buffer.url.endsWith(`${clip}.wav`)),
       clip,
     );
-  sound.weather.mode = 'clear';
+  sound.weather.set({ mode: 'clear' });
   update(1, cars(3));
   assert.equal(sound.graph.scene.rain.gain.calls.at(-1)[0], 0);
 });

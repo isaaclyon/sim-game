@@ -18,6 +18,8 @@ const DAY_FILL = new THREE.Color(0x9fc2f5);
 const DUSK_FILL = new THREE.Color(0xd992a8);
 const NIGHT_FILL = new THREE.Color(0xffb86b);
 const MOON_INTENSITY = 0.42;
+const CLOUD_SKY = new THREE.Color(0xaab4bb);
+const CLOUDED = new THREE.Color();
 
 /** Smooth sunrise 05:00–07:00 and sunset 17:00–19:00; continuous across midnight. */
 export function daylight(secondOfDay: number): number {
@@ -174,6 +176,8 @@ export class Lighting {
   readonly ambient = new THREE.HemisphereLight(LIGHT.sky, LIGHT.groundBounce, LIGHT.hemisphere);
   /** The time of day the light shows: the city's, noon before there is one, or `HELD_TIME` while it is held. */
   secondOfDay = 43200;
+  /** How far clouds shut out the sun and moon, 0 to 1; see `seasons/`. */
+  overcast = 0;
   private clock = 43200;
   private held = false;
   private readonly target = new THREE.Vector3();
@@ -229,6 +233,9 @@ export class Lighting {
       .copy(NIGHT_SKY)
       .lerp(DAY_SKY, day)
       .lerp(DUSK_SKY, dusk * 0.65);
+    const { overcast } = this;
+    this.sky.lerp(CLOUDED.copy(CLOUD_SKY).multiplyScalar(0.035 + 0.965 * day), overcast * 0.75);
+    const clear = 1 - 0.68 * overcast;
     if (scene.fog) scene.fog.color.copy(this.sky);
     this.ambient.intensity = 0.32 + (LIGHT.hemisphere - 0.32) * day;
     this.ambient.color.copy(NIGHT_AMBIENT).lerp(DAY_AMBIENT, day);
@@ -243,7 +250,7 @@ export class Lighting {
     scene.worldToLocal(this.target);
 
     // Primary sun light (daytime & twilight).
-    this.sun.intensity = LIGHT.sunIntensity * day;
+    this.sun.intensity = LIGHT.sunIntensity * day * clear;
     this.sun.color.copy(WARM).lerp(DAY_SUN, day ** 0.7);
     this.sun.castShadow = day > 0;
     this.sun.target.position.copy(this.target);
@@ -253,7 +260,7 @@ export class Lighting {
 
     // Moonlight takes over shadow casting cleanly at night (at most one shadow map active).
     const moonPower = THREE.MathUtils.smoothstep(this.night.value, 0.6, 1.0);
-    this.moon.intensity = MOON_INTENSITY * moonPower;
+    this.moon.intensity = MOON_INTENSITY * moonPower * clear;
     this.moon.castShadow = day === 0 && moonPower > 0;
     this.moon.target.position.copy(this.target);
     this.moon.position

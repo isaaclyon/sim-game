@@ -1,4 +1,4 @@
-// The railway across the map (ADR 0115). Re-exported from `protocol.ts`.
+// The railway across the map (ADR 0118). Re-exported from `protocol.ts`.
 
 /** In `land`: what lies there for good. Empty for a town without a railway. */
 export interface RailLand {

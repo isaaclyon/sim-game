@@ -12,7 +12,7 @@ export type Thing =
   | { kind: 'plant'; x: number; y: number }
   /** A bus stop, asked about the same way. */
   | { kind: 'stop'; x: number; y: number }
-  /** The railway station (ADR 0115), which the page knows all about. */
+  /** The railway station (ADR 0118), which the page knows all about. */
   | { kind: 'railway' };
 
 export interface PickLayers {

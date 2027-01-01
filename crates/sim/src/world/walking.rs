@@ -155,7 +155,7 @@ impl World {
     }
 
     /// Starts a leg between two doors, whether they're buildings, stops or parking.
-    /// Those who came by train are no citizens (ADR 0115).
+    /// Those who came by train are no citizens (ADR 0118).
     /// Return the previous state in case the sidewalk planner can't finish the route.
     pub(super) fn start_walk_leg(
         &mut self,

@@ -41,7 +41,7 @@ const STEPS: Step[] = [
   },
 ];
 
-/** With a railway station on the map (ADR 0115). */
+/** With a railway station on the map (ADR 0118). */
 const BY_RAIL =
   'Pick Street and start it on the highway, like the one marked, or at the railway station. People move in from both.';
 const NO_STATION: RailStation = new Float32Array();

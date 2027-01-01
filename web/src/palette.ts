@@ -57,6 +57,11 @@ export const TREES = {
   conifer: 0x4e7a58,
   street: 0x7aa25c,
   trunk: 0x7b5d45,
+  /** Crowns in gardens and in public spaces. The seasons tell them by these, so nothing else has them. */
+  garden: [0x6b9054, 0x7e9b5e, 0x527c51, 0x74a05a],
+  /** Pointed ones in gardens, green all year. */
+  evergreen: [0x5e8549, 0x6f8c52, 0x467047],
+  park: [0x467f4a, 0x93bd51, 0x63a260, 0x478b70],
 };
 
 /** Indexed by `RoadClass`: street, main road, alley, tree-lined street, one-way street,

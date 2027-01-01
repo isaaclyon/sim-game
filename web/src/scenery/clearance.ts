@@ -103,7 +103,7 @@ export class Clearance {
     this.index();
   }
 
-  /** What keeps scenery off as roads do without being any: the railway (ADR 0115). */
+  /** What keeps scenery off as roads do without being any: the railway (ADR 0118). */
   setRail(segments: Float32Array) {
     this.rail = segments;
     this.index();

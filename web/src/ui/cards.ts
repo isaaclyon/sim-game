@@ -465,7 +465,7 @@ export function stationCard(s: Station): Card {
   };
 }
 
-/** The card for the railway station (ADR 0115); `joined` once a street leads to its door. */
+/** The card for the railway station (ADR 0118); `joined` once a street leads to its door. */
 export function railwayCard(joined: boolean): Card {
   return {
     title: 'Railway station',

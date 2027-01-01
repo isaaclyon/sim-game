@@ -1,4 +1,4 @@
-//! The trains on the railway across the map (ADR 0115). They keep to a timetable, so where each is
+//! The trains on the railway across the map (ADR 0118). They keep to a timetable, so where each is
 //! follows from the clock alone and nothing of them is saved. Where a road crosses the track there
 //! are barriers, which hold whoever comes along the road while a train goes by.
 

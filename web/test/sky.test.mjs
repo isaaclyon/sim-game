@@ -37,7 +37,7 @@ test('twilight peaks at sunrise and sunset only', () => {
 
 test('every sky layer draws first, in the opaque pass, without touching depth', () => {
   const sky = new Sky(new THREE.Color());
-  sky.update(20 * HOUR, 100);
+  sky.update({ secondOfDay: 20 * HOUR, overcast: 0 }, 100);
   assert.equal(sky.group.children.length, 3);
   for (const { renderOrder, material, frustumCulled } of sky.group.children) {
     assert.ok(renderOrder < -11, 'behind the hills');

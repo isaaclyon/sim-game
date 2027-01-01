@@ -31,7 +31,7 @@ const BEFORE_BUSTLE: u32 = 40;
 const BEFORE_MIXED_USE: u32 = 41;
 /// And from before maps had a past (ADR 0113), which those towns go on without.
 const BEFORE_PAST: u32 = 42;
-/// And from before there were railways (ADR 0115), which those towns go on without too.
+/// And from before there were railways (ADR 0118), which those towns go on without too.
 const BEFORE_RAIL: u32 = 44;
 const HEADER: usize = 8 + 4 + 8 + 8;
 

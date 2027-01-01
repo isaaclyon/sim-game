@@ -84,7 +84,7 @@ pub(super) enum By {
     Car,
     /// Whatever became of its load.
     Truck,
-    /// From the station (ADR 0115).
+    /// From the station (ADR 0118).
     Foot,
 }
 

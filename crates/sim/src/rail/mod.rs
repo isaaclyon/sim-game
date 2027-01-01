@@ -1,4 +1,4 @@
-//! The railway (ADR 0115): one line across the map that was here before the town, with a small
+//! The railway (ADR 0118): one line across the map that was here before the town, with a small
 //! station. It is laid from the map's seed and saved as it lies. Nobody in town can move it. This
 //! file knows where the track is and what may stand near it; the trains are in `world/rail/`.
 

@@ -46,6 +46,7 @@ export class LotLayer {
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
+    this.group.userData.season = 'garden';
   }
 
   setBuildings(
