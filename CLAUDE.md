@@ -397,6 +397,11 @@ report a small bug than wait for a polished one.
   lists what the city lacks, most pressing first: `{ need, count, here, at }` per sign (`Need`
   codes, `at` null without a place), sent when it changes, at most once a real second, at once on
   start, edits and pause. Read-only; the page only words it (`web/src/ui/signs.ts`).
+- Requests (ADR 0116): `requests` carries `open`, per request `id`, `ask` (0 park, 1 primary school, 2 high school), `park` (kind that suits), `count` without it,
+  `helped` at `at` (null = no room near them) and `full` (a full school that could take on classes), and `news`, `building`, `ask`, `asked` and `been` per piece
+  built on request two to three days ago; sent with `advice`. A park is a wish, two at most; a school a shortage, which replaces its sign (`Need` 5 and 6 are never sent).
+  `previewRequest` answers `requestHelp` for any spot: `helped`, `takes` (buildings), `homes` `[reached, n, x0, y0, …]`, `outline` and `reason` as
+  `parkPreview`. Building goes through `placePark` and `placeSchool`; `notNow` turns one down (`not-now id` in command logs). A building's card carries `asked`, `[asked, been]`.
 - Demand: frame stats carry `demand` in people for `residential`, `commercial`, `industrial` and
   `offices` (0 in a village; ADR 0075).
 - Population: frame stats carry `population` (children included) and `children`;
@@ -461,7 +466,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v44.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v45.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

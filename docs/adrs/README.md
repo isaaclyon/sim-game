@@ -66,7 +66,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0058](0058-citizen-happiness-steers-demand-and-move-outs.md) | Citizen happiness steers housing demand and move-outs | Accepted; implemented |
 | [0059](0059-eras-village-and-town.md) | The city has an era; buildings keep the era they were built in | Accepted; implemented |
 | [0060](0060-land-value-starts-halfway-and-sets-taxes.md) | Land value starts halfway, amenities raise it, and it sets home taxes | Accepted; implemented |
-| [0061](0061-town-names-and-problem-signs.md) | Towns have names saved beside the world, and the sim says what they lack | Accepted; implemented |
+| [0061](0061-town-names-and-problem-signs.md) | Towns have names saved beside the world, and the sim says what they lack | School signs, and never proposing a plan, superseded by 0116; otherwise accepted |
 | [0062](0062-tree-lined-streets.md) | Tree-lined streets are a road class: quieter, and dearer land beside them | Accepted; implemented |
 | [0063](0063-rebuild-lot-owners-on-load.md) | Save the lots and rebuild the cell owner index on load | Accepted; implemented |
 | [0064](0064-four-lane-main-roads.md) | Main roads have two lanes each way, as two queues per direction | Accepted |
@@ -121,6 +121,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0113](0113-a-map-has-a-past.md) | A map has a past | Accepted; field use superseded by 0114 |
 | [0114](0114-agriculture.md) | Fields are resources, farmyards face roads | Accepted; implemented |
 | [0115](0115-eight-days-make-a-year.md) | Eight days make a year, and weather is a picture of it | Accepted; implemented |
+| [0116](0116-residents-ask-for-things.md) | Residents ask for things, at a spot of their own | Accepted; implemented for parks and schools |
 | [0118](0118-trains-cross-the-map.md) | Trains cross the map, and their station is a second way in | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to

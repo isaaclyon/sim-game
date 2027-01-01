@@ -35,4 +35,4 @@ map 12 12
 2200 redo
 2400 redo
 end 3000
-expect hash fbd9ffd543302548 population 85 buildings 39 trips 118
+expect hash 7795aa33f8f6185f population 85 buildings 39 trips 118

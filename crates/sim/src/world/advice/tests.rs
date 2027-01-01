@@ -93,16 +93,6 @@ fn shop_warning_follows_each_person_and_the_streets_that_join_them() {
 }
 
 #[test]
-fn children_without_a_seat_are_counted_by_the_school_they_need() {
-    let w = town(8);
-    let s = w.stats();
-    let of = |need| sign(&w, need).map_or(0, |a| a.count);
-    let (primary, high) = (of(Need::PrimarySchool), of(Need::HighSchool));
-    assert!(primary + high <= s.education.unschooled);
-    assert!(primary >= MIN_CHILDREN || high >= MIN_CHILDREN, "{s:?}");
-}
-
-#[test]
 fn a_blackout_is_the_first_sign_and_points_at_the_dark_buildings() {
     let mut w = town(4);
     w.cfg.ignore_demand = false;

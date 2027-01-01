@@ -407,7 +407,7 @@ impl World {
     }
 
     /// Driving distance from school `s` to `node`, if the school's area reaches it.
-    fn school_distance(&self, s: u32, node: NodeId) -> Option<f32> {
+    pub(super) fn school_distance(&self, s: u32, node: NodeId) -> Option<f32> {
         let d = *self
             .schools
             .cache

@@ -208,6 +208,8 @@ export interface Building extends Place {
   watered: boolean;
   /** A school's seats and how many are taken (ADR 0055); null for anything else. */
   seats: number | null;
+  /** People who asked for it, and those of them who have been or had a seat (ADR 0116). */
+  asked?: [number, number];
   park?: import('./protocol-services.ts').ParkKind;
   /** People at a public space now. */
   visitors?: number;

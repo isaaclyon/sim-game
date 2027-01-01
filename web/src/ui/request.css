@@ -1,0 +1,61 @@
+/* What residents ask for (ADR 0116): blue, as it informs and offers a choice. */
+.diamond.choice {
+  transform: none;
+  border-radius: 50%;
+  background: var(--blue);
+  box-shadow: none;
+  color: var(--white);
+}
+.diamond.choice > * {
+  transform: none;
+}
+#request-sub {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.request-kinds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: 0;
+}
+.request-kinds button {
+  min-height: 36px;
+  padding: 7px 8px 4px;
+  border-radius: 7px;
+  background: var(--lit);
+  font-size: 15px;
+}
+.request-kinds button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--blue);
+}
+.request-spot {
+  margin-top: 14px;
+}
+.request-spot strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.request-spot small {
+  display: block;
+  margin-top: 3px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+#request-full {
+  margin-top: 12px;
+}
+#request-card .face {
+  color: var(--blue);
+}
+#request-build:disabled {
+  opacity: 0.5;
+}

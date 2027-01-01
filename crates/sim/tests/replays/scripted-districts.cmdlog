@@ -15,4 +15,4 @@ grid 8 4
 192000 district add 240 140 240 240
 192000 enact-in 1 calm-streets 0
 end 200000
-expect hash baa0fde56cac98fc population 91 buildings 37 trips 347
+expect hash e69173092f7468d4 population 91 buildings 37 trips 347

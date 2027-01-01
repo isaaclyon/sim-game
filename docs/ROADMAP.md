@@ -720,8 +720,8 @@ hand stays possible.
 
   Done when (proposed): a player marks a neighborhood and an industrial park, works elsewhere, and sees each grow when
   the town is short of homes or jobs, without crossing its line.
-- **Residents' requests** (later, proposed). They come from how people travel: a footpath where many take a long way
-  round, or a link between two dead ends. The player accepts or ignores each.
+- **Residents' requests** ([spec](REQUESTS-SPEC.md)). They come from how people live. Parks and schools, at a spot the
+  player can drag, are in (ADR 0116). Later footpaths, where people have worn a track across open ground.
 
 ### Railways
 

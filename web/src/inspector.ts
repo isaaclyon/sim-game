@@ -12,6 +12,7 @@ import type {
 } from './protocol';
 import { CardView } from './ui/card-view';
 import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
+import { fmt } from './ui/figures';
 import { outsiderCard } from './ui/outsider-card';
 import { parkCard } from './ui/park-items';
 import { plantCard } from './ui/plant-words';
@@ -26,6 +27,8 @@ export interface InspectorView {
   setFollowing(on: boolean): void;
   /** Outlines the ground of the building picked; empty clears it. */
   highlight(ground: Float32Array): void;
+  /** A card goes up: another on that side goes away. */
+  opened(): void;
   showPoint(x: number, y: number): void;
   /** Draws the way a bus line's buses drive; null draws none. */
   showLine(line: number | null): void;
@@ -154,6 +157,7 @@ export class Inspector {
   }
 
   private start(subject: Subject | null, at?: { x: number; y: number }) {
+    if (subject) this.view.opened();
     this.selection++;
     this.subject = subject;
     this.citizen = null;
@@ -182,11 +186,16 @@ export class Inspector {
       // It lands in the middle of the view: the card goes beside it.
       this.picked = { x: innerWidth / 2 + BESIDE_PX, y: innerHeight / 2 };
     }
-    this.draw(
+    const card =
       building.park !== undefined && this.prices
         ? parkCard(building, this.prices)
-        : (this.view.farms?.card(s.id, buildingCard(building)) ?? buildingCard(building)),
-    );
+        : (this.view.farms?.card(s.id, buildingCard(building)) ?? buildingCard(building));
+    if (building.asked) {
+      const [asked, been] = building.asked;
+      const came = building.park === undefined ? 'have had a seat' : 'have been';
+      card.facts.push(['Asked for by', `${fmt(asked)} people, ${fmt(been)} ${came}`]);
+    }
+    this.draw(card);
   }
 
   /** Selects the fire station whose site holds a ground point. */

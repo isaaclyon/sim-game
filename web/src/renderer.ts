@@ -308,10 +308,10 @@ export class Renderer {
     return true;
   }
 
-  /** Moves the camera, smoothly, to look at sim point (x, y). */
-  showPoint(x: number, y: number) {
-    this.look.set(x, liftAt(x, y), y);
-    this.scene.localToWorld(this.look);
+  /** Moves the camera, smoothly, to look at sim point (x, y), from no farther than `within` metres. */
+  showPoint(x: number, y: number, within = Infinity) {
+    if (this.controls.distance > within) void this.controls.dollyTo(within, true);
+    this.scene.localToWorld(this.look.set(x, liftAt(x, y), y));
     void this.controls.moveTo(this.look.x, this.look.y, this.look.z, true);
   }
 

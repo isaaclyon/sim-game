@@ -20,6 +20,7 @@ import {
 } from './protocol';
 import { QuarterTool } from './quarter-tool';
 import type { Renderer } from './renderer';
+import type { RequestTool } from './request-tool';
 import { RoadTool } from './road-tool';
 import { SchoolTools } from './school-tools';
 import { StopTools } from './stop-tools';
@@ -42,6 +43,8 @@ export class Toolbox {
   readonly parking: ParkingTools;
   readonly districts: DistrictTool;
   readonly quarters: QuarterTool;
+  /** What residents ask for, while its card is up; any other tool puts it away. */
+  request: RequestTool | null = null;
   /** The drag tool the button is down with. */
   private held: DragTool | null = null;
   /** The road shape the road items start with: the last one picked. */
@@ -95,7 +98,8 @@ export class Toolbox {
   /** The tool in use, if it works by dragging over the ground. */
   get drag(): DragTool | null {
     if (this.zoning.zone !== null) return this.zoning;
-    return this.districts.active ? this.districts : null;
+    if (this.districts.active) return this.districts;
+    return this.request?.grabs ? this.request : null;
   }
 
   get selection(): Selection {
@@ -182,6 +186,7 @@ export class Toolbox {
       this.quarters.set(tool.quarter);
       return this.changed();
     }
+    this.request?.close();
     // The hint line is shared, and each tool clears only what it wrote: stop them all first.
     this.power.set(null);
     this.fire.set(false);
@@ -244,9 +249,36 @@ export class Toolbox {
     return true;
   }
 
+  /** The tool in use, if it puts one piece down with a click. */
+  get placing() {
+    const { power, fire, schools, parking } = this;
+    return [power, fire, schools, parking].find((tool) => tool.active) ?? null;
+  }
+
+  /** The cursor is over what `pick` finds, at `at` on screen. Returns whether a tool minds. */
+  hover(pick: () => Vector3 | null, at: { clientX: number; clientY: number }, moved: boolean) {
+    const { request, stops, quarters, roads, placing } = this;
+    if (request?.open) request.look(pick());
+    if (this.drag) this.drag.hover(pick(), moved);
+    else if (placing) placing.hover(pick(), at);
+    else if (stops.active) stops.hover(pick());
+    else if (quarters.active) quarters.hover(pick(), at);
+    else if (roads.mode) roads.hover(pick(), at);
+    else return false;
+    return true;
+  }
+
+  /** The cursor left the map. */
+  leave() {
+    for (const tool of [this.power, this.fire, this.schools, this.stops]) tool.hover(null);
+    this.drag?.leave();
+    this.roads.leave();
+  }
+
   /** Another city: everything away, and what it was asked is no longer awaited. */
   reset() {
     this.use(null);
+    this.request?.reset();
     this.zoning.reset();
     this.districts.reset();
     this.quarters.reset();
@@ -255,6 +287,7 @@ export class Toolbox {
   /** The sim's prices, for the placement tools' hints. */
   setPrices(prices: Prices) {
     this.power.prices = this.fire.prices = this.schools.prices = this.stops.prices = prices;
+    if (this.request) this.request.prices = prices;
   }
 
   /** Undo or redo changed the map under a road or power line being drawn: start it again. A bus
@@ -267,6 +300,10 @@ export class Toolbox {
   /** Esc: drops a zoning drag, or puts the tool in use away; false if none was. */
   cancel(): boolean {
     if (this.stops.finish() || this.quarters.back() || this.drag?.cancelDrag()) return true;
+    if (this.request?.open) {
+      this.request.close();
+      return true;
+    }
     if (!this.active) {
       if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.

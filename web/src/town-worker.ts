@@ -4,6 +4,7 @@ import { changedCouncil } from './council-worker';
 import { districtKey, districtMap } from './district-worker';
 import type { Sim } from './pkg/sim_wasm';
 import type { Advice, FromWorker } from './protocol';
+import { readRequests } from './requests-worker';
 
 /** Needs change slowly, and finding them walks every household. */
 const ADVICE_INTERVAL_MS = 1000;
@@ -14,6 +15,7 @@ export class TownSender {
   private sent: string | null = null;
   private council: string | null = null;
   private districts: string | null = null;
+  private requests: string | null = null;
   private sentAt = -Infinity;
   private readonly post: (msg: FromWorker) => void;
 
@@ -26,6 +28,7 @@ export class TownSender {
     this.sent = null;
     this.council = null;
     this.districts = null;
+    this.requests = null;
     this.sentAt = -Infinity;
     this.post({ type: 'townName', name: s.town_name() });
   }
@@ -51,6 +54,11 @@ export class TownSender {
     if (districts !== this.districts) {
       this.districts = districts;
       this.post(districtMap(s, all));
+    }
+    const requests = readRequests(s);
+    if (requests.key !== this.requests) {
+      this.requests = requests.key;
+      this.post(requests.message);
     }
     const data = s.advice();
     const key = data.join();
