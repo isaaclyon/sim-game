@@ -1,5 +1,6 @@
 //! Dynamic maps, cliffs, lakes and biomes (ADR 0102).
 
+use sim::clock::Season;
 use sim::land::{Climate, MapKind, MapSettings, Refusal};
 use sim::road::RoadClass;
 use sim::{Command, CommandLog, Config, World, Zone};
@@ -150,6 +151,19 @@ fn climate_scales_warm_days_and_inland_groundwater() {
     let cold_warm_days = (0..200).filter(|&d| cold.warm_day(1, d)).count();
     let hot_warm_days = (0..200).filter(|&d| hot.warm_day(1, d)).count();
     assert!(hot_warm_days > cold_warm_days + 80);
+    let in_season = |climate: Climate, season| {
+        let mut days = (1..=800).filter(|&d| Season::of(d) == season);
+        days.by_ref().filter(|&d| climate.warm_day(1, d)).count()
+    };
+    use Season::{Autumn, Spring, Summer, Winter};
+    for climate in [cold, Climate::TEMPERATE, hot] {
+        let [spring, summer, autumn, winter] =
+            [Spring, Summer, Autumn, Winter].map(|s| in_season(climate, s));
+        assert!(summer > spring && spring >= autumn && autumn >= winter);
+    }
+    // Of 200 days each.
+    assert!(in_season(Climate::TEMPERATE, Summer) > 175);
+    assert_eq!(in_season(Climate::TEMPERATE, Winter), 0);
     assert!(hot.groundwater_scale() < 0.6);
     assert_eq!(Climate::TEMPERATE.groundwater_scale(), 1.0);
 }

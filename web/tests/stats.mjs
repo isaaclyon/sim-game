@@ -3,6 +3,8 @@ export const STATS = {
   tick: 0,
   day: 2,
   secondOfDay: 8 * 3600 + 5 * 60,
+  year: 0.67,
+  warm: false,
   population: 1234,
   children: 234,
   commuters: 12,

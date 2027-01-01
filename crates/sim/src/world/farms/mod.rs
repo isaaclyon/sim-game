@@ -4,6 +4,7 @@ mod gate;
 mod tests;
 mod tools;
 use super::{Command, World};
+use crate::clock::clock_at;
 use crate::{
     geometry::{Point, dist, lerp},
     poly,
@@ -275,6 +276,7 @@ impl World {
     /// Packed farm layer. Read-only; workers do not simulate growth or production.
     pub fn fields(&self) -> Vec<f32> {
         let mut out = Vec::new();
+        let year = clock_at(self.totals.tick, self.cfg.dt).year();
         for (i, f) in self.farms.fields.iter().enumerate() {
             let left = f.ready.map(|t| t.saturating_sub(self.tick_count()));
             let state = match left {
@@ -283,8 +285,8 @@ impl World {
                 Some(0) => 2,
                 _ => 1,
             };
-            let stage =
-                ((self.tick_count() / self.secs_to_ticks(100.).max(1) + i as u64) % 5) as f32;
+            // Farms do not all work on the same day.
+            let stage = crop_stage(i % 3, year - (i % 5) as f32 * 0.09);
             let b = f.barn.map_or(-1., |b| b as f32);
             let home = f
                 .barn
@@ -297,11 +299,29 @@ impl World {
                 b,
                 home,
                 (i % 3) as f32,
-                stage,
+                stage as f32,
                 (left.unwrap_or_default() as f32 * self.cfg.dt).ceil(),
             ]);
             out.extend(f.plot.into_iter().flat_map(|p| [p.0, p.1]));
         }
         out
     }
+}
+
+/// Ploughed, sown, growing, ripe or harvested (0 to 4) at a time of `year` as `ClockTime::year` has
+/// it, for grain, vegetables and pasture. Grain is sown before winter. For looks only (ADR 0115).
+fn crop_stage(crop: usize, year: f32) -> u8 {
+    // From when a field is ripe, harvested, ploughed, sown and growing again.
+    let starts = match crop {
+        0 => [1.2, 1.95, 2.75, 3.1, 4.1],
+        _ => [1.5, 2.1, 2.6, 4.1, 4.5],
+    };
+    // Counted from the spring growth is under way in, so that nothing wraps within a crop.
+    let at = if year < starts[4] - 4.0 {
+        year + 4.0
+    } else {
+        year
+    };
+    let passed = starts.iter().filter(|&&s| s <= at).count();
+    [2, 3, 4, 0, 1, 2][passed]
 }

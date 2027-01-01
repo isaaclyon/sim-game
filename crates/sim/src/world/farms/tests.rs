@@ -142,3 +142,12 @@ fn village_jobs_and_goods_come_from_the_farm() {
     assert!(w.goods_at(b).is_some());
     assert!(w.outlook(b).is_none());
 }
+
+#[test]
+fn crops_follow_the_year() {
+    let year = |crop| [0.0, 0.3, 1.0, 1.7, 2.3, 2.9, 3.5].map(|y| crop_stage(crop, y));
+    assert_eq!(year(0), [1, 2, 2, 3, 4, 0, 1]);
+    assert_eq!(year(1), [0, 1, 2, 3, 4, 0, 0]);
+    // A field that is late at new year is still in the old one.
+    assert_eq!(crop_stage(1, -0.36), crop_stage(1, 3.64));
+}

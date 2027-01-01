@@ -11,6 +11,8 @@ import { taper } from './road-tapers.ts';
 import { isMain, roadHalfWidth } from './road-widths.ts';
 import { PointTiles, type SceneDetail } from './scene-detail.ts';
 import { Clearance } from './scenery/clearance.ts';
+import { seasonUniforms } from './seasons/dress.ts';
+import { STREAK, streakMaterial } from './seasons/reflections.ts';
 
 /** Metres between lamps along a road, alternating sides, by class: street, main road, alley,
  * tree-lined; bus lanes as main roads, others as streets. */
@@ -195,6 +197,9 @@ function distantPost() {
 class LampBatch {
   private readonly posts: THREE.InstancedMesh;
   private readonly pools: THREE.InstancedMesh;
+  /** What wet streets mirror of them; only close by, where there is a street to see. */
+  private readonly streaks?: THREE.InstancedMesh;
+  private readonly shine = { value: 0 };
   /** Additive and unlit: warm light added to whatever lies under it, scaled by `opacity`. */
   private readonly poolMaterial = new THREE.MeshBasicMaterial({
     color: 0xffb867,
@@ -215,6 +220,13 @@ class LampBatch {
     // Draw after lane paint (render order 5) so pools light the markings too.
     this.pools.renderOrder = 6;
     group.add(this.posts, this.pools);
+    if (far) return;
+    const material = streakMaterial(ARM, HEIGHT - 0.3, this.shine);
+    this.streaks = new THREE.InstancedMesh(STREAK(), material, 0);
+    this.streaks.frustumCulled = false;
+    this.streaks.renderOrder = 7;
+    this.streaks.userData.level = true;
+    group.add(this.streaks);
   }
 
   set(lamps: Float32Array, indices: number[]) {
@@ -229,7 +241,8 @@ class LampBatch {
       m.makeRotationY(-lamps[j + 2]).setPosition(lamps[j], 0, lamps[j + 1]);
       m.toArray(poses.array, i * 16);
     }
-    for (const mesh of [this.posts, this.pools]) {
+    for (const mesh of [this.posts, this.pools, this.streaks]) {
+      if (!mesh) continue;
       mesh.dispose();
       mesh.instanceMatrix = poses;
       mesh.count = count;
@@ -243,6 +256,8 @@ class LampBatch {
     // Wide pools overlap on main roads, so each one is dimmer than a lone lamp would need.
     this.poolMaterial.opacity = on * 0.32;
     this.pools.visible = on > 0;
+    this.shine.value = on * seasonUniforms.seasonSky.value.y;
+    if (this.streaks) this.streaks.visible = this.shine.value > 0;
   }
 }
 

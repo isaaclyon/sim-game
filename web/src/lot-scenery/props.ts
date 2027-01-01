@@ -2,12 +2,13 @@
 import * as THREE from 'three';
 import type { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Edge, Pt } from '../building-kit/polygon.ts';
+import { TREES } from '../palette.ts';
 import { cactusGardens, gardenCactus } from '../scenery/cactus.ts';
 import { rectangle } from './placement.ts';
 
 const timber = new THREE.Color(0xa58a65);
 const concrete = new THREE.Color(0xaaa99e);
-const leaves = [0x6b9054, 0x7e9b5e, 0x527c51];
+const leaves = TREES.evergreen;
 
 /** A low-poly tree, or a cactus in the desert; its crown height and colour come from `rand`. Needs about 3.6 m square. */
 export function tree(mb: MeshBuilder, c: Pt, rand: () => number) {

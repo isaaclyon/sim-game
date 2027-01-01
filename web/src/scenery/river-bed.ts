@@ -203,6 +203,7 @@ const deepest = () =>
 /** For what lies below the ground in the river's opening. The opening was tested against the hills. */
 export const wetMaterial = () =>
   new THREE.MeshLambertMaterial({
+    userData: { season: 'bare' },
     vertexColors: true,
     depthWrite: false,
     ...IN_RIVER,

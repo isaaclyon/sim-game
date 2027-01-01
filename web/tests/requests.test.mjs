@@ -8,6 +8,7 @@ import {
   requestTitle,
 } from '../src/ui/request-words.ts';
 import { tools } from './main-harness.mjs';
+import { worker } from './worker-harness.mjs';
 
 test('a request says who goes without, and what a spot would do for them', () => {
   assert.equal(requestTitle({ ask: 0, park: 3 }), 'A playground, please');
@@ -47,4 +48,16 @@ test('wishes and shortages both get a sign, shortages first, and a click opens t
   assert.equal(t.messages.at(-1).type, 'notNow');
   assert.equal(t.messages.at(-1).id, 4);
   assert.equal(el['request-card'].hidden, true);
+});
+
+test('the worker answers with the closed square a school or a park would stand on', async () => {
+  const w = await worker(0, 5);
+  w.ready();
+  await w.init;
+  for (const ask of [0, 1, 2]) {
+    await w.send({ type: 'previewRequest', ask, park: 0, x: 150, y: 95, revision: ask });
+    const { outline } = w.messages.findLast((m) => m.type === 'requestHelp');
+    assert.equal(outline.length, 10, `five points for request ${ask}`);
+    assert.deepEqual([...outline.slice(0, 2)], [...outline.slice(8)], 'it ends where it began');
+  }
 });

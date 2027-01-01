@@ -151,7 +151,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     buildings = {};
     onUserPan = null;
     lighting = fakeLighting(lightingTimes);
-    setTime = (time) => this.lighting.setTime(time);
+    setTime = (now) => this.lighting.setTime(now.secondOfDay);
     setEra(era) {
       this.era = era;
     }

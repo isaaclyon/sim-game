@@ -26,7 +26,7 @@ import { ViewKeyPanel } from './ui/view-key';
 import { Views } from './ui/views';
 
 const renderer = new Renderer(document.body);
-const sound = new AmbientSound(byId('sound') as HTMLButtonElement);
+const sound = new AmbientSound(byId('sound') as HTMLButtonElement, renderer.weather);
 const worker = new Worker(new URL('./sim.worker.ts', import.meta.url), { type: 'module' });
 new Opening(byId('opening'), worker);
 const send = (msg: ToWorker) => worker.postMessage(msg);
@@ -294,7 +294,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     curr = msg.agents;
     stats = msg.stats;
     tickMs = msg.tickMs;
-    renderer.setTime(stats.secondOfDay);
+    renderer.setTime(stats);
     power.setBalance(stats.balance);
     renderer.setEra(stats.era);
     const village = stats.era === Era.Village;
