@@ -20,7 +20,7 @@ use crate::rail::SavedRail;
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older than the ten
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 48;
+pub const SAVE_VERSION: u32 = 49;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
@@ -37,8 +37,10 @@ const BEFORE_REQUESTS: u32 = 44;
 const BEFORE_CONSTRUCTION: u32 = 45;
 /// And from before there were railways (ADR 0118), which those towns go on without too.
 const BEFORE_RAIL: u32 = 46;
+/// And from before trains ran often at first: theirs keep to the timetable from the start.
+const BEFORE_THINNING: u32 = 47;
 /// And from before growth areas (ADR 0119): without `Growth`.
-const BEFORE_GROWTH: u32 = 47;
+const BEFORE_GROWTH: u32 = 48;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -143,7 +145,7 @@ impl World {
                 &self.farms,
                 &self.requests,
                 &self.construction,
-                (self.land.rail.saved(), &self.growth),
+                (self.land.rail.saved(), self.railway.thins_out, &self.growth),
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -239,6 +241,11 @@ impl World {
             part(&mut rest)?
         } else {
             SavedRail::default()
+        };
+        world.railway.thins_out = if version > BEFORE_THINNING {
+            part(&mut rest)?
+        } else {
+            Some(0)
         };
         if version > BEFORE_GROWTH {
             world.growth = part(&mut rest)?;

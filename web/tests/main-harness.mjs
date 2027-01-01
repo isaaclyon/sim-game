@@ -77,6 +77,9 @@ function cardText(card) {
   return lines.filter(Boolean).join('\n');
 }
 
+/** Stands in for a layer that only draws. */
+const LAYER = { set() {}, setOutline() {}, setPlan() {}, pick() {} };
+
 export async function tools({ hash = '', clipboard = true, catalog } = {}) {
   const document = fakeDocument(new URL('../index.html', import.meta.url));
   const createElement = document.createElement;
@@ -325,11 +328,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
         previews.push({ type: 'pollution', cells, layout, mood }),
       receive: (msg) => previews.push(msg),
       districts: { show() {}, set: (m) => previews.push(m), setPreview: (p) => previews.push(p) },
-      ...{
-        quarters: { setOutline() {}, setPlan() {} },
-        requests: { set() {} },
-        growth: { set() {}, pick() {} },
-      },
+      ...Object.fromEntries(['quarters', 'requests', 'growth'].map((k) => [k, LAYER])),
     };
   }
   const context = createContext({

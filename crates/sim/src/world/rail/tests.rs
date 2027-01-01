@@ -94,6 +94,7 @@ impl Town {
 #[test]
 fn trains_stop_at_the_station_and_go_on() {
     let mut t = Town::bare(1);
+    t.w.railway.thins_out = Some(0);
     let station = t.w.land.rail.station().expect("a station").at;
     let (mut stood, mut moved, mut last) = (0, 0.0f32, Vec::<Train>::new());
     for _ in 0..(2.0 * APART_S / t.w.cfg.dt) as u32 {
@@ -165,6 +166,7 @@ fn a_save_keeps_the_railway_and_whoever_is_walking_from_it() {
 #[test]
 fn barriers_hold_cars_while_a_train_goes_by_and_let_them_go_after() {
     let mut t = Town::bare(1);
+    t.w.railway.thins_out = Some(0);
     // A road over the track some way from the station, with a car on its way over it.
     let on = t.w.land.rail.station().expect("a station").at + 250.0;
     let (p, u) = t.w.land.rail.point(on);
@@ -247,4 +249,39 @@ fn nobody_tills_the_ground_the_railway_runs_over() {
         w.apply(Command::Farm { action: 1, path });
         assert_eq!(w.fields().len(), fields.len());
     }
+}
+
+#[test]
+fn trains_come_often_until_a_street_leads_to_the_station_and_none_vanishes() {
+    let mut t = Town::bare(1);
+    let soon = (APART_S / AT_FIRST as f32 / t.w.cfg.dt) as u64;
+    t.run(500);
+    assert_eq!(t.w.railway.thins_out, None);
+    assert!(t.w.next_train() - t.w.totals.tick <= soon);
+    assert!(t.road(t.at(-60.0, 0.0), t.at(60.0, 0.0)));
+    assert!(t.w.railway.door.is_some() && t.w.railway.thins_out.is_some());
+    assert!(t.w.next_train() - t.w.totals.tick <= soon);
+    let length = t.w.land.rail.length();
+    let mut last = t.w.trains(0.0);
+    for _ in 0..(600.0 / t.w.cfg.dt) as u32 {
+        t.w.tick();
+        let now = t.w.trains(0.0);
+        for a in last
+            .iter()
+            .filter(|a| !now.iter().any(|b| b.number == a.number))
+        {
+            let left = if a.on { length - a.at } else { a.at };
+            assert!(left < 0.0, "a train vanished {left} m from the end");
+        }
+        for b in now
+            .iter()
+            .filter(|b| !last.iter().any(|a| a.number == b.number))
+        {
+            let gone = if b.on { b.at } else { length - b.at };
+            assert!(gone < 0.0, "a train appeared {gone} m along");
+        }
+        last = now;
+    }
+    let (next, apart) = (t.w.next_train(), (APART_S / t.w.cfg.dt) as u64);
+    assert_eq!(next % apart, 0);
 }

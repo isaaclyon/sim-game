@@ -444,6 +444,7 @@ impl World {
         self.parking.hash_into(&mut mix);
         self.council.hash_into(&mut mix);
         self.requests.hash_into(&mut mix);
+        self.railway.hash_into(&mut mix);
         self.growth.hash_into(&mut mix);
         self.districts.hash_into(&mut mix);
         for road in self.roads.active_roads().filter(|&r| self.roads.is_calm(r)) {

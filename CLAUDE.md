@@ -98,7 +98,7 @@ report a small bug than wait for a polished one.
   `[ax, ay, bx, by]` each; `mapPreview` carries the line as `rail`, empty if `rough`. `roads` carries `station`, `[x, y, half, front_x, front_y, line_x, line_y, joined]`,
   empty without one, joined = 1 once a street leads to its door. Frames carry `rail`: `trains`, `[train, carriage, x, y, heading, last]` per carriage
   (`TRAIN_STRIDE`), and `barriers`, `[x, y, heading, line, half_width, closed]` per level crossing (`LEVEL_CROSSING_STRIDE`). Road refusal 6 = the railway.
-  Only maps with the outside road have one. The line is saved as it lies; trains, crossings and the station's door are derived, never saved. Walkers
+  Only maps with the outside road have one. The line is saved as it lies; trains, crossings and the station's door are derived, never saved, but for the tick from which trains come less often. Walkers
   from the station have no citizen, so a walking agent may have none.
 - Agriculture (ADR 0114): new maps use `agriculture` (0–100, ninth custom setting), `outside farms N` in command logs. `fields` has `[state, fertility, protected, barn, home, crop, stage, seconds left, x0, y0, …, x3, y3]` per field. State 0 developed, 1 preparing, 2 ready, 3 working; `stage` follows the calendar (0 ploughed to 4 harvested, ADR 0115); building ids −1 if none. Roof 4 of a workshop is a barn. Zone tool 20 is agriculture (never painted); picks 0 work, 1 prepare, 2 protect, 3 retire (`farm <pick> x y …` in logs). Save 44 appends agriculture. Version 43 opens with its old fields but no working farms.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
@@ -476,7 +476,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v47.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v48.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the
