@@ -56,7 +56,8 @@ export function requestCommand(
   const school = ask !== Ask.Park;
   const site =
     (school ? s?.school_preview(ask - 1, x, y) : s?.park_preview(park, x, y)) ?? new Float32Array();
-  const outline = site.slice(1);
+  // A school says whether it fits and can be paid for, a park why it does not fit.
+  const outline = site.slice(school ? 2 : 1);
   const unfit = outline.length ? TAKEN : NO_ROAD;
   const reason = school ? (site[0] ? FITS : unfit) : (site[0] ?? NO_ROAD);
   const data = s?.request_help(ask, park, x, y) ?? new Float32Array();
