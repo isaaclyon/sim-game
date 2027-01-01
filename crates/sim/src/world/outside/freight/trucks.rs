@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::super::{Errand, World};
+use super::super::{By, Errand, World};
 use super::{APART_S, Partner};
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
@@ -107,7 +107,7 @@ impl World {
     /// Whether `agent` is a truck, on any errand.
     pub fn is_goods_truck(&self, agent: AgentId) -> bool {
         self.agents.citizen[agent as usize].is_none()
-            && (self.outside.find(agent)).is_some_and(|c| self.outside.cars[c].truck)
+            && (self.outside.find(agent)).is_some_and(|c| self.outside.cars[c].by == By::Truck)
     }
 
     /// Whether the next to pass by is a truck.
@@ -192,7 +192,7 @@ impl World {
         let id = id as HaulId;
         let agent = self.car_for(Errand::Truck(id), at);
         let car = self.outside.find(agent).expect("just made");
-        self.outside.cars[car].truck = true;
+        self.outside.cars[car].by = By::Truck;
         self.outside.freight.hauls[id as usize] = Some(Haul {
             from,
             to,
@@ -299,7 +299,7 @@ impl World {
     /// Trucks are slower than cars, which queue behind them. Before traffic moves.
     pub(in crate::world) fn slow_trucks(&mut self) {
         let step = ACCEL * self.cfg.dt;
-        for car in self.outside.cars.iter().filter(|c| c.truck) {
+        for car in self.outside.cars.iter().filter(|c| c.by == By::Truck) {
             let a = car.agent as usize;
             if self.agents.state[a] == AgentState::Driving {
                 let most = PACE * self.roads.lane_speed[self.agents.lane[a] as usize] - step;

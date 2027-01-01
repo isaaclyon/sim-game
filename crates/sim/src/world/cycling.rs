@@ -12,6 +12,8 @@ use crate::road::{LaneId, RoadClass};
 const SOONER: f32 = 2.0;
 /// A bike goes this many times its rider's walking speed: 4 to 5.3 m/s.
 const PEDAL: f32 = 3.3;
+/// How fast people who came by train walk, m/s.
+const STRANGER: f32 = 1.4;
 /// Each metre climbed takes as long as this many more on the level, on a bike and on foot.
 const BIKE_CLIMB_M: f32 = 16.0;
 const WALK_CLIMB_M: f32 = 6.0;
@@ -134,6 +136,14 @@ impl World {
         } else {
             walk * PEDAL
         }
+    }
+
+    /// `own_speed` of a citizen, or of somebody who came by train.
+    pub(super) fn speed_on_foot(&self, c: Option<CitizenId>, lane: LaneId) -> f32 {
+        c.map_or_else(
+            || STRANGER / (1.0 + climb_m(false) * self.roads.grade(lane)),
+            |c| self.own_speed(c, lane),
+        )
     }
 
     /// Metres on the level that take as long as the climb from the door of `from` to that of `to`.

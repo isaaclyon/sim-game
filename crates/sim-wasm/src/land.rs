@@ -29,6 +29,7 @@ pub struct MapSketch {
     seed: u64,
     road: Vec<f32>,
     lines: Vec<f32>,
+    rail: Vec<f32>,
 }
 
 impl MapSketch {
@@ -42,6 +43,7 @@ impl MapSketch {
             seed,
             road: Vec::new(),
             lines: Vec::new(),
+            rail: Vec::new(),
         }
     }
 }
@@ -68,12 +70,19 @@ impl MapSketch {
         self.bounds.to_vec()
     }
 
-    /// Works out what a town here would start with (ADR 0104, 0113), for `outside_road` and `old_lines`.
+    /// Works out what a town here would start with (ADR 0104, 0113), for `outside_road`, `old_lines` and
+    /// `rail_line`.
     /// It takes a while, and on a rough map it would lie elsewhere.
     pub fn plan_start(&mut self) {
-        let (road, past) = World::start_on(&self.land, self.bounds, self.seed);
+        let (road, past, rail) = World::start_on(&self.land, self.bounds, self.seed);
         self.road = road;
         past.write_lines(&mut self.lines);
+        rail.write_line(&mut self.rail);
+    }
+
+    /// As `Sim::rail_line`; empty before `plan_start`.
+    pub fn rail_line(&self) -> Vec<f32> {
+        self.rail.clone()
     }
 
     /// `[x, y]` along the road from outside; empty before `plan_start`.

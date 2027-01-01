@@ -20,6 +20,8 @@ pub enum Refusal {
     OffMap = 4,
     /// It would cross an unbuildable cliff (ADR 0102).
     Cliff = 5,
+    /// It would get in the way of the trains (ADR 0115).
+    Railway = 6,
 }
 
 /// How much more than a main road's the bridge of a road wider than one costs.
@@ -49,7 +51,7 @@ impl Land {
     /// Why the new roads of `plan` against `net` cannot stand on this land, if they cannot.
     /// Roads it follows stand already.
     pub(crate) fn refuses(&self, net: &RoadNetwork, plan: &Plan) -> Option<Refusal> {
-        if self.is_flat() && self.around.is_none() {
+        if self.is_flat() && self.around.is_none() && self.rail.is_empty() {
             return None;
         }
         plan.new_legs(net).find_map(|(leg, joins)| {
@@ -65,11 +67,25 @@ impl Land {
             if self.crosses_cliff(leg) {
                 return Some(Refusal::Cliff);
             }
+            let split = [leg.a, leg.b].into_iter().zip(joins).any(|(p, join)| {
+                matches!(join, Join::Split(r) if self.rail.crossed_near(net.shape(r), p))
+            });
+            if split || self.rail.bars(leg) || self.meets_rail_on_bridge(leg) {
+                return Some(Refusal::Railway);
+            }
             leg.control?;
             if leg.segments().any(|(_, _, _, p)| self.off_map(p)) {
                 return Some(Refusal::OffMap);
             }
             (self.bridge_m(leg) > 0.0).then_some(Refusal::Bend)
+        })
+    }
+
+    /// Trains and cars meet on dry ground only.
+    fn meets_rail_on_bridge(&self, leg: Shape) -> bool {
+        leg.segments().any(|(_, a, _, b)| {
+            (self.rail.crossings(a, b).iter())
+                .any(|&(t, ..)| self.needs_bridge(crate::geometry::lerp(a, b, t)))
         })
     }
 

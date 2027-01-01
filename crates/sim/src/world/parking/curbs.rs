@@ -64,6 +64,11 @@ impl World {
                 leave(lane, at, CROSSING_M);
             }
         }
+        for (road, at, length) in self.level_crossings() {
+            for lane in [road * 2, road * 2 + 1] {
+                leave(lane, at, length);
+            }
+        }
         for (lane, at) in self.transit.kerb_stops(&self.roads) {
             leave(lane, at, STOP_M);
         }

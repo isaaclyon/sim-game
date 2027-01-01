@@ -1,6 +1,6 @@
 //! The cars that only pass through (ADR 0104), from one end of the road from outside to the other.
 
-use super::Errand;
+use super::{By, Errand};
 use crate::agents::{AgentId, AgentState};
 use crate::clock::clock_at;
 use crate::road::{LaneId, NodeId, RoadClass};
@@ -92,7 +92,9 @@ impl World {
         let agent = self.car_for(errand, self.roads.lane_from[way[0] as usize]);
         let truck = self.a_truck_passes();
         let car = self.outside.find(agent).expect("just made");
-        self.outside.cars[car].truck = truck;
+        if truck {
+            self.outside.cars[car].by = By::Truck;
+        }
         self.pass(agent, way, to);
     }
 

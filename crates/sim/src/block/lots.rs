@@ -417,6 +417,7 @@ impl Blocks {
             .map(|j| poly::ring(self.outline(j).iter().copied()))
             .collect();
         clip.extend_from_slice(ground.river_in(self.rect[i]));
+        clip.extend(ground.rail.rings_in(self.rect[i]));
         // Just under half a road, so cells exactly `ROAD_HALF_WIDTH` away stay on the land.
         let h = ROAD_HALF_WIDTH - 0.01;
         for r in roads {

@@ -194,7 +194,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
       const selected = args[3];
       cars.drawnSelected.push(selected);
     }
-    drawSignals() {}
+    receiveFrame() {}
     drawPictures(list) {
       pictures.asked.push(list);
       return new Map(
@@ -207,7 +207,8 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     setLand({ river }) {
       previews.push({ type: 'land', river });
     }
-    setBridges(bridges) {
+    rail = { halt: null };
+    setTracks({ bridges }) {
       previews.push({ type: 'bridges', bridges });
     }
     setTrafficView(on) {

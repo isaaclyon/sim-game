@@ -40,6 +40,8 @@ const CORNER_M: f32 = 14.0;
 const THREE_WAYS: f32 = 0.7;
 /// A bus stop counts less with distance, up to this, metres.
 const STOP_M: f32 = 120.0;
+/// And the station, which more people come to (ADR 0115), up to this.
+const STATION_M: f32 = 300.0;
 /// Shops hold out for a busier place that is free: at a difference of `SPAN`, until the town lacks this share
 /// of its people in shop jobs, and never fewer than `LEAST`.
 const SPAN: f32 = 0.35;
@@ -233,8 +235,10 @@ impl World {
         let half = HALF_PASSING + HALF_PEAK * self.bustle.peak;
         let passing = flow * flow / (flow * flow + half * half);
         let front = self.lots.front(lot);
-        let stop = self.transit.nearest_stop(front);
-        let stop = (1.0 - stop.unwrap_or(f32::INFINITY) / STOP_M).max(0.0);
+        let near =
+            |far: Option<f32>, most: f32| (1.0 - far.unwrap_or(f32::INFINITY) / most).max(0.0);
+        let stop = near(self.transit.nearest_stop(front), STOP_M);
+        let stop = stop.max(near(self.to_station(front), STATION_M));
         let homes = self.between_ends(lot, &self.bustle.homes);
         let homes = homes / (homes + HALF_HOMES);
         let [on_foot, driving] = (self.bustle.passing)

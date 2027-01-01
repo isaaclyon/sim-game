@@ -2,6 +2,7 @@ use super::World;
 impl World {
     pub fn tick(&mut self) {
         self.sync_roads();
+        self.sync_rail();
         self.ensure_fire();
         self.ensure_schools();
         self.sync_roadside();
@@ -20,6 +21,7 @@ impl World {
         self.tick_doors();
         self.enter_lanes();
         self.tick_crosswalks();
+        self.tick_level_crossings();
         self.tick_bays();
         self.mark_crossings();
         self.junctions

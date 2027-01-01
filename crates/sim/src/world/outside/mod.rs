@@ -32,8 +32,9 @@ use crate::building::BuildingId;
 use crate::citizen::HomeId;
 use crate::geometry::Point;
 use crate::land::Land;
-use crate::outside::lay;
+use crate::outside::{OutsideRoad, lay, lay_track};
 use crate::past::Past;
+use crate::rail::Rail;
 use crate::rng::Rng;
 use crate::road::{NodeId, RoadClass};
 
@@ -76,13 +77,22 @@ pub enum Errand {
     Truck(HaulId),
 }
 
+/// How somebody from outside goes about. Saved as the yes or no to `Truck` that it was at first.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) enum By {
+    Car,
+    /// Whatever became of its load.
+    Truck,
+    /// From the station (ADR 0115).
+    Foot,
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 struct Car {
     agent: AgentId,
     errand: Errand,
     lost: u8,
-    /// It is a truck, whatever became of its load.
-    truck: bool,
+    by: By,
 }
 
 #[derive(Default, Serialize, Deserialize)]
@@ -161,6 +171,18 @@ impl Outside {
         self.cars[car].lost = 0;
     }
 
+    /// How `agent`, one of these, goes about from here on.
+    pub fn goes_by(&mut self, agent: AgentId, by: By) {
+        if let Some(car) = self.find(agent) {
+            self.cars[car].by = by;
+        }
+    }
+
+    pub fn on_foot(&self, agent: AgentId) -> bool {
+        self.find(agent)
+            .is_some_and(|c| self.cars[c].by == By::Foot)
+    }
+
     fn count(&self, errand: Errand) -> usize {
         self.cars.iter().filter(|c| c.errand == errand).count()
     }
@@ -188,11 +210,23 @@ impl Outside {
                 Errand::FromWork(seat) => 2 << 32 | u64::from(seat),
                 Errand::Truck(haul) => 3 << 32 | u64::from(haul),
             });
-            mix(u64::from(car.lost) << 1 | u64::from(car.truck));
+            mix(u64::from(car.lost) << 2 | car.by as u64);
         }
         self.commuters.hash_into(mix);
         self.freight.hash_into(mix);
     }
+}
+
+/// The farms and lanes of this land, and its railway.
+fn what_was_here(land: &Land, bounds: [f32; 4], seed: u64, road: &OutsideRoad) -> (Past, Rail) {
+    let Some(street) = first_street(land, bounds, road.legs.iter().copied()) else {
+        return Default::default();
+    };
+    let line = road.line();
+    (
+        Past::lay(land, bounds, seed, &line, street),
+        lay_track(land, bounds, seed, (&road.legs, &line), street),
+    )
 }
 
 impl World {
@@ -208,15 +242,8 @@ impl World {
             (self.roads).add_shape(last, next, leg.control, RoadClass::Outside);
             last = next;
         }
-        if let Some(street) = first_street(&self.land, self.bounds(), road.legs.iter().copied()) {
-            self.land.past = Past::lay(
-                &self.land,
-                self.bounds(),
-                self.cfg.seed,
-                &road.line(),
-                street,
-            );
-        }
+        (self.land.past, self.land.rail) =
+            what_was_here(&self.land, self.bounds(), self.cfg.seed, &road);
         self.outside = Outside {
             gates: road.gates,
             tails: road.tails,
@@ -227,22 +254,21 @@ impl World {
         self.ensure_power();
         self.ensure_water();
         self.sync_roadside();
+        self.sync_rail();
         self.refresh_upkeep();
         self.fill_outside_road();
         self
     }
 
     /// What a town of `seed` on `land` would start with, before there is one: `[x, y]` along the road from
-    /// outside, and the land's past (ADR 0113).
-    pub fn start_on(land: &Land, bounds: [f32; 4], seed: u64) -> (Vec<f32>, Past) {
+    /// outside, the land's past (ADR 0113) and its railway (ADR 0115).
+    pub fn start_on(land: &Land, bounds: [f32; 4], seed: u64) -> (Vec<f32>, Past, Rail) {
         let Some(road) = lay(land, bounds, seed) else {
             return Default::default();
         };
-        let line = road.line();
-        let past = first_street(land, bounds, road.legs.iter().copied())
-            .map(|street| Past::lay(land, bounds, seed, &line, street));
-        let line = line.into_iter().flat_map(|p| [p.0, p.1]).collect();
-        (line, past.unwrap_or_default())
+        let (past, rail) = what_was_here(land, bounds, seed, &road);
+        let line = road.line().into_iter().flat_map(|p| [p.0, p.1]).collect();
+        (line, past, rail)
     }
 
     pub fn has_outside_road(&self) -> bool {
@@ -274,6 +300,9 @@ impl World {
     pub(super) fn send_for_household(&mut self, home: HomeId) -> Option<f32> {
         if !self.has_outside_road() {
             return None;
+        }
+        if let Some(again) = self.send_by_train(home) {
+            return Some(again);
         }
         let Some(to) = self.way_in_from_outside(self.homes.building[home as usize]) else {
             return Some(ASK_AGAIN_S);
@@ -342,7 +371,7 @@ impl World {
     }
 
     /// A car for `errand` at `from`, in the first free slot.
-    fn car_for(&mut self, errand: Errand, from: NodeId) -> AgentId {
+    pub(in crate::world) fn car_for(&mut self, errand: Errand, from: NodeId) -> AgentId {
         let free = (self.outside.cars.iter()).position(|c| c.errand == Errand::None);
         let car = free.unwrap_or_else(|| {
             let agent = self.agents.push(from);
@@ -350,12 +379,12 @@ impl World {
                 agent,
                 errand: Errand::None,
                 lost: 0,
-                truck: false,
+                by: By::Car,
             });
             self.outside.cars.len() - 1
         });
         self.outside.set(car, errand);
-        self.outside.cars[car].truck = false;
+        self.outside.cars[car].by = By::Car;
         let agent = self.outside.cars[car].agent;
         self.agents.node[agent as usize] = from;
         agent
@@ -378,6 +407,13 @@ impl World {
         self.agents.cleared[a] = false;
         self.agents.path[a].clear();
         self.agents.path_idx[a] = 0;
+    }
+
+    /// The same for somebody who never got under way.
+    pub(super) fn outside_stow(&mut self, agent: AgentId) {
+        if let Some(car) = self.outside.find(agent) {
+            self.stow(car);
+        }
     }
 
     /// Called when one of these cars reaches the end of its route.
@@ -403,6 +439,9 @@ impl World {
         // It burnt down, lost its power or is being pulled down: they go back the way they came.
         if self.buildings.active[b as usize] && self.homes.household[h].is_none() {
             self.ask_again(home);
+        }
+        if self.outside.cars[car].by == By::Foot {
+            return self.stow(car);
         }
         self.outside.set(car, Errand::MovingOut);
         match self.gate(0) {
@@ -432,7 +471,7 @@ impl World {
         };
         self.outside.cars[car].lost += 1;
         let c = self.outside.cars[car];
-        if c.lost <= TRIES {
+        if c.lost <= TRIES && c.by != By::Foot {
             if !matches!(c.errand, Errand::PassingThrough | Errand::Looking) {
                 self.set_off(agent, self.agents.dest[agent as usize]);
                 return;

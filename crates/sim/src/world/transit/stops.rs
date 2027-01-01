@@ -21,6 +21,9 @@ pub(super) const KERB: f32 = 4.0;
 /// The most stops a line can have.
 const MAX_STOPS: usize = 32;
 
+/// Room a bus that stands at its stop leaves before a level crossing's stop line, metres.
+const BY_TRACK: f32 = 8.0;
+
 impl World {
     /// Where a stop for `line` asked for at the point would stand, if it fits. `line` may be the
     /// next unused number.
@@ -37,6 +40,7 @@ impl World {
     fn stop_fits(&self, line: LineId, spot: &Spot) -> bool {
         let (t, on) = (&self.transit, spot.on);
         self.crosswalks.clear_stop(on)
+            && !self.by_level_crossing(&self.roads, spot.road, spot.offset, BY_TRACK)
             && self.stop_stands(&self.roads, line, on, &[])
             && self.active_stops().all(|s| {
                 let gap = if t.via[s as usize] {

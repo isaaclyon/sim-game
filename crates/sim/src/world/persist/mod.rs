@@ -15,11 +15,12 @@ use crate::check::ensure;
 use crate::citizen::CitizenId;
 use crate::land::{Land, SavedLand};
 use crate::past::Past;
+use crate::rail::SavedRail;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older than the five
+/// Bump on any change to what the payload holds or how it is laid out. Older than the six
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 43;
+pub const SAVE_VERSION: u32 = 44;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
@@ -30,6 +31,8 @@ const BEFORE_BUSTLE: u32 = 40;
 const BEFORE_MIXED_USE: u32 = 41;
 /// And from before maps had a past (ADR 0113), which those towns go on without.
 const BEFORE_PAST: u32 = 42;
+/// And from before there were railways (ADR 0115), which those towns go on without too.
+const BEFORE_RAIL: u32 = 43;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -131,6 +134,7 @@ impl World {
                 &self.pace,
                 &self.bustle,
                 &self.land.past,
+                self.land.rail.saved(),
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -211,6 +215,11 @@ impl World {
         } else {
             Past::default()
         };
+        let rail: SavedRail = if version > BEFORE_RAIL {
+            part(&mut rest)?
+        } else {
+            SavedRail::default()
+        };
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -229,6 +238,7 @@ impl World {
         world.land = Land::restore(&land, world.bounds()).ok_or(SaveError::OtherLand)?;
         past.check(world.bounds()).map_err(SaveError::Invalid)?;
         world.land.past = past;
+        world.land.rail = rail.restore(world.bounds()).map_err(SaveError::Invalid)?;
         world
             .restore_stage_lights(lights)
             .map_err(SaveError::Invalid)?;
@@ -258,6 +268,7 @@ impl World {
         world.guess_came_track();
         world.count_crowds();
         world.density.find_peak();
+        world.sync_rail();
         if version <= BEFORE_MIXED_USE {
             world.open_up_land();
         }

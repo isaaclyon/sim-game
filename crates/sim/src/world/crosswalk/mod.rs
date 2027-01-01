@@ -19,6 +19,8 @@ const END: f32 = 23. - JUNCTION_RADIUS - SETBACK;
 const BAY_CLEAR: f32 = 4.;
 const GAP: f32 = 30.;
 const STOP: f32 = 16.;
+/// Room for a car between the stripes' stop line and a level crossing's.
+const BY_TRACK: f32 = 14.;
 
 #[derive(Default, Serialize, Deserialize)]
 pub(super) struct Crosswalks {
@@ -137,6 +139,9 @@ impl World {
                 .needs_bridge(net.lane_point(lane, s.at + d as f32, 0.))
         }) {
             return 4;
+        }
+        if self.by_level_crossing(net, s.road, s.at, BY_TRACK) {
+            return 9;
         }
         if new
             && self

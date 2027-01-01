@@ -231,7 +231,7 @@ function hillShade(
 
 /** A picture of a map: `river` rings as in the `land` message, around `(cx, cy)`,
  * with `height` in metres and `climate` biome tinting, and the `[x, y]` points of the `road` from
- * outside, and the `old` lines there were before (ADR 0113). */
+ * outside and of the `rail`way, and the `old` lines there were before (ADR 0113, 0115). */
 export function mapPicture(
   river: ArrayLike<number>,
   cx: number,
@@ -241,6 +241,7 @@ export function mapPicture(
   road: ArrayLike<number> = [],
   streams: ArrayLike<number> = [],
   old: ArrayLike<number> = [],
+  rail: ArrayLike<number> = [],
 ): string {
   const [w, d] = VIEW;
   const [x0, y0] = [cx - (w / 2) * METRES, cy - (d / 2) * METRES];
@@ -255,9 +256,13 @@ export function mapPicture(
     }
     if (points.length > 2) path += `M${points.join('L')}Z`;
   }
-  let way = '';
-  for (let k = 0; k < road.length; k += 2)
-    way += `${way ? 'L' : 'M'}${near((road[k] - x0) / METRES, w)} ${near(d - (road[k + 1] - y0) / METRES, d)}`;
+  const trace = (points: ArrayLike<number>, every: number) => {
+    let out = '';
+    for (let k = 0; k < points.length; k += 2 * every)
+      out += `${out ? 'L' : 'M'}${near((points[k] - x0) / METRES, w)} ${near(d - (points[k + 1] - y0) / METRES, d)}`;
+    return out;
+  };
+  const [way, track] = [trace(road, 1), trace(rail, 4)];
   let lanes = '';
   let farms = '';
   for (let i = 0; i < old.length; i += 2 + 2 * old[i + 1]) {
@@ -296,5 +301,6 @@ export function mapPicture(
     ${farms && `<path d="${farms}" stroke="${hex(biome.ground.fieldPlough)}" stroke-width="5" ${line}/>`}
     ${lanes && `<path d="${lanes}" stroke="${hex(biome.ground.dirt)}" stroke-width="10" ${line}/>`}
     <path d="${way}" stroke="#fff" stroke-width="52" ${line}/>
-    <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/></svg>`;
+    <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/>
+    ${track && `<path d="${track}" stroke="#3b3f44" stroke-width="20" ${line}/><path d="${track}" stroke="#fff" stroke-width="11" stroke-dasharray="26 26" fill="none"/>`}</svg>`;
 }

@@ -127,7 +127,8 @@ impl World {
                 !matches!(
                     a.state[i],
                     AgentState::Walking | AgentState::AtStop | AgentState::Riding
-                ) || a.citizen[i].is_some(),
+                ) || a.citizen[i].is_some()
+                    || a.state[i] == AgentState::Walking && self.outside.on_foot(i as u32),
                 "walker citizens",
             )?;
         }

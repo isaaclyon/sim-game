@@ -231,8 +231,11 @@ fn report(name: &str, seed: u64, world: &mut World, ms: u128) -> Row {
         }
     }
     let kind = if gates == 2 { "across" } else { "in" };
+    let mut rail = Vec::new();
+    world.land.rail().write_line(&mut rail);
+    let trains = if rail.is_empty() { "no-rail" } else { "rail" };
     let text = format!(
-        "{name} {seed} {kind} {km:.1} ({long:.0},{}) {:.0}% at {:.0},{:.0} {:.0} {:.0} {near:.0} {ms}",
+        "{name} {seed} {kind} {trains} {km:.1} ({long:.0},{}) {:.0}% at {:.0},{:.0} {:.0} {:.0} {near:.0} {ms}",
         bridges.len() / 5,
         steepest * 100.0,
         worst.0,
@@ -283,6 +286,20 @@ fn draw(file: &str, world: &World) {
                     if let Some(px) = out.get_mut(k) {
                         *px = [220, 30, 30];
                     }
+                }
+            }
+        }
+    }
+    let mut rail = Vec::new();
+    world.land.rail().write_line(&mut rail);
+    for w in rail.windows(4).step_by(2) {
+        for t in 0..4 {
+            let t = t as f32 / 4.0;
+            let (x, y) = (w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t);
+            let (i, j) = ((x - x0 + PAST) / step, (y1 + PAST - y) / step);
+            if i >= 0.0 && j >= 0.0 && (i as usize) < PIXELS {
+                if let Some(px) = out.get_mut(j as usize * PIXELS + i as usize) {
+                    *px = [20, 20, 20];
                 }
             }
         }

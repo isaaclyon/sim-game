@@ -41,15 +41,12 @@ impl World {
                     (self.roads.lane_speed[lane as usize], kind)
                 }
                 AgentState::Walking => {
-                    let c = a.citizen[i].expect("walkers are citizens") as usize;
-                    let kind = if self.citizens.bike_out[c] {
-                        5.0
-                    } else if self.citizens.child[c] {
-                        3.0
-                    } else {
-                        1.0
+                    let kind = match a.citizen[i].map(|c| c as usize) {
+                        Some(c) if self.citizens.bike_out[c] => 5.0,
+                        Some(c) if self.citizens.child[c] => 3.0,
+                        _ => 1.0,
                     };
-                    (self.own_speed(c as u32, lane), kind)
+                    (self.speed_on_foot(a.citizen[i], lane), kind)
                 }
                 AgentState::AtStop => {
                     let c = a.citizen[i].expect("riders are citizens");

@@ -365,7 +365,10 @@ impl World {
 
     /// Launches a short foot leg between two doors for park-and-walk.
     fn launch_parking_walk(&mut self, agent: AgentId, c: CitizenId, from: Door, to: Door) -> bool {
-        if self.start_walk_leg(agent, c, from, to, None).is_none() {
+        if self
+            .start_walk_leg(agent, Some(c), from, to, None)
+            .is_none()
+        {
             return false;
         }
         self.settle_turn(agent);

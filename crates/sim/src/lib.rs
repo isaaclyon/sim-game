@@ -25,6 +25,7 @@ pub mod pollution;
 mod poly;
 pub mod power;
 pub mod quarter;
+mod rail;
 pub mod replay;
 pub mod rng;
 pub mod road;
@@ -36,6 +37,7 @@ pub mod zone;
 
 pub use era::{Era, TOWN_POPULATION};
 pub use past::Past;
+pub use rail::Rail;
 pub use replay::CommandLog;
 pub use world::{
     Command, Config, FIRE_STRIDE, FireStats, PLANT_STRIDE, PowerStats, STATION_STRIDE, SaveError,

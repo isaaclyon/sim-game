@@ -60,7 +60,7 @@ impl World {
 
     /// Where a car from outside can stop for building `b`: at its own street, or as near as cars
     /// get to one that is only for walking. None if it cannot get there and back out.
-    pub(super) fn way_in_from_outside(&mut self, b: BuildingId) -> Option<NodeId> {
+    pub(in crate::world) fn way_in_from_outside(&mut self, b: BuildingId) -> Option<NodeId> {
         self.refresh_resident_connectivity();
         self.stop_for(self.gate(0)?, b)
     }
@@ -108,7 +108,11 @@ impl World {
             .map(|&h| self.homes.building[h as usize])
             .collect();
         (waiting.into_iter())
-            .filter(|&b| self.building_fills_vacancies(b) && self.stop_for(gate, b).is_none())
+            .filter(|&b| {
+                self.building_fills_vacancies(b)
+                    && self.stop_for(gate, b).is_none()
+                    && !self.near_station(b)
+            })
             .collect()
     }
 }

@@ -24,6 +24,23 @@ float seen() {
   return 1.0 - smoothstep(${FADE[0].toFixed(1)}, ${FADE[1].toFixed(1)}, max(past.x, past.y));
 }`;
 
+/** Has a flat material fade past the map's `edges`, `sooner` than roads do if above 1. */
+export function fadePastMap(material: THREE.Material, edges: THREE.Vector4, sooner = 1) {
+  material.customProgramCacheKey = () => `road${sooner}`;
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.mapEdges = { value: edges };
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', FADE_PARS)
+      .replace(
+        '#include <opaque_fragment>',
+        `diffuseColor.a *= pow(seen(), ${sooner.toFixed(1)});\n#include <opaque_fragment>`,
+      );
+  };
+}
+
 export class RoadSurface {
   /** The map's `[x0, y0, x1, y1]`, past which roads fade. */
   private readonly edges = new THREE.Vector4(-1e6, -1e6, 1e6, 1e6);
@@ -113,19 +130,7 @@ export class RoadSurface {
    * `sooner`: it would shine through that as a pale strip. */
   private layer(material: THREE.Material, order: number, sooner = 1): THREE.Mesh {
     Object.assign(material, { transparent: true, depthWrite: false });
-    material.customProgramCacheKey = () => `road${sooner}`;
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.mapEdges = { value: this.edges };
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec2 vGround;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGround = position.xz;');
-      shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', FADE_PARS)
-        .replace(
-          '#include <opaque_fragment>',
-          `diffuseColor.a *= pow(seen(), ${sooner.toFixed(1)});\n#include <opaque_fragment>`,
-        );
-    };
+    fadePastMap(material, this.edges, sooner);
     const mesh = new THREE.Mesh(new THREE.BufferGeometry(), material);
     mesh.receiveShadow = true;
     mesh.renderOrder = order;

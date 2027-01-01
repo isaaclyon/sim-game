@@ -1,5 +1,6 @@
 //! What freight says about itself, and what a save of it must hold.
 
+use super::super::By;
 use super::{Leg, Partner, Trade, World};
 use crate::building::BuildingId;
 use crate::check::{Check, below, ensure};
@@ -65,7 +66,7 @@ impl World {
             if let Errand::Truck(id) = car.errand {
                 let haul = f.hauls.get(id as usize).copied().flatten();
                 ensure(
-                    haul.is_some_and(|h| h.agent() == car.agent) && car.truck,
+                    haul.is_some_and(|h| h.agent() == car.agent) && car.by == By::Truck,
                     "a truck's load",
                 )?;
                 trucks += 1;

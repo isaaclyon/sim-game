@@ -17,6 +17,7 @@ mod parking;
 mod parks;
 mod plants;
 mod quarter;
+mod rail;
 mod roads;
 mod schools;
 mod town;

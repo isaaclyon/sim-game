@@ -191,10 +191,10 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else if (msg.type === 'land') {
     renderer.setLand(msg);
   } else if (msg.type === 'roads') {
-    guide.setRoads(msg.segments);
+    guide.setRoads(msg.segments, msg.station);
     setMouths(msg.segments, msg.mouths, msg.bays);
+    renderer.setTracks(msg);
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
-    renderer.setBridges(msg.bridges);
     roadsSeen = true;
     zoning.cityChanged();
     roads.roadsChanged();
@@ -281,7 +281,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     const needed = village ? Math.max(0, stats.townPopulation - stats.population) : 0;
     tools.setEra(stats.era, needed);
     menu.setEra(stats.era, needed);
-    renderer.drawSignals(msg.signals, msg.crosswalks);
+    renderer.receiveFrame(msg);
     undoRedo.set(msg.history);
   }
 };
@@ -330,6 +330,7 @@ canvas.addEventListener('pointerup', (e) => {
       if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
       else if (thing?.kind === 'plant') inspector.selectPlant(thing.x, thing.y, at);
       else if (thing?.kind === 'stop') inspector.selectStop(thing.x, thing.y, at);
+      else if (thing?.kind === 'railway') inspector.selectRailway(renderer.rail.halt, at);
       else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);
     }
@@ -461,8 +462,7 @@ addEventListener('keydown', (e) => {
   else if (key === '3') setSpeed(10);
 });
 
-// A control clicked with the pointer gives the keyboard back to the game: Space pauses and Tab
-// swaps what is being built, instead of pressing that control again.
+// A control clicked with the pointer gives the keyboard back: Space pauses and Tab swaps tools.
 document.addEventListener('click', (e) => {
   const control = document.activeElement as HTMLElement | null;
   if (e.detail > 0 && control?.closest('button, input[type="range"]') && !control.closest('dialog'))

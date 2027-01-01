@@ -76,6 +76,9 @@ export class Clearance {
   private obstaclesVersion = 0;
   private version = 0;
   private roadData: Float32Array = new Float32Array();
+  private rail: Float32Array = new Float32Array();
+  /** Roads and railway in one, as `roads` indexes them. */
+  private paving: Float32Array = new Float32Array();
   private lotData: Float32Array = new Float32Array();
   private zones: Uint8Array | null = null;
   private layout: [number, number, number, number, number] = [0, 0, 1, 0, 0];
@@ -97,6 +100,20 @@ export class Clearance {
   /** `[ax, ay, bx, by, class]` per rendered road segment. */
   setRoads(segments: Float32Array) {
     this.roadData = segments;
+    this.index();
+  }
+
+  /** What keeps scenery off as roads do without being any: the railway (ADR 0115). */
+  setRail(segments: Float32Array) {
+    this.rail = segments;
+    this.index();
+  }
+
+  private index() {
+    const segments = new Float32Array(this.roadData.length + this.rail.length);
+    segments.set(this.roadData);
+    segments.set(this.rail, this.roadData.length);
+    this.paving = segments;
     this.obstaclesVersion++;
     this.version++;
     this.roads.clear();
@@ -173,7 +190,7 @@ export class Clearance {
    * when no road comes that close.
    */
   gapsNear(box: number[], margin: number): ((x: number, y: number) => number) | null {
-    const s = this.segments;
+    const s = this.paving;
     const near = new Set<number>();
     const add = (list: number[]) => {
       for (const i of list) {
@@ -207,7 +224,7 @@ export class Clearance {
 
   /** Metres from `(x, y)` to the asphalt of the segment at `i`. */
   private gap(i: number, x: number, y: number): number {
-    const s = this.segments;
+    const s = this.paving;
     const [ax, ay, bx, by] = [s[i], s[i + 1], s[i + 2], s[i + 3]];
     const [dx, dy] = [bx - ax, by - ay];
     const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
@@ -217,7 +234,7 @@ export class Clearance {
   /** Whether this is under a road or the pavement beside it. */
   paved(x: number, y: number): boolean {
     const list = this.roads.get(key(Math.floor(x / BUCKET), Math.floor(y / BUCKET)));
-    const s = this.segments;
+    const s = this.paving;
     return !!list?.some(
       (i) => this.gap(i, x, y) < roadKerb(s[i + 4]) - roadHalfWidth(s[i + 4]) + VERGE,
     );

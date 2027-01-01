@@ -40,6 +40,8 @@ import { PowerLayer } from './power-layer.ts';
 import type { Spot } from './power-tools.ts';
 import { ProblemBadges } from './problem-badges.ts';
 import type { BuildingMessage, Era, FromWorker, Zone, ZonePreview } from './protocol.ts';
+import type { FrameMessage } from './protocol-frame.ts';
+import { RailLayer } from './rail-layer.ts';
 import { hilly, liftAt, setContours } from './relief.ts';
 import { RoadSurface } from './road-surface.ts';
 import { isUnbuilt } from './road-widths.ts';
@@ -90,6 +92,7 @@ export class Renderer {
   private readonly clearance = new Clearance();
   private readonly scenery = new Scenery(this.clearance);
   private readonly bridges = new BridgeLayer(this.clearance);
+  readonly rail = new RailLayer(nightMaterial(this.lighting.streetlights));
   private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
   readonly ground = new DataOverlays();
@@ -137,6 +140,7 @@ export class Renderer {
       this.scenery.group,
       this.roads.group,
       this.bridges.group,
+      this.rail.group,
       this.lotScenery.group,
       this.overlay.group,
       this.ground.group,
@@ -193,10 +197,17 @@ export class Renderer {
   setLand(land: Extract<FromWorker, { type: 'land' }>) {
     this.firstStreet = land.firstStreet;
     this.power.river = this.scenery.receive(land);
+    this.rail.setLand(land.rail);
     this.buildings.region = this.scenery.region;
   }
 
-  setBridges = (bridges: Float32Array) => this.bridges.set(bridges);
+  /** What the `roads` message says of bridges and the railway; give it before `setRoads`. */
+  setTracks({ bridges, station, bounds }: Extract<FromWorker, { type: 'roads' }>) {
+    this.bridges.set(bridges);
+    if (!this.rail.setStation(station, bounds)) return;
+    this.streetlights.rail = this.rail.site;
+    this.clearance.setRail(this.rail.site);
+  }
 
   setBuildings(message: BuildingMessage, rise: boolean) {
     const layout = message.paintOnly ? this.buildings.layout : message;
@@ -214,7 +225,8 @@ export class Renderer {
     }
   }
 
-  drawSignals(signals: Float32Array, crosswalks: Float32Array) {
+  receiveFrame({ signals, crosswalks, rail, stats }: FrameMessage) {
+    this.rail.receive(rail, stats.tick);
     this.signals.draw(signals, crosswalks);
     if (this.roads.crossings(crosswalks)) {
       this.scenery.crossings(crosswalks);
@@ -238,6 +250,7 @@ export class Renderer {
       pixelsPerMetre(this.camera, innerHeight),
       seconds,
     );
+    this.rail.draw(t, seconds);
   }
 
   /** Colours cars by speed instead of paint. */
@@ -289,6 +302,7 @@ export class Renderer {
       stations: this.fire.stations,
       stops: this.transit.stops,
       plants: this.power.plants,
+      railway: this.rail.stations,
       schoolAt: (x, y) => this.ground.schools.at(x, y),
       stationAt: (x, y) => this.fire.at(x, y),
       stopAt: (x, y) => this.transit.at(x, y),
@@ -346,14 +360,10 @@ export class Renderer {
   }
 
   /** Dashed drawing guides, `[x0, y0, x1, y1]` per line (ADR 0038); null hides them. */
-  setGuides(lines: Float32Array | null) {
-    this.tools.setGuides(lines);
-  }
+  setGuides = (lines: Float32Array | null) => this.tools.setGuides(lines);
 
   /** Angle marks where a drawn road joins roads, `[x, y, rx, ry, dx, dy]` each; null hides. */
-  setAngles(marks: Float32Array | null) {
-    this.tools.setAngles(marks);
-  }
+  setAngles = (marks: Float32Array | null) => this.tools.setAngles(marks);
 
   /**
    * Tints zoned ground. `cells` is one `Zone` byte per cell, row-major; `layout` is
@@ -384,9 +394,7 @@ export class Renderer {
   setBulldozePreview = (segment: Float32Array) => this.tools.setBulldoze(segment);
 
   /** The road an upgrade click would change, at its new class's width (ADR 0050). */
-  setUpgradePreview(segment: Float32Array, ok: boolean, roadClass: number) {
-    this.tools.setUpgrade(segment, ok, roadClass);
-  }
+  setUpgradePreview = (...a: Parameters<ToolPreview['setUpgrade']>) => this.tools.setUpgrade(...a);
 
   /** Mark roads cut off by car and buildings to demolish. Call last. */
   setCutOff = (...args: Parameters<ToolPreview['setCutOff']>) => this.tools.setCutOff(...args);
@@ -406,9 +414,8 @@ export class Renderer {
   setPowerView = (on: boolean) => this.power.setView(on);
 
   /** Draws pumps, towers and water badges; see `water` in protocol.ts. */
-  setWater(pieces: Float32Array, buildings: Float32Array) {
+  setWater = (pieces: Float32Array, buildings: Float32Array) =>
     this.badges.set('water', this.water.set(pieces, buildings));
-  }
 
   /** The water view tints dense lots, pumps and towers with their network's colour. */
   setWaterView = (on: boolean) => this.water.setView(on);
@@ -449,9 +456,7 @@ export class Renderer {
     this.tools.setLine(ends, a, b, ok);
 
   /** The build menu's pictures, drawn once from the game's models: data URLs by `pictureKey`. */
-  drawPictures(pictures: Picture[]): Map<string, string> {
-    return drawPictures(this.renderer, pictures);
-  }
+  drawPictures = (pictures: Picture[]) => drawPictures(this.renderer, pictures);
 
   /** The city's era from frame stats: dirt village roads or paved town ones (ADR 0059). */
   setEra(era: Era) {
@@ -460,9 +465,7 @@ export class Renderer {
   }
 
   /** Snapshot time only: paused frames keep the same lighting. */
-  setTime(secondOfDay: number) {
-    this.lighting.setTime(secondOfDay);
-  }
+  setTime = (secondOfDay: number) => this.lighting.setTime(secondOfDay);
 
   /** Draws a frame; true if the camera moved. */
   render(): boolean {
@@ -480,11 +483,8 @@ export class Renderer {
     this.smoke.animate(reducedMotion() ? 1000 : now, [target.x, target.z]);
     this.badges.update(this.controls.distance, this.camera.fov, innerHeight);
     this.tools.update(delta, !reducedMotion());
-    this.lighting.update(
-      this.scene,
-      this.controls.getTarget(this.look, false),
-      this.controls.distance,
-    );
+    const { distance } = this.controls;
+    this.lighting.update(this.scene, this.controls.getTarget(this.look, false), distance);
     this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
     this.detail.update(this.scene, this.camera, this.lighting.shadowLight, innerHeight);
     this.scenery.update(this.detail);

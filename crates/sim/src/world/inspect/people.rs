@@ -126,7 +126,7 @@ impl World {
                 std::cmp::Ordering::Greater => 0.0,
             };
             let speed = if on_foot {
-                self.agents.citizen[a].map_or(1.4, |c| self.own_speed(c, lane))
+                self.speed_on_foot(self.agents.citizen[a], lane)
             } else {
                 self.roads.lane_speed[lane as usize]
             };

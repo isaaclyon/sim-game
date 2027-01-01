@@ -60,6 +60,7 @@ export class LandSender {
       const tails = s.outside_tails();
       const streams = s.streams();
       const rocky = s.rocky_shore();
+      const rail = { line: s.rail_line(), bridges: s.rail_bridges() };
       const old = { lines: s.old_lines(), fields: s.old_fields() };
       this.post(
         {
@@ -74,6 +75,7 @@ export class LandSender {
           tails,
           streams,
           old,
+          rail,
         },
         [river.buffer, rocky.buffer, heights.buffer, beyond.heights.buffer, streams.buffer],
       );
@@ -87,7 +89,8 @@ export class LandSender {
     const mouths = joined(s.road_mouths(), new Float32Array(2 * n));
     const [bays, bridges] = [joined(s.road_bays(), new Float32Array(3 * n)), s.bridges()];
     const bounds = [...s.bounds()] as Bounds;
-    this.post({ type: 'roads', segments, mouths, bays, bridges, bounds }, [
+    const station = s.rail_station();
+    this.post({ type: 'roads', segments, mouths, bays, bridges, bounds, station }, [
       segments.buffer,
       mouths.buffer,
       bays.buffer,

@@ -4,7 +4,8 @@
 import type { CityStatus, Demand } from './protocol-city.ts';
 import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
 import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
-import type { HistoryCommand, HistoryMessage, HistoryStatus } from './protocol-history.ts';
+import type { FrameMessage } from './protocol-frame.ts';
+import type { HistoryCommand, HistoryMessage } from './protocol-history.ts';
 import type {
   Building,
   BuildingMessage,
@@ -18,6 +19,7 @@ import type { OrganicCommand, OrganicMessage } from './protocol-organic.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type { ParkingCommand, ParkingMessage } from './protocol-parking.ts';
 import type { QuarterCommand, QuarterMessage } from './protocol-quarter.ts';
+import type { RailStation } from './protocol-rail.ts';
 import type {
   EducationStats,
   FireStats,
@@ -37,6 +39,7 @@ export * from './protocol-agents.ts';
 export * from './protocol-city.ts';
 export * from './protocol-council.ts';
 export * from './protocol-designs.ts';
+export * from './protocol-frame.ts';
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-land.ts';
@@ -44,6 +47,7 @@ export * from './protocol-organic.ts';
 export * from './protocol-overlays.ts';
 export * from './protocol-parking.ts';
 export * from './protocol-quarter.ts';
+export * from './protocol-rail.ts';
 export * from './protocol-services.ts';
 export * from './protocol-town.ts';
 export * from './protocol-transit.ts';
@@ -337,6 +341,7 @@ export type FromWorker =
       bays: Float32Array;
       bridges: Float32Array;
       bounds: [number, number, number, number];
+      station: RailStation;
     }
   /**
    * `stops` is `[x, y, join]` per stop of the previewed road, in order; join is 0 = new end,
@@ -482,19 +487,4 @@ export type FromWorker =
   | { type: 'plant'; selection: number; plant: Plant | null }
   | OrganicMessage
   | QuarterMessage
-  /**
-   * `agents` is `[x, y, heading, speedRatio, kind]` per agent id (`AGENT_STRIDE`); speedRatio
-   * < 0 means hidden; kind is an `AgentKind` (ADR 0026, 0053). `signals` is `[x, y, heading, state]`
-   * per signalised approach (0 red, 1 green, 2 protected-left). `history` is undo/redo (ADR 0051).
-   * Return replaced agent buffers with `spareAgents`.
-   */
-  | {
-      type: 'frame';
-      agents: Float32Array;
-      signals: Float32Array;
-      /** [x, y, heading, half width, car green, walk] per mid-block crossing (ADR 0088). */
-      crosswalks: Float32Array;
-      stats: Stats;
-      history: HistoryStatus;
-      tickMs: number;
-    };
+  | FrameMessage;

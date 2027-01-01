@@ -11,7 +11,9 @@ export type Thing =
   /** A power plant or battery, asked about the same way. */
   | { kind: 'plant'; x: number; y: number }
   /** A bus stop, asked about the same way. */
-  | { kind: 'stop'; x: number; y: number };
+  | { kind: 'stop'; x: number; y: number }
+  /** The railway station (ADR 0115), which the page knows all about. */
+  | { kind: 'railway' };
 
 export interface PickLayers {
   parks?: { hit(ray: THREE.Raycaster): { distance: number; id: number } | null };
@@ -21,6 +23,7 @@ export interface PickLayers {
   stations: THREE.Object3D;
   stops: THREE.Object3D;
   plants: THREE.Object3D;
+  railway?: THREE.Object3D;
   /** The school whose site holds a ground point. */
   schoolAt(x: number, y: number): number | null;
   stationAt(x: number, y: number): boolean;
@@ -53,8 +56,10 @@ export function thingUnder(
   const station = nearest(ray, on.stations);
   const stop = nearest(ray, on.stops);
   const plant = nearest(ray, on.plants);
-  const hits = [building, school, station, stop, plant];
+  const railway = on.railway ? nearest(ray, on.railway) : null;
+  const hits = [building, school, station, stop, plant, railway];
   const first = Math.min(...hits.map((h) => h?.distance ?? Infinity));
+  if (railway && railway.distance === first) return { kind: 'railway' };
   if (stop && stop.distance === first) return { kind: 'stop', x: stop.x, y: stop.y };
   if (plant && plant.distance === first) return { kind: 'plant', x: plant.x, y: plant.y };
   if (station && station.distance === first) return { kind: 'station', x: station.x, y: station.y };

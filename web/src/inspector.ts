@@ -11,7 +11,14 @@ import type {
   ToWorker,
 } from './protocol';
 import { CardView } from './ui/card-view';
-import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
+import {
+  buildingCard,
+  type Card,
+  citizenCard,
+  lineCard,
+  railwayCard,
+  stationCard,
+} from './ui/cards';
 import { outsiderCard } from './ui/outsider-card';
 import { parkCard } from './ui/park-items';
 import { plantCard } from './ui/plant-words';
@@ -40,6 +47,8 @@ type Subject =
   | { kind: 'station'; x: number; y: number }
   /** A plant or battery, by a point on its footprint. */
   | { kind: 'plant'; x: number; y: number }
+  /** The railway station. */
+  | { kind: 'railway' }
   /** A bus line, and the bus it was picked by, if any. */
   | { kind: 'line'; agent: number | null };
 
@@ -200,6 +209,19 @@ export class Inspector {
     this.draw(stationCard(station));
   }
 
+  /** The railway station, with its ground and whether a street leads to it (ADR 0115). */
+  selectRailway(
+    halt: { joined: boolean; ground: Float32Array } | null,
+    at: { x: number; y: number },
+  ) {
+    if (!halt) return;
+    this.start({ kind: 'railway' }, at);
+    this.homeButton.hidden = this.followButton.hidden = true;
+    this.send({ type: 'inspect', agent: null, selection: this.selection });
+    this.view.highlight(halt.ground);
+    this.draw(railwayCard(halt.joined));
+  }
+
   /** Selects the plant or battery whose footprint holds a ground point. */
   selectPlant(x: number, y: number, at?: { x: number; y: number }) {
     this.start({ kind: 'plant', x, y }, at);
@@ -240,7 +262,7 @@ export class Inspector {
   /** A `citizen` reply from the worker; null for a car without a resident. */
   receive(selection: number, citizen: Citizen | null) {
     if (selection !== this.selection || !this.subject || this.subject.kind === 'building') return;
-    if (['station', 'line', 'plant'].includes(this.subject.kind)) return;
+    if (['station', 'line', 'plant', 'railway'].includes(this.subject.kind)) return;
     if (!citizen) {
       this.subject = null;
       this.citizen = null;

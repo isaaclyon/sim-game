@@ -45,6 +45,7 @@ use crate::block::Rect;
 use crate::geometry::{Point, Shape};
 use crate::past::Past;
 use crate::poly::{self, Ring};
+use crate::rail::Rail;
 use beyond::Beyond;
 use terrain::Frame;
 
@@ -91,6 +92,8 @@ pub struct Land {
     around: Option<Frame>,
     /// What was here before the town (ADR 0113).
     pub(crate) past: Past,
+    /// The railway across it (ADR 0115).
+    pub(crate) rail: Rail,
     /// The land past the map: made with a hilly map, and for others when first asked for.
     beyond: OnceLock<Arc<Beyond>>,
 }
@@ -134,14 +137,17 @@ impl Land {
         self.climate
     }
 
-    /// Whether a point cannot be built on (water or cliff).
+    /// Whether a point cannot be built on (water, cliff or railway).
     pub(crate) fn unbuildable(&self, p: Point) -> bool {
-        self.in_river(p) || self.on_cliff(p)
+        self.in_river(p)
+            || self.on_cliff(p)
+            || self.rail.gap(p).is_some_and(|gap| gap < 0.0)
+            || self.rail.building().is_some_and(|b| b.contains(p, 0.0))
     }
 
-    /// Whether a footprint ring touches water or an unbuildable cliff.
+    /// Whether a footprint ring touches water, an unbuildable cliff or the railway.
     pub(crate) fn blocked_ring(&self, ring: &[Point]) -> bool {
-        self.wets(ring) || self.ring_on_cliff(ring)
+        self.wets(ring) || self.ring_on_cliff(ring) || self.rail.touches(ring)
     }
 
     /// `[min_x, min_y, max_x, max_y]` of the grid, where rivers leave the map; empty on a flat one.
@@ -327,6 +333,11 @@ impl Land {
         &self.past
     }
 
+    /// The railway across it (ADR 0115).
+    pub fn rail(&self) -> &Rail {
+        &self.rail
+    }
+
     /// `[n, x0, y0, …]` per ring of the river's edge, the river on its left. Rings run along the
     /// edge of the map where the river leaves it.
     pub fn write_river(&self, out: &mut Vec<f32>) {
@@ -354,6 +365,7 @@ impl Land {
     pub(crate) fn hash_with_past(&self, mix: &mut impl FnMut(u64)) {
         self.hash_into(mix);
         self.past.hash_into(mix);
+        self.rail.hash_into(mix);
     }
 }
 

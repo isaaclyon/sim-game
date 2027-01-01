@@ -34,13 +34,13 @@ fn across(roads: &RoadNetwork, lane: LaneId, id: u32) -> f32 {
 }
 
 impl World {
-    /// Plans where a walk from `from` to `to`, or between stops, changes sides. False if there is
+    /// Plans where a walk from the door at `from` to that at `to`, or between stops, changes sides. False if there is
     /// no way to a platform.
     pub(in crate::world) fn plan_sides(
         &mut self,
         id: u32,
-        from: u32,
-        to: u32,
+        from: Point,
+        to: Point,
         off: Option<StopId>,
         board: Option<StopId>,
     ) -> bool {
@@ -59,15 +59,11 @@ impl World {
         let path = &self.agents.path[a];
         let last = path.len() - 1;
         let (start, end) = (self.agents.pos[a], self.agents.walk_end[a]);
-        let right = |b, s: Option<u32>, lane, at| {
-            let p = self.stands_at(b, s);
+        let right = |p: Point, lane, at| {
             dist(p, self.roads.lane_point(lane, at, 1.))
                 < dist(p, self.roads.lane_point(lane, at, -1.))
         };
-        let right = [
-            right(from, off, path[0], start),
-            right(to, board, path[last], end),
-        ];
+        let right = [right(from, path[0], start), right(to, path[last], end)];
         let mut legs = Vec::new();
         let mut budget = MAX_EXTRA;
         for i in [0, last].into_iter().take(if last == 0 { 1 } else { 2 }) {
@@ -119,21 +115,20 @@ impl World {
         true
     }
 
-    /// Where a walk meets the road at building `b`, or at a stop, `pos` metres along `lane`.
-    fn stroll_end(&self, lane: LaneId, pos: f32, b: u32, stop: Option<StopId>) -> End {
+    /// Where a walk meets the road at the door at `p`, or at a stop, `pos` metres along `lane`.
+    fn stroll_end(&self, lane: LaneId, pos: f32, p: Point, stop: Option<StopId>) -> End {
         let at = self.along(lane, pos);
         if let Some((of, m)) = stop.and_then(|s| self.transit.island(&self.roads, s)) {
             let place = Place::Platform(of, m);
             return End { at, place };
         }
-        let p = self.stands_at(b, stop);
         let off = |side| dist(p, self.roads.lane_point(lane & !1, at, side));
         let place = Place::Side(off(1.) < off(-1.));
         End { at, place }
     }
 
     /// The middle of building `b`, or a stop.
-    fn stands_at(&self, b: u32, stop: Option<StopId>) -> Point {
+    pub(in crate::world) fn stands_at(&self, b: u32, stop: Option<StopId>) -> Point {
         if let Some(s) = stop {
             return self.transit.kerb(&self.roads, s);
         }

@@ -1,5 +1,7 @@
 // The river, its bridges and the start of a new town (ADR 0074). Re-exported from `protocol.ts`.
 
+import type { RailLand } from './protocol-rail.ts';
+
 /** New towns: 75 intervals of 120 m plus two 480 m margins, just under the 10 km save limit. */
 export const MAP_SIZE = { cols: 76, rows: 76 } as const;
 
@@ -19,6 +21,8 @@ export const LandRefusal = {
   OffMap: 4,
   /** It would cross an unbuildable cliff (ADR 0102). */
   Cliff: 5,
+  /** It would run along the railway or into its station, or meet a road or bend at the track (ADR 0115). */
+  Railway: 6,
 } as const;
 export type LandRefusal = (typeof LandRefusal)[keyof typeof LandRefusal];
 
@@ -116,6 +120,8 @@ export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
   streams: Float32Array;
   /** `old.lines` as in `land` (ADR 0113); empty if `rough`. */
   old: Float32Array;
+  /** `rail.line` as in `land` (ADR 0115); empty if `rough`. */
+  rail: Float32Array;
 }
 
 export type LandMessage =
@@ -144,4 +150,5 @@ export type LandMessage =
     /** `[n, x0, y0, half0, …]` per stream on the map and past it, from its source down (ADR 0105): points
      * and half its width there, metres. For looks only. */
     streams: Float32Array;
+    rail: RailLand;
   };

@@ -39,8 +39,10 @@ const HOUSING = new THREE.Color(0x3a3d42);
 const LENS = new THREE.Color(0xfff1d6);
 const GLOW = new THREE.Color(0xffd08a);
 
-/** `[x, y, heading]` per lamp; heading is the sim angle from the pole toward the road. */
-export function placeStreetlights(segments: Float32Array): Float32Array {
+const NONE = new Float32Array();
+
+/** `[x, y, heading]` per lamp; none stands on the railway, `rail` as for `Clearance`; heading is the sim angle from the pole toward the road. */
+export function placeStreetlights(segments: Float32Array, rail: Float32Array = NONE): Float32Array {
   const out: number[] = [];
   const cornered = new Set<string>();
   for (const j of junctions(segments)) {
@@ -68,6 +70,7 @@ export function placeStreetlights(segments: Float32Array): Float32Array {
   }
   const clearance = new Clearance();
   clearance.setRoads(segments);
+  clearance.setRail(rail);
 
   let chain = 0;
   let last: number[] = [];
@@ -250,6 +253,8 @@ export class StreetlightLayer {
   readonly group = new THREE.Group();
   private readonly batches: LampBatch[];
   private readonly cells = new PointTiles();
+  /** As for `Clearance.setRail`; give it before the roads. */
+  rail: Float32Array = NONE;
   private sites: Float32Array = new Float32Array();
   private lamps: Float32Array = new Float32Array();
 
@@ -261,7 +266,7 @@ export class StreetlightLayer {
   }
 
   set(segments: Float32Array, view?: SceneDetail) {
-    const lamps = placeStreetlights(segments);
+    const lamps = placeStreetlights(segments, this.rail);
     this.lamps = lamps;
     this.place(view);
   }

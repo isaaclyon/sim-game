@@ -43,6 +43,7 @@ mod pollution;
 mod pose;
 mod power;
 mod quarter;
+mod rail;
 mod refits;
 mod residents;
 mod river;
@@ -115,6 +116,7 @@ pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
 pub use quarter::QuarterDraft;
+pub use rail::{LEVEL_CROSSING_STRIDE, TRAIN_STRIDE};
 pub use refits::Refit;
 pub use river::BRIDGE_STRIDE;
 pub use school::{
@@ -276,6 +278,9 @@ pub struct World {
     designs: designs::Designs,
     #[serde(skip)]
     crosswalks: crosswalk::Crosswalks,
+    /// Level crossings and the way to the station; from the land and the roads (ADR 0115).
+    #[serde(skip)]
+    railway: rail::Railway,
     /// The road from outside and who is on it (ADR 0104). Saved after the rest.
     #[serde(skip)]
     outside: outside::Outside,
@@ -319,6 +324,7 @@ impl World {
             shore: Vec::new(),
             views: Vec::new(),
             crosswalks: Default::default(),
+            railway: Default::default(),
             outside: Default::default(),
             density: Default::default(),
             pace: Default::default(),

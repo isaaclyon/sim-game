@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use super::{Errand, Leg, Outside, World};
+use super::{By, Errand, Leg, Outside, World};
 use crate::agents::{AgentId, AgentState};
 use crate::check::{Check, below, ensure, finite};
 use crate::citizen::HomeId;
@@ -15,6 +15,8 @@ pub struct OutsiderInfo {
     pub home: Option<Place>,
     /// What a truck is doing, the maker its load is from and the shop it is for; None is out of town.
     pub truck: bool,
+    /// They came by train.
+    pub on_foot: bool,
     pub load: Option<(Leg, Option<Place>, Option<Place>)>,
     pub trip: Option<TripProgress>,
 }
@@ -45,7 +47,8 @@ impl World {
         Some(OutsiderInfo {
             errand: car.errand,
             home,
-            truck: car.truck,
+            truck: car.by == By::Truck,
+            on_foot: car.by == By::Foot,
             load: load.map(|(leg, from, to)| (leg, from.map(place), to.map(place))),
             trip: self.route_progress(agent),
         })

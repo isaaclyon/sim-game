@@ -415,16 +415,40 @@ fn use_both_sides_for_a_school_park_and_bus_stops_and_bound_the_extra_walk() {
     w.agents.path[a] = vec![0];
     w.agents.pos[a] = 50.;
     w.agents.walk_end[a] = 130.;
-    w.plan_sides(id, from, to, None, None);
+    w.plan_sides(
+        id,
+        w.stands_at(from, None),
+        w.stands_at(to, None),
+        None,
+        None,
+    );
     assert!(w.crosswalks.walks.contains_key(&id));
-    w.plan_sides(id, from, to, None, Some(0));
+    w.plan_sides(
+        id,
+        w.stands_at(from, None),
+        w.stands_at(to, Some(0)),
+        None,
+        Some(0),
+    );
     assert!(w.crosswalks.walks.contains_key(&id));
-    w.plan_sides(id, from, to, None, Some(1));
+    w.plan_sides(
+        id,
+        w.stands_at(from, None),
+        w.stands_at(to, Some(1)),
+        None,
+        Some(1),
+    );
     assert!(!w.crosswalks.walks.contains_key(&id));
     // A walk that would need to double back 40 m each way keeps implicit door access.
     w.agents.pos[a] = 130.;
     w.agents.walk_end[a] = 135.;
-    w.plan_sides(id, from, to, Some(1), None);
+    w.plan_sides(
+        id,
+        w.stands_at(from, Some(1)),
+        w.stands_at(to, None),
+        Some(1),
+        None,
+    );
     assert!(!w.crosswalks.walks.contains_key(&id));
 }
 

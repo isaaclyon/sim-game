@@ -74,6 +74,8 @@ pub(super) struct Ground<'a> {
     pub(super) wet: Vec<bool>,
     /// What a level metre costs here for the water nearby.
     pub(super) shore: Vec<f32>,
+    /// How much dearer the road gets towards the middle of the map. The railway does not mind.
+    pub(super) deeper: f32,
     /// What each move from each point to its neighbour costs, once asked; NaN before.
     moves: RefCell<Vec<f32>>,
 }
@@ -105,6 +107,7 @@ impl<'a> Ground<'a> {
             rows: count(bounds[1], bounds[3]),
             wet: Vec::new(),
             shore: Vec::new(),
+            deeper: 4.5,
             moves: RefCell::default(),
         };
         let all = 0..(g.cols * g.rows) as usize;
@@ -233,7 +236,7 @@ impl<'a> Ground<'a> {
                 let keep = EDGE_KEEP * self.scale;
                 if inward > keep {
                     let deep = ((inward - keep) / (self.half - keep).max(1.0)).min(1.0);
-                    rate *= 1.0 + 4.5 * deep;
+                    rate *= 1.0 + self.deeper * deep;
                 }
             }
             total += step * rate;
@@ -310,7 +313,15 @@ impl<'a> Ground<'a> {
 
     /// The same way with fewer corners: straight on wherever that costs about the same.
     pub(super) fn simple(&self, way: &[Point]) -> Vec<Point> {
-        const LONGEST: f32 = 900.0;
+        self.straightened(way, 900.0, 1.08)
+    }
+
+    /// The same for trains, which would rather climb a little than turn.
+    pub(super) fn straighter(&self, way: &[Point]) -> Vec<Point> {
+        self.straightened(way, 2400.0, 1.3)
+    }
+
+    fn straightened(&self, way: &[Point], longest: f32, dearer: f32) -> Vec<Point> {
         let mut out = vec![way[0]];
         let mut from = 0;
         while from + 1 < way.len() {
@@ -318,10 +329,10 @@ impl<'a> Ground<'a> {
             let mut paid = 0.0;
             for to in from + 1..way.len() {
                 paid += self.cost(way[to - 1], way[to]);
-                if dist(way[from], way[to]) > LONGEST {
+                if dist(way[from], way[to]) > longest {
                     break;
                 }
-                if self.cost(way[from], way[to]) <= 1.08 * paid + 5.0 {
+                if self.cost(way[from], way[to]) <= dearer * paid + 5.0 {
                     best = to;
                 }
             }

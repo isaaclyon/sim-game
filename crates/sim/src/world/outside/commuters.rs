@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use serde::{Deserialize, Serialize};
 
 use super::way_in::ON_FOOT_M;
-use super::{Errand, World};
+use super::{By, Errand, World};
 use crate::building::BuildingId;
 use crate::check::{Check, below, ensure};
 use crate::clock::CLOCK_SECONDS_PER_SIM_SECOND;
@@ -214,7 +214,10 @@ impl World {
         } else {
             0
         };
-        if !wanted || *open < PATIENT || self.way_in_from_outside(b).is_none() {
+        if !wanted
+            || *open < PATIENT
+            || self.way_in_from_outside(b).is_none() && !self.near_station(b)
+        {
             return;
         }
         // One or two at a look, so that people who move in still find jobs.
@@ -318,6 +321,13 @@ impl World {
         let job = self.outside.commuters.job(seat);
         let (from, to) = (self.commuter_gate(seat), self.way_in_from_outside(job));
         let open = self.buildings.active[job as usize] && !self.building_closing(job);
+        if open && self.near_station(job) {
+            let day = match self.commute_by_train(seat, job) {
+                Ok(()) => Day::Coming,
+                Err(later) => Day::Away(later),
+            };
+            return self.outside.commuters.set(seat, day);
+        }
         if let (Some(from), Some(to), true) = (from, to, open) {
             self.outside.commuters.set(seat, Day::Coming);
             self.send_car(Errand::ToWork(seat), from, to);
@@ -333,8 +343,13 @@ impl World {
         let at = self.agents.node[agent as usize];
         let open = s.kept && self.buildings.active[s.job as usize] && !self.building_closing(s.job);
         // Cars stop short of a street that is only for walking.
+        let on_foot = self.outside.cars[car].by == By::Foot;
         let far = (self.building_node(s.job) != Some(at)).then_some(ON_FOOT_M);
-        if open && (self.park_outsider(seat, s.job, at, far) || self.side_door(s.job).is_some()) {
+        if open
+            && (on_foot
+                || self.park_outsider(seat, s.job, at, far)
+                || self.side_door(s.job).is_some())
+        {
             self.stow(car);
             let stays = self.commuter_shift(seat).left(self.second_of_day());
             let until = self.totals.tick + self.clock_ticks(stays);
@@ -344,7 +359,7 @@ impl World {
         }
         // Nowhere to park, or no job any more.
         self.outside.commuters.seats[seat as usize].misses += 1;
-        if let Some(gate) = self.commuter_gate(seat) {
+        if let Some(gate) = self.commuter_gate(seat).filter(|_| !on_foot) {
             self.outside.commuters.set(seat, Day::Going);
             self.outside.set(car, Errand::FromWork(seat));
             self.set_off(agent, gate);
@@ -358,6 +373,9 @@ impl World {
         let job = self.outside.commuters.job(seat);
         let parked = self.unpark_outsider(seat);
         self.refresh_resident_connectivity();
+        if parked.is_none() && self.walk_to_train(seat, job) {
+            return self.outside.commuters.set(seat, Day::Going);
+        }
         let gate = self.commuter_gate(seat);
         let from = gate.and_then(|gate| {
             (parked.filter(|&n| self.linked(gate, n)))

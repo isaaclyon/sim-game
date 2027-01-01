@@ -38,6 +38,7 @@ export const LAND_REFUSALS: Record<LandRefusal, string> = {
   [LandRefusal.Junction]: 'No junctions on a bridge',
   [LandRefusal.OffMap]: 'Off the edge of the map',
   [LandRefusal.Cliff]: 'Too steep — cannot build on a cliff',
+  [LandRefusal.Railway]: 'Roads may only cross the railway straight, away from junctions',
 };
 
 /** What each road class is called on signs. */

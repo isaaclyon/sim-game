@@ -124,14 +124,14 @@ impl World {
         };
         let a = agent as usize;
         let ride = self.citizens.bike_out[i].then_some(f32::INFINITY);
-        let Some(was) = self.start_walk_leg(agent, c, from, to, ride) else {
+        let Some(was) = self.start_walk_leg(agent, Some(c), from, to, ride) else {
             return false;
         };
         if ride.is_none() {
             let reached = self.plan_sides(
                 agent,
-                origin,
-                dest,
+                self.stands_at(origin, off_at),
+                self.stands_at(dest, self.transit.ride(c).map(|r| r.from)),
                 off_at,
                 self.transit.ride(c).map(|r| r.from),
             );
@@ -155,11 +155,12 @@ impl World {
     }
 
     /// Starts a leg between two doors, whether they're buildings, stops or parking.
+    /// Those who came by train are no citizens (ADR 0115).
     /// Return the previous state in case the sidewalk planner can't finish the route.
     pub(super) fn start_walk_leg(
         &mut self,
         agent: AgentId,
-        c: CitizenId,
+        c: Option<CitizenId>,
         from: Door,
         to: Door,
         ride: Option<f32>,
@@ -170,7 +171,7 @@ impl World {
         self.agents.path[a] = path;
         let (start, end) = ends?;
         let lane = self.agents.path[a][0];
-        let speed = self.own_speed(c, lane);
+        let speed = self.speed_on_foot(c, lane);
         let agents = &mut self.agents;
         agents.lane[a] = lane;
         agents.path_idx[a] = 0;
@@ -247,8 +248,11 @@ impl World {
                     self.take_crossing(agent);
                 }
             } else {
-                let c = self.agents.citizen[agent as usize].expect("walkers are citizens");
                 self.forget_walk(agent);
+                let Some(c) = self.agents.citizen[agent as usize] else {
+                    self.outsider_arrived(agent);
+                    continue;
+                };
                 if self.reached_stop(c) || self.reached_parked_car(agent, c) {
                     continue;
                 }
@@ -351,18 +355,23 @@ impl World {
     /// a red signal waits at the stop line and calls for a green.
     fn step_walker(&mut self, agent: AgentId) -> bool {
         let a = agent as usize;
-        let c = self.agents.citizen[a].expect("walkers are citizens");
+        let c = self.agents.citizen[a];
+        let rides = c.is_some_and(|c| self.citizens.bike_out[c as usize]);
         // Riders draw up behind each other at a red light.
-        let back = if self.citizens.bike_out[c as usize] {
+        let back = if rides {
             (agent % 6) as f32 * BIKE_GAP
         } else {
             0.0
         };
-        let speed = self.own_speed(c, self.agents.lane[a]) * self.crowd_pace(agent);
+        let speed = self.speed_on_foot(c, self.agents.lane[a]) * self.crowd_pace(agent);
+        if self.held_by_train(agent, speed * self.cfg.dt) {
+            self.agents.speed[a] = 0.0;
+            return false;
+        }
         if self.strolls.contains_key(&agent) {
             return self.step_stroll(agent, speed);
         }
-        if self.midblock(agent, speed, self.citizens.bike_out[c as usize]) {
+        if self.midblock(agent, speed, rides) {
             return false;
         }
         let mut before = self.agents.pos[a];
@@ -391,7 +400,7 @@ impl World {
             if pos > stop
                 && before <= line
                 && self.any_walled()
-                && !self.citizens.bike_out[c as usize]
+                && !rides
                 && self.starts_stroll(agent)
             {
                 self.agents.pos[a] = line;

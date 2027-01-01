@@ -6,10 +6,13 @@
 mod grid;
 mod route;
 mod smooth;
+mod track;
 
 use crate::block::Rect;
 use crate::geometry::{Point, Shape};
 use crate::land::Land;
+
+pub(crate) use track::lay as lay_track;
 
 /// The road goes this far past the map for cars, and from there to `PAST` only to be looked at,
 /// metres. The land is drawn finely enough to lie on for a little farther than that.

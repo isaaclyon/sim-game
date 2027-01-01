@@ -106,7 +106,8 @@ function sendFrame(s: Sim, perTick = 0) {
   const agents = agentSnapshot(s);
   const signals = s.signal_snapshot();
   const crosswalks = s.crosswalk_snapshot();
-  const frame = { agents, signals, crosswalks, stats: readStats(s), history: readHistory(s) };
+  const rail = { trains: s.trains(), barriers: s.level_crossings() };
+  const frame = { agents, signals, crosswalks, rail, stats: readStats(s), history: readHistory(s) };
   post({ type: 'frame', ...frame, tickMs: perTick }, [
     agents.buffer,
     signals.buffer,
