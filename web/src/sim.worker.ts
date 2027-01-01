@@ -15,6 +15,7 @@ import init, { type Sim } from './pkg/sim_wasm';
 import { buildLine, PowerSender, previewLine } from './power-worker';
 import type { FromWorker, ToWorker } from './protocol';
 import { quarterCommand } from './quarter-worker';
+import { requestCommand } from './requests-worker';
 import { readPrices, readStats } from './stats-worker';
 import { TownSender } from './town-worker';
 import { WaterSender } from './water-worker';
@@ -223,6 +224,14 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       if (quarterCommand(cities.ready ? sim : undefined, msg, post) && sim) {
         cities.changed();
         sendEdits(sim, 'asphalt');
+      }
+      break;
+    case 'previewRequest':
+    case 'previewRequestPeople':
+    case 'notNow':
+      if (requestCommand(cities.ready ? sim : undefined, msg, post) && sim) {
+        cities.changed();
+        sendEdits(sim, 'tap');
       }
       break;
     case 'previewDistrict':

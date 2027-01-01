@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/ui/panels.css" />
     <link rel="stylesheet" href="/src/ui/council.css" />
     <link rel="stylesheet" href="/src/ui/card.css" />
+    <link rel="stylesheet" href="/src/ui/request.css" />
     <link rel="stylesheet" href="/src/ui/lanes.css" />
     <link rel="stylesheet" href="/src/ui/designer.css" />
     <link rel="stylesheet" href="/src/ui/build-menu.css" />
@@ -307,6 +308,27 @@
       <div class="actions">
         <button type="button" id="follow" aria-pressed="false" data-tip="Follow&#10;The camera stays with them.&#10;Key: F">Follow</button>
         <button type="button" id="inspector-home" data-tip="Show home&#10;Moves the camera to where they live.">Show home</button>
+      </div>
+    </section>
+
+    <section id="request-card" class="sign info card" aria-labelledby="request-title" hidden>
+      <button type="button" id="request-close" class="icon-button corner" aria-label="Close" data-tip="Close&#10;Key: Esc">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <h2 id="request-title">Request</h2>
+      <p id="request-sub"></p>
+      <div id="request-people" class="people"></div>
+      <fieldset id="request-kinds" class="request-kinds" aria-label="Which kind"></fieldset>
+      <div id="request-spot" class="request-spot" aria-live="polite">
+        <strong id="request-help"></strong>
+        <small id="request-upkeep"></small>
+        <small id="request-hint"></small>
+      </div>
+      <p id="request-alert" class="alert" hidden></p>
+      <button type="button" id="request-full" class="text-link" hidden>A school near them is full. Show it to add classes.</button>
+      <div class="actions">
+        <button type="button" id="request-build" class="primary">Build</button>
+        <button type="button" id="request-later">Not now</button>
       </div>
     </section>
 

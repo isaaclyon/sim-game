@@ -10,7 +10,8 @@ need no ADR ([adrs/AGENTS.md](adrs/AGENTS.md)); a change to these rules belongs 
 |---|---|
 | Green, white line inside the edge | Where you are and what you build: the clock and money, the build bar, cards |
 | Blue, white line inside the edge | Information and choices: boards, views and their keys, the menu |
-| White arrow | The way to something the town lacks; it can always be clicked |
+| White arrow | The way to something the town lacks or residents ask for; it can always be clicked |
+| Blue disc | On an arrow: something residents would like, which nobody has to answer |
 | Yellow diamond | A warning, or what answers one |
 | Red | Stop or trouble only: a fire, debt, a failed save, something refused |
 | White with a black line | The sign at the edge of town: its name and first jobs |

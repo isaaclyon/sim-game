@@ -446,6 +446,7 @@ impl World {
         self.parks.hash_into(&mut mix);
         self.parking.hash_into(&mut mix);
         self.council.hash_into(&mut mix);
+        self.requests.hash_into(&mut mix);
         self.districts.hash_into(&mut mix);
         for road in self.roads.active_roads().filter(|&r| self.roads.is_calm(r)) {
             mix(u64::from(road));
@@ -474,7 +475,6 @@ impl World {
     }
 }
 
-/// How a preview stop joins the network, as the frontend reads it.
 /// `[x, y, join]` per stop and interior curve sample (join -1) of `plan`, in order.
 fn write_stops(plan: &snap::Plan, out: &mut Vec<f32>) {
     let first = plan.stops[0];

@@ -83,6 +83,7 @@ impl World {
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::ZoneSweep { pick, path, zone } => self.zone_sweep(pick, &path, zone),
+            Command::NotNow { request } => self.not_now(request),
             Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
             Command::PlaceGarage { kind, x, y } => self.place_garage(kind, x, y).is_some(),
             Command::SetParkingPolicy(policy) => self.set_parking_policy(policy),

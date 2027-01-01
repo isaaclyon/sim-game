@@ -259,6 +259,7 @@ impl World {
         self.citizens.location[i] = self.citizens.destination[i]
             .take()
             .expect("trip destination");
+        self.note_visit(c);
         if let Some(a) = self.citizens.agent[i] {
             self.agents.state[a as usize] = AgentState::Dormant;
         }

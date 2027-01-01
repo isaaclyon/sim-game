@@ -1,5 +1,9 @@
 // The town's name and its problem signs (ADR 0061). Re-exported from `protocol.ts`.
 
+import type { RequestCommand, RequestMessage } from './protocol-requests.ts';
+
+export * from './protocol-requests.ts';
+
 /** What the city lacks, matching the sim's `Need`. */
 export const Need = {
   Power: 0,
@@ -38,10 +42,12 @@ export interface Advice {
 }
 
 export type TownCommand =
+  | RequestCommand
   /** Names the town; the sim tidies and shortens it. Answered with `townName` if it changed. */
-  { type: 'renameTown'; name: string };
+  | { type: 'renameTown'; name: string };
 
 export type TownMessage =
+  | RequestMessage
   /** Sent with each new or opened city and after a rename. */
   | { type: 'townName'; name: string }
   /** What the city lacks, most pressing first. Sent when it changes, at most once a real

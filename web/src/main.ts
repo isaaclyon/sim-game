@@ -3,6 +3,7 @@ import { AmbientSound } from './ambient-sound';
 import { Inspector } from './inspector';
 import { Era, type FromWorker, MAP_SIZE, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
+import { RequestTool } from './request-tool';
 import { setMouths } from './road-junctions';
 import { Toolbox } from './toolbox';
 import { BuildMenu } from './ui/build-menu';
@@ -79,9 +80,9 @@ const topBar = new TopBar(byId, popovers, {
   send,
 });
 /** Moves the camera to a place, letting go of anyone it follows. */
-function visit(x: number, y: number) {
+function visit(x: number, y: number, within?: number) {
   inspector.setFollow(false);
-  renderer.showPoint(x, y);
+  renderer.showPoint(x, y, within);
 }
 const places = {
   bearing: (x: number, y: number) => renderer.bearing(x, y),
@@ -91,6 +92,8 @@ const places = {
 const notices = new Notices(byId('notices'), byId('signs-setting'), {
   ...places,
   mark: (items) => menu.setNeeds(items),
+  showRequest: (r) => request.show(r),
+  showBuilding: (id) => inspector.selectBuilding(id, undefined, true),
 });
 const guide = new Guide(byId, { ...places, sample: (on) => renderer.setSample(on) });
 const viewKey = new ViewKeyPanel(byId, {
@@ -118,12 +121,20 @@ const inspector = new Inspector(
       renderer.keyCamera.stopPan();
       for (const key of 'wasd') if (heldCameraKeys.delete(key)) ignoredCameraKeys.add(key);
     },
+    opened: () => request.close(),
     highlight: (ground) => renderer.setHighlight(ground),
     showPoint: renderer.showPoint.bind(renderer),
     showLine: renderer.transit.setPicked.bind(renderer.transit),
   },
   byId,
 );
+const request = new RequestTool(send, renderer, byId, {
+  showPoint: (x, y) => visit(x, y, 480),
+  pickCitizen: (id) => inspector.selectCitizen(id),
+  pickBuilding: (id) => inspector.selectBuilding(id, undefined, true),
+  opened: () => [tools.use(null), inspector.select(null)],
+});
+tools.request = request;
 renderer.buildings.onFinished = (id) => sound.finished(id);
 renderer.onUserPan = () => inspector.setFollow(false);
 let prev: Float32Array | undefined;
@@ -149,6 +160,7 @@ function drawMenu() {
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
   sound.receive(msg);
+  if (request.receive(msg)) return;
   if (msg.type === 'editSound') return sound.play(msg.cue);
   if (msg.type === 'fire') {
     topBar.setFires(msg.fires);
@@ -170,6 +182,8 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     byId('guide-name').textContent = byId('town-name').textContent = msg.name;
   } else if (msg.type === 'advice') {
     notices.set(msg.signs);
+  } else if (msg.type === 'requests') {
+    notices.setRequests(msg.open, msg.news);
   } else if (msg.type === 'cityReset') {
     guide.reset();
     topBar.council.reset();
@@ -317,11 +331,9 @@ canvas.addEventListener('pointerup', (e) => {
   const still = Math.hypot(e.clientX - downX, e.clientY - downY) <= 4;
   moved ||= !still;
   if (tools.release(e.button, renderer.pick(e.clientX, e.clientY), moved)) return;
-  if (power.active) return power.release(e.button, still, renderer.pick(e.clientX, e.clientY));
-  if (fire.active) return fire.release(e.button, still, renderer.pick(e.clientX, e.clientY));
-  if (schools.active) return schools.release(e.button, still, renderer.pick(e.clientX, e.clientY));
-  if (parking.active) return parking.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (stops.active) return stops.release(e.button, !moved, renderer.pick(e.clientX, e.clientY));
+  if (tools.placing)
+    return tools.placing.release(e.button, still, renderer.pick(e.clientX, e.clientY));
   if (!roads.mode && !quarters.active) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
@@ -346,15 +358,8 @@ let pointer: { clientX: number; clientY: number } | null = null;
 function hover(e: { clientX: number; clientY: number }) {
   pointer = e;
   moved ||= Math.hypot(e.clientX - downX, e.clientY - downY) > 4;
-  if (tools.drag) return tools.drag.hover(renderer.pick(e.clientX, e.clientY), moved);
-  if (power.active) return power.hover(renderer.pick(e.clientX, e.clientY), e);
-  if (fire.active) return fire.hover(renderer.pick(e.clientX, e.clientY));
-  if (schools.active) return schools.hover(renderer.pick(e.clientX, e.clientY));
-  if (parking.active) return parking.hover(renderer.pick(e.clientX, e.clientY));
-  if (stops.active) return stops.hover(renderer.pick(e.clientX, e.clientY));
-  if (quarters.active) return quarters.hover(renderer.pick(e.clientX, e.clientY), e);
-  if (roads.mode) return roads.hover(renderer.pick(e.clientX, e.clientY), e);
-  if (views.shown) viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
+  if (!tools.hover(() => renderer.pick(e.clientX, e.clientY), e, moved) && views.shown)
+    viewKey.hover(renderer.pick(e.clientX, e.clientY), e);
 }
 canvas.addEventListener('pointermove', (e) => {
   // A right press while the left button zones arrives as a move; it drops the drag.
@@ -364,12 +369,7 @@ canvas.addEventListener('pointercancel', () => tools.drag?.cancelDrag());
 canvas.addEventListener('pointerleave', (e) => {
   pointer = null;
   viewKey.hover(null, e);
-  power.hover(null);
-  fire.hover(null);
-  schools.hover(null);
-  stops.hover(null);
-  tools.drag?.leave();
-  roads.leave();
+  tools.leave();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 

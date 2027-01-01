@@ -20,4 +20,4 @@ map 12 12
 60 delete 180 120
 61 undo
 end 4200
-expect hash e347831a0347647b population 57 buildings 31 trips 7
+expect hash c721de458e39b0cb population 57 buildings 31 trips 7

@@ -21,4 +21,4 @@ map 12 12
 4600 undo
 4700 redo
 end 5500
-expect hash 336224944a17a3a3 population 88 buildings 38 trips 9
+expect hash 35195ef4541f6b4a population 88 buildings 38 trips 9

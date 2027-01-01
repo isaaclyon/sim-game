@@ -215,6 +215,10 @@ pub enum Command {
         outline: Vec<(f32, f32)>,
         seed: u32,
     },
+    /// Turns down what residents ask for, for now (ADR 0116).
+    NotNow {
+        request: u32,
+    },
     PlaceCrosswalk {
         x: f32,
         y: f32,

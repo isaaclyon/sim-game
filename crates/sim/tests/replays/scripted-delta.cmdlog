@@ -15,4 +15,4 @@ delta 60 60
 600 road 6010 2945 5910 2945 street
 600 fill 5960 3015 residential-low
 end 24000
-expect hash ac90eb3a579c47b7 population 57 buildings 28 trips 75
+expect hash 5af837d4a0859945 population 57 buildings 28 trips 75

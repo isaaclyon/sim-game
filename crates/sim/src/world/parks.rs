@@ -1,5 +1,5 @@
 //! Roadside public spaces (ADR 0082). IDs persist through demolition, like schools.
-use super::{World, fire::distances_from};
+use super::{Piece, World, fire::distances_from};
 use crate::{
     check::{Check, ensure, lens},
     frontage::frontage,
@@ -226,7 +226,7 @@ impl World {
             _ => self.roadside_access(at),
         }
     }
-    fn park_site(&self, kind: ParkKind, x: f32, y: f32) -> Option<Footprint> {
+    pub(super) fn park_site(&self, kind: ParkKind, x: f32, y: f32) -> Option<Footprint> {
         if kind == ParkKind::Beach {
             return self.beach_site((x, y));
         }
@@ -268,8 +268,12 @@ impl World {
         if self.park_refusal(at, kind) != 0 {
             return false;
         }
+        let piece = Piece::Park(kind);
+        let people = self.who_asked(piece, at);
         self.treasury.balance -= kind.price().0;
         self.add_park(kind, at);
+        let building = self.parks.building[self.parks.building.len() - 1];
+        self.answer_requests(piece, building, people);
         true
     }
     pub(super) fn add_park(&mut self, kind: ParkKind, at: Footprint) {

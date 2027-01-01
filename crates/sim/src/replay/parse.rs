@@ -246,6 +246,9 @@ impl<'a> Line<'a> {
                 let [x, y] = self.coords()?;
                 Command::PlaceStation { x, y }
             }
+            "not-now" => Command::NotNow {
+                request: self.number("request")?,
+            },
             "park" => {
                 let [x, y] = self.coords()?;
                 let kind = self.named(&PARKS, "park kind")?;

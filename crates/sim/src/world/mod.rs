@@ -44,6 +44,7 @@ mod pose;
 mod power;
 mod quarter;
 mod refits;
+mod requests;
 mod residents;
 mod river;
 mod roads;
@@ -116,6 +117,7 @@ pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
 pub use quarter::QuarterDraft;
 pub use refits::Refit;
+pub use requests::{Ask, Piece, REQUEST_STRIDE};
 pub use river::BRIDGE_STRIDE;
 pub use school::{
     AREA_HIGH, AREA_PRIMARY, EducationStats, SCHOOL_ROAD_STRIDE, SCHOOL_STRIDE, SCHOOL_VIEW_STRIDE,
@@ -250,6 +252,9 @@ pub struct World {
     council: council::Council,
     #[serde(skip)]
     districts: districts::Districts,
+    /// What residents ask for (ADR 0116). Saved after the rest.
+    #[serde(skip)]
+    requests: requests::Requests,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -310,6 +315,7 @@ impl World {
             parks: Parks::default(),
             parking: Parking::default(),
             council: Default::default(),
+            requests: Default::default(),
             districts: Default::default(),
             name: String::new(),
             transit: Transit::default(),

@@ -3,7 +3,7 @@
 use super::{SCHOOL_STRIDE, SITE_INSET, START_BLOCKS, SchoolKind};
 use crate::frontage::frontage;
 use crate::power::{COAL_SETBACK, COAL_SNAP, Footprint};
-use crate::world::World;
+use crate::world::{Piece, World};
 
 impl World {
     /// Where a school asked for at the cursor would stand: beside the nearest road in reach,
@@ -37,8 +37,12 @@ impl World {
         if !self.spot_fits(at, true) || !self.can_afford(kind.cost()) {
             return false;
         }
+        let piece = Piece::School(kind);
+        let people = self.who_asked(piece, at);
         self.treasury.balance -= kind.cost();
         self.add_school(kind, at);
+        let building = self.schools.building[self.schools.building.len() - 1];
+        self.answer_requests(piece, building, people);
         true
     }
 
