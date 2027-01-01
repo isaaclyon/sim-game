@@ -7,6 +7,7 @@ use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId};
 use crate::geometry::{Point, dist};
 use crate::world::World;
+use crate::world::rail::Halt;
 
 /// How far people walk to a stop, or from one, in a straight line, metres.
 const STOP_WALK: f32 = 350.0;
@@ -86,8 +87,7 @@ impl World {
         to: BuildingId,
     ) -> Option<(f32, Ride)> {
         let i = c as usize;
-        let shunned = (self.transit.shun.get(i)).is_some_and(|&t| t > self.totals.tick);
-        if self.transit.lines.is_empty() || self.citizens.child[i] || shunned {
+        if self.transit.lines.is_empty() || self.citizens.child[i] || self.shuns_rides(c) {
             return None;
         }
         let goal = self.building_front(to);
@@ -125,6 +125,21 @@ impl World {
         best
     }
 
+    /// Whether `c` does without buses and trains for now.
+    pub(in crate::world) fn shuns_rides(&self, c: CitizenId) -> bool {
+        let until = self.transit.shun.get(c as usize);
+        until.is_some_and(|&t| t > self.totals.tick)
+    }
+
+    pub(in crate::world) fn shun_rides(&mut self, c: CitizenId) {
+        let (t, i) = (&mut self.transit, c as usize);
+        if t.rides.len() <= i {
+            t.rides.resize(i + 1, None);
+            t.shun.resize(i + 1, 0);
+        }
+        self.transit.shun[i] = self.totals.tick + self.days_to_ticks(SHUN_DAYS);
+    }
+
     /// Citizen `c` sets out to catch a bus.
     pub(in crate::world) fn take_bus(&mut self, c: CitizenId, ride: Ride) {
         let i = c as usize;
@@ -137,10 +152,10 @@ impl World {
         t.headed[ride.from as usize] += 1;
     }
 
-    /// Someone who found no way to or from a stop does without buses for a day.
+    /// Someone who found no way to or from a stop or station does without them for a day.
     pub(in crate::world) fn shun_buses(&mut self, c: CitizenId) {
-        if self.transit.ride(c).is_some() {
-            self.transit.shun[c as usize] = self.totals.tick + self.days_to_ticks(SHUN_DAYS);
+        if self.transit.ride(c).is_some() || self.by_train(c).is_some() {
+            self.shun_rides(c);
         }
     }
 
@@ -167,6 +182,7 @@ impl World {
 
     /// Forgets `c`'s ride and takes them out of the queue or the bus.
     pub(in crate::world) fn leave_transit(&mut self, c: CitizenId) {
+        self.leave_train(c);
         let ride = self.transit.rides.get_mut(c as usize);
         let Some(ride) = ride.and_then(Option::take) else {
             return;
@@ -213,7 +229,7 @@ impl World {
             self.citizens.trip_start[i] += self.totals.tick.saturating_sub(since) / 2;
         }
         let agent = self.citizens.agent[i].expect("a rider has a slot");
-        if self.plan_walk(agent, c, Some(stop)) {
+        if self.plan_walk(agent, c, Some(Halt::Stop(stop))) {
             self.walking.push(agent);
         } else {
             self.transit.shun[i] = self.totals.tick + self.days_to_ticks(SHUN_DAYS);

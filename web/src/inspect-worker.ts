@@ -10,6 +10,7 @@ import type {
   Outsider,
   Place,
   Plant,
+  Railway,
   Station,
 } from './protocol';
 
@@ -20,7 +21,8 @@ export type Inspected =
   | { selection: number; kind: 'line'; id: number }
   | { selection: number; kind: 'outsider'; id: number }
   | { selection: number; kind: 'station'; x: number; y: number }
-  | { selection: number; kind: 'plant'; x: number; y: number };
+  | { selection: number; kind: 'plant'; x: number; y: number }
+  | { selection: number; kind: 'railway'; x: number; y: number };
 
 function place(building: number | undefined, zone: number | undefined): Place | null {
   return building === undefined ? null : { building, zone: zone as Place['zone'] };
@@ -113,6 +115,17 @@ export function readPlant(s: Sim, x: number, y: number): Plant | null {
   return plant;
 }
 
+/** The railway station at a point; null without one. */
+function railwayAt(s: Sim, x: number, y: number): Railway | null {
+  const v = s.railway_info(x, y);
+  if (!v) return null;
+  const { state, joined, upkeep, next, waiting, today, yesterday, ground } = v;
+  const counts = { next, waiting, today, yesterday, upkeep };
+  const out = { state, joined, ...counts, budget: readBudget(v.budget), ground };
+  v.free();
+  return out;
+}
+
 /** The sim's details of a bus line; null once it has no stops. */
 export function readLine(s: Sim, id: number): BusLine | null {
   const v = s.line_info(id);
@@ -202,6 +215,10 @@ export function readInspected(s: Sim, on: Inspected): { message: FromWorker; gon
     case 'station': {
       const station = readStation(s, on.x, on.y);
       return { message: { type: 'station', selection, station }, gone: !station };
+    }
+    case 'railway': {
+      const railway = railwayAt(s, on.x, on.y);
+      return { message: { type: 'railway', selection, railway }, gone: !railway };
     }
     case 'plant': {
       const plant = readPlant(s, on.x, on.y);

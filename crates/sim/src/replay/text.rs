@@ -212,6 +212,10 @@ fn command_text(cmd: &Command) -> String {
             answer,
         } => format!("answer {area} {phase} {}", name(&ANSWERS, answer)),
         Command::NotNow { request } => format!("not-now {request}"),
+        Command::PlaceRailStation { x, y } => {
+            nums("railstation", &[x, y]);
+            s
+        }
         Command::PlacePark { kind, x, y } => {
             nums("park", &[x, y]);
             s + " " + name(&PARKS, kind)

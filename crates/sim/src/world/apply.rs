@@ -68,6 +68,7 @@ impl World {
             Command::DefineRoad { layout } => self.define_road(layout),
             Command::RefitRoads { from, to } => self.refit_roads(from, to),
             Command::SetRoadClass { x, y, class } => self.set_road_class(x, y, class),
+            Command::PlaceRailStation { x, y } => self.place_rail_station(x, y),
             Command::PlaceCrosswalk { x, y } => self.place_crosswalk((x, y)),
             Command::DeleteRoad { x, y } => {
                 self.bulldoze_stop(x, y)
@@ -76,6 +77,7 @@ impl World {
                     || self.bulldoze_school(x, y)
                     || self.bulldoze_park(x, y)
                     || self.bulldoze_garage(x, y)
+                    || self.bulldoze_rail_station(x, y)
                     || self.bulldoze_power(x, y)
                     || self.bulldoze_water(x, y)
                     || self.demolish(x, y)

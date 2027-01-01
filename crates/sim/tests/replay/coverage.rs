@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 36] = [
+const KINDS: [&str; 37] = [
     "spawn",
     "road",
     "curve",
@@ -52,6 +52,7 @@ const KINDS: [&str; 36] = [
     "not-now",
     "grow",
     "answer",
+    "railstation",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -62,6 +63,7 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::NotNow { .. } => (33, None),
         Command::GrowArea { .. } => (34, None),
         Command::AnswerArea { answer, .. } => (35, option(answer)),
+        Command::PlaceRailStation { .. } => (36, None),
         Command::PlacePark { kind, .. } => (22, option(kind)),
         Command::PlaceGarage { kind, .. } => (26, option(kind)),
         Command::SetParkingPolicy(_) => (27, None),

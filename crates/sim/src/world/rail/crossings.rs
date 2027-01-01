@@ -1,6 +1,6 @@
 //! Level crossings (ADR 0118). Nobody places them: there is one wherever a road goes over the track.
 
-use super::{TRAIN_HALF, World};
+use super::{TRAIN_HALF, Train, World};
 use crate::agents::AgentId;
 use crate::geometry::{Point, dist, lerp};
 use crate::rail::{HALF, Rail};
@@ -9,7 +9,7 @@ use crate::traffic::{SPACING, Track, braking};
 
 /// The barriers come down this long before a train is there. For the first seconds of it only those
 /// stop who can do so in time.
-pub(super) const WARNING_S: f32 = 11.0;
+const WARNING_S: f32 = 11.0;
 const AMBER_S: f32 = 3.0;
 /// From the edge of the railway's ground to the stop line, metres.
 const LINE: f32 = 2.5;
@@ -20,7 +20,7 @@ pub(super) struct Crossing {
     pub road: RoadId,
     /// Metres along the road's lane `2k`, and along the line.
     pub at: f32,
-    on_line: f32,
+    pub on_line: f32,
     /// From the middle of the track to the stop lines along the road, metres.
     line: f32,
     pub closed: bool,
@@ -76,7 +76,7 @@ impl World {
             let x = &self.railway.crossings[c];
             let on_line = x.on_line;
             // Whether a train that has not gone by yet is there by `later`.
-            let comes = |later: &[super::Train]| {
+            let comes = |later: &[Train]| {
                 later.iter().any(|t| {
                     let way = if t.on { 1.0 } else { -1.0 };
                     let reached = way * (t.at - on_line) + TRAIN_HALF + 5.0 > 0.0;

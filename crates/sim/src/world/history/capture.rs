@@ -16,6 +16,7 @@ pub(in crate::world) struct Capture {
     parks: Vec<bool>,
     garages: Vec<bool>,
     schools: Vec<bool>,
+    rail_stations: Vec<bool>,
     /// Each bus line's stops in order.
     bus_lines: Vec<Vec<u32>>,
     /// The zone cells, only for zoning and for pieces, which unzone the ground they stand on.
@@ -45,6 +46,7 @@ impl Capture {
             parks: w.parks.active.clone(),
             garages: w.parking.garage_active.clone(),
             schools: w.schools.active.clone(),
+            rail_stations: w.rail_stations_active(),
             bus_lines: w.transit.lines.clone(),
             zones: None,
             balance: w.treasury.balance,
@@ -126,6 +128,13 @@ impl Capture {
             let at = w.parking.garage_footprint(i);
             Record::Garage {
                 kind: w.parking.garage_kind[i],
+                centre: at.centre,
+                front: at.front,
+            }
+        });
+        pieces(&self.rail_stations, &w.rail_stations_active(), &|i| {
+            let at = w.rail_station_was(i);
+            Record::RailStation {
                 centre: at.centre,
                 front: at.front,
             }

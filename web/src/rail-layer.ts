@@ -7,9 +7,10 @@ import { BRIDGES } from './palette.ts';
 import { OUTSIDE_ROAD } from './protocol-designs.ts';
 import {
   LEVEL_CROSSING_STRIDE,
+  RAIL_STATION_STRIDE,
   type RailFrame,
   type RailLand,
-  type RailStation,
+  type RailStations,
   TRAIN_STRIDE,
 } from './protocol-rail.ts';
 import {
@@ -42,11 +43,11 @@ const Y = new THREE.Vector3(0, 1, 0);
 type Box4 = [number, number, number, number];
 
 /** Roads the railway stands for where scenery must keep off it, `[ax, ay, bx, by, class]` each. */
-export function railGround(line: Float32Array, station: RailStation): Float32Array {
+export function railGround(line: Float32Array, stations: RailStations): Float32Array {
   const out: number[] = [];
   for (let i = 0; i + 3 < line.length; i += 2) out.push(...line.subarray(i, i + 4), OUTSIDE_ROAD);
-  if (station.length) {
-    const [x, y, , fx, fy, lx, ly] = station;
+  for (let i = 0; i < stations.length; i += RAIL_STATION_STRIDE) {
+    const [x, y, , fx, fy, lx, ly] = stations.subarray(i, i + 7);
     const [ux, uy] = [-fy * PLATFORM_HALF, fx * PLATFORM_HALF];
     for (const s of [-4, 4]) {
       const [px, py] = [lx + fx * s, ly + fy * s];
@@ -73,17 +74,17 @@ export class RailLayer {
   private readonly rails = this.flat(6);
   private readonly lines = this.flat(6);
   private readonly bridges: THREE.Mesh;
-  private readonly platforms: THREE.Mesh;
+  private readonly platforms = new THREE.Group();
   private readonly trains = new THREE.Group();
-  private cabs?: THREE.InstancedMesh;
-  private middles?: THREE.InstancedMesh;
+  /** Cabs, then the carriages between them, of the state's trains and then of the town's. */
+  private readonly carriages: (THREE.InstancedMesh | undefined)[] = [];
   private posts?: THREE.InstancedMesh;
   private arms?: THREE.InstancedMesh;
   private lamps?: THREE.InstancedMesh;
   private readonly lamp = new THREE.MeshBasicMaterial();
   private readonly material: THREE.Material;
   private line: Float32Array = new Float32Array();
-  private station: RailStation = new Float32Array();
+  private stationsAt: RailStations = new Float32Array();
   private prev: Float32Array = new Float32Array();
   private curr: Float32Array = new Float32Array();
   private barriers: Float32Array = new Float32Array();
@@ -102,12 +103,8 @@ export class RailLayer {
       new THREE.BufferGeometry(),
       new THREE.MeshLambertMaterial({ vertexColors: true }),
     );
-    this.platforms = new THREE.Mesh(new THREE.BufferGeometry(), material);
-    this.platforms.castShadow = true;
-    for (const mesh of [this.bridges, this.platforms]) {
-      mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-    }
+    this.bridges.receiveShadow = true;
+    this.bridges.frustumCulled = false;
     this.group.add(this.bridges, this.platforms, this.stations, this.trains);
   }
 
@@ -128,7 +125,7 @@ export class RailLayer {
   setLand({ line, bridges }: RailLand) {
     this.line = line;
     this.fresh = true;
-    this.station = new Float32Array();
+    this.stationsAt = new Float32Array();
     this.prev = this.curr = new Float32Array();
     this.tick = -1;
     swap(this.bed, bedGeometry(line));
@@ -140,42 +137,49 @@ export class RailLayer {
 
   /** `bounds` is where the map ends: the line fades past it, as the road from outside does.
    * True if it is another railway than before. */
-  setStation(station: RailStation, bounds: Box4): boolean {
+  setStations(stations: RailStations, bounds: Box4): boolean {
     this.edges.set(...bounds);
-    this.station = station;
-    if (!this.fresh) return false;
+    const places = (s: RailStations) => s.filter((_, i) => i % RAIL_STATION_STRIDE !== 7).join();
+    if (!this.fresh && places(stations) === places(this.stationsAt)) return false;
     this.fresh = false;
-    this.site = railGround(this.line, station);
+    this.stationsAt = stations;
+    this.site = railGround(this.line, stations);
     this.stations.clear();
-    this.platforms.visible = station.length > 0;
-    if (!station.length) return true;
-    const [x, y, half, fx, fy, lx, ly] = station;
+    for (const old of this.platforms.children) (old as THREE.Mesh).geometry.dispose();
+    this.platforms.clear();
     const way = new Way(this.line);
-    const middle = way.nearest(lx, ly);
-    const { u } = way.point(middle);
-    // The shelter goes where the building is not.
-    const left = -u[1] * fx + u[0] * fy > 0;
-    swap(this.platforms, platformGeometry(way, middle, left ? -1 : 1));
-    const building = new THREE.Mesh(stationGeometry(PLATFORM_TOP), this.material);
-    building.castShadow = building.receiveShadow = true;
-    building.scale.set(half / 8, 1, half / 8);
-    building.position.set(x, 0, y);
-    building.rotation.y = Math.atan2(fx, fy);
-    this.stations.add(building);
+    for (let i = 0; i < stations.length; i += RAIL_STATION_STRIDE) {
+      const [x, y, half, fx, fy, lx, ly] = stations.subarray(i, i + 7);
+      const middle = way.nearest(lx, ly);
+      const { u } = way.point(middle);
+      // The shelter goes where the building is not.
+      const left = -u[1] * fx + u[0] * fy > 0;
+      const platform = new THREE.Mesh(platformGeometry(way, middle, left ? -1 : 1), this.material);
+      platform.castShadow = platform.receiveShadow = true;
+      platform.frustumCulled = false;
+      this.platforms.add(platform);
+      const building = new THREE.Mesh(stationGeometry(PLATFORM_TOP), this.material);
+      building.castShadow = building.receiveShadow = true;
+      building.scale.set(half / 8, 1, half / 8);
+      building.position.set(x, 0, y);
+      building.rotation.y = Math.atan2(fx, fy);
+      this.stations.add(building);
+    }
     return true;
   }
 
-  /** Whether a street leads to the station, and its ground, `[x, y]` per corner. */
-  get halt(): { joined: boolean; ground: Float32Array } | null {
-    if (!this.station.length) return null;
-    const [x, y, half, fx, fy, , , joined] = this.station;
-    const corner = (a: number, b: number) => [
-      x + half * (a * fx - b * fy),
-      y + half * (a * fy + b * fx),
-    ];
-    const ground = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)].flat();
-    return { joined: joined === 1, ground: new Float32Array(ground) };
-  }
+  /** How high somebody at a point stands: on a platform or the ground. */
+  readonly floor = (x: number, y: number): number => {
+    const s = this.stationsAt;
+    for (let i = 0; i < s.length; i += RAIL_STATION_STRIDE) {
+      const [fx, fy, lx, ly] = s.subarray(i + 3, i + 7);
+      const [dx, dy] = [x - lx, y - ly];
+      const off = Math.abs(dx * fx + dy * fy);
+      const on = Math.abs(dx * fy - dy * fx) < PLATFORM_HALF && off > 3.8 && off < 8.7;
+      if (on) return PLATFORM_TOP;
+    }
+    return 0;
+  };
 
   /** A frame of the sim at `tick`. */
   receive({ trains, barriers }: RailFrame, tick: number) {
@@ -196,23 +200,17 @@ export class RailLayer {
     const key = (d: Float32Array, i: number) => d[i] * 16 + d[i + 1];
     for (let i = 0; i < this.prev.length; i += TRAIN_STRIDE) was.set(key(this.prev, i), i);
     const count = this.curr.length / TRAIN_STRIDE;
-    const make = (mesh: THREE.InstancedMesh | undefined, cab: boolean) => {
-      const made = ensureInstances(
-        this.trains,
-        mesh,
-        count,
-        () => carriageGeometry(cab),
-        this.material,
-      );
+    const meshes = [0, 1, 2, 3].map((k) => {
+      const shape = () => carriageGeometry(k % 2 === 0, k > 1);
+      const made = ensureInstances(this.trains, this.carriages[k], count, shape, this.material);
       made.castShadow = made.receiveShadow = true;
+      this.carriages[k] = made;
       return made;
-    };
-    this.cabs = make(this.cabs, true);
-    this.middles = make(this.middles, false);
-    const at = [0, 0];
+    });
+    const at = [0, 0, 0, 0];
     const m = new THREE.Matrix4();
     for (let i = 0; i < this.curr.length; i += TRAIN_STRIDE) {
-      const [, carriage, x1, y1, h1, last] = this.curr.subarray(i, i + TRAIN_STRIDE);
+      const [, carriage, x1, y1, h1, last, town] = this.curr.subarray(i, i + TRAIN_STRIDE);
       const p = was.get(key(this.curr, i));
       const [x0, y0, h0] = p === undefined ? [x1, y1, h1] : this.prev.subarray(p + 2, p + 5);
       const turn = Math.atan2(Math.sin(h1 - h0), Math.cos(h1 - h0));
@@ -221,11 +219,12 @@ export class RailLayer {
       if (Math.max(ex0 - x, x - ex1, ey0 - y, y - ey1) > (FADE[0] + FADE[1]) / 2) continue;
       // Scene z is sim y, so a heading turns the other way; the last cab looks back.
       m.makeRotationY(-(h0 + turn * t) + (last ? Math.PI : 0)).setPosition(x, 0.06, y);
-      const end = carriage === 0 || last;
-      (end ? this.cabs : this.middles).setMatrixAt(at[end ? 0 : 1]++, m);
+      const k = (carriage === 0 || last ? 0 : 1) + (town ? 2 : 0);
+      meshes[k].setMatrixAt(at[k]++, m);
     }
-    drawFirst(this.cabs, at[0]);
-    drawFirst(this.middles, at[1]);
+    meshes.forEach((mesh, k) => {
+      drawFirst(mesh, at[k]);
+    });
   }
 
   private drawBarriers(seconds: number) {

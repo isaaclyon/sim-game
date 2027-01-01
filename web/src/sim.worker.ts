@@ -338,6 +338,8 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     case 'previewStop':
     case 'placeStation':
     case 'previewStation':
+    case 'placeRailStation':
+    case 'previewRailStation':
     case 'placeCrosswalk':
     case 'previewCrosswalk':
     case 'placePark':
@@ -464,6 +466,10 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
     }
     case 'inspectStation':
       inspected = { selection: msg.selection, kind: 'station', x: msg.x, y: msg.y };
+      if (sim) sendInspected(sim);
+      break;
+    case 'inspectRailway':
+      inspected = { selection: msg.selection, kind: 'railway', x: msg.x, y: msg.y };
       if (sim) sendInspected(sim);
       break;
     case 'inspectPlant':

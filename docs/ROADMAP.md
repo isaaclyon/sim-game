@@ -727,12 +727,13 @@ hand stays possible.
 ### Railways
 
 Regional trains come before a metro. A station pulls the town towards it while the track divides it. Each step is playable
-by itself; steps 2 to 5 need an **ADR** before code where they change [0118](adrs/0118-trains-cross-the-map.md).
+by itself; steps 3 to 5 need an **ADR** before code where they change [0118](adrs/0118-trains-cross-the-map.md).
 
 1. **The state's line – built** ([ADR 0118](adrs/0118-trains-cross-the-map.md)). Trains cross the map, a country station
-   brings people on foot, and streets cross the track at barriers. Next: the owner plays it.
-2. **The town's first service**, in the town era like buses: more stations on the state's line and trains of its own that
-   pay to run there, with a limit on trains an hour so that level crossings still open.
+   brings people on foot, and streets cross the track at barriers.
+2. **The town's first service – built** ([ADR 0120](adrs/0120-the-town-runs-trains-on-the-states-line.md)). From the town
+   era the town adds stations to the state's line and pays for up to three trains of its own for each of the state's.
+   Residents ride them. Next: the owner plays it.
 3. **Own track**: branches off the state's line, and lines that stand alone.
 4. **Heights**: embankments and bridges over and under the track. Needs roads with heights of their own, which ADR 0100
    rules out today.

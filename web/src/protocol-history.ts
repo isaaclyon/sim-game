@@ -21,6 +21,7 @@ export type StepKind =
   | 'pump'
   | 'tower'
   | 'station'
+  | 'railStation'
   | 'parkingLot'
   | 'parkingGarage'
   | 'primary'

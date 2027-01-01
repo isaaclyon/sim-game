@@ -33,7 +33,7 @@ export const decodeClimate = (c: Uint8Array): Climate =>
 export class LandSender {
   private readonly post: Post;
   private landSent = false;
-  private roads = -1;
+  private roads = '';
 
   constructor(post: Post) {
     this.post = post;
@@ -42,7 +42,7 @@ export class LandSender {
   /** Another city: send everything again. */
   reset() {
     this.landSent = false;
-    this.roads = -1;
+    this.roads = '';
   }
 
   sendIfChanged(s: Sim) {
@@ -81,7 +81,7 @@ export class LandSender {
         [river.buffer, rocky.buffer, heights.buffer, beyond.heights.buffer, streams.buffer],
       );
     }
-    const version = s.roads_version();
+    const version = `${s.roads_version()} ${s.rail_version()}`;
     if (version === this.roads) return;
     this.roads = version;
     const tails = tailSegments(s.outside_tails());
@@ -90,8 +90,8 @@ export class LandSender {
     const mouths = joined(s.road_mouths(), new Float32Array(2 * n));
     const [bays, bridges] = [joined(s.road_bays(), new Float32Array(3 * n)), s.bridges()];
     const bounds = [...s.bounds()] as Bounds;
-    const station = s.rail_station();
-    this.post({ type: 'roads', segments, mouths, bays, bridges, bounds, station }, [
+    const stations = s.rail_stations();
+    this.post({ type: 'roads', segments, mouths, bays, bridges, bounds, stations }, [
       segments.buffer,
       mouths.buffer,
       bays.buffer,

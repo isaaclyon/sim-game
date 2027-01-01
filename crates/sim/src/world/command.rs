@@ -237,6 +237,11 @@ pub enum Command {
     NotNow {
         request: u32,
     },
+    /// Adds a station to the railway across the map (ADR 0120). Town era.
+    PlaceRailStation {
+        x: f32,
+        y: f32,
+    },
     PlaceCrosswalk {
         x: f32,
         y: f32,

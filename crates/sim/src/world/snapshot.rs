@@ -177,6 +177,7 @@ impl World {
             || self.write_school_bulldoze(x, y, out)
             || self.write_park_bulldoze(x, y, out)
             || self.write_garage_bulldoze(x, y, out)
+            || self.write_rail_station_bulldoze(x, y, out)
             || self.write_power_bulldoze(x, y, out)
             || self.write_water_bulldoze(x, y, out)
         {

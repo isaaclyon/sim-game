@@ -3,7 +3,7 @@
 // needing it, or the player says so.
 import { type Stats, Zone } from '../protocol';
 import { OUTSIDE_ROAD } from '../protocol-designs.ts';
-import type { RailStation } from '../protocol-rail.ts';
+import type { RailStations } from '../protocol-rail.ts';
 import { h } from './dom';
 import { fmt } from './figures';
 import { put } from './signs';
@@ -44,7 +44,7 @@ const STEPS: Step[] = [
 /** With a railway station on the map (ADR 0118). */
 const BY_RAIL =
   'Pick Street and start it on the highway, like the one marked, or at the railway station. People move in from both.';
-const NO_STATION: RailStation = new Float32Array();
+const NO_STATION: RailStations = new Float32Array();
 
 /** Whether a street meets the road from outside (ADR 0104); in a city without one, any road will do. */
 function joinsHighway(segments: Float32Array): boolean {
@@ -112,10 +112,10 @@ export class Guide {
     this.known = false;
   }
 
-  /** `segments` and `station` as in the `roads` message. */
-  setRoads(segments: Float32Array, station: RailStation = NO_STATION) {
-    this.done[0] = station[7] === 1 || joinsHighway(segments);
-    put(this.items[0].how, station.length ? BY_RAIL : STEPS[0].how);
+  /** `segments` and `stations` as in the `roads` message. */
+  setRoads(segments: Float32Array, stations: RailStations = NO_STATION) {
+    this.done[0] = stations[7] === 1 || joinsHighway(segments);
+    put(this.items[0].how, stations.length ? BY_RAIL : STEPS[0].how);
     this.known = true;
   }
 

@@ -95,11 +95,15 @@ report a small bug than wait for a polished one.
   once from the seed and saved, so changing `past/` refuses no town but changes hashes of command logs with `outside`. `roadPreview` and `gridPreview` carry
   `saved`, the dollars it takes off `cost`. `BuildGrid` has `bend` (`bend` at the end of a `roadgrid` line), set with the guide-line snap. Crops and ruts give way to roads and zones on the page only.
 - Railway (ADR 0118): `land` carries `rail`: `line`, `[x, y]` along the middle of both tracks from past one edge to past the other, and `bridges`,
-  `[ax, ay, bx, by]` each; `mapPreview` carries the line as `rail`, empty if `rough`. `roads` carries `station`, `[x, y, half, front_x, front_y, line_x, line_y, joined]`,
-  empty without one, joined = 1 once a street leads to its door. Frames carry `rail`: `trains`, `[train, carriage, x, y, heading, last]` per carriage
+  `[ax, ay, bx, by]` each; `mapPreview` carries the line as `rail`, empty if `rough`. `roads` carries `stations`, `[x, y, half, front_x, front_y, line_x, line_y, joined, town]` per station (`RAIL_STATION_STRIDE`),
+  joined = 1 once a street leads to its door, town = 1 if the town built it. Frames carry `rail`: `trains`, `[train, carriage, x, y, heading, last, town]` per carriage
   (`TRAIN_STRIDE`), and `barriers`, `[x, y, heading, line, half_width, closed]` per level crossing (`LEVEL_CROSSING_STRIDE`). Road refusal 6 = the railway.
   Only maps with the outside road have one. The line is saved as it lies; trains, crossings and the station's door are derived, never saved, but for the tick from which trains come less often. Walkers
   from the station have no citizen, so a walking agent may have none.
+- The town's trains (ADR 0120): `placeRailStation`/`previewRailStation` take a point near the line (`railstation x y` in command logs; town era); `railStationPreview` answers
+  with the closed `outline` and `reason` (0 fits, 1 no railway near, 2 too near another or the map's edge, 3 a road, 4 the land, 5 another piece, 6 money). Clearance code -8 = a railway station.
+  `inspectRailway` answers `railway`; `setUnits` at any station sets the town's trains, 0 to 3 for each of the state's. `citizen.busLine` is `BY_TRAIN` for a trip by train.
+  Stations are numbered for good, 0 the state's. Trains follow from the clock and from the ticks in the saved `Service`: never move one by an edit.
 - Agriculture (ADR 0114): new maps use `agriculture` (0–100, ninth custom setting), `outside farms N` in command logs. `fields` has `[state, fertility, protected, barn, home, crop, stage, seconds left, x0, y0, …, x3, y3]` per field. State 0 developed, 1 preparing, 2 ready, 3 working; `stage` follows the calendar (0 ploughed to 4 harvested, ADR 0115); building ids −1 if none. Roof 4 of a workshop is a barn. Zone tool 20 is agriculture (never painted); picks 0 work, 1 prepare, 2 protect, 3 retire (`farm <pick> x y …` in logs). Save 44 appends agriculture. Version 43 opens with its old fields but no working farms.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
@@ -476,7 +480,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v48.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v50.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

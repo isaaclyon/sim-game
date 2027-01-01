@@ -7,6 +7,7 @@ import { TransitSender } from './transit-worker';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type CivicCommand =
+  | Extract<ToWorker, { type: 'placeRailStation' | 'previewRailStation' }>
   | Extract<ToWorker, { type: 'placeStation' | 'previewStation' | 'setFires' }>
   | Extract<ToWorker, { type: 'setUnits' }>
   | Extract<TransitCommand, { type: 'placeStop' | 'previewStop' }>
@@ -76,6 +77,16 @@ export class CivicSender {
   command(s: Sim | undefined, msg: CivicCommand, ready: boolean): boolean {
     if (msg.type === 'placeStop' || msg.type === 'previewStop')
       return this.transit.command(s, msg, ready);
+    if (msg.type === 'placeRailStation') return ready && !!s?.place_rail_station(msg.x, msg.y);
+    if (msg.type === 'previewRailStation') {
+      const data = s?.rail_station_preview(msg.x, msg.y) ?? new Float32Array();
+      const { revision } = msg;
+      const outline = data.slice(1);
+      this.post({ type: 'railStationPreview', reason: data[0] ?? 1, outline, revision }, [
+        outline.buffer,
+      ]);
+      return false;
+    }
     if (msg.type === 'placeCrosswalk') return ready && !!s?.place_crosswalk(msg.x, msg.y);
     if (msg.type === 'previewCrosswalk') {
       const data = s?.crosswalk_preview(msg.x, msg.y) ?? new Float32Array();

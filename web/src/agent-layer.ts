@@ -91,6 +91,8 @@ export class AgentLayer {
   /** Lit by itself, day and night. */
   private readonly brakeMaterial = new THREE.MeshBasicMaterial({ color: 0xff2414 });
   private readonly matrix = new THREE.Matrix4();
+  /** How high the platform is that somebody at a point stands on, metres. */
+  floor: (x: number, y: number) => number = () => 0;
   private readonly limb = new THREE.Matrix4();
   private readonly quat = new THREE.Quaternion();
   private readonly pos = new THREE.Vector3();
@@ -264,7 +266,7 @@ export class AgentLayer {
       const y = motion.y[e];
       const h = motion.heading[e];
       const grown = motion.size[e];
-      this.pos.set(x, 0, y);
+      this.pos.set(x, onFoot(kind) ? this.floor(x, y) : 0, y);
       // Local +z holds sim +y, so negate here; the scene reflects all positions and headings.
       this.quat.setFromAxisAngle(this.up, -h);
       this.matrix.compose(this.pos, this.quat, this.scale.setScalar(grown));
@@ -276,7 +278,7 @@ export class AgentLayer {
             const bike = this.bikes as THREE.InstancedMesh;
             bike.setMatrixAt(bk, this.matrix);
             bike.setColorAt(bk++, i === selected ? SELECTED_COLOR : bikeOf(i));
-            this.pos.y = RIDING.lift * grown;
+            this.pos.y += RIDING.lift * grown;
           }
           const along = x * Math.cos(h) + y * Math.sin(h);
           this.drawWalker(w++, i, along, ratio, i === selected, small, rides);

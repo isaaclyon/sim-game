@@ -1,0 +1,19 @@
+# The town's own service on the railway (ADR 0120): a second station with streets of its own, trains of
+# the town's, then the station taken away and put back.
+sim-game command log 1
+seed 1
+map 60 60 outside
+0 unlock
+0 roadgrid 275.036 5193.334 0.6951062 0.7188975 80 4 3 street
+0 zone block commercial-low 274.08 5249.89 329.69 5307.41 385.3 5364.92 440.91 5422.43
+0 zone block residential-low 216.57 5305.5 272.18 5363.01 327.79 5420.53 383.4 5478.04
+0 zone block residential-low 159.06 5361.11 214.67 5418.62 270.28 5476.13 325.89 5533.65
+0 railstation 740.26965 6600.7227
+0 roadgrid 705.411 6443.023 0.08081637 0.99673694 80 4 2 street
+0 zone block residential-low 668.77 6486.12 675.24 6565.86 681.7 6645.6 688.17 6725.34
+0 zone block commercial-low 589.04 6492.59 595.5 6572.33 601.97 6652.07 608.43 6731.81
+100 budget 740.26965 6600.7227 2
+7000 delete 740.26965 6600.7227
+7100 undo
+end 12000
+expect hash c54af19f4f9b7b32 population 39 buildings 39 trips 10

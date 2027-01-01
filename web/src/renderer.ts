@@ -204,13 +204,14 @@ export class Renderer {
     this.firstStreet = land.firstStreet;
     this.power.river = this.scenery.receive(land);
     this.rail.setLand(land.rail);
+    this.agents.floor = this.rail.floor;
     this.buildings.region = this.buildings.sites.region = this.scenery.region;
   }
 
   /** What the `roads` message says of bridges and the railway; give it before `setRoads`. */
-  setTracks({ bridges, station, bounds }: Extract<FromWorker, { type: 'roads' }>) {
+  setTracks({ bridges, stations, bounds }: Extract<FromWorker, { type: 'roads' }>) {
     this.bridges.set(bridges);
-    if (!this.rail.setStation(station, bounds)) return;
+    if (!this.rail.setStations(stations, bounds)) return;
     this.streetlights.rail = this.rail.site;
     this.clearance.setRail(this.rail.site);
   }

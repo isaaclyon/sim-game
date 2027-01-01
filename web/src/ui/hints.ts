@@ -99,6 +99,7 @@ export function blocked(quote: { clearance?: number } | null) {
     'public space',
     '', // SHORT, above.
     'parking lot or garage',
+    'railway station',
   ][-(quote?.clearance ?? 0)];
   return piece ? `A ${piece} is in the way` : '';
 }
@@ -252,6 +253,8 @@ export function itemPrice(prices: Prices, tool: Tool): Price | null {
       return prices.schools[tool.school];
     case 'stop':
       return prices.stop;
+    case 'railStation':
+      return prices.railStation;
     case 'line':
       return prices.line;
     default:

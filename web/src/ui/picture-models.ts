@@ -14,6 +14,7 @@ import { GROUND, ROADS, SIDEWALK, ZONE_OVERLAY } from '../palette.ts';
 import { createPark } from '../park-layer.ts';
 import { Era, PlantKind, RoadClass, type WaterKind, Zone } from '../protocol.ts';
 import { QuarterKind } from '../protocol-quarter.ts';
+import { stationGeometry } from '../rail-models.ts';
 import { buildRoadGeometry } from '../road-geometry.ts';
 import { buildRoadMarkings } from '../road-markings.ts';
 import { createSchool } from '../school-building.ts';
@@ -255,6 +256,8 @@ export function pictureModel(p: Picture): THREE.Object3D {
       return lineModel();
     case 'water':
       return waterModel(p.water);
+    case 'railStation':
+      return new THREE.Group().add(new THREE.Mesh(stationGeometry(0.95), lambert)).rotateY(Math.PI);
     case 'station': {
       const station = new THREE.Group().add(createFireStation(12));
       station.rotation.y = Math.PI;

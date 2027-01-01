@@ -22,6 +22,7 @@ pub(super) enum Piece {
     School(u32),
     Stop(u32),
     Crosswalk(Point),
+    RailStation(usize),
 }
 
 pub(super) fn footprint(record: Record) -> Option<Footprint> {
@@ -47,6 +48,7 @@ pub(super) fn footprint(record: Record) -> Option<Footprint> {
             front,
         } => (centre, front, kind.half()),
         Record::Station { centre, front } => (centre, front, STATION_HALF),
+        Record::RailStation { centre, front } => (centre, front, crate::rail::BUILDING),
         Record::School {
             kind,
             centre,
@@ -122,6 +124,9 @@ impl World {
                     .active_stations()
                     .find(|&s| same(self.fire.footprint(s).centre, centre))
                     .map(Piece::Station),
+                Record::RailStation { centre, .. } => {
+                    self.rail_station_like(centre).map(Piece::RailStation)
+                }
                 Record::School { kind, centre, .. } => {
                     let s = &self.schools;
                     s.active_schools()
@@ -167,6 +172,10 @@ impl World {
             | Record::Stop { line, on, .. } => {
                 with_roads || self.stop_stands(net, line, on, &stops)
             }
+            Record::RailStation { .. } => {
+                let at = footprint(record).expect("a piece has a footprint");
+                self.rail_station_again(at).is_some()
+            }
             Record::Plant { .. }
             | Record::Water { .. }
             | Record::Park { .. }
@@ -189,6 +198,7 @@ impl World {
             }
             Piece::Station(s) => self.remove_station(s),
             Piece::School(s) => self.remove_school(s),
+            Piece::RailStation(s) => self.remove_rail_station(s),
             Piece::Crosswalk(p) => {
                 if let Some(i) = self.crosswalks.index(p) {
                     self.remove_crosswalk(i)
@@ -265,6 +275,12 @@ impl World {
                     let s = self.fire.station_active.len() as u32 - 1;
                     self.set_trucks(s, units);
                     self.refresh_upkeep();
+                }
+            }
+            Record::RailStation { .. } => {
+                let at = at.expect("a station has a footprint");
+                if let Some(s) = self.rail_station_again(at) {
+                    self.add_rail_station(s);
                 }
             }
             Record::Park { kind, .. } => self.add_park(kind, at.expect("park footprint")),

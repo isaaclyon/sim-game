@@ -9,6 +9,8 @@ const brick = color(0xb5694c);
 const stone = color(0xd9cfba);
 const slate = color(0x59504f);
 const green = color(0x3f6b57);
+/** The town's own trains. */
+const maroon = color(0xa8483c);
 const cream = color(0xf1e8d2);
 const glass = color(PRESENT_DAY.glass);
 const paving = color(0xcfc8b8);
@@ -93,8 +95,9 @@ export function stationGeometry(floor: number): THREE.BufferGeometry {
 }
 
 /** A carriage 19.2 metres long that runs towards +x; `cab` slopes its front and gives it lights. */
-export function carriageGeometry(cab: boolean): THREE.BufferGeometry {
+export function carriageGeometry(cab: boolean, town = false): THREE.BufferGeometry {
   const mb = new MeshBuilder();
+  const livery = town ? maroon : green;
   const [half, w] = [9.6, 1.45];
   const nose = cab ? 1.5 : 0;
   const side = (y0: number, y1: number, c: THREE.Color, slope = true): void => {
@@ -114,9 +117,9 @@ export function carriageGeometry(cab: boolean): THREE.BufferGeometry {
   };
   side(0.95, 1.95, cream);
   side(1.95, 2.95, cream);
-  side(2.95, 3.55, green);
+  side(2.95, 3.55, livery);
   mb.box([-nose / 2, 0], 3.55, 2 * half - nose - 0.8, 0.18, 2.2, 0, slate);
-  mb.box([0, 0], 0.95, 2 * half - 0.4, 0.32, 2 * w + 0.04, 0, green);
+  mb.box([0, 0], 0.95, 2 * half - 0.4, 0.32, 2 * w + 0.04, 0, livery);
   for (const x of [-6.6, 6.6]) {
     mb.box([x, 0], 0.45, 3.4, 0.5, 2, 0, dark);
     for (const a of [-1.1, 1.1])

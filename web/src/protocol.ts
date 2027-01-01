@@ -19,7 +19,7 @@ import type { OrganicCommand, OrganicMessage } from './protocol-organic.ts';
 import type { OverlayMessage } from './protocol-overlays.ts';
 import type { ParkingCommand, ParkingMessage } from './protocol-parking.ts';
 import type { QuarterCommand, QuarterMessage } from './protocol-quarter.ts';
-import type { RailStation } from './protocol-rail.ts';
+import type { RailCommand, RailMessage, RailStations } from './protocol-rail.ts';
 import type {
   EducationStats,
   FireStats,
@@ -61,6 +61,7 @@ export type ToWorker =
   | DesignCommand
   | HistoryCommand
   | LandCommand
+  | RailCommand
   | OrganicCommand
   | QuarterCommand
   | GrowthCommand
@@ -320,6 +321,7 @@ export interface Stats extends Calendar {
 export type FromWorker =
   | { type: 'editSound'; cue: 'tap' | 'build' | 'remove' | 'brush' | 'asphalt' | 'power' }
   | CityStatus
+  | RailMessage
   /** The current city's opaque save bytes, or null with a readable error. */
   | { type: 'cityFile'; bytes: Uint8Array | null; error: string | null }
   /** Command log text (ADR 0034), or null for a city that was loaded, not started fresh. */
@@ -341,7 +343,7 @@ export type FromWorker =
       bays: Float32Array;
       bridges: Float32Array;
       bounds: [number, number, number, number];
-      station: RailStation;
+      stations: RailStations;
     }
   /**
    * `stops` is `[x, y, join]` per stop of the previewed road, in order; join is 0 = new end,

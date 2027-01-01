@@ -52,8 +52,8 @@ impl World {
         self.transit.fare.dollars() as f32 * dollar_s
     }
 
-    /// `riders` got on a bus: they pay at once.
-    pub(super) fn collect_fares(&mut self, riders: usize) {
+    /// `riders` got on a bus or train: they pay at once.
+    pub(in crate::world) fn collect_fares(&mut self, riders: usize) {
         self.treasury.balance += riders as i64 * self.transit.fare.dollars();
     }
 
@@ -70,7 +70,8 @@ impl World {
         (0..self.transit.lines.len())
             .filter(|&l| !self.transit.lines[l].is_empty())
             .map(|l| self.line_fares(l as LineId))
-            .sum()
+            .sum::<i64>()
+            + self.rail_fares()
     }
 
     /// People who got on a bus yesterday.

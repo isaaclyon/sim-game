@@ -12,7 +12,7 @@ import {
 } from './protocol';
 
 /** The sim's price list (`Sim.prices`): `[cost, upkeep]` for pump, tower, fire station,
- * primary school, high school, a bus stop with its line's first buses, then every plant by
+ * primary school, high school, a bus stop with its line's first buses, a railway station, then every plant by
  * kind, whose `Sim.plant_facts` follow the same order. */
 export function readPrices(s: Sim): Prices {
   const d = Sim.prices();
@@ -37,9 +37,10 @@ export function readPrices(s: Sim): Prices {
     station: at(2),
     schools: [at(3), at(4)].map((price, i) => ({ ...price, seats: seats[i] })),
     stop: at(5),
+    railStation: at(6),
     plants: Object.values(PlantKind).map((kind) => {
       const [most, night, least, capacity, air, noise, fuel] = facts.subarray(7 * kind);
-      return { ...at(6 + kind), most, night, least, capacity, air, noise, fuel, nightHours };
+      return { ...at(7 + kind), most, night, least, capacity, air, noise, fuel, nightHours };
     }),
   };
 }

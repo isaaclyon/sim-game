@@ -142,7 +142,7 @@ impl Land {
         self.in_river(p)
             || self.on_cliff(p)
             || self.rail.gap(p).is_some_and(|gap| gap < 0.0)
-            || self.rail.building().is_some_and(|b| b.contains(p, 0.0))
+            || self.rail.buildings().any(|b| b.contains(p, 0.0))
     }
 
     /// Whether a footprint ring touches water, an unbuildable cliff or the railway.

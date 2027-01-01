@@ -4,6 +4,7 @@ import type {
   Building,
   BusLine,
   Citizen,
+  FromWorker,
   Outsider,
   Plant,
   Prices,
@@ -46,7 +47,7 @@ type Subject =
   | { kind: 'station'; x: number; y: number }
   /** A plant or battery, by a point on its footprint. */
   | { kind: 'plant'; x: number; y: number }
-  /** The railway station. */
+  /** A railway station. */
   | { kind: 'railway' }
   /** A bus line, and the bus it was picked by, if any. */
   | { kind: 'line'; agent: number | null };
@@ -216,17 +217,24 @@ export class Inspector {
     this.draw(stationCard(station));
   }
 
-  /** The railway station, with its ground and whether a street leads to it (ADR 0118). */
-  selectRailway(
-    halt: { joined: boolean; ground: Float32Array } | null,
-    at: { x: number; y: number },
-  ) {
-    if (!halt) return;
+  /** Selects the railway station at a ground point (ADR 0118). */
+  selectRailway(x: number, y: number, at?: { x: number; y: number }) {
     this.start({ kind: 'railway' }, at);
     this.homeButton.hidden = this.followButton.hidden = true;
-    this.send({ type: 'inspect', agent: null, selection: this.selection });
-    this.view.highlight(halt.ground);
-    this.draw(railwayCard(halt.joined));
+    this.send({ type: 'inspectRailway', x, y, selection: this.selection });
+  }
+
+  /** A `railway` reply from the worker; null once the station is gone. */
+  receiveRailway(msg: FromWorker): msg is Extract<FromWorker, { type: 'railway' }> {
+    if (msg.type !== 'railway') return false;
+    const { selection, railway } = msg;
+    if (selection !== this.selection || this.subject?.kind !== 'railway') return true;
+    if (railway) {
+      this.view.highlight(railway.ground);
+      this.middle = middle(railway.ground);
+      this.draw(railwayCard(railway));
+    } else this.select(null);
+    return true;
   }
 
   /** Selects the plant or battery whose footprint holds a ground point. */

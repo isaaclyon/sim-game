@@ -214,7 +214,12 @@ export class Toolbox {
     else if (tool?.kind === 'line') this.power.set('line');
     else if (tool?.kind === 'water') this.power.set(WATER_TOOLS[tool.water]);
     else if (tool?.kind === 'station') this.fire.set(true);
-    else if (tool?.kind === 'school' || tool?.kind === 'park' || tool?.kind === 'crosswalk')
+    else if (
+      tool?.kind === 'school' ||
+      tool?.kind === 'park' ||
+      tool?.kind === 'crosswalk' ||
+      tool?.kind === 'railStation'
+    )
       this.schools.set(tool);
     else if (tool?.kind === 'stop') this.stops.set(true);
     else if (tool?.kind === 'garage') this.parking.set(tool.garage);

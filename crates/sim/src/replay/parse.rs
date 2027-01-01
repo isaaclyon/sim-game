@@ -264,6 +264,10 @@ impl<'a> Line<'a> {
                 let kind = self.named(&PARKS, "park kind")?;
                 Command::PlacePark { kind, x, y }
             }
+            "railstation" => {
+                let [x, y] = self.coords()?;
+                Command::PlaceRailStation { x, y }
+            }
             "garage" => {
                 let [x, y] = self.coords()?;
                 let kind = self.named(&GARAGES, "garage kind")?;

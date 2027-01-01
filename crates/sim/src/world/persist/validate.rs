@@ -56,7 +56,7 @@ impl World {
         self.schools
             .check(self.buildings.active.len(), self.citizens.child.len())?;
         self.transit
-            .check(&self.agents, self.citizens.active.len())?;
+            .check(&self.agents, self.citizens.active.len(), self.rail_riders())?;
         self.pollution.check(&self.zones, self.roads.road_slots())?;
         self.happiness
             .check(self.households.active.len(), self.pollution.len())?;

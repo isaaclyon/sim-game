@@ -22,8 +22,13 @@ const WORTH_WAITING_S: f32 = 40.0;
 const ASK_AGAIN_S: f32 = 1.0;
 
 impl World {
-    pub(super) fn find_station_door(&self) -> Option<(Door, Point)> {
-        let b = self.land.rail.building()?;
+    pub(super) fn find_station_doors(&self) -> Vec<Option<(Door, Point)>> {
+        let stations = 0..self.every_station().count();
+        stations.map(|s| self.find_station_door(s)).collect()
+    }
+
+    fn find_station_door(&self, station: usize) -> Option<(Door, Point)> {
+        let b = self.station_ground(station)?;
         let door = (
             b.centre.0 + b.front.0 * b.half,
             b.centre.1 + b.front.1 * b.half,
@@ -33,55 +38,74 @@ impl World {
         Some((self.road_door(f.road, at), door))
     }
 
-    /// Metres from `p` to the door of the station, once a street leads there.
+    /// Where people from `station` come onto a street, and its own door.
+    pub(in crate::world) fn station_door(&self, station: usize) -> Option<(Door, Point)> {
+        self.railway.doors.get(station).copied().flatten()
+    }
+
+    /// Metres from `p` to the door of the nearest station a street leads to.
     pub(in crate::world) fn to_station(&self, p: Point) -> Option<f32> {
-        self.railway.door.map(|(_, door)| dist(door, p))
+        (self.railway.doors.iter().flatten())
+            .map(|&(_, door)| dist(door, p))
+            .min_by(f32::total_cmp)
     }
 
-    /// Whether people walk between the station and building `b`, with the connections as they were
+    /// The nearest station that people walk to from building `b`, with the connections as they were
     /// last worked out.
-    pub(in crate::world) fn near_station(&self, b: BuildingId) -> bool {
-        let Some(((node, ..), _)) = self.railway.door else {
-            return false;
-        };
+    pub(super) fn station_of(&self, b: BuildingId) -> Option<usize> {
+        let front = self.building_front(b);
+        let near = (self.railway.doors.iter().enumerate())
+            .filter_map(|(s, door)| door.map(|(door, p)| (s, door.0, dist(p, front))))
+            .filter(|&(.., m)| m <= WALK_M);
+        let mut near: Vec<_> = near.collect();
+        if near.is_empty() {
+            return None;
+        }
+        near.sort_by(|a, b| a.2.total_cmp(&b.2));
         let on_foot = &self.residents.walk_component;
-        self.to_station(self.building_front(b))
-            .is_some_and(|m| m <= WALK_M)
-            && self.building_node(b).is_some_and(|n| {
-                let there = on_foot.get(n as usize);
-                there.is_some() && there == on_foot.get(node as usize)
-            })
+        let there = on_foot.get(self.building_node(b)? as usize)?;
+        (near.iter())
+            .find(|(_, node, _)| on_foot.get(*node as usize) == Some(there))
+            .map(|n| n.0)
     }
 
-    /// Whether somebody can step off a train at this moment.
-    fn can_step_off(&self) -> bool {
+    pub(in crate::world) fn near_station(&self, b: BuildingId) -> bool {
+        self.station_of(b).is_some()
+    }
+
+    fn train_stands(&self, station: usize) -> bool {
+        self.standing(station).next().is_some()
+    }
+
+    /// Whether somebody can step off a train at `station` at this moment.
+    fn can_step_off(&self, station: usize) -> bool {
         let pause = self.secs_to_ticks(STEP_OFF_S);
-        self.train_stands()
-            && self.totals.tick.is_multiple_of(pause)
+        self.totals.tick.is_multiple_of(pause)
             && self.railway.stepped_off != Some(self.totals.tick)
+            && self.train_stands(station)
     }
 
     /// When to try again to step off.
-    fn next_chance(&self) -> u64 {
-        if !self.train_stands() {
-            return self.next_train();
+    fn next_chance(&self, station: usize) -> u64 {
+        if !self.train_stands(station) {
+            return self.next_train(station);
         }
         let pause = self.secs_to_ticks(STEP_OFF_S);
         (self.totals.tick / pause + 1) * pause
     }
 
-    /// As `send_for_household`, for a home near the station. None if its people come by car.
+    /// As `send_for_household`, for a home near a station. None if its people come by car.
     pub(in crate::world) fn send_by_train(&mut self, home: HomeId) -> Option<f32> {
         let b = self.homes.building[home as usize];
         self.refresh_resident_connectivity();
-        if !self.near_station(b) {
-            return None;
-        }
-        if self.can_step_off() && self.step_off(Errand::MovingIn(home), b) {
+        let station = self.station_of(b)?;
+        if self.can_step_off(station) && self.step_off(Errand::MovingIn(home), station, b) {
             return Some(0.0);
         }
         let soon = self.totals.tick + self.secs_to_ticks(WORTH_WAITING_S);
-        if !self.train_stands() && self.next_train() > soon && self.way_in_from_outside(b).is_some()
+        if self.way_in_from_outside(b).is_some()
+            && !self.train_stands(station)
+            && self.next_train(station) > soon
         {
             return None;
         }
@@ -94,14 +118,15 @@ impl World {
         seat: SeatId,
         job: BuildingId,
     ) -> Result<(), u64> {
-        if self.can_step_off() && self.step_off(Errand::ToWork(seat), job) {
+        let station = self.station_of(job).unwrap_or(0);
+        if self.can_step_off(station) && self.step_off(Errand::ToWork(seat), station, job) {
             return Ok(());
         }
-        Err(self.next_chance())
+        Err(self.next_chance(station))
     }
 
-    fn step_off(&mut self, errand: Errand, b: BuildingId) -> bool {
-        let (Some((from, p)), Some(to)) = (self.railway.door, self.door(b)) else {
+    fn step_off(&mut self, errand: Errand, station: usize, b: BuildingId) -> bool {
+        let (Some((from, p)), Some(to)) = (self.station_door(station), self.door(b)) else {
             return false;
         };
         let off = self.send_walker(errand, (from, p), (to, self.building_centre(b)));
@@ -111,17 +136,14 @@ impl World {
         off
     }
 
-    /// Has the holder of `seat` walk back to the station.
+    /// Has the holder of `seat` walk back to a station.
     pub(in crate::world) fn walk_to_train(&mut self, seat: SeatId, job: BuildingId) -> bool {
-        let (Some((to, p)), Some(from)) = (self.railway.door, self.door(job)) else {
+        let station = self.station_of(job).and_then(|s| self.station_door(s));
+        let (Some((to, p)), Some(from)) = (station, self.door(job)) else {
             return false;
         };
-        self.near_station(job)
-            && self.send_walker(
-                Errand::FromWork(seat),
-                (from, self.building_centre(job)),
-                (to, p),
-            )
+        let from = (from, self.building_centre(job));
+        self.send_walker(Errand::FromWork(seat), from, (to, p))
     }
 
     /// Sends somebody on foot from one door to another; the points tell which side of the road each

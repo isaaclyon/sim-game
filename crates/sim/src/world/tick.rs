@@ -19,6 +19,7 @@ impl World {
         self.plan_paths();
         self.look_for_a_way_in();
         self.tick_transit();
+        self.tick_rail_rides();
         self.tick_doors();
         self.enter_lanes();
         self.tick_crosswalks();

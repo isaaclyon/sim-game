@@ -15,6 +15,9 @@ use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId, Education};
 use crate::zone::Zone;
 
+/// Stands for a line of buses for whoever goes by train.
+pub const BY_TRAIN: u32 = u32::MAX;
+
 /// A building as the inspector names it: its ID and original use.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Place {
@@ -63,7 +66,7 @@ pub struct CitizenInfo {
     pub school: Option<Place>,
     /// A child in a household adult's car, on the way to `destination` (a lift).
     pub riding: bool,
-    /// Their trip by bus and its line (ADR 0069), until they get off.
+    /// Their trip by bus and its line (ADR 0069), until they get off. `BY_TRAIN` for a line is the railway (ADR 0120).
     pub bus: Option<(BusLeg, u32)>,
     /// Which way they reckoned to be quicker than by going as they do (ADR 0072); `None` for most
     /// trips, once off the bus, and on trips under way when the city was loaded.
@@ -216,7 +219,10 @@ impl World {
             education: self.citizens.education[i],
             school: self.school_building(c).filter(|_| resident).and_then(place),
             riding,
-            bus: self.bus_trip(c).filter(|_| resident),
+            bus: (self
+                .bus_trip(c)
+                .or_else(|| Some((self.train_trip(c)?, BY_TRAIN))))
+            .filter(|_| resident),
             priced_out: resident && self.priced_out(c),
             quicker_than: self
                 .quicker_than(c)

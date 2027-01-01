@@ -5,7 +5,7 @@ import type { Tool } from './ui/catalog';
 import type { HintLine } from './ui/hint-line';
 import { shortText } from './ui/hints';
 
-type Site = Extract<Tool, { kind: 'park' | 'school' | 'crosswalk' }>;
+type Site = Extract<Tool, { kind: 'park' | 'school' | 'crosswalk' | 'railStation' }>;
 export const REASONS = [
   '',
   'Move closer to a road.',
@@ -26,6 +26,15 @@ const CROSSWALK = [
   'Too near a bus stop.',
   'Not enough money.',
   'Past the edge of the map.',
+];
+const RAIL_STATION = [
+  '',
+  'Move closer to the railway.',
+  'Too near another station or the edge of the map.',
+  'A road is in the way.',
+  'The land is too rough or wet here.',
+  'Something else the town built is in the way.',
+  'Not enough money.',
 ];
 const NAMES = ['Primary school', 'High school'];
 
@@ -76,7 +85,9 @@ export class SchoolTools {
   release(button: number, still: boolean, p: Spot | null) {
     if (button === 2) this.stop();
     else if (button === 0 && still && p && this.tool !== null) {
-      if (this.tool.kind === 'crosswalk') this.send({ type: 'placeCrosswalk', x: p.x, y: p.z });
+      if (this.tool.kind === 'railStation') this.send({ type: 'placeRailStation', x: p.x, y: p.z });
+      else if (this.tool.kind === 'crosswalk')
+        this.send({ type: 'placeCrosswalk', x: p.x, y: p.z });
       else if (this.tool.kind === 'park')
         this.send({ type: 'placePark', kind: this.tool.park, x: p.x, y: p.z });
       else this.send({ type: 'placeSchool', kind: this.tool.school, x: p.x, y: p.z });
@@ -94,14 +105,23 @@ export class SchoolTools {
   }
 
   /** Handles school messages and park previews; true means `msg` was one of them. */
-  receive(
-    msg: FromWorker,
-  ): msg is Extract<
+  receive(msg: FromWorker): msg is Extract<
     FromWorker,
-    { type: 'schools' | 'schoolPreview' | 'parkPreview' | 'crosswalkPreview' }
+    {
+      type: 'schools' | 'schoolPreview' | 'parkPreview' | 'crosswalkPreview' | 'railStationPreview';
+    }
   > {
     if (msg.type === 'schools') {
       this.draw.setSchools(msg.schools);
+      return true;
+    }
+    if (msg.type === 'railStationPreview') {
+      this.inFlight = false;
+      if (msg.revision === this.revision && this.at && this.tool?.kind === 'railStation') {
+        this.draw.setPlantPreview(msg.outline, msg.reason === 0);
+        this.showHelp(RAIL_STATION[msg.reason]);
+      }
+      this.ask();
       return true;
     }
     if (msg.type === 'parkPreview' || msg.type === 'crosswalkPreview') {
@@ -136,7 +156,9 @@ export class SchoolTools {
     }
     this.wanted = false;
     this.inFlight = true;
-    if (this.tool.kind === 'crosswalk')
+    if (this.tool.kind === 'railStation')
+      this.send({ type: 'previewRailStation', x: p.x, y: p.z, revision: this.revision });
+    else if (this.tool.kind === 'crosswalk')
       this.send({ type: 'previewCrosswalk', x: p.x, y: p.z, revision: this.revision });
     else if (this.tool.kind === 'park')
       this.send({
@@ -158,6 +180,11 @@ export class SchoolTools {
 
   private showHelp(reason = '') {
     if (this.tool === null) return;
+    if (this.tool.kind === 'railStation')
+      return this.help.say(
+        reason,
+        reason ? '' : 'Click beside the railway. Then lead a street to its door.',
+      );
     if (this.tool.kind === 'crosswalk')
       return this.help.say(
         reason,

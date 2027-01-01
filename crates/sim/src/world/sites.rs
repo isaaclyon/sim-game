@@ -48,6 +48,7 @@ impl World {
                 .active_garages()
                 .map(|g| (-7, self.parking.garage_footprint(g))),
         );
+        all.extend(self.town_stations().map(|at| (-8, at)));
         Sites(all, Vec::new())
     }
 
@@ -65,6 +66,11 @@ impl Sites {
     /// Whether a piece overlaps a new one at `at`.
     pub(super) fn overlap(&self, at: Footprint) -> bool {
         self.0.iter().any(|&(_, site)| site.overlaps(at))
+    }
+
+    /// Whether a piece reaches into `ring`.
+    pub(super) fn on_ring(&self, ring: &[Point]) -> bool {
+        self.0.iter().any(|&(_, site)| site.hits_ring(ring))
     }
 
     /// Whether a piece stands on `p`.

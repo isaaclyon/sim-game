@@ -294,7 +294,7 @@ impl World {
     pub(in crate::world) fn waiting_pose(&self, c: CitizenId) -> [f32; 3] {
         let t = &self.transit;
         let Some(ride) = t.ride(c) else {
-            return [0.0; 3];
+            return (self.by_train(c)).map_or([0.0; 3], |r| self.platform_pose(c, r.waits_at()));
         };
         let s = ride.from as usize;
         let queue = &t.waiting[s];

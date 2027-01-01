@@ -82,6 +82,12 @@ pub(in crate::world) struct Ride {
     pub(super) since: u64,
 }
 
+impl Ride {
+    pub(in crate::world) fn boards_at(self) -> StopId {
+        self.from
+    }
+}
+
 /// Lines, stops, buses and riders. IDs are indices and append-only; a line without stops is
 /// free to be used again.
 #[derive(Default, Serialize, Deserialize)]
@@ -289,7 +295,8 @@ impl Transit {
     }
 
     /// Internal consistency of loaded lines, stops, buses and riders (ADR 0033).
-    pub(super) fn check(&self, agents: &Agents, citizens: usize) -> Check {
+    /// `by_train` people wait for a train or are on one.
+    pub(super) fn check(&self, agents: &Agents, citizens: usize, by_train: usize) -> Check {
         let (lines, stops) = (self.lines.len(), self.active.len());
         lens(
             &[self.units.len(), self.boarded.len(), self.looping.len()],
@@ -386,7 +393,7 @@ impl Transit {
             .filter(|s| matches!(s, AgentState::AtStop | AgentState::Riding))
             .count();
         ensure(
-            away == seen.iter().filter(|&&s| s).count(),
+            away == seen.iter().filter(|&&s| s).count() + by_train,
             "people at stops and on buses",
         )
     }

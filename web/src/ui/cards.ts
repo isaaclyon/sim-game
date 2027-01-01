@@ -3,7 +3,6 @@
 import {
   type Budget,
   type Building,
-  BusLeg,
   type BusLine,
   type Citizen,
   type Footfall,
@@ -16,6 +15,7 @@ import {
 import { COMPLAINT_WORDS, cents, fmt, moodText } from './figures';
 import { lineName } from './hints';
 import type { IconName } from './icons';
+import { rideFact, ridingWords } from './railway-card.ts';
 
 export interface PersonRow {
   id: number;
@@ -116,9 +116,7 @@ export function doing(c: Citizen): string {
   if (!c.resident) return 'Left town';
   if (c.riding) return `Riding ${GOING[c.activity]}, driven by family`;
   if (c.bus) {
-    const leg =
-      c.bus === BusLeg.Aboard ? 'On' : c.bus === BusLeg.Waiting ? 'Waiting for' : 'Walking to';
-    return `${leg} the bus ${going(c)}`;
+    return `${ridingWords(c)} ${going(c)}`;
   }
   if (c.destination) {
     const how = c.onFoot
@@ -190,7 +188,7 @@ export function citizenCard(c: Citizen): Card {
   const under = trip(c);
   if (c.resident) {
     if (!under) facts.push(['Now', doing(c)]);
-    if (c.bus) facts.push(['Bus', lineName(c.busLine)]);
+    facts.push(...rideFact(c));
     // What they expected when they set out: a jam can still prove them wrong.
     if (c.pricedOut) facts.push(['Why', 'Would have taken a free bus']);
     else if (c.quickerThan) facts.push(['Why', `Should be quicker than ${WAYS[c.quickerThan]}`]);
@@ -426,7 +424,7 @@ export function buildingCard(b: Building): Card {
   };
 }
 
-function budget(b: Budget, unit: string, units: string): BudgetPlate {
+export function budget(b: Budget, unit: string, units: string): BudgetPlate {
   return {
     words: `${b.units} ${b.units === 1 ? unit : units}`,
     unit,
@@ -465,7 +463,7 @@ export function stationCard(s: Station): Card {
   };
 }
 
-const minutes = (n: number) => `${fmt(Math.max(1, Math.round(n)))} min`;
+export const minutes = (n: number) => `${fmt(Math.max(1, Math.round(n)))} min`;
 
 /** The card for a bus line: who is using it, and how many buses it is given (ADR 0069). */
 export function lineCard(l: BusLine): Card {

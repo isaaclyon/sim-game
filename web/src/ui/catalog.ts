@@ -35,6 +35,8 @@ export type Tool =
   | { kind: 'garage'; garage: GarageKind }
   /** Draws a bus line stop by stop (ADR 0069). */
   | { kind: 'stop' }
+  /** Adds a station to the railway (ADR 0120). */
+  | { kind: 'railStation' }
   /** Lays out the land inside an outline (ADR 0108). */
   | { kind: 'quarter'; quarter: QuarterKind }
   /** Draws a district block by block (ADR 0099). */
@@ -64,6 +66,7 @@ export type Picture =
   | { kind: 'station' }
   | { kind: 'school'; school: SchoolKind }
   | { kind: 'stop' }
+  | { kind: 'railStation' }
   | { kind: 'bus' }
   | {
       kind: 'icon';
@@ -411,7 +414,7 @@ export const CATEGORIES: Category[] = [
   {
     id: 'transit',
     label: 'Transit',
-    tip: 'Bus lines; trains later',
+    tip: 'Bus lines and railway stations',
     icon: { kind: 'bus' },
     items: [
       {
@@ -421,6 +424,14 @@ export const CATEGORIES: Category[] = [
         tip: `Click beside a road to start a loop. ${BUS_HINT}`,
         picture: { kind: 'stop' },
         tool: { kind: 'stop' },
+      },
+      {
+        id: 'rail-station',
+        group: 'Railway',
+        label: 'Station',
+        tip: 'Another stop on the railway. Residents ride between stations, and trains of the town’s own can be added on its card.\n− Trains close the level crossings',
+        picture: { kind: 'railStation' },
+        tool: { kind: 'railStation' },
       },
     ],
   },

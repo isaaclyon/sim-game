@@ -11,7 +11,7 @@ const SQUARE_ENOUGH: f32 = 0.7;
 /// beyond must be clear of the trains.
 pub(crate) const FROM_ENDS: f32 = 32.0;
 /// And this far from the platforms.
-const FROM_PLATFORM: f32 = 12.0;
+pub(crate) const FROM_PLATFORM: f32 = 12.0;
 
 impl Rail {
     /// Whether a road along `leg` gets in the way of the trains. Every road keeps as far off as a
@@ -27,8 +27,8 @@ impl Rail {
         for (i, (_, a, _, b)) in leg.segments().enumerate() {
             for (t, at, sine) in self.crossings(a, b) {
                 let on = lengths[i] + t * dist(a, b);
-                let platform = (self.station())
-                    .is_some_and(|s| (s.at - at).abs() < PLATFORM + FROM_PLATFORM + half);
+                let platform =
+                    (self.stations()).any(|s| (s.at - at).abs() < PLATFORM + FROM_PLATFORM + half);
                 if sine < SQUARE_ENOUGH || on.min(whole - on) < FROM_ENDS || platform {
                     return true;
                 }
@@ -73,6 +73,6 @@ impl Rail {
                     let p = lerp(a, b, k as f32 / steps);
                     self.gap(p).is_some_and(|gap| gap < -0.05)
                 })
-        }) || self.building().is_some_and(|b| b.hits_ring(ring))
+        }) || self.buildings().any(|b| b.hits_ring(ring))
     }
 }

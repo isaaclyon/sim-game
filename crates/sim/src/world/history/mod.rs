@@ -125,6 +125,11 @@ pub enum Record {
         centre: Point,
         front: Point,
     },
+    /// A station on the railway (ADR 0120), by its building.
+    RailStation {
+        centre: Point,
+        front: Point,
+    },
 }
 
 impl Record {
@@ -142,6 +147,7 @@ impl Record {
             | Self::Park { centre, front, .. }
             | Self::Garage { centre, front, .. }
             | Self::School { centre, front, .. }
+            | Self::RailStation { centre, front }
             | Self::Station { centre, front } => vec![centre, front],
         }
     }
@@ -168,6 +174,7 @@ pub enum StepKind {
     Crosswalk,
     Garage(GarageKind),
     Quarter,
+    RailStation,
 }
 
 impl StepKind {
@@ -184,6 +191,7 @@ impl StepKind {
                 | Self::Park(_)
                 | Self::Garage(_)
                 | Self::Quarter
+                | Self::RailStation
         )
     }
 
@@ -205,6 +213,7 @@ impl StepKind {
             Command::PlaceWater { kind, .. } => Self::Water(kind),
             Command::PlacePark { kind, .. } => Self::Park(kind),
             Command::PlaceGarage { kind, .. } => Self::Garage(kind),
+            Command::PlaceRailStation { .. } => Self::RailStation,
             Command::PlaceStation { .. } => Self::Station,
             Command::PlaceSchool { kind, .. } => Self::School(kind),
             Command::StartLoop { .. } | Command::PlaceStop { .. } => Self::Stop,

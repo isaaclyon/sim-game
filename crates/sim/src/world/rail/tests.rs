@@ -1,15 +1,19 @@
 //! A town that grows from the station alone, and roads over the track (ADR 0118).
 
+use super::timetable::{SPEED, STANDS_S};
 use super::*;
 use crate::Config;
 use crate::agents::AgentState;
 use crate::geometry::dist;
 use crate::land::MapKind;
+use crate::rail::Station;
 use crate::road::RoadClass;
 use crate::world::Command;
 use crate::zone::{Pick, Zone};
 
 const CELL: f32 = 80.0;
+/// Seconds between the state's trains, from either end in turn.
+const APART_S: f32 = 300.0;
 
 struct Town {
     w: World,
@@ -27,7 +31,12 @@ impl Town {
         };
         let mut w = World::on_map(MapKind::Flat, cfg, 60, 60).with_outside_road();
         w.apply(Command::UnlockAll);
-        let b = w.land.rail.building().expect("a flat map has a railway");
+        let b = w
+            .land
+            .rail
+            .buildings()
+            .next()
+            .expect("a flat map has a railway");
         let out = b.half + 14.0;
         let v = b.front;
         Self {
@@ -107,7 +116,7 @@ fn trains_stop_at_the_station_and_go_on() {
                 moved = moved.max(step);
             }
         }
-        if t.w.train_stands() {
+        if t.w.standing(0).next().is_some() {
             stood += 1;
             assert!(now.iter().any(|t| (t.at - station).abs() < 0.01));
         }
@@ -115,11 +124,11 @@ fn trains_stop_at_the_station_and_go_on() {
     }
     assert!(moved > 0.9 * SPEED * t.w.cfg.dt);
     assert!((stood as f32 * t.w.cfg.dt - 2.0 * STANDS_S).abs() < 1.0);
-    let next = t.w.next_train();
+    let next = t.w.next_train(0);
     while t.w.totals.tick < next {
         t.w.tick();
     }
-    assert!(t.w.train_stands());
+    assert!(t.w.standing(0).next().is_some());
 }
 
 #[test]
@@ -254,13 +263,12 @@ fn nobody_tills_the_ground_the_railway_runs_over() {
 #[test]
 fn trains_come_often_until_a_street_leads_to_the_station_and_none_vanishes() {
     let mut t = Town::bare(1);
-    let soon = (APART_S / AT_FIRST as f32 / t.w.cfg.dt) as u64;
+    let soon = (APART_S / t.w.cfg.dt) as u64;
     t.run(500);
     assert_eq!(t.w.railway.thins_out, None);
-    assert!(t.w.next_train() - t.w.totals.tick <= soon);
+    assert!(t.w.next_train(0) - t.w.totals.tick <= soon);
     assert!(t.road(t.at(-60.0, 0.0), t.at(60.0, 0.0)));
-    assert!(t.w.railway.door.is_some() && t.w.railway.thins_out.is_some());
-    assert!(t.w.next_train() - t.w.totals.tick <= soon);
+    assert!(t.w.railway.doors[0].is_some() && t.w.railway.thins_out.is_some());
     let length = t.w.land.rail.length();
     let mut last = t.w.trains(0.0);
     for _ in 0..(600.0 / t.w.cfg.dt) as u32 {
@@ -282,6 +290,131 @@ fn trains_come_often_until_a_street_leads_to_the_station_and_none_vanishes() {
         }
         last = now;
     }
-    let (next, apart) = (t.w.next_train(), (APART_S / t.w.cfg.dt) as u64);
-    assert_eq!(next % apart, 0);
+    assert!(last.iter().all(|t| World::place(t.number) == 0));
+}
+
+/// A town by the state's station and streets by one of its own up the line.
+fn two_ends() -> Town {
+    let mut t = Town::at_station(1);
+    let here = t.w.land.rail.station().expect("a station");
+    let rail = &t.w.land.rail;
+    let mut at = here.at + 1400.0;
+    let refusal = |at: f32| t.w.rail_station_refusal(Station { at, ..here });
+    while at < rail.length() && refusal(at) != 0 {
+        at += 20.0;
+    }
+    assert_eq!(refusal(at), 0, "no place for a second station");
+    let b = rail.building_of(Station { at, ..here });
+    let (x, y) = b.centre;
+    assert!(t.w.apply(Command::PlaceRailStation { x, y }));
+    let (u, v) = ((b.front.1, -b.front.0), b.front);
+    let out = b.half + 14.0;
+    let (ox, oy) = (
+        x + v.0 * out - u.0 * 2.0 * CELL,
+        y + v.1 * out - u.1 * 2.0 * CELL,
+    );
+    assert!(t.w.apply(Command::BuildGrid {
+        ox,
+        oy,
+        ux: u.0,
+        uy: u.1,
+        cell: CELL,
+        cols: 4,
+        rows: 2,
+        class: RoadClass::Street,
+        bend: false,
+    }));
+    for (row, zone) in [(0.5, Zone::ResidentialLow), (1.5, Zone::CommercialLow)] {
+        let path = (0..4)
+            .map(|c| {
+                let (a, b) = ((c as f32 + 0.5) * CELL, row * CELL);
+                (ox + u.0 * a + v.0 * b, oy + u.1 * a + v.1 * b)
+            })
+            .collect();
+        let pick = Pick::Block;
+        assert!(t.w.apply(Command::ZoneSweep { pick, path, zone }));
+    }
+    assert!(t.w.railway.doors.iter().all(Option::is_some));
+    t
+}
+
+#[test]
+fn residents_ride_between_stations_and_a_save_keeps_them_aboard() {
+    let mut t = two_ends();
+    let aboard = |w: &World| {
+        let rides = w.railway.service.rides.keys();
+        rides
+            .filter(|&&c| w.train_trip(c) == Some(crate::world::BusLeg::Aboard))
+            .count()
+    };
+    while aboard(&t.w) == 0 {
+        t.w.tick();
+        assert!(t.w.totals.tick < 80_000, "nobody took the train");
+    }
+    let mut back = World::load(&t.w.save().expect("it saves")).expect("it opens");
+    assert_eq!(back.state_hash(), t.w.state_hash());
+    for _ in 0..4000 {
+        t.w.tick();
+        back.tick();
+    }
+    assert_eq!(back.state_hash(), t.w.state_hash());
+    t.w.check_service().expect("sound");
+    assert!(t.w.railway.service.boarded.iter().any(|b| b[0] + b[1] > 0));
+    // Without the station everybody finds another way, or stays where they are.
+    let (x, y) = t.w.station_ground(1).expect("it stands").centre;
+    assert!(t.w.apply(Command::DeleteRoad { x, y }));
+    t.run(1200);
+    assert!(t.w.railway.service.rides.is_empty());
+}
+
+#[test]
+fn the_town_pays_for_its_trains_and_level_crossings_still_open() {
+    let mut t = two_ends();
+    let (x, y) = t.w.station_ground(1).expect("it stands").centre;
+    let before = t.w.rail_upkeep();
+    assert!(!t.w.apply(Command::SetUnits { x, y, units: 4 }));
+    assert!(t.w.apply(Command::SetUnits { x, y, units: 3 }));
+    assert!(t.w.rail_upkeep() > before);
+    // By day, once the timetable has filled.
+    let on = t.w.land.rail.station().expect("a station").at + 700.0;
+    let (p, u) = t.w.land.rail.point(on);
+    let across = |m: f32| (p.0 - u.1 * m, p.1 + u.0 * m);
+    assert!(t.road(across(-60.0), across(60.0)));
+    t.run(900);
+    let (mut closed, mut town) = (0, 0);
+    let ticks = (1200.0 / t.w.cfg.dt) as u32;
+    for _ in 0..ticks {
+        t.w.tick();
+        closed += u32::from(t.w.railway.crossings[0].closed);
+        let trains = t.w.trains(0.0);
+        town += u32::from(trains.iter().any(|t| World::place(t.number) != 0));
+        for (i, a) in trains.iter().enumerate() {
+            for b in &trains[i + 1..] {
+                let apart = (a.at - b.at).abs();
+                assert!(a.on != b.on || apart > 2.5 * TRAIN_HALF, "{apart} m apart");
+            }
+        }
+    }
+    let share = closed as f32 / ticks as f32;
+    assert!((0.1..0.5).contains(&share), "closed {share}");
+    assert!(town > 0);
+}
+
+#[test]
+fn a_station_goes_and_comes_back_with_undo() {
+    let mut t = two_ends();
+    let b = t.w.station_ground(1).expect("it stands");
+    let (x, y) = b.centre;
+    assert!(!t.w.apply(Command::PlaceRailStation { x, y }), "two in one");
+    assert!(t.w.apply(Command::DeleteRoad { x, y }));
+    assert!(t.w.station_ground(1).is_none());
+    assert!(t.w.apply(Command::Undo));
+    let again = t.w.station_ground(2).expect("a new one in its place");
+    assert!(dist(again.centre, b.centre) < 0.1);
+    assert!(t.w.apply(Command::Redo));
+    assert!(t.w.railway.service.open().next().is_none());
+    // The state's own stays.
+    let (x, y) = t.w.station_ground(0).expect("it stands").centre;
+    t.w.apply(Command::DeleteRoad { x, y });
+    assert!(t.w.station_ground(0).is_some());
 }

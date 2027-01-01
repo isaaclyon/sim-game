@@ -70,12 +70,12 @@ impl World {
         }
         let own = self.on_own_s(c, to, biking);
         let fare = self.fare_feels_s(c);
-        let bus = self.best_ride(c, to);
+        let bus = self.best_catch(c, to);
         if let Some((time, ride)) = bus
             && (time + fare < own || stranded)
         {
             self.citizens.bike_out[i] = false;
-            self.take_bus(c, ride);
+            self.set_out_to(c, ride);
             let than = if biking { Way::Bike } else { Way::Walk };
             self.note_quicker(c, Some((than, own - time)));
             return false;
@@ -123,12 +123,12 @@ impl World {
         let own = self.on_own_s(c, to, bikes);
         let taste = traits.bus_taste_s(drive);
         let fare = self.fare_feels_s(c);
-        let bus = self.best_ride(c, to);
+        let bus = self.best_catch(c, to);
         let suits = |time: f32| time <= drive + taste && time < own;
         self.note_priced_out(c, bus.is_some_and(|(t, _)| suits(t) && !suits(t + fare)));
         let time = match bus {
             Some((time, ride)) if suits(time + fare) => {
-                self.take_bus(c, ride);
+                self.set_out_to(c, ride);
                 time
             }
             _ if route.is_some() && own < drive => {
@@ -163,6 +163,9 @@ impl World {
     /// Seconds from `c`'s door to that of `to` on foot, or by bike.
     pub(super) fn on_own_s(&mut self, c: CitizenId, to: BuildingId, bike: bool) -> f32 {
         let from = self.citizens.location[c as usize];
+        if self.trains_link() && self.no_road_between(from, to) {
+            return f32::INFINITY;
+        }
         if !bike {
             return self.walk_s(c, from, to);
         }

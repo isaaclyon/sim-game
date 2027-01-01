@@ -321,6 +321,7 @@ impl World {
             Some(_) if !biked => self.stops_near(origin),
             _ => Vec::new(),
         };
+        let station = (!biked).then(|| self.station_by(origin)).flatten();
         let full = if job { Vec::new() } else { self.full_parks() };
         let traits = Traits::of(self.cfg.seed, c);
         let (scale, temp, salt, epoch) = match want {
@@ -372,6 +373,7 @@ impl World {
                     !self.walkable(origin, b as u32, r)
                         && !self.rideable(c, origin, b as u32)
                         && !self.bus_serves(&stops, b as u32)
+                        && !self.train_serves(station, b as u32)
                 })
             {
                 continue;
@@ -387,6 +389,8 @@ impl World {
                             && near.is_some_and(|n| self.walkable(origin, b as u32, n))
                 }
             };
+            // A train also goes where no road does (ADR 0120).
+            let reached = reached || self.train_serves(station, b as u32);
             if reached && job && self.farms.family_job(origin, b as u32) {
                 return Some(b as u32);
             }

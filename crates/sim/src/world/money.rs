@@ -124,6 +124,7 @@ pub fn price_list() -> Vec<(i64, i64)> {
         school(SchoolKind::Primary),
         school(SchoolKind::High),
         (STOP_COST, i64::from(START_BUSES) * BUS_UPKEEP),
+        (super::rail::RAIL_STATION_COST, super::rail::STATION_UPKEEP),
     ];
     out.extend(PlantKind::ALL.map(plant_price));
     out
@@ -407,7 +408,8 @@ impl World {
             + self.parks.upkeep()
             + self.parking.upkeep()
             + self.crosswalks.upkeep()
-            + self.bus_upkeep();
+            + self.bus_upkeep()
+            + self.rail_upkeep();
         self.treasury.utilities = utility_upkeep(&self.power, &self.water);
     }
 

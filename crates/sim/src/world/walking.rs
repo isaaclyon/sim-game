@@ -3,10 +3,12 @@
 //! cars where they cross a road (`junction/yielding.rs`).
 
 use super::World;
+use super::rail::Halt;
 use super::transit::StopId;
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
+use crate::geometry::Point;
 use crate::junction::{Leg, StepOff, Turn};
 use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
@@ -76,6 +78,25 @@ impl World {
         Some(self.road_door(road, at))
     }
 
+    fn halt_door(&self, halt: Halt) -> Option<Door> {
+        match halt {
+            Halt::Stop(s) => self.stop_door(s),
+            Halt::Station(s) => self.station_door(s).map(|(door, _)| door),
+        }
+    }
+
+    /// Where someone stands at `halt`, or else by building `b`, and the bus stop it is if any.
+    fn halts_at(&self, b: BuildingId, halt: Option<Halt>) -> (Point, Option<StopId>) {
+        match halt {
+            Some(Halt::Stop(s)) => (self.stands_at(b, Some(s)), Some(s)),
+            Some(Halt::Station(s)) => {
+                let door = self.station_door(s).expect("the walk starts or ends there");
+                (door.1, None)
+            }
+            None => (self.stands_at(b, None), None),
+        }
+    }
+
     /// A stop or parked car meets the walking network at the nearer end of its road.
     pub(super) fn road_door(&self, road: RoadId, at: f32) -> Door {
         let (a, b) = self.roads.road_ends(road);
@@ -97,26 +118,22 @@ impl World {
     }
 
     /// Puts citizen `c`'s slot `agent` on foot from their location's front point, or the bus
-    /// stop they got off at, to their destination's front point, or the stop where they catch
-    /// their bus (ADR 0069), over the shortest
+    /// stop or station they got off at, to their destination's front point, or where they catch
+    /// their bus or train (ADR 0069, 0120), over the shortest
     /// walk, or the calmest ride if they came by bike. False if either end lacks access or no
     /// route links them.
-    pub(super) fn plan_walk(
-        &mut self,
-        agent: AgentId,
-        c: CitizenId,
-        off_at: Option<StopId>,
-    ) -> bool {
+    pub(super) fn plan_walk(&mut self, agent: AgentId, c: CitizenId, off_at: Option<Halt>) -> bool {
         let i = c as usize;
         let (origin, Some(dest)) = (self.citizens.location[i], self.citizens.destination[i]) else {
             return false;
         };
         let from = match off_at {
-            Some(s) => self.stop_door(s),
+            Some(halt) => self.halt_door(halt),
             None => self.door(origin),
         };
-        let to = match self.transit.ride(c) {
-            Some(ride) => self.stop_door(ride.from),
+        let catch = self.first_halt(c);
+        let to = match catch {
+            Some(halt) => self.halt_door(halt),
             None => self.door(dest),
         };
         let (Some(from), Some(to)) = (from, to) else {
@@ -128,13 +145,9 @@ impl World {
             return false;
         };
         if ride.is_none() {
-            let reached = self.plan_sides(
-                agent,
-                self.stands_at(origin, off_at),
-                self.stands_at(dest, self.transit.ride(c).map(|r| r.from)),
-                off_at,
-                self.transit.ride(c).map(|r| r.from),
-            );
+            let ((start, off), (end, board)) =
+                (self.halts_at(origin, off_at), self.halts_at(dest, catch));
+            let reached = self.plan_sides(agent, start, end, off, board);
             if !reached {
                 self.agents.state[a] = was;
                 return false;
@@ -253,7 +266,10 @@ impl World {
                     self.outsider_arrived(agent);
                     continue;
                 };
-                if self.reached_stop(c) || self.reached_parked_car(agent, c) {
+                if self.reached_stop(c)
+                    || self.reached_station(c)
+                    || self.reached_parked_car(agent, c)
+                {
                     continue;
                 }
                 self.totals.walks_completed += u64::from(!self.citizens.bike_out[c as usize]);

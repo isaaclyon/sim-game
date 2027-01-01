@@ -122,7 +122,9 @@ pub use parks::{ParkKind, Parks};
 pub use persist::{SAVE_VERSION, SaveError};
 pub use power::{PLANT_STRIDE, PlantFacts, PlantInfo, PowerStats, plant_facts};
 pub use quarter::QuarterDraft;
-pub use rail::{LEVEL_CROSSING_STRIDE, TRAIN_STRIDE};
+pub use rail::{
+    LEVEL_CROSSING_STRIDE, RAIL_STATION_COST, RAIL_STATION_STRIDE, RailStationInfo, TRAIN_STRIDE,
+};
 pub use refits::Refit;
 pub use requests::{Ask, Piece, REQUEST_STRIDE};
 pub use river::BRIDGE_STRIDE;

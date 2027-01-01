@@ -8,7 +8,8 @@ import type { Tool } from './catalog';
  * streets, bike and bus lanes, buses, townhouses, dense zones and the quarters made of those. The
  * sim refuses locked tools too; this only lets the menu and tools say so first. */
 export function unlockEra(tool: Tool | null): Era {
-  if (tool?.kind === 'stop' || tool?.kind === 'design') return Era.Town;
+  if (tool?.kind === 'stop' || tool?.kind === 'railStation' || tool?.kind === 'design')
+    return Era.Town;
   if (tool?.kind === 'garage' && tool.garage === GarageKind.Garage) return Era.Town;
   if (tool?.kind === 'road' && isDesign(tool.roadClass)) return Era.Town;
   if (tool?.kind === 'plant' && tool.plant === PlantKind.Nuclear) return Era.Town;

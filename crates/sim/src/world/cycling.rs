@@ -111,7 +111,7 @@ impl World {
     pub(super) fn ride_anyway(&mut self, c: CitizenId, to: BuildingId) {
         let i = c as usize;
         if !self.citizens.car_out[i]
-            && self.transit.ride(c).is_none()
+            && self.first_halt(c).is_none()
             && self.ride_limit(c) > 0.0
             && !self.walkable(self.citizens.location[i], to, self.citizens.walk_limit[i])
         {
@@ -171,7 +171,7 @@ impl World {
             let free = self.citizens.car_out.get(i) == Some(&false)
                 && self.citizens.child.get(i) == Some(&false)
                 && i < self.citizens.bike_out.len()
-                && self.transit.ride(c).is_none();
+                && self.first_halt(c).is_none();
             ensure(free, "citizens on bikes")?;
             self.citizens.bike_out[c as usize] = true;
         }

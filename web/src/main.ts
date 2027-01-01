@@ -175,6 +175,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   }
   if (power.receive(msg) || fire.receive(msg) || schools.receive(msg) || stops.receive(msg)) return;
   if (districts.receive(msg) || gameMenu.receive(msg) || quarters.receive(msg)) return;
+  if (inspector.receiveRailway(msg)) return;
   if (msg.type === 'cityStatus') {
     gameMenu.setCity(msg);
     topBar.setCity(msg);
@@ -207,7 +208,7 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
   } else if (msg.type === 'land') {
     renderer.setLand(msg);
   } else if (msg.type === 'roads') {
-    guide.setRoads(msg.segments, msg.station);
+    guide.setRoads(msg.segments, msg.stations);
     setMouths(msg.segments, msg.mouths, msg.bays);
     renderer.setTracks(msg);
     renderer.setRoads(msg.segments, msg.bounds, !roadsSeen);
@@ -351,7 +352,7 @@ canvas.addEventListener('pointerup', (e) => {
       if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
       else if (thing?.kind === 'plant') inspector.selectPlant(thing.x, thing.y, at);
       else if (thing?.kind === 'stop') inspector.selectStop(thing.x, thing.y, at);
-      else if (thing?.kind === 'railway') inspector.selectRailway(renderer.rail.halt, at);
+      else if (thing?.kind === 'railway') inspector.selectRailway(thing.x, thing.y, at);
       else if (thing) inspector.selectBuilding(thing.id, at);
       else inspector.select(agent, at);
     }

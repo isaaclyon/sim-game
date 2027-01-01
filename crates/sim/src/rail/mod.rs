@@ -3,6 +3,7 @@
 //! file knows where the track is and what may stand near it; the trains are in `world/rail/`.
 
 mod rules;
+pub(crate) use rules::FROM_PLATFORM;
 #[cfg(test)]
 mod tests;
 
@@ -24,7 +25,7 @@ pub(crate) const PLATFORM_WIDE: f32 = 4.0;
 /// Half the station building's side, metres.
 pub(crate) const BUILDING: f32 = 8.0;
 /// No lot takes the ground this far before the building, metres.
-const FORECOURT: f32 = 24.0;
+pub(crate) const FORECOURT: f32 = 24.0;
 /// Side of a square of the index, metres.
 const SQUARE: f32 = 64.0;
 
@@ -43,6 +44,8 @@ pub struct Rail {
     /// From end to end, both past the map, in pieces of some metres.
     line: Vec<Point>,
     station: Option<Station>,
+    /// Those the town added (ADR 0120), which `world/rail/` keeps and saves.
+    town: Vec<Station>,
     /// How far along each point of `line` is, metres.
     along: Vec<f32>,
     /// The pieces near each square of the land.
@@ -88,6 +91,7 @@ impl Rail {
         Self {
             line,
             station,
+            town: Vec::new(),
             along,
             near,
         }
@@ -104,6 +108,15 @@ impl Rail {
 
     pub(crate) fn station(&self) -> Option<Station> {
         self.station
+    }
+
+    /// The state's station, then those of the town.
+    pub(crate) fn stations(&self) -> impl Iterator<Item = Station> + '_ {
+        self.station.iter().chain(&self.town).copied()
+    }
+
+    pub(crate) fn set_town(&mut self, town: Vec<Station>) {
+        self.town = town;
     }
 
     /// `[x, y]` per point of the line.
@@ -141,7 +154,7 @@ impl Rail {
 
     /// How far its ground reaches to each side `at` metres along.
     fn reach(&self, at: f32) -> f32 {
-        let platform = (self.station).is_some_and(|s| (s.at - at).abs() < PLATFORM);
+        let platform = self.stations().any(|s| (s.at - at).abs() < PLATFORM);
         if platform { HALF + PLATFORM_WIDE } else { HALF }
     }
 
@@ -188,18 +201,21 @@ impl Rail {
         out
     }
 
-    /// The station building's ground: beside the platform, its door on the far side from the track.
-    pub(crate) fn building(&self) -> Option<Footprint> {
-        let s = self.station?;
+    pub(crate) fn buildings(&self) -> impl Iterator<Item = Footprint> + '_ {
+        self.stations().map(|s| self.building_of(s))
+    }
+
+    /// A station building's ground: beside the platform, its door on the far side from the track.
+    pub(crate) fn building_of(&self, s: Station) -> Footprint {
         let (p, u) = self.point(s.at);
         let side = if s.left { 1.0 } else { -1.0 };
         let front = (-u.1 * side, u.0 * side);
         let off = HALF + PLATFORM_WIDE + BUILDING;
-        Some(Footprint {
+        Footprint {
             centre: (p.0 + front.0 * off, p.1 + front.1 * off),
             front,
             half: BUILDING,
-        })
+        }
     }
 
     /// The pieces of its ground that `rect` touches, as polygons to cut lots off with.
@@ -222,7 +238,7 @@ impl Rail {
             })
             .collect();
         // The building's ground, with a square before its door that reaches the street.
-        rings.extend(self.building().map(|b| {
+        rings.extend(self.buildings().map(|b| {
             let far = |m: f32| (b.centre.0 + b.front.0 * m, b.centre.1 + b.front.1 * m);
             let (back, front) = (far(-b.half), far(b.half + FORECOURT));
             crate::frontage::road_band(back, front, b.half + 3.0, [false; 2])

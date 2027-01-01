@@ -52,6 +52,7 @@ export const PRICES = {
     { cost: 7000, upkeep: 315, seats: 1020 },
   ],
   stop: { cost: 500, upkeep: 180 },
+  railStation: { cost: 12000, upkeep: 80 },
 };
 
 /** Stands in for a layer that only draws. */
