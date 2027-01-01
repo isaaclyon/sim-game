@@ -6,6 +6,7 @@ import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import type { Region } from '../building-kit/parts.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
+import { Farmland } from '../farmland.ts';
 import { WATER } from '../palette.ts';
 import type { FromWorker } from '../protocol.ts';
 import { type BeyondLand, type Climate, TEMPERATE } from '../protocol-land.ts';
@@ -64,8 +65,14 @@ export class Scenery {
   private crags?: Crags;
   private rocks?: THREE.Mesh;
   private fields?: THREE.Mesh;
+  readonly farms = new Farmland((inside) => this.clearFarms(inside));
   private trees?: Forest;
   private drawnRevision = -1;
+  private farmed: (x: number, y: number) => boolean = () => false;
+  clearFarms(inside: (x: number, y: number) => boolean) {
+    this.farmed = inside;
+    this.drawnRevision = -1;
+  }
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
@@ -162,7 +169,7 @@ export class Scenery {
     this.brooks = flat(new THREE.BufferGeometry(), material, -7.9);
     this.mouths = flat(new THREE.BufferGeometry(), wetMaterial(), -8.5);
     this.mouths.userData = LEVEL;
-    this.group.add(this.fields, this.ways, this.brooks, this.mouths);
+    this.group.add(this.farms.group, this.fields, this.ways, this.brooks, this.mouths);
     this.crags = new Crags(land, this.tails);
     const stone = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.rocks = new THREE.Mesh(new THREE.BufferGeometry(), stone);
@@ -200,7 +207,8 @@ export class Scenery {
   }
 
   /** Rebuilds what the latest roads, zones and lots cleared; call once per frame. */
-  update(view?: SceneDetail) {
+  update(view?: SceneDetail, now = 0) {
+    this.farms.animate(now);
     this.drawGround(view);
     this.reindex();
     this.trees?.update(this.wild, view);
@@ -247,8 +255,9 @@ export class Scenery {
       return;
     this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
-    const fields = this.land.fields.filter((f) =>
-      samples({ corners: f.core ?? f.corners }).every(([x, y]) => open(x, y)),
+    // The sim draws the historical plots through Farmland, including when left fallow.
+    const fields = this.land.fields.filter(
+      (f) => !f.core && samples(f).every(([x, y]) => open(x, y)),
     );
     this.fields.geometry.dispose();
     this.fields.geometry = fieldsGeometry(fields, this.land.biome);
@@ -298,7 +307,7 @@ export class Scenery {
           !nearCrosswalk(this.sites, x, y),
       ),
       this.wild,
-      open,
+      (x, y) => open(x, y) && !this.farmed(x, y),
     );
   }
 }

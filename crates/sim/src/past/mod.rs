@@ -66,7 +66,7 @@ struct Line {
 pub struct Past {
     lines: Vec<Line>,
     /// The corners of each field, counter-clockwise, for looks only: its edges are in `lines`.
-    fields: Vec<[Point; 4]>,
+    pub(crate) fields: Vec<[Point; 4]>,
 }
 
 /// What a road saves for the old lines it runs along.
@@ -87,6 +87,7 @@ impl Past {
         seed: u64,
         road: &[Point],
         street: [Point; 2],
+        agriculture: Option<u8>,
     ) -> Self {
         let seed = mix(seed, 0x7061_7374);
         let rng = &mut Rng::new(seed);
@@ -97,10 +98,15 @@ impl Past {
             .map(|line| line.iter().map(|&(p, _)| p).collect())
             .collect();
         let side = (bounds[2] - bounds[0]).max(bounds[3] - bounds[1]);
+        let count = agriculture.map_or(NEAR + AFAR + 1, |a| (usize::from(a) * 32).div_ceil(100));
         let places = std::iter::once((start, HOME))
             .chain(over.map(|[_, far]| (far, OVER)))
             .chain(std::iter::repeat_n((start, NEIGHBOURS), NEAR - 1))
-            .chain(std::iter::repeat_n((start, (1400.0, side)), AFAR));
+            .chain(std::iter::repeat_n(
+                (start, (1400.0, side)),
+                agriculture.map_or(AFAR, |_| count),
+            ))
+            .take(count);
         for (from, range) in places {
             let clear = |p: Point, near: f32| {
                 farms::open(land, bounds, p)
@@ -241,7 +247,7 @@ impl Past {
 
     pub(crate) fn check(&self, [x0, y0, x1, y1]: Rect) -> Check {
         /// More than any map is given.
-        const MOST: usize = 4096;
+        const MOST: usize = 16384;
         let points =
             || (self.lines.iter().flat_map(|l| &l.points)).chain(self.fields.iter().flatten());
         ensure(points().count() <= MOST, "old lines")?;

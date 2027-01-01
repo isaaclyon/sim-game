@@ -6,7 +6,7 @@ import type { CityStatus, MapSettings, ToWorker } from './protocol';
 
 type Options = Extract<ToWorker, { type: 'init' }>;
 /** What a fresh city stands on (ADR 0074, 0102). */
-type Place = Pick<Options, 'seed' | 'map'> & { settings?: MapSettings };
+type Place = Pick<Options, 'seed' | 'map'> & { settings?: MapSettings; agriculture?: number };
 const AUTOSAVE_MS = 60_000;
 
 export class CitySession {
@@ -88,7 +88,7 @@ export class CitySession {
     return loading;
   }
 
-  private create({ seed, map, settings }: Place) {
+  private create({ seed, map, settings, agriculture }: Place) {
     const options = this.options;
     if (!options) throw new Error('The game is still starting.');
     const { cols, rows } = options;
@@ -96,7 +96,7 @@ export class CitySession {
       ? new Sim(seed, cols, rows)
       : settings
         ? Sim.on_custom(encodeSettings(settings), seed, cols, rows)
-        : Sim.on_map(map ?? 0, seed, cols, rows);
+        : Sim.farming_map(map ?? 0, seed, cols, rows, agriculture ?? 35);
     sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
     if (options.test) sim.unlock_all();
     if (options.agents > 0) sim.spawn_agents(options.agents);

@@ -355,6 +355,7 @@ impl Buildings {
     /// Puts up a planned building in the city's `era`.
     pub(crate) fn commit(&mut self, plan: Plan, era: Era) {
         let id = self.active.len() as BuildingId;
+        self.due[plan.lot as usize] = None;
         self.owner[plan.lot as usize] = Some(id);
         self.lot.push(plan.lot);
         self.zone.push(plan.zone);
@@ -473,10 +474,10 @@ impl Buildings {
 
 /// A building `Buildings::plan` chose for a lot, not yet built.
 pub(crate) struct Plan {
-    lot: LotId,
+    pub lot: LotId,
     pub zone: Zone,
     pub height: f32,
-    roof: u8,
+    pub roof: u8,
     pub ring: Vec<Point>,
 }
 

@@ -11,6 +11,18 @@ fn points(path: &[f32]) -> Vec<(f32, f32)> {
 
 #[wasm_bindgen]
 impl Sim {
+    pub fn fields(&self) -> Vec<f32> {
+        self.world.fields()
+    }
+    pub fn farm(&mut self, action: u8, path: &[f32]) -> bool {
+        self.apply(Command::Farm {
+            action,
+            path: points(path),
+        })
+    }
+    pub fn farm_preview(&self, action: u8, path: &[f32]) -> Vec<f32> {
+        self.world.farm_preview(action, &points(path))
+    }
     /// Zones what a drag along `path`, `[x, y]` per point, picks; see `Command::ZoneSweep`.
     /// Unknown picks and zones change nothing.
     pub fn sweep_zone(&mut self, pick: u8, path: &[f32], zone: u8) -> bool {

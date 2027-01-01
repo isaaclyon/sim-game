@@ -36,7 +36,44 @@ export interface Works extends Archetype {
 }
 
 export const roofIndex = (b: Building) => Math.min(Math.max(Math.round(b.roof), 0), 3);
-export const hasStack = (b: Building) => roofIndex(b) === 3;
+export const hasStack = (b: Building) => b.roof !== 4 && roofIndex(b) === 3;
+export const barn: Archetype = {
+  name: 'barn',
+  draw(mb, b, box) {
+    const white = new THREE.Color(0xffedcc),
+      slate = new THREE.Color(0x485466);
+    roofed(
+      mb,
+      b.ring,
+      0,
+      roofPlanes('gable', box, b.height, 30),
+      new THREE.Color(0xab4431),
+      slate,
+      0.4,
+    );
+    const e = edge(b.ring, b.front),
+      a = turn(e.u);
+    const beam = (x: number, y: number, w: number, h: number, d: number, c: THREE.Color) =>
+      mb.box(along(e, e.L / 2 + x, 0.1), y, w, h, d, a, c);
+    beam(0, 0, 6, 4.8, 0.22, new THREE.Color(0x652f28));
+    for (const x of [-3, 0, 3]) beam(x, 0, 0.22, 5, 0.3, white);
+    beam(0, 4.8, 6.4, 0.25, 0.32, white);
+    // The two-metre silo stands in the barn's four-metre side yard.
+    const bin = along(e, -2, -e.L + 3);
+    silo(mb, bin, 0, 1.55, 10, 1.4, new THREE.Color(0xc8c6b8), slate);
+    for (const y of [2, 5, 8]) mb.cylinder(bin, y, 1.61, 0.14, 12, slate);
+    for (let k = 0; k < 4; k++) {
+      const wall = edge(b.ring, k);
+      mb.box(wall.a, 0, 0.32, b.height, 0.32, turn(wall.u), white);
+      mb.box(along(wall, wall.L / 2, 0.1), b.height - 0.45, wall.L, 0.3, 0.21, turn(wall.u), white);
+      if (k === b.front) continue;
+      for (const t of [0.22, 0.5, 0.78]) {
+        mb.box(along(wall, t * wall.L, 0.1), 3.4, 2.1, 1.85, 0.14, turn(wall.u), white);
+        mb.box(along(wall, t * wall.L, 0.2), 3.55, 1.8, 1.55, 0.1, turn(wall.u), slate);
+      }
+    }
+  },
+};
 export const roofColour = (b: Building, style: Style) =>
   new THREE.Color(style.industry.roofs[roofIndex(b)]);
 

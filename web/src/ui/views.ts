@@ -9,15 +9,16 @@ import { VIEW_KEYS, type ViewId } from './view-keys';
 /** What the ground overlay shows; `plain` is the everyday look. */
 export type PollutionView = 'plain' | Exclude<ViewId, Service>;
 /** A service whose tools show its view while in use. */
-export type Service = 'power' | 'water' | 'fire' | 'buses';
+export type Service = 'power' | 'water' | 'fire' | 'buses' | 'fields';
 
 /** In the order P steps through them. */
 export const VIEWS = Object.keys(VIEW_KEYS) as ViewId[];
 const isService = (v: ViewId | null): v is Service =>
-  v === 'power' || v === 'water' || v === 'fire' || v === 'buses';
+  v === 'power' || v === 'water' || v === 'fire' || v === 'buses' || v === 'fields';
 
 /** What the views draw on; `Renderer` implements it. */
 export interface ViewDrawing {
+  farms?: { show(on: boolean): void };
   /** Colours cars by speed instead of paint. */
   setTrafficView(on: boolean): void;
   setPollutionView(view: PollutionView): void;
@@ -114,6 +115,7 @@ export class Views {
     const set = (view: ViewId, draw: (on: boolean) => void) => {
       if ((now === view) !== (was === view)) draw(now === view);
     };
+    set('fields', (on) => this.draw.farms?.show(on));
     set('traffic', (on) => this.draw.setTrafficView(on));
     set('power', (on) => this.draw.setPowerView(on));
     set('water', (on) => this.draw.setWaterView(on));

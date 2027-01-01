@@ -29,6 +29,7 @@ pub struct MapSketch {
     seed: u64,
     road: Vec<f32>,
     lines: Vec<f32>,
+    agriculture: Option<u8>,
 }
 
 impl MapSketch {
@@ -42,6 +43,7 @@ impl MapSketch {
             seed,
             road: Vec::new(),
             lines: Vec::new(),
+            agriculture: None,
         }
     }
 }
@@ -58,9 +60,13 @@ impl MapSketch {
 
     /// The map `Sim::on_custom` would start on.
     pub fn of_custom(settings: &[u8], seed: u32, cols: u32, rows: u32, rough: bool) -> MapSketch {
+        let agriculture = settings.get(8).copied();
         let settings = decode_settings(settings);
         let seed = seed.into();
-        Self::new(Source::Custom { settings, seed }, seed, cols, rows, rough)
+        Self {
+            agriculture,
+            ..Self::new(Source::Custom { settings, seed }, seed, cols, rows, rough)
+        }
     }
 
     /// `[min_x, min_y, max_x, max_y]` of the map.
@@ -71,7 +77,12 @@ impl MapSketch {
     /// Works out what a town here would start with (ADR 0104, 0113), for `outside_road` and `old_lines`.
     /// It takes a while, and on a rough map it would lie elsewhere.
     pub fn plan_start(&mut self) {
-        let (road, past) = World::start_on(&self.land, self.bounds, self.seed);
+        self.plan_fields(self.agriculture);
+    }
+    pub fn plan_fields(&mut self, agriculture: Option<u8>) {
+        self.agriculture = agriculture;
+        let (road, past) =
+            World::start_with_fields(&self.land, self.bounds, self.seed, self.agriculture);
         self.road = road;
         past.write_lines(&mut self.lines);
     }
@@ -120,11 +131,19 @@ impl Sim {
         Self::start(CommandLog::on_map(kind, seed as u64, cols, rows).with_outside_road())
     }
 
+    pub fn farming_map(kind: u8, seed: u32, cols: u32, rows: u32, agriculture: u8) -> Sim {
+        let kind = MapKind::from_u8(kind).unwrap_or(MapKind::Flat);
+        let mut log = CommandLog::on_map(kind, seed.into(), cols, rows).with_outside_road();
+        log.agriculture = Some(agriculture.min(100));
+        Self::start(log)
+    }
     /// A fresh city on a dynamic custom map (ADR 0102). `settings` is
-    /// `[water, shoreline, lakes, relief, cliffs, forest, warmth, lushness]`.
+    /// `[water, shoreline, lakes, relief, cliffs, forest, warmth, lushness, agriculture]`.
     pub fn on_custom(settings: &[u8], seed: u32, cols: u32, rows: u32) -> Sim {
-        let settings = decode_settings(settings);
-        Self::start(CommandLog::on_custom(settings, seed as u64, cols, rows).with_outside_road())
+        let mut log = CommandLog::on_custom(decode_settings(settings), seed as u64, cols, rows)
+            .with_outside_road();
+        log.agriculture = settings.get(8).copied();
+        Self::start(log)
     }
 
     /// The height of each grid point over `land_edges` in centimetres, row by row, 0 on the plain

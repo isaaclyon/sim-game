@@ -17,9 +17,9 @@ use crate::land::{Land, SavedLand};
 use crate::past::Past;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older than the five
+/// Bump on any change to what the payload holds or how it is laid out. Older than the six
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 43;
+pub const SAVE_VERSION: u32 = 44;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
@@ -131,6 +131,7 @@ impl World {
                 &self.pace,
                 &self.bustle,
                 &self.land.past,
+                &self.farms,
             ),
         );
         // Measured first so the payload is encoded once, straight into an exact buffer behind
@@ -211,6 +212,9 @@ impl World {
         } else {
             Past::default()
         };
+        if version >= 44 {
+            world.farms = part(&mut rest)?;
+        }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));
         }
@@ -242,6 +246,11 @@ impl World {
             .restore_owners(false)
             .map_err(SaveError::Invalid)?;
         world.lots.fit(&world.roads);
+        if version == 43 {
+            world.prepare_old_fields();
+            world.check_fields();
+        }
+        world.restore_farms().map_err(SaveError::Invalid)?;
         world.ensure_power();
         world.ensure_water();
         world.refresh_upkeep();
