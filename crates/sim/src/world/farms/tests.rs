@@ -142,3 +142,30 @@ fn village_jobs_and_goods_come_from_the_farm() {
     assert!(w.goods_at(b).is_some());
     assert!(w.outlook(b).is_none());
 }
+#[test]
+fn a_new_farm_works_its_field_once_the_barn_stands() {
+    let mut w = World::empty(Default::default(), 30, 30).with_construction();
+    let farm = |action| Command::Farm {
+        action,
+        path: vec![(500., 520.)],
+    };
+    assert!(w.apply(farm(1)));
+    assert!(w.apply(Command::BuildRoad {
+        ax: 380.,
+        ay: 470.,
+        bx: 740.,
+        by: 470.,
+        class: RoadClass::Street
+    }));
+    for _ in 0..w.farms.fields[0].ready.unwrap() {
+        w.tick();
+    }
+    assert!(w.apply(farm(0)));
+    let barn = w.farms.fields[0].barn.unwrap();
+    let opens = w.works(barn).unwrap().until;
+    assert_eq!(w.fields()[0], 2.);
+    while w.tick_count() <= opens {
+        w.tick();
+    }
+    assert_eq!(w.fields()[0], 3.);
+}
