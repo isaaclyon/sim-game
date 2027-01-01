@@ -29,7 +29,7 @@ import type {
   WaterKind,
   WaterStats,
 } from './protocol-services.ts';
-import type { TownCommand, TownMessage } from './protocol-town.ts';
+import type { Calendar, TownCommand, TownMessage } from './protocol-town.ts';
 import type { TransitCommand, TransitMessage } from './protocol-transit.ts';
 import type { ZoningCommand, ZoningMessage } from './protocol-zoning.ts';
 
@@ -249,11 +249,8 @@ export const Era = {
 } as const;
 export type Era = (typeof Era)[keyof typeof Era];
 
-export interface Stats {
+export interface Stats extends Calendar {
   tick: number;
-  /** Day clock from the sim (`sim::clock`): 1-based day and seconds since midnight. */
-  day: number;
-  secondOfDay: number;
   /** Residents, children included. */
   population: number;
   children: number;

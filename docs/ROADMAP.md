@@ -143,9 +143,13 @@ The point where the toy starts to look like a place.
   vehicles produce engine passes. Zooming out reduces volume. Interactions, ambience and vehicles
   have separate levels under Volume. Four takes per cue were cut from OpenAI Sound recordings and mixed locally.
   Moving sounds track the agent in stereo. Street-level detail fades into the hum of moving
-  traffic at altitude. Wind, showers and storms follow the city clock or a listening preference
+  traffic at altitude. Wind, showers and storms are the ones on screen, which follow the city clock or a preference,
   and have no simulation effects. Morning birds, afternoon mowing, dinner chatter, paving,
   electrical connections and the end of a building rise have their own cues.
+- Seasons and weather (implemented, ADR 0114). Eight days make a year. Street and garden trees blossom in spring, leaves turn and
+  fall, fields are sown, ripen, are baled and ploughed, and snow builds up on roofs, gardens and parked cars, then thaws.
+  Beaches fill on warm days, most of all in summer. Rain wets the streets, which mirror the lamps at night; fog lies over rivers and
+  valley floors on some mornings. Settings can hold a season or a kind of weather. All but the beach visits is display only.
 - Instrumental music (implemented). Six pieces generated with OpenAI Sound, with a brief
   flourish when a village becomes a town. The sim clock, population, era and number of people
   travelling guide the choice. Music follows the real hour in town even with Always daytime on.

@@ -34,7 +34,7 @@ test('while playing, only the top bar and the category bar show', async () => {
   );
   const text = t.elements['top-bar'].textContent;
   assert.doesNotMatch(text, /fps|tick|stuck|failed/, 'no developer numbers');
-  assert.equal(t.elements.clock.textContent, 'Day 2, 08:05');
+  assert.equal(t.elements.clock.textContent, 'Spring, day 2, 08:05');
   t.reply({ type: 'townName', name: 'Fernhill' });
   show(t);
   assert.equal(t.elements['population-value'].textContent, 'Fernhill, 1,234 people');

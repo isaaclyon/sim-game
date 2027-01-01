@@ -253,19 +253,31 @@
           <label>Ambience <input type="range" id="volume-ambience" aria-label="Ambience volume" value="80" /><output id="volume-ambience-value"></output></label>
           <label>Vehicles <input type="range" id="volume-vehicles" aria-label="Vehicles volume" value="80" /><output id="volume-vehicles-value"></output></label>
           <label>Music <input type="range" id="volume-music" aria-label="Music volume" value="45" /><output id="volume-music-value"></output></label>
-          <label>Weather
-            <select id="weather-sound" aria-label="Weather sounds">
-              <option value="auto">Automatic</option>
-              <option value="clear">Clear</option>
-              <option value="wind">Wind</option>
-              <option value="rain">Rain</option>
-              <option value="storm">Thunderstorm</option>
-            </select>
-          </label>
         </div>
         <h3>Display</h3>
         <button type="button" id="signs-setting" class="switch" aria-pressed="true"><span class="words"><strong>Problem signs</strong><small>Signs on the left say what the town lacks.</small></span></button>
         <button type="button" id="daylight-setting" class="switch" aria-pressed="false"><span class="words"><strong>Always daytime</strong><small>Stays light while the clock runs on.</small></span></button>
+        <div class="sound-mix sky-mix">
+          <label>Season
+            <select id="season-look" data-tip="Season&#10;How the land, trees and roofs look. It changes nothing else.">
+              <option value="auto">By the calendar</option>
+              <option value="spring">Always spring</option>
+              <option value="summer">Always summer</option>
+              <option value="autumn">Always autumn</option>
+              <option value="winter">Always winter</option>
+            </select>
+          </label>
+          <label>Weather
+            <select id="weather-sound" data-tip="Weather&#10;What you see and hear. It changes nothing else.">
+              <option value="auto">It changes</option>
+              <option value="clear">Always clear</option>
+              <option value="wind">Always windy</option>
+              <option value="rain">Always rain or snow</option>
+              <option value="storm">Always stormy</option>
+              <option value="fog">Always foggy</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <div id="menu-controls" class="menu-page" role="tabpanel" aria-labelledby="menu-tab-controls" hidden>

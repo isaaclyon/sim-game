@@ -28,10 +28,13 @@ export const taxText = (total: number, payers: number, payer: string) =>
 export const anHour = (n: number) => `${n < 0 ? '-' : '+'}${dollars(Math.abs(n))} an hour`;
 const percent = (part: number, whole: number) => (whole ? (100 * part) / whole : 0);
 
-export function clockText(s: Pick<Stats, 'day' | 'secondOfDay'>) {
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+
+/** `Spring, day 2, 08:05`. */
+export function clockText(s: Pick<Stats, 'day' | 'secondOfDay' | 'year'>) {
   const hh = String(Math.floor(s.secondOfDay / 3600)).padStart(2, '0');
   const mm = String(Math.floor((s.secondOfDay % 3600) / 60)).padStart(2, '0');
-  return `Day ${s.day}, ${hh}:${mm}`;
+  return `${SEASONS[Math.floor(s.year) % 4]}, day ${s.day}, ${hh}:${mm}`;
 }
 
 /** A mood from the sim, 0 to 100, in a word with its number: `Content (62)` (ADR 0058). */

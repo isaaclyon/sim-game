@@ -64,6 +64,8 @@ export function readStats(s: Sim): Stats {
     tick: st.tick,
     day: st.day,
     secondOfDay: st.second_of_day,
+    year: st.year,
+    warm: st.warm,
     agents: st.agents,
     population: st.population,
     children: st.children,

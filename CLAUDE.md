@@ -211,6 +211,10 @@ report a small bug than wait for a polished one.
   1 = two to four homes, 2 = townhouses and walk-ups, 3 = apartments; sent like `taxes`. A home's card carries `next`, the zone of what could
   replace it, and `hold`, why not yet (`Hold`, 0 = about to, 11 = builders are busy); shops, offices and industry have them too (ADR 0110); `closing` with `hold` 1 = it makes way. `demand.houses` is the part of
   `residential` only houses answer.
+- Seasons and weather (ADR 0114): eight days make a year, two to a season, from spring on day 1 (`Season::of`, `SEASON_DAYS`). Frame stats carry `year`,
+  0 to 4 from the start of spring, and `warm`, whether today fills the beaches: all the sim knows of it. Weather, snow, leaves, crops and fog are worked out on the page
+  from the clock (`web/src/seasons/weather.ts`), never sent, saved or hashed; nothing in the sim may ask for them. `seasons/dress.ts` teaches every
+  lit (`MeshLambertMaterial`) material the year the first time it is drawn: say how one takes it with `userData.season` on it or on a group (`Kind`), `bare` for water, people and smoke.
 - Busy places (ADR 0112): `bustle` carries `lots`, `[level, n, x0, y0, …]` per zoned lot, 0 = quiet to 1, in steps of a twentieth; empty while no land is zoned
   for shops or for any size; sent like `taxes`. A shop's card carries `footfall`: `score`, `onFoot` and `driving` a day, `corner`, `stop`. Whatever moves an agent
   onto another road calls `World::note_passing`. Small shops may stand on land zoned 13.

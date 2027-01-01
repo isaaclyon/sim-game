@@ -16,7 +16,8 @@ import { biomeOf, regionOf } from './biome.ts';
 import { setCactusGardens } from './cactus.ts';
 import type { Clearance } from './clearance.ts';
 import { Crags } from './crags.ts';
-import { samples } from './fields.ts';
+import { balesGeometry, stageOf } from './crops.ts';
+import { type Field, samples } from './fields.ts';
 import { hills } from './hills.ts';
 import { Land } from './land.ts';
 import { Past } from './past.ts';
@@ -46,10 +47,15 @@ type LandMessage = Extract<FromWorker, { type: 'land' }>;
 export class Scenery {
   readonly group = new THREE.Group();
   private readonly clearance: Clearance;
-  private land?: Land;
+  land?: Land;
   private ground?: { pending: GroundChunk[]; material: THREE.MeshLambertMaterial };
   private river: River | null = null;
-  private climate: Climate = TEMPERATE;
+  climate: Climate = TEMPERATE;
+  /** When in the year the fields are, 0 to 4, or null where they stay as they are. */
+  year: number | null = null;
+  private open: Field[] = [];
+  private farmed = '';
+  private bales?: THREE.Mesh;
   private reach = 0;
   private tails: Float32Array = new Float32Array();
   private edges: ArrayLike<number> = [];
@@ -69,6 +75,11 @@ export class Scenery {
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
+  }
+
+  /** Whether leaves and fields change with the seasons here. */
+  get changes(): boolean {
+    return !biomeOf(this.climate).desert;
   }
 
   /** Whose buildings join the ordinary ones here (ADR 0102). */
@@ -159,7 +170,9 @@ export class Scenery {
     this.fields = flat(new THREE.BufferGeometry(), material, -8);
     this.ways = flat(new THREE.BufferGeometry(), material, -7.95);
     // Over the fields' tracks, and ending at the river's shore, which is drawn before.
-    this.brooks = flat(new THREE.BufferGeometry(), material, -7.9);
+    const stream = material.clone();
+    stream.userData.season = 'bare';
+    this.brooks = flat(new THREE.BufferGeometry(), stream, -7.9);
     this.mouths = flat(new THREE.BufferGeometry(), wetMaterial(), -8.5);
     this.mouths.userData = LEVEL;
     this.group.add(this.fields, this.ways, this.brooks, this.mouths);
@@ -179,7 +192,12 @@ export class Scenery {
     );
     this.posts.castShadow = true;
     this.posts.userData = LEVEL;
-    this.group.add(this.rocks, this.culverts, this.posts);
+    this.bales = new THREE.Mesh(
+      new THREE.BufferGeometry(),
+      new THREE.MeshLambertMaterial({ vertexColors: true }),
+    );
+    this.bales.castShadow = this.bales.receiveShadow = true;
+    this.group.add(this.rocks, this.culverts, this.posts, this.bales);
     this.wild = wildTrees(land);
     this.trees = forest ?? new Forest(biome);
     this.group.add(this.trees.group);
@@ -203,6 +221,7 @@ export class Scenery {
   update(view?: SceneDetail) {
     this.drawGround(view);
     this.reindex();
+    this.farm();
     this.trees?.update(this.wild, view);
   }
 
@@ -230,6 +249,28 @@ export class Scenery {
     }
   }
 
+  /** Draws the fields again when any of them has come a stage further. */
+  private farm() {
+    const { open, year, land } = this;
+    if (!land || !this.fields || !this.bales) return;
+    // Looking over all of them some fifty times a season is often enough.
+    const now = year === null ? null : Math.floor(year * 50) / 50;
+    const stages = `:${now === null ? '' : open.map((f) => stageOf(f, now)).join()}`;
+    if (stages === this.farmed) return;
+    this.farmed = stages;
+    const bales = balesGeometry(now === null ? [] : open, now ?? 0);
+    this.bales.visible = bales.getAttribute('position').count > 0;
+    for (const [mesh, geometry] of [
+      [this.fields, fieldsGeometry(open, land.biome, now)],
+      [this.bales, bales],
+    ] as const) {
+      mesh.geometry.dispose();
+      mesh.geometry = geometry;
+      if (geometry.getAttribute('position').count) geometry.computeBoundingSphere();
+      dropArraysOnUpload(geometry);
+    }
+  }
+
   private sites: Float32Array = new Float32Array();
   crossings(sites: Float32Array) {
     this.sites = sites;
@@ -247,12 +288,10 @@ export class Scenery {
       return;
     this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
-    const fields = this.land.fields.filter((f) =>
+    this.open = this.land.fields.filter((f) =>
       samples({ corners: f.core ?? f.corners }).every(([x, y]) => open(x, y)),
     );
-    this.fields.geometry.dispose();
-    this.fields.geometry = fieldsGeometry(fields, this.land.biome);
-    dropArraysOnUpload(this.fields.geometry);
+    this.farmed = '';
     const rocks = this.crags?.geometry((x, y, margin) => !c.blocked(x, y, margin));
     if (rocks && this.rocks) {
       this.rocks.geometry.dispose();
@@ -326,6 +365,7 @@ function seaFloor([x0, y0, x1, y1]: [number, number, number, number], reach: num
     polygonOffsetFactor: 2,
     polygonOffsetUnits: 32,
   });
+  material.userData.season = 'bare';
   const mesh = flat(geometry, material, -12);
   mesh.position.y = WATER_Y;
   mesh.userData = LEVEL;

@@ -2,9 +2,10 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::clock::Season;
 use crate::rng::mix;
 
-/// Salt for beach warm-day rolls (matches ADR 0101 for temperate maps).
+/// Salt for beach warm-day rolls (ADR 0101).
 const SEASIDE_SALT: u64 = 0x7365_6173;
 
 /// Biome and climate parameters stored on `Land` and saved with the city.
@@ -44,20 +45,24 @@ impl Climate {
         [self.warmth, self.lushness, self.forest]
     }
 
-    /// Whether `day` is warm enough for full beach attendance.
-    /// Temperate (`warmth == 50`) keeps the exact 3-in-5 check of ADR 0101.
+    /// Whether `day` is warm enough for full beach attendance, by its season (ADR 0114): on
+    /// temperate land 50% of spring days, 95% in summer, 40% in autumn and none in winter.
     pub fn warm_day(self, seed: u64, day: u32) -> bool {
-        let roll = mix(seed ^ SEASIDE_SALT, u64::from(day));
-        if self.warmth == Self::TEMPERATE.warmth {
-            return roll % 5 < 3;
-        }
-        // Scale from 5% at warmth 0 through 60% at 50 up to 95% at 100.
-        let pct = if self.warmth < 50 {
-            5 + (u64::from(self.warmth) * 55) / 50
+        // Over the year from 5% at warmth 0 through 60% at 50 up to 95% at 100.
+        let warmth = i32::from(self.warmth);
+        let year = if warmth < 50 {
+            5 + warmth * 55 / 50
         } else {
-            60 + (u64::from(self.warmth - 50) * 35) / 50
+            60 + (warmth - 50) * 35 / 50
         };
-        roll % 100 < pct
+        let season = match Season::of(day) {
+            Season::Spring => -10,
+            Season::Summer => 35,
+            Season::Autumn => -20,
+            Season::Winter => -60,
+        };
+        let percent = (year + season).clamp(0, 98) as u64;
+        mix(seed ^ SEASIDE_SALT, u64::from(day)) % 100 < percent
     }
 
     /// Multiplier for inland groundwater pump output (not beside a river or lake).

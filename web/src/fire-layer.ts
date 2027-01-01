@@ -31,7 +31,10 @@ const DOT = new THREE.DataTexture(
 DOT.needsUpdate = true;
 const flame = new THREE.MeshBasicMaterial({ color: 0xff7a1a });
 const core = new THREE.MeshBasicMaterial({ color: 0xffd04a });
-const smoke = new THREE.MeshLambertMaterial({ color: 0x3a3a3c, transparent: true, opacity: 0.55 });
+const smoke = new THREE.MeshLambertMaterial({
+  ...{ color: 0x3a3a3c, transparent: true, opacity: 0.55 },
+  userData: { season: 'bare' },
+});
 const cone = new THREE.ConeGeometry(1, 1, 6);
 const puff = new THREE.IcosahedronGeometry(1, 0);
 const CHAR = new THREE.Color(0x2b2724);

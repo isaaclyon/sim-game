@@ -5,7 +5,7 @@
 use super::{ParkKind, World};
 use crate::building::BuildingId;
 use crate::citizen::{Activity, CitizenId, Traits, traits};
-use crate::clock::{SECONDS_PER_DAY, clock_at};
+use crate::clock::{SECONDS_PER_DAY, Season, clock_at};
 use crate::rng::mix;
 use crate::zone::Zone;
 
@@ -42,6 +42,8 @@ const NIGHT_WORKERS_RISE: u32 = 13 * HOUR;
 const OUTING: u32 = 2 * HOUR;
 /// How much of its draw a beach keeps on a day that is not warm.
 const COOL_DAY: f32 = 0.1;
+/// And how much more than usual a warm day in summer gives it (ADR 0114).
+const SUMMER_DAY: f32 = 4.0;
 const VENUE_SALT: u64 = 0x7665_6e75;
 
 /// Why someone goes out.
@@ -106,8 +108,14 @@ impl World {
         if let Some(kind) = self.park_kind(b) {
             let (opens, closes) = kind.hours();
             let mut appeal = kind.appeal();
-            if kind == ParkKind::Beach && !self.warm_today() {
-                appeal = appeal.map(|a| a * COOL_DAY);
+            if kind == ParkKind::Beach {
+                let day = clock_at(self.totals.tick, self.cfg.dt).day;
+                let draw = match (self.warm_day(day), Season::of(day)) {
+                    (false, _) => COOL_DAY,
+                    (true, Season::Summer) => SUMMER_DAY,
+                    (true, _) => 1.0,
+                };
+                appeal = appeal.map(|a| a * draw);
             }
             return Some(Venue {
                 opens: u32::from(opens) * HOUR,
