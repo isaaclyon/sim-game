@@ -697,7 +697,8 @@ hand stays possible.
 - **A town that grows denser by itself – built** ([ADR 0109](adrs/0109-homes-grow-denser-by-themselves.md),
   [0110](adrs/0110-work-grows-with-the-town-and-builders-take-time.md)). Zone homes, shops or industry for any size or kept small; the town
   decides the rest. Shops gather on the corners and streets most people pass, among homes too
-  ([0112](adrs/0112-shops-gather-where-people-pass.md)). Next: the owner plays it. Then a mixed-use switch and merging lots.
+  ([0112](adrs/0112-shops-gather-where-people-pass.md)). Mixed use is allowed on that land rather than painted
+  ([0111](adrs/0111-mixed-use-is-something-land-allows.md)). Next: the owner plays it. Then merging lots.
 - **Land with a past – built** ([ADR 0113](adrs/0113-a-map-has-a-past.md)). New maps start with farm lanes, fields and an old river
   crossing. Roads along them cost less, growth starts there and grids bend to them. Next: the owner plays it.
   Then quarters that bend too.

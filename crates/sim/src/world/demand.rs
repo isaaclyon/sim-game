@@ -119,8 +119,11 @@ impl World {
             | Zone::WalkUp
             | Zone::ResidentialHigh
             | Zone::Mixed
-            | Zone::Homes => d.residential,
-            Zone::CommercialLow | Zone::CommercialHigh | Zone::Shops => d.commercial,
+            | Zone::Homes
+            | Zone::HomesMixed => d.residential,
+            Zone::CommercialLow | Zone::CommercialHigh | Zone::Shops | Zone::ShopsMixed => {
+                d.commercial
+            }
             Zone::IndustrialLow | Zone::IndustrialHigh | Zone::Industry => d.industrial,
             Zone::Office => d.offices,
             Zone::None | Zone::PrimarySchool | Zone::PublicSpace | Zone::HighSchool => 0,
@@ -192,11 +195,11 @@ impl World {
                     .defer(lot, painted, tick, dt, seed, Wait::Demand);
                 continue;
             }
-            let homes = painted == Zone::Homes;
+            let homes = painted.base() == Zone::Homes;
             // The town decides how large these get (ADR 0109, 0110).
-            let chosen = homes || matches!(painted, Zone::Shops | Zone::Industry);
+            let chosen = homes || matches!(painted.base(), Zone::Shops | Zone::Industry);
             let Some(zone) = (if homes {
-                self.home_to_build(lot)
+                self.home_to_build(lot, painted)
             } else if chosen {
                 self.work_to_build(lot, painted)
             } else {
@@ -243,7 +246,7 @@ impl World {
             self.powered_new_building(demand, lot, source);
             self.watered_new_building(water, lot);
             self.register_buildings();
-            if homes && zone.is_home() {
+            if chosen && zone.is_home() {
                 self.note_home(lot);
             } else if painted.is_open() {
                 self.note_workplace(lot);

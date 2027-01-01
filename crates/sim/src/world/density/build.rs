@@ -1,4 +1,4 @@
-//! What goes up on free land zoned `Homes` (ADR 0109).
+//! What goes up on free land zoned `Homes` (ADR 0109), mixed or not.
 
 use super::World;
 use super::outlook::{SETTLED_S, carried};
@@ -14,12 +14,15 @@ pub(super) const NARROW: f32 = 11.9;
 impl World {
     /// What a due lot zoned `Homes` gets, or `None` while nothing is wanted there. Free land goes straight to
     /// what its place carries, as far as the town is short of homes; a house is what remains.
-    pub(in crate::world) fn home_to_build(&mut self, lot: LotId) -> Option<Zone> {
+    pub(in crate::world) fn home_to_build(&mut self, lot: LotId, painted: Zone) -> Option<Zone> {
         if let Some(&(zone, _)) = self.density.plans.get(&lot) {
             if zone == Zone::Townhouse || self.would_house(lot, zone).is_some() {
                 return Some(zone);
             }
             self.density.plans.remove(&lot);
+        }
+        if self.would_mix(lot, painted) {
+            return Some(Zone::Mixed);
         }
         if self.shop_to_build(lot) {
             return Some(Zone::CommercialLow);
@@ -64,6 +67,7 @@ impl World {
             Zone::ResidentialHigh,
             Zone::CommercialHigh,
             Zone::IndustrialHigh,
+            Zone::Mixed,
         ] {
             let cells: Vec<u32> = (0..self.zones.cells.len() as u32)
                 .filter(|&c| self.zones.cells[c as usize] == zone as u8)
@@ -101,10 +105,10 @@ impl World {
 
     /// The building that would go up on `lot` now.
     pub(in crate::world) fn plan_building(&self, lot: LotId, zone: Zone) -> Option<Plan> {
-        let floors = if zone == Zone::Office {
-            self.office_floors(lot)
-        } else {
-            0
+        let floors = match zone {
+            Zone::Office => self.office_floors(lot),
+            Zone::Mixed if self.lots.zone(lot, &self.zones).is_open() => self.flats_over(lot),
+            _ => 0,
         };
         let (policy, seed) = (self.parking.policy, self.cfg.seed);
         (self.buildings).plan(lot, (zone, floors), &self.lots, &self.roads, policy, seed)
@@ -134,7 +138,8 @@ impl World {
         let (tick, dt, seed) = (self.totals.tick, self.cfg.dt, self.cfg.seed);
         let Some((rect, row)) = row else {
             self.plan_homes(lot, Zone::WalkUp);
-            (self.buildings).defer(lot, Zone::Homes, tick, dt, seed, Wait::Demand);
+            let painted = self.lots.zone(lot, &self.zones);
+            (self.buildings).defer(lot, painted, tick, dt, seed, Wait::Demand);
             return true;
         };
         if self.density.plans.remove(&lot).is_none() {

@@ -40,11 +40,14 @@ pub enum Zone {
     Shops = 16,
     /// Workshops and factories, as the place asks for (ADR 0110). Never a building's use.
     Industry = 17,
+    /// `Homes` and `Shops` that may have both in one building (ADR 0111). Never a building's use.
+    HomesMixed = 18,
+    ShopsMixed = 19,
 }
 
 impl Zone {
     /// One past the highest cell byte, for counts per zone.
-    pub(crate) const BYTES: usize = Zone::Industry as usize + 1;
+    pub(crate) const BYTES: usize = Zone::ShopsMixed as usize + 1;
 
     pub fn from_u8(v: u8) -> Option<Zone> {
         Some(match v {
@@ -61,6 +64,8 @@ impl Zone {
             13 => Zone::Homes,
             16 => Zone::Shops,
             17 => Zone::Industry,
+            18 => Zone::HomesMixed,
+            19 => Zone::ShopsMixed,
             _ => return None,
         })
     }
@@ -76,6 +81,7 @@ impl Zone {
                 | Zone::ResidentialHigh
                 | Zone::Mixed
                 | Zone::Homes
+                | Zone::HomesMixed
         )
     }
 
@@ -83,22 +89,50 @@ impl Zone {
     /// before land was zoned for houses stay, as they may in a real town, so painting a street for houses
     /// protects it (ADR 0109).
     pub fn keeps(self, built: Zone) -> bool {
+        let is = |zone| self.base() == zone;
         self == built
-            || matches!(self, Zone::ResidentialLow | Zone::Homes)
+            // Flats over shops stay where both may no longer share a building (ADR 0111).
+            || built == Zone::Mixed && (is(Zone::Homes) || is(Zone::Shops))
+            || (is(Zone::ResidentialLow) || is(Zone::Homes))
                 && built.is_home()
                 && built != Zone::Mixed
             // A corner shop among homes (ADR 0112).
-            || self == Zone::Homes && built == Zone::CommercialLow
-            || self == Zone::Shops && matches!(built, Zone::CommercialLow | Zone::CommercialHigh)
-            || self == Zone::Industry && matches!(built, Zone::IndustrialLow | Zone::IndustrialHigh)
+            || is(Zone::Homes) && built == Zone::CommercialLow
+            || is(Zone::Shops) && matches!(built, Zone::CommercialLow | Zone::CommercialHigh)
+            || is(Zone::Industry) && matches!(built, Zone::IndustrialLow | Zone::IndustrialHigh)
     }
 
     /// Land where the town decides how large things get (ADR 0109, 0110).
     pub fn is_open(self) -> bool {
         matches!(
-            self,
+            self.base(),
             Zone::Homes | Zone::Shops | Zone::Industry | Zone::Office
         )
+    }
+
+    /// What land is zoned for, whether or not it may be mixed.
+    pub fn base(self) -> Zone {
+        match self {
+            Zone::HomesMixed => Zone::Homes,
+            Zone::ShopsMixed => Zone::Shops,
+            zone => zone,
+        }
+    }
+
+    /// Whether homes and shops may share a building there (ADR 0111).
+    pub fn allows_mixed(self) -> bool {
+        self != self.base()
+    }
+
+    /// What land zoned this way is zoned for after the brush `zone` passes over it. The one for mixed use
+    /// only adds to homes and shops of any size; any other zones afresh.
+    pub(crate) fn after(self, zone: Zone) -> Zone {
+        match self.base() {
+            _ if !zone.allows_mixed() => zone,
+            Zone::Homes => Zone::HomesMixed,
+            Zone::Shops => Zone::ShopsMixed,
+            _ => self,
+        }
     }
 
     /// What land zoned for one size of building, by a brush that is gone, is zoned for now.
@@ -107,6 +141,7 @@ impl Zone {
             Zone::Townhouse | Zone::ResidentialHigh => Zone::Homes,
             Zone::CommercialHigh => Zone::Shops,
             Zone::IndustrialHigh => Zone::Industry,
+            Zone::Mixed => Zone::HomesMixed,
             zone => zone,
         }
     }
@@ -115,7 +150,11 @@ impl Zone {
     pub fn is_shop(self) -> bool {
         matches!(
             self,
-            Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed | Zone::Shops
+            Zone::CommercialLow
+                | Zone::CommercialHigh
+                | Zone::Mixed
+                | Zone::Shops
+                | Zone::ShopsMixed
         )
     }
 

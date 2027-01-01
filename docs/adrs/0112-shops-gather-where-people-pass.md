@@ -3,7 +3,7 @@
 - Status: Accepted; implemented
 - Date: 2027-01-01
 - Extends: [0109](0109-homes-grow-denser-by-themselves.md), [0110](0110-work-grows-with-the-town-and-builders-take-time.md)
-- 0111 is left for work on homes and shops in one building, under way on another branch.
+- See also: [0111](0111-mixed-use-is-something-land-allows.md), homes and shops in one building
 
 ## Context
 

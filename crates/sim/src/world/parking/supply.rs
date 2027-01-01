@@ -18,11 +18,14 @@ pub fn apron_area(zone: Zone, policy: ParkingPolicy, lot_area: f32) -> f32 {
     // industrial lots fit a modest baseline in existing yards and shrink above it (ADR 0097).
     let (req_per_10, baseline) = match zone {
         Zone::ResidentialLow | Zone::Plex => (policy.res, 0),
-        Zone::CommercialLow | Zone::CommercialHigh | Zone::Shops => (policy.com, 5),
+        Zone::CommercialLow | Zone::CommercialHigh | Zone::Shops | Zone::ShopsMixed => {
+            (policy.com, 5)
+        }
         Zone::IndustrialLow | Zone::IndustrialHigh | Zone::Industry => (policy.ind, 4),
         Zone::Townhouse
         | Zone::WalkUp
         | Zone::Homes
+        | Zone::HomesMixed
         | Zone::ResidentialHigh
         | Zone::Mixed
         | Zone::Office
@@ -90,12 +93,16 @@ pub fn building_stalls_for(
     let req_per_10 = match zone {
         Zone::ResidentialLow | Zone::Plex | Zone::WalkUp | Zone::ResidentialHigh => policy.res,
         Zone::Townhouse => policy.res.saturating_sub(10),
-        Zone::CommercialLow | Zone::CommercialHigh | Zone::Mixed | Zone::Shops => policy.com,
+        Zone::CommercialLow
+        | Zone::CommercialHigh
+        | Zone::Mixed
+        | Zone::Shops
+        | Zone::ShopsMixed => policy.com,
         Zone::Office => policy.off,
         Zone::IndustrialLow | Zone::IndustrialHigh | Zone::Industry => policy.ind,
         Zone::PrimarySchool => 8,
         Zone::HighSchool => 14,
-        Zone::PublicSpace | Zone::Homes | Zone::None => return 0,
+        Zone::PublicSpace | Zone::Homes | Zone::HomesMixed | Zone::None => return 0,
     };
     if req_per_10 == 0 {
         return 0;

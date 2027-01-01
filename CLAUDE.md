@@ -186,7 +186,8 @@ report a small bug than wait for a polished one.
   `crates/sim/src/quarter/` plans changes what recorded commands build. A new kind is an entry in its `kinds/`, one in `web/src/ui/quarter-items.ts` and a sketch in `quarter-plans.ts`; its era goes in `unlocks.ts` too.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
-  9 = flats over shops (ADR 0067), 10 = offices (ADR 0075), 13 = homes, 16 = shops and 17 = industry of any size (ADR 0109, 0110); 7 and 8 are placed schools, never painted.
+  10 = offices (ADR 0075), 13 = homes, 16 = shops and 17 = industry of any size (ADR 0109, 0110), 18 and 19 = those homes and shops with
+  mixed use allowed (ADR 0111; the brush sends 18, which turns 13 into 18, 16 into 19 and leaves the rest); 9 = flats over shops, buildings only; 7 and 8 are placed schools, never painted.
   2, 4, 6 and 11 (townhouses, ADR 0076) are no longer on the board. Buildings also have 14 = two to four homes in one, 15 = a walk-up; ask `Zone::keeps`
   whether a building may stay on a lot, never whether the two are equal.
   Sent whole when the zone grid's version changes.
@@ -206,7 +207,7 @@ report a small bug than wait for a polished one.
   cell: 0 = nobody lives there, else 1 + residents' mean mood × 254 / 100 (ADR 0058). Sent
   whole when either changes, at most once a real second while running; start, edits and pause
   flush immediately.
-- Homes growing denser (ADR 0109): `density` carries `lots`, `[level, n, x0, y0, …]` per lot zoned 13: what its place carries, 0 = houses,
+- Homes growing denser (ADR 0109): `density` carries `lots`, `[level, n, x0, y0, …]` per lot zoned 13 or 18: what its place carries, 0 = houses,
   1 = two to four homes, 2 = townhouses and walk-ups, 3 = apartments; sent like `taxes`. A home's card carries `next`, the zone of what could
   replace it, and `hold`, why not yet (`Hold`, 0 = about to, 11 = builders are busy); shops, offices and industry have them too (ADR 0110); `closing` with `hold` 1 = it makes way. `demand.houses` is the part of
   `residential` only houses answer.
@@ -449,7 +450,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v42.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v43.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

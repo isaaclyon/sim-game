@@ -36,7 +36,7 @@ was measured against a fixed number of jobs, all of a large town's middle came t
 - In the test town of 90 blocks (`examples/density_town.rs`, seed 1) about 2,100 people became 8,500 in eight days. Before, 2,100 became 11,500 in three.
   Stores took the middle, factories the far side, and houses stayed at the edge.
 - Most industry lots in that town were too small for a factory. Lots are still not merged, so long blocks with deep lots make factories likelier.
-- Flats over shops stay a brush of their own.
+- Flats over shops stay a brush of their own, until [0111](0111-mixed-use-is-something-land-allows.md).
 - `traffic_bench`, against the build before ADR 0109: 0.95 ms a tick before and 0.96 after at the default size (three runs each, p99 1.83 and
   2.08), and 10.1 before and 10.6 after with `--scale la` (one run each, so a few percent may be noise). Its towns do not grow. In the growing
   test town all of the sim took about 0.03 ms a tick.

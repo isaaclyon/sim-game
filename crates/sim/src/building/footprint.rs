@@ -151,6 +151,8 @@ pub(super) fn make(
         Zone::None
         | Zone::Homes
         | Zone::Shops
+        | Zone::HomesMixed
+        | Zone::ShopsMixed
         | Zone::Industry
         | Zone::PrimarySchool
         | Zone::PublicSpace

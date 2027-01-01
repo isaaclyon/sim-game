@@ -47,7 +47,7 @@ const BUILDINGS: Record<number, [number, number, number, number]> = {
   [Zone.CommercialHigh]: [20, 13, 9, 0],
   [Zone.Shops]: [20, 13, 9, 0],
   [Zone.Industry]: [26, 18, 11, 2],
-  [Zone.Mixed]: [16, 12, 16, 0],
+  [Zone.HomesMixed]: [16, 12, 10, 0],
   [Zone.Office]: [17, 14, 24, 0],
   [Zone.IndustrialLow]: [20, 14, 7, 1],
   [Zone.IndustrialHigh]: [26, 18, 11, 2],
@@ -68,6 +68,7 @@ const DRAWN_AS: Partial<Record<Zone, Zone>> = {
   [Zone.Homes]: Zone.ResidentialHigh,
   [Zone.Shops]: Zone.CommercialHigh,
   [Zone.Industry]: Zone.IndustrialHigh,
+  [Zone.HomesMixed]: Zone.Mixed,
 };
 
 /** The building kit's model for `zone` on its lot; the front edge faces the viewer. */

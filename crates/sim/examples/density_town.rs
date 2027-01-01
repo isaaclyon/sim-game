@@ -1,8 +1,9 @@
 //! A town zoned for homes, shops, offices and industry of any size (ADR 0109, 0110), to see how fast it grows and
 //! whether a centre forms by itself.
 //! `--seed N`, `--ticks N`, `--flat` (no land kept for houses), `--no-shops` (none zoned, so they only open where
-//! enough people pass, ADR 0112), `--main N` (which street across is the main road), `--through N` (the only street
-//! that joins the two halves of town), `--save FILE`.
+//! enough people pass, ADR 0112), `--mixed` (homes and shops may share a building everywhere, ADR 0111), `--main N`
+//! (which street across is the main road), `--through N` (the only street that joins the two halves of town),
+//! `--save FILE`.
 #![allow(clippy::disallowed_methods, clippy::print_stdout)]
 use sim::power::PlantKind;
 use sim::road::RoadClass;
@@ -41,6 +42,7 @@ fn main() {
     let seed: u64 = value("--seed").map_or(1, |v| v.parse().unwrap());
     let ticks: u64 = value("--ticks").map_or(300_000, |v| v.parse().unwrap());
     let plan = &PLANS[usize::from(args.iter().any(|a| a == "--flat"))];
+    let mixed = args.iter().any(|a| a == "--mixed");
     let unpainted = args.iter().any(|a| a == "--no-shops");
     let main: usize = value("--main").map_or(4, |v| v.parse().unwrap());
     let through: Option<usize> = value("--through").map(|v| v.parse().unwrap());
@@ -94,6 +96,11 @@ fn main() {
                 'I' => Zone::Industry,
                 _ => Zone::Homes,
             };
+            let zone = match zone {
+                Zone::Homes if mixed => Zone::HomesMixed,
+                Zone::Shops if mixed => Zone::ShopsMixed,
+                zone => zone,
+            };
             let (x, y) = (ox + (c as f32 + 0.5) * STEP, oy + (r as f32 + 0.5) * STEP);
             w.apply(Command::FillBlock { x, y, zone });
         }
@@ -113,7 +120,7 @@ fn main() {
         });
     }
     println!(
-        "tick pop jobless demand houses-wanted | house plex town walkup flats | shop store light heavy offices floors | closing ms/tick"
+        "tick pop jobless demand houses-wanted | house plex town walkup flats | shop store light heavy offices floors | mixed closing ms/tick"
     );
     for part in 1..=12 {
         let start = std::time::Instant::now();
@@ -134,7 +141,7 @@ fn main() {
             .collect();
         let floors = offices.iter().sum::<f32>() / offices.len().max(1) as f32;
         println!(
-            "{} {} {} {} {} | {} {} {} {} {} | {} {} {} {} {} {floors:.1} | {} {ms:.3}",
+            "{} {} {} {} {} | {} {} {} {} {} | {} {} {} {} {} {floors:.1} | {} {} {ms:.3}",
             part * ticks / 12,
             s.population,
             s.unemployed,
@@ -150,6 +157,7 @@ fn main() {
             count(Zone::IndustrialLow),
             count(Zone::IndustrialHigh),
             count(Zone::Office),
+            count(Zone::Mixed),
             closing.count(),
         );
     }
@@ -162,6 +170,18 @@ fn main() {
         at += 2 + 2 * carries[at + 1] as usize;
     }
     println!("carries {levels:?}");
+    // How many flats over shops have 1, 2, … floors of flats, by 200 m rings round the middle.
+    let mut rings = [[0u32; 7]; 4];
+    for b in w.buildings.active_buildings() {
+        if w.buildings.zone[b as usize] == Zone::Mixed {
+            let (x, y) = w.buildings.footprint(b)[0];
+            let half = (cols as f32 * STEP / 2.0, rows as f32 * STEP / 2.0);
+            let far = (x - ox - half.0).hypot(y - oy - half.1);
+            let flats = ((w.buildings.height[b as usize] - 4.0) / 3.0) as usize;
+            rings[((far / 200.0) as usize).min(3)][flats.min(6)] += 1;
+        }
+    }
+    println!("flats over shops {rings:?}");
     busy_places(&w, (ox, oy), (cols, rows));
     let mut map = vec![vec!['.'; cols]; rows];
     let mut holds = std::collections::BTreeMap::new();

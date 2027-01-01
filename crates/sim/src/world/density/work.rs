@@ -111,17 +111,20 @@ impl World {
 
     /// What a due lot for shops or industry of any size gets, or `None` while nothing is wanted there.
     pub(in crate::world) fn work_to_build(&mut self, lot: LotId, painted: Zone) -> Option<Zone> {
-        let (small, large) = match painted {
+        let (small, large) = match painted.base() {
             Zone::Shops => (Zone::CommercialLow, Zone::CommercialHigh),
             _ => (Zone::IndustrialLow, Zone::IndustrialHigh),
         };
         if let Some(&(zone, _)) = self.density.plans.get(&lot) {
             return Some(zone);
         }
+        if self.would_mix(lot, painted) {
+            return Some(Zone::Mixed);
+        }
         if !self.cfg.ignore_demand && self.demand_for(small) <= self.land_threshold(lot, small) {
             return None;
         }
-        if painted == Zone::Shops && self.buildings.burnt_tower(lot, large).is_some() {
+        if painted.base() == Zone::Shops && self.buildings.burnt_tower(lot, large).is_some() {
             return Some(large);
         }
         let grows = self.era >= Era::Town
@@ -149,7 +152,7 @@ impl World {
             return hold(Some(Hold::Under));
         }
         let lot = self.buildings.lot[i];
-        let painted = self.lots.zone(lot, &self.zones);
+        let painted = self.lots.zone(lot, &self.zones).base();
         if self.building_closing(b) || painted != any && painted != now {
             return None;
         }
@@ -205,7 +208,8 @@ impl World {
             Zone::Office if !self.buildings.is_tower(b) => (Zone::Office, Zone::Office),
             _ => return None,
         };
-        if self.lots.zone(lot, &self.zones) != any || self.place_refuses(lot, next).is_some() {
+        if self.lots.zone(lot, &self.zones).base() != any || self.place_refuses(lot, next).is_some()
+        {
             return None;
         }
         Some(match next {

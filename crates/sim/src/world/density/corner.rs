@@ -27,7 +27,7 @@ impl World {
 
     /// How busy the place of `lot`, on land for homes, is if that draws a shop there; `None` if it does not,
     /// or if a busier lot zoned for shops is free.
-    fn draws_shop(&self, lot: LotId) -> Option<f32> {
+    pub(super) fn draws_shop(&self, lot: LotId) -> Option<f32> {
         if self.lots.frontage[lot as usize] < NARROW {
             return None;
         }
@@ -93,7 +93,7 @@ impl World {
     }
 
     fn for_homes(&self, lot: LotId) -> bool {
-        self.lots.zone(lot, &self.zones) == Zone::Homes
+        self.lots.zone(lot, &self.zones).base() == Zone::Homes
     }
 
     /// Jobs of the shop that could take the place of home `b` now, if the town lacks them and its people have

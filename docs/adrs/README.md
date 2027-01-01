@@ -72,7 +72,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0064](0064-four-lane-main-roads.md) | Main roads have two lanes each way, as two queues per direction | Accepted |
 | [0065](0065-cars-brake-and-steer.md) | Cars brake, slow for turns and steer round them along curves | Accepted |
 | [0066](0066-one-way-streets.md) | One-way streets are a road class with a direction | Accepted |
-| [0067](0067-flats-over-shops.md) | Flats over shops are one zone, homes and a workplace at once | Accepted |
+| [0067](0067-flats-over-shops.md) | Flats over shops are one zone, homes and a workplace at once | Accepted; the brush superseded by 0111 |
 | [0068](0068-pedestrian-streets.md) | Pedestrian streets are roads that no car may use | Accepted |
 | [0069](0069-bus-lines-of-roadside-stops.md) | Bus lines are roadside stops, and buses drive in the traffic | Route amended by 0078 |
 | [0070](0070-bikes-and-bike-lanes.md) | People ride bikes, farther where the streets are calm | Accepted |
@@ -116,6 +116,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0108](0108-a-quarter-is-laid-out-by-one-seeded-command.md) | A quarter is laid out by one seeded command | Accepted; all fifteen kinds implemented |
 | [0109](0109-homes-grow-denser-by-themselves.md) | Homes grow denser by themselves | Accepted; implemented; work in 0110 |
 | [0110](0110-work-grows-with-the-town-and-builders-take-time.md) | Work grows with the town, and builders take time | Accepted; implemented |
+| [0111](0111-mixed-use-is-something-land-allows.md) | Mixed use is something land allows | Accepted; implemented |
 | [0112](0112-shops-gather-where-people-pass.md) | Shops gather where people pass | Accepted; implemented |
 | [0113](0113-a-map-has-a-past.md) | A map has a past | Accepted; implemented |
 

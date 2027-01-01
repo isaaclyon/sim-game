@@ -278,11 +278,11 @@ export const CATEGORIES: Category[] = [
       ),
       zone(
         'Shops',
-        'flats-over-shops',
-        'Flats over shops',
-        Zone.Mixed,
+        'mixed-use',
+        'Allow mixed use',
+        Zone.HomesMixed,
         'X 3 times',
-        `Homes with shops on the ground floor.\n+ Shops within a short walk, on the same land\n− Need piped water, and house fewer people than apartments`,
+        `Goes over homes or shops of any size. Near the middle of town shops get flats above them, and some homes make way for shops with flats, one size at a time.\n+ Shops within a short walk, on the same land\n− Needs piped water. Zone the land as homes or shops again to take it back`,
       ),
       zone(
         'Offices and industry',

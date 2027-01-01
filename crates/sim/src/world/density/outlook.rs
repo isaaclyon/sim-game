@@ -62,7 +62,7 @@ pub struct Outlook {
 }
 
 /// How dense a home is, from a house up, and how dense the densest `pressure` carries.
-fn level(zone: Zone) -> usize {
+pub(super) fn level(zone: Zone) -> usize {
     match zone {
         Zone::ResidentialLow => 0,
         Zone::Plex => 1,
@@ -78,17 +78,26 @@ pub(super) fn carried(pressure: f32) -> usize {
 impl World {
     /// What building `b` could become and what it waits for; `None` if nothing larger.
     pub fn outlook(&self, b: BuildingId) -> Option<Outlook> {
+        if self.buildings.active.get(b as usize) != Some(&true) {
+            return None;
+        }
         if self.density.replacing(b) {
             let lot = self.buildings.lot[b as usize];
             let next = self.density.plans.get(&lot)?.0;
             let hold = Some(Hold::Under);
             return Some(Outlook { next, hold });
         }
-        self.home_outlook(b).or_else(|| {
-            (self.buildings.active.get(b as usize) == Some(&true))
-                .then(|| self.work_outlook(b))
-                .flatten()
-        })
+        let home = self.home_outlook(b);
+        if home.is_some_and(|o| o.hold.is_none()) {
+            return home;
+        }
+        // A shop may become a store or get flats above it: whichever comes first.
+        let work = self.work_outlook(b);
+        if work.is_some_and(|o| o.hold.is_none()) {
+            work
+        } else {
+            home.or(work)
+        }
     }
 
     /// What home `b` could become and what it waits for; `None` for anything else and for homes as
@@ -97,22 +106,38 @@ impl World {
         let i = b as usize;
         let now = *self.buildings.zone.get(i)?;
         let stands = self.buildings.active[i];
-        if !stands || !matches!(now, Zone::ResidentialLow | Zone::Plex | Zone::WalkUp) {
+        // A place someone put there (ADR 0055) has no lot.
+        if !stands || !(now.is_home() || now == Zone::CommercialLow) {
             return None;
         }
         let lot = self.buildings.lot[i];
+        let painted = self.lots.zone(lot, &self.zones);
+        let grows = matches!(now, Zone::ResidentialLow | Zone::Plex | Zone::WalkUp);
+        if !grows && !self.may_get_flats(b, painted) {
+            return None;
+        }
         let pressure = self.lot_pressure(lot);
         let planned = self.density.plans.get(&lot).map(|p| p.0);
-        let next = planned.unwrap_or_else(|| self.next_up(lot, level(now), carried(pressure)));
+        if planned.is_some_and(|zone| !zone.is_home()) {
+            return None;
+        }
+        // A house grows into a few homes first.
+        let over_shops = !grows || level(now) > 0 && self.house_to_shop(lot, painted, level(now));
+        let next = planned.unwrap_or_else(|| {
+            if over_shops {
+                Zone::Mixed
+            } else {
+                self.next_up(lot, level(now), carried(pressure))
+            }
+        });
         let hold = |why| Some(Outlook { next, hold: why });
         if self.density.replacing(b) {
             return hold(Some(Hold::Under));
         }
-        let painted = self.lots.zone(lot, &self.zones);
         if self.building_closing(b) {
             return None;
         }
-        if painted != Zone::Homes {
+        if grows && painted.base() != Zone::Homes {
             return (painted == Zone::ResidentialLow)
                 .then_some(hold(Some(Hold::Zoned)))
                 .flatten();
@@ -120,7 +145,12 @@ impl World {
         if level(next) > 1 && self.era < Era::Town {
             return hold(Some(Hold::Era));
         }
-        if carried(pressure) < level(next) {
+        let carries = if next == Zone::Mixed {
+            self.flats_strain(b, painted).is_some()
+        } else {
+            carried(pressure) >= level(next)
+        };
+        if !carries {
             return hold(Some(Hold::Place));
         }
         if self.density.since.contains_key(&b) {
@@ -139,8 +169,9 @@ impl World {
         if water > 0 && !self.water_spare(lot, water) {
             return hold(Some(Hold::Water));
         }
+        let jobs = self.would_employ(lot, next).map_or(0, |e| e.0);
         // As `power_demand` has it for homes.
-        if self.power_spare(lot, people.div_ceil(2)).is_none() {
+        if self.power_spare(lot, (people + jobs).div_ceil(2)).is_none() {
             return hold(Some(Hold::Power));
         }
         if self.nothing_may_stand(lot) {
@@ -179,11 +210,19 @@ impl World {
     /// How far the pressure on home `b`'s place is past what the next size up needs; `None` if it is not.
     pub(super) fn home_strain(&self, b: BuildingId) -> Option<f32> {
         let now = self.buildings.zone[b as usize];
-        if !matches!(now, Zone::ResidentialLow | Zone::Plex | Zone::WalkUp) {
+        // A place someone put there (ADR 0055) has no lot.
+        if !(now.is_home() || now == Zone::CommercialLow) {
             return None;
         }
         let lot = self.buildings.lot[b as usize];
-        if self.lots.zone(lot, &self.zones) != Zone::Homes {
+        let painted = self.lots.zone(lot, &self.zones);
+        if !matches!(now, Zone::ResidentialLow | Zone::Plex | Zone::WalkUp) {
+            // Townhouses and apartments are done: ranked, they would keep the rest from being looked at.
+            return (self.may_get_flats(b, painted))
+                .then(|| self.flats_strain(b, painted))
+                .flatten();
+        }
+        if painted.base() != Zone::Homes {
             return None;
         }
         let spare = self.lot_pressure(lot) - CARRIES[level(now)];

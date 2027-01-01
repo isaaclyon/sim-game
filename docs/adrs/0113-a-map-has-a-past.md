@@ -30,7 +30,7 @@ the high street, a field's edge a property line, and the bridge stands where car
   that snap off gives a straight grid. `bend` is in the command because a replay must build what the player saw.
 - **It forbids nothing.** Lanes carry no traffic, and fields are in nobody's way. The page stops drawing them where roads,
   zones or lots lie.
-- **Save version 42** holds the past after the rest. Version 41 and older open and go on without one.
+- **Save version 43** holds the past after the rest. Version 42 and older open and go on without one.
 
 ## Consequences
 

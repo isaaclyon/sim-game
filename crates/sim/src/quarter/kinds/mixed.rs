@@ -9,8 +9,8 @@ const STREET: &[RoadClass] = &[RoadClass::Street];
 const TREES: &[RoadClass] = &[RoadClass::TreeLined];
 const ROWS: &[Zone] = &[Zone::Homes];
 const HOUSES: &[Zone] = &[Zone::ResidentialLow];
-/// Flats over shops, or only shops in a village.
-const OVER_SHOPS: &[Zone] = &[Zone::Mixed, Zone::CommercialLow];
+/// Shops that may get flats above them, or only shops in a village.
+const OVER_SHOPS: &[Zone] = &[Zone::ShopsMixed, Zone::CommercialLow];
 const FLATS: &[Zone] = &[Zone::Homes];
 
 pub(super) const OLD_TOWN: Kind = Kind {
@@ -35,8 +35,12 @@ pub(super) const OLD_TOWN: Kind = Kind {
     link: 160.0,
     links: 3,
     rules: &[
-        all(Place::Square, &[Zone::Mixed, Zone::CommercialLow]),
-        some(Place::Main(105.0), 60, &[Zone::Mixed, Zone::CommercialLow]),
+        all(Place::Square, &[Zone::ShopsMixed, Zone::CommercialLow]),
+        some(
+            Place::Main(105.0),
+            60,
+            &[Zone::ShopsMixed, Zone::CommercialLow],
+        ),
         some(Place::Within(0.6), 80, &[Zone::Homes]),
         some(Place::Rest, 20, &[Zone::Homes]),
         all(Place::Rest, &[Zone::ResidentialLow]),
@@ -129,7 +133,7 @@ pub(super) const DOWNTOWN: Kind = Kind {
         some(Place::Main(f32::MAX), 55, &[Zone::Shops]),
         all(Place::Main(f32::MAX), &[Zone::Office]),
         some(Place::Within(0.55), 60, &[Zone::Office]),
-        some(Place::Rest, 45, &[Zone::Mixed]),
+        some(Place::Rest, 45, &[Zone::HomesMixed]),
         all(Place::Rest, FLATS),
     ],
 };
@@ -189,9 +193,9 @@ pub(super) const TRANSIT_VILLAGE: Kind = Kind {
     links: 3,
     rules: &[
         all(Place::Corner(58.0), &[Zone::Shops]),
-        all(Place::Main(150.0), &[Zone::Mixed]),
+        all(Place::Main(150.0), &[Zone::ShopsMixed]),
         all(Place::Within(0.4), FLATS),
-        all(Place::Main(f32::MAX), &[Zone::Mixed]),
+        all(Place::Main(f32::MAX), &[Zone::ShopsMixed]),
         all(Place::Within(0.72), ROWS),
         all(Place::Rest, HOUSES),
     ],

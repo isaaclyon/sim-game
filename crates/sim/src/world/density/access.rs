@@ -157,7 +157,7 @@ impl World {
     pub fn write_density_map(&self, out: &mut Vec<f32>) {
         out.clear();
         for lot in self.lots.active_lots() {
-            if self.lots.zone(lot, &self.zones) != Zone::Homes {
+            if self.lots.zone(lot, &self.zones).base() != Zone::Homes {
                 continue;
             }
             let ring = self.lots.outline(lot);

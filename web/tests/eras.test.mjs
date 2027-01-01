@@ -23,7 +23,7 @@ function frame(t, era, population) {
 test('a village marks main roads and dense zones locked, with the residents still needed', async () => {
   const t = await tools();
   frame(t, Era.Village, 300);
-  for (const id of ['main-road', 'offices', 'flats-over-shops']) {
+  for (const id of ['main-road', 'offices', 'mixed-use']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), 'true', id);
     assert.match(
       t.elements[id].getAttribute('data-tip'),
@@ -50,7 +50,7 @@ test('a village marks main roads and dense zones locked, with the residents stil
 
   frame(t, Era.Town, 1500);
   assert.ok(note(t).hidden, 'it goes when the town arrives');
-  for (const id of ['main-road', 'offices', 'flats-over-shops']) {
+  for (const id of ['main-road', 'offices', 'mixed-use']) {
     assert.equal(t.elements[id].getAttribute('aria-disabled'), null, id);
     assert.doesNotMatch(t.elements[id].getAttribute('data-tip'), /Unlocks/);
     assert.equal(price(t, id).textContent, '');
@@ -83,14 +83,14 @@ test('locked tools are refused with a hint, by key or by the menu', async () => 
   t.key('z');
   t.key('z');
   assert.ok(pressed(t, 'homes'));
-  // The third X would switch to flats over shops; the brush in use stays.
+  // The third X would switch to mixed use; the brush in use stays.
   t.key('x');
   assert.ok(pressed(t, 'small-shops'));
   t.key('x');
   assert.ok(pressed(t, 'shops'));
   t.key('x');
-  assert.ok(pressed(t, 'shops') && !pressed(t, 'flats-over-shops'));
-  assert.match(hint(t), /^Flats over shops\. Unlocks in the town era/);
+  assert.ok(pressed(t, 'shops') && !pressed(t, 'mixed-use'));
+  assert.match(hint(t), /^Allow mixed use\. Unlocks in the town era/);
 
   t.pressId('category-roads');
   t.build('street');
@@ -109,7 +109,7 @@ test('the town unlocks them, and roads repaint for the era', async () => {
   t.key('m');
   assert.ok(pressed(t, 'main-road'));
   for (let k = 0; k < 3; k++) t.key('x');
-  assert.ok(pressed(t, 'flats-over-shops'));
+  assert.ok(pressed(t, 'mixed-use'));
 });
 
 test('the town clears a refusal hint, and loading a village puts locked tools away', async () => {
@@ -130,7 +130,7 @@ test('the town clears a refusal hint, and loading a village puts locked tools aw
 
   frame(t, Era.Town, 1500);
   for (let k = 0; k < 3; k++) t.key('x');
-  assert.ok(pressed(t, 'flats-over-shops'));
+  assert.ok(pressed(t, 'mixed-use'));
   frame(t, Era.Village, 10);
-  assert.ok(!pressed(t, 'flats-over-shops'), 'the brush is put away');
+  assert.ok(!pressed(t, 'mixed-use'), 'the brush is put away');
 });

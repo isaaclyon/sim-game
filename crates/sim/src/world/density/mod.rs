@@ -9,6 +9,9 @@ mod bustle;
 #[cfg(test)]
 mod bustle_tests;
 mod corner;
+mod mixed;
+#[cfg(test)]
+mod mixed_tests;
 mod outlook;
 mod pace;
 #[cfg(test)]
@@ -126,6 +129,7 @@ impl Density {
                             | Zone::CommercialHigh
                             | Zone::IndustrialHigh
                             | Zone::Office
+                            | Zone::Mixed
                     )
             }),
             "planned buildings",
@@ -256,8 +260,10 @@ impl World {
         self.ensure_power();
         self.ensure_water();
         let salt = self.cfg.seed ^ self.totals.tick.rotate_left(20);
+        let night = self.staff_is_home();
         let mut ready: Vec<(u32, BuildingId)> = (self.buildings.active_buildings())
             .filter(|b| !self.density.since.contains_key(b) && !self.building_closing(*b))
+            .filter(|&b| night || self.residents.jobs.get(b as usize).is_none_or(|&n| n == 0))
             .filter_map(|b| {
                 let spare = self.home_strain(b)?;
                 let luck = Rng::new(salt ^ u64::from(b)).below(1000) as f32 / 1000.0;

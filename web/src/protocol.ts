@@ -227,7 +227,7 @@ export const Zone = {
   CommercialHigh: 4,
   IndustrialLow: 5,
   IndustrialHigh: 6,
-  /** Flats over shops (ADR 0067). 7 and 8 are placed schools, never painted. */
+  /** Flats over shops (ADR 0067): a building only. 7 and 8 are placed schools, never painted. */
   Mixed: 9,
   Office: 10, // Only work, and nothing to buy (ADR 0075).
   Townhouse: 11, // Rows of narrow houses (ADR 0076).
@@ -236,6 +236,8 @@ export const Zone = {
   WalkUp: 15,
   Shops: 16, // Shops and stores, as the place asks for (ADR 0110).
   Industry: 17, // Workshops and factories, likewise.
+  HomesMixed: 18, // Homes and Shops that may share a building (ADR 0111); the brush sends 18 for both.
+  ShopsMixed: 19,
 } as const;
 export type Zone = (typeof Zone)[keyof typeof Zone];
 
