@@ -1,4 +1,4 @@
-# The town `v40.city` was saved from (`v39.city` without land for shops and industry of any size, `v38.city` nor for homes), with a little of everything a save holds.
+# The town `v41.city` was saved from (`v40.city` without mixed use, `v39.city` nor land for shops and industry of any size, `v38.city` nor for homes), with a little of everything a save holds.
 sim-game command log 1
 seed 14
 grid 8 4
@@ -20,6 +20,7 @@ grid 8 4
 0 stop 300 115 0
 0 stop 420 235 0
 0 stop 60 235 0
+1 zone block homes-mixed 740 40 640 140
 1 crosswalk 180 120
 1 district add 140 140 240 140 340 140
 1 class 540 120 design0

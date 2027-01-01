@@ -24,7 +24,7 @@ export function unlockEra(tool: Tool | null): Era {
     Zone.ResidentialHigh,
     Zone.CommercialHigh,
     Zone.IndustrialHigh,
-    Zone.Mixed,
+    Zone.HomesMixed,
     Zone.Office,
     Zone.Townhouse,
   ];

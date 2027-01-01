@@ -32,6 +32,7 @@ fn group(p: &Piece, grid: &ZoneGrid, lots: &Lots) -> Group {
         Zone::ResidentialLow
             | Zone::ResidentialHigh
             | Zone::Homes
+            | Zone::HomesMixed
             | Zone::IndustrialLow
             | Zone::IndustrialHigh
             | Zone::Industry
@@ -71,7 +72,9 @@ pub(super) fn coalesce(pieces: Vec<Piece>, grid: &ZoneGrid, lots: &Lots) -> Vec<
         };
         let homes = matches!(
             key,
-            Group::Vacant(Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Homes)
+            Group::Vacant(
+                Zone::ResidentialLow | Zone::ResidentialHigh | Zone::Homes | Zone::HomesMixed
+            )
         );
         for _ in 1..count {
             let Some(next) = input.peek() else { break };

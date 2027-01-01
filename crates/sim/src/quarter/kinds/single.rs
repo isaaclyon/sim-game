@@ -133,7 +133,7 @@ pub(super) const APARTMENT_QUARTER: Kind = Kind {
     link: 220.0,
     links: 3,
     rules: &[
-        all(Place::Corner(60.0), &[Zone::Mixed]),
+        all(Place::Corner(60.0), &[Zone::ShopsMixed]),
         all(Place::Rest, &[Zone::Homes]),
     ],
 };

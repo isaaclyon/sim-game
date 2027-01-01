@@ -94,6 +94,11 @@ impl Buildings {
         last.filter(|&b| self.active[b as usize])
     }
 
+    /// What stands on a lot, or stood there last.
+    pub(crate) fn last_on(&self, lot: LotId) -> Option<BuildingId> {
+        self.owner.get(lot as usize).copied().flatten()
+    }
+
     /// Called only after zoning or lot edits, never on the traffic tick's idle path.
     pub(crate) fn reconcile(
         &mut self,
@@ -256,7 +261,7 @@ impl Buildings {
     pub(crate) fn plan(
         &self,
         lot: LotId,
-        (zone, office_floors): (Zone, u32),
+        (zone, floors): (Zone, u32),
         lots: &Lots,
         roads: &RoadNetwork,
         policy: crate::world::ParkingPolicy,
@@ -288,8 +293,9 @@ impl Buildings {
             }
             // One or two tall shop floors (ADR 0075); cities saved before then have towers.
             Zone::CommercialHigh => STORE_MAX_HEIGHT - 4.0 * rng.below(2) as f32,
-            Zone::Office => 4.0 * office_floors as f32,
-            // Shops, then three to six floors of flats.
+            Zone::Office => 4.0 * floors as f32,
+            // Shops, then as many floors of flats as the place asks for (ADR 0111), or three to six.
+            Zone::Mixed if floors > 0 => 4.0 + 3.0 * floors as f32,
             Zone::Mixed => 4.0 + 3.0 * (3 + rng.below(4)) as f32,
             Zone::IndustrialLow | Zone::IndustrialHigh => {
                 let base = if lots.frontage[l] < 24.0 {
@@ -309,6 +315,8 @@ impl Buildings {
             Zone::None
             | Zone::Homes
             | Zone::Shops
+            | Zone::HomesMixed
+            | Zone::ShopsMixed
             | Zone::Industry
             | Zone::PrimarySchool
             | Zone::PublicSpace
@@ -325,7 +333,10 @@ impl Buildings {
             height = self.height[b as usize];
         }
         // Offices have the shape store towers had.
-        let shape = tower.map_or(zone, |_| Zone::Office);
+        let low = zone == Zone::Mixed && (1..=3).contains(&floors);
+        // A few flats stand on shops as deep as stores, more take the whole lot.
+        let built = if low { Zone::CommercialHigh } else { zone };
+        let shape = tower.map_or(built, |_| Zone::Office);
         let ring = footprint::make(lots, lot, roads, shape, policy, &mut rng)?;
         Some(Plan {
             lot,

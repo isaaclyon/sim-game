@@ -33,7 +33,15 @@ impl World {
     /// `Command::ZoneSweep`.
     pub(in crate::world) fn zone_sweep(&mut self, pick: Pick, path: &[Point], zone: Zone) -> bool {
         let swept = self.swept(pick, path);
-        let changed = self.zones.set(&swept.cells, zone);
+        let now = |c: &u32| self.zones.zone(*c);
+        let mut to: BTreeMap<Zone, Vec<u32>> = BTreeMap::new();
+        for c in &swept.cells {
+            to.entry(now(c).after(zone)).or_default().push(*c);
+        }
+        let mut changed: Vec<u32> = (to.iter())
+            .flat_map(|(&zone, cells)| self.zones.set(cells, zone))
+            .collect();
+        changed.sort_unstable();
         let (Some(rect), false) = (swept.rect, changed.is_empty()) else {
             return false;
         };
@@ -170,7 +178,7 @@ impl World {
         }
         let swept = self.swept(pick, path);
         let mut changed = swept.cells;
-        changed.retain(|&c| self.zones.zone(c) != zone);
+        changed.retain(|&c| self.zones.zone(c) != self.zones.zone(c).after(zone));
         let mut put = |k: usize, list: Vec<f32>| {
             out[k] = list.len() as f32;
             out.extend(list);
@@ -202,7 +210,7 @@ impl World {
             Some(rect) if !changed.is_empty() => self.foresee_alleys(rect, &changed, zone),
             _ => Default::default(),
         };
-        let mut closing = self.would_close(&changed, |_| zone);
+        let mut closing = self.would_close(&changed, |c| self.zones.zone(c).after(zone));
         closing.retain(|b| !gone.contains(b));
         for (k, list) in [closing, gone].into_iter().enumerate() {
             let mut out = Vec::new();

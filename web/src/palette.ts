@@ -122,6 +122,9 @@ export const ZONE_OVERLAY = [
   // Shops and industry of any size (ADR 0110), between their small and large kinds.
   0x4a86ee,
   0xeb9f3a,
+  // The same homes and shops where both may share a building (ADR 0111): each leans to the other.
+  0x12b3a0,
+  0x22a4cf,
 ];
 /** What homes a place carries (ADR 0109): houses, two to four homes, rows and walk-ups, apartments. */
 export const DENSITY = [0xf1e9c9, 0xf3b35c, 0xd9632f, 0x8c2450];

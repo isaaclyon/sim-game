@@ -13,7 +13,7 @@ pub(super) const TOWER_ROOF: u8 = 1;
 
 /// What a tower is used for on land zoned so, if it may stand there.
 fn tower_use(zone: Zone) -> Option<Zone> {
-    match zone {
+    match zone.base() {
         Zone::CommercialHigh | Zone::Shops => Some(Zone::CommercialHigh),
         Zone::Office => Some(Zone::Office),
         _ => None,

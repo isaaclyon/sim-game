@@ -158,7 +158,7 @@ test('zoning shortcuts and drags stay exclusive with curved roads and bulldozing
   const old = t.messages.at(-1);
   for (const [key, zones] of [
     ['z', [Zone.ResidentialLow, Zone.Homes]],
-    ['x', [Zone.CommercialLow, Zone.Shops, Zone.Mixed]],
+    ['x', [Zone.CommercialLow, Zone.Shops, Zone.HomesMixed]],
     ['j', [Zone.Office]],
     ['c', [Zone.IndustrialLow, Zone.Industry]],
   ]) {

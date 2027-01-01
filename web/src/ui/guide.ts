@@ -65,6 +65,7 @@ const HOMES = new Set<number>([
   Zone.ResidentialHigh,
   Zone.Mixed,
   Zone.Homes,
+  Zone.HomesMixed,
 ]);
 
 export class Guide {

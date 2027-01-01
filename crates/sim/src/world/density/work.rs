@@ -51,9 +51,14 @@ impl World {
         }
     }
 
+    /// Whether a place to work may close now.
+    pub(super) fn staff_is_home(&self) -> bool {
+        !(NIGHT[1]..NIGHT[0]).contains(&self.second_of_day())
+    }
+
     /// Whether the town has lacked such work for long enough to use `jobs` more, over what is planned.
     /// Small firms answer part of a shortage meanwhile, so half will do.
-    fn short_of_work(&self, zone: Zone, jobs: u32) -> bool {
+    pub(super) fn short_of_work(&self, zone: Zone, jobs: u32) -> bool {
         if self.cfg.ignore_demand {
             return true;
         }
@@ -74,7 +79,7 @@ impl World {
     }
 
     /// Jobs, piped water and power of `zone` on `lot`; `None` if it does not fit.
-    fn would_employ(&self, lot: LotId, zone: Zone) -> Option<(u32, u32, u32)> {
+    pub(super) fn would_employ(&self, lot: LotId, zone: Zone) -> Option<(u32, u32, u32)> {
         let plan = self.plan_building(lot, zone)?;
         let area = ring_area(&plan.ring);
         let c = capacity_with_policy(zone, area, plan.height, self.parking.policy);
@@ -100,17 +105,20 @@ impl World {
 
     /// What a due lot for shops or industry of any size gets, or `None` while nothing is wanted there.
     pub(in crate::world) fn work_to_build(&mut self, lot: LotId, painted: Zone) -> Option<Zone> {
-        let (small, large) = match painted {
+        let (small, large) = match painted.base() {
             Zone::Shops => (Zone::CommercialLow, Zone::CommercialHigh),
             _ => (Zone::IndustrialLow, Zone::IndustrialHigh),
         };
         if let Some(&(zone, _)) = self.density.plans.get(&lot) {
             return Some(zone);
         }
+        if self.would_mix(lot, painted) {
+            return Some(Zone::Mixed);
+        }
         if !self.cfg.ignore_demand && self.demand_for(small) <= self.land_threshold(lot, small) {
             return None;
         }
-        if painted == Zone::Shops && self.buildings.burnt_tower(lot, large).is_some() {
+        if painted.base() == Zone::Shops && self.buildings.burnt_tower(lot, large).is_some() {
             return Some(large);
         }
         let grows = self.era >= Era::Town
@@ -138,7 +146,7 @@ impl World {
             return hold(Some(Hold::Under));
         }
         let lot = self.buildings.lot[i];
-        let painted = self.lots.zone(lot, &self.zones);
+        let painted = self.lots.zone(lot, &self.zones).base();
         if self.building_closing(b) || painted != any && painted != now {
             return None;
         }
@@ -194,7 +202,8 @@ impl World {
             Zone::Office if !self.buildings.is_tower(b) => (Zone::Office, Zone::Office),
             _ => return None,
         };
-        if self.lots.zone(lot, &self.zones) != any || self.place_refuses(lot, next).is_some() {
+        if self.lots.zone(lot, &self.zones).base() != any || self.place_refuses(lot, next).is_some()
+        {
             return None;
         }
         let pressure = self.lot_pressure(lot);
@@ -211,7 +220,7 @@ impl World {
         let most = AT_ONCE + self.residents.population as usize / PER_MORE;
         if !(self.totals.tick).is_multiple_of(self.secs_to_ticks(REVIEW_S))
             || self.era < Era::Town
-            || (NIGHT[1]..NIGHT[0]).contains(&self.second_of_day())
+            || !self.staff_is_home()
             || waiting.count() >= most
         {
             return;

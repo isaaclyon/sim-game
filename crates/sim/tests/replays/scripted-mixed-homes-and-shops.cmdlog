@@ -1,0 +1,19 @@
+# Scripted (ADR 0111): mixed use allowed on homes and shops of any size, passed over houses, and partly taken back.
+sim-game command log 1
+seed 43
+grid 6 6
+1 unlock
+1 fill 60 60 homes
+1 fill 180 60 shops
+1 fill 300 60 residential-low
+1 fill 60 180 shops-mixed
+1 fill 180 180 industry
+1 fill 300 180 offices
+1 fill 420 60 homes-mixed
+2 plant 420 420 coal
+2 water 420 305 pump
+3 zone block homes-mixed 60 60 180 60 300 60
+6000 zone block shops 60 180
+6100 undo
+end 12000
+expect hash 71394d4dd34fce2d population 137 buildings 58 trips 80

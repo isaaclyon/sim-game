@@ -20,6 +20,8 @@ pub(super) fn risk(zone: Zone) -> u32 {
         Zone::None
         | Zone::Homes
         | Zone::Shops
+        | Zone::HomesMixed
+        | Zone::ShopsMixed
         | Zone::Industry
         | Zone::PrimarySchool
         | Zone::PublicSpace

@@ -280,5 +280,7 @@ test('the welcome sign counts townhouses as homes, and flats over shops as homes
   };
   assert.deepEqual(await ticked(Zone.Townhouse), [true, false]);
   assert.deepEqual(await ticked(Zone.Mixed), [true, true]);
+  assert.deepEqual(await ticked(Zone.HomesMixed), [true, false]);
+  assert.deepEqual(await ticked(Zone.ShopsMixed), [false, true]);
   assert.deepEqual(await ticked(Zone.Office), [false, true]);
 });

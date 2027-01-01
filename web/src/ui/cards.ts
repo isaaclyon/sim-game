@@ -283,6 +283,7 @@ const NEXT: Record<number, string> = {
   [Zone.CommercialHigh]: 'a store',
   [Zone.IndustrialHigh]: 'a factory',
   [Zone.Office]: 'taller offices',
+  [Zone.Mixed]: 'a shop with flats above',
 };
 /** Why a place, the town's demand or the zoning holds that back, for homes, shops, offices and industry. */
 const HOLDS_BY_USE = {
@@ -391,7 +392,7 @@ export function buildingCard(b: Building): Card {
   if (b.next !== null)
     facts.push([
       'Could become',
-      `${capital(NEXT[b.next])}. ${hold(b.next, b.hold ?? 0)}`.trimEnd(),
+      `${capital(b.next === b.zone && mixed ? 'more flats above' : NEXT[b.next])}. ${hold(b.next, b.hold ?? 0)}`.trimEnd(),
     ]);
   if (b.goods) facts.push(goodsFact(b.goods));
   facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);

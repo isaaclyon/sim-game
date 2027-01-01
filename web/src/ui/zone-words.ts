@@ -38,7 +38,8 @@ const HELP: Record<ZonePick, string> = {
 
 /** How to use the zone brushes. */
 export function zoneHelp(zone: Zone, by: ZonePick) {
-  return `${zone === Zone.None ? 'Unzones' : 'Zones'} ${HELP[by]}. K switches, Esc drops a drag.`;
+  const does = zone === Zone.None ? 'Unzones' : zone === Zone.HomesMixed ? 'Adds to' : 'Zones';
+  return `${does} ${HELP[by]}. K switches, Esc drops a drag.`;
 }
 
 /** Buildings in a `[height, n, x0, y0, …]` list. */
@@ -63,7 +64,11 @@ export function zoneNews(preview: ZonePreview | null, zone: Zone, by: ZonePick) 
   if (by !== ZonePick.Area) {
     if (!preview.outlines.length) return 'Streets must enclose the land first.';
     if (!preview.changes.length)
-      return zone === Zone.None ? 'Nothing zoned here.' : 'Already zoned.';
+      return zone === Zone.None
+        ? 'Nothing zoned here.'
+        : zone === Zone.HomesMixed
+          ? 'Nothing to change: this goes over homes or shops of any size.'
+          : 'Already zoned.';
   }
   const [emptied, lost] = [countBuildings(preview.closing), countBuildings(preview.gone)];
   const news = [];

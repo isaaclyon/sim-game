@@ -42,7 +42,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
   [QuarterKind.OldTown]: {
     ground: Zone.Homes,
     patches: [
-      [Zone.Mixed, at('-10 -9, 9 -8, 11 9, -9 8')],
+      [Zone.ShopsMixed, at('-10 -9, 9 -8, 11 9, -9 8')],
       [Zone.None, at('-4 -4, 5 -3, 4 4, -5 3')],
     ],
     streets: [
@@ -117,7 +117,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
   [QuarterKind.ApartmentQuarter]: {
     ground: Zone.Homes,
     patches: [
-      [Zone.Mixed, box(-7, -6, 7, 6)],
+      [Zone.ShopsMixed, box(-7, -6, 7, 6)],
       [Zone.None, box(8, 1, 22, 15)],
     ],
     streets: [at('-22 0, 22 0'), at('-8 -15, -8 15'), at('8 -15, 8 15')],
@@ -148,7 +148,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
     ground: Zone.ResidentialLow,
     patches: [
       [Zone.Homes, box(-22, -8.5, 22, 8.5)],
-      [Zone.Mixed, box(-22, -5, 22, 5)],
+      [Zone.ShopsMixed, box(-22, -5, 22, 5)],
     ],
     streets: [
       at('-22 8.5, 22 8.5'),
@@ -180,7 +180,7 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
   },
   [QuarterKind.Waterfront]: {
     ground: Zone.Homes,
-    patches: [[Zone.Mixed, at('-22 -8, -10 -6, 4 -7, 22 -4, 22 3, 4 0, -10 1, -22 -1')]],
+    patches: [[Zone.ShopsMixed, at('-22 -8, -10 -6, 4 -7, 22 -4, 22 3, 4 0, -10 1, -22 -1')]],
     streets: [
       at('-22 -8, -10 -6, 4 -7, 22 -4'),
       at('-22 5, -8 6, 6 5, 22 8'),
@@ -213,8 +213,8 @@ export const PLANS: Record<QuarterKind, QuarterPlan> = {
       [Zone.IndustrialLow, box(-22, 1, -10, 15)],
       [Zone.IndustrialLow, box(-1, -15, 11, -7)],
       [Zone.IndustrialLow, box(2, 2, 13, 8)],
-      [Zone.Mixed, box(-10, -7, 0, 1)],
-      [Zone.Mixed, box(13, 8, 22, 15)],
+      [Zone.ShopsMixed, box(-10, -7, 0, 1)],
+      [Zone.ShopsMixed, box(13, 8, 22, 15)],
       [Zone.IndustrialLow, box(13, -7, 22, 1)],
     ],
     streets: [

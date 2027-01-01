@@ -1,6 +1,6 @@
 # 0067. Flats over shops are one zone, homes and a workplace at once
 
-- Status: Accepted; implemented
+- Status: Accepted; implemented; painting them superseded by [0111](0111-mixed-use-is-something-land-allows.md)
 - Date: 2026-12-22
 - Extends: [0014](0014-zone-grid.md), [0041](0041-power-grids-follow-roads.md),
   [0059](0059-eras-village-and-town.md) and
