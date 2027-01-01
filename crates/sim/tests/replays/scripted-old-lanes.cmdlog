@@ -12,4 +12,4 @@ river 60 60 outside
 0 road 2778.5012 5344.218 2910.4934 5342.7793 street
 0 zone area residential-low 150 5900 700 6600
 end 6000
-expect hash 214ecd526874af0e population 109 buildings 42 trips 0
+expect hash a42de745dd70f619 population 109 buildings 42 trips 0

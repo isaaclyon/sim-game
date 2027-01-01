@@ -15,4 +15,4 @@ grid 6 4
 900 class 540 121 bikelanes
 2500 road 600 120 720 120 bikelanes
 end 9000
-expect hash 3188daaa146d68a0 population 63 buildings 31 trips 29
+expect hash 6a1e7a5a6683a6e7 population 63 buildings 31 trips 29

@@ -1,0 +1,16 @@
+# Residents ask for schools and a park (ADR 0116): one school is turned down, a park is built.
+sim-game command log 1
+seed 5
+grid 8 4
+0 fill 40 40 residential-low
+0 fill 40 140 residential-high
+0 fill 140 40 residential-low
+0 fill 240 40 residential-low
+0 fill 340 40 residential-low
+0 fill 440 40 residential-low
+0 fill 440 140 residential-low
+0 fill 640 40 commercial-low
+30000 not-now 0
+40000 park 330 95 pocket
+end 60000
+expect hash 24db2ed364492514 population 75 buildings 41 trips 127

@@ -6,7 +6,7 @@ import type { HintLine } from './ui/hint-line';
 import { shortText } from './ui/hints';
 
 type Site = Extract<Tool, { kind: 'park' | 'school' | 'crosswalk' }>;
-const REASONS = [
+export const REASONS = [
   '',
   'Move closer to a road.',
   'Outside the map.',

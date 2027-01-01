@@ -1,14 +1,29 @@
 // The signs on the left: what the town lacks (ADR 0061), pointing the way to the worst spot.
 // The sim decides what and where; this shows the most pressing few.
-import { type Advice, FIRE_STRIDE, type Need } from '../protocol';
+import {
+  type Advice,
+  Ask,
+  FIRE_STRIDE,
+  Need,
+  type RequestNews,
+  type ResidentRequest,
+} from '../protocol';
 import { press } from './dom';
+import type { IconName } from './icons';
+import { newsText, newsTitle, requestIcon, requestText, requestTitle } from './request-words';
 import { ArrowSign, type Bearing, NEED_SIGNS, needText } from './signs';
 
 const MOST = 3;
+/** Signs of needs and requests together, so the column ends above the build bar. */
+const COLUMN = 6;
 const SETTING = 'sim-game-signs';
-/** A sign's key: a need, or a building on fire with no truck coming. */
-type Key = Need | 'fire';
-const ICONS = { fire: 'flame' } as const;
+/** A sign's key: a need, a building on fire with no truck coming, a request or its news. */
+type Key = Need | 'fire' | `ask-${number}` | `news-${number}`;
+/** Requests that stand in for a sign of old (ADR 0116). */
+const SHORTAGES: [Ask, Need][] = [
+  [Ask.PrimarySchool, Need.PrimarySchool],
+  [Ask.HighSchool, Need.HighSchool],
+];
 
 export interface NoticeActions {
   /** Where a sim point is from the middle of the view. */
@@ -17,10 +32,15 @@ export interface NoticeActions {
   openCategory(id: string, focus: boolean): void;
   /** The items that answer what the town lacks, for marking them in the build menu. */
   mark(items: Set<string>): void;
+  showRequest(request: ResidentRequest): void;
+  showBuilding(id: number): void;
 }
 
 export class Notices {
   private advice: Advice[] = [];
+  /** Shortages first. */
+  private requests: ResidentRequest[] = [];
+  private news: RequestNews[] = [];
   private fires: Float32Array = new Float32Array();
   private readonly signs = new Map<Key, ArrowSign>();
   private readonly root: HTMLElement;
@@ -46,7 +66,20 @@ export class Notices {
 
   set(advice: Advice[]) {
     this.advice = advice;
-    this.actions.mark(new Set(advice.flatMap((a) => NEED_SIGNS[a.need].items)));
+    this.mark();
+  }
+
+  setRequests(open: ResidentRequest[], news: RequestNews[]) {
+    const wish = (r: ResidentRequest) => Number(r.ask === Ask.Park);
+    this.requests = [...open].sort((a, b) => wish(a) - wish(b));
+    this.news = news;
+    this.mark();
+  }
+
+  private mark() {
+    const short = SHORTAGES.flatMap(([, need]) => this.find(need) ?? []);
+    const needs = [...this.advice, ...short].flatMap((a) => NEED_SIGNS[a.need].items);
+    this.actions.mark(new Set(needs));
   }
 
   /** `fires` as in the `fire` message. */
@@ -56,7 +89,10 @@ export class Notices {
 
   /** The sign for `need`, or null when the town does not lack it. */
   find(...needs: Need[]): Advice | null {
-    return this.advice.find((a) => needs.includes(a.need)) ?? null;
+    const sign = this.advice.find((a) => needs.includes(a.need));
+    if (sign) return sign;
+    const r = this.requests.find((q) => needs.includes(needOf(q) as Need));
+    return r ? { need: needOf(r) as Need, count: r.count, here: r.helped, at: r.at } : null;
   }
 
   /** Each frame: the first `most` signs, and the way to each; `elsewhere` is already up in a
@@ -66,17 +102,43 @@ export class Notices {
     const fire = this.on ? this.unattended() : null;
     if (fire) {
       shown.push('fire');
-      const sign = this.sign('fire', () => this.actions.showPoint(...fire));
+      const show = () => this.actions.showPoint(...fire);
+      const sign = this.sign('fire', show, 'flame', 'stop');
       sign.say('House on fire', 'No truck is on its way');
       sign.point(this.actions.bearing(...fire));
     }
+    const there = (r: ResidentRequest) => elsewhere !== null && needOf(r) === elsewhere;
+    const all = this.on ? this.requests.filter((r) => !there(r)) : [];
+    const needs = Math.min(most, COLUMN - all.length);
     for (const a of this.on ? this.advice : []) {
-      if (shown.length >= most) break;
+      if (shown.length >= needs) break;
       if (a.need === elsewhere) continue;
       shown.push(a.need);
-      const sign = this.sign(a.need, (focus) => this.go(a.need, focus));
+      const go = (focus: boolean) => this.go(a.need, focus);
+      const sign = this.sign(a.need, go, NEED_SIGNS[a.need].icon);
       sign.say(NEED_SIGNS[a.need].title, needText(a));
       sign.point(a.at && this.actions.bearing(...a.at));
+    }
+    // While the welcome sign is up there is room for one.
+    for (const r of most < MOST ? all.slice(0, most - shown.length) : all) {
+      const key = `ask-${r.id}` as const;
+      shown.push(key);
+      const sign = this.sign(
+        key,
+        () => this.actions.showRequest(r),
+        requestIcon(r.ask),
+        mark(r.ask),
+      );
+      sign.say(requestTitle(r), requestText(r));
+      sign.point(r.at && this.actions.bearing(...r.at));
+    }
+    const room = this.on && most >= MOST ? Math.max(0, COLUMN - shown.length) : 0;
+    for (const n of this.news.slice(0, room)) {
+      const key = `news-${n.building}` as const;
+      shown.push(key);
+      const show = () => this.actions.showBuilding(n.building);
+      const sign = this.sign(key, show, requestIcon(n.ask), 'choice');
+      sign.say(newsTitle(n.ask), newsText(n));
     }
     for (const [key, sign] of this.signs)
       if (!shown.includes(key)) {
@@ -90,6 +152,8 @@ export class Notices {
 
   /** Flies to the worst spot and opens the board that answers it. */
   go(need: Need, focus = false) {
+    const r = this.requests.find((q) => needOf(q) === need);
+    if (r) return this.actions.showRequest(r);
     const a = this.find(need);
     if (a?.at) this.actions.showPoint(...a.at);
     this.actions.openCategory(NEED_SIGNS[need].category, focus);
@@ -102,16 +166,28 @@ export class Notices {
     return null;
   }
 
-  private sign(key: Key, click: (focus: boolean) => void): ArrowSign {
+  private sign(
+    key: Key,
+    click: (focus: boolean) => void,
+    icon: IconName,
+    look: '' | 'stop' | 'choice' = '',
+  ): ArrowSign {
     let sign = this.signs.get(key);
     if (!sign) {
-      const icon = typeof key === 'string' ? ICONS[key] : NEED_SIGNS[key].icon;
-      sign = new ArrowSign(icon, key === 'fire');
+      sign = new ArrowSign(icon, look);
       this.signs.set(key, sign);
     }
     sign.el.onclick = (e?: MouseEvent) => click(e?.detail === 0);
     return sign;
   }
+}
+
+/** A shortage is a problem, as its sign was; a wish is a choice. */
+const mark = (ask: Ask) => (ask === Ask.Park ? 'choice' : '');
+
+/** The sign a request stands in for; null for a wish. */
+function needOf(r: ResidentRequest): Need | null {
+  return SHORTAGES.find(([ask]) => ask === r.ask)?.[1] ?? null;
 }
 
 function readSetting(): boolean {

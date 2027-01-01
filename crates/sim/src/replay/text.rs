@@ -195,6 +195,7 @@ fn command_text(cmd: &Command) -> String {
             nums("stop", &[x, y]);
             s + &format!(" {line}")
         }
+        Command::NotNow { request } => format!("not-now {request}"),
         Command::PlacePark { kind, x, y } => {
             nums("park", &[x, y]);
             s + " " + name(&PARKS, kind)

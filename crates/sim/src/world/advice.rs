@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 
 use super::World;
 use super::fire::FIRE_THRESHOLD;
-use super::school::SchoolKind;
 use super::walking::STROLL;
 use crate::building::BuildingId;
 use crate::pollution::POLLUTION_CELL;
@@ -16,7 +15,6 @@ pub const ADVICE_STRIDE: usize = 5;
 const SPOT_M: f32 = 8.0 * POLLUTION_CELL;
 /// Fewer affected people (children for schools) than this are not worth a sign.
 const MIN_PEOPLE: u32 = 50;
-const MIN_CHILDREN: u32 = 15;
 /// People without a shop to walk to must also be at least this percent of the city.
 const MIN_SHOPLESS_PERCENT: u32 = 15;
 /// Unemployment worth a sign: this percent of adults and this many of them.
@@ -41,7 +39,8 @@ pub enum Need {
     WaterToGrow = 3,
     /// People no fire station reaches, once fires start or soon will.
     FireStation = 4,
-    /// Children without a seat, by the school their age needs.
+    /// Children without a seat, by the school their age needs. Their parents ask for one now (ADR 0116); the
+    /// page words such a request as it did these signs.
     PrimarySchool = 5,
     HighSchool = 6,
     /// People with no shop to walk to.
@@ -233,13 +232,12 @@ impl World {
         }
     }
 
-    /// The signs about where people live: fire cover, schools and shops.
+    /// The signs about where people live: fire cover and shops.
     fn home_signs(&self, out: &mut Vec<Advice>) {
         let population = self.residents.population;
         let fires = self.fire.enabled && population * 100 >= FIRE_THRESHOLD * FIRE_SOON_PERCENT;
         let can_shop = self.can_walk_to_shop();
         let mut uncovered = Spots::default();
-        let mut unschooled = [Spots::default(), Spots::default()];
         let mut shopless = Spots::default();
         for hh in 0..self.households.active.len() {
             if !self.households.active[hh] {
@@ -257,17 +255,10 @@ impl World {
                 if !can_shop(b, self.citizens.walk_limit[c as usize]) {
                     without_shop += 1;
                 }
-                if self.citizens.child[c as usize] && self.schools.school_of(c).is_none() {
-                    let stage = self.school_stage(c);
-                    unschooled[usize::from(stage == SchoolKind::High)].add(at, 1);
-                }
             }
             shopless.add(at, without_shop);
         }
         uncovered.sign(Need::FireStation, MIN_PEOPLE, out);
-        let [primary, high] = unschooled;
-        primary.sign(Need::PrimarySchool, MIN_CHILDREN, out);
-        high.sign(Need::HighSchool, MIN_CHILDREN, out);
         let enough = MIN_PEOPLE.max(population * MIN_SHOPLESS_PERCENT / 100);
         shopless.sign(Need::Shops, enough, out);
     }

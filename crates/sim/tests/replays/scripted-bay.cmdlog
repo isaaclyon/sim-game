@@ -10,4 +10,4 @@ bay 60 60
 0 fill 3650 3400 residential-low
 0 plant 3500 3565 coal
 end 24000
-expect hash e1b62cf08ba2babd population 69 buildings 35 trips 113
+expect hash 0342cd6b9b02e503 population 69 buildings 35 trips 113

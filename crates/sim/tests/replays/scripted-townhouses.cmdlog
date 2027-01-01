@@ -17,4 +17,4 @@ grid 6 6
 4600 paint 0 0 60 40 townhouses
 4800 delete 30 14
 end 9000
-expect hash 17ff7a4c1aa22d67 population 217 buildings 85 trips 115
+expect hash c2e3a89e362917e5 population 217 buildings 85 trips 115

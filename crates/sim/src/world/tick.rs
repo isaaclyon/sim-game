@@ -49,6 +49,7 @@ impl World {
         self.tick_parking();
         self.tick_density();
         self.grow_buildings();
+        self.tick_requests();
         self.advance_era();
         // Current at every tick boundary, so a loaded world reads the same allocation.
         self.ensure_power();

@@ -5,11 +5,12 @@ import { h } from './dom';
 import { fmt } from './figures';
 import { type IconName, iconSvg } from './icons';
 
-/** A yellow diamond with an icon, or a small one with an exclamation mark. */
-export function diamond(icon?: IconName, stop = false): HTMLElement {
+/** A yellow diamond with an icon (red for `stop`), a blue disc for a `choice`, or a small diamond with
+ * an exclamation mark. */
+export function diamond(icon?: IconName, look: '' | 'stop' | 'choice' = ''): HTMLElement {
   const inner = icon ? h('span') : h('b', {}, '!');
   if (icon) inner.innerHTML = iconSvg(icon);
-  const kind = `${icon ? '' : ' tiny'}${stop ? ' stop' : ''}`;
+  const kind = `${icon ? '' : ' tiny'}${look && ` ${look}`}`;
   return h('span', { class: `diamond${kind}`, 'aria-hidden': 'true' }, inner);
 }
 
@@ -175,7 +176,7 @@ export class ArrowSign {
   private readonly arrow = h('span');
   private readonly metres = h('span');
 
-  constructor(icon: IconName, stop = false) {
+  constructor(icon: IconName, kind: '' | 'stop' | 'choice' = '') {
     this.arrow.innerHTML = iconSvg('arrow');
     this.way.append(this.arrow, this.metres);
     this.el = h(
@@ -184,7 +185,7 @@ export class ArrowSign {
       h(
         'span',
         { class: 'arm' },
-        diamond(icon, stop),
+        diamond(icon, kind),
         h('span', { class: 'words' }, this.title, this.text),
         this.way,
       ),

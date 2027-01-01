@@ -33,7 +33,7 @@ impl World {
     }
 
     /// Whether an adult in `c`'s household owns a car, so `c` can be driven to school.
-    pub(super) fn household_drives(&self, c: CitizenId) -> bool {
+    pub(in crate::world) fn household_drives(&self, c: CitizenId) -> bool {
         self.household_of(c).iter().any(|&m| self.can_drive(m))
     }
 

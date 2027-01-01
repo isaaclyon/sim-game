@@ -11,4 +11,4 @@ map 60 60 outside
 1500 delete 16.2 6183.8
 1700 road -47.796814 6231.768 80.18743 6135.747 street
 end 5000
-expect hash d2187f8a9247f853 population 110 buildings 39 trips 0
+expect hash 8d16b89f9517a16f population 110 buildings 39 trips 0

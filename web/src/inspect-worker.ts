@@ -146,7 +146,9 @@ function readFootfall(s: Sim, id: number): Building['footfall'] {
 export function readBuilding(s: Sim, id: number): Building | null {
   const v = s.building_info(id);
   if (!v) return null;
+  const asked = s.asked_for(id);
   const building: Building = {
+    ...(asked.length ? { asked: [asked[0], asked[1]] } : {}),
     building: v.building,
     zone: v.zone as Building['zone'],
     capacity: v.capacity,
