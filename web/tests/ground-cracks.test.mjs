@@ -38,7 +38,10 @@ for (const [name, map, seed] of LANDS)
     const { edges, river } = realLand(map, seed);
     const extent = [edges[0] - 1700, edges[1] - 1700, edges[2] + 1700, edges[3] + 1700];
     const land = new Land(extent, river, biomeOf());
-    const patches = [...groundChunks(land, CELL)];
+    const patches = [...groundChunks(land, CELL)]
+      .reverse()
+      .map((p) => p.build())
+      .filter(Boolean);
     assert.ok(patches.length > 1);
     const all = patches.flatMap((patch) => {
       const trianglesHere = triangles(patch);

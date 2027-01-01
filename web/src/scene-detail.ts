@@ -45,6 +45,13 @@ export class SceneDetail {
     }
   }
 
+  /** Terrain already includes its full height range. It receives but never casts shadows. */
+  seesGround(bounds: THREE.Box3, margin = 0) {
+    return this.view.intersectsBox(
+      margin ? this.margin.copy(bounds).expandByScalar(margin) : bounds,
+    );
+  }
+
   canRefine() {
     return performance.now() < this.deadline;
   }

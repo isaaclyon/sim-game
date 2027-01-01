@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../building-kit/mesh.ts';
 import type { Pt } from '../building-kit/polygon.ts';
-import { hilly, liftAt } from '../relief.ts';
+import { groundTop, hilly, liftAt } from '../relief.ts';
 import { type Biome, biomeOf } from './biome.ts';
 import type { Field } from './fields.ts';
 import { groundLook } from './ground-look.ts';
@@ -76,14 +76,19 @@ export function soil(land: Land, x: number, y: number, dirt = true): THREE.Color
 const middle = (a: Pt, b: Pt): Pt => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
 
 /** Marks the cells with a cliff in them, and those round them, where triangles must be small. */
-function steepCells(cols: number, rows: number, at: (i: number, k: number) => Pt): Uint8Array {
+function steepCells(
+  cols: number,
+  rows: number,
+  cell: number,
+  at: (i: number, k: number) => Pt,
+): Uint8Array {
   const out = new Uint8Array(cols * rows);
   if (!hilly()) return out;
   const lift = new Float32Array((cols + 1) * (rows + 1));
   for (let i = 0, o = 0; i <= cols; i++)
     for (let k = 0; k <= rows; k++, o++) lift[o] = liftAt(...at(i, k));
-  const [a, b] = [at(0, 0), at(1, 0)];
-  const most = 0.26 * Math.hypot(a[0] - b[0], a[1] - b[1]);
+  // Use the unjittered step everywhere, never a particular patch's first edge.
+  const most = 0.26 * cell;
   for (let i = 0; i < cols; i++)
     for (let k = 0; k < rows; k++) {
       const o = i * (rows + 1) + k;
@@ -101,9 +106,13 @@ interface Corner {
   soil?: THREE.Color;
 }
 
-/** Decide splits and jitter once for the whole surface. The renderer can then cull
- * patches independently without changing either side of a shared edge. */
-export function* groundChunks(land: Land, cell: number) {
+export interface GroundChunk {
+  bounds: THREE.Box3;
+  build(): THREE.InstancedBufferGeometry | null;
+}
+
+/** Only locate the patches here. Water, slope tests, triangles and paint wait for the camera. */
+export function* groundChunks(land: Land, cell: number): Generator<GroundChunk> {
   const [x0, y0, x1, y1] = land.extent;
   const [i0, k0] = [Math.floor(x0 / cell), Math.floor(y0 / cell)];
   const [i1, k1] = [Math.ceil(x1 / cell), Math.ceil(y1 / cell)];
@@ -113,39 +122,49 @@ export function* groundChunks(land: Land, cell: number) {
     const j = edge ? 0 : cell * 0.35;
     return [i * cell + (hash2(i * 3 + 1, k) - 0.5) * j, k * cell + (hash2(i, k * 3 + 2) - 0.5) * j];
   };
-  // One instance per patch: four ground points and two paints, rather than six
-  // independent vertices with repeated height, normal, colour and index.
-  const [cols, rows] = [i1 - i0, k1 - k0];
-  const cliffs = steepCells(cols, rows, (i, k) => vertex(i0 + i, k0 + k));
-  // Ground under open water is never seen, but far off it would show through as specks.
-  const pieces = new Uint8Array(cols * rows);
-  for (let i = 0, o = 0; i < cols; i++)
-    for (let k = 0; k < rows; k++, o++) {
-      const [x, y] = [(i0 + i + 0.5) * cell, (k0 + k + 0.5) * cell];
-      const under = land.waterDistance(x, y) < -1.5 * cell;
-      pieces[o] = under ? 0 : cliffs[o] ? 4 : 1;
-    }
-  // Sides with a halved cell across them, in the order a cell's corners run. A whole cell takes
-  // the middle of such a side as a corner too: a straight side past it would leave a crack.
-  const across = (i: number, k: number) => {
-    const split = (u: number, v: number) =>
-      u >= 0 && v >= 0 && u < cols && v < rows && pieces[u * rows + v] === 4;
-    return [split(i, k - 1), split(i + 1, k), split(i, k + 1), split(i - 1, k)];
-  };
-  // About ten patches across the countryside. Keep one draw call per visible patch.
   const side = 48;
   for (let x = i0; x < i1; x += side) {
     for (let y = k0; y < k1; y += side) {
-      const g = patch(x, y, Math.min(x + side, i1), Math.min(y + side, k1));
-      if (g) yield g;
+      const endX = Math.min(x + side, i1);
+      const endY = Math.min(y + side, k1);
+      // Jitter can move a corner by 0.175 cells either way.
+      const min = new THREE.Vector3((x - 0.18) * cell, 0, (y - 0.18) * cell);
+      const max = new THREE.Vector3((endX + 0.18) * cell, 0, (endY + 0.18) * cell);
+      max.y = groundTop(min.x, min.z, max.x, max.z);
+      const bounds = new THREE.Box3(min, max);
+      yield { bounds, build: () => patch(x, y, endX, endY, bounds) };
     }
   }
 
-  function patch(x: number, y: number, endX: number, endY: number) {
+  function patch(x: number, y: number, endX: number, endY: number, bounds: THREE.Box3) {
+    // A seam needs the neighbouring cell's split. That cell in turn splits if
+    // any of its neighbours is steep, so sample two cells beyond each edge.
+    const leftEdge = Math.max(i0, x - 2);
+    const bottom = Math.max(k0, y - 2);
+    const cols = Math.min(i1, endX + 2) - leftEdge;
+    const rows = Math.min(k1, endY + 2) - bottom;
+    const pieces = steepCells(cols, rows, cell, (i, k) => vertex(leftEdge + i, bottom + k));
+    for (let i = 0, o = 0; i < cols; i++)
+      for (let k = 0; k < rows; k++, o++) {
+        const under =
+          land.waterDistance((leftEdge + i + 0.5) * cell, (bottom + k + 0.5) * cell) < -1.5 * cell;
+        pieces[o] = under ? 0 : pieces[o] ? 4 : 1;
+      }
+    const partsAt = (i: number, k: number) => {
+      const u = i - leftEdge,
+        v = k - bottom;
+      return u >= 0 && v >= 0 && u < cols && v < rows ? pieces[u * rows + v] : 0;
+    };
+    const across = (i: number, k: number) => [
+      partsAt(i, k - 1) === 4,
+      partsAt(i + 1, k) === 4,
+      partsAt(i, k + 1) === 4,
+      partsAt(i - 1, k) === 4,
+    ];
     let count = 0;
-    for (let i = x - i0; i < endX - i0; i++)
-      for (let k = y - k0; k < endY - k0; k++) {
-        const parts = pieces[i * rows + k];
+    for (let i = x; i < endX; i++)
+      for (let k = y; k < endY; k++) {
+        const parts = partsAt(i, k);
         count += parts === 1 ? 1 + Math.ceil(across(i, k).filter(Boolean).length / 2) : parts;
       }
     if (!count) return null;
@@ -207,13 +226,13 @@ export function* groundChunks(land: Land, cell: number) {
     for (let i = x; i < endX; i++) {
       [left, right] = [right, column(i + 1)];
       for (let k = y; k < endY; k++) {
-        const parts = pieces[(i - i0) * rows + k - k0];
+        const parts = partsAt(i, k);
         if (!parts) continue;
         const [a, d, b, c] = [left[k - y], left[k - y + 1], right[k - y], right[k - y + 1]];
         const turned = hash2(i, k) < 0.5;
         if (parts === 1) {
           const corners = [a, b, c, d];
-          const middles = across(i - i0, k - k0).map(
+          const middles = across(i, k).map(
             (on, e) => on && between(corners[e], corners[(e + 1) % 4]),
           );
           const from = middles.findIndex(Boolean);
@@ -258,11 +277,7 @@ export function* groundChunks(land: Land, cell: number) {
       g.setAttribute('plane', new THREE.InterleavedBufferAttribute(planes, 3, 0));
       g.setAttribute('secondPlane', new THREE.InterleavedBufferAttribute(planes, 3, 3));
     }
-    g.boundingSphere = new THREE.Sphere(
-      new THREE.Vector3(((x + endX) * cell) / 2, 0, ((y + endY) * cell) / 2),
-      // Allow for jitter at internal borders. drape() adds the height of the land.
-      (Math.hypot(endX - x + 0.35, endY - y + 0.35) * cell) / 2,
-    );
+    g.boundingSphere = bounds.getBoundingSphere(new THREE.Sphere());
     return g;
   }
 }

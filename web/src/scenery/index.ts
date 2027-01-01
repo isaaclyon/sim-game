@@ -23,7 +23,7 @@ import { Past } from './past.ts';
 import { River } from './river.ts';
 import { riverMeshes, WATER_Y, wetMaterial } from './river-bed.ts';
 import { Streams } from './streams.ts';
-import { fieldsGeometry, groundChunks, groundMaterial } from './terrain.ts';
+import { fieldsGeometry, type GroundChunk, groundChunks, groundMaterial } from './terrain.ts';
 import {
   avenueTrees,
   Forest,
@@ -47,6 +47,7 @@ export class Scenery {
   readonly group = new THREE.Group();
   private readonly clearance: Clearance;
   private land?: Land;
+  private ground?: { pending: GroundChunk[]; material: THREE.MeshLambertMaterial };
   private river: River | null = null;
   private climate: Climate = TEMPERATE;
   private reach = 0;
@@ -140,11 +141,10 @@ export class Scenery {
     // anything else, so roads and the zone overlay cover them.
     const ground = groundMaterial(hilly() ? biome : null);
     if (hilly()) lift(ground, true);
-    for (const patch of groundChunks(land, hilly() ? 28 : GROUND_CELL)) {
-      const mesh = flat(patch, ground, -10);
-      mesh.frustumCulled = true;
-      this.group.add(mesh);
-    }
+    this.ground = {
+      pending: [...groundChunks(land, hilly() ? 28 : GROUND_CELL)],
+      material: ground,
+    };
     if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly(), biome.ground));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
@@ -201,8 +201,33 @@ export class Scenery {
 
   /** Rebuilds what the latest roads, zones and lots cleared; call once per frame. */
   update(view?: SceneDetail) {
+    this.drawGround(view);
     this.reindex();
     this.trees?.update(this.wild, view);
+  }
+
+  /** Never leave a hole on a camera jump. Keep completed patches until the town
+   * changes, and spend spare frame time on at most one just beyond the view. */
+  private drawGround(view?: SceneDetail) {
+    if (!this.ground) return;
+    const { pending, material } = this.ground;
+    const build = (index: number) => {
+      const [chunk] = pending.splice(index, 1);
+      const geometry = chunk.build();
+      if (!geometry) return;
+      dropArraysOnUpload(geometry);
+      const mesh = flat(geometry, material, -10);
+      mesh.frustumCulled = true;
+      // The material is already lifted and bounds already include heights.
+      mesh.userData = LEVEL;
+      this.group.add(mesh);
+    };
+    for (let i = pending.length - 1; i >= 0; i--)
+      if (!view || view.seesGround(pending[i].bounds)) build(i);
+    if (pending.length && view?.canRefine()) {
+      const next = pending.findIndex((p) => view.seesGround(p.bounds, 256));
+      if (next >= 0) build(next);
+    }
   }
 
   private sites: Float32Array = new Float32Array();

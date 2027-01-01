@@ -125,6 +125,23 @@ export const hilly = () => field !== null;
 /** Metres to the highest top. */
 export const summit = () => top;
 
+/** Upper bound for a ground patch, including the countryside outside the map.
+ * Bilinear interpolation can't exceed the highest grid point it samples. */
+export function groundTop(x0: number, y0: number, x1: number, y1: number) {
+  if (!field) return 0;
+  const { x0: x, y0: y, cell, cols, rows } = field;
+  const clamp = (v: number, n: number) => Math.min(n - 1, Math.max(0, v));
+  const left = clamp(Math.floor((x0 - x) / cell), cols);
+  const right = clamp(Math.ceil((x1 - x) / cell), cols);
+  const bottom = clamp(Math.floor((y0 - y) / cell), rows);
+  const end = clamp(Math.ceil((y1 - y) / cell), rows);
+  let highest = 0;
+  for (let k = bottom; k <= end; k++)
+    for (let i = k * cols + left; i <= k * cols + right; i++)
+      highest = Math.max(highest, heights[i]);
+  return highest;
+}
+
 /** Metres above the plain at a sim point; the shaders' `landLift`. */
 export function liftAt(x: number, y: number): number {
   if (!field) return 0;

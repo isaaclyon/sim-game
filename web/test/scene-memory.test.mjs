@@ -21,6 +21,43 @@ function buffers(group) {
   return [...found];
 }
 
+test('ground waits for the camera, survives a return trip and is forgotten on reset', () => {
+  const scenery = new Scenery(new Clearance());
+  const patches = () => scenery.group.children.filter((m) => m.renderOrder === -10);
+  const focus = new THREE.Vector3(100, 0, 100);
+  let spare = false;
+  const view = {
+    seesGround: (box, margin = 0) => box.distanceToPoint(focus) <= margin,
+    canRefine: () => spare,
+    level: () => 'out',
+  };
+  scenery.setExtent([0, 0, 4000, 4000], 2000);
+  assert.equal(patches().length, 0);
+  scenery.update(view);
+  const [first] = patches();
+  assert.equal(patches().length, 1);
+  focus.set(3900, 0, 3900);
+  scenery.update(view);
+  assert.equal(patches().length, 2, 'a jump cannot wait for spare time');
+  focus.set(100, 0, 100);
+  scenery.update(view);
+  assert.equal(patches().length, 2);
+  assert.equal(patches()[0], first);
+  focus.set(1800, 0, 1800);
+  spare = true;
+  scenery.update(view);
+  assert.equal(patches().length, 3, 'preload only one of the three nearby patches');
+  scenery.restore();
+  assert.equal(patches().length, 0);
+  spare = false;
+  scenery.update(view);
+  assert.equal(patches().length, 1);
+  assert.notEqual(patches()[0], first);
+  scenery.setExtent([0, 0, 400, 400], 2000);
+  scenery.update();
+  assert.equal(patches().length, 1, 'no pending patch from the old town');
+});
+
 test('the PCF shadow map keeps full depth resolution with one colour channel', () => {
   const { map } = new Lighting(new THREE.Scene()).sun.shadow;
   assert.deepEqual([map.width, map.height], [2048, 2048]);
