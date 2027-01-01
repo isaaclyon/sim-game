@@ -28,7 +28,7 @@ what divides it, and regional trains before a metro. The first step is a railway
 - **Trains keep to a timetable**, one every 300 seconds (90 minutes on the clock) and fewer at night. Until a street
   leads to the station four times as many run, so that the first people of a new town are soon there. The tick from which
   they thin out is saved (version 48), late enough that no train on its way in vanishes. Where each is follows from the clock, so none
-  is saved. Crossings and the station's door follow from the land and the roads. The timetable does not react to the town.
+  is saved. Crossings and the station's door follow from the land and the roads. After that the timetable does not react to the town.
 - People from a train are walkers without a citizen until they arrive, as the drivers from outside are.
 - Only maps with the road from outside have a railway. Older saves go on without one.
 
