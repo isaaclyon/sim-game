@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use super::World;
 use super::fire::FIRE_THRESHOLD;
 use super::school::SchoolKind;
+use super::walking::STROLL;
 use crate::building::BuildingId;
 use crate::pollution::POLLUTION_CELL;
 
@@ -198,11 +199,45 @@ impl World {
         }
     }
 
+    /// Match trips on foot, not the radius of a shop's land-value bonus. Group shops by
+    /// connected streets and sort west to east so a short walk only tests nearby fronts.
+    fn can_walk_to_shop(&self) -> impl Fn(BuildingId, f32) -> bool + '_ {
+        let components = self.roads.walk_components();
+        let group = move |b| self.building_node(b).map(|n| components[n as usize]);
+        let mut shops = BTreeMap::<_, Vec<_>>::new();
+        for b in self.buildings.active_buildings() {
+            if self.buildings.zone[b as usize].is_shop()
+                && !self.building_closing(b)
+                && let Some(g) = group(b)
+            {
+                shops
+                    .entry(g)
+                    .or_default()
+                    .push((self.building_front(b).0, b));
+            }
+        }
+        for row in shops.values_mut() {
+            row.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
+        }
+        move |home, limit| {
+            let Some(row) = group(home).and_then(|g| shops.get(&g)) else {
+                return false;
+            };
+            let x = self.building_front(home).0;
+            let reach = limit * STROLL;
+            let start = row.partition_point(|&(sx, _)| sx - x < -reach);
+            row[start..]
+                .iter()
+                .take_while(|&&(sx, _)| sx - x <= reach)
+                .any(|&(_, shop)| self.walkable(home, shop, limit))
+        }
+    }
+
     /// The signs about where people live: fire cover, schools and shops.
     fn home_signs(&self, out: &mut Vec<Advice>) {
         let population = self.residents.population;
         let fires = self.fire.enabled && population * 100 >= FIRE_THRESHOLD * FIRE_SOON_PERCENT;
-        let shops = self.shop_access();
+        let can_shop = self.can_walk_to_shop();
         let mut uncovered = Spots::default();
         let mut unschooled = [Spots::default(), Spots::default()];
         let mut shopless = Spots::default();
@@ -217,19 +252,17 @@ impl World {
             if fires && !self.building_covered(b) {
                 uncovered.add(at, people);
             }
-            if self
-                .pollution
-                .cell_at(at.0, at.1)
-                .is_some_and(|c| shops[c] <= 0.0)
-            {
-                shopless.add(at, people);
-            }
+            let mut without_shop = 0;
             for &c in members {
+                if !can_shop(b, self.citizens.walk_limit[c as usize]) {
+                    without_shop += 1;
+                }
                 if self.citizens.child[c as usize] && self.schools.school_of(c).is_none() {
                     let stage = self.school_stage(c);
                     unschooled[usize::from(stage == SchoolKind::High)].add(at, 1);
                 }
             }
+            shopless.add(at, without_shop);
         }
         uncovered.sign(Need::FireStation, MIN_PEOPLE, out);
         let [primary, high] = unschooled;

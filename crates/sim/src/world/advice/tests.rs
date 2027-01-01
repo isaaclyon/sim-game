@@ -51,7 +51,7 @@ fn homes_without_a_shop_get_a_sign_among_them_that_a_shop_takes_down() {
     assert!(shops.here > 0 && shops.here <= shops.count);
     let (x, y) = shops.at.unwrap();
     assert!((0.0..=480.0).contains(&x) && (0.0..=120.0).contains(&y));
-    // Shops take over the second block; every home left is within reach.
+    // Shops take over the second block; most people can walk there.
     assert!(w.apply(Command::FillBlock {
         x: 180.0,
         y: 60.0,
@@ -60,6 +60,36 @@ fn homes_without_a_shop_get_a_sign_among_them_that_a_shop_takes_down() {
     advance(&mut w, 12_000);
     let left = sign(&w, Need::Shops).map_or(0, |a| a.count);
     assert!(left < people / 2, "{left} of {people} still without");
+}
+
+#[test]
+fn shop_warning_follows_each_person_and_the_streets_that_join_them() {
+    let mut w = town(8);
+    assert!(w.apply(Command::FillBlock {
+        x: 60.0,
+        y: 60.0,
+        zone: Zone::CommercialLow,
+    }));
+    advance(&mut w, 12_000);
+    // Even the far block is within a kilometre, well beyond the land-value bonus.
+    w.citizens.walk_limit.fill(1_000.0);
+    assert!(sign(&w, Need::Shops).is_none());
+    // Limit one person per distant household, leaving their neighbours in reach.
+    let mut short = 0;
+    for (i, members) in w.households.members.iter().enumerate() {
+        if w.households.active[i] && w.building_front(w.home_building(members[0])).0 > 240.0 {
+            w.citizens.walk_limit[members[0] as usize] = 1.0;
+            short += 1;
+        }
+    }
+    assert!(short < w.stats().population);
+    assert_eq!(sign(&w, Need::Shops).unwrap().count, short);
+    // A generous limit cannot cross a break in both streets.
+    w.citizens.walk_limit.fill(1_000.0);
+    for y in [0.0, 120.0] {
+        assert!(w.apply(Command::DeleteRoad { x: 300.0, y }));
+    }
+    assert!(sign(&w, Need::Shops).is_some());
 }
 
 #[test]

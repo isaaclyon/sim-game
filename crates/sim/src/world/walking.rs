@@ -11,7 +11,7 @@ use crate::junction::{Leg, StepOff, Turn};
 use crate::road::{LaneId, NodeId, RoadClass, RoadId};
 
 /// How much farther people walk to or from a pedestrian street (ADR 0068).
-const STROLL: f32 = 1.5;
+pub(super) const STROLL: f32 = 1.5;
 /// Between bikes waiting at a red light, metres.
 const BIKE_GAP: f32 = 1.9;
 
