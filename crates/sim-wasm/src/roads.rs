@@ -69,7 +69,7 @@ impl Sim {
     }
 
     /// How much less that is than on untouched land, for the old lanes, field edges and crossings the road
-    /// runs along (ADR 0111).
+    /// runs along (ADR 0113).
     pub fn draft_saving(&self, points: &[f32], class: u32) -> f64 {
         let class = self.world.class_of(class);
         class.map_or(0.0, |c| self.world.draft_saving(points, c) as f64)

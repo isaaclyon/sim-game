@@ -195,6 +195,7 @@ impl World {
                         self.agents.came_track[f] = track.index;
                         self.traffic.enter(next, pos, front, &mut self.agents);
                         self.settle_entered(front);
+                        self.note_passing(front, true);
                     } else {
                         if past >= 0.0 {
                             self.agents.pos[f] = end;

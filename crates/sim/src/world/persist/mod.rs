@@ -17,15 +17,17 @@ use crate::land::{Land, SavedLand};
 use crate::past::Past;
 
 const MAGIC: &[u8; 8] = b"CITYSAVE";
-/// Bump on any change to what the payload holds or how it is laid out. Older than the three
+/// Bump on any change to what the payload holds or how it is laid out. Older than the four
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 41;
+pub const SAVE_VERSION: u32 = 42;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
 const BEFORE_PACE: u32 = 39;
-/// And from before maps had a past (ADR 0111), which those towns go on without.
-const BEFORE_PAST: u32 = 40;
+/// And from before shops looked for busy places (ADR 0112): without `Bustle`.
+const BEFORE_BUSTLE: u32 = 40;
+/// And from before maps had a past (ADR 0113), which those towns go on without.
+const BEFORE_PAST: u32 = 41;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -125,6 +127,7 @@ impl World {
                 &self.outside,
                 &self.density,
                 &self.pace,
+                &self.bustle,
                 &self.land.past,
             ),
         );
@@ -197,6 +200,9 @@ impl World {
         }
         if version > BEFORE_PACE {
             world.pace = part(&mut rest)?;
+        }
+        if version > BEFORE_BUSTLE {
+            world.bustle = part(&mut rest)?;
         }
         let past: Past = if version > BEFORE_PAST {
             part(&mut rest)?

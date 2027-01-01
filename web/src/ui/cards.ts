@@ -6,6 +6,7 @@ import {
   BusLeg,
   type BusLine,
   type Citizen,
+  type Footfall,
   type Goods,
   type Place,
   Site,
@@ -276,6 +277,8 @@ const isHome = (zone: number) =>
 /** What a building may give way to (ADR 0109, 0110), by `Zone`. */
 const NEXT: Record<number, string> = {
   0: 'something denser',
+  [Zone.ResidentialLow]: 'a house',
+  [Zone.CommercialLow]: 'a small shop',
   [Zone.ResidentialHigh]: 'apartments',
   [Zone.Townhouse]: 'townhouses',
   [Zone.Plex]: 'two to four homes',
@@ -287,7 +290,7 @@ const NEXT: Record<number, string> = {
 /** Why a place, the town's demand or the zoning holds that back, for homes, shops, offices and industry. */
 const HOLDS_BY_USE = {
   home: ['homes', 'Too far from jobs and shops for now', 'houses'],
-  [Zone.CommercialHigh]: ['shops', 'Too far from the middle of town for now', 'small shops'],
+  [Zone.CommercialHigh]: ['shops', 'Not busy or central enough for now', 'small shops'],
   [Zone.Office]: ['offices', 'Too far from the middle of town for now', 'offices'],
   [Zone.IndustrialHigh]: ['industry', 'Too close to the middle of town', 'light industry'],
 };
@@ -370,6 +373,15 @@ function goodsFact(g: Goods): [string, string] {
   ];
 }
 
+/** Who passes a shop, and whether it is on a corner or by a bus stop (ADR 0112). */
+function passersFacts(f: Footfall): [string, string][] {
+  const spot = [f.corner ? 'on a corner' : '', f.stop ? 'by a bus stop' : ''].filter(Boolean);
+  return [
+    ['Pass in a day', `${fmt(f.onFoot)} on foot, ${fmt(f.driving)} driving`],
+    ...(spot.length ? [['Spot', capital(spot.join(', '))] as [string, string]] : []),
+  ];
+}
+
 /** The card for a building: who is there, then what its spot and its people bring in. */
 export function buildingCard(b: Building): Card {
   const home = isHome(b.zone);
@@ -393,6 +405,7 @@ export function buildingCard(b: Building): Card {
       'Could become',
       `${capital(NEXT[b.next])}. ${hold(b.next, b.hold ?? 0)}`.trimEnd(),
     ]);
+  if (b.footfall) facts.push(...passersFacts(b.footfall));
   if (b.goods) facts.push(goodsFact(b.goods));
   facts.push(['Pays in tax', b.payers ? `${cents(b.taxCents)} an hour` : 'Nothing']);
   if (b.payers > 1) {

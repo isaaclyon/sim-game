@@ -1,4 +1,4 @@
-//! Old lanes and field edges catch the cursor as a road's guide lines do (ADR 0111).
+//! Old lanes and field edges catch the cursor as a road's guide lines do (ADR 0113).
 
 use super::{Line, project, unit};
 use crate::geometry::{Point, dist};

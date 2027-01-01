@@ -96,7 +96,7 @@ impl Buildings {
         last.filter(|&b| self.active[b as usize])
     }
 
-    /// `early` lots, along old lanes, build sooner (ADR 0111).
+    /// `early` lots, along old lanes, build sooner (ADR 0113).
     /// Called only after zoning or lot edits, never on the traffic tick's idle path.
     pub(crate) fn reconcile(
         &mut self,

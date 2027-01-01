@@ -62,7 +62,7 @@ pub enum Command {
         cols: i32,
         rows: i32,
         class: RoadClass,
-        /// Streets bend to run along old lanes and field edges close by (ADR 0111).
+        /// Streets bend to run along old lanes and field edges close by (ADR 0113).
         bend: bool,
     },
     /// Gives the road nearest the point, in bulldoze reach, `class` in place, as drawing over

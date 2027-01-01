@@ -15,8 +15,10 @@ use crate::world::residents::{capacity_with_policy, ring_area};
 use crate::world::water::water_demand;
 use crate::zone::Zone;
 
-/// The `lot_pressure` from which a place carries stores rather than small shops.
+/// The pressure on a place for shops (`shop_pressure`) from which it carries stores rather than small shops.
 const STORES: f32 = 0.40;
+/// How much a busy place adds to that, and a quiet one takes off it, at most.
+const BUSY: f32 = 0.20;
 /// The most at which one carries a factory, and the least land it takes, square metres.
 const FACTORY: f32 = 0.50;
 const FACTORY_M2: f32 = 1_100.0;
@@ -53,7 +55,7 @@ impl World {
 
     /// Whether the town has lacked such work for long enough to use `jobs` more, over what is planned.
     /// Small firms answer part of a shortage meanwhile, so half will do.
-    fn short_of_work(&self, zone: Zone, jobs: u32) -> bool {
+    pub(super) fn short_of_work(&self, zone: Zone, jobs: u32) -> bool {
         if self.cfg.ignore_demand {
             return true;
         }
@@ -74,7 +76,7 @@ impl World {
     }
 
     /// Jobs, piped water and power of `zone` on `lot`; `None` if it does not fit.
-    fn would_employ(&self, lot: LotId, zone: Zone) -> Option<(u32, u32, u32)> {
+    pub(super) fn would_employ(&self, lot: LotId, zone: Zone) -> Option<(u32, u32, u32)> {
         let plan = self.plan_building(lot, zone)?;
         let area = ring_area(&plan.ring);
         let c = capacity_with_policy(zone, area, plan.height, self.parking.policy);
@@ -85,15 +87,24 @@ impl World {
         ))
     }
 
+    /// Whether a place to work may close now.
+    pub(super) fn staff_is_home(&self) -> bool {
+        !(NIGHT[1]..NIGHT[0]).contains(&self.second_of_day())
+    }
+
+    /// How much the place of `lot` asks for a store: the middle of town does, and where people pass.
+    fn shop_pressure(&self, lot: LotId) -> f32 {
+        self.lot_pressure(lot) + BUSY * (2.0 * self.footfall(lot).score - 1.0)
+    }
+
     /// What keeps the larger use `next` off `lot` whoever wants it: its place or its size.
     fn place_refuses(&self, lot: LotId, next: Zone) -> Option<Hold> {
-        let pressure = self.lot_pressure(lot);
         match next {
-            Zone::CommercialHigh => (pressure < STORES).then_some(Hold::Place),
+            Zone::CommercialHigh => (self.shop_pressure(lot) < STORES).then_some(Hold::Place),
             Zone::IndustrialHigh if ring_area(self.lots.outline(lot)) < FACTORY_M2 => {
                 Some(Hold::Lot)
             }
-            Zone::IndustrialHigh => (pressure > FACTORY).then_some(Hold::Place),
+            Zone::IndustrialHigh => (self.lot_pressure(lot) > FACTORY).then_some(Hold::Place),
             _ => None,
         }
     }
@@ -197,11 +208,10 @@ impl World {
         if self.lots.zone(lot, &self.zones) != any || self.place_refuses(lot, next).is_some() {
             return None;
         }
-        let pressure = self.lot_pressure(lot);
-        Some(if next == Zone::IndustrialHigh {
-            1.0 - pressure
-        } else {
-            pressure
+        Some(match next {
+            Zone::IndustrialHigh => 1.0 - self.lot_pressure(lot),
+            Zone::CommercialHigh => self.shop_pressure(lot),
+            _ => self.lot_pressure(lot),
         })
     }
 
@@ -211,7 +221,7 @@ impl World {
         let most = AT_ONCE + self.residents.population as usize / PER_MORE;
         if !(self.totals.tick).is_multiple_of(self.secs_to_ticks(REVIEW_S))
             || self.era < Era::Town
-            || (NIGHT[1]..NIGHT[0]).contains(&self.second_of_day())
+            || !self.staff_is_home()
             || waiting.count() >= most
         {
             return;

@@ -20,7 +20,7 @@ pub struct GridPreview {
     pub lost: Vec<f32>,
     /// Dollars, None when nothing would be built.
     pub cost: Option<i64>,
-    /// Dollars saved along old lanes and field edges (ADR 0111).
+    /// Dollars saved along old lanes and field edges (ADR 0113).
     pub saved: i64,
 }
 

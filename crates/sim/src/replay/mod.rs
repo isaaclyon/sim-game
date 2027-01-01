@@ -39,7 +39,7 @@
 //! Command lines start with their tick, which never decreases and never passes `end`.
 //! Coordinates are `f32` written in their shortest exact form, so they read back bit for bit.
 //! `roadgrid` is origin, unit axis, cell size, signed block counts and class (ADR 0049), then `bend` if
-//! its streets bend to old lanes (ADR 0111).
+//! its streets bend to old lanes (ADR 0113).
 //! `chain` marks a continuous curve's later pieces; `undo` and `redo` step through the edit
 //! history (ADR 0051).
 //! `unlock` starts a playtest city with everything unlocked and paid for.

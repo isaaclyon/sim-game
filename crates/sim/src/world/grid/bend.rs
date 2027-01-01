@@ -1,4 +1,4 @@
-//! Grids that bend to the land's past (ADR 0111). A lattice point beside an old lane or field edge
+//! Grids that bend to the land's past (ADR 0113). A lattice point beside an old lane or field edge
 //! slides onto it, so the street through it follows the line while it runs close and roughly the same way,
 //! and the next one takes it over. That gives a grid its kinks where the land has some.
 

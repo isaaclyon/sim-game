@@ -1,4 +1,4 @@
-//! How a town grows along what was there before it (ADR 0111): lots on streets that follow an old
+//! How a town grows along what was there before it (ADR 0113): lots on streets that follow an old
 //! lane, field edge or crossing fill first.
 
 use super::World;

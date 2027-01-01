@@ -92,7 +92,7 @@ pub fn draft_within(net: &RoadNetwork, raw: &[(f32, f32, u8)], reach: f32) -> Dr
     draft_over(net, |_| None, raw, reach)
 }
 
-/// `draft_within` on land with a past (ADR 0111): where `past` gives one, guide lines also follow old
+/// `draft_within` on land with a past (ADR 0113): where `past` gives one, guide lines also follow old
 /// lanes and field edges, and their corners catch the cursor.
 pub(crate) fn draft_over<'a>(
     net: &RoadNetwork,

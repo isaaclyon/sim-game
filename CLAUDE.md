@@ -90,7 +90,7 @@ report a small bug than wait for a polished one.
   3 = passing through, 4 = come to look at a town the road ends in, 5 = driving to a job in town, at `home`, 6 = home from it (ADR 0106; `commuters` in stats and on a building's card),
   7 = a truck with goods: `load` has its `leg`, 0 to 4, `maker` and `shop`, null = out of town. A shop's or industry's card carries `goods`.
   `Need` 15 = homes no road joins to it, 16 = shops and industry no truck has got to for long, which pay no job tax. What `outside/` generates is saved with the town, so changing it refuses none.
-- The land's past (ADR 0111): `land` carries `old`: `lines`, `[kind, n, x0, y0, …]` per farm lane (0), field edge (1) and river crossing (2), and `fields`,
+- The land's past (ADR 0113): `land` carries `old`: `lines`, `[kind, n, x0, y0, …]` per farm lane (0), field edge (1) and river crossing (2), and `fields`,
   `[x, y]` per corner, four to a field; `mapPreview` carries the lines as `old`, empty if `rough`. Only maps with the outside road have one; it is laid
   once from the seed and saved, so changing `past/` refuses no town but changes hashes of command logs with `outside`. `roadPreview` and `gridPreview` carry
   `saved`, the dollars it takes off `cost`. `BuildGrid` has `bend` (`bend` at the end of a `roadgrid` line), set with the guide-line snap. Crops and ruts give way to roads and zones on the page only.
@@ -210,6 +210,9 @@ report a small bug than wait for a polished one.
   1 = two to four homes, 2 = townhouses and walk-ups, 3 = apartments; sent like `taxes`. A home's card carries `next`, the zone of what could
   replace it, and `hold`, why not yet (`Hold`, 0 = about to, 11 = builders are busy); shops, offices and industry have them too (ADR 0110); `closing` with `hold` 1 = it makes way. `demand.houses` is the part of
   `residential` only houses answer.
+- Busy places (ADR 0112): `bustle` carries `lots`, `[level, n, x0, y0, …]` per zoned lot, 0 = quiet to 1, in steps of a twentieth; empty while no land is zoned
+  for shops or for any size; sent like `taxes`. A shop's card carries `footfall`: `score`, `onFoot` and `driving` a day, `corner`, `stop`. Whatever moves an agent
+  onto another road calls `World::note_passing`. Small shops may stand on land zoned 13.
 - Lots: `[n, x0, y0, …]` per lot, its outline's point count then its points, sent whole when
   the lots version changes (ADR 0018). Block preview: `[x, y]` per outline sample of the block
   under the cursor, closed; empty = no block. Read-only.
@@ -446,7 +449,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v41.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v42.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

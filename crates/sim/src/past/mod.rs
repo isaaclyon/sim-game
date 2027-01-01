@@ -1,4 +1,4 @@
-//! What a map was before there was a town (ADR 0111): a few farm lanes, the edges of fields, and an old
+//! What a map was before there was a town (ADR 0113): a few farm lanes, the edges of fields, and an old
 //! way over the river. They are laid once from the seed over the finished land and the road from
 //! outside, then saved as they are. Roads along them cost less and land along them fills first. Only
 //! adds, multiplies, divides and takes square roots, so every machine lays the same.

@@ -231,6 +231,17 @@ impl Sim {
             .collect()
     }
 
+    /// `[score, on_foot, driving, corner, stop]` of the place of shop `id` (`sim::world::Footfall`); empty for
+    /// anything else.
+    pub fn building_footfall(&self, id: u32) -> Vec<f32> {
+        (self.world.shop_footfall(id).into_iter())
+            .flat_map(|f| {
+                let (corner, stop) = (f32::from(f.corner), f32::from(f.stop));
+                [f.score, f.on_foot as f32, f.driving as f32, corner, stop]
+            })
+            .collect()
+    }
+
     /// What car `agent` is doing on the road from outside; `None` for any other.
     pub fn outsider_info(&self, agent: u32) -> Option<OutsiderView> {
         let info = self.world.outsider_info(agent)?;

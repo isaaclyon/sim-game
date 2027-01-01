@@ -363,7 +363,7 @@ export type FromWorker =
       revision: number;
       cost: number | null;
       affordable: boolean;
-      /** Dollars that old lanes, field edges and crossings take off `cost` (ADR 0111). */
+      /** Dollars that old lanes, field edges and crossings take off `cost` (ADR 0113). */
       saved?: number;
       reclass: Float32Array;
       /** What building it would cut off by car (ADR 0066): how many buildings, then

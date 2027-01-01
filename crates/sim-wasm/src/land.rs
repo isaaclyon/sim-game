@@ -68,7 +68,7 @@ impl MapSketch {
         self.bounds.to_vec()
     }
 
-    /// Works out what a town here would start with (ADR 0104, 0111), for `outside_road` and `old_lines`.
+    /// Works out what a town here would start with (ADR 0104, 0113), for `outside_road` and `old_lines`.
     /// It takes a while, and on a rough map it would lie elsewhere.
     pub fn plan_start(&mut self) {
         let (road, past) = World::start_on(&self.land, self.bounds, self.seed);
@@ -180,7 +180,7 @@ impl Sim {
     }
 
     /// `[kind, n, x0, y0, …]` per old farm lane (0), field edge (1) and river crossing (2) there was
-    /// before the town (ADR 0111).
+    /// before the town (ADR 0113).
     pub fn old_lines(&mut self) -> Vec<f32> {
         self.world.land.past().write_lines(&mut self.buf);
         self.buf.clone()

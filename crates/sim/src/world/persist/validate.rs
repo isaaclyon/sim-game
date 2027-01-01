@@ -39,6 +39,7 @@ impl World {
         ensure(self.council_is_sound(), "council terms")?;
         ensure(self.districts_are_sound(), "districts")?;
         self.pace.check()?;
+        self.bustle.check()?;
         self.density
             .check(self.buildings.active.len(), self.lots.len())?;
         self.power.check()?;

@@ -78,7 +78,7 @@ export function cropOf(t: number): Crop {
 }
 
 /** Farms where a farmland noise field is high, off water, woods, slopes and snow, and off a map whose
- * farms the sim knows (ADR 0111). */
+ * farms the sim knows (ADR 0113). */
 export function placeFields(land: Land): Field[] {
   const [x0, y0, x1, y1] = land.extent;
   const { fieldThreshold, snowLine } = land.biome;

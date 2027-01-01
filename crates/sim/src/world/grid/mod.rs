@@ -37,7 +37,7 @@ pub(crate) struct Lattice {
     pub cell: f32,
     pub cols: i32,
     pub rows: i32,
-    /// Whether its points slide to old lines nearby (ADR 0111).
+    /// Whether its points slide to old lines nearby (ADR 0113).
     pub bend: bool,
 }
 
@@ -47,7 +47,7 @@ pub(crate) struct GridPlan {
     pub plans: Vec<Plan>,
     /// Dollars for every accepted edge's new legs.
     pub cost: i64,
-    /// Dollars those save along old lines (ADR 0111).
+    /// Dollars those save along old lines (ADR 0113).
     pub saved: i64,
     /// `[ax, ay, a_join, bx, by, b_join]` per new leg; joins as `snap` stops in previews:
     /// 0 new end, 1 existing node, 2 splits a road.
@@ -134,7 +134,7 @@ impl Lattice {
 }
 
 /// Plans `lattice` as `class` against `net` (ADR 0049). Changes nothing.
-/// Its points are bent to old lines first, if it asks for that (ADR 0111).
+/// Its points are bent to old lines first, if it asks for that (ADR 0113).
 /// Edges that would need a bridge are left out (ADR 0074), and those that would cross one of
 /// `sites` (ADR 0085).
 pub(crate) fn plan(

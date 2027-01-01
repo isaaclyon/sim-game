@@ -89,7 +89,7 @@ pub struct Land {
     source: Option<Source>,
     /// The grid the map was made on, flat ones included.
     around: Option<Frame>,
-    /// What was here before the town (ADR 0111).
+    /// What was here before the town (ADR 0113).
     pub(crate) past: Past,
     /// The land past the map: made with a hilly map, and for others when first asked for.
     beyond: OnceLock<Arc<Beyond>>,
@@ -322,7 +322,7 @@ impl Land {
         &self.rings
     }
 
-    /// What was here before the town (ADR 0111).
+    /// What was here before the town (ADR 0113).
     pub fn past(&self) -> &Past {
         &self.past
     }
@@ -350,7 +350,7 @@ impl Land {
     }
 
     /// With what was there before the town too. A save's checksum of the land leaves that out, since
-    /// opening one makes only the land again (ADR 0111).
+    /// opening one makes only the land again (ADR 0113).
     pub(crate) fn hash_with_past(&self, mix: &mut impl FnMut(u64)) {
         self.hash_into(mix);
         self.past.hash_into(mix);

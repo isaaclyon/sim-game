@@ -26,7 +26,7 @@ export type Quote = {
   around?: string;
   /** Dollars of `cost` that go into bridges (ADR 0074). */
   bridge?: number;
-  /** Dollars taken off it for old lanes, field edges and crossings (ADR 0111). */
+  /** Dollars taken off it for old lanes, field edges and crossings (ADR 0113). */
   saved?: number;
 } | null;
 

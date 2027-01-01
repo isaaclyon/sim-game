@@ -11,4 +11,4 @@ grid 4 4
 900 roadgrid 700 -40 1 0 112 20 20 main
 900 roadgrid 700 -40 1 0 80 2 2 alley
 end 3000
-expect hash 44a5000388ddb2f8 population 44 buildings 18 trips 101
+expect hash af8926286093ef1f population 44 buildings 18 trips 101

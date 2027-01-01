@@ -9,7 +9,7 @@ use crate::rng::Rng;
 use crate::zone::Zone;
 
 /// Lots narrower than this were cut for a townhouse each, metres: no other lot is.
-const NARROW: f32 = 11.9;
+pub(super) const NARROW: f32 = 11.9;
 
 impl World {
     /// What a due lot zoned `Homes` gets, or `None` while nothing is wanted there. Free land goes straight to
@@ -20,6 +20,9 @@ impl World {
                 return Some(zone);
             }
             self.density.plans.remove(&lot);
+        }
+        if self.shop_to_build(lot) {
+            return Some(Zone::CommercialLow);
         }
         let demand = self.demand().residential > self.land_threshold(lot, Zone::ResidentialLow);
         if !demand && !self.cfg.ignore_demand {

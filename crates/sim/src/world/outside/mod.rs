@@ -233,7 +233,7 @@ impl World {
     }
 
     /// What a town of `seed` on `land` would start with, before there is one: `[x, y]` along the road from
-    /// outside, and the land's past (ADR 0111).
+    /// outside, and the land's past (ADR 0113).
     pub fn start_on(land: &Land, bounds: [f32; 4], seed: u64) -> (Vec<f32>, Past) {
         let Some(road) = lay(land, bounds, seed) else {
             return Default::default();
