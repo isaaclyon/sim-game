@@ -128,7 +128,7 @@ impl Density {
         )
     }
 
-    pub(super) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
+    fn hash_into(&self, mix: &mut impl FnMut(u64)) {
         // Towns without such land hash as they did before it existed.
         if self.access.is_empty() && self.plans.is_empty() && self.since.is_empty() {
             return;
@@ -153,6 +153,11 @@ impl Density {
 }
 
 impl World {
+    pub(super) fn hash_density(&self, mix: &mut impl FnMut(u64)) {
+        self.density.hash_into(mix);
+        self.pace.hash_into(mix);
+    }
+
     /// People who want a house of their own and have none: the part of the demand for homes that
     /// nothing denser answers. Never more than that demand.
     pub(super) fn families_wanting(&self) -> i32 {

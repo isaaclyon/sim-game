@@ -418,8 +418,7 @@ impl World {
         }
         self.hash_residents(&mut mix);
         self.hash_closures(&mut mix);
-        self.density.hash_into(&mut mix);
-        self.pace.hash_into(&mut mix);
+        self.hash_density(&mut mix);
         mix(self.rng.state());
         mix(self.treasury.balance as u64);
         mix(self.treasury.carry as u64);

@@ -33,7 +33,7 @@ impl Pace {
         )
     }
 
-    pub(in crate::world) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
+    pub(super) fn hash_into(&self, mix: &mut impl FnMut(u64)) {
         // Towns where nothing may grow denser hash as they did before.
         if self.owed.iter().chain(&self.short).all(|&v| v == 0.0) {
             return;

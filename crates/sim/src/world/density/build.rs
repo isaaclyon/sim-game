@@ -105,7 +105,7 @@ impl World {
             0
         };
         let (policy, seed) = (self.parking.policy, self.cfg.seed);
-        (self.buildings).plan(lot, zone, &self.lots, &self.roads, policy, floors, seed)
+        (self.buildings).plan(lot, (zone, floors), &self.lots, &self.roads, policy, seed)
     }
 
     /// Whether something the player placed keeps anything new off `lot`.

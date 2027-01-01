@@ -69,7 +69,7 @@ impl World {
 
     /// Floors of an office that went up on `lot` now.
     pub(in crate::world) fn office_floors(&self, lot: LotId) -> u32 {
-        let extra = Rng::new(self.cfg.seed ^ u64::from(lot) << 20 ^ 0x6f66_6663).below(2) as u32;
+        let extra = Rng::new(self.cfg.seed ^ u64::from(lot) << 20 ^ 0x6f66_6663).below(2);
         FLOORS[carried(self.lot_pressure(lot))] + extra
     }
 

@@ -256,11 +256,10 @@ impl Buildings {
     pub(crate) fn plan(
         &self,
         lot: LotId,
-        zone: Zone,
+        (zone, office_floors): (Zone, u32),
         lots: &Lots,
         roads: &RoadNetwork,
         policy: crate::world::ParkingPolicy,
-        office_floors: u32,
         seed: u64,
     ) -> Option<Plan> {
         let l = lot as usize;
