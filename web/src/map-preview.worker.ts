@@ -16,7 +16,7 @@ self.onmessage = async (e: MessageEvent<PreviewMap>) => {
   const [river, heights] = [sketch.river_outline(), sketch.heights()];
   const bounds = [...sketch.bounds()] as MapPreview['bounds'];
   // The land decides where roads and farms lie, so a rough map would show them in the wrong place.
-  if (!rough) sketch.plan_start();
+  if (!rough) sketch.plan_fields(settings?.agriculture ?? e.data.agriculture ?? 35);
   const [road, old] = [sketch.outside_road(), sketch.old_lines()];
   const climate = decodeClimate(sketch.climate());
   const streams = sketch.streams();

@@ -94,6 +94,7 @@ report a small bug than wait for a polished one.
   `[x, y]` per corner, four to a field; `mapPreview` carries the lines as `old`, empty if `rough`. Only maps with the outside road have one; it is laid
   once from the seed and saved, so changing `past/` refuses no town but changes hashes of command logs with `outside`. `roadPreview` and `gridPreview` carry
   `saved`, the dollars it takes off `cost`. `BuildGrid` has `bend` (`bend` at the end of a `roadgrid` line), set with the guide-line snap. Crops and ruts give way to roads and zones on the page only.
+- Agriculture (ADR 0114): new maps use `agriculture` (0–100, ninth custom setting), `outside farms N` in command logs. `fields` has `[state, fertility, protected, barn, home, crop, stage, seconds left, x0, y0, …, x3, y3]` per field. State 0 developed, 1 preparing, 2 ready, 3 working; building ids −1 if none. Roof 4 of a workshop is a barn. Zone tool 20 is agriculture (never painted); picks 0 work, 1 prepare, 2 protect, 3 retire (`farm <pick> x y …` in logs). Save 44 appends agriculture. Version 43 opens with its old fields but no working farms.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
@@ -233,7 +234,7 @@ report a small bug than wait for a polished one.
   including growth, closure removals (ADR 0023)
   and removals from paused road edits. Growth snapshots are capped at four
   per real second; start, edits and pause flush immediately.
-- Construction (ADR 0114): full `buildings` snapshots carry `sites`, `[id, from, until]` in ticks per building under construction. They are in `data` like the rest;
+- Construction (ADR 0117): full `buildings` snapshots carry `sites`, `[id, from, until]` in ticks per building under construction. They are in `data` like the rest;
   the page takes them out and draws how far they are from `stats.tick` (`web/src/building-kit/sites.ts`). A `building` answer carries `works`, `done` in percent and
   `minutesLeft`, null once open. In the sim ask `building_open` whether people can live, work or shop there. `World::empty` builds at once; `with_construction`, the game and logs with `outside` do not.
   `parking` leaves sites out of `lots`.
@@ -454,7 +455,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v44.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v45.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

@@ -9,6 +9,7 @@ const css = (hex: number) => `#${hex.toString(16).padStart(6, '0')}`;
 type Layout = [number, number, number, number, number];
 
 export interface KeyActions {
+  farms?: { describe(p: { x: number; z: number }): string | null };
   close(): void;
   /** The first of `needs` the town lacks, or null. */
   find(...needs: Need[]): Advice | null;
@@ -89,6 +90,7 @@ export class ViewKeyPanel {
   }
 
   private under(view: ViewId, p: { x: number; z: number }): string | null {
+    if (view === 'fields') return this.actions.farms?.describe(p) ?? null;
     const [x0, y0, size, cols, rows] = this.layout;
     const [c, r] = [Math.floor((p.x - x0) / size), Math.floor((p.z - y0) / size)];
     if (c < 0 || r < 0 || c >= cols || r >= rows) return null;

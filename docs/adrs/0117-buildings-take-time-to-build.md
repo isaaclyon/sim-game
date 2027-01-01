@@ -25,7 +25,7 @@ how fast a town answers a shortage would not change.
   each stage from them, so a saved or paused town shows the same one.
 - **Tests and generated streets stay instant** unless they ask for it (`with_construction`). The game, and command logs with the
   outside road, always have it.
-- **Save version 44** adds `Construction` at the end. Versions 38 to 43 open with nothing under construction; what they build from then on takes time.
+- **Save version 45** adds `Construction` at the end. Versions 38 to 44 open with nothing under construction; what they build from then on takes time.
 
 ## Consequences
 

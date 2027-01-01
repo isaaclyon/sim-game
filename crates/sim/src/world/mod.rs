@@ -23,6 +23,7 @@ mod districts;
 mod doors;
 mod driving;
 mod era;
+mod farms;
 mod fire;
 mod grid;
 mod happiness;
@@ -289,6 +290,8 @@ pub struct World {
     /// Who passes where, for shops (ADR 0112). Saved after the rest.
     #[serde(skip)]
     bustle: density::Bustle,
+    #[serde(skip)]
+    farms: farms::Agriculture,
     /// What is being built (ADR 0117). Saved after the rest.
     #[serde(skip)]
     construction: construction::Construction,
@@ -328,6 +331,7 @@ impl World {
             density: Default::default(),
             pace: Default::default(),
             bustle: Default::default(),
+            farms: Default::default(),
             construction: Default::default(),
             dropping: BTreeSet::new(),
             designs: Default::default(),

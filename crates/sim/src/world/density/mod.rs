@@ -169,6 +169,7 @@ impl World {
         self.density.hash_into(mix);
         self.pace.hash_into(mix);
         self.bustle.hash_into(mix);
+        self.farms.hash_into(mix);
         self.hash_construction(mix);
     }
 

@@ -387,6 +387,9 @@ impl World {
                             && near.is_some_and(|n| self.walkable(origin, b as u32, n))
                 }
             };
+            if reached && job && self.farms.family_job(origin, b as u32) {
+                return Some(b as u32);
+            }
             if !reached {
                 continue;
             }

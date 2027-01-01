@@ -185,6 +185,7 @@ pub struct CommandLog {
     /// Whether it has the road from outside, as every town in the game does (ADR 0104). Without
     /// one people appear in their homes.
     pub outside: bool,
+    pub agriculture: Option<u8>,
     /// Every command in the order it was applied, with the tick count at that moment.
     /// Refused commands are kept: replaying them must refuse them again.
     pub commands: Vec<(u64, Command)>,
@@ -238,6 +239,7 @@ impl CommandLog {
             cols,
             rows,
             outside: false,
+            agriculture: None,
             commands: Vec::new(),
             end: 0,
             expect: None,
@@ -285,7 +287,7 @@ impl CommandLog {
             Start::Custom(s) => World::on_custom(s, cfg, self.cols, self.rows),
         };
         match self.outside {
-            true => world.with_outside_road().with_construction(),
+            true => (world.with_countryside(self.agriculture)).with_construction(),
             false => world,
         }
     }

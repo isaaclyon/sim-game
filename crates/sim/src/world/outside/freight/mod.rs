@@ -153,7 +153,9 @@ impl World {
 
     /// Ticks in which `b` sells or makes a load.
     fn load_ticks(&self, b: BuildingId) -> u64 {
-        let jobs = self.residents.jobs[b as usize].max(1);
+        let jobs = self
+            .farms
+            .harvest(b, self.residents.jobs[b as usize].max(1));
         self.clock_hours((24 * JOBS_PER_LOAD / jobs).clamp(LEAST_H, MOST_H))
     }
 

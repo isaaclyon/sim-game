@@ -19,6 +19,7 @@ const base = (over: Partial<MapSettings>): MapSettings => ({
   lakes: 0,
   relief: 0,
   cliffs: 0,
+  agriculture: 35,
   forest: TEMPERATE.forest,
   warmth: TEMPERATE.warmth,
   lushness: TEMPERATE.lushness,

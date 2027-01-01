@@ -22,6 +22,7 @@ export type ViewId =
   | 'bustle'
   | 'power'
   | 'water'
+  | 'fields'
   | 'fire';
 
 export interface ViewKey {
@@ -251,6 +252,21 @@ export const VIEW_KEYS: Record<ViewId, ViewKey> = {
     ],
     about: 'Fire cover counts once the town is big enough for fires.',
     needs: [...DARK, Need.Water, Need.FireStation],
+  },
+  fields: {
+    label: 'Farmland',
+    title: 'Farmland',
+    icon: 'tree',
+    group: 'Land',
+    about:
+      'Fertile fields yield more goods. Use Agriculture under Zones to work, prepare or protect fields.',
+    swatches: [
+      ['#ffcf45', 'Prepared'],
+      ['#59d579', 'Working'],
+      ['#b68155', 'Preparing'],
+      ['#55bcf2', 'Protected'],
+    ],
+    needs: [],
   },
 };
 

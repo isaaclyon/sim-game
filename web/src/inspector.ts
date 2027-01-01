@@ -19,6 +19,7 @@ import { worksCard } from './ui/works-card';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
+  farms?: { card(id: number, card: Card): Card };
   /** Camera follows car `agent`; false while it is not drawn. */
   follow(agent: number, seconds: number): boolean;
   /** Zoom toward the followed car instead of the cursor while following. */
@@ -184,7 +185,7 @@ export class Inspector {
         ? parkCard(building, this.prices)
         : building.works
           ? worksCard(building, building.works)
-          : buildingCard(building),
+          : (this.view.farms?.card(s.id, buildingCard(building)) ?? buildingCard(building)),
     );
   }
 

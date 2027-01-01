@@ -43,6 +43,7 @@ impl World {
         let cells: Vec<u32> = alleys::dry_cells(&self.blocks, b, &self.zones, &self.land)
             .iter()
             .map(|c| c.index)
+            .filter(|&c| !self.protected_field(c))
             .collect();
         let changed = self.zones.set(&cells, zone);
         if changed.is_empty() {
@@ -55,7 +56,10 @@ impl World {
     /// Sets the dry cells in the rectangle with these corners.
     pub(super) fn paint_zone(&mut self, ax: f32, ay: f32, bx: f32, by: f32, zone: Zone) -> bool {
         let land = &self.land;
-        let changed = (self.zones).paint_where(ax, ay, bx, by, zone, |p| !land.unbuildable(p));
+        let protected: Vec<_> = self.farms.protected().collect();
+        let changed = (self.zones).paint_where(ax, ay, bx, by, zone, |p| {
+            !land.unbuildable(p) && !protected.iter().any(|q| poly::contains(q, p))
+        });
         if !changed.is_empty() {
             self.after_zoning([ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)], &changed);
         }
