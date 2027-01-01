@@ -80,10 +80,8 @@ impl World {
         if self.can_step_off() && self.step_off(Errand::MovingIn(home), b) {
             return Some(0.0);
         }
-        let soon = self.totals.tick + u64::from(self.secs_to_ticks(WORTH_WAITING_S));
-        if !self.train_stands()
-            && self.next_train() > soon
-            && self.way_in_from_outside(b).is_some()
+        let soon = self.totals.tick + self.secs_to_ticks(WORTH_WAITING_S);
+        if !self.train_stands() && self.next_train() > soon && self.way_in_from_outside(b).is_some()
         {
             return None;
         }

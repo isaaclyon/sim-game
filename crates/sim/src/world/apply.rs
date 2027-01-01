@@ -16,6 +16,7 @@ impl World {
         self.note_outsiders();
         let chain = matches!(cmd, Command::BuildCurve { chain: true, .. });
         let changed = match cmd {
+            Command::Farm { action, path } => self.farm(action, &path),
             Command::SpawnAgents { count } => self.spawn_agents(count),
             Command::BuildRoad {
                 ax,
@@ -106,6 +107,9 @@ impl World {
         };
         if roads != self.roads.version {
             self.refit_crosswalks();
+        }
+        if changed && (roads != self.roads.version || versions != self.site_versions()) {
+            self.check_fields();
         }
         let now = self.site_versions();
         self.ensure_parks();

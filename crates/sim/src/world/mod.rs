@@ -22,6 +22,7 @@ mod districts;
 mod doors;
 mod driving;
 mod era;
+mod farms;
 mod fire;
 mod grid;
 mod happiness;
@@ -292,6 +293,8 @@ pub struct World {
     /// Who passes where, for shops (ADR 0112). Saved after the rest.
     #[serde(skip)]
     bustle: density::Bustle,
+    #[serde(skip)]
+    farms: farms::Agriculture,
     /// Cars on the lane their door is on (ADR 0093). Derived.
     #[serde(skip)]
     dropping: BTreeSet<AgentId>,
@@ -329,6 +332,7 @@ impl World {
             density: Default::default(),
             pace: Default::default(),
             bustle: Default::default(),
+            farms: Default::default(),
             dropping: BTreeSet::new(),
             designs: Default::default(),
             #[cfg(test)]

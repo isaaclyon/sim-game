@@ -74,7 +74,7 @@ report a small bug than wait for a polished one.
 - The river (ADR 0074): `land` carries `river`, `[n, x0, y0, …]` per ring of its edge with the river
   on the left (islands are rings of their own), and `edges`, the map's `[x0, y0, x1, y1]`, once after every `cityReset` and before `roads`; empty on a flat map. `roads` carries
   `bridges`, `[ax, ay, bx, by, class]` per bridge, bank to bank (`BRIDGE_STRIDE`). `roadPreview`
-  carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map),
+  carries `land`: `refusal` (0 none, 1 ends, 2 bends, 3 meets a road over the river, 4 off the map, 6 the railway),
   `cost` (the bridges' part of the price) and `bridges`. `newCity` takes `map` and `seed`, map
   0 = flat, 1 = river, 2 = wide river, 3 = delta, 4 = confluence, 5 = river bend, 6 = hills, 7 = coast,
   8 = bay, 9 = hilly coast, 10 = peninsula (`MapKind`, ADR 0080, 0100, 0101);
@@ -94,6 +94,13 @@ report a small bug than wait for a polished one.
   `[x, y]` per corner, four to a field; `mapPreview` carries the lines as `old`, empty if `rough`. Only maps with the outside road have one; it is laid
   once from the seed and saved, so changing `past/` refuses no town but changes hashes of command logs with `outside`. `roadPreview` and `gridPreview` carry
   `saved`, the dollars it takes off `cost`. `BuildGrid` has `bend` (`bend` at the end of a `roadgrid` line), set with the guide-line snap. Crops and ruts give way to roads and zones on the page only.
+- Railway (ADR 0115): `land` carries `rail`: `line`, `[x, y]` along the middle of both tracks from past one edge to past the other, and `bridges`,
+  `[ax, ay, bx, by]` each; `mapPreview` carries the line as `rail`, empty if `rough`. `roads` carries `station`, `[x, y, half, front_x, front_y, line_x, line_y, joined]`,
+  empty without one, joined = 1 once a street leads to its door. Frames carry `rail`: `trains`, `[train, carriage, x, y, heading, last]` per carriage
+  (`TRAIN_STRIDE`), and `barriers`, `[x, y, heading, line, half_width, closed]` per level crossing (`LEVEL_CROSSING_STRIDE`). Road refusal 6 = the railway.
+  Only maps with the outside road have one. The line is saved as it lies; trains, crossings and the station's door are derived, never saved. Walkers
+  from the station have no citizen, so a walking agent may have none.
+- Agriculture (ADR 0114): new maps use `agriculture` (0–100, ninth custom setting), `outside farms N` in command logs. `fields` has `[state, fertility, protected, barn, home, crop, stage, seconds left, x0, y0, …, x3, y3]` per field. State 0 developed, 1 preparing, 2 ready, 3 working; building ids −1 if none. Roof 4 of a workshop is a barn. Zone tool 20 is agriculture (never painted); picks 0 work, 1 prepare, 2 protect, 3 retire (`farm <pick> x y …` in logs). Save 44 appends agriculture. Version 43 opens with its old fields but no working farms.
 - Hills (ADR 0100): `land` and `mapPreview` carry `heights`, an `Int16Array` of centimetres per grid point, row by row over
   `edges`; empty without hills. `land` also carries `beyond`, the land past the map, which the sim makes in the same run (ADR 0103): `frames`,
   `[x0, y0, cell, cols, rows]` per grid (`BEYOND_STRIDE`), the widest first; `heights`, theirs one after the other in decimetres;
@@ -450,7 +457,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v43.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v44.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

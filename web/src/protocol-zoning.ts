@@ -24,6 +24,8 @@ export type ZoningCommand =
   | { type: 'previewZones'; pick: ZonePick; path: number[]; zone: Zone; revision: number };
 
 export type ZoningMessage =
+  /** [state (0 lost, 1 clearing, 2 prepared, 3 working), fertility, protected, barn, house, crop, stage, seconds left, four x/y pairs] per field. */
+  | { type: 'fields'; fields: Float32Array }
   | ZonePreview
   /** A `sweepZone` zoned nothing: it would demolish this many buildings, not all of them shown. */
   | { type: 'zoneRefused'; demolished: number }
@@ -33,6 +35,7 @@ export type ZoningMessage =
 
 export type ZonePreview = {
   type: 'zonePreview';
+  farm?: Float32Array;
   revision: number;
   /** `[n, x0, y0, …]` per block, strip, lot or area picked. */
   outlines: Float32Array;

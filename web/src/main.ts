@@ -1,5 +1,6 @@
 import { Playback } from './agent-playback';
 import { AmbientSound } from './ambient-sound';
+import { CAMERA_KEYS } from './camera-keys';
 import { Inspector } from './inspector';
 import { Era, type FromWorker, MAP_SIZE, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
@@ -94,6 +95,7 @@ const notices = new Notices(byId('notices'), byId('signs-setting'), {
 });
 const guide = new Guide(byId, { ...places, sample: (on) => renderer.setSample(on) });
 const viewKey = new ViewKeyPanel(byId, {
+  farms: renderer.farms,
   ...places,
   close: () => views.pick(null),
   find: (...needs) => notices.find(...needs),
@@ -111,6 +113,7 @@ const ignoredCameraKeys = new Set<string>();
 const inspector = new Inspector(
   send,
   {
+    farms: renderer.farms,
     follow: (agent, seconds) => renderer.follow(agent, seconds),
     setFollowing(on) {
       renderer.setFollowing(on);
@@ -207,6 +210,9 @@ worker.onmessage = (e: MessageEvent<FromWorker>) => {
     msg.type === 'buildResult'
   ) {
     roads.receive(msg);
+  } else if (msg.type === 'fields') {
+    renderer.farms?.set(msg.fields);
+    zoning.cityChanged();
   } else if (msg.type === 'zones') {
     guide.setZones(msg.cells);
     renderer.setZones(msg.cells, msg.layout, zonesSeen);
@@ -325,7 +331,11 @@ canvas.addEventListener('pointerup', (e) => {
   if (!roads.mode && !quarters.active) {
     if (e.button === 0 && still) {
       const agent = renderer.carAt(e.clientX, e.clientY);
-      const thing = agent === null ? renderer.thingAt(e.clientX, e.clientY) : null;
+      const thing =
+        agent === null
+          ? (renderer.thingAt(e.clientX, e.clientY) ??
+            renderer.farms?.pick(renderer.pick(e.clientX, e.clientY)))
+          : null;
       const at = { x: e.clientX, y: e.clientY };
       if (thing?.kind === 'station') inspector.selectStation(thing.x, thing.y, at);
       else if (thing?.kind === 'plant') inspector.selectPlant(thing.x, thing.y, at);
@@ -375,15 +385,6 @@ canvas.addEventListener('pointerleave', (e) => {
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // --- keyboard camera: held W/A/S/D pan along the ground, Q/E turn, relative to the view ---
-/** [right, forward, turn left] per key; speeds and easing live in `KeyCamera`. */
-const CAMERA_KEYS: Record<string, [number, number, number]> = {
-  w: [0, 1, 0],
-  a: [-1, 0, 0],
-  s: [0, -1, 0],
-  d: [1, 0, 0],
-  q: [0, 0, 1],
-  e: [0, 0, -1],
-};
 const TEXT_ENTRY = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 const heldCameraKeys = new Set<string>();
 function moveWithKeys(seconds: number) {
@@ -469,7 +470,6 @@ document.addEventListener('click', (e) => {
     control.blur();
 });
 
-// --- frame loop ---
 let fps = 60;
 let lastFrame = performance.now();
 function frame() {

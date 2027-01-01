@@ -24,6 +24,7 @@ export const encodeSettings = (s: MapSettings) =>
     s.forest,
     s.warmth,
     s.lushness,
+    s.agriculture,
   ]);
 
 export const decodeClimate = (c: Uint8Array): Climate =>

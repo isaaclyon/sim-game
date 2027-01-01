@@ -297,10 +297,12 @@ fn draw(file: &str, world: &World) {
             let t = t as f32 / 4.0;
             let (x, y) = (w[0] + (w[2] - w[0]) * t, w[1] + (w[3] - w[1]) * t);
             let (i, j) = ((x - x0 + PAST) / step, (y1 + PAST - y) / step);
-            if i >= 0.0 && j >= 0.0 && (i as usize) < PIXELS {
-                if let Some(px) = out.get_mut(j as usize * PIXELS + i as usize) {
-                    *px = [20, 20, 20];
-                }
+            if i >= 0.0
+                && j >= 0.0
+                && (i as usize) < PIXELS
+                && let Some(px) = out.get_mut(j as usize * PIXELS + i as usize)
+            {
+                *px = [20, 20, 20];
             }
         }
     }

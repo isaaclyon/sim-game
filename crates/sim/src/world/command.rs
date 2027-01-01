@@ -11,6 +11,10 @@ use crate::zone::{Pick, Zone};
 /// Main roads and dense zones are refused until the town era unlocks them (ADR 0059).
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command {
+    Farm {
+        action: u8,
+        path: Vec<(f32, f32)>,
+    },
     PlacePark {
         kind: super::ParkKind,
         x: f32,

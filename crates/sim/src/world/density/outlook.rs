@@ -78,6 +78,9 @@ pub(super) fn carried(pressure: f32) -> usize {
 impl World {
     /// What building `b` could become and what it waits for; `None` if nothing larger.
     pub fn outlook(&self, b: BuildingId) -> Option<Outlook> {
+        if self.farms.building(b) {
+            return None;
+        }
         if self.buildings.active.get(b as usize) != Some(&true) {
             return None;
         }

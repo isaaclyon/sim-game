@@ -642,8 +642,7 @@ The village becomes a town, with councilors as an optional helper for players wh
   roads, cottages, small shops) and town (paved streets, shopfronts, apartments). A new city is
   a village; 1,500 residents unlock the town era, which brings main roads and dense zones.
   Roads follow the city's era; each building keeps the era it was built in.
-- **Era zones.** Farms are a village-era zone: fields and barns around the edge of town that
-  supply early jobs. Offices (clean jobs, no shops) are in
+- **Era zones.** Agriculture is in ([ADR 0114](adrs/0114-agriculture.md)). The Agriculture slider sets how much prepared land a new map tries to place. Where there is a way in, a family already works fields near the first street. The Farmland view shows what can be worked. A player can work, prepare, protect or retire fields. Farm jobs count towards industry and their goods supply shops or go for export. Offices (clean jobs, no shops) are in
   ([ADR 0075](adrs/0075-offices-and-stores.md)), from the town era.
   Townhouses, between houses and apartments, are in ([ADR 0076](adrs/0076-townhouses.md)), from the town era.
   Flats over shops are in ([ADR 0067](adrs/0067-flats-over-shops.md)), from the town era.
@@ -720,6 +719,20 @@ hand stays possible.
 - **Residents' requests** (later, proposed). They come from how people travel: a footpath where many take a long way
   round, or a link between two dead ends. The player accepts or ignores each.
 
+### Railways
+
+Regional trains come before a metro. A station pulls the town towards it while the track divides it. Each step is playable
+by itself; steps 2 to 5 need an **ADR** before code where they change [0115](adrs/0115-trains-cross-the-map.md).
+
+1. **The state's line – built** ([ADR 0115](adrs/0115-trains-cross-the-map.md)). Trains cross the map, a country station
+   brings people on foot, and streets cross the track at barriers. Next: the owner plays it.
+2. **The town's first service**, in the town era like buses: more stations on the state's line and trains of its own that
+   pay to run there, with a limit on trains an hour so that level crossings still open.
+3. **Own track**: branches off the state's line, and lines that stand alone.
+4. **Heights**: embankments and bridges over and under the track. Needs roads with heights of their own, which ADR 0100
+   rules out today.
+5. **Freight**: sidings and yards that serve industry.
+
 ## M7 – Scale and Steam (1.0)
 
 - Reach the scale target in ADR 0012: a Los Angeles-sized city at rush hour (about 250k cars
@@ -768,7 +781,7 @@ Only ones the owner has agreed to leave, or that are waiting their turn. Others 
 Ideas worth keeping that aren't scheduled:
 
 - Outside connections beyond the road people move in by (ADR 0104) and its commuters and freight (ADR 0106): more than one road.
-- Trams, then metro.
+- Trams, then metro, both after the railways above.
 - A third era (city: towers, highways) and more councilor slots, once village → town works.
 - City policies: [spec](POLICY-SPEC.md). Council sessions decide bus fares and parking, and calm streets for a drawn district (ADR 0098, 0099); petitions are next.
 - Councilor personalities (planner, sprawler, green, car-first) and councilors who propose plans

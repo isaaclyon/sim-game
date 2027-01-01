@@ -31,7 +31,7 @@ const STEPS: Step[] = [
   },
   {
     text: 'Give people somewhere to work',
-    how: 'Zone small shops and light industry. Keep industry away from homes.',
+    how: 'Zone small shops and farms or light industry. Keep industry away from homes.',
     category: 'zones',
   },
   {

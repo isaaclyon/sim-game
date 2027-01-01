@@ -1,5 +1,4 @@
-// Messages between the main thread and the sim worker. The worker owns the sim; the main
-// thread only sends commands and draws snapshots.
+// The worker owns the sim; the main thread only sends commands and draws snapshots.
 
 import type { CityStatus, Demand } from './protocol-city.ts';
 import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
@@ -242,6 +241,7 @@ export const Zone = {
   Industry: 17, // Workshops and factories, likewise.
   HomesMixed: 18, // Homes and Shops that may share a building (ADR 0111); the brush sends 18 for both.
   ShopsMixed: 19,
+  Agriculture: 20, // Tool only: picks fields, never stored on the zone grid.
 } as const;
 export type Zone = (typeof Zone)[keyof typeof Zone];
 

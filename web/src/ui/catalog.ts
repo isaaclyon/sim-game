@@ -309,6 +309,14 @@ export const CATEGORIES: Category[] = [
         `Workshops first. Large lots away from the middle of town give way to factories as it runs short of work.\n+ Factories have three times the jobs, for half the dirt per job\n− They need piped water, foul the air more and burn most often`,
       ),
       zone(
+        'Farming',
+        'agriculture',
+        'Agriculture',
+        Zone.Agriculture,
+        '',
+        'Work whole fields for jobs and goods. Gold marks prepared fields, green marks farms and blue marks protected land.\n+ Farms supply shops without factory smoke\n− A new farm needs a road nearby',
+      ),
+      zone(
         'Remove',
         'unzone',
         'Unzone',

@@ -9,7 +9,10 @@ impl fmt::Display for CommandLog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "{TITLE} {LOG_VERSION}")?;
         writeln!(f, "seed {}", self.seed)?;
-        let outside = if self.outside { " outside" } else { "" };
+        let outside = match self.agriculture {
+            Some(a) => format!(" outside farms {a}"),
+            None => if self.outside { " outside" } else { "" }.to_owned(),
+        };
         match self.start {
             Start::Grid => writeln!(f, "grid {} {}", self.cols, self.rows)?,
             Start::Map(kind) => {
@@ -225,6 +228,13 @@ fn command_text(cmd: &Command) -> String {
             "enact-in {district} {} {level}",
             name(&DISTRICT_POLICIES, policy)
         ),
+        Command::Farm { action, ref path } => {
+            s = format!("farm {action}");
+            for (x, y) in path {
+                write!(s, " {x} {y}").unwrap();
+            }
+            s
+        }
         Command::DrawDistrict { erase, ref path } => {
             s = format!("district {}", name(&DRAWINGS, erase));
             for (x, y) in path {

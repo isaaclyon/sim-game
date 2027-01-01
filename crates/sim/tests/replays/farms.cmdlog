@@ -1,0 +1,11 @@
+# The old fields and a new clearing.
+sim-game command log 1
+seed 1
+map 60 60 outside farms 35
+0 farm 1 500 500
+1 farm 2 500 500
+2 farm 2 500 500
+3 farm 0 500 500
+4 farm 3 500 500
+end 120
+expect hash a48a8deec4c4ccd4 population 3 buildings 2 trips 0

@@ -91,6 +91,7 @@ export class Renderer {
   );
   private readonly clearance = new Clearance();
   private readonly scenery = new Scenery(this.clearance);
+  readonly farms = this.scenery.farms;
   private readonly bridges = new BridgeLayer(this.clearance);
   readonly rail = new RailLayer(nightMaterial(this.lighting.streetlights));
   private readonly lotScenery = new LotLayer(this.clearance);
@@ -487,7 +488,7 @@ export class Renderer {
     this.lighting.update(this.scene, this.controls.getTarget(this.look, false), distance);
     this.sky.update(this.lighting.secondOfDay, reducedMotion() ? 0 : now);
     this.detail.update(this.scene, this.camera, this.lighting.shadowLight, innerHeight);
-    this.scenery.update(this.detail);
+    this.scenery.update(this.detail, reducedMotion() ? 0 : now);
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);

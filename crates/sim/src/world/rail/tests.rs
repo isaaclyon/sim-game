@@ -215,3 +215,33 @@ fn lots_leave_the_line_free() {
     }
     assert!(dist(t.o, t.at(0.0, 10.0)) > 9.0);
 }
+
+#[test]
+fn nobody_tills_the_ground_the_railway_runs_over() {
+    for seed in 1..5 {
+        let mut w = World::on_map(
+            MapKind::Flat,
+            Config {
+                seed,
+                ..Config::default()
+            },
+            76,
+            76,
+        )
+        .with_countryside(Some(100));
+        w.apply(Command::UnlockAll);
+        let fields = w.fields();
+        assert!(!fields.is_empty());
+        for f in fields.chunks(16) {
+            let middle = (0..4).fold((0.0, 0.0), |m, k| {
+                (m.0 + f[8 + 2 * k] / 4.0, m.1 + f[9 + 2 * k] / 4.0)
+            });
+            assert!(w.land.rail.gap(middle).unwrap() > 0.0, "{middle:?}");
+        }
+        // Nor can new ones be laid out there.
+        let (on_track, _) = w.land.rail.point(w.land.rail.length() / 2.0);
+        let path = vec![on_track];
+        w.apply(Command::Farm { action: 1, path });
+        assert_eq!(w.fields().len(), fields.len());
+    }
+}

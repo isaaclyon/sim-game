@@ -19,6 +19,7 @@ const SLIDERS: SliderSpec[] = [
   { key: 'lakes', label: 'Lakes', format: (v) => (v === 0 ? 'None' : `${v}%`) },
   { key: 'relief', label: 'Terrain height', format: (v) => (v === 0 ? 'Flat' : `${v}%`) },
   { key: 'cliffs', label: 'Cliffs', format: (v) => (v === 0 ? 'Smooth' : `${v}%`) },
+  { key: 'agriculture', label: 'Agriculture', format: (v) => (v === 0 ? 'None' : `${v}%`) },
   { key: 'forest', label: 'Forest', format: (v) => `${v}%` },
   {
     key: 'warmth',
@@ -89,7 +90,7 @@ export class NewTown {
         const v = Number(input.value);
         this.settings = { ...this.settings, [spec.key]: v };
         out.textContent = spec.format(v);
-        this.classic = null;
+        if (spec.key !== 'agriculture') this.classic = null;
         this.syncButtons();
         this.requestPreview();
       };
@@ -112,7 +113,12 @@ export class NewTown {
       if (!(await leave())) return;
       started();
       if (this.classic !== null) {
-        this.send({ type: 'newCity', map: this.classic, seed: this.seed });
+        this.send({
+          type: 'newCity',
+          map: this.classic,
+          agriculture: this.settings.agriculture,
+          seed: this.seed,
+        });
       } else {
         this.send({
           type: 'newCity',
@@ -168,6 +174,7 @@ export class NewTown {
       relief,
       cliffs: relief > 15 && Math.random() < 0.65 ? pick() : 0,
       forest: pick(),
+      agriculture: pick(),
       warmth: pick(),
       lushness: pick(),
     };
@@ -215,7 +222,14 @@ export class NewTown {
     const { seed, rev } = this;
     const ask: PreviewMap =
       this.classic !== null
-        ? { type: 'previewMap', map: this.classic, seed, rev, rough }
+        ? {
+            type: 'previewMap',
+            map: this.classic,
+            agriculture: this.settings.agriculture,
+            seed,
+            rev,
+            rough,
+          }
         : {
             type: 'previewMap',
             map: MapKind.Flat,

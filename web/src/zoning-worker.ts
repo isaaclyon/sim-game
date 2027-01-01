@@ -1,6 +1,6 @@
 // Zoning messages, worker side: only passes them to the sim and its answers back (ADR 0083).
 import type { Sim } from './pkg/sim_wasm';
-import type { FromWorker, ZoningCommand } from './protocol';
+import { type FromWorker, Zone, type ZoningCommand } from './protocol';
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 type Preview = Extract<ZoningCommand, { type: 'previewZones' }>;
@@ -12,6 +12,7 @@ const INTERVAL_MS = 250;
  * check and the edit see the same city. Returns whether anything changed. */
 export function sweepZones(sim: Sim, msg: Sweep, post: Post): boolean {
   const path = new Float32Array(msg.path);
+  if (msg.zone === Zone.Agriculture) return sim.farm(msg.pick, path);
   const gone = footprints(ask(sim, msg).gone);
   const shown = new Set(footprints(msg.gone ?? new Float32Array()));
   if (gone.some((b) => !shown.has(b))) {
@@ -33,6 +34,23 @@ function footprints(list: Float32Array): string[] {
 }
 
 export function previewZones(sim: Sim | undefined, msg: Preview, post: Post) {
+  if (msg.zone === Zone.Agriculture && sim) {
+    const farm = sim.farm_preview(msg.pick, new Float32Array(msg.path));
+    const rings: number[] = [];
+    for (let i = 3; i < farm.length; i += 8) rings.push(4, ...farm.subarray(i, i + 8));
+    const none = new Float32Array();
+    post({
+      type: 'zonePreview',
+      revision: msg.revision,
+      farm,
+      outlines: new Float32Array(rings),
+      changes: none,
+      gone: none,
+      closing: none,
+      roads: none,
+    });
+    return;
+  }
   const lists = ask(sim, msg);
   const buffers = Object.values(lists).map((l) => l.buffer);
   post({ type: 'zonePreview', revision: msg.revision, ...lists }, buffers);
@@ -55,6 +73,8 @@ export class ZoneSender {
   private readonly post: Post;
   private zones = -1;
   private lots = -1;
+  private farmland: Float32Array = new Float32Array();
+  private farmTime = -Infinity;
   private sentAt = -Infinity;
 
   constructor(post: Post) {
@@ -64,11 +84,25 @@ export class ZoneSender {
   /** Another city: send everything again. */
   reset() {
     this.zones = this.lots = -1;
+    this.farmTime = -Infinity;
     this.sentAt = -Infinity;
   }
 
   /** Growth may wait a moment; `force` sends at once, after an edit or on pause. */
   sendIfChanged(s: Sim, force = false) {
+    const time = performance.now();
+    if (force || time - this.farmTime >= 1000) {
+      const fields = s.fields();
+      if (
+        this.farmTime === -Infinity ||
+        fields.length !== this.farmland.length ||
+        fields.some((v, i) => v !== this.farmland[i])
+      ) {
+        this.farmland = fields;
+        this.post({ type: 'fields', fields });
+      }
+      this.farmTime = time;
+    }
     const [zones, lots] = [s.zones_version(), s.lots_version()];
     const [zonesNew, lotsNew] = [zones !== this.zones, lots !== this.lots];
     if (!zonesNew && !lotsNew) return;
