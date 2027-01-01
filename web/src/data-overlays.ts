@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { DistrictLayer } from './district-layer.ts';
+import { GrowthLayer } from './growth-layer.ts';
 import type { LandGrid } from './lot-scenery/lawn.ts';
 import { clearMesh, flat, mesh, Triangles } from './overlay-mesh.ts';
 import { BUSTLE, DENSITY, SERVICES, TAXES, TRAFFIC } from './palette.ts';
@@ -112,6 +113,8 @@ export class DataOverlays {
   readonly districts = new DistrictLayer();
   /** The homes of people who ask for something (ADR 0116). */
   readonly requests = new RequestLayer();
+  /** Land developers build on bit by bit (ADR 0119). */
+  readonly growth = new GrowthLayer();
   /** The quarter being laid out (ADR 0108). */
   readonly quarters = new QuarterLayer();
   private readonly sidewalks = new SidewalkView();
@@ -127,6 +130,7 @@ export class DataOverlays {
       this.parking.group,
       this.districts.group,
       this.requests.group,
+      this.growth.group,
       this.quarters.group,
       this.taxes,
       this.density,

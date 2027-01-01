@@ -54,6 +54,16 @@ impl World {
                 ref outline,
                 seed,
             } => self.lay_out(kind, outline, seed),
+            Command::GrowArea {
+                kind,
+                ref outline,
+                seed,
+            } => self.grow_area(kind, outline, seed),
+            Command::AnswerArea {
+                area,
+                phase,
+                answer,
+            } => self.answer_area(area, phase, answer),
             Command::BuildGrid { .. } => self.build_grid(&cmd),
             Command::DefineRoad { layout } => self.define_road(layout),
             Command::RefitRoads { from, to } => self.refit_roads(from, to),
@@ -139,6 +149,9 @@ impl World {
         }
         if changed {
             self.after_command(chain, captured);
+        }
+        if changed {
+            self.replan_areas();
         }
         self.count_crowds();
         changed

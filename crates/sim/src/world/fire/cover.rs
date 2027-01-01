@@ -189,7 +189,7 @@ impl World {
     }
 
     /// Whether road `r` has an end within reach of some station.
-    pub(super) fn road_covered(&self, r: u32) -> bool {
+    pub(in crate::world) fn road_covered(&self, r: u32) -> bool {
         let lane = r as usize * 2;
         let ends = [self.roads.lane_from[lane], self.roads.lane_to[lane]];
         self.fire.cover.dist.iter().any(|dist| {

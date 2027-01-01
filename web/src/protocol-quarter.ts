@@ -30,6 +30,9 @@ export const QuarterRefusal = {
   Era: 4,
   Room: 5,
   Shore: 6,
+  /** For growth areas only (ADR 0119): no street leads there, or it meets another, or there are too many. */
+  Apart: 7,
+  Taken: 8,
 } as const;
 export type QuarterRefusal = (typeof QuarterRefusal)[keyof typeof QuarterRefusal];
 
@@ -41,7 +44,10 @@ export type QuarterCommand =
   | ({ type: 'previewQuarter' } & Asked)
   /** Builds that plan, all or nothing, if it still costs `cost`, what the page shows. Answered with
    * `quarterBuilt`, or, when nothing was built, with a fresh `quarterPreview`. */
-  | ({ type: 'layOut'; cost: number } & Asked);
+  | ({ type: 'layOut'; cost: number } & Asked)
+  /** Marks the land as a growth area instead, for developers to build that plan a block at a time (ADR
+   * 0119). Answered as `layOut`. */
+  | ({ type: 'growArea' } & Asked);
 
 export interface QuarterPreview {
   type: 'quarterPreview';
@@ -49,13 +55,15 @@ export interface QuarterPreview {
   refusal: QuarterRefusal;
   cost: number;
   affordable: boolean;
+  /** Why it cannot be a growth area; 0 = it can. */
+  growth: QuarterRefusal;
   /** Metres of new street. */
   length: number;
   /** `[class, n, x0, y0, …]` per new road. */
   roads: Float32Array;
   /** `[x0, y0, x1, y1, zone]` per run of cells that would be zoned. */
   zones: Float32Array;
-  /** It answers a `layOut` that built nothing, as the town had changed under the plan. */
+  /** It answers a `layOut` or `growArea` that built nothing, as the town had changed under the plan. */
   retry: boolean;
 }
 

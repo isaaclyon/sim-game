@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="/src/ui/council.css" />
     <link rel="stylesheet" href="/src/ui/card.css" />
     <link rel="stylesheet" href="/src/ui/request.css" />
+    <link rel="stylesheet" href="/src/ui/growth.css" />
     <link rel="stylesheet" href="/src/ui/lanes.css" />
     <link rel="stylesheet" href="/src/ui/designer.css" />
     <link rel="stylesheet" href="/src/ui/build-menu.css" />
@@ -342,6 +343,25 @@
         <button type="button" id="request-build" class="primary">Build</button>
         <button type="button" id="request-later">Not now</button>
       </div>
+    </section>
+
+    <section id="growth-card" class="sign info card" aria-labelledby="growth-title" hidden>
+      <button type="button" id="growth-close" class="icon-button corner" aria-label="Close" data-tip="Close&#10;Key: Esc">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <h2 id="growth-title">Growing area</h2>
+      <p id="growth-sub"></p>
+      <div class="growth-plan" aria-live="polite">
+        <strong id="growth-why"></strong>
+        <small id="growth-plan"></small>
+        <small id="growth-cost"></small>
+      </div>
+      <ul id="growth-strain" class="growth-strain" hidden></ul>
+      <div class="actions">
+        <button type="button" id="growth-yes" class="primary">Go ahead</button>
+        <button type="button" id="growth-later">Not now</button>
+      </div>
+      <button type="button" id="growth-drop" class="text-link">Stop growing this area</button>
     </section>
 
     <div id="road-readout" class="sign readout" aria-hidden="true" hidden></div>

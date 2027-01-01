@@ -2,6 +2,7 @@
 // and its districts (ADR 0099): it asks the sim.
 import { changedCouncil } from './council-worker';
 import { districtKey, districtMap } from './district-worker';
+import { readGrowth } from './growth-worker';
 import type { Sim } from './pkg/sim_wasm';
 import type { Advice, FromWorker } from './protocol';
 import { readRequests } from './requests-worker';
@@ -16,6 +17,7 @@ export class TownSender {
   private council: string | null = null;
   private districts: string | null = null;
   private requests: string | null = null;
+  private growth: string | null = null;
   private sentAt = -Infinity;
   private readonly post: (msg: FromWorker) => void;
 
@@ -28,7 +30,7 @@ export class TownSender {
     this.sent = null;
     this.council = null;
     this.districts = null;
-    this.requests = null;
+    this.requests = this.growth = null;
     this.sentAt = -Infinity;
     this.post({ type: 'townName', name: s.town_name() });
   }
@@ -59,6 +61,11 @@ export class TownSender {
     if (requests.key !== this.requests) {
       this.requests = requests.key;
       this.post(requests.message);
+    }
+    const growth = readGrowth(s);
+    if (growth.key !== this.growth) {
+      this.growth = growth.key;
+      this.post({ type: 'growth', areas: growth.areas });
     }
     const data = s.advice();
     const key = data.join();

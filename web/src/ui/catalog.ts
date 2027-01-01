@@ -49,7 +49,7 @@ export type OptionAction =
   | { kind: 'snap'; flag: number }
   | { kind: 'gridCell'; cell: number }
   | { kind: 'zonePick'; pick: ZonePick }
-  | { kind: 'quarter'; act: 'another' | 'build' };
+  | { kind: 'quarter'; act: 'another' | 'grow' | 'build' };
 
 /** A model drawn as an item's picture or a category's icon (`pictures.ts`). */
 export type Picture =

@@ -1,0 +1,38 @@
+/* What developers ask to build next (ADR 0119). */
+#growth-sub {
+  margin: 4px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.growth-plan {
+  margin-top: 14px;
+}
+.growth-plan strong {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.growth-plan small {
+  display: block;
+  margin-top: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--soft);
+}
+.growth-strain {
+  margin: 14px 0 0;
+  padding: 9px 12px 7px 28px;
+  border-radius: 7px;
+  background: var(--yellow);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+#growth-yes:disabled {
+  opacity: 0.5;
+}
+#growth-drop {
+  margin-top: 12px;
+}

@@ -56,7 +56,7 @@ use crate::power::PlantKind;
 use crate::quarter::QuarterKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::{DistrictPolicy, GarageKind, ParkKind, Policy, SchoolKind};
+use crate::world::{Answer, DistrictPolicy, GarageKind, ParkKind, Policy, SchoolKind};
 use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -124,6 +124,11 @@ const GARAGES: [(GarageKind, &str); 2] = [
     (GarageKind::Garage, "deck"),
 ];
 
+const ANSWERS: [(Answer, &str); 3] = [
+    (Answer::Yes, "yes"),
+    (Answer::Later, "later"),
+    (Answer::Drop, "drop"),
+];
 const QUARTERS: [(QuarterKind, &str); 15] = [
     (QuarterKind::OldTown, "old-town"),
     (QuarterKind::Neighborhood, "neighborhood"),

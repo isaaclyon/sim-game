@@ -191,6 +191,12 @@ report a small bug than wait for a polished one.
   now costs something else, builds nothing and answers with a fresh preview, `retry` true. One `LayOut` command
   (`quarter <kind> <seed> x y …`, kinds as `QUARTERS` in `replay/mod.rs` in command logs) and one undo step for roads and zoning. Changing what
   `crates/sim/src/quarter/` plans changes what recorded commands build. A new kind is an entry in its `kinds/`, one in `web/src/ui/quarter-items.ts` and a sketch in `quarter-plans.ts`; its era goes in `unlocks.ts` too.
+- Growth areas (ADR 0119): `growArea` takes what `previewQuarter` takes and marks the land for developers; `quarterPreview` carries `growth`, why it
+  could not be one (refusal codes, 7 = no street leads there, 8 = meets another or too many), and it is answered as `layOut`. `growth` carries whole `areas` when one
+  changes: `outline`, `roads` still to come, `done` of `blocks`, `wait` (0 none, 1 no demand, 2 empty lots, 3 pause) and `proposal`, null or what developers ask for
+  (`reason` 0 homes, 1 shops, 2 industry, 3 offices, 4 streets; `strain` bits 1 power, 2 water, 4 school seats, 8 fire cover). `answerArea` sends `area`,
+  `phase` (from the message; refused if it has changed) and `answer` 0 yes, 1 not now, 2 stop. Command logs write `grow <kind> <seed> x y …` and
+  `answer <area> <phase> yes|later|drop`. A yes is one undo step.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
   10 = offices (ADR 0075), 13 = homes, 16 = shops and 17 = industry of any size (ADR 0109, 0110), 18 and 19 = those homes and shops with

@@ -140,8 +140,15 @@ export const QUARTERS: Category = {
       action: { kind: 'quarter', act: 'another' },
     },
     {
+      id: 'quarter-grow',
+      label: 'Let it grow',
+      tip: 'Developers build it a block at a time, as the town needs it. They ask you before each one.',
+      key: 'G',
+      action: { kind: 'quarter', act: 'grow' },
+    },
+    {
       id: 'quarter-build',
-      label: 'Build',
+      label: 'Build now',
       tip: 'Builds the streets and zones the land. One undo takes it all back.',
       key: 'Enter',
       action: { kind: 'quarter', act: 'build' },

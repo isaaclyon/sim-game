@@ -4,11 +4,13 @@ import {
   type Advice,
   Ask,
   FIRE_STRIDE,
+  type GrowthArea,
   Need,
   type RequestNews,
   type ResidentRequest,
 } from '../protocol';
 import { press } from './dom';
+import { areaName, growthTitle, REASON_ICONS, reasonText, waitText } from './growth-words';
 import type { IconName } from './icons';
 import { newsText, newsTitle, requestIcon, requestText, requestTitle } from './request-words';
 import { ArrowSign, type Bearing, NEED_SIGNS, needText } from './signs';
@@ -18,7 +20,7 @@ const MOST = 3;
 const COLUMN = 6;
 const SETTING = 'sim-game-signs';
 /** A sign's key: a need, a building on fire with no truck coming, a request or its news. */
-type Key = Need | 'fire' | `ask-${number}` | `news-${number}`;
+type Key = Need | 'fire' | `ask-${number}` | `news-${number}` | `area-${string}`;
 /** Requests that stand in for a sign of old (ADR 0116). */
 const SHORTAGES: [Ask, Need][] = [
   [Ask.PrimarySchool, Need.PrimarySchool],
@@ -34,6 +36,7 @@ export interface NoticeActions {
   mark(items: Set<string>): void;
   showRequest(request: ResidentRequest): void;
   showBuilding(id: number): void;
+  showArea(area: GrowthArea): void;
 }
 
 export class Notices {
@@ -41,6 +44,8 @@ export class Notices {
   /** Shortages first. */
   private requests: ResidentRequest[] = [];
   private news: RequestNews[] = [];
+  /** Growth areas (ADR 0119), those that ask for something first. */
+  private areas: GrowthArea[] = [];
   private fires: Float32Array = new Float32Array();
   private readonly signs = new Map<Key, ArrowSign>();
   private readonly root: HTMLElement;
@@ -74,6 +79,10 @@ export class Notices {
     this.requests = [...open].sort((a, b) => wish(a) - wish(b));
     this.news = news;
     this.mark();
+  }
+
+  setAreas(areas: GrowthArea[]) {
+    this.areas = [...areas].sort((a, b) => Number(!a.proposal) - Number(!b.proposal));
   }
 
   private mark() {
@@ -131,6 +140,19 @@ export class Notices {
       );
       sign.say(requestTitle(r), requestText(r));
       sign.point(r.at && this.actions.bearing(...r.at));
+    }
+    // Shown with signs off too: the player started these, and answers them here.
+    for (const a of this.areas) {
+      if (shown.length >= COLUMN) break;
+      const icon = a.proposal ? REASON_ICONS[a.proposal.reason] : 'crane';
+      const key = `area-${a.id}-${icon}` as const;
+      shown.push(key);
+      const sign = this.sign(key, () => this.actions.showArea(a), icon, 'choice');
+      sign.say(
+        growthTitle(a),
+        a.proposal ? `${areaName(a)}: ${reasonText(a.proposal)}` : waitText(a),
+      );
+      sign.point(a.proposal && this.actions.bearing(...a.proposal.at));
     }
     const room = this.on && most >= MOST ? Math.max(0, COLUMN - shown.length) : 0;
     for (const n of this.news.slice(0, room)) {

@@ -53,11 +53,13 @@ pub struct QuarterDraft {
     pub zones: Vec<f32>,
     /// The ground each zone takes, square metres.
     pub ground: Vec<(u8, f32)>,
+    /// Why it cannot be a growth area (ADR 0119), if it cannot.
+    pub growth: Option<QuarterRefusal>,
 }
 
 impl World {
     /// The plan of a quarter and its price.
-    fn plan_quarter(
+    pub(super) fn plan_quarter(
         &self,
         kind: QuarterKind,
         outline: &[Point],
@@ -192,6 +194,11 @@ impl World {
         lots.chain(crosswalks).collect()
     }
 
+    /// Whether a plan would take a building or a crosswalk.
+    pub(super) fn takes_anything(&self, plan: &QuarterPlan) -> bool {
+        !self.lost_to(plan).is_empty()
+    }
+
     /// `Command::LayOut`: all or nothing.
     pub(super) fn lay_out(&mut self, kind: QuarterKind, outline: &[Point], seed: u32) -> bool {
         self.refresh_blocks();
@@ -232,6 +239,7 @@ impl World {
         let mut out = QuarterDraft {
             cost,
             affordable: self.can_afford(cost),
+            growth: self.growth_refusal(kind, outline, seed),
             ..QuarterDraft::default()
         };
         let mut net = self.roads.clone();

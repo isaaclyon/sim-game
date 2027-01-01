@@ -4,6 +4,7 @@ import type { CityStatus, Demand } from './protocol-city.ts';
 import type { CouncilCommand, CouncilMessage } from './protocol-council.ts';
 import type { DesignCommand, DesignMessage, RoadClass } from './protocol-designs.ts';
 import type { FrameMessage } from './protocol-frame.ts';
+import type { GrowthCommand, GrowthMessage } from './protocol-growth.ts';
 import type { HistoryCommand, HistoryMessage } from './protocol-history.ts';
 import type {
   Building,
@@ -39,6 +40,7 @@ export * from './protocol-city.ts';
 export * from './protocol-council.ts';
 export * from './protocol-designs.ts';
 export * from './protocol-frame.ts';
+export * from './protocol-growth.ts';
 export * from './protocol-history.ts';
 export * from './protocol-inspect.ts';
 export * from './protocol-land.ts';
@@ -61,6 +63,7 @@ export type ToWorker =
   | LandCommand
   | OrganicCommand
   | QuarterCommand
+  | GrowthCommand
   | CouncilCommand
   | ParkingCommand
   | ServiceCommand
@@ -484,4 +487,5 @@ export type FromWorker =
   | { type: 'plant'; selection: number; plant: Plant | null }
   | OrganicMessage
   | QuarterMessage
+  | GrowthMessage
   | FrameMessage;

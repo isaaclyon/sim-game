@@ -4,8 +4,15 @@ import type { FromWorker, QuarterCommand, QuarterPreview, QuarterRefusal } from 
 
 type Post = (msg: FromWorker, transfer?: Transferable[]) => void;
 
-/** Answers either message. Returns whether anything was built. */
+/** Answers any of the messages. Returns whether anything was built. */
 export function quarterCommand(sim: Sim | undefined, msg: QuarterCommand, post: Post): boolean {
+  const grown =
+    msg.type === 'growArea' &&
+    sim?.grow_area(msg.kind, new Float32Array(msg.outline), msg.seed) === true;
+  if (grown) {
+    post({ type: 'quarterBuilt', revision: msg.revision });
+    return true;
+  }
   const plan = preview(sim, msg);
   const { revision } = msg;
   // The same plan at the same price: the check and the edit see the same city.
@@ -20,17 +27,20 @@ export function quarterCommand(sim: Sim | undefined, msg: QuarterCommand, post: 
 
 function preview(sim: Sim | undefined, msg: QuarterCommand): QuarterPreview {
   const all = sim?.quarter_draft(msg.kind, new Float32Array(msg.outline), msg.seed);
-  const [refusal, cost, affordable, length, roads, zones] = all ?? [1, 0, 0, 0, 0, 0];
-  const at = 7;
+  const [refusal, cost, affordable, length, roads, zones, , growth] = all ?? [
+    1, 0, 0, 0, 0, 0, 0, 1,
+  ];
+  const at = 8;
   return {
     type: 'quarterPreview',
     revision: msg.revision,
     refusal: refusal as QuarterRefusal,
     cost,
     affordable: affordable === 1,
+    growth: growth as QuarterRefusal,
     length,
     roads: all?.slice(at, at + roads) ?? new Float32Array(),
     zones: all?.slice(at + roads, at + roads + zones) ?? new Float32Array(),
-    retry: msg.type === 'layOut',
+    retry: msg.type !== 'previewQuarter',
   };
 }

@@ -29,7 +29,7 @@ interface Drawing {
   renderer: { domElement: HTMLElement };
 }
 interface Actions {
-  showPoint(x: number, y: number): void;
+  showPoint(x: number, y: number, within: number): void;
   pickCitizen(id: number): void;
   pickBuilding(id: number): void;
   /** The card goes up: whatever else is on that side goes away. */
@@ -106,7 +106,7 @@ export class RequestTool implements DragTool {
     this.byId('request-people').replaceChildren();
     this.byId('request-card').hidden = false;
     this.send({ type: 'previewRequestPeople', id: r.id });
-    if (r.at) this.actions.showPoint(...r.at);
+    if (r.at) this.actions.showPoint(...r.at, 480);
     this.write();
     this.refresh();
   }

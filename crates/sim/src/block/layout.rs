@@ -406,7 +406,7 @@ impl Blocks {
     }
 
     /// The lanes round block `i` itself, without those of dead ends' networks inside it.
-    pub(super) fn ring_lanes(&self, i: usize) -> &[LaneId] {
+    pub(crate) fn ring_lanes(&self, i: usize) -> &[LaneId] {
         &self.lanes[self.lane_start[i] as usize..self.lane_start[i + 1] as usize]
     }
 

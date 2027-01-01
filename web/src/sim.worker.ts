@@ -221,11 +221,19 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       }
       break;
     case 'previewQuarter':
+    case 'growArea':
     case 'layOut':
       if (quarterCommand(cities.ready ? sim : undefined, msg, post) && sim) {
         cities.changed();
-        sendEdits(sim, 'asphalt');
+        sendEdits(sim, msg.type === 'growArea' ? 'tap' : 'asphalt');
       }
+      break;
+    case 'answerArea':
+      if (!cities.ready || !sim) break;
+      if (sim.answer_area(msg.area, msg.phase, msg.answer)) {
+        cities.changed();
+        sendEdits(sim, msg.answer === 0 ? 'asphalt' : 'tap');
+      } else town.send(sim, true);
       break;
     case 'previewRequest':
     case 'previewRequestPeople':

@@ -1,6 +1,7 @@
 import { Playback } from './agent-playback';
 import { AmbientSound } from './ambient-sound';
 import { CAMERA_KEYS } from './camera-keys';
+import { GrowthTool } from './growth-tool';
 import { Inspector } from './inspector';
 import { Era, type FromWorker, MAP_SIZE, MapKind, type Stats, type ToWorker } from './protocol';
 import { Renderer } from './renderer';
@@ -21,7 +22,7 @@ import { Popovers } from './ui/popover';
 import { RoadDesigner } from './ui/road-designer';
 import { Tips } from './ui/tips';
 import { TopBar } from './ui/top-bar';
-import { renameable } from './ui/town-name';
+import { nameSigns } from './ui/town-name';
 import { ViewKeyPanel } from './ui/view-key';
 import { Views } from './ui/views';
 
@@ -95,6 +96,7 @@ const notices = new Notices(byId('notices'), byId('signs-setting'), {
   mark: (items) => menu.setNeeds(items),
   showRequest: (r) => request.show(r),
   showBuilding: (id) => inspector.selectBuilding(id, undefined, true),
+  showArea: (area) => growth.show(area),
 });
 const guide = new Guide(byId, { ...places, sample: (on) => renderer.setSample(on) });
 const viewKey = new ViewKeyPanel(byId, {
@@ -105,12 +107,7 @@ const viewKey = new ViewKeyPanel(byId, {
   go: (need, focus) => notices.go(need, focus),
 });
 views.onChange = (view) => viewKey.show(view);
-for (const [heading, button] of [
-  ['guide-name', 'guide-rename'],
-  ['town-name', 'town-rename'],
-  ['menu-town-name', 'menu-rename'],
-])
-  renameable(byId(heading), byId(button), (name) => send({ type: 'renameTown', name }));
+nameSigns(byId, send);
 // Pan keys held when follow starts are ignored until released, so they cannot fight it.
 const ignoredCameraKeys = new Set<string>();
 const inspector = new Inspector(
@@ -124,20 +121,22 @@ const inspector = new Inspector(
       renderer.keyCamera.stopPan();
       for (const key of 'wasd') if (heldCameraKeys.delete(key)) ignoredCameraKeys.add(key);
     },
-    opened: () => request.close(),
+    opened: () => [request.close(), growth.close()],
     highlight: (ground) => renderer.setHighlight(ground),
     showPoint: renderer.showPoint.bind(renderer),
     showLine: renderer.transit.setPicked.bind(renderer.transit),
   },
   byId,
 );
+const cards = { showPoint: visit, opened: () => [tools.use(null), inspector.select(null)] };
 const request = new RequestTool(send, renderer, byId, {
-  showPoint: (x, y) => visit(x, y, 480),
+  ...cards,
   pickCitizen: (id) => inspector.selectCitizen(id),
   pickBuilding: (id) => inspector.selectBuilding(id, undefined, true),
-  opened: () => [tools.use(null), inspector.select(null)],
 });
-tools.request = request;
+const changed = notices.setAreas.bind(notices);
+const growth = new GrowthTool(send, renderer, byId, { ...cards, changed });
+[tools.request, tools.growth] = [request, growth];
 renderer.buildings.sites.onFinished = (id) => sound.finished(id);
 renderer.onUserPan = () => inspector.setFollow(false);
 let prev: Float32Array | undefined;
@@ -163,7 +162,7 @@ function drawMenu() {
 worker.onmessage = (e: MessageEvent<FromWorker>) => {
   const msg = e.data;
   sound.receive(msg);
-  if (request.receive(msg)) return;
+  if (request.receive(msg) || growth.receive(msg)) return;
   if (msg.type === 'editSound') return sound.play(msg.cue);
   if (msg.type === 'fire') {
     topBar.setFires(msg.fires);

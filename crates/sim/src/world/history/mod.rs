@@ -193,7 +193,11 @@ impl StepKind {
             Command::BuildRoad { .. } => Self::Road,
             Command::BuildCurve { .. } => Self::Curve,
             Command::BuildGrid { .. } => Self::Grid,
-            Command::LayOut { .. } => Self::Quarter,
+            Command::LayOut { .. }
+            | Command::AnswerArea {
+                answer: super::Answer::Yes,
+                ..
+            } => Self::Quarter,
             Command::SetRoadClass { .. } | Command::RefitRoads { .. } => Self::Class,
             Command::DeleteRoad { .. } => Self::Bulldoze,
             Command::PlacePlant { kind, .. } => Self::Plant(kind),

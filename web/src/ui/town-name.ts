@@ -1,4 +1,5 @@
 // The town's name, shown in a heading with a Rename button that swaps it for a text field.
+import type { ToWorker } from '../protocol';
 import { h } from './dom';
 
 const LONGEST = 28;
@@ -44,4 +45,14 @@ export function renameable(
     input.focus();
     input.select();
   };
+}
+
+/** Every place that shows the town's name and can change it. */
+export function nameSigns(byId: (id: string) => HTMLElement, send: (msg: ToWorker) => void) {
+  for (const [heading, button] of [
+    ['guide-name', 'guide-rename'],
+    ['town-name', 'town-rename'],
+    ['menu-town-name', 'menu-rename'],
+  ])
+    renameable(byId(heading), byId(button), (name) => send({ type: 'renameTown', name }));
 }

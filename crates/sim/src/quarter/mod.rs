@@ -56,6 +56,10 @@ pub enum QuarterRefusal {
     Room = 5,
     /// A kind that lies on a shore, and no river or sea is near.
     Shore = 6,
+    /// For a growth area (ADR 0119) only: no street that stands would lead into it,
+    Apart = 7,
+    /// or it meets another one, or there are too many.
+    Taken = 8,
 }
 
 /// The city as the planner sees it. What stands on the ground is asked for, not known here.

@@ -8,6 +8,7 @@ mod council;
 mod designs;
 mod districts;
 mod fire;
+mod growth;
 mod happiness;
 mod history;
 mod inspect;

@@ -124,6 +124,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0116](0116-residents-ask-for-things.md) | Residents ask for things, at a spot of their own | Accepted; implemented for parks and schools |
 | [0117](0117-buildings-take-time-to-build.md) | Buildings take time to build | Accepted; implemented |
 | [0118](0118-trains-cross-the-map.md) | Trains cross the map, and their station is a second way in | Accepted; implemented |
+| [0119](0119-developers-build-a-quarter-a-block-at-a-time.md) | Developers build a quarter a block at a time, and ask first | Accepted; first version implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

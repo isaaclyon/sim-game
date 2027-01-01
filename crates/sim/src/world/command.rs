@@ -219,6 +219,20 @@ pub enum Command {
         outline: Vec<(f32, f32)>,
         seed: u32,
     },
+    /// Marks land as a growth area (ADR 0119): developers ask to build the quarter `LayOut` would, a
+    /// block at a time. Costs nothing.
+    GrowArea {
+        kind: crate::quarter::QuarterKind,
+        outline: Vec<(f32, f32)>,
+        seed: u32,
+    },
+    /// Answers what the developers of an area ask, or gives the area up. Refused once they ask for
+    /// something else than `phase`.
+    AnswerArea {
+        area: u32,
+        phase: u32,
+        answer: super::growth::Answer,
+    },
     /// Turns down what residents ask for, for now (ADR 0116).
     NotNow {
         request: u32,

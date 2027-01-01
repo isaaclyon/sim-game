@@ -325,7 +325,11 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
         previews.push({ type: 'pollution', cells, layout, mood }),
       receive: (msg) => previews.push(msg),
       districts: { show() {}, set: (m) => previews.push(m), setPreview: (p) => previews.push(p) },
-      ...{ quarters: { setOutline() {}, setPlan() {} }, requests: { set() {} } },
+      ...{
+        quarters: { setOutline() {}, setPlan() {} },
+        requests: { set() {} },
+        growth: { set() {}, pick() {} },
+      },
     };
   }
   const context = createContext({

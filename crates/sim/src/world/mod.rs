@@ -26,6 +26,7 @@ mod era;
 mod farms;
 mod fire;
 mod grid;
+mod growth;
 mod happiness;
 mod history;
 mod inspect;
@@ -100,6 +101,7 @@ pub use districts::{
 };
 pub use fire::{FIRE_STRIDE, FireStats, STATION_STRIDE};
 pub use grid::{GridPreview, MAX_BLOCKS, MAX_CELL, MIN_CELL};
+pub use growth::{Answer, AreaView, Strain};
 pub use happiness::{
     BASE_MOOD, COMPLAINTS, Complaint, Complaints, Happiness, HappinessStats, NEUTRAL_MOOD,
 };
@@ -260,6 +262,9 @@ pub struct World {
     /// What residents ask for (ADR 0116). Saved after the rest.
     #[serde(skip)]
     requests: requests::Requests,
+    /// Land developers build on a block at a time (ADR 0119). Saved after the rest.
+    #[serde(skip)]
+    growth: growth::Growth,
     /// The town's name, empty until someone names it (ADR 0061). Saved after the rest.
     #[serde(skip)]
     name: String,
@@ -329,6 +334,7 @@ impl World {
             parking: Parking::default(),
             council: Default::default(),
             requests: Default::default(),
+            growth: Default::default(),
             districts: Default::default(),
             name: String::new(),
             transit: Transit::default(),

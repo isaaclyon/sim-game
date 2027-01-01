@@ -40,6 +40,7 @@ impl World {
         ensure(self.districts_are_sound(), "districts")?;
         self.requests
             .check(self.buildings.active.len(), self.citizens.active.len())?;
+        self.growth.check(self.zones.cells.len())?;
         self.pace.check()?;
         self.construction.check(self.buildings.active.len())?;
         self.bustle.check()?;

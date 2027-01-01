@@ -1,7 +1,7 @@
 //! Reads the command log text format described in `replay/mod.rs`.
 
 use super::{
-    CLASSES, CommandLog, DISTRICT_POLICIES, DRAWINGS, GARAGES, LOG_VERSION, LogError, Outcome,
+    ANSWERS, CLASSES, CommandLog, DISTRICT_POLICIES, DRAWINGS, GARAGES, LOG_VERSION, LogError, Outcome,
     PARKS, PICKS, PLANTS, POLICIES, QUARTERS, SCHOOLS, Start, TITLE, WATER, ZONES, design,
 };
 use crate::Command;
@@ -246,6 +246,16 @@ impl<'a> Line<'a> {
                 let [x, y] = self.coords()?;
                 Command::PlaceStation { x, y }
             }
+            "grow" => Command::GrowArea {
+                kind: self.named(&QUARTERS, "kind of quarter")?,
+                seed: self.number("seed")?,
+                outline: self.path()?,
+            },
+            "answer" => Command::AnswerArea {
+                area: self.number("area")?,
+                phase: self.number("phase")?,
+                answer: self.named(&ANSWERS, "answer")?,
+            },
             "not-now" => Command::NotNow {
                 request: self.number("request")?,
             },

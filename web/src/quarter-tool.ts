@@ -27,7 +27,8 @@ const AGAIN_MS = 2000;
 
 const DRAW =
   'Click round the land to fill. Click the first corner again, or press Enter, to close.';
-const PLANNED = 'Enter builds it, K makes another version, Esc drops it.';
+const PLANNED =
+  'Enter builds it all now. G lets developers build it block by block as the town needs it. K makes another version.';
 const REFUSALS: Record<QuarterRefusal, string> = {
   [QuarterRefusal.None]: '',
   [QuarterRefusal.Outline]: 'That outline encloses no land.',
@@ -36,6 +37,8 @@ const REFUSALS: Record<QuarterRefusal, string> = {
   [QuarterRefusal.Era]: 'The town does not know how to build this yet.',
   [QuarterRefusal.Room]: 'No room here for a block between what stands, water and steep ground.',
   [QuarterRefusal.Shore]: 'This belongs on a shore. Outline land beside a river or the sea.',
+  [QuarterRefusal.Apart]: 'To grow bit by bit it needs a street that leads to it.',
+  [QuarterRefusal.Taken]: 'This meets another growing area, or the town has eight already.',
 };
 
 export class QuarterTool {
@@ -138,6 +141,18 @@ export class QuarterTool {
     if (plan?.refusal !== 0 || !plan.affordable || this.unseen || this.building) return;
     this.building = true;
     this.send({ type: 'layOut', ...this.question(), cost: plan.cost });
+  }
+
+  /** G: leaves the land to developers, who build the plan shown a block at a time (ADR 0119). */
+  grow() {
+    const { plan } = this;
+    if (plan?.refusal !== 0 || this.unseen || this.building) return;
+    if (plan.growth !== 0) {
+      this.news = REFUSALS[plan.growth];
+      return this.show();
+    }
+    this.building = true;
+    this.send({ type: 'growArea', ...this.question() });
   }
 
   /** Esc: drops the plan, or takes back the last corner; false if there is neither. */

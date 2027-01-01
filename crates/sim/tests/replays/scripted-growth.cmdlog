@@ -1,0 +1,14 @@
+# Growth areas (ADR 0119): a neighborhood built a block at a time, one put off and one given up.
+sim-game command log 1
+seed 21
+map 30 30
+0 unlock
+0 road 700 700 1500 700 street
+0 plant 690 690 coal
+0 grow neighborhood 3 760 706 1240 706 1260 1060 1000 1120 760 1040
+0 grow industrial-park 9 1300 706 1490 706 1490 1000 1300 1000
+10 answer 0 0 yes
+20 answer 1 0 later
+30 answer 1 1 drop
+end 60000
+expect hash 34acb550c3f2dc0c population 13 buildings 7 trips 0

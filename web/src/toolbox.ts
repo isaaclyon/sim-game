@@ -7,6 +7,7 @@
 import type { Vector3 } from 'three';
 import { type DistrictMode, DistrictTool, type DragTool } from './district-tool';
 import { FireTools } from './fire-tools';
+import type { GrowthTool } from './growth-tool';
 import { ParkingTools } from './parking-tools';
 import { PowerTools, WATER_TOOLS } from './power-tools';
 import {
@@ -45,6 +46,7 @@ export class Toolbox {
   readonly quarters: QuarterTool;
   /** What residents ask for, while its card is up; any other tool puts it away. */
   request: RequestTool | null = null;
+  growth: GrowthTool | null = null;
   /** The drag tool the button is down with. */
   private held: DragTool | null = null;
   /** The road shape the road items start with: the last one picked. */
@@ -187,6 +189,7 @@ export class Toolbox {
       return this.changed();
     }
     this.request?.close();
+    this.growth?.close();
     // The hint line is shared, and each tool clears only what it wrote: stop them all first.
     this.power.set(null);
     this.fire.set(false);
@@ -304,6 +307,10 @@ export class Toolbox {
       this.request.close();
       return true;
     }
+    if (this.growth?.open) {
+      this.growth.close();
+      return true;
+    }
     if (!this.active) {
       if (this.hint.empty) return false;
       // A locked tool's hint shows on its own; Esc dismisses it.
@@ -361,6 +368,7 @@ export class Toolbox {
     else if (k === 'c') this.zoneKey(Zone.IndustrialLow, Zone.Industry);
     else if (k === 'u') this.useZone(this.zoning.zone === Zone.None ? null : Zone.None);
     else if (k === 'k' && this.quarters.active) this.quarters.another();
+    else if (k === 'g' && this.quarters.planned) this.quarters.grow();
     else if (k === 'enter' && this.quarters.active) this.quarters.enter();
     else if (k === 'k' && this.zoning.zone !== null) {
       this.zoning.nextPick();

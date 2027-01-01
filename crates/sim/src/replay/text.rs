@@ -195,6 +195,22 @@ fn command_text(cmd: &Command) -> String {
             nums("stop", &[x, y]);
             s + &format!(" {line}")
         }
+        Command::GrowArea {
+            kind,
+            ref outline,
+            seed,
+        } => {
+            s = format!("grow {} {seed}", name(&QUARTERS, kind));
+            for (x, y) in outline {
+                write!(s, " {x} {y}").expect("writing to a String");
+            }
+            s
+        }
+        Command::AnswerArea {
+            area,
+            phase,
+            answer,
+        } => format!("answer {area} {phase} {}", name(&ANSWERS, answer)),
         Command::NotNow { request } => format!("not-now {request}"),
         Command::PlacePark { kind, x, y } => {
             nums("park", &[x, y]);

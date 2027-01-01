@@ -23,6 +23,7 @@ const plan = (request, over = {}) => ({
   refusal: 0,
   cost: 40000,
   affordable: true,
+  growth: 0,
   length: 4200,
   roads: new Float32Array(),
   zones: new Float32Array(),
@@ -126,7 +127,7 @@ test('the worker builds the plan at the price shown, or answers with a fresh one
   const sent = [];
   const built = [];
   const sim = {
-    quarter_draft: () => new Float32Array([0, 500, 1, 90, 2, 1, 0, 7, 8, 9]),
+    quarter_draft: () => new Float32Array([0, 500, 1, 90, 2, 1, 0, 0, 7, 8, 9]),
     lay_out: (...args) => built.push(args) > 0,
   };
   const ask = { type: 'layOut', kind: 0, outline: [0, 0, 9, 0, 9, 9], seed: 3, revision: 4 };
@@ -163,4 +164,16 @@ test('every kind the sim knows is on the board, once, with a picture and the era
     );
     assert.equal(unlockEra(tool), Era[era], `${constant} waits for the same era in the sim`);
   }
+});
+
+test('G leaves the plan to developers, unless no street leads to it', async () => {
+  const t = await outlined();
+  const grown = () => t.messages.filter((m) => m.type === 'growArea');
+  t.reply(plan(asked(t)[0], { growth: 7 }));
+  t.key('g');
+  assert.equal(grown().length, 0);
+  t.reply(plan(asked(t)[0]));
+  t.key('g');
+  assert.deepEqual([...grown()[0].outline], CORNERS.flat());
+  assert.equal(laid(t).length, 0);
 });
