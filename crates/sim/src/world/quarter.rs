@@ -68,13 +68,17 @@ impl World {
             roads.to_mut().rebuild_adjacency();
         }
         let sites = self.sites();
-        let walls: Vec<(Rect, Ring)> = (self.buildings.active_buildings())
+        let mut walls: Vec<(Rect, Ring)> = (self.buildings.active_buildings())
             .filter(|&b| self.buildings.lot[b as usize] != crate::building::NO_LOT)
             .map(|b| {
                 let ring = poly::ring(self.buildings.footprint(b).iter().copied());
                 (poly::bounds(&ring), ring)
             })
             .collect();
+        walls.extend(self.farms.protected().map(|q| {
+            let r = poly::ring(q);
+            (poly::bounds(&r), r)
+        }));
         let crossings: Vec<Point> = self.crosswalks.points().collect();
         // What earlier plans would have taken: new streets keep off it.
         let spared: RefCell<Vec<Spared>> = RefCell::default();
@@ -101,7 +105,8 @@ impl World {
                         .any(|&e| crate::geometry::dist(e, p) < 24.0)
                 })
         };
-        let taken = |p: Point| sites.cover(p);
+        let taken =
+            |p: Point| sites.cover(p) || self.farms.protected().any(|q| poly::contains(&q, p));
         let mut fronts: Vec<Point> = (self.buildings.active_buildings())
             .filter_map(|b| self.buildings.middle(self.buildings.lot[b as usize]))
             .collect();

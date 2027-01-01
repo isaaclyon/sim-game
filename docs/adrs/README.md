@@ -118,8 +118,9 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0110](0110-work-grows-with-the-town-and-builders-take-time.md) | Work grows with the town, and builders take time | Accepted; implemented |
 | [0111](0111-mixed-use-is-something-land-allows.md) | Mixed use is something land allows | Accepted; implemented |
 | [0112](0112-shops-gather-where-people-pass.md) | Shops gather where people pass | Accepted; implemented |
-| [0113](0113-a-map-has-a-past.md) | A map has a past | Accepted; implemented |
-| [0114](0114-eight-days-make-a-year.md) | Eight days make a year, and weather is a picture of it | Accepted; implemented |
+| [0113](0113-a-map-has-a-past.md) | A map has a past | Accepted; field use superseded by 0114 |
+| [0114](0114-agriculture.md) | Fields are resources, farmyards face roads | Accepted; implemented |
+| [0115](0115-eight-days-make-a-year.md) | Eight days make a year, and weather is a picture of it | Accepted; implemented |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

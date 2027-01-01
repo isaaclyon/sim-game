@@ -54,7 +54,7 @@ pub struct SimStats {
     /// Day clock (see `sim::clock`): 1-based day and seconds since midnight.
     pub day: u32,
     pub second_of_day: u32,
-    /// How far into the year, 0 to 4 from the start of spring, and whether today is warm (ADR 0114).
+    /// How far into the year, 0 to 4 from the start of spring, and whether today is warm (ADR 0115).
     pub year: f32,
     pub warm: bool,
     pub agents: u32,

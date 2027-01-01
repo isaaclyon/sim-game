@@ -42,7 +42,7 @@ const NIGHT_WORKERS_RISE: u32 = 13 * HOUR;
 const OUTING: u32 = 2 * HOUR;
 /// How much of its draw a beach keeps on a day that is not warm.
 const COOL_DAY: f32 = 0.1;
-/// And how much more than usual a warm day in summer gives it (ADR 0114).
+/// And how much more than usual a warm day in summer gives it (ADR 0115).
 const SUMMER_DAY: f32 = 4.0;
 const VENUE_SALT: u64 = 0x7665_6e75;
 

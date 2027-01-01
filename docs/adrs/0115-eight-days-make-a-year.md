@@ -1,4 +1,4 @@
-# 0114. Eight days make a year, and weather is a picture of it
+# 0115. Eight days make a year, and weather is a picture of it
 
 Status: Accepted; implemented
 Date: 2027-01-01
@@ -23,8 +23,10 @@ A clock day takes 80 minutes at 1x and 8 at 10x, so a year of real length would 
   stays dry by day when the sim says the day is warm, so that no crowd lies on the beach in the rain.
 - **Materials learn the year as they are first drawn**, in one place, instead of each layer making its own
   winter look. Snow lies on whatever faces up.
+- **Crops follow the same year.** The stage of the farms' fields ([0114](0114-agriculture.md)) comes from the calendar
+  instead of a count of its own. It is still only for looks and says nothing about freight.
 - The player can hold a season or a kind of weather in Settings. That changes what they see and hear, never
-  the town.
+  the town, and a working farm's crops stay with the calendar.
 
 ## Consequences
 

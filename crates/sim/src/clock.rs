@@ -6,7 +6,7 @@ pub const CLOCK_SECONDS_PER_SIM_SECOND: u64 = 18;
 /// The clock reads Day 1, 06:00 at tick 0.
 pub const START_SECOND_OF_DAY: u64 = 6 * 3600;
 pub const SECONDS_PER_DAY: u64 = 24 * 3600;
-/// Days each season lasts (ADR 0114): 160 real minutes at 1x, 16 at 10x.
+/// Days each season lasts (ADR 0115): 160 real minutes at 1x, 16 at 10x.
 pub const SEASON_DAYS: u32 = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -17,7 +17,7 @@ pub struct ClockTime {
     pub second_of_day: u32,
 }
 
-/// A quarter of the year (ADR 0114). Day 1 is the first day of spring.
+/// A quarter of the year (ADR 0115). Day 1 is the first day of spring.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Season {
     Spring,

@@ -92,6 +92,7 @@ export class Renderer {
   private readonly scenery = new Scenery(this.clearance);
   private readonly seasons = new Seasons(this.scene, this.scenery, this.lighting);
   readonly weather = this.seasons.weather;
+  readonly farms = this.scenery.farms;
   private readonly bridges = new BridgeLayer(this.clearance);
   private readonly lotScenery = new LotLayer(this.clearance);
   private readonly overlay = new ZoneOverlay();
@@ -441,7 +442,6 @@ export class Renderer {
 
   setPlantPreview = (outline: Float32Array, ok: boolean, stripes = false) =>
     this.tools.setPlant(outline, ok, stripes);
-
   setLinePreview = (ends: Float32Array | null, a: Spot | null, b: Spot | null, ok = true) =>
     this.tools.setLine(ends, a, b, ok);
 
@@ -487,7 +487,7 @@ export class Renderer {
     const moving = reducedMotion() ? null : now;
     this.sky.update(this.lighting, moving ?? 0);
     this.detail.update(this.scene, this.camera, this.lighting.shadowLight, innerHeight);
-    this.scenery.update(this.detail);
+    this.scenery.update(this.detail, moving ?? 0);
     this.buildings.select();
     this.lotScenery.update(this.detail, now, this.ground.land, !reducedMotion());
     this.streetlights.update(this.lighting.streetlights.value, this.detail);

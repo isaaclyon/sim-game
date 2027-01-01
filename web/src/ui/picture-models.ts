@@ -46,6 +46,7 @@ const BUILDINGS: Record<number, [number, number, number, number]> = {
   [Zone.CommercialLow]: [11, 10, 4, 0],
   [Zone.CommercialHigh]: [20, 13, 9, 0],
   [Zone.Shops]: [20, 13, 9, 0],
+  [Zone.Agriculture]: [16, 14, 7, 4],
   [Zone.Industry]: [26, 18, 11, 2],
   [Zone.HomesMixed]: [16, 12, 10, 0],
   [Zone.Office]: [17, 14, 24, 0],
@@ -67,6 +68,7 @@ function pad(w: number, d: number): THREE.Mesh {
 const DRAWN_AS: Partial<Record<Zone, Zone>> = {
   [Zone.Homes]: Zone.ResidentialHigh,
   [Zone.Shops]: Zone.CommercialHigh,
+  [Zone.Agriculture]: Zone.IndustrialLow,
   [Zone.Industry]: Zone.IndustrialHigh,
   [Zone.HomesMixed]: Zone.Mixed,
 };

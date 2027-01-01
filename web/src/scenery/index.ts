@@ -6,6 +6,7 @@ import { dropArrayOnUpload, dropArraysOnUpload } from '../building-kit/mesh.ts';
 import type { Region } from '../building-kit/parts.ts';
 import { nearCrosswalk } from '../crosswalk-space.ts';
 import { LEVEL, lift } from '../drape.ts';
+import { Farmland } from '../farmland.ts';
 import { WATER } from '../palette.ts';
 import type { FromWorker } from '../protocol.ts';
 import { type BeyondLand, type Climate, TEMPERATE } from '../protocol-land.ts';
@@ -54,7 +55,7 @@ export class Scenery {
   /** When in the year the fields are, 0 to 4, or null where they stay as they are. */
   year: number | null = null;
   private open: Field[] = [];
-  private farmed = '';
+  private stages = '';
   private bales?: THREE.Mesh;
   private reach = 0;
   private tails: Float32Array = new Float32Array();
@@ -70,8 +71,14 @@ export class Scenery {
   private crags?: Crags;
   private rocks?: THREE.Mesh;
   private fields?: THREE.Mesh;
+  readonly farms = new Farmland((inside) => this.clearFarms(inside));
   private trees?: Forest;
   private drawnRevision = -1;
+  private farmed: (x: number, y: number) => boolean = () => false;
+  clearFarms(inside: (x: number, y: number) => boolean) {
+    this.farmed = inside;
+    this.drawnRevision = -1;
+  }
 
   constructor(clearance: Clearance) {
     this.clearance = clearance;
@@ -175,7 +182,7 @@ export class Scenery {
     this.brooks = flat(new THREE.BufferGeometry(), stream, -7.9);
     this.mouths = flat(new THREE.BufferGeometry(), wetMaterial(), -8.5);
     this.mouths.userData = LEVEL;
-    this.group.add(this.fields, this.ways, this.brooks, this.mouths);
+    this.group.add(this.farms.group, this.fields, this.ways, this.brooks, this.mouths);
     this.crags = new Crags(land, this.tails);
     const stone = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
     this.rocks = new THREE.Mesh(new THREE.BufferGeometry(), stone);
@@ -218,7 +225,8 @@ export class Scenery {
   }
 
   /** Rebuilds what the latest roads, zones and lots cleared; call once per frame. */
-  update(view?: SceneDetail) {
+  update(view?: SceneDetail, now = 0) {
+    this.farms.animate(now);
     this.drawGround(view);
     this.reindex();
     this.farm();
@@ -256,8 +264,8 @@ export class Scenery {
     // Looking over all of them some fifty times a season is often enough.
     const now = year === null ? null : Math.floor(year * 50) / 50;
     const stages = `:${now === null ? '' : open.map((f) => stageOf(f, now)).join()}`;
-    if (stages === this.farmed) return;
-    this.farmed = stages;
+    if (stages === this.stages) return;
+    this.stages = stages;
     const bales = balesGeometry(now === null ? [] : open, now ?? 0);
     this.bales.visible = bales.getAttribute('position').count > 0;
     for (const [mesh, geometry] of [
@@ -288,10 +296,9 @@ export class Scenery {
       return;
     this.drawnRevision = c.revision;
     const open = (x: number, y: number) => !c.blocked(x, y, WILD_MARGIN);
-    this.open = this.land.fields.filter((f) =>
-      samples({ corners: f.core ?? f.corners }).every(([x, y]) => open(x, y)),
-    );
-    this.farmed = '';
+    // The sim draws the historical plots through Farmland, including when left fallow.
+    this.open = this.land.fields.filter((f) => !f.core && samples(f).every(([x, y]) => open(x, y)));
+    this.stages = '';
     const rocks = this.crags?.geometry((x, y, margin) => !c.blocked(x, y, margin));
     if (rocks && this.rocks) {
       this.rocks.geometry.dispose();
@@ -337,7 +344,7 @@ export class Scenery {
           !nearCrosswalk(this.sites, x, y),
       ),
       this.wild,
-      open,
+      (x, y) => open(x, y) && !this.farmed(x, y),
     );
   }
 }

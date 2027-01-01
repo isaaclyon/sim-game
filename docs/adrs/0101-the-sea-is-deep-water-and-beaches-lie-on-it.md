@@ -35,7 +35,7 @@ river has to follow from the heights.
   do for no other public space. An outing there lasts one to
   two hours, or two to four for those without a job, against half an hour at most in a park.
 - **Three days in five are warm**, by the city's seed and the day's number. On others a beach keeps a tenth of its
-  draw. The game had no weather or seasons to show this (it does since [0114](0114-eight-days-make-a-year.md)), so the beach's card says it, and how many are there now.
+  draw. The game had no weather or seasons to show this (it does since [0115](0115-eight-days-make-a-year.md)), so the beach's card says it, and how many are there now.
 - **The page carries the sea on past the map.** Where the water meets the edge of the map for more than 900 m it is the
   sea: both ends of the coast run on straight, and the water between them goes out as far as the ground does. Narrower
   openings are rivers, as before. A seashore has wide sand, surf and long shallows.

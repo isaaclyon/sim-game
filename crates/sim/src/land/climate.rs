@@ -45,7 +45,7 @@ impl Climate {
         [self.warmth, self.lushness, self.forest]
     }
 
-    /// Whether `day` is warm enough for full beach attendance, by its season (ADR 0114): on
+    /// Whether `day` is warm enough for full beach attendance, by its season (ADR 0115): on
     /// temperate land 50% of spring days, 95% in summer, 40% in autumn and none in winter.
     pub fn warm_day(self, seed: u64, day: u32) -> bool {
         // Over the year from 5% at warmth 0 through 60% at 50 up to 95% at 100.

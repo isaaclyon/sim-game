@@ -40,7 +40,11 @@ impl World {
         self.tick_happiness();
         self.settle_money();
         self.tick_water();
+        let buildings = self.buildings.version;
         self.tick_fire();
+        if self.buildings.version != buildings {
+            self.after_farm_fire();
+        }
         self.tick_parking();
         self.tick_density();
         self.grow_buildings();

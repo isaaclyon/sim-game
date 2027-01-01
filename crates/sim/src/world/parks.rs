@@ -194,7 +194,7 @@ impl World {
         }
         Some((road, self.building_front(b)))
     }
-    /// Whether `day` is one for the beach, by the map's warmth and the season (ADR 0102, 0114).
+    /// Whether `day` is one for the beach, by the map's warmth and the season (ADR 0102, 0115).
     pub fn warm_day(&self, day: u32) -> bool {
         self.land.climate().warm_day(self.cfg.seed, day)
     }

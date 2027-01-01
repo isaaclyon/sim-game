@@ -297,6 +297,10 @@ impl<'a> Line<'a> {
                 policy: self.named(&DISTRICT_POLICIES, "district policy")?,
                 level: self.number("level")?,
             },
+            "farm" => Command::Farm {
+                action: self.number("action")?,
+                path: self.path()?,
+            },
             "district" => Command::DrawDistrict {
                 erase: self.named(&DRAWINGS, "drawing")?,
                 path: self.path()?,
@@ -385,6 +389,11 @@ pub(super) fn parse(text: &str) -> Result<CommandLog, LogError> {
     let mut log = CommandLog::new(seed, cols, rows);
     log.start = start;
     log.outside = outside;
+    if outside && grid.words.clone().next() == Some("farms") {
+        grid.keyword("farms")?;
+        log.agriculture = Some(grid.number("agriculture")?);
+    }
+    grid.done()?;
     let mut previous = 0;
     loop {
         let mut line = next("end")?;

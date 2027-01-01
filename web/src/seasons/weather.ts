@@ -1,4 +1,4 @@
-// What the sky and the year are doing (ADR 0114). The sim keeps the calendar and says whether a day is
+// What the sky and the year are doing (ADR 0115). The sim keeps the calendar and says whether a day is
 // warm; everything else here follows from its clock alone, so a town looks the same when it is opened
 // again. Display and sound only.
 import type { Calendar, Climate } from '../protocol.ts';

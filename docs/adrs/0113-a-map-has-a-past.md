@@ -1,6 +1,6 @@
 # 0113. A map has a past
 
-- Status: Accepted; implemented
+- Status: Field use superseded by [0114](0114-agriculture.md); otherwise accepted
 - Date: 2027-01-01
 - Extends: [0036](0036-city-economy.md) (what a road costs), [0038](0038-sim-owned-road-guides.md), [0049](0049-grid-tool.md),
   [0104](0104-everyone-moves-in-by-a-road-from-outside.md), [0109](0109-homes-grow-denser-by-themselves.md)
