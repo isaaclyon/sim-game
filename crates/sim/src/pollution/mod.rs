@@ -6,6 +6,7 @@
 //! fixed sim-time cadence and saved. Traffic flow, ground pollution and land value are hashed;
 //! air and noise only feed land value and the display.
 
+mod chunks;
 mod field;
 
 use serde::{Deserialize, Serialize};
@@ -54,9 +55,10 @@ pub(crate) enum GroundSource {
 
 /// Emissions gathered for one update, per cell.
 pub(crate) struct Sources {
-    pub(crate) air: Vec<f32>,
+    air: Vec<f32>,
+    active: chunks::Active,
     pub(crate) noise: Vec<f32>,
-    pub(crate) ground: Vec<GroundSource>,
+    ground: Vec<GroundSource>,
     /// Land value added on top, as a share of full value: shops, fire cover and schools
     /// nearby (ADR 0060).
     pub(crate) boost: Vec<f32>,
@@ -89,6 +91,9 @@ pub struct Pollution {
     /// Bumped when the snapshot bytes change, so the frontend knows when to redraw.
     #[serde(skip)]
     pub version: u32,
+    /// Missing after load: refresh every chunk once, including any fading ground.
+    #[serde(skip)]
+    cache: chunks::Cache,
 }
 
 fn unit(v: u8) -> f32 {
@@ -116,6 +121,7 @@ impl Pollution {
             noise: vec![0; n],
             land: vec![LAND_BASE_BYTE; n],
             version: 0,
+            cache: chunks::Cache::default(),
         }
     }
 
@@ -175,6 +181,7 @@ impl Pollution {
     pub(crate) fn sources(&self) -> Sources {
         let n = self.len();
         Sources {
+            active: chunks::Active::new(self.cols as usize, self.rows as usize),
             air: vec![0.0; n],
             noise: vec![0.0; n],
             ground: vec![GroundSource::None; n],
@@ -184,46 +191,14 @@ impl Pollution {
 
     /// Moves ground pollution toward its sources, then rebuilds air, noise and land value.
     pub(crate) fn update(&mut self, src: &Sources) {
-        let mut changed = false;
-        for (g, s) in self.ground.iter_mut().zip(&src.ground) {
-            let target = match s {
-                GroundSource::Under => GROUND_MAX,
-                GroundSource::Beside => GROUND_MAX / 2,
-                GroundSource::None => 0,
-            };
-            let next = if *g < target {
-                g.saturating_add(GROUND_RISE).min(target)
-            } else {
-                g.saturating_sub(GROUND_FALL).max(target)
-            };
-            changed |= next >> 8 != *g >> 8;
-            *g = next;
-        }
-        if self.derive(src) || changed {
+        if self.refresh(src, true) {
             self.version = self.version.wrapping_add(1);
         }
     }
 
-    /// Spreads air and noise from `src` and recomputes land value, leaving ground pollution as
-    /// it is. Returns whether any of them changed.
-    pub(crate) fn derive(&mut self, src: &Sources) -> bool {
-        let len = self.len();
-        let (cols, rows) = (self.cols as usize, self.rows as usize);
-        let air = field::spread(&src.air, cols, rows, AIR_RADIUS);
-        let noise = field::spread(&src.noise, cols, rows, NOISE_RADIUS);
-        let mut changed = false;
-        for c in 0..len {
-            let g = self.ground[c];
-            let (a, n) = (byte(air[c] / AIR_FULL), byte(noise[c] / NOISE_FULL));
-            let ground = unit((g >> 8) as u8);
-            let harm = AIR_WEIGHT * unit(a) + NOISE_WEIGHT * unit(n) + GROUND_WEIGHT * ground;
-            let land = byte(LAND_BASE - harm + src.boost[c]);
-            changed |= a != self.air[c] || n != self.noise[c] || land != self.land[c];
-            self.air[c] = a;
-            self.noise[c] = n;
-            self.land[c] = land;
-        }
-        changed
+    /// Set initial land values without advancing the ground pollution clock.
+    pub(crate) fn derive(&mut self, src: &Sources) {
+        self.refresh(src, false);
     }
 
     /// `[air, ground, noise, land_value]` bytes per cell, row-major from the origin; 0 = none

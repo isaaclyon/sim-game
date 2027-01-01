@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { biomeOf } from '../src/scenery/biome.ts';
 import { Land } from '../src/scenery/land.ts';
-import { groundGeometry } from '../src/scenery/terrain.ts';
+import { groundChunks } from '../src/scenery/terrain.ts';
 import { realLand } from './real-land.mjs';
 
 const CELL = 28;
@@ -38,7 +38,15 @@ for (const [name, map, seed] of LANDS)
     const { edges, river } = realLand(map, seed);
     const extent = [edges[0] - 1700, edges[1] - 1700, edges[2] + 1700, edges[3] + 1700];
     const land = new Land(extent, river, biomeOf());
-    const all = triangles(groundGeometry(land, CELL));
+    const patches = [...groundChunks(land, CELL)];
+    assert.ok(patches.length > 1);
+    const all = patches.flatMap((patch) => {
+      const trianglesHere = triangles(patch);
+      const { center, radius } = patch.boundingSphere;
+      for (const triangle of trianglesHere)
+        for (const [x, y] of triangle) assert.ok(Math.hypot(x - center.x, y - center.z) <= radius);
+      return trianglesHere;
+    });
     const ids = new Map();
     const id = ([x, y]) => {
       const key = `${x},${y}`;

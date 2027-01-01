@@ -128,8 +128,7 @@ impl World {
                 let d = (k as f32 + 0.5) * len / samples;
                 let (x, y) = self.roads.lane_point(lane, d, 0.0);
                 if let Some(c) = p.cell_at(x, y) {
-                    src.air[c] += cars * CAR_AIR;
-                    src.noise[c] += cars * noise;
+                    src.emit(c, cars * CAR_AIR, cars * noise);
                 }
             }
         }
@@ -219,13 +218,12 @@ impl World {
                 let i = r * cols + c;
                 let under = (r0..=r1).contains(&r) && (c0..=c1).contains(&c);
                 let ground = if under {
-                    src.air[i] += air / cells;
-                    src.noise[i] += noise / cells;
+                    src.emit(i, air / cells, noise / cells);
                     GroundSource::Under
                 } else {
                     GroundSource::Beside
                 };
-                src.ground[i] = src.ground[i].max(ground);
+                src.deposit(i, ground);
             }
         }
     }

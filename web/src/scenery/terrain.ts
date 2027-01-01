@@ -101,8 +101,9 @@ interface Corner {
   soil?: THREE.Color;
 }
 
-/** Jittered triangles `cell` metres wide, each coloured by the patches under its corners. */
-export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
+/** Decide splits and jitter once for the whole surface. The renderer can then cull
+ * patches independently without changing either side of a shared edge. */
+export function* groundChunks(land: Land, cell: number) {
   const [x0, y0, x1, y1] = land.extent;
   const [i0, k0] = [Math.floor(x0 / cell), Math.floor(y0 / cell)];
   const [i1, k1] = [Math.ceil(x1 / cell), Math.ceil(y1 / cell)];
@@ -131,124 +132,139 @@ export function groundGeometry(land: Land, cell: number): THREE.BufferGeometry {
       u >= 0 && v >= 0 && u < cols && v < rows && pieces[u * rows + v] === 4;
     return [split(i, k - 1), split(i + 1, k), split(i, k + 1), split(i - 1, k)];
   };
-  let count = 0;
-  for (let i = 0, o = 0; i < cols; i++)
-    for (let k = 0; k < rows; k++, o++)
-      count += pieces[o] === 1 ? 1 + Math.ceil(across(i, k).filter(Boolean).length / 2) : pieces[o];
-  const ab = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
-  const cd = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
-  const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
-  const first = new THREE.InterleavedBufferAttribute(paints, 3, 0, true);
-  const second = new THREE.InterleavedBufferAttribute(paints, 3, 4, true);
-  const planes = hilly()
-    ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 6), 6)
-    : null;
-  const color = new THREE.Color();
-  // A triangle has what its corners have between them: where woods end and meadows begin, that is a
-  // step or two, not one hard edge.
-  const column = (i: number): Corner[] =>
-    Array.from({ length: rows + 1 }, (_, k) => ({ at: vertex(i, k0 + k) }));
-  const soilOf = (p: Corner): THREE.Color => {
-    p.soil ??= soil(land, ...p.at);
-    return p.soil;
-  };
-  const between = (a: Corner, b: Corner): Corner => ({
-    at: middle(a.at, b.at),
-    soil: soilOf(a).clone().lerp(soilOf(b), 0.5),
-  });
-  let n = 0;
-  const paint = (attr: THREE.InterleavedBufferAttribute, ...three: Corner[]) => {
-    const [a, b, c] = three.map((p) => p.at);
-    const [cx, cy] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
-    color.setRGB(0, 0, 0);
-    for (const p of three) color.add(soilOf(p));
-    color.multiplyScalar(1 / 3);
-    const plane = planes ? groundPlane(a, b, c) : null;
-    if (plane) {
-      const height = (liftAt(...a) + liftAt(...b) + liftAt(...c)) / 3;
-      weather(color, land.biome, height, [cx, cy]);
-      planes?.set(plane, n * 6 + (attr === first ? 0 : 3));
+  // About ten patches across the countryside. Keep one draw call per visible patch.
+  const side = 48;
+  for (let x = i0; x < i1; x += side) {
+    for (let y = k0; y < k1; y += side) {
+      const g = patch(x, y, Math.min(x + side, i1), Math.min(y + side, k1));
+      if (g) yield g;
     }
-    // A faint per-triangle shade keeps large patches from looking flat.
-    color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
-    attr.setXYZ(n, color.r, color.g, color.b);
-  };
-  const quad = (a: Corner, b: Corner, c: Corner, d: Corner, turned: boolean) => {
-    // Rotate the template by a corner to take the other diagonal.
-    if (turned) {
-      ab.setXYZW(n, ...a.at, ...b.at);
-      cd.setXYZW(n, ...c.at, ...d.at);
-      paint(first, a, b, c);
-      if (c === d) paint(second, a, b, c);
-      else paint(second, a, c, d);
-    } else {
-      ab.setXYZW(n, ...d.at, ...a.at);
-      cd.setXYZW(n, ...b.at, ...c.at);
-      paint(first, a, b, d);
-      paint(second, b, c, d);
-    }
-    n++;
-  };
-  let [left, right] = [[] as Corner[], column(i0)];
-  for (let i = i0; i < i1; i++) {
-    [left, right] = [right, column(i + 1)];
-    for (let k = k0; k < k1; k++) {
-      const parts = pieces[(i - i0) * rows + k - k0];
-      if (!parts) continue;
-      const [a, d, b, c] = [left[k - k0], left[k - k0 + 1], right[k - k0], right[k - k0 + 1]];
-      const turned = hash2(i, k) < 0.5;
-      if (parts === 1) {
-        const corners = [a, b, c, d];
-        const middles = across(i - i0, k - k0).map(
-          (on, e) => on && between(corners[e], corners[(e + 1) % 4]),
-        );
-        const from = middles.findIndex(Boolean);
-        if (from < 0) {
-          quad(a, b, c, d, turned);
+  }
+
+  function patch(x: number, y: number, endX: number, endY: number) {
+    let count = 0;
+    for (let i = x - i0; i < endX - i0; i++)
+      for (let k = y - k0; k < endY - k0; k++) {
+        const parts = pieces[i * rows + k];
+        count += parts === 1 ? 1 + Math.ceil(across(i, k).filter(Boolean).length / 2) : parts;
+      }
+    if (!count) return null;
+    const ab = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    const cd = new THREE.InstancedBufferAttribute(new Float32Array(count * 4), 4);
+    const paints = new THREE.InstancedInterleavedBuffer(new Uint16Array(count * 8), 8);
+    const first = new THREE.InterleavedBufferAttribute(paints, 3, 0, true);
+    const second = new THREE.InterleavedBufferAttribute(paints, 3, 4, true);
+    const planes = hilly()
+      ? new THREE.InstancedInterleavedBuffer(new Float32Array(count * 6), 6)
+      : null;
+    const color = new THREE.Color();
+    // A triangle has what its corners have between them: where woods end and meadows begin, that is a
+    // step or two, not one hard edge.
+    const column = (i: number): Corner[] =>
+      Array.from({ length: endY - y + 1 }, (_, k) => ({ at: vertex(i, y + k) }));
+    const soilOf = (p: Corner): THREE.Color => {
+      p.soil ??= soil(land, ...p.at);
+      return p.soil;
+    };
+    const between = (a: Corner, b: Corner): Corner => ({
+      at: middle(a.at, b.at),
+      soil: soilOf(a).clone().lerp(soilOf(b), 0.5),
+    });
+    let n = 0;
+    const paint = (attr: THREE.InterleavedBufferAttribute, ...three: Corner[]) => {
+      const [a, b, c] = three.map((p) => p.at);
+      const [cx, cy] = [(a[0] + b[0] + c[0]) / 3, (a[1] + b[1] + c[1]) / 3];
+      color.setRGB(0, 0, 0);
+      for (const p of three) color.add(soilOf(p));
+      color.multiplyScalar(1 / 3);
+      const plane = planes ? groundPlane(a, b, c) : null;
+      if (plane) {
+        const height = (liftAt(...a) + liftAt(...b) + liftAt(...c)) / 3;
+        weather(color, land.biome, height, [cx, cy]);
+        planes?.set(plane, n * 6 + (attr === first ? 0 : 3));
+      }
+      // A faint per-triangle shade keeps large patches from looking flat.
+      color.multiplyScalar(1 + (hash2(Math.floor(cx), Math.floor(cy)) - 0.5) * 0.035);
+      attr.setXYZ(n, color.r, color.g, color.b);
+    };
+    const quad = (a: Corner, b: Corner, c: Corner, d: Corner, turned: boolean) => {
+      // Rotate the template by a corner to take the other diagonal.
+      if (turned) {
+        ab.setXYZW(n, ...a.at, ...b.at);
+        cd.setXYZW(n, ...c.at, ...d.at);
+        paint(first, a, b, c);
+        if (c === d) paint(second, a, b, c);
+        else paint(second, a, c, d);
+      } else {
+        ab.setXYZW(n, ...d.at, ...a.at);
+        cd.setXYZW(n, ...b.at, ...c.at);
+        paint(first, a, b, d);
+        paint(second, b, c, d);
+      }
+      n++;
+    };
+    let [left, right] = [[] as Corner[], column(x)];
+    for (let i = x; i < endX; i++) {
+      [left, right] = [right, column(i + 1)];
+      for (let k = y; k < endY; k++) {
+        const parts = pieces[(i - i0) * rows + k - k0];
+        if (!parts) continue;
+        const [a, d, b, c] = [left[k - y], left[k - y + 1], right[k - y], right[k - y + 1]];
+        const turned = hash2(i, k) < 0.5;
+        if (parts === 1) {
+          const corners = [a, b, c, d];
+          const middles = across(i - i0, k - k0).map(
+            (on, e) => on && between(corners[e], corners[(e + 1) % 4]),
+          );
+          const from = middles.findIndex(Boolean);
+          if (from < 0) {
+            quad(a, b, c, d, turned);
+            continue;
+          }
+          // Once round from a middle, and a fan from it, two triangles at a time.
+          const round = [0, 1, 2, 3].flatMap((e) => {
+            const side = (from + e) % 4;
+            const m = middles[side];
+            return m ? [m, corners[(side + 1) % 4]] : [corners[(side + 1) % 4]];
+          });
+          for (let e = 1; e + 1 < round.length; e += 2)
+            quad(round[0], round[e], round[e + 1], round[e + 2] ?? round[e + 1], true);
           continue;
         }
-        // Once round from a middle, and a fan from it, two triangles at a time.
-        const round = [0, 1, 2, 3].flatMap((e) => {
-          const side = (from + e) % 4;
-          const m = middles[side];
-          return m ? [m, corners[(side + 1) % 4]] : [corners[(side + 1) % 4]];
-        });
-        for (let e = 1; e + 1 < round.length; e += 2)
-          quad(round[0], round[e], round[e + 1], round[e + 2] ?? round[e + 1], true);
-        continue;
+        const [ab, bc, cd, da] = [between(a, b), between(b, c), between(c, d), between(d, a)];
+        const m = between(ab, cd);
+        // The diagonal that lies along the cliff keeps its edge from looking like a saw.
+        const along =
+          Math.abs(liftAt(...a.at) - liftAt(...c.at)) < Math.abs(liftAt(...b.at) - liftAt(...d.at));
+        quad(a, ab, m, da, along);
+        quad(ab, b, bc, m, along);
+        quad(m, bc, c, cd, along);
+        quad(da, m, cd, d, along);
       }
-      const [ab, bc, cd, da] = [between(a, b), between(b, c), between(c, d), between(d, a)];
-      const m = between(ab, cd);
-      // The diagonal that lies along the cliff keeps its edge from looking like a saw.
-      const along =
-        Math.abs(liftAt(...a.at) - liftAt(...c.at)) < Math.abs(liftAt(...b.at) - liftAt(...d.at));
-      quad(a, ab, m, da, along);
-      quad(ab, b, bc, m, along);
-      quad(m, bc, c, cd, along);
-      quad(da, m, cd, d, along);
     }
+    const g = new THREE.InstancedBufferGeometry();
+    g.instanceCount = count;
+    // Template x selects a corner, y the paint. Wound up as ACB, ADC.
+    g.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0, 2, 1, 0], 3),
+    );
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([0, 1, 0]).flat(), 3));
+    g.setAttribute('ab', ab);
+    g.setAttribute('cd', cd);
+    g.setAttribute('color', first);
+    g.setAttribute('second', second);
+    if (planes) {
+      g.setAttribute('plane', new THREE.InterleavedBufferAttribute(planes, 3, 0));
+      g.setAttribute('secondPlane', new THREE.InterleavedBufferAttribute(planes, 3, 3));
+    }
+    g.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3(((x + endX) * cell) / 2, 0, ((y + endY) * cell) / 2),
+      // Allow for jitter at internal borders. drape() adds the height of the land.
+      (Math.hypot(endX - x + 0.35, endY - y + 0.35) * cell) / 2,
+    );
+    return g;
   }
-  const g = new THREE.InstancedBufferGeometry();
-  g.instanceCount = count;
-  // Template x selects a corner, y the paint. Wound up as ACB, ADC.
-  g.setAttribute(
-    'position',
-    new THREE.Float32BufferAttribute([0, 0, 0, 2, 0, 0, 1, 0, 0, 0, 1, 0, 3, 1, 0, 2, 1, 0], 3),
-  );
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array(6).fill([0, 1, 0]).flat(), 3));
-  g.setAttribute('ab', ab);
-  g.setAttribute('cd', cd);
-  g.setAttribute('color', first);
-  g.setAttribute('second', second);
-  if (planes) {
-    g.setAttribute('plane', new THREE.InterleavedBufferAttribute(planes, 3, 0));
-    g.setAttribute('secondPlane', new THREE.InterleavedBufferAttribute(planes, 3, 3));
-  }
-  g.boundingSphere = new THREE.Sphere(
-    new THREE.Vector3(((i0 + i1) * cell) / 2, 0, ((k0 + k1) * cell) / 2),
-    (Math.hypot(i1 - i0, k1 - k0) * cell) / 2,
-  );
-  return g;
 }
 
 /** Rock shows where the land itself is steep, not where a triangle happens to be: triangles would give

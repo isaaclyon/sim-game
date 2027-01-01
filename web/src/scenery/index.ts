@@ -23,7 +23,7 @@ import { Past } from './past.ts';
 import { River } from './river.ts';
 import { riverMeshes, WATER_Y, wetMaterial } from './river-bed.ts';
 import { Streams } from './streams.ts';
-import { fieldsGeometry, groundGeometry, groundMaterial } from './terrain.ts';
+import { fieldsGeometry, groundChunks, groundMaterial } from './terrain.ts';
 import {
   avenueTrees,
   Forest,
@@ -140,7 +140,11 @@ export class Scenery {
     // anything else, so roads and the zone overlay cover them.
     const ground = groundMaterial(hilly() ? biome : null);
     if (hilly()) lift(ground, true);
-    this.group.add(flat(groundGeometry(land, hilly() ? 28 : GROUND_CELL), ground, -10));
+    for (const patch of groundChunks(land, hilly() ? 28 : GROUND_CELL)) {
+      const mesh = flat(patch, ground, -10);
+      mesh.frustumCulled = true;
+      this.group.add(mesh);
+    }
     if (land.river) this.group.add(...riverMeshes(land.river, -9, hilly(), biome.ground));
     // The extent and seed are enough to restore the hills, groves, ground and water.
     this.group.traverse((object) => {
