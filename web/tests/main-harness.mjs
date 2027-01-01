@@ -191,8 +191,7 @@ export async function tools({ hash = '', clipboard = true, catalog } = {}) {
     };
     drawAgents(...args) {
       cars.draws.push(args);
-      const selected = args[3];
-      cars.drawnSelected.push(selected);
+      cars.drawnSelected.push(args[3]);
     }
     receiveFrame() {}
     drawPictures(list) {

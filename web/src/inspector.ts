@@ -11,17 +11,11 @@ import type {
   ToWorker,
 } from './protocol';
 import { CardView } from './ui/card-view';
-import {
-  buildingCard,
-  type Card,
-  citizenCard,
-  lineCard,
-  railwayCard,
-  stationCard,
-} from './ui/cards';
+import { buildingCard, type Card, citizenCard, lineCard, stationCard } from './ui/cards';
 import { outsiderCard } from './ui/outsider-card';
 import { parkCard } from './ui/park-items';
 import { plantCard } from './ui/plant-words';
+import { railwayCard } from './ui/railway-card.ts';
 
 /** Hooks into the renderer the inspector needs: highlight, follow and zoom target. */
 export interface InspectorView {
