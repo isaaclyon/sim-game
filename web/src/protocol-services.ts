@@ -206,9 +206,10 @@ export interface FireStats {
 
 /**
  * What makes a citizen unhappy (ADR 0058), as `sim::world::Complaint` codes: 0 no power,
- * 1 no water, 2 no fire station nearby, 3 dirty air, 4 noise, 5 no job, 6 long commute.
+ * 1 no water, 2 no fire station nearby, 3 dirty air, 4 noise, 5 no job, 6 long commute,
+ * 7 high taxes (ADR 0122).
  */
-export type Complaint = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export type Complaint = 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 /** The city's mood from the sim (ADR 0058). */
 export interface HappinessStats {

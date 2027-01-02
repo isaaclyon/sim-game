@@ -68,6 +68,7 @@ const STATS = {
   jobTaxes: 0,
   grant: 0,
   upkeep: 0,
+  running: 0,
   utilities: 0,
 };
 

@@ -50,8 +50,8 @@ const council = (districts, over = {}) => ({
   type: 'council',
   council: {
     ...{ left: 1, decisions: 2, nextDay: 3, termDay: 5, riders: 0, busCost: 0, fares: 0 },
-    ...{ parked: 0, paying: 0, workStalls: 0, drivers: 0 },
-    policies: [0, 1, 2].map(() => ({ level: 0, heldUntil: null, unlocked: true })),
+    ...{ parked: 0, paying: 0, workStalls: 0, drivers: 0, taxes: [0, 0, 0] },
+    policies: [0, 1, 2, 3, 4, 5].map(() => ({ level: 0, heldUntil: null, unlocked: true })),
     districts,
     districtsVersion: 4,
     ...over,
@@ -61,7 +61,7 @@ const council = (districts, over = {}) => ({
 test('a district has a card, from which its streets are made calm', async () => {
   const t = await tools();
   const board = t.document.getElementById('council-panel');
-  const cards = () => board.querySelectorAll('article').slice(3);
+  const cards = () => board.querySelectorAll('article').slice(6);
   t.reply(council([]));
   assert.equal(cards().length, 0);
   t.reply(council([{ ...calm, ...figures }]));

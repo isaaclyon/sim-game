@@ -6,12 +6,14 @@
 //! somebody from outside fills counts as open: a home for a resident is still wanted (ADR 0106).
 //! Commercial and industrial demand want a share of residents as jobs, plus a small base, minus
 //! the jobs they already offer. Offices want a share of the adults who finished high school, and
-//! what they employ comes off the other two (ADR 0075). The city's mood moves residential demand up or down (ADR 0058).
+//! what they employ comes off the other two (ADR 0075). The city's mood moves residential demand up or down (ADR 0058), and tax
+//! rates what businesses want (ADR 0122).
 //! A due lot needs demand above its land-value threshold, power and,
 //! when dense, water.
 
 use super::World;
 use super::power::power_demand;
+use super::rates::Payer;
 use super::water::water_demand;
 use crate::building::{BuildingId, Wait};
 use crate::citizen::CitizenId;
@@ -79,19 +81,23 @@ impl World {
         let commercial_jobs = self.supply.commercial_jobs + self.fire_jobs();
         let office_jobs = self.supply.office_jobs as i32;
         let jobs = (commercial_jobs + industrial_jobs) as i32 + office_jobs;
+        let rates = self.tax_rates;
         let taken = office_jobs.min(population * OFFICE_TAKE_MAX / 100) / 2;
         let homes = self.homes_nobody_comes_to() + self.homes_under_construction();
         let room = homes as i32 * ROOM_PER_VACANT_HOME;
         Demand {
             residential: RESIDENTIAL_BASE + jobs - adults - room + self.happiness_demand(),
-            commercial: COMMERCIAL_BASE + population * COMMERCIAL_SHARE / 100
+            commercial: COMMERCIAL_BASE
+                + rates.wanted(Payer::Trade, population * COMMERCIAL_SHARE / 100)
                 - taken
                 - (commercial_jobs - self.teacher_jobs()) as i32,
-            industrial: INDUSTRIAL_BASE + population * INDUSTRIAL_SHARE / 100
+            industrial: INDUSTRIAL_BASE
+                + rates.wanted(Payer::Industry, population * INDUSTRIAL_SHARE / 100)
                 - taken
                 - industrial_jobs as i32,
             offices: if self.era >= Era::Town {
-                self.residents.schooled as i32 * OFFICE_SHARE / 100 - office_jobs
+                let schooled = self.residents.schooled as i32;
+                rates.wanted(Payer::Trade, schooled * OFFICE_SHARE / 100) - office_jobs
             } else {
                 0
             },

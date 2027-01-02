@@ -232,6 +232,7 @@ test('city reset clears tools, follow and interpolation, and synchronizes pause 
       jobTaxes: 0,
       grant: 0,
       upkeep: 0,
+      running: 0,
       utilities: 0,
       driving: 0,
       parked: 0,

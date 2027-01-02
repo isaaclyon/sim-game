@@ -4,6 +4,7 @@
 
 use super::World;
 use super::outside::COMMUTER_TAX;
+use super::rates::Payer;
 use crate::building::{BuildingId, NO_LOT};
 use crate::land::{SHORE_NOTABLE, VIEW_NOTABLE};
 use crate::pollution::{POLLUTION_CELL, Sources};
@@ -62,10 +63,11 @@ impl World {
     /// Every payment: the building it comes from, the cents per clock hour, and whether an
     /// adult pays it at home. Shops under flats pay as both (ADR 0067).
     fn each_tax(&self, mut pay: impl FnMut(BuildingId, u32, bool)) {
+        let asked = self.tax_rates;
         let mut rates = vec![0; self.buildings.active.len()];
         for b in self.buildings.active_buildings() {
             if let Some(land) = self.home_land(b) {
-                rates[b as usize] = home_rate(land);
+                rates[b as usize] = asked.asked(Payer::Homes, home_rate(land));
             }
         }
         // A workplace no truck got to for long earns nothing (ADR 0106).
@@ -80,14 +82,14 @@ impl World {
             if let Some(job) = people.job[i] {
                 pay(
                     job,
-                    earns(job) * JOB_TAX[people.education[i] as usize],
+                    earns(job) * self.job_rate(job, JOB_TAX[people.education[i] as usize]),
                     false,
                 );
             }
         }
         // People from outside pay the least a job does, and nothing for a home (ADR 0106).
         for job in self.commuter_jobs() {
-            pay(job, earns(job) * COMMUTER_TAX, false);
+            pay(job, earns(job) * self.job_rate(job, COMMUTER_TAX), false);
         }
     }
 
@@ -103,11 +105,27 @@ impl World {
 
     /// Cents per clock hour from homes and from jobs.
     pub(super) fn tax_totals(&self) -> (i64, i64) {
-        let (mut homes, mut jobs) = (0i64, 0i64);
-        self.each_tax(|_, cents, home| {
-            *if home { &mut homes } else { &mut jobs } += i64::from(cents)
+        let [homes, trade, industry] = self.taxes_by_payer();
+        (homes, trade + industry)
+    }
+
+    /// Cents per clock hour, by `Payer`.
+    pub(super) fn taxes_by_payer(&self) -> [i64; 3] {
+        let mut sums = [0; 3];
+        self.each_tax(|b, cents, home| {
+            let payer = if home {
+                Payer::Homes
+            } else {
+                self.job_payer(b)
+            };
+            sums[payer as usize] += i64::from(cents);
         });
-        (homes, jobs)
+        sums
+    }
+
+    /// `cents` for a job in building `b`, at the rate the council asks there (ADR 0122).
+    fn job_rate(&self, b: BuildingId, cents: u32) -> u32 {
+        self.tax_rates.asked(self.job_payer(b), cents)
     }
 
     /// What building `b` pays, as in `tax_by_building`, looking only at who lives or works
@@ -116,7 +134,10 @@ impl World {
         let people = &self.citizens;
         let commuters = self.commuters_at(b);
         let earns = u32::from(!self.goods_short(b));
-        let mut tax = (earns * commuters * COMMUTER_TAX, commuters);
+        let mut tax = (
+            earns * commuters * self.job_rate(b, COMMUTER_TAX),
+            commuters,
+        );
         if let Some(land) = self.home_land(b) {
             // Homes are appended in building ID order, as in `building_info`.
             let start = self.homes.building.partition_point(|&home| home < b);
@@ -127,7 +148,7 @@ impl World {
                 .flat_map(|hh| &self.households.members[hh as usize])
                 .filter(|&&c| people.active[c as usize] && !people.child[c as usize])
                 .count() as u32;
-            tax.0 += adults * home_rate(land);
+            tax.0 += adults * self.tax_rates.asked(Payer::Homes, home_rate(land));
             tax.1 += adults;
             if self.residents.workers[b as usize] == 0 {
                 return tax;
@@ -137,7 +158,7 @@ impl World {
             .filter(|&(i, &job)| job == Some(b) && people.active[i])
             .fold(tax, |(cents, jobs), (i, _)| {
                 (
-                    cents + earns * JOB_TAX[people.education[i] as usize],
+                    cents + earns * self.job_rate(b, JOB_TAX[people.education[i] as usize]),
                     jobs + 1,
                 )
             })
@@ -303,11 +324,13 @@ impl World {
         let tax = self.tax_by_building();
         for b in self.buildings.active_buildings() {
             let i = b as usize;
-            let (least, most) = if self.buildings.zone[i].is_home() {
-                HOME_TAX
+            // Against what it could pay at its rate, so the map compares places, not rates.
+            let (least, most, payer) = if self.buildings.zone[i].is_home() {
+                (HOME_TAX.0, HOME_TAX.1, Payer::Homes)
             } else {
-                (JOB_TAX[0], JOB_TAX[3])
+                (JOB_TAX[0], JOB_TAX[3], self.job_payer(b))
             };
+            let [least, most] = [least, most].map(|c| self.tax_rates.asked(payer, c));
             let (cents, payers) = tax[i];
             let level = if payers == 0 {
                 -1.0

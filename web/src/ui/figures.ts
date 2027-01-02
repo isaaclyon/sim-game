@@ -52,6 +52,7 @@ export const COMPLAINT_WORDS: Record<Complaint, string> = {
   4: 'noise',
   5: 'no job',
   6: 'long commute',
+  7: 'high taxes',
 };
 
 /** The city's most common complaints, at most three, with how many residents have each. */

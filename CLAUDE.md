@@ -338,8 +338,9 @@ report a small bug than wait for a polished one.
   `inspectStop`, or `inspect` of a bus, answers `line` (`BusLine`); `setUnits` at one of its
   stops sets its buses. `citizen` carries `bus` (0 none, 1 walking to the stop, 2 waiting,
   3 aboard) and `busLine`. Routes, halts and who is bound for a stop are derived, never saved.
-- Council (ADR 0098): `enact` (with `until`, the `termDay` on screen, or it is refused) sets a policy (`Policy`: 0 bus fares, 1 parking fees, 2 required parking) to a level 0 to 2
-  (`enact fares|parking-fees|required-parking <level>` in command logs); refused while its last decision stands, with none left this
+- Council (ADR 0098): `enact` (with `until`, the `termDay` on screen, or it is refused) sets a policy (`Policy`: 0 bus fares, 1 parking fees, 2 required parking,
+  3 home taxes, 4 shop and office taxes, 5 industry taxes, 1 = normal; ADR 0122) to a level 0 to 2
+  (`enact fares|parking-fees|required-parking|home-taxes|trade-taxes|industry-taxes <level>` in command logs); refused while its last decision stands, with none left this
   session, or before its era. `council` answers with what is left, days, today's facts and `policies` (`level` null = a mix from
   before), when it changes, at most once a real second, at once on start, edits and pause. `World::empty` starts at the $8 fare,
   generated streets free. `SetParkingPolicy` sets parking by hand for command logs and tests only.
@@ -395,7 +396,7 @@ report a small bug than wait for a polished one.
   The answer carries `age` (years; a child until 18), `child` (lives at home), `grewUp` (an
   adult who came of age in town) and `wantsHome` (still with their family, looking for a home
   of their own; ADR 0054), `mood` (0 to 100), `complaints` (codes 0 no power, 1 no water, 2 no
-  fire station nearby, 3 dirty air, 4 noise, 5 no job, 6 long commute) and `commute` (clock
+  fire station nearby, 3 dirty air, 4 noise, 5 no job, 6 long commute, 7 high taxes) and `commute` (clock
   minutes of the last trip to work, 0 = none; ADR 0058). `quickerThan` is the way they
   reckoned to beat by going as they do (1 walking, 2 cycling, 3 driving); 0 = nothing to say, as
   once off the bus (ADR 0072).
@@ -442,7 +443,7 @@ report a small bug than wait for a polished one.
   base64url(raw deflate(save bytes)) in the URL fragment, refused above 1,000,000 characters
   (`web/src/city-share.ts`, ADR 0035). Opening one replaces the local city as an independent copy.
 - Money: the sim owns the balance, build costs, taxes, a flat grant and upkeep (ADR 0036);
-  frames carry `balance`, `taxes` (`homeTaxes` plus `jobTaxes`, derived and never saved; ADR 0060), `grant`, `upkeep` (roads) and `utilities` (plants, pumps
+  frames carry `balance`, `taxes` (`homeTaxes` plus `jobTaxes`, derived and never saved; ADR 0060), `grant`, `upkeep` (roads) `running` (by population, ADR 0122) and `utilities` (plants, pumps
   and towers; ADR 0052), in dollars and rates per clock hour. A fresh game city is an
   empty map (`World::empty`); the generated grid is for tests and benchmarks.
 - Command logs: versioned text owned by `sim::replay` (ADR 0034); the third line is `river` (empty
@@ -484,7 +485,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v51.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v52.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

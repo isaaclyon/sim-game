@@ -12,6 +12,7 @@ impl Sim {
         let h = self.world.happiness_stats();
         std::iter::once(u32::from(h.average))
             .chain(h.complaints)
+            .chain([h.high_taxes])
             .collect()
     }
 

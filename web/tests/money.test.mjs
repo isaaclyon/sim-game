@@ -121,6 +121,7 @@ const stats = {
   jobTaxes: 75,
   grant: 1_000,
   upkeep: 120,
+  running: 0,
   utilities: 0,
 };
 
@@ -156,6 +157,10 @@ test('the top bar shows the balance and net income with the grant, and turns red
     '-$120/h',
     'plants, pumps and towers cost upkeep',
   );
+  show(t, { running: 200 });
+  assert.equal(el['money-running'].textContent, '-$200/h');
+  assert.equal(el['money-net'].textContent, '+$980/h', 'running the town comes off the net');
+  show(t, { balance: -40, taxes: 0, upkeep: 1_000, utilities: 120 });
   assert.equal(el['money-value'].textContent, '-$40');
   assert.equal(el['money-rate'].textContent, 'In debt, -$120 an hour');
   assert.equal(el.money.classList.contains('warning'), true, 'debt is red');

@@ -603,8 +603,8 @@ Goals and consequences, kept light so they don't crowd out building.
   2. Service budgets: each fire station and school sets its trucks or seat blocks; upkeep and
      staff follow. Cuts take effect gradually.
      Implemented: 1 to 6 units, set on the building's card.
-  3. Tax rates for residential, commercial and industry, after happiness: higher rates raise
-     money and cost happiness.
+  3. Tax rates for homes, shops and offices, and industry, set by the council, and running costs that grow with the
+     town ([ADR 0122](adrs/0122-the-council-sets-taxes-and-a-town-costs-money-to-run.md)). Implemented; next: the owner plays it.
 
   Done when: two otherwise equal towns, one clean and schooled, one polluted and unschooled,
   show a clear gap in taxes; a player trims an idle station to save money and adds a truck
@@ -636,7 +636,8 @@ Goals and consequences, kept light so they don't crowd out building.
   - **Scenarios:** a set start and goal ("reach 5,000 with no gridlock", "rescue a bankrupt
     town") that you can fail. Built on M4 save files: a scenario file pairs an unchanged
     ADR 0033 save payload (the start state) with a separate goals section, so goals never
-    enter the sim's save schema. The scenario file format needs its own ADR.
+    enter the sim's save schema. The scenario file format needs its own ADR. The first is to rescue a bankrupt town: pay its
+    way by a deadline.
 
 Done when: there is a reason to plan and a way to struggle in scenarios, and sandbox still feels
 relaxed.

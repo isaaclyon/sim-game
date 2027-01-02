@@ -15,4 +15,4 @@ grid 6 6
 7000 undo
 7500 redo
 end 9000
-expect hash 027df756eb4ecd91 population 795 buildings 44 trips 368
+expect hash a0b70f828247e5a6 population 795 buildings 44 trips 368

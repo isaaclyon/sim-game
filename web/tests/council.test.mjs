@@ -20,10 +20,14 @@ const council = {
   paying: 80,
   workStalls: 900,
   drivers: 700,
+  taxes: [4200, 900, 600],
   policies: [
     { level: 1, ...open },
     { level: 0, ...open },
     { level: null, ...open },
+    { level: 1, ...open },
+    { level: 1, ...open },
+    { level: 1, ...open },
   ],
   districts: [],
 };
@@ -104,7 +108,7 @@ test('a policy whose era has not come is marked, and the rest are not', async ()
   const cards = b.t.document.getElementById('council-panel').querySelectorAll('article');
   assert.deepEqual(
     [...cards].map((c) => c.classList.contains('locked')),
-    [true, false, false],
+    [true, false, false, false, false, false],
   );
 });
 
@@ -121,4 +125,22 @@ test('the board sends a decision and counts what is left', async () => {
   assert.deepEqual({ ...last(b.t, 'enact') }, { type: 'enact', policy: 0, level: 0, until: 7 });
   b.show({ left: 0 });
   assert.equal(b.t.elements['council-count'].hidden, true);
+});
+
+test('tax cards say what comes in now, and a decision reaches the money', async () => {
+  const b = await board();
+  b.show();
+  assert.ok(b.says(Policy.HomeTaxes).includes('Homes pay $4,200 an hour.'));
+  b.press(Policy.IndustryTaxes, 'High');
+  assert.ok(b.says(Policy.IndustryTaxes).includes('Decide on high taxes on industry until day 7'));
+
+  const w = await worker(0, 6);
+  w.ready();
+  await w.init;
+  await w.send({ type: 'setSpeed', speed: 0 });
+  const { council: before } = last(w, 'council');
+  assert.equal(before.taxes.length, 3);
+  assert.equal(before.policies.length, 6);
+  await w.send({ type: 'enact', policy: Policy.HomeTaxes, level: 2, until: before.termDay });
+  assert.equal(last(w, 'council').council.policies[Policy.HomeTaxes].level, 2);
 });

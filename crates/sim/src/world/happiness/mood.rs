@@ -3,6 +3,7 @@
 
 use super::super::World;
 use super::super::fire::FIRE_THRESHOLD;
+use super::super::rates::{HOME_TAX_MOOD, Payer};
 use crate::building::BuildingId;
 use crate::citizen::CitizenId;
 use serde::{Deserialize, Serialize};
@@ -36,10 +37,13 @@ pub enum Complaint {
     Noise = 4,
     NoJob = 5,
     LongCommute = 6,
+    /// Every adult has this one while home taxes are high (ADR 0122), so nobody counts it.
+    HighTaxes = 7,
 }
 
+/// Complaints counted and saved: all but `HighTaxes`.
 pub const COMPLAINTS: usize = 7;
-const ALL: [Complaint; COMPLAINTS] = [
+const ALL: [Complaint; COMPLAINTS + 1] = [
     Complaint::NoPower,
     Complaint::NoWater,
     Complaint::NoFireCover,
@@ -47,6 +51,7 @@ const ALL: [Complaint; COMPLAINTS] = [
     Complaint::Noise,
     Complaint::NoJob,
     Complaint::LongCommute,
+    Complaint::HighTaxes,
 ];
 
 /// Complaints as one bit per `Complaint` code.
@@ -150,6 +155,14 @@ impl World {
                 points -= p;
                 if p >= MIN_COMPLAINT {
                     complaints.add(Complaint::LongCommute);
+                }
+            }
+            match self.tax_rates.level(Payer::Homes) {
+                0 => points += HOME_TAX_MOOD,
+                1 => {}
+                _ => {
+                    points -= HOME_TAX_MOOD;
+                    complaints.add(Complaint::HighTaxes);
                 }
             }
             if self.parking.citizen_struggled(c) {

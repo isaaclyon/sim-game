@@ -20,6 +20,18 @@ interface Words {
 const FEE_GOOD = 'Drivers pay each time they park on the street or in a public lot';
 const FEE_BAD = 'Changes little while homes and workplaces have free stalls';
 
+/** A tax at its three levels: what each brings, and what it costs the town. */
+const taxChoices = (on: string, low: string, high: string): Choice[] => [
+  { name: 'Low', as: `low taxes on ${on}`, good: low, bad: 'A quarter less comes in' },
+  {
+    name: 'Normal',
+    as: `normal taxes on ${on}`,
+    good: 'Nobody complains about taxes',
+    bad: 'Brings in less than high taxes would from the same town',
+  },
+  { name: 'High', as: `high taxes on ${on}`, good: 'A quarter more from each who pays', bad: high },
+];
+
 /** By `Policy` code, then by level. True to the sim, and no promises. */
 const POLICIES: Words[] = [
   {
@@ -93,6 +105,36 @@ const POLICIES: Words[] = [
     ],
     facts: (c) =>
       `Workplaces have ${fmt(c.workStalls)} stalls and ${fmt(c.drivers)} workers own a car. What stands keeps its stalls.`,
+  },
+  {
+    title: 'Home taxes',
+    icon: 'home',
+    choices: taxChoices(
+      'homes',
+      'Adults are happier, and a happy town draws people in',
+      'Adults are less happy, and fewer people want to move in',
+    ),
+    facts: (c) => `Homes pay $${fmt(c.taxes[0])} an hour.`,
+  },
+  {
+    title: 'Shop and office taxes',
+    icon: 'shop',
+    choices: taxChoices(
+      'shops and offices',
+      'More shops and offices want to open',
+      'Fewer shops and offices want to open. Those that stand stay',
+    ),
+    facts: (c) => `Shops, offices and services pay $${fmt(c.taxes[1])} an hour.`,
+  },
+  {
+    title: 'Industry taxes',
+    icon: 'work',
+    choices: taxChoices(
+      'industry',
+      'More industry wants to open',
+      'Less industry wants to open. What stands stays',
+    ),
+    facts: (c) => `Farms and industry pay $${fmt(c.taxes[2])} an hour.`,
   },
 ];
 

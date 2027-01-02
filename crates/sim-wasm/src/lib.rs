@@ -123,6 +123,7 @@ pub struct SimStats {
     /// `taxes` split into what adults pay for their homes and what filled jobs pay (ADR 0060).
     /// In cents.
     pub home_tax_cents: f64,
+    pub running: f64,
     pub fares: f64,
     pub job_tax_cents: f64,
     pub grant: f64,
@@ -412,6 +413,7 @@ impl Sim {
             job_tax_cents: s.money.job_tax_cents as f64,
             grant: s.money.grant as f64,
             upkeep: s.money.upkeep as f64,
+            running: s.money.running as f64,
             utilities: s.money.utilities as f64,
         }
     }

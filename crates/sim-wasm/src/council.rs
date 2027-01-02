@@ -15,7 +15,8 @@ impl Sim {
 
     /// `[decisions left, of, day of the next session, day a decision now would run out, riders
     /// yesterday, dollars an hour for buses, from fares, cars parked, of them where a fee applies,
-    /// stalls at workplaces, workers with a car]`, then `[level or -1, day it is free again or 0,
+    /// stalls at workplaces, workers with a car, dollars an hour in taxes from homes, from shops and
+    /// offices, and from industry]`, then `[level or -1, day it is free again or 0,
     /// unlocked]` per policy.
     pub fn council(&self) -> Vec<i32> {
         let w = &self.world;
@@ -33,6 +34,7 @@ impl Sim {
             f.work_stalls as i32,
             f.drivers as i32,
         ];
+        out.extend(f.taxes.map(|dollars| dollars as i32));
         for p in Policy::ALL {
             let info = w.policy(p);
             out.extend([

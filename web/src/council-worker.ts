@@ -7,8 +7,9 @@ import type { Council, PolicyState } from './protocol';
 function readCouncil(data: Int32Array): Omit<Council, 'districts' | 'districtsVersion'> {
   const [left, decisions, nextDay, termDay, riders, busCost, fares, parked, paying] = data;
   const [workStalls, drivers] = data.subarray(9);
+  const taxes = Array.from(data.subarray(11, 14));
   const policies: PolicyState[] = [];
-  for (let i = 11; i < data.length; i += 3) {
+  for (let i = 14; i < data.length; i += 3) {
     const [level, held, unlocked] = data.subarray(i, i + 3);
     policies.push({
       level: level < 0 ? null : level,
@@ -28,6 +29,7 @@ function readCouncil(data: Int32Array): Omit<Council, 'districts' | 'districtsVe
     paying,
     workStalls,
     drivers,
+    taxes,
     policies,
   };
 }

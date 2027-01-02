@@ -163,6 +163,9 @@ pub struct Money {
     pub grant: i64,
     /// Upkeep of roads, fire stations, schools and buses.
     pub upkeep: i64,
+    /// What running the town costs, by its population (ADR 0122). Derived, so not in the save.
+    #[serde(skip)]
+    pub running: i64,
     /// Upkeep of plants, power lines, pumps and towers, and the fuel gas plants burn now (ADR 0073).
     pub utilities: i64,
 }
@@ -282,6 +285,7 @@ impl World {
             fares: self.fares(),
             grant: GRANT,
             upkeep: self.treasury.upkeep,
+            running: self.running_cost(),
             utilities: self.treasury.utilities + (self.fuel_cents() + 50) / 100,
         }
     }
@@ -432,7 +436,7 @@ impl World {
         let fuel = self.fuel_cents();
         let t = &mut self.treasury;
         let taxes = m.home_tax_cents + m.job_tax_cents;
-        let rate = taxes + (m.grant - m.upkeep - t.utilities) * 100 - fuel;
+        let rate = taxes + (m.grant - m.upkeep - m.running - t.utilities) * 100 - fuel;
         let owed = rate * minutes + t.carry;
         t.balance += owed.div_euclid(CARRY);
         t.carry = owed.rem_euclid(CARRY);

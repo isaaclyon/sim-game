@@ -72,6 +72,7 @@ test('lighting receives sim snapshot time and never advances from animation fram
       jobTaxes: 0,
       grant: 0,
       upkeep: 0,
+      running: 0,
       utilities: 0,
     },
   });

@@ -1,0 +1,2 @@
+- **Set taxes:** The council decides on low, normal or high taxes for homes, for shops and offices, and for industry. High home taxes make adults less happy, and high business taxes keep new shops, offices and factories away.
+- **Running a town costs money:** Each resident after the first 500 costs $2.50 an hour. Saved towns will earn much less than before, so check your hourly figure.

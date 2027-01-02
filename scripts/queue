@@ -6,6 +6,8 @@ case $mode in
     status|check|run|test) shift ;;
     *) mode=rustc ;;
 esac
+# In a worktree inside the repo, Cargo joins our runner setting to the main checkout's.
+while [ "$mode $1 $2" = 'test scripts/queue test' ]; do shift 2; done
 helper=${0%/*}/queue-pool
 if [ "$mode" = status ]; then exec python3 "$helper" status; fi
 if [ "$#" = 0 ]; then echo 'usage: scripts/queue status | run COMMAND… | check COMMAND…' >&2; exit 2; fi

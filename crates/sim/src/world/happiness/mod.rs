@@ -52,6 +52,9 @@ pub struct Happiness {
 pub struct HappinessStats {
     pub average: u8,
     pub complaints: [u32; COMPLAINTS],
+    /// Adults with `Complaint::HighTaxes`. Derived, so not in the save.
+    #[serde(skip)]
+    pub high_taxes: u32,
 }
 
 impl Default for HappinessStats {
@@ -59,6 +62,7 @@ impl Default for HappinessStats {
         Self {
             average: NEUTRAL_MOOD,
             complaints: [0; COMPLAINTS],
+            high_taxes: 0,
         }
     }
 }
@@ -107,6 +111,7 @@ impl World {
         HappinessStats {
             average: self.happiness.average,
             complaints: self.happiness.complaints,
+            high_taxes: self.minding_taxes(),
         }
     }
 

@@ -5,7 +5,14 @@ import type { DistrictCommand, DistrictMessage, DistrictState } from './protocol
 export * from './protocol-districts.ts';
 
 /** By the sim's `Policy` codes. */
-export const Policy = { BusFares: 0, ParkingFees: 1, RequiredParking: 2 } as const;
+export const Policy = {
+  BusFares: 0,
+  ParkingFees: 1,
+  RequiredParking: 2,
+  HomeTaxes: 3,
+  TradeTaxes: 4,
+  IndustryTaxes: 5,
+} as const;
 export type Policy = (typeof Policy)[keyof typeof Policy];
 
 export interface PolicyState {
@@ -34,6 +41,8 @@ export interface Council {
   workStalls: number;
   /** People with both a job and a car. */
   drivers: number;
+  /** Taxes from homes, from shops and offices, and from industry. */
+  taxes: number[];
   /** By `Policy` code. */
   policies: PolicyState[];
   districts: DistrictState[];

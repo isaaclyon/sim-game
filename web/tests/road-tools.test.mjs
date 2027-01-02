@@ -74,6 +74,7 @@ test('normal startup has no synthetic traffic and the top bar shows authoritativ
     jobTaxes: 0,
     grant: 0,
     upkeep: 0,
+    running: 0,
     utilities: 0,
     agents: 9,
     parked: 0,

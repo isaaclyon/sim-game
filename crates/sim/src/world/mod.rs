@@ -47,6 +47,7 @@ mod pose;
 mod power;
 mod quarter;
 mod rail;
+mod rates;
 mod refits;
 mod requests;
 mod residents;
@@ -259,6 +260,9 @@ pub struct World {
     pub parking: Parking,
     #[serde(skip)]
     council: council::Council,
+    /// What the council asks in taxes (ADR 0122). Saved after the rest.
+    #[serde(skip)]
+    tax_rates: rates::TaxRates,
     #[serde(skip)]
     districts: districts::Districts,
     /// What residents ask for (ADR 0116). Saved after the rest.
@@ -335,6 +339,7 @@ impl World {
             parks: Parks::default(),
             parking: Parking::default(),
             council: Default::default(),
+            tax_rates: Default::default(),
             requests: Default::default(),
             growth: Default::default(),
             districts: Default::default(),

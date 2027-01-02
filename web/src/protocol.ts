@@ -311,6 +311,8 @@ export interface Stats extends Calendar {
   grant: number;
   /** Roads, fire stations, schools, public spaces and buses, dollars per clock hour. */
   upkeep: number;
+  /** What running the town costs, by its population, dollars per clock hour (ADR 0122). */
+  running: number;
   /** Upkeep of plants, pumps and towers, dollars per clock hour (ADR 0052). */
   utilities: number;
   fire: FireStats;

@@ -90,10 +90,13 @@ const PARKS: [(ParkKind, &str); 5] = [
     (ParkKind::Playground, "playground"),
     (ParkKind::Beach, "beach"),
 ];
-const POLICIES: [(Policy, &str); 3] = [
+const POLICIES: [(Policy, &str); 6] = [
     (Policy::BusFares, "fares"),
     (Policy::ParkingFees, "parking-fees"),
     (Policy::RequiredParking, "required-parking"),
+    (Policy::HomeTaxes, "home-taxes"),
+    (Policy::TradeTaxes, "trade-taxes"),
+    (Policy::IndustryTaxes, "industry-taxes"),
 ];
 const DISTRICT_POLICIES: [(DistrictPolicy, &str); 1] =
     [(DistrictPolicy::CalmStreets, "calm-streets")];

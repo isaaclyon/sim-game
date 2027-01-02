@@ -126,6 +126,7 @@ export function readStats(s: Sim): Stats {
     fares: st.fares,
     grant: st.grant,
     upkeep: st.upkeep,
+    running: st.running,
     utilities: st.utilities,
     fire: readFireStats(s),
     happiness: readHappiness(s),

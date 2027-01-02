@@ -1,0 +1,13 @@
+sim-game command log 1
+seed 14
+grid 8 4
+0 fill 40 40 residential-low
+0 fill 40 140 residential-high
+0 fill 640 40 commercial-low
+0 fill 640 140 industrial-low
+600 enact home-taxes 2
+600 enact trade-taxes 0
+96000 enact industry-taxes 2
+192000 enact home-taxes 1
+end 193000
+expect hash 9a3a2193b12b512a population 49 buildings 24 trips 300

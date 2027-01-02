@@ -1,9 +1,10 @@
 //! The city council (ADR 0098): every few days the mayor makes a decision or two on city policy, and
 //! each one stands for a while. What a policy sets lives with what it governs (`Transit::fare`,
-//! `ParkingPolicy`); only who may decide what, and when, is kept here.
+//! `ParkingPolicy`, `TaxRates`); only who may decide what, and when, is kept here.
 
 use serde::{Deserialize, Serialize};
 
+use super::rates::Payer;
 use super::{Fare, ParkingPolicy, World};
 use crate::clock::clock_at;
 use crate::era::Era;
@@ -23,13 +24,20 @@ pub enum Policy {
     ParkingFees = 1,
     /// Which new buildings have to come with stalls: all, homes only or none.
     RequiredParking = 2,
+    /// Taxes on homes, on shops and offices, and on industry: low, normal or high (ADR 0122).
+    HomeTaxes = 3,
+    TradeTaxes = 4,
+    IndustryTaxes = 5,
 }
 
 impl Policy {
-    pub const ALL: [Policy; 3] = [
+    pub const ALL: [Policy; 6] = [
         Policy::BusFares,
         Policy::ParkingFees,
         Policy::RequiredParking,
+        Policy::HomeTaxes,
+        Policy::TradeTaxes,
+        Policy::IndustryTaxes,
     ];
     /// Every policy so far has three levels, 0 to 2.
     pub const LEVELS: u8 = 3;
@@ -42,7 +50,17 @@ impl Policy {
     fn era(self) -> Era {
         match self {
             Policy::BusFares => Era::Town,
-            Policy::ParkingFees | Policy::RequiredParking => Era::Village,
+            _ => Era::Village,
+        }
+    }
+
+    /// Whose taxes it sets, if any.
+    fn payer(self) -> Option<Payer> {
+        match self {
+            Policy::HomeTaxes => Some(Payer::Homes),
+            Policy::TradeTaxes => Some(Payer::Trade),
+            Policy::IndustryTaxes => Some(Payer::Industry),
+            _ => None,
         }
     }
 }
@@ -105,6 +123,8 @@ pub struct CouncilFacts {
     /// Stalls that workplaces have of their own, and people with both a job and a car.
     pub work_stalls: u32,
     pub drivers: u32,
+    /// Dollars per clock hour in taxes from homes, from shops and offices, and from industry.
+    pub taxes: [i64; 3],
 }
 
 impl World {
@@ -168,6 +188,9 @@ impl World {
     }
 
     fn level(&self, p: Policy) -> Option<u8> {
+        if let Some(payer) = p.payer() {
+            return Some(self.tax_rates.level(payer));
+        }
         let now = &self.parking.policy;
         match p {
             Policy::BusFares => Some(self.fare() as u8),
@@ -176,6 +199,7 @@ impl World {
             Policy::RequiredParking => {
                 (0..Policy::LEVELS).find(|&l| [now.res, now.com, now.off, now.ind] == required(l))
             }
+            _ => None,
         }
     }
 
@@ -190,6 +214,9 @@ impl World {
             || self.decisions_left() == 0
         {
             return false;
+        }
+        if let Some(payer) = p.payer() {
+            self.tax_rates.set(payer, level);
         }
         let now = self.parking.policy;
         match p {
@@ -214,6 +241,7 @@ impl World {
                     ..now
                 });
             }
+            _ => {}
         }
         let free_from = self.use_decision();
         let c = &mut self.council;
@@ -243,6 +271,7 @@ impl World {
         CouncilFacts {
             riders: self.riders_yesterday(),
             bus_cost: self.bus_upkeep(),
+            taxes: self.taxes_by_payer().map(|cents| (cents + 50) / 100),
             fares: self.fares(),
             parked: paying + s.off_street_used,
             paying,
@@ -345,7 +374,7 @@ mod tests {
         assert!(bad(|c| c.free_from[1] = u32::MAX), "held for ever");
         assert!(bad(|c| c.session = 1), "a session to come");
         assert!(bad(|c| c.used = 2), "more than a village decides");
-        assert!(bad(|c| c.free_from = vec![0; 4]), "a policy nobody knows");
+        assert!(bad(|c| c.free_from = vec![0; Policy::ALL.len() + 1]), "a policy nobody knows");
     }
 
     #[test]

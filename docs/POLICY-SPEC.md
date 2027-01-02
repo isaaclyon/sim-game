@@ -73,9 +73,12 @@ also build there if asked. The player decides everything; councilors do not vote
 | Green building code | City or district | Less power used | Fewer new homes |
 | Office tax breaks | City or district | More offices | Lost taxes, fewer jobs that need little schooling |
 
+Taxes on homes, on shops and offices, and on industry are in, as three levels each
+([ADR 0122](adrs/0122-the-council-sets-taxes-and-a-town-costs-money-to-run.md)).
+
 Parking requirements and fees are policies too, as three levels each. The sliders they had are gone.
 
-Later: emission limits, power rates, tax rates by use, driving charges for the center. Freight traffic is not simulated,
+Later: emission limits, power rates, driving charges for the center. Freight traffic is not simulated,
 so policies on it wait for that.
 
 ## Milestones
