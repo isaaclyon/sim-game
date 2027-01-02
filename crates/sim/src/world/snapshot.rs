@@ -443,8 +443,7 @@ impl World {
         self.schools.hash_into(&mut mix);
         self.parks.hash_into(&mut mix);
         self.parking.hash_into(&mut mix);
-        self.council.hash_into(&mut mix);
-        self.tax_rates.hash_into(&mut mix);
+        self.hash_policy(&mut mix);
         self.requests.hash_into(&mut mix);
         self.railway.hash_into(&mut mix);
         self.growth.hash_into(&mut mix);

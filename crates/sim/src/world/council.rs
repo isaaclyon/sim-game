@@ -128,6 +128,12 @@ pub struct CouncilFacts {
 }
 
 impl World {
+    /// The council's terms and the taxes it set.
+    pub(super) fn hash_policy(&self, mix: &mut impl FnMut(u64)) {
+        self.council.hash_into(mix);
+        self.tax_rates.hash_into(mix);
+    }
+
     /// The session that is open, from 0.
     pub(super) fn session(&self) -> u32 {
         (clock_at(self.totals.tick, self.cfg.dt).day - 1) / SESSION_DAYS
