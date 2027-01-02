@@ -1,0 +1,5 @@
+- **Road signs:** The whole interface is redrawn as road signs, and `/` finds anything by name.
+- **What to do next:** A welcome sign walks you through the first street, homes, work and power. Later, arrow signs say what the town lacks and point the way.
+- **Families and town names:** Houses are named after the family that lives there. Pick a person from the card to see their trip, job and mood. Every town has a name you can change.
+- **Views:** Twelve map views, each with a key that explains its colors.
+- **Sound and music:** Streets, shops, weather and the riverbank sound as they look, and music follows the hour and the size of your town. Set each volume in the menu.

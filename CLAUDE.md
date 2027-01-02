@@ -475,6 +475,8 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 - Whoever started a helper session closes it once its work is merged.
 
 ## GitHub and merging
+- A change a player would notice adds a file to `changes/` with it (`changes/README.md`), starting `Breaking:` if it raises the oldest
+  save that opens. Never edit `CHANGELOG.md` or the version by hand: the release each Friday does (`docs/RELEASING.md`).
 - GitHub only stores pushes. Do not open pull requests or add GitHub Actions; merge
   branches into `main` locally, then push `main`.
 - All testing happens locally: `scripts/check.sh` must pass once on exactly what is pushed. Merge `main` into

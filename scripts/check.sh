@@ -20,6 +20,7 @@ gitleaks git --redact --no-banner --log-level warn .
 echo "==> files: line limit"
 node --test ${SIM_QUEUE_THREADS:+--test-concurrency=$SIM_QUEUE_THREADS} scripts/*.test.mjs
 node scripts/line-limit.mjs
+echo "==> changes: entries"; node scripts/release.mjs --check
 echo "==> rust: fmt";      cargo fmt --all --check
 echo "==> rust: clippy";   cargo clippy --workspace --all-targets --locked -- -D warnings
 echo "==> rust: clippy (wasm32)"

@@ -1,35 +1,9 @@
 # Changelog
 
-Notable changes to the game. See the [release policy](docs/RELEASING.md).
+What changed in each release. Changes waiting for the next one are in [`changes/`](changes/README.md);
+the [release policy](docs/RELEASING.md) says how they get here.
 
-## Unreleased
-
-### Added
-
-- **Land with a past:** New maps start with faint farm lanes, fields and the posts of an old river crossing. Roads along them cost up to half as much, homes fill in there first, and a grid bends to meet them. Hold Shift for a straight one. Towns you already have stay as they are.
-- **Town music** changes with the hour and the size and bustle of your town. Set Music separately under Volume and weather.
-
-- **Spatial audio** follows passing vehicles and footsteps. Volume and weather in the menu lets you choose the sounds of wind, rain or thunder.
-- **Town sounds** follow the camera from the riverbank to the shops. Adjust interactions, ambience and vehicles separately under Volume in the menu.
-
-- **Always daytime:** A setting in the menu keeps it light outside while the clock runs on.
-- **Six kinds of map:** Start a town on a river, a wide river, a delta, the point where two rivers meet, a river bend with islands, or flat land. Each card shows the map you will get, and Another map draws a new one.
-- **Road signs:** The whole interface is redrawn as road signs. Boards group what you can build and fold to a strip while you build, roads show their lanes, and `/` finds anything by name.
-- **What to do next:** A new town's welcome sign walks through the first street, homes, work, and power. Later, arrow signs say what the town lacks and point the way there.
-- **Families:** Houses are named after the family that lives there. Pick a person from the card to see their trip, job, and mood, and jump back to their home.
-- **Town names:** Every town has a name you can change. It is saved and shared with the town.
-
-### Changed
-
-- **Council board:** What is left to decide stands at the top, each card reads from today's figures to choices to effects, and the board always fits the screen.
-- **Trees:** Only tree-lined streets and planted beds have rows of trees now. Ordinary streets have a stray one here and there, and gardens grow their own.
-- **Opening a town:** Towns by the sea open about five times as fast, and a sign covers the page until the town is drawn.
-- **Views:** Twelve views replace the two lists. One shows at a time, each with a key that explains its colours.
-
-- **Taxes follow quality:** Adults pay for where they live by its land value, and jobs pay by how educated their workers are. Children no longer pay. The money panel splits home and job taxes, buildings show what they pay and why, and a new Taxes view colours the city.
-- **Land value:** Close shops, fire cover, and schools now raise it. Clean land with nothing nearby sits halfway.
-- **Problem badges:** Buildings without power or water show a red badge with a bolt or a drop, grouped with a count when zoomed out. The power and water views tint lots by network instead of floating squares over buildings.
-- Fire stations and schools cost three times as much to run.
+<!-- releases -->
 
 ## [0.0.1] - 2026-12-06
 

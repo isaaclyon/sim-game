@@ -1,0 +1,1 @@
+- Breaking: Towns saved by 0.0.1 do not open in this version. Start a new one.

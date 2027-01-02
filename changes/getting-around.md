@@ -1,0 +1,4 @@
+- **The highway:** People, workers and goods arrive by a road from outside, so your first street starts there.
+- **Trains:** A railway crosses the map with a station of its own. Once you are a town, add stations and pay for trains.
+- **Buses and bikes:** Draw bus lines stop by stop. People walk, cycle, drive or ride, whichever is quickest.
+- **Parking:** Cars stand at the kerb, in driveways, and in the lots and garages you build.

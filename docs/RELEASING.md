@@ -1,54 +1,45 @@
 # Release policy
 
-GitHub Releases mark snapshots of the browser game you can build from source. Before
-1.0, publish them as **prereleases**: they are previews, not hosted builds or promises
-of save compatibility. The first preview is `v0.0.1`. Version 1.0 is reserved for the
-Steam release, as described in the [roadmap](ROADMAP.md).
+Greenfield releases itself **every Friday at 9:00** (Denver time) if changes are waiting and every check
+passes. A GitHub Release marks a snapshot you can build from source. Before 1.0 they are **prereleases**:
+previews, not hosted builds. Version 1.0 is the Steam release ([roadmap](ROADMAP.md)).
 
-## Choosing a version
+## The changelog
 
-- Use `MAJOR.MINOR.PATCH` and prefix Git tags with `v`. Before 1.0, increment the
-  minor version for substantial gameplay additions or incompatible changes. Increment
-  the patch version for fixes and small, compatible improvements. Skip a release for
-  internal-only changes unless they matter to people building or running the game.
-- Match the version in the root `Cargo.toml` and both workspace entries in
-  `Cargo.lock`. The Rust crates and web package are private; do not publish them to
-  package registries.
-- The save format and command log format have their own version numbers. Do not bump
-  them for a release alone. If old saves or shared cities won't open, say so in the
-  changelog and the release notes. State which save format the release reads.
+A change a player would notice adds a file to [`changes/`](../changes/README.md) with the change itself.
+[CHANGELOG.md](../CHANGELOG.md) holds released versions only, and only a release adds to it.
 
-## Cutting a release
+## Versions
 
-1. Open a release pull request. Set the version and refresh `Cargo.lock` with Cargo.
-   Move the relevant [Unreleased notes](../CHANGELOG.md#unreleased) into a dated
-   `## [X.Y.Z] - YYYY-MM-DD` section (UTC), leaving an empty Unreleased heading at the
-   top. Summarize player-facing changes rather than listing commits.
-2. Install the [build prerequisites](../README.md#get-started) and Gitleaks, then run
-   `(cd web && npm ci)` from the repository root. Merge only after
-   `scripts/check.sh`, which includes the production build, passes on the branch. Run it
-   again on the exact `main` commit you will release.
-3. Create an annotated tag on that checked commit. Publish a GitHub prerelease with the
-   dated changelog entry as its notes. Include only GitHub's source archives; publishing
-   a playable build or deploying the game is a separate step.
+The version is in the root `Cargo.toml`, and only a release changes it. The entries decide the next one:
 
-   From the repository root, set `version` to the chosen release number without the
-   `v`, and `sha` to the verified commit on `main`. Save the notes as Markdown
-   and set `notes_file` to their path. Then run:
+| | An entry starts with `Breaking:` | No entry does |
+| --- | --- | --- |
+| Before 1.0.0 | 0.3.2 to 0.4.0 | 0.3.2 to 0.3.3 |
+| From 1.0.0 | 1.4.2 to 2.0.0 | 1.4.2 to 1.5.0 |
 
-   ```sh
-   (
-     set -eu
-     tag="v$version"
-     git tag -a "$tag" "$sha" -m "Release $tag"
-     git push origin "refs/tags/$tag"
-     remote_tag=$(git ls-remote --exit-code origin "refs/tags/$tag^{}")
-     test "$(printf '%s\n' "$remote_tag" | cut -f1)" = "$sha"
-     gh release create "$tag" --verify-tag --prerelease --latest=false \
-       --title "$tag" --notes-file "$notes_file"
-   )
-   ```
+Breaking means that towns saved by the last release no longer open. Save files and command logs have
+format numbers of their own; a release never changes those.
 
-4. Verify that the public release points to the checked commit and that the notes
-   include any save compatibility warning. Do not move or reuse a published tag.
-   Fix a bad release with a new version.
+## How a release happens
+
+A Workbench automation, "Weekly Greenfield release", runs `scripts/release.mjs` in a fresh worktree on the
+Mac mini, which has to be on. You can run it yourself at any time, from a clean checkout of the newest
+`main`:
+
+```sh
+node scripts/release.mjs --dry-run   # the next version and its notes; changes nothing
+node scripts/release.mjs             # release it
+```
+
+It needs the [build tools](../README.md#get-started), Gitleaks and a signed-in `gh`. It:
+
+1. Stops if `changes/` is empty.
+2. Picks the version, and moves the entries to `CHANGELOG.md`.
+3. Runs `scripts/check.sh` on exactly what it will push.
+4. Commits "Release v<version>", and pushes the commit and its tag together.
+5. Publishes the GitHub prerelease with the entries as its notes.
+
+If a check fails, or `main` moves meanwhile, it releases nothing and puts the files back: fix the cause and
+run it again, or leave it to the next Friday. If only the last step fails, the next run publishes that
+release. Never move or reuse a published tag; fix a bad release with a new one.
