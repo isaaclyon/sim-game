@@ -380,7 +380,10 @@ mod tests {
         assert!(bad(|c| c.free_from[1] = u32::MAX), "held for ever");
         assert!(bad(|c| c.session = 1), "a session to come");
         assert!(bad(|c| c.used = 2), "more than a village decides");
-        assert!(bad(|c| c.free_from = vec![0; Policy::ALL.len() + 1]), "a policy nobody knows");
+        assert!(
+            bad(|c| c.free_from = vec![0; Policy::ALL.len() + 1]),
+            "a policy nobody knows"
+        );
     }
 
     #[test]
