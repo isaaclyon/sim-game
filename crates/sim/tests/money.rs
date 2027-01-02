@@ -44,6 +44,7 @@ fn a_fresh_city_is_an_empty_map_with_starting_funds() {
             job_tax_cents: 0,
             grant: GRANT,
             upkeep: 0,
+            running: 0,
             utilities: 0,
         }
     );
