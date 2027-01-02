@@ -3,6 +3,7 @@
 // again. Display and sound only.
 import type { Calendar, Climate } from '../protocol.ts';
 import { TEMPERATE } from '../protocol-land.ts';
+import { biomeOf } from '../scenery/biome.ts';
 import { hash2 } from '../scenery/noise.ts';
 
 /** Hours in a year, `4 * SEASON_DAYS` days in the sim's `clock.rs`. */
@@ -117,7 +118,8 @@ export function conditions(
       ? left(hours, 10, (h) => (freezes(h) ? 0 : falls(intensityAt(h)) * 2) - DRIES)
       : rain;
   const wind = clamp((intensity - 0.16) * 3);
-  const foggy = hash2(day, 77) < FOGGY[Math.floor(year) % 4];
+  // Desert air is too dry for it.
+  const foggy = hash2(day, 77) < FOGGY[Math.floor(year) % 4] && !biomeOf(climate).desert;
   const morning = ease(2.5, 5.5, hour) * (1 - ease(8, 10.5, hour));
   const mist =
     mode === 'fog' ? 1 : mode !== 'auto' || !foggy ? 0 : morning * (1 - falling) * (1 - 0.4 * wind);

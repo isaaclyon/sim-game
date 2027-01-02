@@ -1,0 +1,1 @@
+- **Clear desert mornings:** Fog no longer gathers over rivers on desert maps.

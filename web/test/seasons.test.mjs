@@ -46,6 +46,13 @@ test('weather and snow never jump', () => {
       assert.ok(Math.abs(list[i][key] - list[i - 1][key]) <= 0.51, `${key} at hour ${i / 4}`);
 });
 
+test('no fog comes up in a desert unless the player holds it', () => {
+  const desert = { warmth: 80, lushness: 10, forest: 30 };
+  assert.ok(most(year(0, 192), 'mist') > 0.5);
+  assert.equal(most(year(0, 768, desert), 'mist'), 0);
+  assert.equal(conditions(at(12), desert, 'fog').mist, 1);
+});
+
 test('it stays dry by day when the sim fills the beaches', () => {
   for (let day = 0; day < 40; day++)
     for (let h = 8; h < 20; h++) assert.equal(conditions(at(day * 24 + h, true)).rain, 0);

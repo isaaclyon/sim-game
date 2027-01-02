@@ -35,4 +35,5 @@ A clock day takes 80 minutes at 1x and 8 at 10x, so a year of real length would 
   and sent. The page's version could then only draw it. That takes a new ADR.
 - Changing `SEASON_DAYS` moves every town to another time of year, and needs `YEAR_HOURS` on the page changed too.
 - A new lit material gets snow without asking. What should not, such as water, people or smoke, says so.
-- Dry, desert maps keep their greens and crops all year; hot ones keep their leaves and see no snow.
+- Dry, desert maps keep their greens and crops all year and get no fog unless the player holds it;
+  hot ones keep their leaves and see no snow.
