@@ -164,5 +164,4 @@ Read more: [roadmap](docs/ROADMAP.md) · [game notes](docs/GAME-NOTES.md) ·
 
 ## License
 
-No license has been chosen yet, so the code is public to read but not licensed for reuse. The game's font
-is under the [SIL Open Font License](web/src/ui/fonts/OFL.txt).
+[MIT](LICENSE). The game's font is under the [SIL Open Font License](web/src/ui/fonts/OFL.txt).
