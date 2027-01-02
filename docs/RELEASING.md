@@ -24,7 +24,7 @@ Steam release, as described in the [roadmap](ROADMAP.md).
    Move the relevant [Unreleased notes](../CHANGELOG.md#unreleased) into a dated
    `## [X.Y.Z] - YYYY-MM-DD` section (UTC), leaving an empty Unreleased heading at the
    top. Summarize player-facing changes rather than listing commits.
-2. Install the [build prerequisites](../README.md#run) and Gitleaks, then run
+2. Install the [build prerequisites](../README.md#get-started) and Gitleaks, then run
    `(cd web && npm ci)` from the repository root. Merge only after
    `scripts/check.sh`, which includes the production build, passes on the branch. Run it
    again on the exact `main` commit you will release.
