@@ -28,7 +28,7 @@ const AGAIN: u32 = 2;
 /// What "nearby" is, metres.
 const NEARBY_M: f32 = 400.0;
 /// Children without a seat before anyone asks for a school.
-const MIN_CHILDREN: u32 = 15;
+pub(super) const MIN_CHILDREN: u32 = 15;
 /// Clock hours: between looks at the town, from one wish to the next, after an answer to a wish, until
 /// a shortage turned down is brought up again, and until people say what came of it and stop saying so.
 const LOOK_H: u64 = 1;

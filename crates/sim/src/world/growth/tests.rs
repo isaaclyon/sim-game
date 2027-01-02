@@ -4,9 +4,9 @@ use crate::road::RoadClass;
 use crate::world::Era;
 use crate::{Command, Config, World};
 
-const M: f32 = 1500.0;
+pub(super) const M: f32 = 1500.0;
 
-fn town(era: Era) -> World {
+pub(super) fn town(era: Era) -> World {
     let mut w = World::on_map(MapKind::Flat, Config::default(), 30, 30).with_era(era);
     w.treasury.balance = 100_000_000;
     assert!(w.apply(Command::BuildRoad {
@@ -19,7 +19,7 @@ fn town(era: Era) -> World {
     w
 }
 
-fn outline() -> Vec<Point> {
+pub(super) fn outline() -> Vec<Point> {
     vec![
         (M - 240.0, M - 195.0),
         (M + 200.0, M - 195.0),
@@ -33,7 +33,7 @@ fn kinds() -> impl Iterator<Item = QuarterKind> {
     (QuarterKind::ALL.into_iter()).filter(|&k| k != QuarterKind::Waterfront)
 }
 
-fn grow(w: &mut World, kind: QuarterKind, seed: u32) -> bool {
+pub(super) fn grow(w: &mut World, kind: QuarterKind, seed: u32) -> bool {
     w.apply(Command::GrowArea {
         kind,
         outline: outline(),
@@ -93,11 +93,11 @@ fn an_area_built_bit_by_bit_is_the_quarter_laid_out_at_once() {
     }
 }
 
-fn view(w: &World) -> AreaView {
+pub(super) fn view(w: &World) -> AreaView {
     w.growth_areas().pop().expect("an area")
 }
 
-fn answer(w: &mut World, answer: Answer) -> bool {
+pub(super) fn answer(w: &mut World, answer: Answer) -> bool {
     let AreaView { id, phase, .. } = view(w);
     w.apply(Command::AnswerArea {
         area: id,

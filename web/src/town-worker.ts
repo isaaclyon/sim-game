@@ -65,7 +65,7 @@ export class TownSender {
     const growth = readGrowth(s);
     if (growth.key !== this.growth) {
       this.growth = growth.key;
-      this.post({ type: 'growth', areas: growth.areas });
+      this.post({ type: 'growth', areas: growth.areas, reserve: growth.reserve });
     }
     const data = s.advice();
     const key = data.join();

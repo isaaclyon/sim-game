@@ -338,6 +338,12 @@ fn overlaps(shape: Shape, other: Shape) -> bool {
         .segments()
         .any(|(_, p, _, q)| other.segments().any(|(_, r0, _, r1)| overlap(p, q, r0, r1)))
 }
+/// Whether two roads cross away from the ends of both, or run along each other.
+pub(crate) fn meets_midway(a: Shape, b: Shape) -> bool {
+    let end = |s: Shape, p| dist(s.a, p) < EXACT_EPS || dist(s.b, p) < EXACT_EPS;
+    let midway = |(t, u)| !end(a, a.point(t)) && !end(b, b.point(u));
+    overlaps(a, b) || intersections(a, b).into_iter().any(midway)
+}
 fn overlap(p: Point, q: Point, r0: Point, r1: Point) -> bool {
     let len = dist(p, q).max(1e-3);
     let d = ((q.0 - p.0) / len, (q.1 - p.1) / len);

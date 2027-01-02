@@ -35,7 +35,7 @@ const WAITS: Record<GrowthWait, string> = {
 
 const STRAINS: [number, string][] = [
   [Strain.Power, 'The town has no power to spare for it.'],
-  [Strain.Water, 'Water is already short.'],
+  [Strain.Water, 'The town has no water to spare for it.'],
   [Strain.Seats, 'There are not enough primary school seats for its children.'],
   [Strain.Fire, 'No fire station reaches it.'],
 ];
@@ -47,11 +47,18 @@ export const areaName = ({ kind }: Pick<GrowthArea, 'kind'>): string =>
 export const growthTitle = (a: GrowthArea) =>
   a.proposal ? TITLES[a.proposal.reason] : areaName(a);
 
-/** `Neighborhood: 3 of 16 blocks built`, without the name where the title has it. */
-export const areaText = (a: GrowthArea) =>
-  `${a.proposal ? `${areaName(a)}: ` : ''}${fmt(a.done)} of ${fmt(a.blocks)} blocks built`;
+/** `Neighborhood: 13 blocks to go`, without the name where the title has it. A plan made again leaves out
+ * what is built, so those to come are all that can be counted. */
+export function areaText(a: GrowthArea): string {
+  const left = a.blocks - a.done;
+  const text = left ? `${fmt(left)} ${left === 1 ? 'block' : 'blocks'} to go` : 'Nearly done';
+  return a.proposal ? `${areaName(a)}: ${text}` : text;
+}
 
-export const waitText = (a: GrowthArea) => WAITS[a.wait];
+export const waitText = (a: GrowthArea) =>
+  a.steady && a.wait === GrowthWait.Pause
+    ? 'Developers will start another block soon'
+    : WAITS[a.wait];
 
 /** Why developers ask. */
 export function reasonText({ reason, wanted }: GrowthProposal): string {
@@ -79,3 +86,44 @@ export const costText = ({ cost, affordable }: GrowthProposal) =>
 
 export const strainTexts = ({ strain }: GrowthProposal) =>
   STRAINS.filter(([bit]) => strain & bit).map(([, text]) => text);
+
+/** What is against it; for a steady area, why it asks. */
+export function againstTexts(a: GrowthArea, reserve: number): string[] {
+  if (!a.proposal) return [];
+  const keep = a.steady && a.proposal.affordable && !a.proposal.leavesReserve;
+  return [
+    ...(keep ? [`It would leave the town less than ${dollars(reserve)}.`] : []),
+    ...strainTexts(a.proposal),
+  ];
+}
+
+const STOPS: [number, string][] = [
+  [Strain.Power, 'not enough power'],
+  [Strain.Water, 'not enough water'],
+  [Strain.Seats, 'not enough school seats'],
+  [Strain.Fire, 'no fire station near'],
+];
+
+/** The sign of an area that asks: for a steady one, what stops it. */
+export function askText(a: GrowthArea, p: GrowthProposal): string {
+  const short = STOPS.find(([bit]) => p.strain & bit)?.[1];
+  const stop = p.leavesReserve ? short : 'it would use money you keep';
+  return `${areaName(a)}: ${(a.steady && stop) || reasonText(p)}`;
+}
+
+/** `Today: 4 blocks for $5,200`, or yesterday's while today has none. */
+export function builtText({ steady }: GrowthArea): string {
+  if (!steady) return '';
+  const [day, { blocks, cost }] = steady.today.blocks
+    ? ['Today', steady.today]
+    : ['Yesterday', steady.yesterday];
+  if (!blocks) return 'Nothing built by itself lately';
+  return `${day}: ${fmt(blocks)} ${blocks === 1 ? 'block' : 'blocks'} for ${dollars(cost)}`;
+}
+
+/** What steady areas may be told to leave the town. */
+const RESERVES = [0, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000];
+
+/** The next reserve down or up; the same at either end. */
+export const nextReserve = (now: number, way: -1 | 1): number =>
+  (way < 0 ? RESERVES.filter((r) => r < now).at(-1) : RESERVES.find((r) => r > now)) ?? now;

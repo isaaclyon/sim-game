@@ -230,6 +230,7 @@ fn towns_saved_by_the_builds_that_began_versions_38_to_48_still_open() {
         include_bytes!("v48.city"),
         include_bytes!("v49.city"),
         include_bytes!("v50.city"),
+        include_bytes!("v51.city"),
     ] {
         still_opens(World::load(bytes).unwrap());
     }
@@ -254,7 +255,7 @@ fn still_opens(mut w: World) {
 #[ignore = "writes a file"]
 fn save_the_town_of_a_new_version() {
     let w = sim::replay::CommandLog::parse(include_str!("town.cmdlog")).unwrap();
-    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/save/v50.city");
+    let file = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/save/v51.city");
     std::fs::write(file, w.replay().save().unwrap()).unwrap();
 }
 

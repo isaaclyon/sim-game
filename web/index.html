@@ -361,6 +361,18 @@
         <button type="button" id="growth-yes" class="primary">Go ahead</button>
         <button type="button" id="growth-later">Not now</button>
       </div>
+      <div class="growth-mode">
+        <button type="button" id="growth-ask" aria-pressed="true" data-tip="Ask me&#10;Developers ask before every block.">Ask me</button>
+        <button type="button" id="growth-steady" aria-pressed="false" data-tip="Steady&#10;Developers build by themselves while power, water, schools and money allow. Otherwise they ask.">Steady</button>
+      </div>
+      <div id="growth-own" hidden>
+        <p id="growth-built"></p>
+        <div class="budget">
+          <div aria-live="polite"><strong id="reserve-words"></strong><small>For all steady areas</small></div>
+          <button type="button" id="reserve-less" aria-label="Keep less" data-tip="Keep less"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /></svg></button>
+          <button type="button" id="reserve-more" aria-label="Keep more" data-tip="Keep more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14" /></svg></button>
+        </div>
+      </div>
       <button type="button" id="growth-drop" class="text-link">Stop growing this area</button>
     </section>
 

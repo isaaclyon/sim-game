@@ -4,6 +4,7 @@
 
 mod apply;
 mod capture;
+mod forget;
 mod pieces;
 mod roads;
 mod view;

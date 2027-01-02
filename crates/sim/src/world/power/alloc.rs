@@ -287,6 +287,21 @@ impl World {
             })
     }
 
+    /// What more buildings along `road` could use, as `power_spare` counts it.
+    pub(in crate::world) fn spare_power(&self, road: u32) -> u32 {
+        let c = &self.power_cache;
+        let starter = if c.starter_open { c.starter_left } else { 0 };
+        let node = self.roads.lane_from[road as usize * 2] as usize;
+        let g = c.grids.node.get(node).map_or(usize::MAX, |&g| g as usize);
+        let open = c.open.get(g) == Some(&true);
+        starter
+            + if open {
+                c.now[g].saturating_sub(self.grid_use(g))
+            } else {
+                0
+            }
+    }
+
     /// Records a building just built with `source` from `power_for`, keeping the allocation
     /// exactly what a full recompute would give.
     pub(in crate::world) fn powered_new_building(

@@ -119,6 +119,14 @@ fn door(at: Footprint) -> Point {
 }
 
 impl World {
+    /// Children of an age for schools of `kind` who have no seat.
+    pub(in crate::world) fn without_seat(&self, kind: SchoolKind) -> usize {
+        (0..self.citizens.active.len() as CitizenId)
+            .filter(|&c| self.citizens.active[c as usize] && self.citizens.child[c as usize])
+            .filter(|&c| self.schools.school_of(c).is_none() && self.school_stage(c) == kind)
+            .count()
+    }
+
     /// Everyone who lives without `ask`: people with no public space within their own walk, or children
     /// of that age without a seat.
     pub(super) fn seekers(&self, ask: Ask) -> Seekers {

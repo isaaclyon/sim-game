@@ -220,6 +220,18 @@ impl World {
         g < c.open.len() && c.open[g] && demand <= c.left[g]
     }
 
+    /// What more buildings along `road` could use, as `water_spare` counts it.
+    pub(in crate::world) fn spare_water(&self, road: u32) -> u32 {
+        let c = &self.water_cache;
+        let node = self.roads.lane_from[road as usize * 2] as usize;
+        let g = c.nets.node.get(node).map_or(usize::MAX, |&g| g as usize);
+        if c.open.get(g) == Some(&true) {
+            c.left[g]
+        } else {
+            0
+        }
+    }
+
     /// Records a building just built after `water_for` said yes, keeping the allocation
     /// exactly what a full recompute would give.
     pub(in crate::world) fn watered_new_building(&mut self, demand: u32, lot: LotId) {

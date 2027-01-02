@@ -701,8 +701,10 @@ hand stays possible.
 - **Visible construction – built** ([ADR 0117](adrs/0117-buildings-take-time-to-build.md)). Buildings take hours to a day to build and open
   when done, from a dug-out lot through frame and scaffolding, with cranes over tall ones. Next: the owner plays it.
 - **Growth areas – first version built** ([ADR 0119](adrs/0119-developers-build-a-quarter-a-block-at-a-time.md)): the faint plan, planning again
-  around roads, and proposals with a reason and the services they strain. Next: the owner plays it. Then the switch to trust
-  an area, and neighbors. Decided by the owner on 2027-01-01:
+  around roads, and proposals with a reason and the services they strain. A *Steady* area builds without asking while services
+  and a reserve of money allow ([ADR 0121](adrs/0121-a-steady-area-builds-without-asking.md)). Next: the owner plays it. Then *Boom*, if Steady
+  feels slow and shortages turn out to hurt: several blocks at once, ahead of demand. And neighbors. Decided by the owner on 2027-01-01:
+  - The town pays for the streets of an area, in every mode.
   - A faint plan shows when the area is drawn. Streets not yet built are planned again around what the player adds.
   - Developers propose each phase, a street or two, and the player approves it. Each area has a switch to trust them without asking.
   - What makes a proposal a real choice: how it strains services, and how neighbors take it.
@@ -717,7 +719,6 @@ hand stays possible.
   - The player can build inside one, bulldoze parts of it or stop it at any time.
   - When demand has nowhere to go, the town proposes a place and a kind, such as an office park by the highway. The
     player accepts, moves it, picks another kind or refuses.
-  - Developers pay for the local streets and the town pays their upkeep, so sprawl is cheap now and costs later.
 
   Done when (proposed): a player marks a neighborhood and an industrial park, works elsewhere, and sees each grow when
   the town is short of homes or jobs, without crossing its line.

@@ -1,4 +1,5 @@
 // Growth areas (ADR 0119): land on which developers ask to build a quarter a block at a time.
+// A steady area builds what it would ask for while the town can serve and pay for it (ADR 0121).
 // Re-exported from `protocol.ts`.
 import type { QuarterKind } from './protocol-quarter.ts';
 
@@ -24,6 +25,8 @@ export interface GrowthProposal {
   lots: number;
   cost: number;
   affordable: boolean;
+  /** Whether paying for it leaves the town the money steady areas must leave. */
+  leavesReserve: boolean;
   /** Metres of street. */
   length: number;
   strain: number;
@@ -32,6 +35,12 @@ export interface GrowthProposal {
   roads: Float32Array;
   /** `[x0, y0, x1, y1, zone]` per run of cells. */
   zones: Float32Array;
+}
+
+/** What an area built by itself in a day. */
+export interface GrowthBuilt {
+  blocks: number;
+  cost: number;
 }
 
 export interface GrowthArea {
@@ -47,15 +56,21 @@ export interface GrowthArea {
   outline: Float32Array;
   /** The streets still to come, without those asked for, as `roads` of a proposal. */
   roads: Float32Array;
+  /** For a steady area, what stops it from building this by itself is in `strain` and `leavesReserve`. */
   proposal: GrowthProposal | null;
+  /** Null for an area that asks about everything. */
+  steady: { today: GrowthBuilt; yesterday: GrowthBuilt } | null;
 }
 
-export type GrowthCommand = {
-  type: 'answerArea';
-  area: number;
-  phase: number;
-  answer: GrowthAnswer;
-};
+export type GrowthCommand =
+  | { type: 'answerArea'; area: number; phase: number; answer: GrowthAnswer }
+  | { type: 'letGrow'; area: number; steady: boolean }
+  | { type: 'keepReserve'; dollars: number };
 
 /** Whole, when it changes: at most once a real second while running, at once on edits and pause. */
-export type GrowthMessage = { type: 'growth'; areas: GrowthArea[] };
+export type GrowthMessage = {
+  type: 'growth';
+  areas: GrowthArea[];
+  /** Dollars steady areas must leave the town. */
+  reserve: number;
+};

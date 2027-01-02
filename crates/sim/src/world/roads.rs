@@ -153,7 +153,12 @@ impl World {
     ) {
         self.treasury.balance -= cost;
         let before = self.take_blocks();
-        let existing = self.roads.two_road_nodes();
+        // What developers build unasked joins no road of the player's, or undo would not know it.
+        let existing = if self.growth.autopilot.building {
+            (0..self.roads.node_count() as NodeId).collect()
+        } else {
+            self.roads.two_road_nodes()
+        };
         let mut split = Vec::new();
         let mut rect: Option<Rect> = None;
         for (plan, class) in plans {

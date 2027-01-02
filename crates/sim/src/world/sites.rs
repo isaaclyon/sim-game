@@ -90,15 +90,7 @@ impl Sites {
 
     /// Those that `ground` overlaps.
     pub(super) fn under(&self, ground: &Ground) -> Sites {
-        let hit = |at: Footprint| {
-            let inside = Footprint {
-                half: at.half - TOUCH,
-                ..at
-            };
-            ground.strips.iter().any(|ring| inside.hits_ring(ring))
-                || ground.corners.iter().any(|&(p, r)| inside.within(p, r))
-        };
-        let hit = self.0.iter().copied().filter(|&(_, at)| hit(at));
+        let hit = self.0.iter().copied().filter(|&(_, at)| ground.meets(at));
         Sites(hit.collect(), Vec::new())
     }
 
@@ -162,6 +154,16 @@ impl Sites {
 }
 
 impl Ground {
+    /// Whether a piece would stand on it.
+    pub(super) fn meets(&self, at: Footprint) -> bool {
+        let inside = Footprint {
+            half: at.half - TOUCH,
+            ..at
+        };
+        self.strips.iter().any(|ring| inside.hits_ring(ring))
+            || self.corners.iter().any(|&(p, r)| inside.within(p, r))
+    }
+
     /// The ground every road of `net` keeps clear of buildings, as `added`.
     pub(super) fn all(net: &RoadNetwork) -> Ground {
         let legs: Vec<_> = net

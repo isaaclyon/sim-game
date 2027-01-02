@@ -233,6 +233,15 @@ pub enum Command {
         phase: u32,
         answer: super::growth::Answer,
     },
+    /// Lets an area go on by itself while the town can serve and pay for it, or has it ask again (ADR 0121).
+    LetGrow {
+        area: u32,
+        steady: bool,
+    },
+    /// What areas that go on by themselves must leave the town.
+    KeepReserve {
+        dollars: i64,
+    },
     /// Turns down what residents ask for, for now (ADR 0116).
     NotNow {
         request: u32,

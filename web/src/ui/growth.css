@@ -36,3 +36,30 @@
 #growth-drop {
   margin-top: 12px;
 }
+.growth-mode {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+.growth-mode button {
+  flex: 1;
+  text-align: center;
+  height: 36px;
+  padding: 2px 8px 0;
+  border-radius: 7px;
+  background: var(--lit);
+  font-size: 15px;
+  font-weight: 800;
+}
+.growth-mode button:hover {
+  box-shadow: 0 0 0 2px var(--white);
+}
+.growth-mode button[aria-pressed="true"] {
+  background: var(--white);
+  color: var(--paint);
+}
+#growth-built {
+  margin: 10px 0 0;
+  font-size: 15px;
+  font-weight: 600;
+}

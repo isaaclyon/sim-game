@@ -15,7 +15,7 @@ use sim::road::RoadClass;
 use sim::water::WaterKind;
 use sim::world::SchoolKind;
 
-const KINDS: [&str; 37] = [
+const KINDS: [&str; 39] = [
     "spawn",
     "road",
     "curve",
@@ -53,6 +53,8 @@ const KINDS: [&str; 37] = [
     "grow",
     "answer",
     "railstation",
+    "let-grow",
+    "reserve",
 ];
 
 /// The command's word in `KINDS`, then the option it carries, if any.
@@ -62,6 +64,8 @@ fn words(c: &Command) -> (usize, Option<String>) {
         Command::PlaceCrosswalk { .. } => (24, None),
         Command::NotNow { .. } => (33, None),
         Command::GrowArea { .. } => (34, None),
+        Command::LetGrow { steady, .. } => (37, Some(format!("steady {steady}"))),
+        Command::KeepReserve { .. } => (38, None),
         Command::AnswerArea { answer, .. } => (35, option(answer)),
         Command::PlaceRailStation { .. } => (36, None),
         Command::PlacePark { kind, .. } => (22, option(kind)),
@@ -103,9 +107,15 @@ fn words(c: &Command) -> (usize, Option<String>) {
 /// Every option a command can carry, read from each enum's own numbering.
 fn every_option() -> BTreeSet<String> {
     let all = |f: &dyn Fn(u8) -> Option<String>| (0..=u8::MAX).filter_map(f).collect::<Vec<_>>();
-    let mut out: BTreeSet<String> = ["fires true", "fires false", "bent grid"]
-        .map(String::from)
-        .into();
+    let mut out: BTreeSet<String> = [
+        "fires true",
+        "fires false",
+        "bent grid",
+        "steady true",
+        "steady false",
+    ]
+    .map(String::from)
+    .into();
     out.extend(all(&|v| PlantKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| WaterKind::from_u8(v).map(|k| format!("{k:?}"))));
     out.extend(all(&|v| {

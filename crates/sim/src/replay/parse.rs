@@ -2,7 +2,8 @@
 
 use super::{
     ANSWERS, CLASSES, CommandLog, DISTRICT_POLICIES, DRAWINGS, GARAGES, LOG_VERSION, LogError,
-    Outcome, PARKS, PICKS, PLANTS, POLICIES, QUARTERS, SCHOOLS, Start, TITLE, WATER, ZONES, design,
+    MODES, Outcome, PARKS, PICKS, PLANTS, POLICIES, QUARTERS, SCHOOLS, Start, TITLE, WATER, ZONES,
+    design,
 };
 use crate::Command;
 use crate::land::MapSettings;
@@ -255,6 +256,13 @@ impl<'a> Line<'a> {
                 area: self.number("area")?,
                 phase: self.number("phase")?,
                 answer: self.named(&ANSWERS, "answer")?,
+            },
+            "let-grow" => Command::LetGrow {
+                area: self.number("area")?,
+                steady: self.named(&MODES, "way to grow")?,
+            },
+            "reserve" => Command::KeepReserve {
+                dollars: self.number("dollars")?,
             },
             "not-now" => Command::NotNow {
                 request: self.number("request")?,

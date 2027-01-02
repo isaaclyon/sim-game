@@ -37,4 +37,9 @@ impl Buildings {
             "pending lots",
         )
     }
+
+    /// Whether a lot is still to get a building. An empty one that no building fits on is not.
+    pub(crate) fn to_come(&self, lot: crate::lot::LotId) -> bool {
+        self.due.get(lot as usize).is_some_and(Option::is_some)
+    }
 }

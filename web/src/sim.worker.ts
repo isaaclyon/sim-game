@@ -6,6 +6,7 @@ import { CivicSender } from './civic-worker';
 import { DesignSender } from './designs-worker';
 import { decide, previewDistrict } from './district-worker';
 import { buildOrganic, draftPreview, pointPreview, rawDraft, retryRoad } from './drafts';
+import { growthCommand } from './growth-worker';
 import { historyCommand, readHistory } from './history-worker';
 import type { Inspected } from './inspect-worker';
 import { readInspected } from './inspect-worker';
@@ -229,10 +230,12 @@ self.onmessage = async (e: MessageEvent<ToWorker>) => {
       }
       break;
     case 'answerArea':
+    case 'letGrow':
+    case 'keepReserve':
       if (!cities.ready || !sim) break;
-      if (sim.answer_area(msg.area, msg.phase, msg.answer)) {
+      if (growthCommand(sim, msg)) {
         cities.changed();
-        sendEdits(sim, msg.answer === 0 ? 'asphalt' : 'tap');
+        sendEdits(sim, msg.type === 'answerArea' && msg.answer === 0 ? 'asphalt' : 'tap');
       } else town.send(sim, true);
       break;
     case 'previewRequest':

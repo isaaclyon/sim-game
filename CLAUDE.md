@@ -200,7 +200,9 @@ report a small bug than wait for a polished one.
   changes: `outline`, `roads` still to come, `done` of `blocks`, `wait` (0 none, 1 no demand, 2 empty lots, 3 pause) and `proposal`, null or what developers ask for
   (`reason` 0 homes, 1 shops, 2 industry, 3 offices, 4 streets; `strain` bits 1 power, 2 water, 4 school seats, 8 fire cover). `answerArea` sends `area`,
   `phase` (from the message; refused if it has changed) and `answer` 0 yes, 1 not now, 2 stop. Command logs write `grow <kind> <seed> x y …` and
-  `answer <area> <phase> yes|later|drop`. A yes is one undo step.
+  `answer <area> <phase> yes|later|drop`. A yes is one undo step. `letGrow` makes an area steady (ADR 0121): it builds what it would ask for while `strain` is 0 and `leavesReserve`
+  holds, as no undo step; `steady` carries `today` and `yesterday`, blocks and cost, null for one that asks. `keepReserve` sets the dollars all steady areas leave the town, `reserve` in
+  the message. Logs write `let-grow <area> steady|ask` and `reserve <dollars>`.
 - Zones: one byte per zone cell, row-major, plus layout `[origin_x, origin_y, cell_size, cols,
   rows]`; byte 0 = none, 1/2 = residential low/high, 3/4 commercial, 5/6 industrial (ADR 0014),
   10 = offices (ADR 0075), 13 = homes, 16 = shops and 17 = industry of any size (ADR 0109, 0110), 18 and 19 = those homes and shops with
@@ -480,7 +482,7 @@ Change both sides (Rust writer, `protocol.ts` doc, `renderer.ts` reader) togethe
 
 ## Checks before finishing a change
 - Everything serialised in `World`, `Stats` included, is save layout, and postcard stores no field
-  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v50.city`
+  names. Mark new fields `#[serde(skip)]` or bump `SAVE_VERSION` with a migration. `tests/save/v38.city` to `v51.city`
   are real saves of the versions that open and must keep opening; add one from the outgoing build with each version bump, and never re-bless them.
   Versions before 38 are refused (ADR 0103, 0104, 0106).
 - `scripts/check.sh` (4 to 5 minutes), once before each push (there is no CI, so nothing else catches a failure). Use the

@@ -1,0 +1,20 @@
+# Growth areas that go on by themselves (ADR 0121): one steady, one that asks again half way, and a street
+# of the player's undone among what developers have built since.
+sim-game command log 1
+seed 22
+map 30 30
+0 unlock
+0 road 700 700 1500 700 street
+0 plant 690 690 coal
+0 school 1450 690 primary
+0 grow neighborhood 3 760 706 1240 706 1260 1060 1000 1120 760 1040
+0 grow industrial-park 9 1300 706 1490 706 1490 1000 1300 1000
+0 reserve 50000
+10 let-grow 0 steady
+10 let-grow 1 steady
+9000 road 760 700 760 600 street
+20000 let-grow 1 ask
+40000 undo
+40010 let-grow 0 steady
+end 60000
+expect hash 08aa4b6e7fb68fb9 population 420 buildings 209 trips 387

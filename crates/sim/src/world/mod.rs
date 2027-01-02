@@ -101,7 +101,7 @@ pub use districts::{
 };
 pub use fire::{FIRE_STRIDE, FireStats, STATION_STRIDE};
 pub use grid::{GridPreview, MAX_BLOCKS, MAX_CELL, MIN_CELL};
-pub use growth::{Answer, AreaView, Strain};
+pub use growth::{Answer, AreaView, Built, Strain};
 pub use happiness::{
     BASE_MOOD, COMPLAINTS, Complaint, Complaints, Happiness, HappinessStats, NEUTRAL_MOOD,
 };

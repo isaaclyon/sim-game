@@ -12,7 +12,19 @@ impl World {
         }
         let versions = self.site_versions();
         let roads = self.roads.version;
-        let captured = self.before_command(&cmd);
+        // Developers of a steady area build through here too, but that is no step of the player's.
+        let players = !self.growth.autopilot.building;
+        let captured = if players {
+            self.before_command(&cmd)
+        } else {
+            None
+        };
+        let takes = matches!(cmd, Command::DeleteRoad { .. } | Command::Undo);
+        let stood = if takes {
+            self.streets_in_steady_areas()
+        } else {
+            Vec::new()
+        };
         self.note_outsiders();
         let chain = matches!(cmd, Command::BuildCurve { chain: true, .. });
         let changed = match cmd {
@@ -96,6 +108,8 @@ impl World {
             } => self.paint_zone(ax, ay, bx, by, zone),
             Command::FillBlock { x, y, zone } => self.fill_block(x, y, zone),
             Command::ZoneSweep { pick, path, zone } => self.zone_sweep(pick, &path, zone),
+            Command::LetGrow { area, steady } => self.let_grow(area, steady),
+            Command::KeepReserve { dollars } => self.keep_reserve(dollars),
             Command::NotNow { request } => self.not_now(request),
             Command::PlacePark { kind, x, y } => self.place_park(kind, x, y),
             Command::PlaceGarage { kind, x, y } => self.place_garage(kind, x, y).is_some(),
@@ -149,10 +163,11 @@ impl World {
             // Whether homes can be reached is shown at once.
             self.refresh_resident_connectivity();
         }
-        if changed {
+        if changed && players {
             self.after_command(chain, captured);
         }
         if changed {
+            self.ask_where_streets_went(&stood);
             self.replan_areas();
         }
         self.count_crowds();

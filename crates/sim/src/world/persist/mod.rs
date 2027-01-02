@@ -20,7 +20,7 @@ use crate::rail::SavedRail;
 const MAGIC: &[u8; 8] = b"CITYSAVE";
 /// Bump on any change to what the payload holds or how it is laid out. Older than the twelve
 /// before is refused: towns saved before version 38 have nobody commuting in and no freight (ADR 0106).
-pub const SAVE_VERSION: u32 = 50;
+pub const SAVE_VERSION: u32 = 51;
 /// Saves from before homes grew denser by themselves (ADR 0109): the same, without `Density`.
 const BEFORE_DENSITY: u32 = 38;
 /// And from before work did too (ADR 0110): without `Pace`.
@@ -43,6 +43,8 @@ const BEFORE_THINNING: u32 = 47;
 const BEFORE_GROWTH: u32 = 48;
 /// And from before the town's own trains (ADR 0120): without `Service`.
 const BEFORE_SERVICE: u32 = 49;
+/// And from before growth areas could go on by themselves (ADR 0121): theirs all ask.
+const BEFORE_STEADY: u32 = 50;
 const HEADER: usize = 8 + 4 + 8 + 8;
 
 /// Why a save could not be written or read. Loading never yields a partial world.
@@ -152,6 +154,7 @@ impl World {
                     self.railway.thins_out,
                     &self.growth,
                     &self.railway.service,
+                    &self.growth.autopilot,
                 ),
             ),
         );
@@ -259,6 +262,9 @@ impl World {
         }
         if version > BEFORE_SERVICE {
             world.railway.service = part(&mut rest)?;
+        }
+        if version > BEFORE_STEADY {
+            world.growth.autopilot = part(&mut rest)?;
         }
         if !rest.is_empty() {
             return Err(SaveError::Invalid("payload has trailing bytes"));

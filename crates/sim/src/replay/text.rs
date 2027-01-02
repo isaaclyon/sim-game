@@ -211,6 +211,8 @@ fn command_text(cmd: &Command) -> String {
             phase,
             answer,
         } => format!("answer {area} {phase} {}", name(&ANSWERS, answer)),
+        Command::LetGrow { area, steady } => format!("let-grow {area} {}", name(&MODES, steady)),
+        Command::KeepReserve { dollars } => format!("reserve {dollars}"),
         Command::NotNow { request } => format!("not-now {request}"),
         Command::PlaceRailStation { x, y } => {
             nums("railstation", &[x, y]);

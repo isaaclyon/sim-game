@@ -10,7 +10,7 @@ import {
   type ResidentRequest,
 } from '../protocol';
 import { press } from './dom';
-import { areaName, growthTitle, REASON_ICONS, reasonText, waitText } from './growth-words';
+import { askText, builtText, growthTitle, REASON_ICONS, waitText } from './growth-words';
 import type { IconName } from './icons';
 import { newsText, newsTitle, requestIcon, requestText, requestTitle } from './request-words';
 import { ArrowSign, type Bearing, NEED_SIGNS, needText } from './signs';
@@ -150,7 +150,7 @@ export class Notices {
       const sign = this.sign(key, () => this.actions.showArea(a), icon, 'choice');
       sign.say(
         growthTitle(a),
-        a.proposal ? `${areaName(a)}: ${reasonText(a.proposal)}` : waitText(a),
+        a.proposal ? askText(a, a.proposal) : a.steady ? builtText(a) : waitText(a),
       );
       sign.point(a.proposal && this.actions.bearing(...a.proposal.at));
     }

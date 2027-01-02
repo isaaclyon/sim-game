@@ -4,6 +4,10 @@
 
 mod phase;
 mod plan;
+mod steady;
+#[cfg(test)]
+mod steady_tests;
+mod strain;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -12,6 +16,7 @@ use serde::{Deserialize, Serialize};
 
 use self::phase::Proposal;
 use self::plan::{Face, Street};
+use self::steady::Autopilot;
 use super::World;
 use crate::block::{Rect, intersects, shape_rect, union};
 use crate::check::{Check, ensure};
@@ -20,7 +25,9 @@ use crate::geometry::Point;
 use crate::poly;
 use crate::quarter::{QuarterKind, QuarterRefusal};
 use crate::rng::mix;
-pub use view::{AreaView, Strain};
+pub use steady::Built;
+pub use strain::Strain;
+pub use view::AreaView;
 
 /// Areas at once.
 const MOST: usize = 8;
@@ -104,6 +111,9 @@ impl Area {
 pub(super) struct Growth {
     areas: Vec<Area>,
     next_id: u32,
+    /// Saved on its own.
+    #[serde(skip)]
+    pub(super) autopilot: Autopilot,
 }
 
 impl Growth {
@@ -128,7 +138,9 @@ impl Growth {
                 && self.areas.windows(2).all(|w| w[0].id < w[1].id)
                 && self.areas.iter().all(sound),
             "growth areas",
-        )
+        )?;
+        self.autopilot
+            .check(|id| self.areas.iter().any(|a| a.id == id))
     }
 
     /// A town that never had one hashes as it did before there were any.
@@ -146,6 +158,7 @@ impl Growth {
             mix(a.faces.iter().filter(|f| f.zoned).count() as u64);
             mix(a.proposal.as_ref().map_or(u64::MAX, |p| p.cost as u64));
         }
+        self.autopilot.hash_into(mix);
     }
 }
 
@@ -190,6 +203,7 @@ impl World {
         };
         if answer == Answer::Drop {
             self.growth.areas.remove(i);
+            self.growth.autopilot.stop(id);
             return true;
         }
         let mut area = self.growth.areas.remove(i);
@@ -211,7 +225,9 @@ impl World {
             area.next = self.totals.tick + self.minutes_to_ticks(pause);
             area.around = self.around(area.rect());
         }
-        if !area.finished() {
+        if area.finished() {
+            self.growth.autopilot.stop(id);
+        } else {
             self.growth.areas.insert(i, area);
         }
         done
@@ -272,6 +288,13 @@ impl World {
             }
             !area.finished()
         });
+        self.set_areas(areas);
+    }
+
+    fn set_areas(&mut self, areas: Vec<Area>) {
+        self.growth
+            .autopilot
+            .keep(|id| areas.iter().any(|a| a.id == id));
         self.growth.areas = areas;
     }
 
@@ -295,8 +318,10 @@ impl World {
         }
         self.refresh_blocks();
         let mut areas = std::mem::take(&mut self.growth.areas);
+        let mut looked = Vec::new();
         areas.retain_mut(|area| {
             if now >= area.next {
+                looked.push(area.id);
                 if self.around(area.rect()) == area.around {
                     self.look_at(area);
                 } else {
@@ -306,12 +331,22 @@ impl World {
             }
             !area.finished()
         });
-        self.growth.areas = areas;
+        self.set_areas(areas);
+        self.grow_by_themselves(&looked);
     }
 
     /// Keeps the proposal if it can still be built, or looks for the next.
     fn look_at(&self, area: &mut Area) {
         area.next = self.totals.tick + self.minutes_to_ticks(LOOK_MIN);
+        // What a steady area could not build is not built once nobody wants it any more.
+        if self.growth.autopilot.is_steady(area.id)
+            && let Some(p) = &area.proposal
+            && p.reason != phase::Reason::Streets
+            && self.wanted(p.reason) == 0
+        {
+            area.proposal = None;
+            area.phase += 1;
+        }
         if let Some(p) = &area.proposal
             && let Some((_, cost)) = self.fit_phase(area, &p.streets)
         {

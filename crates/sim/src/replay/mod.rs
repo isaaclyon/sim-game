@@ -129,6 +129,7 @@ const ANSWERS: [(Answer, &str); 3] = [
     (Answer::Later, "later"),
     (Answer::Drop, "drop"),
 ];
+const MODES: [(bool, &str); 2] = [(true, "steady"), (false, "ask")];
 const QUARTERS: [(QuarterKind, &str); 15] = [
     (QuarterKind::OldTown, "old-town"),
     (QuarterKind::Neighborhood, "neighborhood"),

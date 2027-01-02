@@ -1,6 +1,6 @@
 //! What developers ask to build next: the block that needs the least new street, of those the town wants.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +8,7 @@ use super::plan::{Face, Street};
 use super::{Area, Wait, World};
 use crate::block::{self, Rect};
 use crate::geometry::{Point, dist};
+use crate::poly;
 use crate::quarter::QuarterPlan;
 use crate::road::RoadClass;
 use crate::snap::{self, Plan};
@@ -227,6 +228,11 @@ impl World {
         if cost != p.cost || !self.can_afford(cost) {
             return false;
         }
+        let streets: Vec<_> = (p.streets.iter())
+            .map(|&s| area.streets[usize::from(s)].road)
+            .map(|r| (r.shape(), r.class))
+            .collect();
+        self.built_unasked(&streets);
         if !plans.is_empty() {
             self.add_plans(plans, cost, false);
         }
@@ -267,18 +273,12 @@ impl World {
 
     /// Whether builders still have land in the area.
     pub(super) fn has_empty_lots(&self, area: &Area) -> bool {
-        let zoned: BTreeSet<u32> = (area.faces.iter())
-            .filter(|f| f.zoned)
-            .flat_map(|f| f.zones.iter().flat_map(|(_, cells)| cells.iter().copied()))
-            .collect();
-        if zoned.is_empty() {
-            return false;
-        }
+        // By place, since a plan made again no longer knows which of its blocks are built.
         let (mut all, mut empty) = (0, 0);
         for l in self.lots.active_lots() {
-            if self.lots.cells(l).iter().any(|c| zoned.contains(c)) {
+            if poly::contains(&area.outline, self.lot_middle(l)) {
                 all += 1;
-                empty += usize::from(self.buildings.on_lot(l).is_none());
+                empty += usize::from(self.buildings.to_come(l));
             }
         }
         empty > EMPTY_LOTS.max(all / EMPTY_ONE_IN)
