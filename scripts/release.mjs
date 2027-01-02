@@ -95,7 +95,7 @@ function release(root) {
   const run = (command, ...args) =>
     execFileSync(command, args, { cwd: root, encoding: "utf8" }).trim();
   const publish = (version) => {
-    const build = `https://github.com/isaaclyon/sim-game/blob/v${version}/README.md#get-started`;
+    const build = `https://github.com/isaaclyon/greenfield/blob/v${version}/README.md#get-started`;
     const notes = `To play, [build it from source](${build}).\n\n${notesOf(readFileSync(join(root, "CHANGELOG.md"), "utf8"), version)}\n`;
     const early = version.startsWith("0.") ? ["--prerelease", "--latest=false"] : [];
     execFileSync(

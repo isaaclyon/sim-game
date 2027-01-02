@@ -1,6 +1,6 @@
 # Roadmap
 
-**Working title: Greenfield**, the planner's word for land nobody has built on. The repository, save
+**Working title: Greenfield**, the planner's word for land nobody has built on. Save
 storage and command logs keep the name `sim-game`, so nothing saved is lost.
 
 **Core fantasy: grow a village into a city yourself.** You lay the roads and paint the zones,

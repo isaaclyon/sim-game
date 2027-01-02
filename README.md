@@ -55,8 +55,8 @@ Linux nor WSL has been tested.
 ### 2. Download and run
 
 ```bash
-git clone https://github.com/isaaclyon/sim-game.git
-cd sim-game/web
+git clone https://github.com/isaaclyon/greenfield.git
+cd greenfield/web
 npm install
 npm run dev
 ```
@@ -66,7 +66,7 @@ The first run compiles the simulation, which takes about a minute on a recent Ma
 
 ### 3. Update later
 
-From the `sim-game/web` folder:
+From the `greenfield/web` folder:
 
 ```bash
 git pull
@@ -133,7 +133,7 @@ another browser or address has its own. In the ☰ menu:
 - **It runs slowly or the page stays blank:** Turn on hardware acceleration in your browser's settings. The
   game draws with WebGL.
 
-Still stuck? [Open an issue](https://github.com/isaaclyon/sim-game/issues) with your system, browser and
+Still stuck? [Open an issue](https://github.com/isaaclyon/greenfield/issues) with your system, browser and
 the error you see.
 
 ## Development
