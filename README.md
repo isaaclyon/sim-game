@@ -1,4 +1,4 @@
-# sim-game
+# Greenfield
 
 **Grow a village into a city, in your browser.** Lay the roads, zone the land and watch people move in.
 Everyone in town has a name, a home and a place to be, and you can follow any of them through their day.
@@ -6,8 +6,9 @@ Everyone in town has a name, a home and a place to be, and you can follow any of
 ![A town of brick townhouses and apartments, with cars on its streets and a river behind it](docs/images/town.jpg)
 
 > [!NOTE]
-> This is an early preview. There is no hosted version or installer yet: you build it from source, which
-> takes a few commands. It is made for a desktop or laptop with a mouse and keyboard.
+> Greenfield is a working title, and this is an early preview. There is no hosted version or installer yet:
+> you build it from source, which takes a few commands. It is made for a desktop or laptop with a mouse and
+> keyboard.
 
 [Get started](#get-started) · [Your first town](#your-first-town) · [Controls](#controls) ·
 [Saving and sharing](#saving-and-sharing) · [Troubleshooting](#troubleshooting) · [Development](#development)

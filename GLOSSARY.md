@@ -1,4 +1,4 @@
-# sim-game
+# Greenfield
 
 A city builder where the player lays roads and paints zones, and a deterministic simulation
 grows and runs the city.
