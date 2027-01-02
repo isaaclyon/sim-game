@@ -1,6 +1,0 @@
-- **Quarters:** Outline some land and lay out a whole neighborhood at once, from an old town to an office park. Ask for another version until you like it.
-- **Growth areas:** Or let developers build a quarter a block at a time. They ask you first, or go on by themselves while the town can serve and pay for it.
-- **Homes and work grow by themselves:** Houses give way to townhouses and apartments as land gains value, and shops, offices and industry grow with the town. Shops gather where people pass.
-- **Offices and mixed use:** Zone offices, and let land hold flats over shops.
-- **Zoning by lot:** Paint whole blocks, one side of a street, single lots or an open area, and see what will change before you do it.
-- **Construction:** Buildings take time to go up, with sites to watch.

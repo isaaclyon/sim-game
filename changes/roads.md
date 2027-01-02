@@ -1,4 +1,0 @@
-- **Design your own roads:** Put lanes, trees, medians, bus and bike lanes and sidewalks side by side, and change every road of a design at once.
-- **More kinds of street:** Tree-lined, one-way, pedestrian, bike-lane and bus-lane roads, avenues of up to four lanes each way, turn lanes, and push-button crosswalks.
-- **Wider roads take land:** Widening a road shows which buildings it would demolish before you agree.
-- **Cars drive better:** They brake, steer round corners and choose routes by how long trips really take.

@@ -1,7 +1,0 @@
-- **Parks:** Build pocket parks, parks, plazas, playgrounds and beaches, and watch people use them.
-- **Requests:** Residents ask for parks and schools at a spot that would help them.
-- **Council and districts:** Decide on fares, parking and calm streets, for the whole town or a district you draw.
-- **More ways to make power:** Gas, geothermal and nuclear plants, and batteries that keep power for the night.
-- **Taxes follow quality:** Adults pay by the land value of their home, and jobs by how educated their workers are. Buildings show what they pay and why.
-- **Land value:** Shops, fire cover and schools nearby raise it. Homes show whether they are well kept or run-down.
-- Fire stations and schools cost three times as much to run.

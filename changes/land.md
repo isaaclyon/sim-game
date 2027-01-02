@@ -1,6 +1,0 @@
-- **Land to choose:** Start a town on one of twelve kinds of map, among them rivers, lakes, hills, coasts and a delta. Sliders shape the water, height, cliffs, forest and farmland, and a picture shows what you will get.
-- **Hills and sea:** Land rises and falls, roads bridge rivers, and beaches lie on sandy shores.
-- **Land with a past:** New maps start with faint farm lanes, fields and the posts of an old river crossing. Roads along them cost up to half as much, homes fill in there first, and a grid bends to meet them. Hold Shift for a straight one.
-- **Farms:** Fields around the town are worked through the year. Zone farms to prepare land, or protect fields from building.
-- **Seasons and weather:** Eight days make a year, with blossom, harvest, falling leaves, fog and snow.
-- **Always daytime:** A setting in the menu keeps it light outside while the clock runs on.

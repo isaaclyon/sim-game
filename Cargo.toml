@@ -4,7 +4,7 @@ members = ["crates/sim", "crates/sim-wasm"]
 
 [workspace.package]
 edition = "2024"
-version = "0.0.1"
+version = "0.1.0"
 publish = false
 
 # Tests run whole towns for days. Unoptimised, they kept every core busy for over ten minutes.
