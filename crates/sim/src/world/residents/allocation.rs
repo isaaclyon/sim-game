@@ -214,8 +214,8 @@ impl World {
                 self.residents.vacant.insert(h);
             }
             let mut delay = 5 + self.residents.rng.below(41);
-            if self.first_families_drive() {
-                delay /= 5; // Driving here takes long enough.
+            if self.first_families_travel() {
+                delay /= 5; // Coming here takes long enough.
             }
             let at = self.totals.tick + self.secs_to_ticks(delay as f32);
             self.residents.arrivals.push(Reverse((at, h)));
@@ -250,7 +250,7 @@ impl World {
             if self.move_in_grown_child(home) {
                 continue;
             }
-            // Everyone else comes by the road from outside, in a town that has one (ADR 0104).
+            // Everyone else comes from outside, in a town with a way in (ADR 0104, 0118).
             if let Some(again) = self.send_for_household(home) {
                 if again > 0.0 {
                     let at = self.totals.tick + self.secs_to_ticks(again);

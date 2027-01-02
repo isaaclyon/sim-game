@@ -1,7 +1,8 @@
 //! Who comes and goes by the road from outside (ADR 0104). Everyone who moves in drives in on it,
 //! those who leave drive out, and some only pass through. A family on its way in is a car and a
 //! home kept for it; they become residents at the door, so a drive that fails loses nobody.
-//! Without such a road, as in most tests, people appear in their homes.
+//! Where only trains lead to town they come from its stations (ADR 0118, 0123). Without either, as in most
+//! tests, people appear in their homes.
 
 mod commuters;
 mod edits;
@@ -26,7 +27,8 @@ pub use commuters::SeatId;
 pub use facts::OutsiderInfo;
 use freight::Freight;
 pub use freight::{Goods, HaulId, Leg, Partner, Trade};
-use way_in::first_street;
+pub use start::Connections;
+use way_in::{first_street, street_from_station};
 
 use crate::agents::{AgentId, AgentState};
 use crate::building::BuildingId;
@@ -193,7 +195,7 @@ impl Outside {
     }
 
     pub fn hash_into(&self, mix: &mut impl FnMut(u64)) {
-        if self.gates.is_empty() {
+        if self.rng.is_none() {
             return;
         }
         mix(self.next_in);
@@ -223,6 +225,11 @@ impl World {
         !self.outside.gates.is_empty()
     }
 
+    /// Whether people come to town from somewhere, by the road from outside or by train.
+    pub(in crate::world) fn has_way_in(&self) -> bool {
+        self.has_outside_road() || !self.land.rail.is_empty()
+    }
+
     /// How many ends of the road from outside lie past the map.
     pub fn outside_gates(&self) -> usize {
         self.outside.gates.len()
@@ -243,10 +250,10 @@ impl World {
         self.roads.nearest_node(x, y, 1.0)
     }
 
-    /// Sends a family in for a vacant home. None if the town has no road for it to come by, so
+    /// Sends a family in for a vacant home. None if the town has no way in for it, so
     /// that they simply appear; else the seconds after which to ask again, 0 once they are coming.
     pub(super) fn send_for_household(&mut self, home: HomeId) -> Option<f32> {
-        if !self.has_outside_road() {
+        if !self.has_way_in() {
             return None;
         }
         if let Some(again) = self.send_by_train(home) {
@@ -313,7 +320,7 @@ impl World {
     }
 
     /// Sends a car for `errand` from one junction to another.
-    fn send_car(&mut self, errand: Errand, from: NodeId, to: NodeId) {
+    pub(in crate::world) fn send_car(&mut self, errand: Errand, from: NodeId, to: NodeId) {
         let agent = self.car_for(errand, from);
         self.set_off(agent, to);
     }

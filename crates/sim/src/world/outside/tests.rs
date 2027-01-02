@@ -1,6 +1,7 @@
 //! What may go wrong on the way in or out (ADR 0104): nobody and no home is lost or counted twice.
 
 mod commuters;
+mod connections;
 pub(super) use commuters::works;
 
 use std::collections::BTreeSet;

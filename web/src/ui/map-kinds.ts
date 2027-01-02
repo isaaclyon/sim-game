@@ -121,10 +121,10 @@ export const PRESETS: MapPreset[] = [
   },
 ];
 
-/** Each picture is drawn this wide and high, with the town's site in the middle. */
-const VIEW = [3600, 2400];
-/** Metres to each of those: nearly all of the map is in it. */
-const METRES = 2.15;
+/** Each picture is drawn this wide and high, in whole squares of `hillShade`, with the town's site in the middle. */
+const VIEW = [3760, 3760];
+/** Metres to each of those: all of the map is in it, so that its ways in are. */
+const METRES = 2.65;
 /** Every so many of the outline's points are enough for a picture. */
 const SKIP = 3;
 
@@ -301,7 +301,6 @@ export function mapPicture(
     <path d="${path}" fill="${hex(WATER.mid)}" fill-rule="evenodd" ${shore}/>
     ${farms && `<path d="${farms}" stroke="${hex(biome.ground.fieldPlough)}" stroke-width="5" ${line}/>`}
     ${lanes && `<path d="${lanes}" stroke="${hex(biome.ground.dirt)}" stroke-width="10" ${line}/>`}
-    <path d="${way}" stroke="#fff" stroke-width="52" ${line}/>
-    <path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="32" ${line}/>
-    ${track && `<path d="${track}" stroke="#3b3f44" stroke-width="20" ${line}/><path d="${track}" stroke="#fff" stroke-width="11" stroke-dasharray="26 26" fill="none"/>`}</svg>`;
+    ${way && `<path d="${way}" stroke="#fff" stroke-width="88" ${line}/><path d="${way}" stroke="${hex(ROADS[OUTSIDE_ROAD])}" stroke-width="54" ${line}/>`}
+    ${track && `<path d="${track}" stroke="#3b3f44" stroke-width="46" ${line}/><path d="${track}" stroke="#fff" stroke-width="24" stroke-dasharray="70 70" fill="none"/>`}</svg>`;
 }

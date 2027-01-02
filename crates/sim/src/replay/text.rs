@@ -9,10 +9,16 @@ impl fmt::Display for CommandLog {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         writeln!(f, "{TITLE} {LOG_VERSION}")?;
         writeln!(f, "seed {}", self.seed)?;
-        let outside = match self.agriculture {
-            Some(a) => format!(" outside farms {a}"),
-            None => if self.outside { " outside" } else { "" }.to_owned(),
-        };
+        let mut outside = String::new();
+        if self.outside || self.agriculture.is_some() {
+            outside.push_str(" outside");
+            if let Some((_, only)) = ONLY.iter().find(|o| o.0 == self.connections) {
+                write!(outside, " {only}")?;
+            }
+            if let Some(a) = self.agriculture {
+                write!(outside, " farms {a}")?;
+            }
+        }
         match self.start {
             Start::Grid => writeln!(f, "grid {} {}", self.cols, self.rows)?,
             Start::Map(kind) => {

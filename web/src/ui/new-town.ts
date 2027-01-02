@@ -1,9 +1,10 @@
 // Starting a new town (ADR 0074, 0080, 0102): live preview, quick presets, dynamic sliders
 // and Randomize. The sim builds every map; this only asks and draws what it answers.
 import { MapKind, type MapSettings, type ToWorker } from '../protocol';
-import type { MapPreview, PreviewMap } from '../protocol-land';
+import { Connections, type MapPreview, type PreviewMap } from '../protocol-land';
 import { h, press } from './dom';
 import { type MapPreset, mapPicture, PRESETS } from './map-kinds';
+import { put } from './signs';
 
 export const randomSeed = () => Math.floor(Math.random() * 2 ** 32);
 
@@ -50,6 +51,9 @@ export class NewTown {
   private readonly sliders: SliderRow[];
   private settings: MapSettings = { ...PRESETS[0].settings };
   private classic: MapKind | null = PRESETS[0].classic ?? null;
+  private connections: Connections = Connections.Both;
+  private readonly ways: { only: Connections; button: HTMLElement }[];
+  private readonly note: HTMLElement;
   private seed = randomSeed();
   private rev = 0;
   private timer: ReturnType<typeof setTimeout> | undefined;
@@ -104,6 +108,22 @@ export class NewTown {
       return { spec, input, out };
     });
 
+    this.note = byId('new-town-ways-note');
+    this.ways = [
+      { only: Connections.Highway, button: byId('new-town-highway') },
+      { only: Connections.Railway, button: byId('new-town-railway') },
+    ];
+    this.ways.forEach(({ button }, i) => {
+      const other = this.ways[1 - i].only;
+      button.onclick = () => {
+        // A town needs one of them, so switching off the last one switches the other on.
+        const on = this.connections !== other;
+        this.connections = on ? other : Connections.Both;
+        this.syncWays();
+        this.requestPreview();
+      };
+    });
+
     byId('randomize-map').onclick = () => this.randomize();
     this.again.onclick = () => {
       this.seed = randomSeed();
@@ -112,21 +132,7 @@ export class NewTown {
     byId('new-town-start').onclick = async () => {
       if (!(await leave())) return;
       started();
-      if (this.classic !== null) {
-        this.send({
-          type: 'newCity',
-          map: this.classic,
-          agriculture: this.settings.agriculture,
-          seed: this.seed,
-        });
-      } else {
-        this.send({
-          type: 'newCity',
-          map: MapKind.Flat,
-          seed: this.seed,
-          settings: { ...this.settings },
-        });
-      }
+      this.send({ type: 'newCity', ...this.place() });
       this.seed = randomSeed();
     };
     this.preview.innerHTML = mapPicture([], 0, 0);
@@ -193,6 +199,19 @@ export class NewTown {
     }
   }
 
+  /** The map in hand, as the sim is asked for it. */
+  private place() {
+    const { classic, seed, connections, settings } = this;
+    return classic !== null
+      ? { map: classic, seed, connections, agriculture: settings.agriculture }
+      : { map: MapKind.Flat, seed, connections, settings: { ...settings } };
+  }
+
+  private syncWays() {
+    for (const { only, button } of this.ways)
+      press(button, this.connections === Connections.Both || this.connections === only);
+  }
+
   private syncButtons() {
     for (const { preset, button } of this.presetButtons) {
       const active =
@@ -219,25 +238,7 @@ export class NewTown {
     }
     this.busy = true;
     this.waiting = false;
-    const { seed, rev } = this;
-    const ask: PreviewMap =
-      this.classic !== null
-        ? {
-            type: 'previewMap',
-            map: this.classic,
-            agriculture: this.settings.agriculture,
-            seed,
-            rev,
-            rough,
-          }
-        : {
-            type: 'previewMap',
-            map: MapKind.Flat,
-            seed,
-            settings: { ...this.settings },
-            rev,
-            rough,
-          };
+    const ask: PreviewMap = { type: 'previewMap', ...this.place(), rev: this.rev, rough };
     this.maker?.postMessage(ask);
   }
 
@@ -259,6 +260,16 @@ export class NewTown {
     else if (rough && !moved) this.timer = setTimeout(() => this.ask(false), SETTLED);
     // A late rough one still shows which way the sliders lead.
     if (moved && !rough) return;
+    // Only the full map knows whether a railway fits.
+    const noRoom = !rough && !rail.length && this.connections !== Connections.Highway;
+    put(
+      this.note,
+      !noRoom
+        ? ''
+        : this.connections === Connections.Railway
+          ? 'No railway fits this land, so it gets a highway.'
+          : 'No railway fits this land.',
+    );
     const cols = Math.ceil((x1 - x0) / 16) + 1;
     const at = (x: number, y: number) => {
       const i = Math.max(0, Math.min(cols - 1, Math.round((x - x0) / 16)));

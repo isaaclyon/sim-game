@@ -67,8 +67,9 @@ impl World {
         if self.railway.roads != Some(self.roads.version) {
             self.look_at_rail();
         }
-        let started =
-            self.railway.doors.iter().any(Option::is_some) || !self.first_families_drive();
+        // With no highway every family comes by train, so the first ones do not wait for the timetable's.
+        let reached = self.has_outside_road() && self.railway.doors.iter().any(Option::is_some);
+        let started = reached || !self.first_families_travel();
         if self.railway.thins_out.is_none() && started {
             // Those under way still come.
             self.railway.thins_out = Some(self.totals.tick);

@@ -16,4 +16,4 @@ map 60 60 outside
 7000 delete 740.26965 6600.7227
 7100 undo
 end 12000
-expect hash c54af19f4f9b7b32 population 39 buildings 39 trips 10
+expect hash f3e84f80e1b052cd population 100 buildings 39 trips 15

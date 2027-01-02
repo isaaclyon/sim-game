@@ -36,6 +36,8 @@
 //! The third line is how the world starts: `map cols rows` for an empty flat map the size of a
 //! `cols` × `rows` street grid; `river`, `wide-river`, `delta`, `confluence`, `river-bend`, `hills`,
 //! `coast`, `bay`, `hilly-coast` or `peninsula` for one with the water the seed makes (ADR 0080, 0101); or `grid` for the generated street grid.
+//! A map may end in `outside` for a highway and a railway (ADR 0104, 0118), then `highway` or `railway` for only that
+//! one (ADR 0123), then `farms` and a share of farmland (ADR 0114).
 //! Command lines start with their tick, which never decreases and never passes `end`.
 //! Coordinates are `f32` written in their shortest exact form, so they read back bit for bit.
 //! `roadgrid` is origin, unit axis, cell size, signed block counts and class (ADR 0049), then `bend` if
@@ -56,7 +58,7 @@ use crate::power::PlantKind;
 use crate::quarter::QuarterKind;
 use crate::road::RoadClass;
 use crate::water::WaterKind;
-use crate::world::{Answer, DistrictPolicy, GarageKind, ParkKind, Policy, SchoolKind};
+use crate::world::{Answer, Connections, DistrictPolicy, GarageKind, ParkKind, Policy, SchoolKind};
 use crate::{Command, Config, Pick, World, Zone};
 
 /// Bump when a log of the previous version would read differently. Adding a command word
@@ -73,6 +75,11 @@ const CLASSES: [(RoadClass, &str); 8] = [
     (RoadClass::Pedestrian, "pedestrian"),
     (RoadClass::BikeLanes, "bikelanes"),
     (RoadClass::BusLanes, "buslanes"),
+];
+/// After `outside`, for a map with only one way in (ADR 0123).
+const ONLY: [(Connections, &str); 2] = [
+    (Connections::Highway, "highway"),
+    (Connections::Railway, "railway"),
 ];
 const PLANTS: [(PlantKind, &str); 7] = [
     (PlantKind::Coal, "coal"),
@@ -195,6 +202,8 @@ pub struct CommandLog {
     /// one people appear in their homes.
     pub outside: bool,
     pub agriculture: Option<u8>,
+    /// Which ways in it has, if `outside` (ADR 0123).
+    pub connections: Connections,
     /// Every command in the order it was applied, with the tick count at that moment.
     /// Refused commands are kept: replaying them must refuse them again.
     pub commands: Vec<(u64, Command)>,
@@ -249,6 +258,7 @@ impl CommandLog {
             rows,
             outside: false,
             agriculture: None,
+            connections: Connections::Both,
             commands: Vec::new(),
             end: 0,
             expect: None,
@@ -296,7 +306,9 @@ impl CommandLog {
             Start::Custom(s) => World::on_custom(s, cfg, self.cols, self.rows),
         };
         match self.outside {
-            true => (world.with_countryside(self.agriculture)).with_construction(),
+            true => world
+                .with_connections(self.agriculture, self.connections)
+                .with_construction(),
             false => world,
         }
     }

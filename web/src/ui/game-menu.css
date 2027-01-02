@@ -184,10 +184,11 @@
 }
 .map-choice {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 216px;
-  gap: 14px;
+  grid-template-columns: 214px minmax(0, 1fr);
+  gap: 16px;
 }
-.map-preview {
+.map-picture.map-preview {
+  aspect-ratio: 1;
   align-self: start;
   box-shadow: 0 0 0 2px var(--white);
 }
@@ -201,7 +202,7 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .map-presets {
-  align-content: space-between;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
 }
 .game-menu .map-presets button {
@@ -212,6 +213,24 @@
 .map-sliders {
   gap: 9px 26px;
   margin: 18px 0;
+}
+.map-picks {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.map-ways {
+  display: flex;
+  gap: 22px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.map-note {
+  font-size: 14px;
+  line-height: 1.25;
 }
 .map-slider {
   display: grid;
@@ -280,6 +299,15 @@
   margin: 0 -12px;
   width: calc(100% + 24px);
   box-shadow: none;
+}
+.game-menu .map-ways button.switch {
+  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  width: auto;
+  min-height: 36px;
+  margin: 0 -6px;
+  padding: 4px 6px 2px;
 }
 .game-menu button.switch[aria-pressed="true"] {
   background: none;
@@ -405,9 +433,9 @@
   .map-choice {
     grid-template-columns: minmax(0, 1fr);
   }
-  .map-preview {
-    height: 190px;
-    aspect-ratio: auto;
+  .map-picture.map-preview {
+    justify-self: center;
+    width: 190px;
   }
   .map-presets {
     grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -238,7 +238,14 @@
         </div>
         <div class="map-choice">
           <div id="new-town-preview" class="map-picture map-preview"></div>
-          <fieldset id="new-town-maps" class="map-presets" aria-label="Map presets"></fieldset>
+          <div class="map-picks">
+            <fieldset id="new-town-maps" class="map-presets" aria-label="Map presets"></fieldset>
+            <fieldset class="map-ways" aria-label="Ways into town" aria-describedby="new-town-ways-note">
+              <button type="button" id="new-town-highway" class="switch" aria-pressed="true" data-tip="Highway&#10;A road from outside, there before the town.&#10;+ Newcomers, commuters and goods come by it&#10;− Without a railway, this is the only way in"><strong>Highway</strong></button>
+              <button type="button" id="new-town-railway" class="switch" aria-pressed="true" data-tip="Railway&#10;A line across the map with one station.&#10;+ Newcomers and commuters come by train&#10;− Without a highway, no goods come or go"><strong>Railway</strong></button>
+            </fieldset>
+            <div id="new-town-ways-note" class="map-note" role="status"></div>
+          </div>
         </div>
         <fieldset id="new-town-sliders" class="map-sliders" aria-label="Map settings"></fieldset>
         <div class="menu-actions">

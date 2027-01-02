@@ -167,7 +167,7 @@ impl World {
     }
 
     pub(in crate::world) fn tick_commuters(&mut self) {
-        if !self.has_outside_road() {
+        if !self.has_way_in() {
             return;
         }
         for b in self.buildings_due(ROUND_S) {
@@ -313,6 +313,9 @@ impl World {
     /// The end of the road they live past.
     fn commuter_gate(&self, seat: SeatId) -> Option<crate::road::NodeId> {
         let gates = self.outside.gates.len() as u64;
+        if gates == 0 {
+            return None;
+        }
         let pick = draw(self.cfg.seed ^ SHIFT_SALT, u64::from(seat)) % gates;
         self.gate(pick as usize)
     }

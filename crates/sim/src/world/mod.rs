@@ -113,7 +113,7 @@ pub use inspect::{BuildingInfo, CitizenInfo, Place, TripProgress};
 pub use modes::Way;
 pub use money::{GRANT, LINE_RATES, Money, START_FUNDS, plant_price, price_list, water_price};
 pub use name::{NAME_MAX, suggested_name};
-pub use outside::{Errand, Goods, Leg, OutsiderInfo, Partner, Trade};
+pub use outside::{Connections, Errand, Goods, Leg, OutsiderInfo, Partner, Trade};
 pub use overlays::{GAP_FIRE, GAP_POWER, GAP_WATER, TRAFFIC_STRIDE};
 pub use parking::{
     CURB_CAR_STRIDE, CURB_STRIDE, GARAGE_STRIDE, GarageKind, Parking, ParkingPolicy, ParkingSpot,

@@ -3,6 +3,7 @@
 use crate::Sim;
 use sim::CommandLog;
 use sim::land::{Land, MapKind, MapSettings, Source};
+use sim::world::Connections;
 use sim::{Config, World};
 use wasm_bindgen::prelude::*;
 
@@ -19,6 +20,11 @@ fn decode_settings(s: &[u8]) -> MapSettings {
         lushness: at(7),
     }
     .clamped()
+}
+
+/// `Connections`; both for an unknown one.
+fn connections(v: Option<u8>) -> Connections {
+    v.and_then(Connections::from_u8).unwrap_or_default()
 }
 
 /// A map to choose from on the New Town screen, without a town on it.
@@ -80,12 +86,18 @@ impl MapSketch {
     /// `rail_line`.
     /// It takes a while, and on a rough map it would lie elsewhere.
     pub fn plan_start(&mut self) {
-        self.plan_fields(self.agriculture);
+        self.plan_fields(self.agriculture, None);
     }
-    pub fn plan_fields(&mut self, agriculture: Option<u8>) {
+    /// The same for a town with this much farmland and these `Connections`, both if absent.
+    pub fn plan_fields(&mut self, agriculture: Option<u8>, ways: Option<u8>) {
         self.agriculture = agriculture;
-        let (road, past, rail) =
-            World::start_with_fields(&self.land, self.bounds, self.seed, self.agriculture);
+        let (road, past, rail) = World::start_with_fields(
+            &self.land,
+            self.bounds,
+            self.seed,
+            self.agriculture,
+            connections(ways),
+        );
         self.road = road;
         past.write_lines(&mut self.lines);
         rail.write_line(&mut self.rail);
@@ -140,18 +152,28 @@ impl Sim {
         Self::start(CommandLog::on_map(kind, seed as u64, cols, rows).with_outside_road())
     }
 
-    pub fn farming_map(kind: u8, seed: u32, cols: u32, rows: u32, agriculture: u8) -> Sim {
+    /// The same with a share of farmland and its `Connections`, both if absent.
+    pub fn farming_map(
+        kind: u8,
+        seed: u32,
+        cols: u32,
+        rows: u32,
+        agriculture: u8,
+        ways: Option<u8>,
+    ) -> Sim {
         let kind = MapKind::from_u8(kind).unwrap_or(MapKind::Flat);
         let mut log = CommandLog::on_map(kind, seed.into(), cols, rows).with_outside_road();
         log.agriculture = Some(agriculture.min(100));
+        log.connections = connections(ways);
         Self::start(log)
     }
     /// A fresh city on a dynamic custom map (ADR 0102). `settings` is
-    /// `[water, shoreline, lakes, relief, cliffs, forest, warmth, lushness, agriculture]`.
-    pub fn on_custom(settings: &[u8], seed: u32, cols: u32, rows: u32) -> Sim {
+    /// `[water, shoreline, lakes, relief, cliffs, forest, warmth, lushness, agriculture]`, `ways` as in `farming_map`.
+    pub fn on_custom(settings: &[u8], seed: u32, cols: u32, rows: u32, ways: Option<u8>) -> Sim {
         let mut log = CommandLog::on_custom(decode_settings(settings), seed as u64, cols, rows)
             .with_outside_road();
         log.agriculture = settings.get(8).copied();
+        log.connections = connections(ways);
         Self::start(log)
     }
 

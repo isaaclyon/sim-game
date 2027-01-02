@@ -7,6 +7,7 @@ use crate::block::Rect;
 use crate::building::BuildingId;
 use crate::geometry::{Point, Shape, dist, lerp};
 use crate::land::Land;
+use crate::rail::Rail;
 use crate::road::{NodeId, RoadClass};
 
 /// People drive as near as this to a home cars cannot reach and walk the rest, metres.
@@ -45,15 +46,30 @@ pub(super) fn first_street(
     (places.iter().map(|&a| street(a)).find(dry)).or_else(|| places.first().map(|&a| street(a)))
 }
 
+/// The same from the door of the railway's own station, straight away from the track.
+pub(super) fn street_from_station(rail: &Rail) -> Option<[Point; 2]> {
+    /// Metres from the door to where it starts, and its length.
+    const BEFORE: f32 = 14.0;
+    const LENGTH: f32 = 160.0;
+    let b = rail.buildings().next()?;
+    let at = |m: f32| (b.centre.0 + b.front.0 * m, b.centre.1 + b.front.1 * m);
+    Some([at(b.half + BEFORE), at(b.half + BEFORE + LENGTH)])
+}
+
 impl World {
     /// A first street to suggest: `[ax, ay, bx, by]` from the road from outside towards the middle
-    /// of the map, from the nearest place where it needs no bridge. Empty without such a road.
+    /// of the map, from the nearest place where it needs no bridge. From the station if only trains lead here, and empty
+    /// without either.
     pub fn write_first_street(&self, out: &mut Vec<f32>) {
         out.clear();
         let road = (self.roads.active_roads())
             .filter(|&r| self.roads.road_class(r) == RoadClass::Outside)
             .map(|r| self.roads.shape(r));
-        if let Some([a, b]) = first_street(&self.land, self.bounds(), road) {
+        let street = match self.has_outside_road() {
+            true => first_street(&self.land, self.bounds(), road),
+            false => street_from_station(&self.land.rail),
+        };
+        if let Some([a, b]) = street {
             out.extend([a.0, a.1, b.0, b.1]);
         }
     }
@@ -66,7 +82,7 @@ impl World {
     }
 
     /// As `way_in_from_outside`, with the connections as they were last worked out.
-    pub(super) fn stop_for(&self, gate: NodeId, b: BuildingId) -> Option<NodeId> {
+    pub(in crate::world) fn stop_for(&self, gate: NodeId, b: BuildingId) -> Option<NodeId> {
         let node = self.building_node(b)?;
         if self.linked(gate, node) {
             return Some(node);
@@ -99,19 +115,21 @@ impl World {
             .map(|(_, n)| n)
     }
 
-    /// The buildings with homes that stay empty because nobody can drive there from outside.
+    /// The buildings with homes that stay empty because nobody can get there from outside.
     pub(in crate::world) fn homes_without_way_in(&self) -> BTreeSet<BuildingId> {
-        let Some(gate) = self.gate(0) else {
+        if !self.has_way_in() {
             return BTreeSet::new();
-        };
+        }
+        let gate = self.gate(0);
         let waiting: BTreeSet<BuildingId> = (self.residents.vacant.iter())
             .map(|&h| self.homes.building[h as usize])
             .collect();
         (waiting.into_iter())
             .filter(|&b| {
                 self.building_fills_vacancies(b)
-                    && self.stop_for(gate, b).is_none()
+                    && gate.and_then(|gate| self.stop_for(gate, b)).is_none()
                     && !self.near_station(b)
+                    && self.drive_from_station(b).is_none()
             })
             .collect()
     }

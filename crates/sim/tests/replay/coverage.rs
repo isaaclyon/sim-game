@@ -13,7 +13,7 @@ use sim::power::PlantKind;
 use sim::replay::Start;
 use sim::road::RoadClass;
 use sim::water::WaterKind;
-use sim::world::SchoolKind;
+use sim::world::{Connections, SchoolKind};
 
 const KINDS: [&str; 39] = [
     "spawn",
@@ -182,6 +182,14 @@ fn saved_sessions_cover_every_kind_of_map() {
         super::logs().iter().any(outside),
         "no session with a road from outside"
     );
+    for only in Connections::ALL {
+        let uses = |p: &std::path::PathBuf| {
+            let text = std::fs::read_to_string(p).expect("readable log");
+            let log = CommandLog::parse(&text).expect("valid log");
+            log.outside && log.connections == only
+        };
+        assert!(super::logs().iter().any(uses), "no session with {only:?}");
+    }
 }
 
 #[test]

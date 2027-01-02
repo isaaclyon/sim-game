@@ -1,0 +1,10 @@
+# A town that only trains lead to (ADR 0123): homes by the station, and some too far off to walk to.
+sim-game command log 1
+seed 1
+map 60 60 outside railway farms 35
+0 unlock
+0 roadgrid 275.036 5193.334 0.6951062 0.7188975 80 4 3 street
+0 zone block commercial-low 274.08 5249.89 329.69 5307.41 385.3 5364.92 440.91 5422.43
+0 zone block residential-low 216.57 5305.5 272.18 5363.01 327.79 5420.53 383.4 5478.04
+end 9000
+expect hash f753e2fecf81bee0 population 64 buildings 32 trips 23

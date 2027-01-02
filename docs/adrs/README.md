@@ -128,6 +128,7 @@ rewriting history; mark the old one `Superseded by NNNN`.
 | [0120](0120-the-town-runs-trains-on-the-states-line.md) | The town adds stations to the state's line and pays for trains of its own | Accepted; implemented |
 | [0121](0121-a-steady-area-builds-without-asking.md) | A steady area builds without asking while the town can serve and pay for it | Accepted; implemented |
 | [0122](0122-the-council-sets-taxes-and-a-town-costs-money-to-run.md) | The council sets taxes, and a town costs money to run | Accepted; implemented; amends 0056 |
+| [0123](0123-a-town-has-a-highway-a-railway-or-both.md) | A town has a highway, a railway or both | Accepted; implemented; amends 0104, 0118 |
 
 ADRs are only for decisions that are hard to reverse. See [AGENTS.md](AGENTS.md) for when to
 write one and how.

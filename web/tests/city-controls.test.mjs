@@ -65,6 +65,7 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
     bounds: [0, 0, 4000, 4000],
     heights: new Int16Array(),
     climate: { warmth: 50, lushness: 60, forest: 45 },
+    rail: new Float32Array(),
   };
   const ys = [1000, 1500, 2000, 2500, 3000];
   const banks = [...ys.map((y) => [2400, y]), ...ys.reverse().map((y) => [2300, y])];
@@ -122,6 +123,44 @@ test('a new town is chosen by preset, sliders or randomize and starts from its b
   await settle();
   assert.equal(t.messages.at(-1).map, 0);
   assert.equal(t.messages.at(-1).settings, undefined);
+});
+
+test('a new town has a highway, a railway or both, never neither', async () => {
+  const t = await tools();
+  t.reply(status());
+  t.pressId('menu-button');
+  t.pressId('menu-tab-new');
+  const on = () =>
+    ['highway', 'railway'].filter(
+      (way) => t.elements[`new-town-${way}`].attributes['aria-pressed'] === 'true',
+    );
+  const note = () => t.elements['new-town-ways-note'].textContent;
+  const answer = (rail) => {
+    const { map, seed, rev } = t.messages.findLast((m) => m.type === 'previewMap');
+    const land = { bounds: [0, 0, 4000, 4000], heights: new Int16Array(), river: [] };
+    const climate = { warmth: 50, lushness: 60, forest: 45 };
+    const data = { type: 'mapPreview', map, seed, rev, ...land, climate, rail, rough: false };
+    t.page.maps.onmessage({ data });
+  };
+  const line = new Float32Array([0, 0, 4000, 4000]);
+  answer(line);
+  t.pressId('new-town-highway');
+  assert.deepEqual(on(), ['railway']);
+  assert.equal(t.messages.at(-1).connections, 2);
+  answer(new Float32Array());
+  assert.match(note(), /gets a highway/);
+  t.pressId('new-town-railway');
+  assert.deepEqual(on(), ['highway'], 'the last one off switches the other on');
+  assert.equal(t.messages.at(-1).connections, 1);
+  answer(new Float32Array());
+  assert.equal(note(), '', 'nobody asked for a railway');
+  t.pressId('new-town-railway');
+  assert.deepEqual(on(), ['highway', 'railway']);
+  t.pressId('new-town-highway');
+  t.pressId('new-town-start');
+  await settle();
+  assert.equal(t.messages.at(-1).type, 'newCity');
+  assert.equal(t.messages.at(-1).connections, 2);
 });
 
 test('maps to look at are made only while their page is open', async () => {

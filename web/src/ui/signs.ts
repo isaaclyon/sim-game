@@ -113,7 +113,7 @@ export const NEED_SIGNS: Record<Need, NeedSign> = {
   [Need.RoadOutside]: {
     icon: 'home',
     title: 'No way into town',
-    who: ['home building has no road to the highway', 'home buildings have no road to the highway'],
+    who: ['home building nobody can move to', 'home buildings nobody can move to'],
     category: 'roads',
     items: ['street'],
   },

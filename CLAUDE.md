@@ -100,6 +100,9 @@ report a small bug than wait for a polished one.
   (`TRAIN_STRIDE`), and `barriers`, `[x, y, heading, line, half_width, closed]` per level crossing (`LEVEL_CROSSING_STRIDE`). Road refusal 6 = the railway.
   Only maps with the outside road have one. The line is saved as it lies; trains, crossings and the station's door are derived, never saved, but for the tick from which trains come less often. Walkers
   from the station have no citizen, so a walking agent may have none.
+- Ways in (ADR 0123): `newCity` and `previewMap` take `connections`, 0 = highway and railway, 1 = highway, 2 = railway (`outside highway` or `outside railway`
+  in command logs, before `farms`). Land without room for a railway gets the highway. In the sim ask `has_way_in` whether people come from outside, `has_outside_road` only
+  for the road itself: a railway-only town has no gates, class 9 roads or trucks, and `land.firstStreet` starts at its station.
 - The town's trains (ADR 0120): `placeRailStation`/`previewRailStation` take a point near the line (`railstation x y` in command logs; town era); `railStationPreview` answers
   with the closed `outline` and `reason` (0 fits, 1 no railway near, 2 too near another or the map's edge, 3 a road, 4 the land, 5 another piece, 6 money). Clearance code -8 = a railway station.
   `inspectRailway` answers `railway`; `setUnits` at any station sets the town's trains, 0 to 3 for each of the state's. `citizen.busLine` is `BY_TRAIN` for a trip by train.

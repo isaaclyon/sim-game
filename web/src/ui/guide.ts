@@ -44,7 +44,13 @@ const STEPS: Step[] = [
 /** With a railway station on the map (ADR 0118). */
 const BY_RAIL =
   'Pick Street and start it on the highway, like the one marked, or at the railway station. People move in from both.';
+/** With no highway at all (ADR 0123). */
+const ONLY_RAIL =
+  'Pick Street and start it at the door of the railway station, like the one marked. Everyone comes by train.';
 const NO_STATION: RailStations = new Float32Array();
+
+const hasHighway = (segments: Float32Array) =>
+  segments.some((v, i) => i % 5 === 4 && v === OUTSIDE_ROAD);
 
 /** Whether a street meets the road from outside (ADR 0104); in a city without one, any road will do. */
 function joinsHighway(segments: Float32Array): boolean {
@@ -114,8 +120,9 @@ export class Guide {
 
   /** `segments` and `stations` as in the `roads` message. */
   setRoads(segments: Float32Array, stations: RailStations = NO_STATION) {
-    this.done[0] = stations[7] === 1 || joinsHighway(segments);
-    put(this.items[0].how, stations.length ? BY_RAIL : STEPS[0].how);
+    const onlyRail = stations.length > 0 && !hasHighway(segments);
+    this.done[0] = stations[7] === 1 || (!onlyRail && joinsHighway(segments));
+    put(this.items[0].how, onlyRail ? ONLY_RAIL : stations.length ? BY_RAIL : STEPS[0].how);
     this.known = true;
   }
 

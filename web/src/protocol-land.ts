@@ -87,6 +87,11 @@ export interface BeyondLand {
 }
 export const BEYOND_STRIDE = 5;
 
+/** What joins a town to the rest of the world (ADR 0123), `Connections` in the sim: there is always one.
+ * Land without room for a railway gets the highway whatever is asked. */
+export const Connections = { Both: 0, Highway: 1, Railway: 2 } as const;
+export type Connections = (typeof Connections)[keyof typeof Connections];
+
 /** The UI must confirm before requesting a fresh city and replacing the save. It starts on a map of
  * this kind (or dynamic `settings`), with the land `seed` makes. */
 export type LandCommand = {
@@ -95,6 +100,8 @@ export type LandCommand = {
   map: MapKind;
   seed: number;
   settings?: MapSettings;
+  /** Both if absent, as in `previewMap`. */
+  connections?: Connections;
 };
 
 /** Asks `map-preview.worker.ts`, not the town's, what `seed` would make of a kind of map or
@@ -105,6 +112,7 @@ export interface PreviewMap {
   map: MapKind;
   seed: number;
   settings?: MapSettings;
+  connections?: Connections;
   rev?: number;
   rough?: boolean;
 }
@@ -117,7 +125,8 @@ export interface MapPreview extends Omit<PreviewMap, 'type' | 'settings'> {
   heights: Int16Array;
   bounds: [number, number, number, number];
   climate: Climate;
-  /** `[x, y]` along the road from outside (ADR 0104), from end to end; empty if `rough`. */
+  /** `[x, y]` along the road from outside (ADR 0104), from end to end; empty if `rough` or
+   * without one. */
   road: Float32Array;
   /** As in `land`. */
   streams: Float32Array;
@@ -142,7 +151,7 @@ export type LandMessage =
     heights: Int16Array;
     climate: Climate;
     beyond: BeyondLand;
-    /** `[ax, ay, bx, by]` of a first street to suggest, from the road from outside towards the
+    /** `[ax, ay, bx, by]` of a first street to suggest, from the road from outside (or the station, without one) towards the
      * middle (ADR 0104); empty for a city without that road. */
     firstStreet: Float32Array;
     /** Where that road is only seen, past where its cars come and go: `[n, x0, y0, …]` per end, outwards. */

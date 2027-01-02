@@ -25,9 +25,9 @@ impl World {
         self.residents.population < YOUNG
     }
 
-    /// Whether everybody comes by the road from outside, to a town still waiting for its first.
-    pub(in crate::world) fn first_families_drive(&self) -> bool {
-        self.has_outside_road() && self.is_young()
+    /// Whether everybody comes from outside, to a town still waiting for its first.
+    pub(in crate::world) fn first_families_travel(&self) -> bool {
+        self.has_way_in() && self.is_young()
     }
 
     /// Puts cars along the road before anybody has seen it.

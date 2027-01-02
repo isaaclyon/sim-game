@@ -3,10 +3,15 @@ import { type CityStorage, cityStorage } from './city-storage';
 import { encodeSettings } from './land-worker';
 import { Sim } from './pkg/sim_wasm';
 import type { CityStatus, MapSettings, ToWorker } from './protocol';
+import type { Connections } from './protocol-land';
 
 type Options = Extract<ToWorker, { type: 'init' }>;
 /** What a fresh city stands on (ADR 0074, 0102). */
-type Place = Pick<Options, 'seed' | 'map'> & { settings?: MapSettings; agriculture?: number };
+type Place = Pick<Options, 'seed' | 'map'> & {
+  settings?: MapSettings;
+  agriculture?: number;
+  connections?: Connections;
+};
 const AUTOSAVE_MS = 60_000;
 
 export class CitySession {
@@ -88,15 +93,15 @@ export class CitySession {
     return loading;
   }
 
-  private create({ seed, map, settings, agriculture }: Place) {
+  private create({ seed, map, settings, agriculture, connections }: Place) {
     const options = this.options;
     if (!options) throw new Error('The game is still starting.');
     const { cols, rows } = options;
     const sim = options.grid
       ? new Sim(seed, cols, rows)
       : settings
-        ? Sim.on_custom(encodeSettings(settings), seed, cols, rows)
-        : Sim.farming_map(map ?? 0, seed, cols, rows, agriculture ?? 35);
+        ? Sim.on_custom(encodeSettings(settings), seed, cols, rows, connections)
+        : Sim.farming_map(map ?? 0, seed, cols, rows, agriculture ?? 35, connections);
     sim.name_at_random(Math.floor(Math.random() * 2 ** 32));
     if (options.test) sim.unlock_all();
     if (options.agents > 0) sim.spawn_agents(options.agents);

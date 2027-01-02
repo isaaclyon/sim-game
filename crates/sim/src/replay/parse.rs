@@ -414,6 +414,13 @@ pub(super) fn parse(text: &str) -> Result<CommandLog, LogError> {
     let mut log = CommandLog::new(seed, cols, rows);
     log.start = start;
     log.outside = outside;
+    if outside
+        && let Some(&(only, word)) =
+            (super::ONLY.iter()).find(|o| grid.words.clone().next() == Some(o.1))
+    {
+        grid.keyword(word)?;
+        log.connections = only;
+    }
     if outside && grid.words.clone().next() == Some("farms") {
         grid.keyword("farms")?;
         log.agriculture = Some(grid.number("agriculture")?);
